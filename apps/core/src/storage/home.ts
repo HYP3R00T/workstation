@@ -10,7 +10,15 @@
 //
 // Everything is owner-only: folders 0700, files 0600.
 import { randomUUID } from "node:crypto";
-import { chmod, mkdir, open, readFile, rename, rm } from "node:fs/promises";
+import {
+  chmod,
+  mkdir,
+  open,
+  readdir,
+  readFile,
+  rename,
+  rm,
+} from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import type { Guarded } from "../fence/guard.ts";
@@ -58,6 +66,8 @@ export type Home = {
   readonly command: string;
   /** What the desktop app keeps, its sign-in among it: out of agents' reach. */
   readonly desktop: string;
+  /** Files Core writes and then uses itself, for a moment: agents can read them only. */
+  readonly staging: string;
   /** Core's log files. */
   readonly logs: string;
   /** Installed and personal studios' code, one folder each. */
@@ -123,6 +133,7 @@ export function resolveHome(
       ? join(homedir(), ".local", "bin", "workstation")
       : join(root, "app", "workstation"),
     desktop: join(core, "desktop"),
+    staging: join(root, "staging"),
     logs: join(root, "logs"),
     studios: join(root, "studios"),
     usageDays: join(core, "usage-days.json"),
@@ -229,7 +240,9 @@ export function guardedOf(home: Home, data: DataFolder): Guarded {
     readOnly: [
       ...[data.settings, data.marker, home.discovery],
       ...new Set([home.app, join(usual, "app")]),
+      home.staging,
     ],
+    staging: home.staging,
     held: [resolveHome(usual).command],
   };
 }
@@ -367,10 +380,15 @@ async function writeIfMissing(path: string, content: string): Promise<void> {
 
 /** Create the folders if missing and make sure they are owner-only. */
 export async function prepareHome(home: Home): Promise<void> {
-  for (const dir of [home.root, home.core]) {
+  for (const dir of [home.root, home.core, home.staging]) {
     await mkdir(dir, { recursive: true, mode: 0o700 });
     await chmod(dir, 0o700);
   }
+}
+
+export async function emptyStaging({ staging }: Home): Promise<void> {
+  for (const name of await readdir(staging))
+    await rm(join(staging, name), { recursive: true, force: true });
 }
 
 /** Write a file owner-only, atomically: a reader sees the old content or the new, never a part. */

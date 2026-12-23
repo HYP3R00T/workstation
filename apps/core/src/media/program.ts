@@ -24,7 +24,7 @@ export const programHears = (
   return ({ data, type }, { language, signal }) =>
     inFolder(async (cwd) => {
       const given = join(cwd, `given.${endingOf(type)}`);
-      await writeFile(given, data);
+      await writeFile(given, data, { flag: "wx" });
       const plain = join(cwd, "sound.wav");
       const ffmpeg = systemProgram("ffmpeg");
       const made =

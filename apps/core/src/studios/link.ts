@@ -3,11 +3,10 @@
 // elsewhere, such as a symbolic link, refuses the whole of it.
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { rm } from "node:fs/promises";
 import { promisify } from "node:util";
 import type { AddOnChoice } from "@workstation/protocol";
+import { staged } from "../fence/guard.ts";
 import { needSystemProgram } from "../fence/system-programs.ts";
 import { RequestError } from "../shared/errors.ts";
 import { gitSignInFor } from "./git-sign-in.ts";
@@ -118,7 +117,7 @@ export async function fetchSource(
   files = false,
 ): Promise<Fetched> {
   const mine = signIn === true ? await gitSignInFor(url) : undefined;
-  const folder = await mkdtemp(join(tmpdir(), "workstation-link-"));
+  const folder = await staged("link");
   const program = needSystemProgram("git");
   const git = async (args: readonly string[]) =>
     (

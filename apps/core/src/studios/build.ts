@@ -98,6 +98,7 @@ export async function buildPage(
   studio: string,
   folder: string,
   input: string,
+  whole = false,
 ): Promise<{ code: string; notes: string[] }> {
   const { plugin, notes } = await readPage(folder, input);
   const out = await build({
@@ -106,6 +107,7 @@ export async function buildPage(
     write: false,
     logLevel: "silent",
     plugins: [plugin, outOfReach(folder)],
+    ...(whole ? WHOLE : {}),
     transform: {
       jsx: "react-jsx",
       define: {

@@ -14,6 +14,7 @@ import {
 } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
+import { staged } from "../fence/guard.ts";
 import { needSystemProgram } from "../fence/system-programs.ts";
 import { RequestError } from "../shared/errors.ts";
 import {
@@ -35,7 +36,7 @@ export async function packData(
   folder: string,
 ): Promise<string> {
   await mkdir(folder, { recursive: true });
-  const stage = await mkdtemp(join(dirname(folder), ".export-"));
+  const stage = await staged("data");
   try {
     const data = join(stage, "data");
     await cp(folder, data, {

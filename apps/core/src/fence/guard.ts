@@ -3,7 +3,8 @@
 //
 // A link may change between a check and its use, so a file is opened first and then asked where it really is.
 import { constants, readlinkSync, realpathSync } from "node:fs";
-import { type FileHandle, open, realpath } from "node:fs/promises";
+import { type FileHandle, mkdtemp, open, realpath } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 
 export type Guarded = {
@@ -13,6 +14,8 @@ export type Guarded = {
   readOnly: readonly string[];
   /** Files to read only in a folder that is not Workstation's: the folder itself can still be moved away. */
   held?: readonly string[];
+  /** One of `readOnly`, where Core puts files down that it then uses itself. */
+  staging?: string | undefined;
 };
 
 /** One entry per Core in this process: tests run several. */
@@ -35,16 +38,30 @@ export function guard(paths: Guarded): () => void {
     hidden: paths.hidden.map(realSync),
     readOnly: paths.readOnly.map(realSync),
     held: (paths.held ?? []).map(realSync),
+    staging: paths.staging,
   };
   guarded.add(entry);
   return () => guarded.delete(entry);
 }
 
-export const guardedPaths = (): Required<Guarded> => ({
+export const guardedPaths = (): Required<Omit<Guarded, "staging">> => ({
   hidden: [...new Set([...guarded].flatMap((entry) => entry.hidden))],
   readOnly: [...new Set([...guarded].flatMap((entry) => entry.readOnly))],
   held: [...new Set([...guarded].flatMap((entry) => entry.held ?? []))],
 });
+
+/**
+ * A new folder for files Core writes and then uses. Agents run as the same user, so in the system's temporary folder
+ * they could put a link in Core's way, or change what it wrote before it is used. The caller removes it.
+ */
+export const staged = (name: string): Promise<string> =>
+  mkdtemp(
+    join(
+      [...guarded].findLast(({ staging }) => staging !== undefined)?.staging ??
+        tmpdir(),
+      `workstation-${name}-`,
+    ),
+  );
 
 export const within = (path: string, folder: string): boolean =>
   path === folder ||
@@ -167,18 +184,21 @@ export const rules: { of: (folder: string) => Rule | undefined } = {
   of: () => undefined,
 };
 
-/** Reads a text that an agent may have put there, such as a skill, which could be a link to something guarded. */
-export const readOpen = (path: string): Promise<string> =>
+/** Reads a file that an agent may have put there, such as a skill's, which could be a link to something guarded. */
+export const readBytes = (path: string): Promise<Buffer> =>
   withFile(
     path,
     false,
     async (steadyPath) => {
       const file = await open(steadyPath, "r");
       try {
-        return await file.readFile("utf8");
+        return await file.readFile();
       } finally {
         await file.close();
       }
     },
     rules.of(dirname(path)),
   );
+
+export const readOpen = async (path: string): Promise<string> =>
+  (await readBytes(path)).toString("utf8");

@@ -47,7 +47,10 @@ async function lookInFolder(
     const written = Math.max(info.mtimeMs, info.ctimeMs);
     found.push({
       id: name,
-      line: join(folder, name),
+      // Whoever sent the file named it.
+      line: /[$\p{Cc}]/u.test(name)
+        ? quoted(join(folder, name))
+        : join(folder, name),
       written,
       ...(Date.now() - written < SETTLED_MS ? { unfinished: true } : {}),
     });

@@ -27,7 +27,7 @@ import { NoBrowser, withPage } from "../machine/chromium.ts";
 import { dataFolderAt, guardedOf, resolveHome } from "../storage/home.ts";
 import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";
 import { fenced, fenceState, openFence } from "./fence.ts";
-import { guard } from "./guard.ts";
+import { guard, staged } from "./guard.ts";
 import { systemProgram } from "./system-programs.ts";
 
 const base = mkdtempSync(join(tmpdir(), "ws-planted-"));
@@ -99,6 +99,19 @@ describe("a program planted first on Core's PATH", { skip }, () => {
       into: join(base, "backups"),
     });
     assert.deepEqual(outside(), []);
+  });
+
+  test("cannot reach the files Core is about to use", async () => {
+    const folder = await staged("try");
+    writeFileSync(join(folder, "a"), "Core's");
+    assert.ok(folder.startsWith(s.core.home.staging));
+    const said = await s.tool(id, "bash", {
+      command: `cd ${s.core.home.root}; echo x > ${folder}/a; ln -s /tmp ${folder}/b; mv staging gone; ls ${folder}`,
+    });
+    assert.match(said.text, /^a$/m);
+    assert.doesNotMatch(said.text, /^b$/m);
+    assert.equal(readFileSync(join(folder, "a"), "utf8"), "Core's");
+    rmSync(folder, { recursive: true });
   });
 
   test("is not a system's program, wherever it is", () => {

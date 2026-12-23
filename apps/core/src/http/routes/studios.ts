@@ -1,7 +1,6 @@
 // Studios: the list and switches, and each one's screens and routes (studios/host.ts).
 
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import {
   AddOnList,
@@ -15,6 +14,7 @@ import {
   type StudioWeb,
   UndoStudio,
 } from "@workstation/protocol";
+import { staged } from "../../fence/guard.ts";
 import { RequestError } from "../../shared/errors.ts";
 import type { StudioHost } from "../../studios/host.ts";
 import { SeveralAddOns } from "../../studios/link.ts";
@@ -92,7 +92,7 @@ export function studiosRoutes({ on, options }: Api): void {
   });
   on("POST", "/api/studios/:id/data", async (c, id) => {
     studios().get(id);
-    const folder = await mkdtemp(join(tmpdir(), "workstation-data-"));
+    const folder = await staged("data");
     try {
       const file = join(folder, "data.tar.gz");
       await c.saveBody(file);

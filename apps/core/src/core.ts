@@ -62,6 +62,7 @@ import { COPY } from "./shared/copy.ts";
 import { UNUSED_MS } from "./shared/use.ts";
 import {
   dataUserHome,
+  emptyStaging,
   guardedOf,
   prepareHome,
   removeFile,
@@ -96,6 +97,8 @@ export async function startCore(
     options.data ?? process.env.WORKSTATION_DATA,
   );
   const lock = acquireLock(home.lock);
+  // What a Core that was ended left there. Only one runs, and no agent does yet.
+  await emptyStaging(home);
   // One Core per owner's folder too: two machine folders may name the same one.
   let dataLock: ReturnType<typeof acquireLock> | undefined;
   let conversation: ConversationHost | undefined;

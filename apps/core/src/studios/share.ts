@@ -2,19 +2,20 @@
 // addresses, and whether it still works from these files alone. Nothing leaves this computer here.
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { lstat, mkdtemp, readFile, rm } from "node:fs/promises";
+import { lstat, mkdtemp, rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { promisify } from "node:util";
 import type { ShareLook, ShareNote } from "@workstation/protocol";
 import type { StudioManifest } from "@workstation/studio-api";
 import { fenced } from "../fence/fence.ts";
+import { readBytes, staged } from "../fence/guard.ts";
 import { needSystemProgram } from "../fence/system-programs.ts";
 import { redactKeys } from "../logging/redact.ts";
 import { maskSecrets } from "../secrets/store.ts";
 import { messageOf, RequestError } from "../shared/errors.ts";
 import { writeNew } from "./add-ons.ts";
-import { buildCore, buildWeb } from "./build.ts";
+import { built } from "./builds.ts";
 import { type LinkFile, MOST_BYTES, MOST_FILES, treeOf } from "./link.ts";
 
 const run = promisify(execFile);
@@ -93,13 +94,17 @@ async function whyNotBuilt(
   { id, core, web }: StudioManifest,
   files: readonly LinkFile[],
 ): Promise<string | undefined> {
-  const stage = await mkdtemp(join(tmpdir(), "workstation-share-"));
+  const stage = await staged("share");
   try {
     const folder = join(stage, id);
     await writeNew(folder, files);
     if (core !== undefined)
-      await buildCore(folder, core, join(stage, "out"), true);
-    if (web !== undefined) await buildWeb(id, folder, web, true);
+      await built({
+        ...{ what: "core", folder, input: core, whole: true },
+        into: join(stage, "out"),
+      });
+    if (web !== undefined)
+      await built({ what: "web", id, folder, input: web, whole: true });
     return undefined;
   } catch (error) {
     return messageOf(error).replaceAll(`${stage}/`, "").slice(0, 600);
@@ -137,7 +142,7 @@ async function lookAtShare(
         400,
         "It is over 50 MB, more than an add-on may be.",
       );
-    const data = await readFile(join(folder, path));
+    const data = await readBytes(join(folder, path));
     files.push({ path, run: (found.mode & 0o100) !== 0, data });
     const name = basename(path);
     if (PRIVATE_FILE.test(name)) at("A file that usually holds keys", path);
@@ -177,7 +182,7 @@ async function packShare(
   { id, version }: StudioManifest,
   files: readonly LinkFile[],
 ): Promise<string> {
-  const stage = await mkdtemp(join(tmpdir(), "workstation-share-"));
+  const stage = await staged("share");
   try {
     await writeNew(join(stage, id), files);
     const file = join(

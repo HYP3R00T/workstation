@@ -9,7 +9,6 @@ import {
   cp,
   lstat,
   mkdir,
-  mkdtemp,
   readdir,
   readFile,
   realpath,
@@ -17,7 +16,6 @@ import {
   rm,
   writeFile,
 } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import type {
   AddOnChange,
@@ -28,7 +26,7 @@ import type {
 } from "@workstation/protocol";
 import type { StudioManifest } from "@workstation/studio-api";
 import { fenceState } from "../fence/fence.ts";
-import { withFile, within } from "../fence/guard.ts";
+import { staged, withFile, within } from "../fence/guard.ts";
 import { needSystemProgram } from "../fence/system-programs.ts";
 import { RequestError } from "../shared/errors.ts";
 import { sha256 } from "../shared/fingerprint.ts";
@@ -64,8 +62,6 @@ type Port = {
   /** The owner's studio folder, and where the data of each studio goes. */
   home: string;
   data: string;
-  /** A folder no agent can reach, where files are written before they are put in place. */
-  saves: string;
   config: StudioConfig;
   settings: StudioSettings;
   yeses: Yeses;
@@ -193,7 +189,7 @@ export class AddOns {
       throw new RequestError(409, "That was a while ago. Look again.");
     const { look, files, tree, source, asks } = ready;
     const { id, name, commit } = look;
-    const { home, saves, config, yeses, folderOf } = this.#port;
+    const { home, config, yeses, folderOf } = this.#port;
     const target = join(home, id);
     const updates = look.update !== undefined;
     if (
@@ -202,11 +198,13 @@ export class AddOns {
     )
       throw new RequestError(409, "Its place has changed. Look again.");
     this.#ready.delete(mark);
-    const stage = join(saves, ".installing", randomUUID());
+    const stage = await staged("install");
+    const fresh = join(stage, id);
     try {
-      await writeNew(stage, files);
+      await writeNew(fresh, files);
       await this.#port.apart(id, async () => {
-        if (updates) await this.#aside(target, home, id);
+        let old: string | undefined;
+        if (updates) old = await this.#aside(target, home, id);
         else {
           if (await exists(target))
             throw new RequestError(
@@ -215,7 +213,13 @@ export class AddOns {
             );
           await this.#clear(look.id);
         }
-        await place(stage, target);
+        await place(fresh, target).catch(async (error: unknown) => {
+          if (old !== undefined) {
+            await rm(target, { recursive: true, force: true });
+            await rename(old, target);
+          }
+          throw error;
+        });
         await config.setInstalled(id, { ...source, commit, tree });
       });
     } finally {
@@ -359,7 +363,7 @@ const exists = (path: string): Promise<boolean> =>
 async function readAt(
   files: readonly LinkFile[],
 ): Promise<{ manifest: StudioManifest; notes: string[] }> {
-  const folder = await mkdtemp(join(tmpdir(), "workstation-look-"));
+  const folder = await staged("look");
   try {
     await writeNew(
       folder,
@@ -486,7 +490,7 @@ async function diffOf(
   old: readonly LinkFile[],
   now: readonly LinkFile[],
 ): Promise<string> {
-  const folder = await mkdtemp(join(tmpdir(), "workstation-diff-"));
+  const folder = await staged("diff");
   try {
     await writeNew(join(folder, "a"), old);
     await writeNew(join(folder, "b"), now);

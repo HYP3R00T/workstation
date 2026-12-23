@@ -11,16 +11,18 @@ const isPage = (web: string): boolean => /\.html?$/i.test(web);
 
 async function answer({ build, guarded }: BuildOrder): Promise<BuildAnswer> {
   guard(guarded);
-  const { folder, input } = build;
+  const { folder, input, whole } = build;
   if (build.what === "core")
-    return { built: { file: await buildCore(folder, input, build.into) } };
+    return {
+      built: { file: await buildCore(folder, input, build.into, whole) },
+    };
   if (isPage(input))
     return {
-      built: { css: "", ...(await buildPage(build.id, folder, input)) },
+      built: { css: "", ...(await buildPage(build.id, folder, input, whole)) },
     };
   return {
     built: {
-      code: await buildWeb(build.id, folder, input),
+      code: await buildWeb(build.id, folder, input, whole),
       css: await studioStyles(webFolder(folder, input)),
       notes: [],
     },
