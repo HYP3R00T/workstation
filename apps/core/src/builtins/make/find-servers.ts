@@ -2,6 +2,7 @@
 // is only a claim, and the answer says what it does not know.
 import { defineTool, type ToolExecutionResult } from "../../engine/durable.ts";
 import { obj, str } from "../../engine/schema.ts";
+import { barred, fetchFor } from "../../fence/network.ts";
 
 export const FIND_TOOL = "find_mcp_servers";
 const REGISTRY = "https://registry.modelcontextprotocol.io/v0.1/servers";
@@ -61,8 +62,11 @@ export const findServers = (address = REGISTRY) =>
       "Search the official registry of MCP servers by a word of their name, such as github. For a wish to connect a service or program. Read the skill `make-things` before you offer one.",
     parameters: obj({ query: str({ minLength: 2, maxLength: 80 }) }),
     replay: "safe",
-    execute: async ({ query }, _api, context) => {
+    execute: async ({ query }, api, context) => {
       const url = new URL(address);
+      const folder = api.env?.cwd;
+      const why = barred(folder, url.hostname);
+      if (why !== undefined) return answer(why, true);
       url.search = String(
         new URLSearchParams({
           search: query,
@@ -71,7 +75,7 @@ export const findServers = (address = REGISTRY) =>
         }),
       );
       try {
-        const response = await fetch(url, {
+        const response = await fetchFor(folder)(url, {
           signal: AbortSignal.any([
             AbortSignal.timeout(20_000),
             ...(context.abortSignal === undefined ? [] : [context.abortSignal]),

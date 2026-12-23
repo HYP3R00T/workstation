@@ -75,7 +75,7 @@ const browserTool = (pages: Pages) => {
     execute: async (args, api, context) => {
       const id = Number(api.conversationId);
       const also = new Set(args.also);
-      if (args.url === undefined && !pages.has(id))
+      if (args.url === undefined && !pages.has(id, api.env?.cwd))
         return refusal("No page is open: give the url to open.");
       if (args.url !== undefined) {
         const url = URL.parse(args.url.trim());

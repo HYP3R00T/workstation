@@ -52,6 +52,36 @@ export function barred(
     : `${host} is out of reach: the network of this project is ${sites.length === 0 ? "off" : `limited to ${sites.join(", ")}`}. Ask the person if you need it; do not look for a way round.`;
 }
 
+/** `fetch` for work in `folder`: each step of the way, also where an answer leads on to, is held to the project's sites. */
+export const fetchFor =
+  (folder: string | undefined): typeof globalThis.fetch =>
+  async (input, init = {}) => {
+    let at = new URL(input instanceof Request ? input.url : input);
+    let options: RequestInit = { ...init, redirect: "manual" };
+    for (let steps = 0; steps < 20; steps++) {
+      const why = barred(folder, at.hostname);
+      if (why !== undefined) throw new Error(why);
+      const response = await fetch(at, options);
+      const next = response.headers.get("location");
+      if (response.status < 300 || response.status > 399 || next === null)
+        return response;
+      await response.body?.cancel();
+      const to = new URL(next, at);
+      const headers = new Headers(options.headers);
+      // What is for one site is not for the next.
+      if (to.origin !== at.origin)
+        for (const name of ["authorization", "cookie"]) headers.delete(name);
+      options = { ...options, headers };
+      if (response.status < 307 && (options.method ?? "GET") !== "GET") {
+        headers.delete("content-type");
+        const { body: _sent, ...rest } = options;
+        options = { ...rest, method: "GET" };
+      }
+      at = to;
+    }
+    throw new Error("it leads on and on");
+  };
+
 /** This computer itself: a name someone else gives out must not lead there. */
 const LOOPS =
   /^(127\.|0\.|169\.254\.|::1$|::$|fe80:|::ffff:(127|0|169\.254)\.)/i;

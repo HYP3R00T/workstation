@@ -14,7 +14,7 @@ import {
   type Tool,
 } from "../../engine/mcp.ts";
 import { fenced } from "../../fence/fence.ts";
-import { barred } from "../../fence/network.ts";
+import { fetchFor } from "../../fence/network.ts";
 import { filled, type ServerFile } from "./file.ts";
 
 /** A package runner may have to fetch the server first. */
@@ -97,15 +97,12 @@ export async function connect(
     ...(protocol === undefined ? {} : { protocol }),
   });
   const own = filled(file, secrets);
-  if (file.kind === "http") {
-    const why = barred(cwd, new URL(file.config.url).hostname);
-    if (why !== undefined) throw new Error(why);
-  }
   const transport =
     file.kind === "http"
       ? new StreamableHttpTransport({
           url: file.config.url,
           headers: own,
+          fetch: fetchFor(cwd),
           ...(auth === undefined ? {} : { authProvider: auth }),
         })
       : new PipeTransport({

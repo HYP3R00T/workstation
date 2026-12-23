@@ -3,15 +3,17 @@ import assert from "node:assert/strict";
 import { mkdir, readFile, rm } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
+import { after, before, describe, type TestContext, test } from "node:test";
 import type { Project, Workspace } from "@workstation/protocol";
 import type { ScriptedCore } from "../testing/scripted-core.ts";
+import type { ServerFile } from "../tools/server/file.ts";
 
 const { home, removeHome } = await import("../testing/throwaway-home.ts");
 const { NoBrowser } = await import("../machine/chromium.ts");
 const { Pages } = await import("../machine/pages.ts");
 const { scriptedCore } = await import("../testing/scripted-core.ts");
 const { fenceState, openFence } = await import("./fence.ts");
+const { connect } = await import("../tools/server/line.ts");
 const { named } = await import("./network.ts");
 
 await openFence();
@@ -30,6 +32,9 @@ before(async () => {
   await mkdir(folder);
   outside = createServer((ask, reply) => {
     reached.push(ask.url ?? "");
+    // The same place by a name of its own, which no list has.
+    if (ask.url === "/on")
+      reply.writeHead(307, { location: `http://127.0.0.1:${port}/elsewhere` });
     reply.end("OUTSIDE");
   }).listen(0, "127.0.0.1");
   await new Promise((done) => outside.once("listening", done));
@@ -130,6 +135,73 @@ describe("a limited network", { skip: state.on ? false : state.why }, () => {
       true,
     );
     assert.deepEqual(reached, []);
+  });
+
+  /** Whether what the agent's browser has open came from outside. */
+  const seen = async (args: Record<string, unknown>) =>
+    /OUTSIDE/.test((await s.tool(id, "browser", args)).text);
+  const chromium = async (t: TestContext) => {
+    const { text } = await s.tool(id, "browser", { url: "about:nothing" });
+    if (!/Chromium nor Chrome/.test(text)) return true;
+    t.diagnostic(text);
+    return false;
+  };
+
+  test("off: a page the person opened is held to it, for them and the agent", async (t) => {
+    if (!(await chromium(t))) return;
+    // Chromium wants a short path for what it keeps there.
+    const temp = process.env.TMPDIR;
+    process.env.TMPDIR = "/tmp";
+    try {
+      await s.request("POST", `/api/conversations/${id}/page`, {
+        do: "open",
+        url: `http://localhost:${port}/person`,
+      });
+    } finally {
+      process.env.TMPDIR = temp;
+    }
+    assert.equal(await seen({ url: `http://localhost:${port}/agent` }), false);
+    assert.deepEqual(reached, []);
+    await s.request("POST", `/api/conversations/${id}/page`, { do: "close" });
+  });
+
+  test("switched off while a page is open: the agent has that page no more", async (t) => {
+    if (!(await chromium(t))) return;
+    await limit(null);
+    const url = `http://localhost:${port}/before`;
+    assert.equal(await seen({ url }), true);
+    await limit([]);
+    reached.length = 0;
+    const on = await s.tool(id, "browser", {});
+    assert.match(on.text, /No page is open/);
+    assert.equal(await seen({ url }), false);
+    assert.deepEqual(reached, []);
+    await s.request("POST", `/api/conversations/${id}/page`, { do: "close" });
+  });
+
+  test("off: the search for MCP servers is held to it too", async () => {
+    const found = await s.tool(id, "find_mcp_servers", { query: "github" });
+    assert.match(
+      found.text,
+      /out of reach: the network of this project is off/,
+    );
+    assert.equal(found.isError, true);
+  });
+
+  test("named sites: an MCP server cannot send Core on to another", async () => {
+    await limit(["localhost"]);
+    reached.length = 0;
+    await assert.rejects(
+      connect(
+        {
+          kind: "http",
+          config: { type: "http", url: `http://localhost:${port}/on` },
+        } as unknown as ServerFile,
+        { cwd: folder, secrets: {} },
+      ),
+      /127\.0\.0\.1 is out of reach/,
+    );
+    assert.deepEqual([...new Set(reached)], ["/on"]);
   });
 
   test("named sites: those only, and the agent is told what was refused", async () => {

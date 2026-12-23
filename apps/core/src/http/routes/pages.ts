@@ -21,8 +21,12 @@ export function pagesRoutes({ on, streams, options }: Api): void {
   });
   on("POST", "/api/conversations/:n/page", async (c, id) => {
     const act = await c.body(PageAct);
-    conversation.store.stored(conversation.store.state, id);
-    await pages.act(id, act).catch(refused);
+    const { state } = conversation.store;
+    const folder = conversation.folders.folderOf(
+      state,
+      conversation.store.stored(state, id),
+    );
+    await pages.act(id, act, folder).catch(refused);
   });
   on("POST", "/api/conversations/:n/page/at", async (c, id) => {
     const at = await c.body(PagePoint);

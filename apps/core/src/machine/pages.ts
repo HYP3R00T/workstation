@@ -9,6 +9,7 @@ import type {
   PagePoint,
   PageState,
 } from "@workstation/protocol";
+import { sandboxOf } from "../fence/sandbox.ts";
 import {
   type OpenPage,
   onPage,
@@ -37,6 +38,8 @@ const MOST_OPEN = 2;
 
 type Session = {
   open: Promise<OpenPage>;
+  /** The limits its browser was started with, which hold it to its end. */
+  held: string;
   /** Calls working on it now, one after another. */
   turn: Promise<unknown>;
   working: number;
@@ -45,6 +48,12 @@ type Session = {
   size: SizeName;
   /** The lines the agent was told last, to say what changed. */
   told?: { address: string; lines: string[] };
+};
+
+/** What a project's sandbox holds a browser to; a page opened under other limits is not for its agents. */
+const limitsOf = (folder: string | undefined): string => {
+  const { scratch, sites, read } = sandboxOf(folder) ?? {};
+  return JSON.stringify([scratch, sites, read]);
 };
 
 type Watcher = (event: PageEvent) => void;
@@ -79,8 +88,14 @@ export class Pages {
   /** How the things the person pointed at looked then, by conversation and path. */
   readonly #picks = new Map<number, Map<string, string>>();
 
-  has(id: number): boolean {
-    return this.#open.has(id);
+  has(id: number, folder?: string): boolean {
+    return this.#open.get(id)?.held === limitsOf(folder);
+  }
+
+  /** Its page, opened anew when the limits of the work are others than it was opened with. */
+  async #session(id: number, folder: string | undefined): Promise<Session> {
+    if (!this.has(id, folder)) await this.close(id);
+    return this.#open.get(id) ?? (await this.#start(id, folder));
   }
 
   /**
@@ -94,7 +109,7 @@ export class Pages {
     /** Where the conversation works, for its project's sandbox. */
     folder?: string,
   ): Promise<T> {
-    const session = this.#open.get(id) ?? (await this.#start(id, folder));
+    const session = await this.#session(id, folder);
     session.working += 1;
     const run = session.turn.then(async () => {
       const open = await session.open;
@@ -143,6 +158,7 @@ export class Pages {
     }
     const session: Session = {
       open: openPage({ ...SIZES.desktop, folder }),
+      held: limitsOf(folder),
       turn: Promise.resolve(),
       working: 0,
       quiet: undefined,
@@ -254,11 +270,11 @@ export class Pages {
   }
 
   /** Does what the person does with the page, also while the agent works on it. */
-  async act(id: number, act: PageAct): Promise<void> {
+  async act(id: number, act: PageAct, folder?: string): Promise<void> {
     if (act.do === "close") return this.close(id);
     if (act.do === "open") {
       const url = webAddress(act.url);
-      const session = this.#open.get(id) ?? (await this.#start(id));
+      const session = await this.#session(id, folder);
       this.#rest(id, session);
       const { page } = await session.open;
       return page.open(url);

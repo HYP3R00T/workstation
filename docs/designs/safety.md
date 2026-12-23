@@ -42,7 +42,7 @@ The fence keeps programs from answering for the owner; it does not keep them fro
 
 ### Its network
 
-The network is on, off, or open to named sites only (`fence/network.ts`). Off or limited, the project's work has a network of its own with nothing in it, which its commands and browser share. A program that ignores the limit reaches nothing, and no name is looked up. The one way out is a proxy in Core, which passes on what goes to a named site and refuses a name that leads back to this computer. Common tools (git over https, gh, curl, npm, pnpm, uv, Go, Node) use it by themselves. Web search needs an open network; `web_fetch` and MCP servers at an address follow the list. A server started in there is offered on this computer under the same port.
+The network is on, off, or open to named sites only (`fence/network.ts`). Off or limited, the project's work has a network of its own with nothing in it, which its commands and browser share. A program that ignores the limit reaches nothing, and no name is looked up. The one way out is a proxy in Core, which passes on what goes to a named site and refuses a name that leads back to this computer. Common tools (git over https, gh, curl, npm, pnpm, uv, Go, Node) use it by themselves. What Core fetches itself for the work follows the list at each step, also where a site leads on to another: `web_fetch`, the search for MCP servers, and MCP servers at an address with their sign-in (`fetchFor`). Web search needs an open network. A page that is open in the browser when the limits change, by the agent or by the owner, is closed before the agent's next look. A server started in there is offered on this computer under the same port.
 
 What the limit cannot do:
 

@@ -13,6 +13,7 @@ import {
   startMcpSignIn,
   waitForLoopbackSignIn,
 } from "../../engine/mcp.ts";
+import { fetchFor } from "../../fence/network.ts";
 import { given } from "../../shared/given.ts";
 import { writePrivateFile } from "../../storage/home.ts";
 import { fill, type ServerFile } from "./file.ts";
@@ -46,12 +47,19 @@ export class SignIns {
   }
 
   /** For the connection: a fresh token at each use, or none before the first sign-in. */
-  provider(key: string, file: HttpFile, secrets: Record<string, string>) {
+  provider(
+    key: string,
+    file: HttpFile,
+    secrets: Record<string, string>,
+    /** Where the work that uses it is. */
+    cwd: string,
+  ) {
     return createMcpAuthProvider({
       serverUrl: file.config.url,
       store: this.#store(key),
       settings: () => settingsOf(file, secrets),
       clientName: CLIENT,
+      fetch: fetchFor(cwd),
       onChallenge: (challenge) => this.#challenges.set(key, challenge),
     });
   }
@@ -64,6 +72,7 @@ export class SignIns {
     key: string,
     file: HttpFile,
     secrets: Record<string, string>,
+    cwd: string,
   ): Promise<{ page?: string; done: Promise<void> }> {
     this.#waiting.get(key)?.abort();
     const stop = new AbortController();
@@ -81,6 +90,7 @@ export class SignIns {
       settings,
       redirectUrl,
       clientName: CLIENT,
+      fetch: fetchFor(cwd),
       signal: AbortSignal.any([stop.signal, AbortSignal.timeout(WAIT_MS)]),
       ...given({ challenge: this.#challenges.get(key) }),
     };

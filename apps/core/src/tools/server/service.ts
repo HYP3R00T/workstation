@@ -239,7 +239,7 @@ export class McpServers {
           ? error
           : new WorkspaceError(502, `It did not start: ${why(error)}`);
       const { page, done } = await this.#signIns
-        .start(key, file, { ...where.secrets })
+        .start(key, file, { ...where.secrets }, where.cwd)
         .catch((problem) => {
           throw new WorkspaceError(502, `Sign-in failed: ${why(problem)}`);
         });
@@ -394,7 +394,7 @@ export class McpServers {
         secrets: own,
         ...(file.kind === "http" &&
         !("Authorization" in (file.config.headers ?? {}))
-          ? { auth: this.#signIns.provider(key, file, own) }
+          ? { auth: this.#signIns.provider(key, file, own, cwd) }
           : {}),
       });
       open = { key, line };

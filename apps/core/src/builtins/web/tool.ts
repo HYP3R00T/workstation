@@ -3,7 +3,7 @@
 
 import { defineExtension, defineTool } from "../../engine/durable.ts";
 import { int, obj, opt, str } from "../../engine/schema.ts";
-import { barred } from "../../fence/network.ts";
+import { barred, fetchFor } from "../../fence/network.ts";
 import { documentKind, documentText } from "../../files/documents/document.ts";
 import { withPage } from "../../machine/chromium.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
@@ -61,25 +61,6 @@ async function readBody(
 function signalFor(outer: AbortSignal | undefined): AbortSignal {
   const timeout = AbortSignal.timeout(TIMEOUT_MS);
   return outer === undefined ? timeout : AbortSignal.any([outer, timeout]);
-}
-
-/** Fetches an address, held at each step to the sites the project may reach. */
-async function reach(
-  url: URL,
-  folder: string | undefined,
-  options: RequestInit,
-): Promise<Response> {
-  for (let at = url, steps = 0; steps < 20; steps++) {
-    const why = barred(folder, at.hostname);
-    if (why !== undefined) throw new Error(why);
-    const response = await fetch(at, { ...options, redirect: "manual" });
-    const next = response.headers.get("location");
-    if (response.status < 300 || response.status > 399 || next === null)
-      return response;
-    await response.body?.cancel();
-    at = new URL(next, at);
-  }
-  throw new Error("it leads on and on");
 }
 
 type Reading = { whole: string; title?: string | undefined; note?: string };
@@ -175,7 +156,7 @@ export const webFetch = defineTool({
       return refusal("Only http and https addresses can be read.");
     let response: Response;
     try {
-      response = await reach(url, api.env?.cwd, {
+      response = await fetchFor(api.env?.cwd)(url, {
         headers: {
           "user-agent": AGENT,
           accept: "text/html,application/json,text/*;q=0.9,*/*;q=0.5",
