@@ -519,6 +519,10 @@ export function Chat({
               }}
               onStop={stop}
               controls={composerControls}
+              blind={
+                (place.conversation ?? conversation.providers)?.controls
+                  ?.images === false
+              }
               {...(placeholder === undefined ? {} : { placeholder })}
             />
           </div>

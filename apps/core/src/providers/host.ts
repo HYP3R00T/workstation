@@ -36,6 +36,7 @@ import { builtinModels } from "../engine/ai-providers.ts";
 import { isFreeModel } from "../engine/free-models.ts";
 import type { Logger } from "../logging/logger.ts";
 import { given } from "../shared/given.ts";
+import { withChatgptImages } from "./chatgpt-images.ts";
 import { FileCredentialStore } from "./credentials.ts";
 import { keyPageOf } from "./key-links.ts";
 import { Logins, ProviderError } from "./logins.ts";
@@ -126,9 +127,11 @@ export class ProviderHost {
     });
     for (const id of LEFT_OUT) models.deleteProvider(id);
     const openai = models.getProvider("openai");
+    const codex = models.getProvider("openai-codex");
     for (const provider of [
       ...options.builtin,
       ...(openai === undefined ? [] : [openaiDecisions(openai)]),
+      ...(codex === undefined ? [] : [withChatgptImages(codex)]),
       ...(options.extra ?? []),
     ]) {
       models.setProvider(provider);

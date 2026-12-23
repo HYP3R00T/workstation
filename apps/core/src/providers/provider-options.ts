@@ -18,16 +18,27 @@ const FAST = new Set([
 /** The provider and request API Answer length applies to: a ChatGPT (Codex) sign-in. */
 const LENGTH = "openai-codex/openai-codex-responses";
 
-type ModelLike = { provider: string; api: string; id?: string };
+type ModelLike = {
+  provider: string;
+  api: string;
+  id?: string;
+  input?: readonly string[];
+};
 
 /** Which of the model picker's provider controls a model really has. */
 export function controlsFor(model: ModelLike | undefined): {
   fast: boolean;
   answerLength: boolean;
+  images: boolean;
 } {
   const key =
     model === undefined ? "" : `${baseProvider(model.provider)}/${model.api}`;
-  return { fast: FAST.has(key), answerLength: key === LENGTH };
+  return {
+    fast: FAST.has(key),
+    answerLength: key === LENGTH,
+    // Of a model nothing says so of, pictures are let through.
+    images: model?.input?.includes("image") ?? true,
+  };
 }
 
 /** The body with the conversation's controls applied, or undefined when nothing changes. */

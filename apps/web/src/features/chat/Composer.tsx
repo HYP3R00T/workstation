@@ -52,6 +52,7 @@ export function Composer({
   onStop,
   onContinue,
   controls,
+  blind = false,
   placeholder = "Message the agent",
   attachments = false,
   skills = [],
@@ -78,6 +79,8 @@ export function Composer({
   attachments?: boolean;
   /** Choices for the next message, at the right under the box: the model and its thinking level. */
   controls?: ReactNode;
+  /** The model does not see pictures. */
+  blind?: boolean;
   placeholder?: string;
   /** `steer` joins the work under way; without a mode, a message sent while busy waits for the answer. */
   onSend: (text: string, mode?: "steer", attachments?: Attachments) => void;
@@ -508,6 +511,11 @@ export function Composer({
               onChoose={chooseMark}
             />
             <div className="flex-1" />
+            {blind && attached.length > 0 && problem === undefined ? (
+              <span role="status" className="text-xs text-warning">
+                This model can't see pictures.
+              </span>
+            ) : null}
             {problem !== undefined ? (
               <span role="alert" className="text-xs text-destructive">
                 {problem}

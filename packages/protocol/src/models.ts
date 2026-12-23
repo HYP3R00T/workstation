@@ -180,6 +180,8 @@ export type AnswerLength = z.infer<typeof AnswerLength>;
 export const ModelControls = z.object({
   fast: z.boolean(),
   answerLength: z.boolean(),
+  /** Whether it sees the pictures in a message. */
+  images: z.boolean(),
 });
 
 export type ModelControls = z.infer<typeof ModelControls>;

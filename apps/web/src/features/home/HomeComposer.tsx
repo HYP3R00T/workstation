@@ -121,6 +121,13 @@ export function HomeComposer({
             }}
           />
           <span className="flex-1" />
+          {images.length > 0 &&
+          workspace?.conversations.find((item) => item.id === coordinator)
+            ?.controls?.images === false ? (
+            <span role="status" className="text-xs text-warning">
+              This model can't see pictures.
+            </span>
+          ) : null}
           <ModelControl
             state={settingOf(
               providers,

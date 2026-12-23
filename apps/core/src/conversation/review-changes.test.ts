@@ -61,10 +61,15 @@ test("Fast asks OpenAI for priority, answer length sets Codex verbosity, others 
     undefined,
   );
   assert.equal(withProviderOptions(openai, {}, {}), undefined);
-  assert.deepEqual(controlsFor(codex), { fast: true, answerLength: true });
+  assert.deepEqual(controlsFor({ ...codex, input: ["text"] }), {
+    fast: true,
+    answerLength: true,
+    images: false,
+  });
   assert.deepEqual(controlsFor(undefined), {
     fast: false,
     answerLength: false,
+    images: true,
   });
 });
 
