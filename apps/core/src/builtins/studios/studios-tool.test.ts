@@ -1,8 +1,10 @@
 // The `studios` tool through a running Core: making a studio, reading its errors, and asking before starting another's.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import {
   cp,
+  mkdir,
   mkdtemp,
   readdir,
   readFile,
@@ -217,6 +219,44 @@ test("an agent offers a studio's tools outside its project, Athena among them", 
   );
   const none = await studios(here, { action: "offer", id: "hello", to: "Sea" });
   assert.equal(none.isError, true);
+});
+
+test("a studio kept elsewhere runs from its own folder after a yes, and is forgotten without a trace on it", async () => {
+  const here = await chat();
+  const folder = join(base, "repos", "garden");
+  await mkdir(join(base, "repos"));
+  const make = {
+    action: "create",
+    name: "Garden",
+    description: "Beds",
+    folder,
+  };
+  const refused = await studios(here, make, false);
+  assert.equal(refused.isError, true);
+  assert.equal(existsSync(folder), false);
+  const made = await studios(here, make, true);
+  assert.match(made.question ?? "", /Make Garden there\?/);
+  assert.match(made.text, new RegExp(`garden .*on|running.*${folder}`));
+
+  const gone = await studios(here, { action: "forget", id: "garden" });
+  assert.equal(gone.isError, false, gone.text);
+  assert.ok(existsSync(join(folder, "studio.json")));
+  assert.doesNotMatch((await studios(here, { action: "list" })).text, /garden/);
+
+  const other = await chat();
+  const added = await studios(other, { action: "add", folder }, true);
+  assert.match(added.question ?? "", /Add the studio Garden\?/);
+  assert.match(added.text, new RegExp(folder));
+  for (const wrong of [folder, base, "garden"])
+    assert.equal(
+      (await studios(other, { action: "add", folder: wrong })).isError,
+      true,
+      wrong,
+    );
+  assert.equal(
+    (await studios(other, { action: "forget", id: "video-editor" })).isError,
+    true,
+  );
 });
 
 test("where the agent cannot ask, another's studio stays off", async () => {

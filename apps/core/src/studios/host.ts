@@ -26,7 +26,12 @@ import { StudioConfig } from "./config.ts";
 import { studioProject } from "./conversations.ts";
 import { copyTemplate, studioId } from "./create.ts";
 import { packData } from "./data-file.ts";
-import { apiMisfit, type FoundStudio, findStudios } from "./manifest.ts";
+import {
+  apiMisfit,
+  type FoundStudio,
+  findStudios,
+  readStudio,
+} from "./manifest.ts";
 import { offer, offeredIn, offerPlace } from "./offer.ts";
 import { type SettingValue, StudioSettings } from "./settings.ts";
 import { Studio } from "./studio.ts";
@@ -263,25 +268,31 @@ export class StudioHost {
     this.#tellList();
   }
 
-  /** Makes a studio from the template in the owner's studio folder, and switches it on. */
+  /** Makes a studio from the template, in the owner's studio folder unless `folder` says where, and switches it on. */
   async create(input: {
     name: string;
     description?: string;
+    folder?: string;
     conversationId: number;
   }): Promise<StudioInfo> {
     const id = studioId(input.name);
-    const folder = join(this.#options.home, id);
+    const folder = input.folder ?? join(this.#options.home, id);
     if (
       this.#entries.has(id) ||
       (await stat(folder).catch(() => undefined)) !== undefined
     )
-      throw new StudioError(409, `There is already a studio ${id}.`);
+      throw new StudioError(
+        409,
+        `There is already a studio ${id}, or something at ${folder}.`,
+      );
     await copyTemplate(folder, {
       id,
       name: input.name,
       description: input.description ?? "",
     });
     await this.#config.setMadeIn(id, input.conversationId);
+    if (input.folder !== undefined)
+      await this.#config.setFolders([...this.#config.folders, folder]);
     await this.scan();
     return this.setEnabled(id, true);
   }
@@ -289,6 +300,42 @@ export class StudioHost {
   /** The conversation an agent made the studio in, if one did. */
   madeIn(id: string): number | undefined {
     return this.#config.madeIn(id);
+  }
+
+  /** What a folder kept elsewhere holds, which `add` would bring here. */
+  async at(folder: string): Promise<StudioManifest> {
+    const found = await readStudio(folder);
+    if (found?.manifest === undefined)
+      throw new StudioError(
+        400,
+        found?.error ?? `${folder} is not a studio: it has no studio.json.`,
+      );
+    const known = this.#entries.get(found.manifest.id);
+    if (known !== undefined)
+      throw new StudioError(
+        409,
+        `There is already a studio ${known.manifest.id}, in ${known.folder}.`,
+      );
+    return found.manifest;
+  }
+
+  /** Runs a studio from where it is: its folder stays there, a repository of its own if it is one. */
+  async add(folder: string): Promise<StudioInfo> {
+    const { id } = await this.at(folder);
+    await this.setFolders([...this.#config.folders, folder]);
+    return this.setEnabled(id, true);
+  }
+
+  /** Forgets a studio kept elsewhere. Its folder and its data stay. */
+  async forget(id: string): Promise<void> {
+    const { folder } = this.#entry(id);
+    if (!this.#config.folders.includes(folder))
+      throw new StudioError(
+        400,
+        `${id} is not kept elsewhere: it is in ${folder}. Switch it off instead.`,
+      );
+    await this.setEnabled(id, false);
+    await this.setFolders(this.#config.folders.filter((one) => one !== folder));
   }
 
   async setFolders(folders: string[]): Promise<StudioList> {

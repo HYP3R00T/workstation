@@ -1,6 +1,8 @@
 // The `studios` tool: an agent makes a studio from the template, switches studios on and off, reloads them and reads
 // their errors; `studio_screen` (screen.ts) looks at one. A studio's code runs as the owner, so switching on one the agent did not make in this conversation
 // waits for the owner's yes. The design note is docs/designs/studios.md.
+import { homedir } from "node:os";
+import { isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   STUDIO_PARTS,
@@ -102,6 +104,50 @@ export async function switchStudio(
   return text(show(await host.setEnabled(id, on)));
 }
 
+/** Where the agent says a studio is or goes, outside the owner's studio folder. */
+const placeOf = (path: string): string => {
+  const full = path.trim().replace(/^~(?=\/)/, homedir());
+  if (!isAbsolute(full)) throw new Error("Give the folder's full path.");
+  return resolve(full);
+};
+
+/** Takes in a studio kept elsewhere, or makes one there, once the person agrees. */
+async function elsewhere(
+  folder: string,
+  make: { name: string; description: string } | undefined,
+  api: ToolExecutionApi,
+  context: Context,
+) {
+  const { host } = studioTools;
+  if (host === undefined) return refusal("Studios are not running.");
+  const { name } = make ?? (await host.at(folder));
+  const said = await askPerson(
+    {
+      title:
+        make === undefined ? `Add the studio ${name}?` : `Make ${name} there?`,
+      message:
+        make === undefined
+          ? `It stays in ${folder} and is switched on. Its code can read and change your files, and use the network.`
+          : `In ${folder}, outside your studio folder.`,
+      kind: "confirm",
+    },
+    "Studios",
+    api,
+    context,
+  );
+  if (said.kind === "wait") return WAITING;
+  if (said.kind === "no") return refusal(said.why);
+  const studio =
+    make === undefined
+      ? await host.add(folder)
+      : await host.create({
+          ...make,
+          folder,
+          conversationId: Number(api.conversationId),
+        });
+  return text(show(studio));
+}
+
 /** Switches a studio's tools on in more places than its own project, which asks the person, or off again. */
 async function offerStudio(
   id: string,
@@ -135,11 +181,13 @@ async function offerStudio(
 const studiosTool = defineTool({
   name: NAME,
   description:
-    'Studios are small apps inside Workstation, each a folder of code with screens for the person and tools for agents. When someone wants a place to do a kind of work (edit videos, track reading, sort photos), make one. action "list": every studio, its state, folder, error, and the programs it needs that are not installed. "create": a new working studio from the template, switched on; give its name and a one-line description, then edit its files, which load as you save. "on" and "off" switch one; "on" for a studio you did not make in this conversation asks the person first. "reload": load it again now. "errors": its newest errors, with their place in its code. Errors its screens make in the browser are not among them: see studio_screen. "set": change one of its settings, but not a secret, which the person gives in Preferences, Studios. "show": open one of its screens for the person, or move it to another place with params, while they watch. "undo": take back the last change made to its data, by whoever made it. "offer": its tools are on in its own project only; switch them on elsewhere too, which asks the person, or off again.',
+    'Studios are small apps inside Workstation, each a folder of code with screens for the person and tools for agents. When someone wants a place to do a kind of work (edit videos, track reading, sort photos), make one. action "list": every studio, its state, folder, error, and the programs it needs that are not installed. "create": a new working studio from the template, switched on; give its name and a one-line description, then edit its files, which load as you save; a folder too when it belongs elsewhere, such as a repository of its own, which asks the person. "add": run a studio that is kept in another folder, from there, which asks the person; "forget" takes it off the list and leaves its folder. "on" and "off" switch one; "on" for a studio you did not make in this conversation asks the person first. "reload": load it again now. "errors": its newest errors, with their place in its code. Errors its screens make in the browser are not among them: see studio_screen. "set": change one of its settings, but not a secret, which the person gives in Preferences, Studios. "show": open one of its screens for the person, or move it to another place with params, while they watch. "undo": take back the last change made to its data, by whoever made it. "offer": its tools are on in its own project only; switch them on elsewhere too, which asks the person, or off again.',
   parameters: obj({
     action: oneOf([
       "list",
       "create",
+      "add",
+      "forget",
       "on",
       "off",
       "reload",
@@ -149,7 +197,13 @@ const studiosTool = defineTool({
       "show",
       "undo",
     ]),
-    id: opt(str({ description: "All but list and create: its id." })),
+    id: opt(str({ description: "All but list, create and add: its id." })),
+    folder: opt(
+      str({
+        description:
+          "add: the studio's folder. create: the new folder, only when it goes elsewhere than the person's studio folder. A full path.",
+      }),
+    ),
     setting: opt(str({ description: "set: its key from list." })),
     value: opt(
       str({ description: "set: the new value as JSON; null for the default." }),
@@ -192,21 +246,39 @@ const studiosTool = defineTool({
       if (args.action === "create") {
         const name = args.name?.trim() ?? "";
         if (name === "") return refusal("Give the studio's name.");
+        const description = args.description?.trim() ?? "";
+        if (args.folder !== undefined)
+          return await elsewhere(
+            placeOf(args.folder),
+            { name, description },
+            api,
+            context,
+          );
         const made = await host.create({
           name,
-          description: args.description?.trim() ?? "",
+          description,
           conversationId: Number(api.conversationId),
         });
         return text(
           `Made and switched on.\n${show(made)}\nIt now holds the template: read its AGENTS.md first, then change it. What a studio may use is typed in ${API_TYPES}. The person opens it under Studios. Its own tools are on in the conversations of its project, "${made.name}"; "offer" switches them on elsewhere.`,
         );
       }
+      if (args.action === "add")
+        return await elsewhere(
+          placeOf(args.folder ?? ""),
+          undefined,
+          api,
+          context,
+        );
       const id = args.id?.trim() ?? "";
       if (id === "") return refusal("Give the studio's id from list.");
       switch (args.action) {
         case "on":
         case "off":
           return await switchStudio(id, args.action === "on", api, context);
+        case "forget":
+          await host.forget(id);
+          return text("Forgotten. Its folder and its data stay.");
         case "set": {
           const { setting = "", value = "null" } = args;
           if (
