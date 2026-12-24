@@ -109,6 +109,7 @@ Run `shellcheck scripts/*.sh` to lint the Bash scripts.
 - A commit that changes what agents, studios or programs may do ends with a line that says so in plain words, among its trailers: `Allows: A studio can play sound. That includes recording from the microphone.` Say what it opens also where that was not the aim, or `Allows: nothing new`. The card that asks for an update shows these lines first. It also names each commit without one that touches what holds agents (`HOLDS`, `worktrees/finished.ts`).
 - Run `prek run --all-files` to check tracked files. Use `prek run --files <paths>` to include untracked files. Some hooks fix whitespace or line endings. Review any edits and rerun the checks.
 - GitHub Actions runs the same all-files check with the official prek action on pull requests and pushes to `main`.
+- A push to `main` also makes a release, whose version and notes come from the commits: [Releases and updates](designs/releases.md). So write the subject of a `feat` or `fix` for the person who uses Workstation. `node scripts/release.ts plan --to <folder>` shows what the next one would say.
 
 ## Documentation
 

@@ -10,7 +10,7 @@ Workstation is Rajesh's own workspace, and it is developed by agents working wit
 - Never answer a card for him, by any way: no agent and no coding session gives his yes, not by a click, a key, a script or a request to Core, also when his wish seems clear. Ask him, and wait.
 - Commit only when he says so, in focused Conventional Commits. Never push without his word.
 - He decides when `dev` becomes a pull request into `main` and when it merges. Prefer small, frequent pull requests.
-- All packages share one version and are released together.
+- All packages share one version and are released together. A merge into `main` publishes a beta by itself ([Releases and updates](docs/designs/releases.md)); only he starts a stable release. Never write a version number, tag or release by hand.
 - Test against a second Core, never his running one. Second Cores come only from `node scripts/preview.ts start` (a copy of his data, without sign-ins when an agent starts it; `--empty` for an empty home on the stub model, for drills) and stop only with `node scripts/preview.ts stop` (with the same `--empty`), which stops the one it started by its recorded PID. Never stop a process by name or pattern.
 - Data made while developing is dummy data: wipe it without making backups.
 - When he asks to upgrade pi, follow [Upgrading pi](docs/pi-upgrades.md): it ends with recommending the new features that would help, and building the ones he says yes to.
