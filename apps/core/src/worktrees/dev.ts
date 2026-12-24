@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { needSystemProgram, systemProgram } from "../fence/system-programs.ts";
 import { quote } from "../shared/shell.ts";
-import { APP, CODE, DEVELOPMENT } from "../storage/app.ts";
+import { APP, CODE, DEVELOPMENT, packageIn } from "../storage/app.ts";
 import {
   DEV_BRANCH,
   devState,
@@ -26,11 +26,39 @@ const run = promisify(execFile);
 const system = async (program: string, args: string[]) =>
   run(needSystemProgram(program), args);
 
+const commits = (count: string) =>
+  `${count} ${count === "1" ? "commit" : "commits"}`;
+
+/** Where a development folder without a dev worktree stands, against the main branch and the version that runs. */
+export async function folderState(
+  folder: string,
+  runs = packageIn(CODE)?.commit,
+): Promise<string> {
+  const said = `No dev worktree: development happens in ${folder}`;
+  if ((await mainTree(folder)) === undefined) return `${said}.`;
+  const branch = await git(folder, ["rev-parse", "--abbrev-ref", "HEAD"]);
+  const missing = (from: string) =>
+    git(folder, ["rev-list", "--count", `${from}..HEAD`]).catch(
+      () => undefined,
+    );
+  const unmerged = branch === "main" ? undefined : await missing("main");
+  const notRun = runs === undefined ? undefined : await missing(runs);
+  const changed = await git(folder, ["status", "--porcelain"]);
+  const files = changed === "" ? 0 : changed.split("\n").length;
+  return [
+    `${said}, on the branch ${branch}, at ${await git(folder, ["log", "-1", "--format=%h %s"])}.`,
+    ...(unmerged === undefined ? [] : [`${commits(unmerged)} not in main.`]),
+    ...(notRun === undefined
+      ? []
+      : [`${commits(notRun)} not in what the owner runs.`]),
+    `${files} uncommitted ${files === 1 ? "file" : "files"}, which may be somebody else's work.`,
+  ].join(" ");
+}
+
 /** Where Workstation's development stands, or the main branch's new commits brought into its dev worktree. */
 export async function devAction(action: "status" | "sync"): Promise<string> {
   const dev = await existingDevWorktree(DEVELOPMENT);
-  if (dev === undefined)
-    return `No dev worktree: development happens in ${DEVELOPMENT}${(await mainTree(DEVELOPMENT)) === undefined ? "" : `, on its checked-out branch`}.`;
+  if (dev === undefined) return folderState(DEVELOPMENT);
   if (action === "sync") return syncDev(dev);
   const state = await devState(dev);
   if (state === undefined) return `Dev worktree ${dev.path} on ${dev.branch}.`;
