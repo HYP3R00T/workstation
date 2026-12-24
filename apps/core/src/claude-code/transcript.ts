@@ -36,6 +36,8 @@ export const textIn = (content: unknown): string =>
 /** Core was gone when Claude Code asked whether it may take the step, or when it called Workstation: nothing ran. */
 export const neverRan = ({ content, isError }: StepResult): boolean =>
   isError &&
+  // A command that did run says how it ended first, whatever it printed.
+  !textIn(content).startsWith("Exit code ") &&
   /^PreToolUse:\S+ hook error|ECONNREFUSED|ECONNRESET|socket connection was closed/.test(
     textIn(content),
   );
