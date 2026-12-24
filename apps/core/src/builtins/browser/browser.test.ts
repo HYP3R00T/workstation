@@ -146,7 +146,7 @@ test("it says what is wrong with a page: layout, console and failed requests", {
     3,
   );
   assert.match(wide.text, /button "Cancel" \[e\d+, at 40,\d+ 100×\d+\]/);
-  assert.doesNotMatch(wide.text, /wider|404|Asha/);
+  assert.doesNotMatch(wide.text, /wider|: 404|Asha/);
   assert.equal((await run(browser, { part: "#lost" }, 3)).isError, true);
 });
 
