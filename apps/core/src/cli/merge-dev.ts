@@ -95,7 +95,7 @@ function checkWith(tree: string, env: NodeJS.ProcessEnv): string | undefined {
   const steps: [string, string[]][] = [
     ["install", ["install", "--frozen-lockfile", "--prefer-offline"]],
     ["typecheck", ["-r", "typecheck"]],
-    ["test", ["test"]],
+    ["test", ["exec", "vitest", "run"]],
     ["build", ["--filter", "@workstation/web", "build"]],
   ];
   for (const [name, args] of steps) {
