@@ -26,7 +26,7 @@ The Bash shell-entry hook also registers missing Git hooks when mise is activate
 Mise tasks are the front door. Run `mise tasks` to list them.
 
 - `mise run install` installs the pnpm workspace dependencies.
-- `mise run dev` starts [Workstation Dev](#workstation-dev) from this folder, `mise run dev:stop` stops it, `mise run dev:reset` deletes all it keeps, and `mise run dev:status` says whether it runs and from where.
+- `mise run dev` starts [Workstation Dev](#workstation-dev) from this folder, `mise run dev:desktop` opens its desktop app, `mise run dev:stop` stops it, `mise run dev:reset` deletes all it keeps, and `mise run dev:status` says whether it runs and from where.
 - `mise run app:install` installs Workstation from the newest commit on `main`, or one you name. From then on it has a command of its own, `workstation`, and nothing here runs it. See [The app and its parts](designs/parts.md).
 - `workstation try <branch>` runs a branch as the installed app until you keep it or go back. See [Trying a version](designs/data-and-settings.md#trying-a-version).
 - `apps/desktop` holds the desktop app. How its file is made is in [The app and its parts](designs/parts.md#a-desktop-app). Try it only with a Workstation in a scratch `WORKSTATION_HOME`. Its safety tests (`src/fence.test.ts`, `src/preview.test.ts`) need the packed app and an invisible desktop, so `pnpm test` leaves them out and says so: `pnpm test --desktop` packs it and runs them.
@@ -43,17 +43,19 @@ Two Workstations run side by side, and neither gets in the other's way:
 | -------------- | -------------------------------------- | -------------------------------------------------- |
 | What it runs   | The installed app; an update changes it | The code of a checkout, live                       |
 | Page           | <http://127.0.0.1:5173>                | <http://dev.localhost:5174>                        |
+| Desktop app    | `workstation desktop open`             | `mise run dev:desktop`                             |
 | Core           | Port 7431                              | Port 7432                                          |
 | Keeps its data | `~/.workstation` and `~/Workstation`   | `~/.workstation-dev`, with `user/Workstation` in it |
 
 - **Live.** A saved file of the page shows at once, without a reload. A saved file of Core starts Dev's Core again, within seconds.
 - **Which code.** The folder `mise run dev` is run in, or `node scripts/dev.ts start --tree <checkout>` for another one, such as a worktree. There is one Dev, always at the same address: starting it from elsewhere moves it there. The amber line at the top of the page names the branch and the folder.
-- **Data.** `~/.workstation-dev` can go at any time, with `mise run dev:reset` or by hand followed by `mise run dev`. Dev answers from the scripted model until a provider is connected in it; a reset forgets that too.
+- **Data.** `~/.workstation-dev` can go at any time, with `mise run dev:reset` or by hand followed by `mise run dev`. Dev answers from the scripted model until you sign in to a provider in it, in the browser or in its app, as in the installed one. That sign-in is Dev's own, and a reset forgets it.
 - **No sign-in by hand.** The page signs each browser in by itself (`apps/web/dev.ts`). What that opens is in [Safety](designs/safety.md#workstation-dev).
-- **As a window.** `workstation desktop open --address=http://dev.localhost:5174` opens it in the installed desktop app. A change to `apps/desktop` itself is not seen there: that has to be packed.
+- **As a desktop app.** `mise run dev:desktop` opens Dev's own app, named Workstation Dev and with an amber icon, beside the installed one. It is made from `apps/desktop` in the folder that Dev runs, and made anew when that code changed: run the command again to see a change there. A change of the page shows in it at once, as in a browser. The first time takes about 20 seconds, and Electron's 120 MB if this computer has not got it yet. It needs a Wayland desktop. Closing it leaves Dev running; `dev:stop` closes both.
 - **Apart in one browser.** Browsers share cookies between all ports of one name, so Dev has a name of its own, and leads there from `127.0.0.1:5174`.
-- **What it may change.** Both its programs run inside the fence and can write to `~/.workstation-dev` alone: caches and `/tmp` are folders in there. Projects elsewhere are there to read only, so try agents' work on a project whose folder is in `~/.workstation-dev`.
-- **Memory.** About 450 MB, most of it the web dev server. Each of the two programs is ended at 1.5 GB. It runs until it is stopped or the computer restarts. Logs are `core.log` and `web.log` in its folder.
+- **What it may change.** Its programs run inside the fence and can write to `~/.workstation-dev` alone: caches and `/tmp` are folders in there. Projects elsewhere are there to read only, so try agents' work on a project whose folder is in `~/.workstation-dev`.
+- **Memory.** About 450 MB, most of it the web dev server. Each of the two programs is ended at 1.5 GB. It runs until it is stopped or the computer restarts. The desktop app takes about 440 MB more while it is open, with the same limit. Logs are `core.log`, `web.log` and `desktop.log` in its folder.
+- **Trying these scripts themselves** beside the Dev in use: `WORKSTATION_HOME=<folder>/ws WORKSTATION_DEV_PORTS=7532,5274 node scripts/dev.ts start` keeps its data in `<folder>/ws-dev`. The folder must not be in `/tmp` or `~/.cache`, where Dev has folders of its own.
 
 To try a change on real conversations, use a [preview](designs/parts.md#previews) instead.
 

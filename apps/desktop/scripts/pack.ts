@@ -3,6 +3,9 @@
 //
 //   node apps/desktop/scripts/pack.ts --to <folder> [--core <package.tar.gz> [--core-url <address>]]
 //
+// With `--dev` it is the app of Workstation Dev (scripts/dev/window.ts), with a name and an icon of its own, and only its
+// folder is made.
+//
 // With `--core` it is the download for a computer without Workstation: the same app, with the address and the checksum
 // of Core's package in `core.json`. Make them in this order: the app, Core's package naming the app's checksum
 // (`cli/pack.ts --desktop`), then the download naming Core's.
@@ -38,6 +41,7 @@ const LEFT_OUT = [
 
 const { values } = parseArgs({
   options: {
+    dev: { type: "boolean", default: false },
     to: { type: "string" },
     core: { type: "string" },
     "core-url": { type: "string" },
@@ -45,6 +49,8 @@ const { values } = parseArgs({
 });
 if (values.to === undefined) throw new Error("Say where: --to <folder>.");
 const to = resolve(values.to);
+/** What the computer tells its windows by. */
+const id = values.dev ? "workstation-dev" : "workstation";
 const about = JSON.parse(readFileSync(join(HERE, "package.json"), "utf8"));
 
 const sha256 = (file: string) =>
@@ -103,14 +109,16 @@ async function make(folder: string): Promise<void> {
   ])
     cpSync(join(HERE, name), join(app, basename(name)));
   cpSync(join(HERE, "assets"), app, { recursive: true });
+  if (values.dev) renameSync(join(app, "icon-dev.png"), join(app, "icon.png"));
+  else rmSync(join(app, "icon-dev.png"));
   writeFileSync(
     join(app, "package.json"),
     JSON.stringify({
-      name: "workstation",
-      productName: "Workstation",
+      name: id,
+      productName: values.dev ? "Workstation Dev" : "Workstation",
       version: about.version,
       main: "main.js",
-      desktopName: "workstation.desktop",
+      desktopName: `${id}.desktop`,
     }),
   );
 }
@@ -137,6 +145,7 @@ writeFileSync(
     ...{ name: "desktop", version, protocol: PROTOCOL_VERSION },
     ...{ platform: process.platform, arch: process.arch, program: PROGRAM },
     icon: "resources/app/icon.png",
+    ...(values.dev ? { dev: true } : {}),
   })}\n`,
 );
 if (values.core !== undefined) {
@@ -150,6 +159,7 @@ if (values.core !== undefined) {
     })}\n`,
   );
 }
+if (values.dev) process.exit();
 const kind =
   values.core === undefined ? "workstation-desktop" : "workstation-installer";
 const file = join(

@@ -12,8 +12,31 @@ import {
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 
+/** The app's own folder, with `part.json` in it. */
+export const FOLDER = dirname(process.execPath);
+
+export type Part = {
+  version: string;
+  protocol: number;
+  program: string;
+  /** The app of Workstation Dev. */
+  dev?: boolean;
+};
+
+export function readJson<T>(path: string): T | undefined {
+  try {
+    return JSON.parse(readFileSync(path, "utf8")) as T;
+  } catch {
+    return undefined;
+  }
+}
+export const partIn = (folder: string): Part | undefined =>
+  readJson<Part>(join(folder, "part.json"));
+
 const USUAL = join(homedir(), ".workstation");
-export const HOME = resolve(process.env.WORKSTATION_HOME || USUAL);
+/** The app of Workstation Dev never takes the owner's own Workstation for its own, however it is started. */
+const DEFAULT = partIn(FOLDER)?.dev === true ? `${USUAL}-dev` : USUAL;
+export const HOME = resolve(process.env.WORKSTATION_HOME || DEFAULT);
 export const IS_USUAL = HOME === USUAL;
 
 /** The command by a path that no agent can change; `~/.local/bin/workstation` could be another program by now. */
@@ -27,24 +50,6 @@ export const PRIVATE_TMP = join(KEPT, "tmp");
 export const INSTALLED = join(HOME, "app", "desktop");
 const CURRENT = join(INSTALLED, "current");
 const RUNNING = join(INSTALLED, "running.json");
-
-/** The app's own folder, with `part.json` in it. */
-export const FOLDER = dirname(process.execPath);
-
-export type Part = {
-  version: string;
-  protocol: number;
-  program: string;
-};
-export function readJson<T>(path: string): T | undefined {
-  try {
-    return JSON.parse(readFileSync(path, "utf8")) as T;
-  } catch {
-    return undefined;
-  }
-}
-export const partIn = (folder: string): Part | undefined =>
-  readJson<Part>(join(folder, "part.json"));
 
 /** Whether this is the app that `workstation desktop` installed, and not one opened from a download. */
 export const IS_INSTALLED = FOLDER.startsWith(INSTALLED + sep);

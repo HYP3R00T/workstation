@@ -93,9 +93,14 @@ An agent can start the app, but inside the fence it finds no sign-in and does no
 
 ## Workstation Dev
 
-[Workstation Dev](../development.md#workstation-dev) runs code that agents wrote and nobody has checked yet, so both its programs are inside the fence. There they can write to `~/.workstation-dev`, and not to the code, the installed Workstation or the owner's folder, and Core's keys of the installed one are not there. Without a fence it does not start.
+[Workstation Dev](../development.md#workstation-dev) runs code that agents wrote and nobody has checked yet, so its programs are inside the fence. There they can write to `~/.workstation-dev`, and not to the code, the installed Workstation or the owner's folder, and Core's keys of the installed one are not there. Without a fence it does not start.
 
 Its page signs in whoever opens it, so every program on this computer can use it: read what is in it, spend from a provider that is connected in it, answer its cards, switch on what its agents may change, and have commands run through it. That gets a program no further than Dev itself, because the fence is round Dev as a whole and no setting in it moves that. There `~/.workstation-dev` is all that can be changed. The caches and `/tmp` that other commands in the fence may change are folders of its own in there, so an agent in a project's sandbox does not get to them through Dev either. What Dev can read is what an agent outside a sandbox can read, which is more than a sandbox shows. So nothing that matters belongs in Dev, and it is stopped when work in a sandbox must not see the rest of the home folder. Other computers do not reach it. A website that is open in the same browser can neither read the data in it nor change anything, since Core refuses other sites there as everywhere. It can read the code of the page, which Vite gives to any studio's frame. A key in the shell's environment is not used: Dev has only the providers connected in it, and none after a reset.
+
+Its desktop app (`scripts/dev/window.ts`) is code in development too, so it runs in the fence, with two ways out:
+
+- **The screen.** A program that reaches it could type a yes of the owner's in another window. So Dev's Core and page server, through which any program can run commands, can only read the app and the command it runs, cannot see what it keeps, and have no way to the screen themselves. The code of the app has it: opening Dev's app trusts that code as far as typing and looking go.
+- **Links,** for signing in to a provider. The app writes an address in a pipe that those two cannot see, and a script outside the fence opens it in the owner's browser: web and mail addresses, and nothing else.
 
 It has a name of its own, `dev.localhost`, because a browser would send the installed one's cookie to every port of `127.0.0.1`. Its switch, `--dev`, is refused in the installed app and on the usual machine folder, `~/.workstation`.
 
