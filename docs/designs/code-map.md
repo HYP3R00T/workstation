@@ -36,6 +36,7 @@ Name a file for the one thing it holds, and begin it with a comment that says wh
 | `http/`                                | The router and one file of routes per topic in `routes/`                                                          |
 | `conversation/`                        | Conversations and the workspace. `host/` has one file per thing the host does; `host.ts` joins them               |
 | `engine/`                              | The only code that imports Pi                                                                                     |
+| `claude-code/`                         | The installed Claude Code as a model provider, and the setting for what agents run on ([Running on Claude Code](claude-code.md)) |
 | `tools/`, `builtins/`                  | The tools agents call: `bash` with its background commands, `wait`, `agent` and `ask_human` in `tools`; admin, abilities, schedule, studios, hooks, trace, models, web, search, browser, cards and afresh in `builtins` |
 | `agents/`, `skills/`, `profiles/`      | Finding agent files and skills; Workstation's own three profiles                                                  |
 | `hooks/`                               | Finding, agreeing to and running the owner's hooks                                                                |

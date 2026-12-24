@@ -1,0 +1,57 @@
+# Running on Claude Code
+
+One setting, Preferences › Runs on, says which program all agents run on: pi, with the providers the owner connects, or the Claude Code installed on the computer. A third choice, both at once, is shown as coming soon and does nothing. The setting is for everything: Athena, projects, studios, schedules, titles.
+
+Whatever Claude Code does itself is left to it: its tools for files, commands and the web, its helpers, its summaries, its MCP servers and plugins. Workstation adds what it lacks: Athena, memory, personas, schedules, studios, cards, the fence, and work that goes on after a crash. Its memory, personas, skills and conversations are the same on either program, so the setting can be changed back and forth.
+
+## The sign-in
+
+Workstation starts the `claude` command as it is, the one the owner's terminal finds, with the sign-in it has. It never asks for that sign-in, reads it or keeps it, and it offers no sign-in to a Claude account of its own: in Models & providers, Anthropic takes an API key only. An older sign-in in Core's files is not used. Anthropic allows a product to run an unmodified Claude Code that each person signed in to themselves, and does not allow it to offer a Claude sign-in or to handle its tokens. Ask Anthropic before a public release, and do not name a feature after Claude Code.
+
+When the owner's `claude` picks another account, the next message goes on there with the same conversation.
+
+The owner's settings of Claude Code are left out (`--setting-sources ""`), and so is its memory, because Workstation brings its own. Its MCP servers for every folder and its plugins are named on the command line instead.
+
+## How a conversation runs
+
+Claude Code is a provider to pi (`claude-code/claude-code.ts`), so Durable keeps the conversation as it does for any model, and the rest of Workstation sees no difference.
+
+- **One process for each conversation** (`session.ts`), started at a message and ended after ten quiet minutes. A quiet process costs no tokens. The next message goes on with the session Claude Code saved.
+- **Its steps are Durable's tool calls**, under Workstation's names (`names.ts`). Before a step, Claude Code asks Core through a hook and waits. Durable's own machinery decides: switches, the owner's hooks, cards. Then Claude Code takes the step, and Durable records what came of it (`extension.ts`).
+- **Workstation's own tools** are an MCP server in Core (`door.ts`), open only to that process, with a word that only it has. Tools that are rarely used are named and loaded when needed.
+- **At the end of a round of steps** Claude Code waits until Durable goes on, so a message written meanwhile, or a changed instruction, goes along.
+- **Instructions** are the ones pi gets, plus a short note on names. A changed paragraph is told as a note, so that the cached beginning stays. Only when something was taken away does a session get its instructions anew.
+- **Core's small questions**, such as a title, are a process each, without tools and with nothing saved (`one-shot.ts`).
+
+## Reach
+
+Claude Code itself runs outside the fence, as the program the owner installed. What an agent does with it does not:
+
+- Its commands run in the fence: Core puts the fence's own command in place of the one Claude Code was about to run.
+- The files it reads and writes are checked first, and a refusal names `ask_to_change`. The check comes before the step, so a link that changes in between is not caught, as it is with Core's own file tools.
+- Its helpers take the same way, and cannot use Workstation's own tools.
+- Its settings and sign-in, `~/.claude`, `~/.claude.json` and another account's folder, cannot be changed by an agent.
+- Its MCP servers and plugins run as they do in Claude Code: outside the fence, since the owner put them there.
+
+Secrets are in a command's environment and are taken out of what the model reads, as on pi.
+
+## When something ends
+
+Workstation keeps which steps were let go and when (`saved.ts`), and Claude Code keeps what came of each in its own transcript.
+
+- **Core ends or crashes during a step.** Claude Code finishes that one step, writes down its result, finds nobody to ask, and ends. When Core is back it waits for that process, reads the result, and goes on. The step is not run again. A step without a result is told as cut off: look before doing it again.
+- **A question waits.** The card stays, and its answer is told when it comes.
+- **The saved session is gone**, or cannot be continued. A new one begins with a short account: Claude Code's last summary, what was said since, and the way to search for the rest. It is never the whole conversation. About 40,000 characters are the most.
+- **Another model answered in between**, after the setting was changed. The session is told what was said meanwhile, in the same way.
+
+## What is different on Claude Code
+
+- Models & providers and MCP servers are not in Preferences: Claude Code has its own.
+- Making pictures, sound and video still uses the providers connected for pi.
+- Code mode and Workstation's own summaries are not there. Claude Code summarizes by itself.
+- A helper shows one line on what it does, and cannot be opened.
+- Spending limits do not count the plan. What is left of the plan is what Claude Code says with its answers.
+
+## At an update of Claude Code
+
+Check the names and arguments of its tools (`names.ts`), the hooks `PreToolUse`, `PostToolUse` and `PostToolBatch` with `updatedInput` and `updatedToolOutput`, the shape of its transcript (`transcript.ts`), and the flags in `launch.ts`. `--bare` ignores the plan's sign-in, so it must not be used, also when it becomes usual for `-p`.
