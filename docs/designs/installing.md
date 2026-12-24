@@ -45,7 +45,7 @@ A new version is tried first, and a backup is made. When it does not run well, t
 - **Stable**: the ones that proved themselves.
 - **Beta**: every change once it is merged.
 
-An app that was installed from its source has a third choice, From the code (`source`), and has it until the owner chooses another: each change once it is merged, built on that computer. It is the only one with the [sign-in with a Claude plan](releases.md#what-a-release-leaves-out).
+An app that was installed from its source has a third choice, From the code (`source`), and has it until the owner chooses another: each change once it is merged, built on that computer.
 
 ## From a change to a stable version
 

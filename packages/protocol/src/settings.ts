@@ -1226,7 +1226,7 @@ export const SETTINGS = [
     tab: "about",
     title: "Updates you get",
     description:
-      "Stable: versions that proved themselves. Beta: every change once it is in the main branch, often several a day. Workstation asks GitHub every hour. From a beta, Stable begins with the next stable version. Published versions have no sign-in with a Claude plan; an API key works.",
+      "Stable: versions that proved themselves. Beta: every change once it is in the main branch, often several a day. Workstation asks GitHub every hour. From a beta, Stable begins with the next stable version.",
     place: "machine",
     local: true,
     ownerOnly: true,
