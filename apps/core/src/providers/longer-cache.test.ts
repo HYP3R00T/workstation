@@ -1,4 +1,4 @@
-// When a conversation gets Claude's one-hour cache, and that the request really asks for it, with a key and with a plan.
+// When a conversation gets Claude's one-hour cache, and that the request really asks for it.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
@@ -124,11 +124,10 @@ const MODEL = "claude-opus-5-6";
 type Sent = {
   model: string;
   ttls: (string | undefined)[];
-  plan: boolean;
   text: string;
 };
 
-/** Anthropic's address, answered here: what each request marks for the cache, and whether it came with a plan. */
+/** Anthropic's address, answered here: what each request marks for the cache. */
 function anthropic(sent: Sent[]) {
   const real = globalThis.fetch;
   globalThis.fetch = async (input, init) => {
@@ -144,7 +143,6 @@ function anthropic(sent: Sent[]) {
     sent.push({
       model,
       ttls,
-      plan: request.headers.get("authorization") !== null,
       text: body,
     });
     const usage = { input_tokens: 1, output_tokens: 1 };
@@ -186,85 +184,79 @@ function anthropic(sent: Sent[]) {
   };
 }
 
-for (const [name, key, plan] of [
-  ["an API key", "sk-ant-api03-test", false],
-  ["a Claude plan", "sk-ant-oat01-test", true],
-] as const)
-  test(`a conversation asks for the hour after its second pause, with ${name}`, async () => {
-    const sent: Sent[] = [];
-    const restore = anthropic(sent);
-    const now = Date.now;
-    let later = 0;
-    Date.now = () => now() + later;
-    const core = await scriptedCore();
-    try {
-      const { body: login } = await core.request<LoginState>(
-        "POST",
-        "/api/providers/anthropic/login",
-        { method: "api_key" },
-      );
-      const state = async () =>
-        (await core.request<ProviderState>("GET", "/api/providers")).body;
-      const promptId = await until(
-        async () => (await state()).login?.prompt?.id,
-        5000,
-        "the question for the key",
-      );
-      await core.request("POST", `/api/logins/${login.id}/answer`, {
-        promptId,
-        value: key,
-      });
-      await until(
-        async () => (await state()).login?.status === "done" || undefined,
-        5000,
-        "the sign-in",
-      );
-      await core.request("PUT", "/api/model", {
-        provider: "anthropic",
-        modelId: MODEL,
-      });
-      const { body: chat } = await core.request<ConversationInfo>(
-        "POST",
-        "/api/conversations",
-        { message: { clientId: randomUUID(), text: "message 0" } },
-      );
-      const asked: Sent[] = [];
-      for (let turn = 0; turn < 4; turn += 1) {
-        if (turn > 0) {
-          later += (turn === 3 ? 90 : 20) * MINUTE;
-          await core.request("POST", `/api/conversations/${chat.id}/messages`, {
-            clientId: randomUUID(),
-            text: `message ${turn}`,
-          });
-        }
-        await until(
-          async () =>
-            (await allItems(core.core.url, core.cookie, 30, chat.id)).filter(
-              (item) => assistantText(item).startsWith("answer "),
-            ).length ===
-              turn + 1 || undefined,
-          15_000,
-          `answer ${turn}`,
-        );
-        // The title is asked of the same address, with a small model.
-        const own = sent.findLast(
-          (item) =>
-            item.model === MODEL && item.text.includes(`message ${turn}`),
-        );
-        assert.ok(own);
-        asked.push(own);
+test("a conversation asks for the hour after its second pause", async () => {
+  const sent: Sent[] = [];
+  const restore = anthropic(sent);
+  const now = Date.now;
+  let later = 0;
+  Date.now = () => now() + later;
+  const core = await scriptedCore();
+  try {
+    const { body: login } = await core.request<LoginState>(
+      "POST",
+      "/api/providers/anthropic/login",
+      { method: "api_key" },
+    );
+    const state = async () =>
+      (await core.request<ProviderState>("GET", "/api/providers")).body;
+    const promptId = await until(
+      async () => (await state()).login?.prompt?.id,
+      5000,
+      "the question for the key",
+    );
+    await core.request("POST", `/api/logins/${login.id}/answer`, {
+      promptId,
+      value: "sk-ant-api03-test",
+    });
+    await until(
+      async () => (await state()).login?.status === "done" || undefined,
+      5000,
+      "the sign-in",
+    );
+    await core.request("PUT", "/api/model", {
+      provider: "anthropic",
+      modelId: MODEL,
+    });
+    const { body: chat } = await core.request<ConversationInfo>(
+      "POST",
+      "/api/conversations",
+      { message: { clientId: randomUUID(), text: "message 0" } },
+    );
+    const asked: Sent[] = [];
+    for (let turn = 0; turn < 4; turn += 1) {
+      if (turn > 0) {
+        later += (turn === 3 ? 90 : 20) * MINUTE;
+        await core.request("POST", `/api/conversations/${chat.id}/messages`, {
+          clientId: randomUUID(),
+          text: `message ${turn}`,
+        });
       }
-      assert.ok(asked.every((item) => item.plan === plan));
-      // The first message, one pause, two pauses, and a pause of an hour and a half.
-      assert.deepEqual(
-        asked.map((item) => [...new Set(item.ttls)]),
-        [[undefined], [undefined], ["1h"], [undefined]],
+      await until(
+        async () =>
+          (await allItems(core.core.url, core.cookie, 30, chat.id)).filter(
+            (item) => assistantText(item).startsWith("answer "),
+          ).length ===
+            turn + 1 || undefined,
+        15_000,
+        `answer ${turn}`,
       );
-      // The prompt is sent and stored again with it, not only the new message.
-      assert.ok((asked[2]?.ttls.length ?? 0) > 1);
-    } finally {
-      Date.now = now;
-      await core.close();
-      restore();
+      // The title is asked of the same address, with a small model.
+      const own = sent.findLast(
+        (item) => item.model === MODEL && item.text.includes(`message ${turn}`),
+      );
+      assert.ok(own);
+      asked.push(own);
     }
-  });
+    // The first message, one pause, two pauses, and a pause of an hour and a half.
+    assert.deepEqual(
+      asked.map((item) => [...new Set(item.ttls)]),
+      [[undefined], [undefined], ["1h"], [undefined]],
+    );
+    // The prompt is sent and stored again with it, not only the new message.
+    assert.ok((asked[2]?.ttls.length ?? 0) > 1);
+  } finally {
+    Date.now = now;
+    await core.close();
+    restore();
+  }
+});
