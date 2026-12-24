@@ -5,12 +5,12 @@
 //   no-start    does not start on the owner's data
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runningCore, stopCore } from "../lifecycle/swap.ts";
 import { appAt, versionAt } from "../storage/app.ts";
 import { resolveHome } from "../storage/home.ts";
+import { freePort } from "./ports.ts";
 
 /** A Core of a few lines: the page, a sign-in, the workspace, and a note of each start in the owner's folder. */
 const CORE = (name: string) => `
@@ -72,14 +72,6 @@ writeFileSync(join(to, "app/open"), "");
 writeFileSync(join(to, "app/part.json"), JSON.stringify({ name: "desktop", version: "${version}", protocol: 1, platform: process.platform, arch: process.arch, program: "open" }));
 execFileSync("tar", ["-C", to, "-czf", join(to, "app.tar.gz"), "app"]);
 `;
-
-const freePort = () =>
-  new Promise<number>((done) => {
-    const probe = createServer().listen(0, "127.0.0.1", () => {
-      const { port } = probe.address() as { port: number };
-      probe.close(() => done(port));
-    });
-  });
 
 export function standIn(prefix: string) {
   const base = mkdtempSync(join(tmpdir(), prefix));

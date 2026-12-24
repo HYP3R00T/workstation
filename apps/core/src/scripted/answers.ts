@@ -420,7 +420,8 @@ const chosen: FauxResponseFactory = (context) => {
       { stopReason: "toolUse" },
     );
   const ask = /\bask me (text|single|multi|confirm)\b/i.exec(prompt);
-  if (ask !== null) {
+  // A project that went idle is told with what it was asked, which is no question to the one that is told.
+  if (ask !== null && !/^Project work in .* went idle\b/m.test(prompt)) {
     const kind = (ask[1] ?? "text").toLowerCase();
     return fauxAssistantMessage(
       [
