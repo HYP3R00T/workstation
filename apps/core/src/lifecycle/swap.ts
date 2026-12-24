@@ -65,7 +65,11 @@ export async function fenceFor(home: Home): Promise<void> {
 export const inFence = (
   program: string,
   args: string[],
-  options: { cwd?: string; timeout?: number } = {},
+  options: {
+    cwd?: string;
+    timeout?: number;
+    env?: NodeJS.ProcessEnv;
+  } = {},
 ) =>
   execFileSync(...fenced(program, args), {
     encoding: "utf8",

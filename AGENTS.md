@@ -5,13 +5,13 @@ Workstation is Rajesh's own workspace, and it is developed by agents working wit
 ## How Rajesh develops Workstation
 
 - Development happens in `~/Projects/workstation`, on the branch `dev`. Others may be working there too: stage only your own files, by name, and never switch its branch.
-- The Workstation he uses is an installed app in `~/.workstation/app`, which only an update changes. Never write there. `workstation` is its command; `mise run server` runs this folder's code, on data of its own.
-- Build one increment at a time. After each one, tell him what changed and how to try it in the isolated dev instance, then wait for his feedback.
+- The Workstation he uses is an installed app in `~/.workstation/app`, which only an update changes. Never write there. `workstation` is its command; Workstation Dev (`mise run dev`) runs this folder's code live beside it, at <http://dev.localhost:5174>, with all its data in `~/.workstation-dev`, which may be deleted at any time.
+- Build one increment at a time. After each one, tell him what changed and how to try it in Workstation Dev, then wait for his feedback.
 - Never answer a card for him, by any way: no agent and no coding session gives his yes, not by a click, a key, a script or a request to Core, also when his wish seems clear. Ask him, and wait.
 - Commit only when he says so, in focused Conventional Commits. Never push without his word.
 - He decides when `dev` becomes a pull request into `main` and when it merges. Prefer small, frequent pull requests.
 - All packages share one version and are released together. A merge into `main` publishes a beta by itself ([Releases and updates](docs/designs/releases.md)); only he starts a stable release. Never write a version number, tag or release by hand.
-- Test against a second Core, never his running one. Second Cores come only from `node scripts/preview.ts start` (a copy of his data, without sign-ins when an agent starts it; `--empty` for an empty home on the stub model, for drills) and stop only with `node scripts/preview.ts stop` (with the same `--empty`), which stops the one it started by its recorded PID. Never stop a process by name or pattern.
+- Test against a second Core, never his running one. Second Cores come only from [Workstation Dev](docs/development.md#workstation-dev), which he may have open, so say so before you move it to another checkout or reset it, and from `node scripts/preview.ts start` (a copy of his data, without sign-ins when an agent starts it; `--empty` for an empty home on the stub model, for drills) and stop only with `node scripts/preview.ts stop` (with the same `--empty`), which stops the one it started by its recorded PID. Never stop a process by name or pattern.
 - Data made while developing is dummy data: wipe it without making backups.
 - When he asks to upgrade pi, follow [Upgrading pi](docs/pi-upgrades.md): it ends with recommending the new features that would help, and building the ones he says yes to.
 - Ask him one decision at a time, and only for choices that are really his.

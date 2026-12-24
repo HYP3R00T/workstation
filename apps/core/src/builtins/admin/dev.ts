@@ -9,6 +9,9 @@ import { askPerson, WAITING } from "../agree.ts";
 import type { AdminOps } from "./ops.ts";
 import { adminTool, modeRank, refusal, text } from "./tool.ts";
 
+const CHANGED =
+  "needed, one to three plain sentences for the card: what the owner will notice, and where to look.";
+
 const part = (title: string, lines: readonly string[]): string[] =>
   lines.length === 0
     ? []
@@ -16,15 +19,22 @@ const part = (title: string, lines: readonly string[]): string[] =>
 
 /**
  * Asks the person to move the Workstation that runs to a finished commit, and starts that once they said yes. With
- * `merge` the same yes first merges dev, which must still be at that commit, into the main branch.
+ * `merge` the same yes first merges dev, which must still be at that commit, into the main branch. `changed` is what the
+ * agent says of it: agents forget to say it before the card.
  */
 async function askUpdate(
   want: string | undefined,
+  changed: string | undefined,
   ops: AdminOps,
   api: Parameters<typeof askPerson>[2],
   context: Parameters<typeof askPerson>[3],
   merge = false,
 ) {
+  const words = changed?.replace(/\s+/g, " ").trim() ?? "";
+  if (words === "" || words.length > 600)
+    return refusal(
+      "Give `changed`: in one to three plain sentences, what the owner will notice and where to look. The card shows it.",
+    );
   let next: Finished;
   try {
     // What the card names is what the yes is for, also when more is committed meanwhile.
@@ -50,9 +60,11 @@ async function askUpdate(
         : `Update Workstation to ${commit}?`,
       message: [
         `${merge ? "The merge comes first, once every check has passed. When that fails, nothing you run changes. " : ""}It restarts once running answers have ended, and goes back by itself if it does not run well.${next.lacks ? ` It leaves out ${next.lacks} ${next.lacks === 1 ? "change" : "changes"} that run now.` : ""}`,
-        ...part(`**${ALLOWS}**`, next.allows),
-        ...part(`**${SILENT}**`, next.silent),
-        ...part("**All changes:**", next.subjects),
+        ...part(ALLOWS, next.allows),
+        ...part(SILENT, next.silent),
+        ...part("All changes:", next.subjects),
+        // Last, so that no words of the agent's stand before Core's.
+        `In the agent's words: ${words}`,
       ].join("\n\n"),
       kind: "confirm",
     },
@@ -71,7 +83,7 @@ async function askUpdate(
   try {
     if (merge)
       return text(
-        await ops.merge({ action: "now", work, update: next.commit }),
+        `The owner said yes. ${await ops.merge({ action: "now", work, update: next.commit })}`,
       );
     await ops.update(next.commit, work);
   } catch (error) {
@@ -80,7 +92,7 @@ async function askUpdate(
     return refusal(why);
   }
   return text(
-    `The update to ${commit} is being made and tried, for some minutes. Then Workstation restarts, once running turns have ended, so end yours now. Core starts a turn for you here when it has ended, and says how it went.`,
+    `The owner said yes. The update to ${commit} is being made and tried, for some minutes. Then Workstation restarts, once running turns have ended, so end yours now. Core starts a turn for you here when it has ended, and says how it went.`,
   );
 }
 
@@ -112,11 +124,12 @@ export const adminDev = adminTool({
       str({ description: "preview: the checkout, such as a worktree." }),
     ),
     commit: opt(str({ description: "update: a commit or branch." })),
+    changed: opt(str({ description: `update: ${CHANGED}` })),
   }),
   replay: "unsafe",
   first: async (args, ops, api, context) =>
     args.action === "update"
-      ? askUpdate(args.commit, ops, api, context)
+      ? askUpdate(args.commit, args.changed, ops, api, context)
       : undefined,
   act: async (args, _w, ops) => {
     if (args.action === "update") throw new Error("It was asked already.");
@@ -175,6 +188,7 @@ export const adminMerge = adminTool({
           "With now: update what the owner runs to the merge as well.",
       }),
     ),
+    changed: opt(str({ description: `With update: ${CHANGED}` })),
     unit: opt(str({ description: "With cancel: the timer's name from list." })),
   }),
   replay: "unsafe",
@@ -192,7 +206,7 @@ export const adminMerge = adminTool({
         );
       if (args.update === true)
         return args.action === "now"
-          ? askUpdate("dev", ops, api, context, true)
+          ? askUpdate("dev", args.changed, ops, api, context, true)
           : refusal("update goes with now only.");
       // A merge changes the main branch. When the owner's own request is in hand (their message, or Core's quote of
       // it on the handoff whose result this turn follows up), that request is the go-ahead; otherwise the owner

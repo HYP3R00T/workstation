@@ -231,7 +231,7 @@ export function dataUserHome(home: Home, userHome = homedir()): string {
   return root === defaultMachineHome(userHome) ? userHome : join(root, "user");
 }
 
-/** The owner's own, a preview of it (scripts/preview.ts), and the one for development (mise run server). */
+/** The owner's own, a preview of it (scripts/preview.ts), and Workstation Dev (scripts/dev.ts). */
 export const COPIES = ["", "-preview", "-dev"] as const;
 
 /**

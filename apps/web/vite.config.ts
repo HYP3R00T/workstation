@@ -2,15 +2,32 @@ import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defaultAllowedOrigins, defineConfig } from "vite";
+import { workstationDev } from "./dev.ts";
 
-// In development Vite serves the app and passes the API and the login link to Core, so the browser sees one origin.
-// Both listen on loopback only. The ports match Core's defaults; override them with the same environment variables.
+// In development (scripts/dev.ts) Vite serves the app and passes the API and the login link to Core, so the browser sees
+// one origin. Both listen on loopback only.
 const corePort = process.env.WORKSTATION_CORE_PORT ?? "7431";
 const core = `http://127.0.0.1:${corePort}`;
+const port = Number(process.env.WORKSTATION_WEB_PORT ?? 5173);
+/** The machine folder of Workstation Dev, when this serves its page. */
+const dev = process.env.WORKSTATION_DEV;
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    ...(dev === undefined
+      ? []
+      : [
+          workstationDev({
+            core,
+            host: `dev.localhost:${port}`,
+            token: `${dev}/core/token`,
+          }),
+        ]),
+  ],
+  ...(dev === undefined ? {} : { cacheDir: `${dev}/vite` }),
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },
@@ -25,7 +42,7 @@ export default defineConfig({
   },
   server: {
     host: "127.0.0.1",
-    port: Number(process.env.WORKSTATION_WEB_PORT ?? 5173),
+    port,
     strictPort: true,
     // A studio's frame has an origin of its own, which a browser names "null".
     cors: { origin: [defaultAllowedOrigins, "null"] },

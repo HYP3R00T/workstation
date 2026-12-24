@@ -16,7 +16,7 @@ let newest: string;
 const started: string[] = [];
 const merged: { update?: string; work?: string }[] = [];
 /** The call that is asked for, and the tool whose results count. */
-let call = 'admin_dev {"action":"update"}';
+let call = 'admin_dev {"action":"update","changed":"Names wrap."}';
 
 before(async () => {
   // Even in Full: an update is never what a mode lets through.
@@ -57,7 +57,12 @@ async function ask(value: boolean, shown?: (question: QuestionInfo) => void) {
 }
 
 test("without an app there is nothing to update", async () => {
-  const said = await s.tool(athena, "admin_dev", { action: "update" });
+  const mute = await s.tool(athena, "admin_dev", { action: "update" });
+  assert.match(mute.text, /Give `changed`/);
+  const said = await s.tool(athena, "admin_dev", {
+    action: "update",
+    changed: "Names wrap.",
+  });
   assert.equal(said.isError, true);
   assert.match(said.text, /runs from a folder of code/);
 });
@@ -84,16 +89,19 @@ test("the card shows the commit and all it brings, and the yes is for that one",
   const said = await ask(true, ({ question }) => {
     assert.match(
       question.message ?? "",
-      /newly allows:\*\*\n\n- A studio can play sound and record\.\n\n\*\*These change [^\n]*\n\n- fix: open the fence\n/,
+      /newly allows:\n\n- A studio can play sound and record\.\n\nThese change [^\n]*\n\n- fix: open the fence\n/,
     );
     assert.match(question.title, /to aaaaaaa\?/);
-    assert.match(question.message ?? "", /change 0\n[\s\S]*change 79$/);
+    assert.match(
+      question.message ?? "",
+      /change 0\n[\s\S]*change 79\n\nIn the agent's words: Names wrap\.$/,
+    );
     assert.equal(question.cardOnly, true);
     assert.deepEqual(started, []);
     // Someone commits while it waits.
     newest = "b".repeat(40);
   });
-  assert.match(said, /The update to aaaaaaa/);
+  assert.match(said, /^The owner said yes\. The update to aaaaaaa/);
   assert.deepEqual(started, ["a".repeat(40)]);
 });
 
@@ -103,7 +111,7 @@ test("a no starts nothing", async () => {
 });
 
 test("one yes is for a merge and the update to it, of the commit on the card", async () => {
-  call = 'admin_merge {"action":"now","update":true}';
+  call = 'admin_merge {"action":"now","update":true,"changed":"Names wrap."}';
   assert.match(await ask(false), /did not agree/);
   assert.equal(merged.length, 0);
   const said = await ask(true, ({ question }) => {
@@ -111,7 +119,7 @@ test("one yes is for a merge and the update to it, of the commit on the card", a
     assert.equal(question.cardOnly, true);
     newest = "b".repeat(40);
   });
-  assert.equal(said, "The merge started.");
+  assert.equal(said, "The owner said yes. The merge started.");
   const [asked] = merged;
   assert.equal(asked?.update, "a".repeat(40));
   // The merge begins the update itself.

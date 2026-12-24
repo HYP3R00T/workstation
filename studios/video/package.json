@@ -7,7 +7,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc",
-    "test": "node --test"
+    "test": "node --test --test-force-exit"
   },
   "devDependencies": {
     "@types/node": "catalog:",

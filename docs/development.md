@@ -26,16 +26,38 @@ The Bash shell-entry hook also registers missing Git hooks when mise is activate
 Mise tasks are the front door. Run `mise tasks` to list them.
 
 - `mise run install` installs the pnpm workspace dependencies.
-- `mise run server` starts Core and the web UI from this folder, with each line labelled `[core]` or `[web]`. Ctrl+C stops both. Core prints a one-time login link: open it to sign in. This is for development: once Workstation is installed, it has a home and data of its own, `~/.workstation-dev`. Until then this folder is the only Workstation there is, and it runs on the usual ones.
-- `mise run server:core` starts Core alone, at <http://127.0.0.1:7432>, and restarts it when a file changes.
-- `mise run server:web` starts the web UI dev server alone, at <http://127.0.0.1:5174>. It passes `/api` and `/login` to Core.
+- `mise run dev` starts [Workstation Dev](#workstation-dev) from this folder, `mise run dev:stop` stops it, `mise run dev:reset` deletes all it keeps, and `mise run dev:status` says whether it runs and from where.
 - `mise run app:install` installs Workstation from the newest commit on `main`, or one you name. From then on it has a command of its own, `workstation`, and nothing here runs it. See [The app and its parts](designs/parts.md).
 - `workstation try <branch>` runs a branch as the installed app until you keep it or go back. See [Trying a version](designs/data-and-settings.md#trying-a-version).
 - `apps/desktop` holds the desktop app. How its file is made is in [The app and its parts](designs/parts.md#a-desktop-app). Try it only with a Workstation in a scratch `WORKSTATION_HOME`. Its safety tests (`src/fence.test.ts`, `src/preview.test.ts`) need the packed app and an invisible desktop, so `pnpm test` leaves them out and says so: `pnpm test --desktop` packs it and runs them.
 - `mise run pi:news` lists what is new in pi since the version Workstation runs. See [Upgrading pi](pi-upgrades.md).
-- `mise run check` runs every prek hook, type-checks, tests and builds.
+- `mise run check` runs every prek hook, type-checks, tests and builds. It keeps its temporary files in `/tmp`, which is small and has a limit for each user: when several checkouts are tested at once, set `TMPDIR` to a short folder on the disk, as a merge does. A test file ends with its last test, also when something in it is still open.
 - `mise run behaviour` checks how agents behave with a real model: the right ability for a request, a card for a choice, a look at a changed screen, and three longer jobs judged by what is there afterwards: a studio that works, work handed to a project, a fact still known later. It shows an estimate of the most it costs and starts only on a yes typed in the terminal. `WORKSTATION_LIVE_MODEL=provider/model` names another model. The same requests are checked without a model in every test run (`apps/core/src/testing/requests.ts`), and the checks of the longer jobs with a scripted agent that does them and one that only says so (`apps/core/live/work.test.ts`).
 - `mise run typecheck`, `mise run test`, `mise run lint` and `mise run build` run one step each.
+
+## Workstation Dev
+
+Two Workstations run side by side, and neither gets in the other's way:
+
+|                | Workstation                            | Workstation Dev                                    |
+| -------------- | -------------------------------------- | -------------------------------------------------- |
+| What it runs   | The installed app; an update changes it | The code of a checkout, live                       |
+| Page           | <http://127.0.0.1:5173>                | <http://dev.localhost:5174>                        |
+| Core           | Port 7431                              | Port 7432                                          |
+| Keeps its data | `~/.workstation` and `~/Workstation`   | `~/.workstation-dev`, with `user/Workstation` in it |
+
+- **Live.** A saved file of the page shows at once, without a reload. A saved file of Core starts Dev's Core again, within seconds.
+- **Which code.** The folder `mise run dev` is run in, or `node scripts/dev.ts start --tree <checkout>` for another one, such as a worktree. There is one Dev, always at the same address: starting it from elsewhere moves it there. The amber line at the top of the page names the branch and the folder.
+- **Data.** `~/.workstation-dev` can go at any time, with `mise run dev:reset` or by hand followed by `mise run dev`. Dev answers from the scripted model until a provider is connected in it; a reset forgets that too.
+- **No sign-in by hand.** The page signs each browser in by itself (`apps/web/dev.ts`). What that opens is in [Safety](designs/safety.md#workstation-dev).
+- **As a window.** `workstation desktop open --address=http://dev.localhost:5174` opens it in the installed desktop app. A change to `apps/desktop` itself is not seen there: that has to be packed.
+- **Apart in one browser.** Browsers share cookies between all ports of one name, so Dev has a name of its own, and leads there from `127.0.0.1:5174`.
+- **What it may change.** Both its programs run inside the fence and can write to `~/.workstation-dev` alone: caches and `/tmp` are folders in there. Projects elsewhere are there to read only, so try agents' work on a project whose folder is in `~/.workstation-dev`.
+- **Memory.** About 450 MB, most of it the web dev server. Each of the two programs is ended at 1.5 GB. It runs until it is stopped or the computer restarts. Logs are `core.log` and `web.log` in its folder.
+
+To try a change on real conversations, use a [preview](designs/parts.md#previews) instead.
+
+## Second Cores
 
 Core keeps its data in `~/.workstation`; `WORKSTATION_HOME`, `WORKSTATION_CORE_PORT` and `WORKSTATION_WEB_PORT` choose another folder and ports, and only one Core runs per data folder. To run a second Core beside the live one, use `node scripts/preview.ts start`: on a quiet copy of the owner's data, or with `--empty` on an empty home and the scripted stub model, for drills. Stop it only with `node scripts/preview.ts stop` (with the same `--empty`), which stops the Core it started by its recorded PID; never stop a Core by name or pattern. Such a copy runs no schedules, backups or studio timers, and ends after half an hour without use. To try a change beside the Workstation you use, on your own conversations, run `workstation preview <folder>`; see [Previews](designs/parts.md#previews). How Core and its protocol work is in [Core and its protocol](designs/core-and-protocol.md).
 

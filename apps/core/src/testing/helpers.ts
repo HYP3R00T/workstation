@@ -156,12 +156,15 @@ export async function allItems(
   );
 }
 
+/** How much longer than on a computer with nothing else to do: several checkouts may be tested at once. */
+const PATIENCE = 4;
+
 export async function until<T>(
   check: () => Promise<T | undefined> | T | undefined,
   timeoutMs = 20_000,
   what = "condition",
 ): Promise<T> {
-  const deadline = Date.now() + timeoutMs;
+  const deadline = Date.now() + timeoutMs * PATIENCE;
   for (;;) {
     const value = await check();
     if (value !== undefined && value !== false) return value;
