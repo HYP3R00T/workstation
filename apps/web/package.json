@@ -10,7 +10,7 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b && tsc -p ../../studios",
-    "test": "node --import ./node-alias.ts --test"
+    "test": "node --import ./node-alias.ts --test --test-force-exit"
   },
   "dependencies": {
     "@dicebear/core": "^11.2.0",

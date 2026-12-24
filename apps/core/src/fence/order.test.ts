@@ -47,6 +47,7 @@ for (const [name, sandbox] of Object.entries({
       assert.doesNotMatch(stdout, /THE TOKEN/);
       if (sandbox !== undefined) assert.doesNotMatch(stdout, /ANOTHER'S/);
     } finally {
-      server.close();
+      // The next one listens at the same place.
+      await new Promise((closed) => server.close(closed));
     }
   });

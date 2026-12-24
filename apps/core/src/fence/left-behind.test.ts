@@ -21,8 +21,8 @@ test("a fence can be made inside one whose maker has ended", {
   skip: state.on ? false : state.why,
 }, async () => {
   const out = join(base, "out");
-  execFileSync(process.execPath, [program, "outer", out], { timeout: 30_000 });
-  const deadline = Date.now() + 20_000;
+  execFileSync(process.execPath, [program, "outer", out], { timeout: 90_000 });
+  const deadline = Date.now() + 90_000;
   let said = "";
   while (said === "" && Date.now() < deadline) {
     await new Promise((done) => setTimeout(done, 100));

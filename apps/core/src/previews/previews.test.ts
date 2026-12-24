@@ -269,8 +269,9 @@ describe("a preview of a changed page", () => {
       `---\ntitle: ${title}\n${more}---\n<b>${title}</b>`;
     const { widgets } = s.core.data;
     await writeFile(join(widgets, "plain.html"), page("Plain"));
-    await writeFile(join(widgets, "mail.html"), page("Mail"));
+    // What it holds first, or the page is told of it while it still holds nothing.
     await writeFile(join(widgets, "mail.json"), '{"from":"private words"}');
+    await writeFile(join(widgets, "mail.html"), page("Mail"));
     await writeFile(
       join(widgets, "asks.html"),
       page("Asks", "refresh: private-command\nconversation: 1\n"),
