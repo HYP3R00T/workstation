@@ -1,7 +1,8 @@
 // What the desktop app and the page tell each other while it is open: that another version of the app is ready, said once
 // (Preferences, Application keeps saying it), and whether to check spelling.
+import type { AboutApp } from "@workstation/protocol";
 import { useEffect } from "react";
-import { type AboutApp, desktopApp } from "@/lib/desktop-app.ts";
+import { desktopApp } from "@/lib/desktop-app.ts";
 import { notify } from "@/state/notice.ts";
 import { usePreferences } from "@/state/preferences.tsx";
 

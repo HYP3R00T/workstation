@@ -1,5 +1,5 @@
-// What passes between the app and its pages: names and shapes, for both sides. The page of Core gets a few small things
-// about the app itself. It gets no files, no programs and no way to open anything.
+// What passes between the app and its own pages: names and shapes, for both sides. What the page of Core gets is in the
+// protocol package (desktop.ts), which that page reads too.
 
 /** The first screen, as the app tells it to be. It only draws this. */
 export type Screen = {
@@ -12,14 +12,6 @@ export type Screen = {
   busy?: { text: string; part?: number };
 };
 export type ScreenDeed = "install" | "start" | "look";
-
-export type AboutApp = {
-  version: string;
-  /** Whether the graphics card draws the window, and whether it will at the next start. */
-  acceleration: { now: boolean; next: boolean };
-  /** A newer version that waits for a new start. */
-  newer?: string;
-};
 
 export const CHANNELS = {
   screen: "screen",
@@ -36,16 +28,6 @@ export const CHANNELS = {
   findClose: "find:close",
 } as const;
 
-/** `window.workstationDesktop` in the page of Core. The page has its own copy of this shape (lib/desktop-app.ts). */
-export type PageBridge = {
-  about(): Promise<AboutApp>;
-  accelerate(on: boolean): Promise<AboutApp>;
-  /** Marks misspelt words in the page. */
-  spelling(on: boolean): Promise<void>;
-  /** Closes the app and opens it again, in its newest version. */
-  startAgain(): Promise<void>;
-  onChange(listener: (about: AboutApp) => void): void;
-};
 /** A new search, or the next or previous place of the same one. */
 export type FindStep = "new" | "next" | "previous";
 export type FindCount = { at: number; all: number };

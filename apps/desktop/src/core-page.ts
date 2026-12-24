@@ -1,6 +1,7 @@
 // Shows a Workstation's page in a window's web contents: signs in, does so once more when Core says the sign-in is gone,
 // and notices when Core is no longer there.
 import { get } from "node:http";
+import { PAGE_KEY_PATH, SESSION_COOKIE } from "@workstation/protocol/names";
 import type { Session, WebContents } from "electron";
 import { frameOf, pageAt } from "./arguments.ts";
 import { signInLink } from "./command.ts";
@@ -56,7 +57,7 @@ export class CorePage {
     this.origin = origin;
     const at = pageAt(origin, route);
     const cookies = await this.#page.session.cookies.get({ url: origin });
-    if (cookies.some(({ name }) => name.startsWith("workstation_session")))
+    if (cookies.some(({ name }) => name.startsWith(SESSION_COOKIE)))
       this.#load(at);
     else await this.#signIn(at);
   }
@@ -118,7 +119,7 @@ export class CorePage {
       // 409 there: the sign-in is known and its page is not, as after a computer that lost power.
       const lost =
         statusCode === 401 ||
-        (statusCode === 409 && pathname === "/api/session/page");
+        (statusCode === 409 && pathname === PAGE_KEY_PATH);
       if (!lost || this.#tried) return;
       this.#tried = true;
       this.#signIn(this.#page.getURL()).catch(this.#onProblem);

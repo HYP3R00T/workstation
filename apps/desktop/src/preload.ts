@@ -1,12 +1,11 @@
 // Runs beside each page, apart from its code. Gives the page of Core, the first screen or the find bar its few
 // functions; the app checks again who asks (main.ts).
+import type { AboutApp, DesktopApp } from "@workstation/protocol";
 import { contextBridge, ipcRenderer } from "electron";
 import {
-  type AboutApp,
   CHANNELS,
   type FindBridge,
   type FindCount,
-  type PageBridge,
   type Screen,
   type ScreenBridge,
 } from "./bridge.ts";
@@ -37,7 +36,7 @@ if (location.protocol === "file:" && location.pathname.endsWith("/find.html")) {
   };
   contextBridge.exposeInMainWorld("workstationScreen", bridge);
 } else {
-  const bridge: PageBridge = {
+  const bridge: Required<DesktopApp> = {
     about: () => ipcRenderer.invoke(CHANNELS.about),
     accelerate: (on) => ipcRenderer.invoke(CHANNELS.accelerate, on),
     spelling: (on) => ipcRenderer.invoke(CHANNELS.spelling, on),
