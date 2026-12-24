@@ -97,7 +97,7 @@ An agent can start the app, but inside the fence it finds no sign-in and does no
 
 Its page signs in whoever opens it, so every program on this computer can use it: read what is in it, spend from a provider that is connected in it, answer its cards, switch on what its agents may change, and have commands run through it. That gets a program no further than Dev itself, because the fence is round Dev as a whole and no setting in it moves that. There `~/.workstation-dev` is all that can be changed. The caches and `/tmp` that other commands in the fence may change are folders of its own in there, so an agent in a project's sandbox does not get to them through Dev either. What Dev can read is what an agent outside a sandbox can read, which is more than a sandbox shows. So nothing that matters belongs in Dev, and it is stopped when work in a sandbox must not see the rest of the home folder. Other computers do not reach it. A website that is open in the same browser can neither read the data in it nor change anything, since Core refuses other sites there as everywhere. It can read the code of the page, which Vite gives to any studio's frame. A key in the shell's environment is not used: Dev has only the providers connected in it, and none after a reset.
 
-It has a name of its own, `dev.localhost`, because a browser would send the installed one's cookie to every port of `127.0.0.1`.
+It has a name of its own, `dev.localhost`, because a browser would send the installed one's cookie to every port of `127.0.0.1`. Its switch, `--dev`, is refused in the installed app and on the usual machine folder, `~/.workstation`.
 
 ## A project's sandbox
 
