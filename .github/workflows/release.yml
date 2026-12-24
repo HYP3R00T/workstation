@@ -3,7 +3,7 @@
 # commits. How it all goes together: docs/designs/releases.md.
 #
 # It publishes only while the repository variable PUBLISH_RELEASES is `true`. Otherwise it builds and checks the same
-# files, which stay with the run for three days.
+# files and keeps none: what a run keeps, everyone with a GitHub account can download from a public repository.
 name: Release
 
 on:
@@ -108,7 +108,9 @@ jobs:
         if: steps.plan.outputs.release == 'true'
         run: node scripts/release.ts check "$OUT/core/workstation"
       - name: Keep the files
-        if: steps.plan.outputs.release == 'true'
+        if: >-
+          steps.plan.outputs.release == 'true' && vars.PUBLISH_RELEASES == 'true' &&
+          github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v7
         with:
           name: release

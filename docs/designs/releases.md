@@ -38,7 +38,7 @@ pi, whose releases this follows, has entries written by hand under `[Unreleased]
 
 It is published as a draft first, so nobody is offered one that has only some of its files. The job that builds may only read the repository; the one that publishes runs nothing of what was built.
 
-Nothing is published while the repository variable `PUBLISH_RELEASES` is not `true`. The files are then built and checked all the same, and stay with the run for three days. A pull request that changes how releases are made does that too.
+Nothing is published while the repository variable `PUBLISH_RELEASES` is not `true`. The files are then built and checked all the same, and not kept: anyone with a GitHub account could download what a run of a public repository keeps. A pull request that changes how releases are made does that too.
 
 ## What a release leaves out
 
