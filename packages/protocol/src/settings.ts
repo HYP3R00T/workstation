@@ -8,8 +8,10 @@ import { checkTheme, validAccent } from "./themes.ts";
  * and stay in it; `machine` ones are about one machine's Core and are stored there, so each machine has its own.
  */
 export const PREFERENCE_TABS = [
+  /** The page Preferences opens on, above the groups; machine-wide, since it names Core's version. */
+  { id: "about", title: "About", place: "machine", group: "top" },
   { id: "appearance", title: "Appearance", place: "client", group: "client" },
-  /** The app itself: notifications, the screen while agents work, and About. */
+  /** The app itself: notifications, and the screen while agents work. */
   {
     id: "application",
     title: "Application",
@@ -17,9 +19,11 @@ export const PREFERENCE_TABS = [
     group: "client",
   },
   { id: "keyboard", title: "Shortcuts", place: "client", group: "client" },
+  /** Which program answers, and the installed Claude Code. */
+  { id: "runson", title: "Runs on", place: "machine", group: "agents" },
   {
-    id: "personalization",
-    title: "Personalization",
+    id: "providers",
+    title: "Models & providers",
     place: "machine",
     group: "agents",
   },
@@ -30,13 +34,9 @@ export const PREFERENCE_TABS = [
     place: "machine",
     group: "agents",
   },
-  /** What is remembered and learned, and how. */
-  { id: "memory", title: "Memory", place: "machine", group: "agents" },
-  /** Which program answers, and the installed Claude Code. */
-  { id: "runson", title: "Runs on", place: "machine", group: "agents" },
   {
-    id: "providers",
-    title: "Models & providers",
+    id: "personalization",
+    title: "Personalization",
     place: "machine",
     group: "agents",
   },
@@ -46,6 +46,8 @@ export const PREFERENCE_TABS = [
     place: "machine",
     group: "agents",
   },
+  /** What is remembered and learned, and how. */
+  { id: "memory", title: "Memory", place: "machine", group: "agents" },
   {
     id: "conversations",
     title: "Conversations",
@@ -57,8 +59,8 @@ export const PREFERENCE_TABS = [
   { id: "skills", title: "Skills", place: "machine", group: "abilities" },
   { id: "tools", title: "Tools", place: "machine", group: "abilities" },
   { id: "mcp", title: "MCP servers", place: "machine", group: "abilities" },
-  { id: "sound", title: "Sound & video", place: "machine", group: "abilities" },
   { id: "hooks", title: "Hooks", place: "machine", group: "abilities" },
+  { id: "sound", title: "Sound & video", place: "machine", group: "abilities" },
   { id: "widgets", title: "Widgets", place: "machine", group: "abilities" },
   { id: "studios", title: "Studios", place: "machine", group: "abilities" },
   /** "advanced" is the General page of the machine. */
@@ -70,15 +72,7 @@ export const PREFERENCE_TABS = [
     place: "machine",
     group: "machine",
   },
-  /** A sub-page of Application, not listed in the nav; machine-wide, since it names Core's version. */
-  { id: "about", title: "About", place: "machine", group: "machine" },
 ] as const;
-/** Pages reached from another page instead of the nav, by the page they open from. */
-export const SUB_PAGES: Partial<
-  Record<string, (typeof PREFERENCE_TABS)[number]["id"]>
-> = {
-  about: "application",
-};
 /** The nav's groups, by what the person is doing: this browser, shaping the agents, what they have to work
  * with, or running this machine. */
 export const PREFERENCE_GROUPS = [
@@ -1226,7 +1220,7 @@ export const SETTINGS = [
     tab: "about",
     title: "Updates you get",
     description:
-      "Stable: versions that proved themselves. Dev: every change once it is in the main branch, often several a day. Workstation asks GitHub every hour. From a dev version, Stable begins with the next stable version.",
+      "Stable: versions that proved themselves. Dev: every change, often several a day. From Dev, Stable begins with the next stable version.",
     place: "machine",
     local: true,
     ownerOnly: true,

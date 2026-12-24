@@ -30,7 +30,7 @@ const PAGE_WORDS: Record<PreferenceTab, string> = {
     "theme colour color accent dark light font fonts typeface look spell check send enter start home themes scenes reading",
   keyboard: "keys shortcuts hotkeys bindings every command",
   application:
-    "notifications notify alerts desktop badge tab title count screen about",
+    "notifications notify alerts desktop badge tab title count screen",
   personalization:
     "personalize personalise style tone voice warm friendly efficient professional candid emoji headers lists about me nickname occupation traits about you",
   coordinator:
@@ -63,7 +63,8 @@ const PAGE_WORDS: Record<PreferenceTab, string> = {
   computers:
     "computer machine server remote ssh heavy work build run elsewhere laptop host",
   studios: "studio plugin extension screens folder video sleep limits folders",
-  about: "version update licences licenses credits pi built with updates",
+  about:
+    "version update licences licenses credits pi built with updates releases stable dev",
 };
 
 /** Parts of pages that are not declared settings. */

@@ -1,23 +1,37 @@
-// Preferences › About: which Workstation this is (the page's own version, and Core's with its commit), whether there
-// is a newer version and Update, credit to pi, what the app is built with, and the licence of every package Core
-// and the app run on.
+// Preferences › About, the page Preferences opens on: which releases this computer gets, the version with its update,
+// what the agents run on (changed on Runs on), Core and the fence, credit to pi, what the app is built with, and the
+// licence of every package Core and the app run on.
 
 import type { AboutInfo, Licence, UpdateCheck } from "@workstation/protocol";
 import { shownVersion } from "@workstation/protocol/names";
 import {
+  type PreferenceTab,
+  type SettingDefinition,
+  settingDefinition,
+} from "@workstation/protocol/settings";
+import {
   Button,
   FilterBox,
+  IconButton,
+  InfoTip,
   Section,
+  Segmented,
   SettingsGroup,
   SettingsRow,
 } from "@workstation/ui";
-import { ExternalLinkIcon, RefreshCwIcon } from "lucide-react";
+import {
+  ChevronRightIcon,
+  ExternalLinkIcon,
+  RefreshCwIcon,
+} from "lucide-react";
 import { version as reactVersion, useState } from "react";
 import { Logo } from "@/components/Logo.tsx";
-import { DeclaredRows, Fact } from "@/components/settings/DeclaredRows.tsx";
+import { Fact } from "@/components/settings/DeclaredRows.tsx";
 import { read, request } from "@/lib/api.ts";
 import { here } from "@/lib/here.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
+import { useOnClaudeCode } from "@/state/mode.ts";
+import { usePreferences } from "@/state/preferences.tsx";
 import { version as ownVersion } from "../../../package.json";
 import { Previews } from "./Previews.tsx";
 import { useTrial } from "./use-trial.tsx";
@@ -43,22 +57,37 @@ const BUILT_WITH: readonly { name: string; role: string }[] = [
   },
 ];
 
-export function AboutPage() {
+export function AboutPage({ onTab }: { onTab: (tab: PreferenceTab) => void }) {
+  const onClaudeCode = useOnClaudeCode();
   const about = useFetched<AboutInfo>("/api/about").value;
   return (
     <div className="flex flex-col gap-10 py-2">
-      <header className="flex items-center gap-4">
+      <header className="flex flex-wrap items-center gap-4">
         <Logo size={48} />
-        <div>
+        <div className="min-w-48 flex-1">
           <h2 className="text-xl font-semibold">Workstation</h2>
           <p className="text-sm text-muted-foreground">
             One place for your agents, projects and studios.
           </p>
         </div>
+        <Channel />
       </header>
-      <Previews />
       <Section title="Version">
         <SettingsGroup>
+          <Updates version={about?.version} />
+          <Fact
+            title="Runs on"
+            action={
+              <IconButton
+                label="Change what agents run on"
+                onClick={() => onTab("runson")}
+              >
+                <ChevronRightIcon />
+              </IconButton>
+            }
+          >
+            {onClaudeCode ? "Claude Code" : "pi"}
+          </Fact>
           <Fact title="Web" action={webVersion && <Mono>{webVersion}</Mono>}>
             Running in {here}.
           </Fact>
@@ -68,7 +97,7 @@ export function AboutPage() {
               <Mono>
                 {about === undefined
                   ? "…"
-                  : [about.version, about.commit].filter(Boolean).join(" · ")}
+                  : (about.commit ?? about.version ?? "")}
               </Mono>
             }
           >
@@ -88,9 +117,9 @@ export function AboutPage() {
               ? `Agents could answer for you: ${about.unfenced}.`
               : "Agents cannot reach your keys or answer for you."}
           </Fact>
-          <Updates />
         </SettingsGroup>
       </Section>
+      <Previews />
       <Section
         title="Built on pi"
         info={
@@ -177,12 +206,36 @@ function Mono({ children }: { children: string }) {
   );
 }
 
+/** Which releases this computer gets: Stable or Dev. */
+function Channel() {
+  const preferences = usePreferences();
+  const setting: SettingDefinition | undefined =
+    settingDefinition("updates.channel");
+  if (setting?.type !== "enum") return null;
+  return (
+    <div className="flex items-center gap-2" data-setting={setting.key}>
+      <InfoTip label={`About ${setting.title}`} title={setting.title}>
+        {setting.description}
+      </InfoTip>
+      <Segmented
+        label={setting.title}
+        value={String(preferences.value("updates.channel"))}
+        options={setting.options.map(({ value, label }) => ({
+          value,
+          label: `${label} releases`,
+        }))}
+        onChange={(next) => void preferences.set("updates.channel", next)}
+      />
+    </div>
+  );
+}
+
 /**
- * Whether there is a newer version (Core looks every hour; Check looks now), and Update: the app gets a
+ * The version, whether there is a newer version (Core looks every hour; Check looks now), and Update: the app gets a
  * new version, which is tried first, and goes back by itself if it does not run well. The page reconnects by
  * itself after the restart.
  */
-function Updates() {
+function Updates({ version }: { version: string | undefined }) {
   const fetched = useFetched<UpdateCheck>("/api/about/updates", 5000);
   const [check, setCheck] = useState<UpdateCheck>();
   const [busy, setBusy] = useState(false);
@@ -208,19 +261,15 @@ function Updates() {
   const trial = useTrial(shown, reload);
   const update = useUpdate(shown, reload);
   const running = shown?.running === true;
-  const channel = <DeclaredRows keys={["updates.channel"]} />;
   if (shown?.trial !== undefined)
     return (
-      <>
-        {channel}
-        <Fact title="Trial" action={trial.buttons}>
-          {running
-            ? "Going back. Workstation restarts."
-            : (trial.problem ??
-              `You are trying ${shown.trial.commit}: ${shown.trial.subject}`)}
-          {trial.dialog}
-        </Fact>
-      </>
+      <Fact title="Trial" action={trial.buttons}>
+        {running
+          ? "Going back. Workstation restarts."
+          : (trial.problem ??
+            `You are trying ${shown.trial.commit}: ${shown.trial.subject}`)}
+        {trial.dialog}
+      </Fact>
     );
   const last = shown?.last;
   const text = running
@@ -233,33 +282,30 @@ function Updates() {
           ? newerText(shown)
           : (shown.message ?? "Could not tell.");
   return (
-    <>
-      {channel}
-      <Fact
-        title="Updates"
-        wide
-        action={
-          <span className="inline-flex items-center gap-1">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={busy || running}
-              onClick={() => void ask("/api/about/updates")}
-            >
-              <RefreshCwIcon className={busy ? "animate-spin" : undefined} />
-              Check
-            </Button>
-            {update.buttons}
-          </span>
-        }
-      >
-        {update.problem ?? text}
-        {update.dialog}
-        {last === undefined || running
-          ? null
-          : ` Last update ${new Date(last.at).toLocaleString()}: ${last.ok ? "" : "failed. "}${last.detail}`}
-      </Fact>
-    </>
+    <Fact
+      title={version === undefined ? "Updates" : `Version ${version}`}
+      wide
+      action={
+        <span className="inline-flex items-center gap-1">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy || running}
+            onClick={() => void ask("/api/about/updates")}
+          >
+            <RefreshCwIcon className={busy ? "animate-spin" : undefined} />
+            Check
+          </Button>
+          {update.buttons}
+        </span>
+      }
+    >
+      {update.problem ?? text}
+      {update.dialog}
+      {last === undefined || running
+        ? null
+        : ` Last update ${new Date(last.at).toLocaleString()}: ${last.ok ? "" : "failed. "}${last.detail}`}
+    </Fact>
   );
 }
 
