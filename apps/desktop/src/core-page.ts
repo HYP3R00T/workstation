@@ -3,13 +3,13 @@
 import { get } from "node:http";
 import { PAGE_KEY_PATH, SESSION_COOKIE } from "@workstation/protocol/names";
 import type { Session, WebContents } from "electron";
-import { frameOf, pageAt } from "./arguments.ts";
+import { pageAt } from "./arguments.ts";
 import { signInLink } from "./command.ts";
 
 /** How long Core may be away before that is more than a restart. */
 const GONE_AFTER_MS = 15_000;
 
-/** Whether a Workstation shows a page at an address. At a changed page's that has ended, Core still answers: 404. */
+/** Whether a Workstation answers at an address. */
 const answers = (origin: string): Promise<boolean> =>
   new Promise((done) => {
     const { host, port } = new URL(origin);
@@ -18,7 +18,7 @@ const answers = (origin: string): Promise<boolean> =>
       { host: "127.0.0.1", port, headers: { host }, timeout: 3000 },
       (answer) => {
         answer.resume();
-        done(answer.statusCode !== 404 || frameOf(origin) === undefined);
+        done(true);
       },
     );
     asked.once("timeout", () => asked.destroy());
@@ -28,23 +28,14 @@ const answers = (origin: string): Promise<boolean> =>
 export class CorePage {
   origin: string | undefined;
   readonly #page: WebContents;
-  /** Given for another Workstation than the owner's. */
-  readonly #address: string | undefined;
   readonly #onProblem: (problem: unknown) => void;
   /** Signed in again since Core last took the sign-in. A second time would go round in circles. */
   #tried = false;
   #signingIn = false;
-  /** It came by a link. Once that sign-in is gone, only the owner's page has another. */
-  #entered = false;
   #gone: NodeJS.Timeout | undefined;
 
-  constructor(
-    page: WebContents,
-    address: string | undefined,
-    onProblem: (problem: unknown) => void,
-  ) {
+  constructor(page: WebContents, onProblem: (problem: unknown) => void) {
     this.#page = page;
-    this.#address = address;
     this.#onProblem = onProblem;
     this.#listen(page.session);
     page.on("did-fail-load", (_event, code, why, _url, isMainFrame) => {
@@ -60,18 +51,6 @@ export class CorePage {
     if (cookies.some(({ name }) => name.startsWith(SESSION_COOKIE)))
       this.#load(at);
     else await this.#signIn(at);
-  }
-
-  /** Opens a preview by its link, which signs in by itself. */
-  enter(origin: string, path: string): void {
-    this.origin = origin;
-    this.#entered = true;
-    this.#load(`${origin}${path}`);
-  }
-
-  /** Whether the Core that shows this page is there. */
-  async lives(): Promise<boolean> {
-    return this.origin !== undefined && (await answers(this.origin));
   }
 
   /** Goes to a page of the app that is already open. */
@@ -94,10 +73,9 @@ export class CorePage {
 
   async #signIn(at: string): Promise<void> {
     if (this.#signingIn || this.origin === undefined) return;
-    if (this.#entered) throw new Error("Open this preview from Workstation.");
     this.#signingIn = true;
     try {
-      const link = await signInLink(this.origin, this.#address);
+      const link = await signInLink(this.origin);
       this.#load(`${link}${new URL(at).hash}`);
     } finally {
       this.#signingIn = false;
@@ -106,7 +84,6 @@ export class CorePage {
 
   #listen(session: Session): void {
     session.webRequest.onCompleted(({ url, statusCode, method }) => {
-      if (this.#entered && statusCode === 404) void this.#mayHaveEnded(url);
       if (this.origin === undefined || !url.startsWith(`${this.origin}/api/`))
         return;
       this.#back();
@@ -133,18 +110,6 @@ export class CorePage {
           this.#onProblem(new Error("Workstation no longer answers."));
       }, GONE_AFTER_MS);
     });
-  }
-
-  #asking = false;
-  /** A preview's page gets 404 for many things, also as it likes: whether the preview is there is asked apart. */
-  async #mayHaveEnded(url: string): Promise<void> {
-    const { origin } = this;
-    if (origin === undefined || this.#asking) return;
-    if (![origin, frameOf(origin)].includes(new URL(url).origin)) return;
-    this.#asking = true;
-    const lives = await answers(origin);
-    this.#asking = false;
-    if (!lives) this.#onProblem(new Error("This preview has ended."));
   }
 
   #back(): void {

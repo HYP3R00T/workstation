@@ -1,4 +1,4 @@
-// A Core that runs inside a fence whose maker has ended, as a preview does: the script that starts it is gone by then,
+// A Core that runs inside a fence whose maker has ended, as Workstation Dev does: the command that starts it is gone by then,
 // and with it what that fence was made with. What this Core starts still has to run.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";

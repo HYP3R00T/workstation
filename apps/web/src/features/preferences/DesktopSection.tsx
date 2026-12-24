@@ -16,7 +16,6 @@ import { desktopApp } from "@/lib/desktop-app.ts";
 export function DesktopSection() {
   const [about, setAbout] = useState<AboutApp>();
   useEffect(() => {
-    // It refuses a preview's page, which has no say in the app.
     desktopApp?.about().then(setAbout, () => {});
     desktopApp?.onChange(setAbout);
   }, []);

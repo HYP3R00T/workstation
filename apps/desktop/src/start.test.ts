@@ -65,7 +65,7 @@ beforeAll(async () => {
   );
   const status = (is: boolean) =>
     JSON.stringify({
-      ...{ ok: true, protocol, addresses: is ? [url] : [] },
+      ...{ ok: true, protocol },
       core: { installed: "x", running: is, ...(is && { url }) },
       ...{ web: { on: false }, desktop: {} },
     });

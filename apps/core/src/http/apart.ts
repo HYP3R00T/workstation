@@ -1,15 +1,12 @@
 // Pages Workstation did not write, shown in a frame of the app: a policy keeps them apart from it. Even with scripts
 // they have an origin of their own, no network and no way to the app or its session.
-export const apartHeaders = (
-  scripts: boolean,
-  /** The page round a preview, when it is shown in one. */
-  around = "",
-): Record<string, string> => ({
+export const apartHeaders = (scripts: boolean): Record<string, string> => ({
   "x-frame-options": "SAMEORIGIN",
-  // Also what a content policy does not hold: calls between browsers, and names that are looked up (preview-site.ts).
+  // Also what a content policy does not hold: calls between browsers, and names that are looked up, in a browser that knows
+  // this header (Chromium since 152).
   "connection-allowlist": "()",
   "x-dns-prefetch-control": "off",
-  "content-security-policy": `${scripts ? "sandbox allow-scripts" : "sandbox"}; default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; frame-ancestors 'self' ${around}${scripts ? "; script-src 'unsafe-inline'" : ""}`,
+  "content-security-policy": `${scripts ? "sandbox allow-scripts" : "sandbox"}; default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; frame-ancestors 'self'${scripts ? "; script-src 'unsafe-inline'" : ""}`,
 });
 
 /** The same for the page a studio's screens run in: its own files come from the app, and nothing else reaches

@@ -13,10 +13,8 @@ import { systemProgram } from "../fence/system-programs.ts";
 import { isApp, pageOf, startApp } from "../lifecycle/app.ts";
 import { loginLink, tellWeb } from "../lifecycle/client.ts";
 import {
-  addresses,
   closeDesktop,
   desktopDownload,
-  homeAt,
   installDesktop,
   installedDesktop,
   openDesktop,
@@ -60,9 +58,7 @@ workstation uninstall        your data stays`;
 const DEV_HELP = `workstation try [branch]     try a version, with a way back; without one, what is checked out
 workstation keep             keep the version you try
 workstation back             leave it
-workstation update <commit>  move to one commit or branch
-workstation preview [folder] try a change to its page on your own conversations
-workstation preview stop`;
+workstation update <commit>  move to one commit or branch`;
 
 const args = process.argv.slice(2);
 /** Whether `--name` is there; takes it out. */
@@ -85,10 +81,8 @@ const option = (name: string): string | undefined => {
 const chats = args[0] === "chat";
 const json = !chats && flag("json");
 const yes = !chats && flag("yes");
-/** For opening: the page in the app, which Workstation, and for `login` who signs in. */
-const [route, address, kind] = chats
-  ? []
-  : ["route", "address", "for"].map(option);
+/** For opening: the page in the app, and for `login` who signs in. */
+const [route, kind] = chats ? [] : ["route", "for"].map(option);
 const [command = "status", ...rest] = args;
 const home = resolveHome();
 const app = appAt(home.app);
@@ -219,7 +213,6 @@ function status(): void {
       running: window !== undefined,
       ...(window && { pid: window, memory: windowMemory }),
     },
-    addresses: addresses(home).map(({ url }) => url),
   };
   const row = (name: string, state: string, used?: number, note = "") =>
     `${name.padEnd(9)}${state.padEnd(15)}${(used === undefined ? "" : `${used} MB`).padEnd(9)}${note}`.trimEnd();
@@ -381,10 +374,7 @@ async function desktop(what = "open"): Promise<void> {
         if (!(await askForDesktop("No desktop app found."))) return;
         if (!(await getDesktop())) return;
       }
-      await openDesktop(home, {
-        ...(page === undefined ? {} : { route: page }),
-        ...(address === undefined ? {} : { address }),
-      });
+      await openDesktop(home, page);
       return say("Opened.", { pid: runningDesktop(home) });
     }
     case "close": {
@@ -411,7 +401,7 @@ async function desktop(what = "open"): Promise<void> {
 
 /** A command, or a way to use one, that is for developing Workstation. */
 const forDevelopment = (): boolean =>
-  ["try", "keep", "preview"].includes(command) ||
+  ["try", "keep"].includes(command) ||
   (command === "update" && rest[0] !== undefined && !rest[0].startsWith("-"));
 
 async function run(): Promise<void> {
@@ -435,17 +425,16 @@ async function run(): Promise<void> {
       return say("Stopped.");
     case "open":
     case "login": {
-      const at = address === undefined ? home : homeAt(home, address);
       // A program other than a browser signs in, whether the browser version is on or off.
       if (command === "login" && kind === "desktop") {
-        const link = await loginLink(at, kind);
+        const link = await loginLink(home, kind);
         return say(link, { url: link });
       }
       if (kind !== undefined) return fail(`There is no sign-in for ${kind}.`);
-      if (!webIsOn(at.root))
+      if (!webIsOn(home.root))
         return fail("The browser version is off: workstation web on");
-      if (command === "open" && at === home && !(await start())) return;
-      const link = await loginLink(at);
+      if (command === "open" && !(await start())) return;
+      const link = await loginLink(home);
       if (command === "open" && show(link)) return say("Opened.");
       return say(`Open this once, within 5 minutes:\n${link}`, { url: link });
     }
@@ -467,19 +456,6 @@ async function run(): Promise<void> {
     }
     case "desktop":
       return desktop(rest[0]);
-    case "preview": {
-      const { endPreviews, makePreview } = await import("./preview.ts");
-      if (rest[0] === "stop") {
-        const ended = await endPreviews();
-        return say(ended === 0 ? "No preview is open." : "Ended.", { ended });
-      }
-      if (!webIsOn(home.root))
-        return fail("The browser version is off: workstation web on");
-      if (!json) say("Making it. The first time takes some minutes.");
-      const link = await makePreview(rest[0]);
-      if (!json && show(link)) return say("Opened.");
-      return say(`Open this once, within 5 minutes:\n${link}`, { url: link });
-    }
     case "install":
       return install();
     case "channel":

@@ -5,7 +5,7 @@
 //   places.ts     where it keeps what, and its own version
 //   command.ts    finds, starts and signs in to Core, through the command `workstation`
 //   install.ts    puts Workstation on a computer that has none
-//   window.ts     a window: Core's page (core-page.ts) or the first screen (screens.ts, screen/)
+//   window.ts     the window: Core's page (core-page.ts) or the first screen (screens.ts, screen/)
 //   find-bar.ts   finds text in the page (its bar is in find/)
 //   spelling.ts   checks spelling, when the owner wants it
 //   guard.ts      holds a page to what it may reach (reach.ts)
@@ -37,20 +37,18 @@ import { CoreWindow } from "./window.ts";
 const VERSION = partIn(FOLDER)?.version ?? "0";
 const accelerated = settings().acceleration === true;
 
-/** By address; the owner's own Workstation has none. */
-const windows = new Map<string | undefined, CoreWindow>();
-const owners = () => windows.get(undefined);
+/** The window, while it is open. */
+let shown: CoreWindow | undefined;
 
 function open(place: Place): void {
-  const there = windows.get(place.address);
-  if (there !== undefined) {
-    there.come(place.route, place.entry);
+  if (shown !== undefined) {
+    shown.come(place.route);
     return;
   }
-  const made = new CoreWindow(place, open);
-  windows.set(place.address, made);
+  const made = new CoreWindow(place);
+  shown = made;
   made.window.once("closed", () => {
-    windows.delete(place.address);
+    shown = undefined;
     if (isQuitting) app.quit();
   });
   made.onStay = () => {
@@ -58,16 +56,6 @@ function open(place: Place): void {
     isQuitting = false;
   };
   made.onInstalled = () => void settleIn();
-}
-
-/** Which of the addresses asked for is the owner's own Workstation, or no Workstation at all. */
-async function openAsked(place: Place): Promise<void> {
-  if (place.address === undefined) return open(place);
-  const now = await status().catch(() => undefined);
-  if ([now?.core.url, now?.web.url].includes(place.address))
-    return open(place.route === undefined ? {} : { route: place.route });
-  // One that is none, or has ended, says so in its window and loads nothing.
-  open(place);
 }
 
 const about = (): AboutApp => {
@@ -83,15 +71,15 @@ const about = (): AboutApp => {
       : {}),
   };
 };
-const tellAbout = () => owners()?.contents.send(CHANNELS.aboutChanged, about());
+const tellAbout = () => shown?.contents.send(CHANNELS.aboutChanged, about());
 
 /** Set by the owner's wish to open the app again, which the question about unsent files can still stop. */
 let again: (() => void) | undefined;
-/** Asked to quit, which the same question can hold up in one window. */
+/** Asked to quit, which the same question can hold up. */
 let isQuitting = false;
 
 function startAgain(): void {
-  const route = owners()?.route();
+  const route = shown?.route();
   again = () =>
     app.relaunch({
       execPath: nextVersion()?.program ?? process.execPath,
@@ -120,7 +108,7 @@ async function settleIn(): Promise<void> {
 function answerPages(): void {
   const own = <T>(does: (...args: unknown[]) => T) => {
     return (event: Electron.IpcMainInvokeEvent, ...args: unknown[]): T => {
-      if (owners()?.isFrom(event, false) !== true)
+      if (shown?.isFrom(event, false) !== true)
         throw new Error("Only the owner's page may ask this.");
       return does(...args);
     };
@@ -136,15 +124,15 @@ function answerPages(): void {
   ipcMain.handle(
     CHANNELS.spelling,
     own((on) => {
-      const page = owners()?.contents;
+      const page = shown?.contents;
       if (page !== undefined) checkSpelling(page.session, on === true);
     }),
   );
   ipcMain.handle(CHANNELS.again, own(startAgain));
   const asking = (event: Electron.IpcMainInvokeEvent) => {
-    const window = [...windows.values()].find((one) => one.isFrom(event, true));
-    if (window === undefined) throw new Error("Only the first screen may ask.");
-    return window;
+    if (shown?.isFrom(event, true) !== true)
+      throw new Error("Only the first screen may ask.");
+    return shown;
   };
   ipcMain.handle(CHANNELS.screenNow, (event) => asking(event).screen);
   ipcMain.handle(CHANNELS.screenDo, (event, deed: ScreenDeed) => {
@@ -182,9 +170,8 @@ function begin(place: Place): void {
   tidy();
   // At once: `workstation desktop close` must find it, also while its first window is still being made.
   sayRunning(VERSION);
-  app.on(
-    "second-instance",
-    (_event, _args, _folder, said) => void openAsked(placeOf(said)),
+  app.on("second-instance", (_event, _args, _folder, said) =>
+    open(placeOf(said)),
   );
   app.on("window-all-closed", () => app.quit());
   app.on("before-quit", () => {
@@ -203,7 +190,7 @@ function begin(place: Place): void {
     });
     answerPages();
     watchVersions();
-    void openAsked(place);
+    open(place);
   });
 }
 

@@ -26,7 +26,7 @@ import { SignInAsks } from "./asks.ts";
 
 /**
  * The session cookie's name for a Core whose machine folder is `home`. Browsers keep cookies per host, not per port,
- * so a second Core on the same host (a preview, a test copy) needs a name of its own, or signing in to it replaces the
+ * so a second Core on the same host (Workstation Dev, a test copy) needs a name of its own, or signing in to it replaces the
  * first one's sign-in. Sessions belong to the machine folder, so the name follows it: the default folder keeps the
  * plain name (existing sign-ins stay valid), any other gets a short hash of its path.
  */
@@ -113,16 +113,11 @@ type StoredSession = {
   page?: string;
   /** What signed in, when it is not a browser. */
   kind?: OwnClient;
-  /** Good only in this preview, for the little a preview may do (http/preview-site.ts); ends with the sign-in `by`. */
-  preview?: Pass;
   /** It was not allowed to give the owner's yes yet. */
   waits?: true;
   /** A program asked to be allowed. */
   asks?: true;
 };
-
-/** What a preview's page signs in with: which preview, and the sign-in that opened it. */
-export type Pass = { id: string; by: string };
 
 export type SessionInfo = Readonly<StoredSession>;
 
@@ -144,7 +139,6 @@ type StoredCode = {
   expiresAt: number;
   used: boolean;
   kind: OwnClient | undefined;
-  preview: Pass | undefined;
   /** The owner said yes to it, so its sign-in does not wait. */
   allowed: boolean;
 };
@@ -213,7 +207,6 @@ export class Auth {
   /** A new one-time login code, for a browser unless it says for what. */
   issueCode(
     kind?: OwnClient,
-    preview?: Pass,
     allowed = false,
   ): { code: string; expiresAt: number } {
     const now = this.#now();
@@ -226,24 +219,21 @@ export class Auth {
       expiresAt,
       used: false,
       kind,
-      preview,
       allowed,
     });
     return { code, expiresAt };
   }
 
-  /** Spends a login code and starts a session for `client`: in the preview the code is for, or in none. */
+  /** Spends a login code and starts a session for `client`. */
   async redeem(
     code: string,
     client = "unknown browser",
-    preview?: string,
   ): Promise<
     | { ok: true; session: string; id: string; expiresAt: number }
     | { ok: false; reason: LoginFailure }
   > {
     const stored = this.#codes.get(hash(code));
-    if (stored === undefined || stored.preview?.id !== preview)
-      return { ok: false, reason: "invalid" };
+    if (stored === undefined) return { ok: false, reason: "invalid" };
     if (stored.used) return { ok: false, reason: "used" };
     if (stored.expiresAt <= this.#now())
       return { ok: false, reason: "expired" };
@@ -257,7 +247,6 @@ export class Auth {
       lastSeenAt: now,
       client: client.slice(0, 300),
       ...(stored.kind === undefined ? {} : { kind: stored.kind }),
-      ...(stored.preview === undefined ? {} : { preview: stored.preview }),
       // The first there is has nobody to ask.
       ...(stored.kind === "command" ||
       (!stored.allowed && this.list().some((one) => !one.waits))
@@ -270,18 +259,11 @@ export class Auth {
     return { ok: true, session, id: info.id, expiresAt: info.expiresAt };
   }
 
-  /** The session a cookie names, if it is valid there: in this preview, or in none. Marks it as seen now. */
-  session(
-    secret: string | undefined,
-    preview?: string,
-  ): SessionInfo | undefined {
+  /** The session a cookie names, if it is valid. Marks it as seen now. */
+  session(secret: string | undefined): SessionInfo | undefined {
     if (secret === undefined || secret === "") return undefined;
     const stored = this.#sessions.get(hash(secret));
-    if (
-      stored === undefined ||
-      stored.expiresAt <= this.#now() ||
-      stored.preview?.id !== preview
-    )
+    if (stored === undefined || stored.expiresAt <= this.#now())
       return undefined;
     stored.lastSeenAt = this.#now();
     this.#saveSoon();
@@ -294,7 +276,6 @@ export class Auth {
     const until = this.#now() + SESSION_TTL_MS;
     if (
       stored === undefined ||
-      stored.preview !== undefined ||
       stored.kind === "command" ||
       stored.expiresAt + RENEW_AFTER_MS > until
     )
@@ -361,7 +342,7 @@ export class Auth {
   /** The owner allows a sign-in; false when it is gone. */
   async allow(id: string): Promise<boolean> {
     const stored = this.#find(id);
-    if (stored === undefined || stored.preview !== undefined) return false;
+    if (stored === undefined) return false;
     delete stored.waits;
     delete stored.asks;
     await this.#saveSessions();
@@ -384,24 +365,17 @@ export class Auth {
     return [...this.#sessions.values()].find((one) => one.id === id);
   }
 
-  /** Every valid session, newest first. A preview's belongs to the one that opened it. */
+  /** Every valid session, newest first. */
   list(): SessionInfo[] {
     const now = this.#now();
     return [...this.#sessions.values()]
-      .filter((stored) => stored.expiresAt > now && !stored.preview)
+      .filter((stored) => stored.expiresAt > now)
       .sort((a, b) => b.createdAt - a.createdAt);
   }
 
-  /** Ends a session by its public ID, with the previews it opened. Gives the IDs of all that ended. */
+  /** Ends a session by its public ID. Gives the IDs of all that ended. */
   revoke(id: string): Promise<string[]> {
-    return this.#end((one) => one.id === id || one.preview?.by === id);
-  }
-
-  /** Ends every sign-in to a preview, and the links to it that nobody opened. */
-  endPreview(id: string): Promise<string[]> {
-    for (const [key, { preview }] of this.#codes)
-      if (preview?.id === id) this.#codes.delete(key);
-    return this.#end((one) => one.preview?.id === id);
+    return this.#end((one) => one.id === id);
   }
 
   async #end(which: (one: StoredSession) => boolean): Promise<string[]> {
@@ -457,12 +431,12 @@ export class Auth {
     }
   }
 
-  /** Writes the sessions file; writes run one after another, each with the newest state. No preview outlives Core. */
+  /** Writes the sessions file; writes run one after another, each with the newest state. */
   #saveSessions(): Promise<void> {
     const run = this.#saving.then(() =>
       writePrivateFile(
         this.#sessionsPath,
-        `${JSON.stringify(Object.fromEntries([...this.#sessions].filter(([, one]) => !one.preview)), null, 2)}\n`,
+        `${JSON.stringify(Object.fromEntries(this.#sessions), null, 2)}\n`,
       ),
     );
     this.#saving = run.catch(() => {});

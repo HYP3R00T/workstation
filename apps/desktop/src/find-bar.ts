@@ -1,7 +1,11 @@
 // Finds text in a window's page, with Chromium's own search. The bar is a view of the app over the page: in the page,
 // the search would also find what is typed in the bar. It exists only while it is open, as it holds some 40 MB.
 import { join } from "node:path";
-import { type BaseWindow, type WebContents, WebContentsView } from "electron";
+import {
+  type BrowserWindow,
+  type WebContents,
+  WebContentsView,
+} from "electron";
 import { CHANNELS, type FindCount, type FindStep } from "./bridge.ts";
 import { guardSession } from "./guard.ts";
 
@@ -19,17 +23,14 @@ const isColour = (value: unknown): value is string =>
   !value.includes("0, 0, 0, 0");
 
 export class FindBar {
-  readonly #window: BaseWindow;
+  readonly #window: BrowserWindow;
   readonly #page: WebContents;
-  /** How far down the page begins: under the bar of a preview. */
-  readonly #top: number;
   readonly #own: string;
   #view: WebContentsView | undefined;
 
-  constructor(window: BaseWindow, page: WebContents, top: number, own: string) {
+  constructor(window: BrowserWindow, page: WebContents, own: string) {
     this.#window = window;
     this.#page = page;
-    this.#top = top;
     this.#own = own;
     window.on("resize", () => this.#place());
     page.on("found-in-page", (_event, { activeMatchOrdinal, matches }) =>
@@ -120,7 +121,7 @@ export class FindBar {
     const fits = Math.min(SIZE.width, width - 2 * FROM_EDGE);
     this.#view?.setBounds({
       x: width - fits - FROM_EDGE,
-      y: this.#top + FROM_EDGE,
+      y: FROM_EDGE,
       width: fits,
       height: SIZE.height,
     });

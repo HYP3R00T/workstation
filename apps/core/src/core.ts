@@ -40,7 +40,6 @@ import { ownLoginStart } from "./machine/login-start.ts";
 import { Updates } from "./machine/updates.ts";
 import { countsTo, Media } from "./media/media.ts";
 import { PreferencesStore } from "./preferences/store.ts";
-import { Previews } from "./previews/previews.ts";
 import { PromptShelf } from "./prompts/saved.ts";
 import { smallModelChoices } from "./providers/background.ts";
 import { createEchoProvider } from "./providers/echo.ts";
@@ -393,14 +392,6 @@ export async function startCore(
       updates.follow(preferences);
     }
     backups.start();
-    const previews = new Previews({
-      home,
-      auth,
-      port: () => address.port,
-      log,
-    });
-    begun.push(() => previews.close());
-    await previews.open();
     const handler = createHandler({
       load,
       updates,
@@ -421,7 +412,6 @@ export async function startCore(
       studios,
       widgets,
       prompts: new PromptShelf(data.prompts),
-      previews,
       usageDays,
       subscriptions,
       spending,
@@ -486,7 +476,6 @@ export async function startCore(
       close: () => {
         closing ??= (async () => {
           endSweep();
-          await previews.close();
           load.close();
           widgets.close();
           updates.close();

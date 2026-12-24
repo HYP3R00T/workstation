@@ -14,7 +14,7 @@ const LIVE = /^\/api\/(workspace|activity)(\?|$)/;
 
 /**
  * Reads each of `paths` now and as it changes, and tells the frame. Returns what was read, as text, and why nothing may
- * be read here when that is so, as in a preview.
+ * be read here when Core refuses it.
  */
 export function useWidgetReads(
   paths: readonly string[],

@@ -15,7 +15,6 @@ import {
 import { basename, dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { PROTOCOL_VERSION } from "@workstation/protocol";
-import type { Discovery } from "../core.ts";
 import { within } from "../fence/guard.ts";
 import { needSystemProgram } from "../fence/system-programs.ts";
 import {
@@ -25,12 +24,7 @@ import {
   readJson,
   versionAt,
 } from "../storage/app.ts";
-import {
-  COPIES,
-  type Home,
-  resolveHome,
-  writePrivateFile,
-} from "../storage/home.ts";
+import { type Home, writePrivateFile } from "../storage/home.ts";
 import { fetchFile, type Report } from "./fetch-file.ts";
 import { allLeft, leftOf } from "./left.ts";
 import { alive } from "./swap.ts";
@@ -80,30 +74,8 @@ function openFolder(home: Home): string | undefined {
     : join(desktopOf(home).versions, basename(version));
 }
 
-/** The Workstations on this computer that a window may show: the owner's, their preview and the one for development. */
-export const addresses = (home: Home): { home: Home; url: string }[] =>
-  COPIES.map((copy) => resolveHome(`${home.root}${copy}`)).flatMap((one) => {
-    const core = readJson<Discovery>(one.running);
-    return core === undefined || !alive(core.pid)
-      ? []
-      : [core.url, core.page].map((url) => ({ home: one, url }));
-  });
-
-/** The machine folder of the Workstation at an address; throws for any other address. */
-export function homeAt(home: Home, address: string): Home {
-  const found = URL.canParse(address)
-    ? addresses(home).find(({ url }) => url === new URL(address).origin)
-    : undefined;
-  if (found === undefined)
-    throw new Error(`${address} is not a Workstation on this computer.`);
-  return found.home;
-}
-
 /** Opens the app, or brings its window to the front: a second start of it hands over to the first. */
-export async function openDesktop(
-  home: Home,
-  { route, address }: { route?: string; address?: string } = {},
-): Promise<void> {
+export async function openDesktop(home: Home, route?: string): Promise<void> {
   const part = installedDesktop(home);
   if (part === undefined) throw new Error("No desktop app found.");
   if (part.protocol !== PROTOCOL_VERSION)
@@ -112,17 +84,12 @@ export async function openDesktop(
     );
   if (route !== undefined && !/^\/(?![/\\])/.test(route))
     throw new Error("A route begins with one /.");
-  const at = address && homeAt(home, address) && new URL(address).origin;
   const program = realpathSync(join(part.folder, part.program));
   if (!within(program, realpathSync(part.folder)))
     throw new Error("The desktop app is not whole. Install it again.");
   const child = spawn(
     program,
-    [
-      "--open",
-      ...(route === undefined ? [] : [`--route=${route}`]),
-      ...(at ? [`--address=${at}`] : []),
-    ],
+    ["--open", ...(route === undefined ? [] : [`--route=${route}`])],
     {
       cwd: part.folder,
       env: { ...process.env, WORKSTATION_HOME: home.root },

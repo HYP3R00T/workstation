@@ -44,7 +44,6 @@ test("the Update button is a yes: it needs one who may, and is written down with
       ?.handle({ session, waits } as unknown as Call);
   const of = { id: "s1", createdAt: 0 };
   await assert.rejects(press({ ...of, kind: "command" }, true), /Only you can/);
-  await assert.rejects(press({ ...of, preview: {} }, false), /Only the owner/);
   assert.equal(ran, 0);
   await press({ ...of, kind: "desktop" }, false);
   assert.equal(ran, 1);

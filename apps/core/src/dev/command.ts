@@ -35,7 +35,6 @@ async function answer(command: string | undefined): Promise<object> {
       core: { installed: "dev", running, url: core?.page },
       web: { on: true, url: core?.page },
       desktop: {},
-      addresses: core === undefined ? [] : [core.page],
     };
   }
   if (command === "login" && core !== undefined) {

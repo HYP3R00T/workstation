@@ -33,7 +33,6 @@ import { useFetched } from "@/lib/use-fetched.ts";
 import { useOnClaudeCode } from "@/state/mode.ts";
 import { usePreferences } from "@/state/preferences.tsx";
 import { version as ownVersion } from "../../../package.json";
-import { Previews } from "./Previews.tsx";
 import { useTrial } from "./use-trial.tsx";
 import { newerText, useUpdate } from "./use-update.tsx";
 
@@ -119,7 +118,6 @@ export function AboutPage({ onTab }: { onTab: (tab: PreferenceTab) => void }) {
           </Fact>
         </SettingsGroup>
       </Section>
-      <Previews />
       <Section
         title="Built on pi"
         info={

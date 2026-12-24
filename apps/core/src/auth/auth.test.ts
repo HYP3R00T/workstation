@@ -99,9 +99,9 @@ test("readCookie finds one cookie among several", () => {
 test("each machine folder gets a session cookie name of its own", () => {
   const live = "/home/me/.workstation";
   assert.equal(sessionCookieName(live, live), SESSION_COOKIE);
-  const preview = sessionCookieName("/home/me/.workstation-preview", live);
-  assert.match(preview, /^workstation_session_[0-9a-f]{12}$/);
-  assert.notEqual(preview, sessionCookieName("/tmp/other", live));
+  const dev = sessionCookieName("/home/me/.workstation-dev", live);
+  assert.match(dev, /^workstation_session_[0-9a-f]{12}$/);
+  assert.notEqual(dev, sessionCookieName("/tmp/other", live));
 });
 
 test("a stolen cookie reads, and changes nothing", async () => {

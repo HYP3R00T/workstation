@@ -23,7 +23,6 @@ export const HOLDS = [
   "apps/core/src/conversation/host/places.ts",
   "apps/core/src/auth",
   "apps/core/src/http/owner-only.ts",
-  "apps/core/src/http/preview-site.ts",
   "apps/core/src/studios/asks.ts",
   "apps/core/src/builtins/agree.ts",
   "apps/core/src/builtins/change",

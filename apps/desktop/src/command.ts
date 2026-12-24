@@ -15,7 +15,6 @@ export type Status = {
   core: { installed?: string; running: boolean; url?: string };
   web: { on: boolean; url?: string };
   desktop: { installed?: string; available?: string };
-  addresses: string[];
 };
 
 /** What programs started from here get: the app's own environment without what Electron put there. */
@@ -79,16 +78,12 @@ const workstation = <T>(...args: string[]) => run<T>(COMMAND, args);
 
 export const status = () => workstation<Status>("status");
 
-/** A link that signs this app in, once. `address` is another Workstation of this computer's. */
-export async function signInLink(
-  origin: string,
-  address?: string,
-): Promise<string> {
+/** A link that signs this app in, once. */
+export async function signInLink(origin: string): Promise<string> {
   const { url } = await workstation<{ url: string }>(
     ...["login", "--for", "desktop"],
-    ...(address === undefined ? [] : [`--address=${address}`]),
   );
-  // The link of another Workstation says its own address, which may be the other of its two.
+  // The link may say the other of its two addresses.
   const link = new URL(url);
   return `${origin}${link.pathname}${link.search}`;
 }

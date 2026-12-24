@@ -1,5 +1,5 @@
 // Whatever takes the owner's yes asks the one check for it (`ownersYes`), by itself and before anything else: here with
-// a sign-in that has none, past the list that holds previews.
+// a sign-in that has none.
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { RunRecord } from "../storage/run-record.ts";
@@ -36,11 +36,6 @@ test("a card's answer, Keep and Go back all need the owner's yes", async () => {
     "POST /api/trial/back",
   ];
   for (const name of takers) {
-    await assert.rejects(
-      ask(name, { preview: { id: "p", by: "s" } }),
-      /Only the owner can say yes/,
-      name,
-    );
     await assert.rejects(ask(name, { kind: "command" }, true), /Only you can/);
     await assert.rejects(ask(name, {}, true), /This sign-in is new/, name);
   }

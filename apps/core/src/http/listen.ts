@@ -30,11 +30,6 @@ export class Address {
     return this.#ports[0] === undefined ? "" : originAt(this.#ports[0]);
   }
 
-  /** Core's own port, which previews are at too, by their names. */
-  get port(): string {
-    return new URL(this.url).port;
-  }
-
   /** The page's address: where login links lead. */
   get page(): string {
     return this.#page ?? this.url;

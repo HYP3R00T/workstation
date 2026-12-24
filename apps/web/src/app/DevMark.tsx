@@ -1,5 +1,4 @@
-// The mark on Workstation Dev. The page of a preview has its mark outside it, where its own code cannot reach
-// (http/preview-site.ts in Core).
+// The mark on Workstation Dev.
 import { DEV_FROM, NAME } from "@/lib/dev.ts";
 
 export function DevMark() {

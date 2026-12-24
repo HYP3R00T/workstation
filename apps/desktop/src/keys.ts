@@ -2,7 +2,7 @@
 // of the right mouse button. All other keys, Ctrl+T, Ctrl+N, Ctrl+W and Ctrl+Tab among them, go to the page and its commands.
 import {
   app,
-  type BaseWindow,
+  type BrowserWindow,
   clipboard,
   Menu,
   type MenuItemConstructorOptions,
@@ -26,12 +26,8 @@ export function deedOf({ key, control, alt, shift }: Key): Deed | undefined {
 }
 
 export function bringKeys(
-  window: BaseWindow,
+  window: BrowserWindow,
   page: WebContents,
-  /** Whether links to elsewhere may be opened: not in a preview. */
-  hasLinks: boolean,
-  /** How far down the window the page begins. */
-  top: number,
   on: { find: () => void; reload: () => void },
 ): void {
   page.on("before-input-event", (event, input) => {
@@ -52,7 +48,7 @@ export function bringKeys(
   // Not there when the page shows a menu of its own.
   page.on("context-menu", (_event, at) => {
     const items: MenuItemConstructorOptions[] = spellingItems(page, at);
-    if (hasLinks && isOutside(at.linkURL))
+    if (isOutside(at.linkURL))
       items.push(
         { label: "Open link", click: () => openOutside(at.linkURL) },
         { label: "Copy link", click: () => clipboard.writeText(at.linkURL) },
@@ -74,7 +70,7 @@ export function bringKeys(
     // At the mouse, or at the text when the keyboard asked for it.
     const place =
       at.menuSourceType === "keyboard"
-        ? { x: Math.round(at.x), y: Math.round(at.y + top) }
+        ? { x: Math.round(at.x), y: Math.round(at.y) }
         : {};
     Menu.buildFromTemplate(items).popup({ window, ...place });
   });

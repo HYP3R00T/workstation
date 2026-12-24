@@ -1,5 +1,5 @@
 // What the desktop app gives the page it shows, as `window.workstationDesktop`; a browser has none. The app checks what is
-// asked, and answers only the owner's own Workstation: in a preview's window each of these fails. The page gets no files,
+// asked, and answers only the top frame of its own Workstation's page. The page gets no files,
 // no programs and no way to open anything.
 
 export type AboutApp = {

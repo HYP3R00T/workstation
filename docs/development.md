@@ -52,7 +52,7 @@ Half as many test files run at once as the computer has processors, because Core
 - `node apps/core/src/cli/workstation.ts install` installs Workstation from the newest commit on `main`, or one you name. From then on it has a command of its own, `workstation`, and nothing here runs it. See [The app and its parts](designs/parts.md).
 - `workstation help dev` lists what the command has only on a computer where Workstation was installed from its source.
 - `workstation try <branch>` runs a branch as the installed app until you keep it or go back. See [Trying a version](designs/data-and-settings.md#trying-a-version).
-- `apps/desktop` holds the desktop app. How its file is made is in [The app and its parts](designs/parts.md#a-desktop-app). Try it only with a Workstation in a scratch `WORKSTATION_HOME`. Its safety tests (`src/fence.test.ts`, `src/preview.test.ts`) need the packed app and an invisible desktop, so a test run skips them. `pnpm exec vitest run --config apps/desktop/vitest.packed.config.ts` packs the app and runs them.
+- `apps/desktop` holds the desktop app. How its file is made is in [The app and its parts](designs/parts.md#a-desktop-app). Try it only with a Workstation in a scratch `WORKSTATION_HOME`. Its safety tests (`src/fence.test.ts`) need the packed app and an invisible desktop, so a test run skips them. `pnpm exec vitest run --config apps/desktop/vitest.packed.config.ts` packs the app and runs them.
 - `pnpm --filter @workstation/core test:live` checks how agents behave with a real model: the right ability for a request, a card for a choice, a look at a changed screen, and three longer jobs judged by what is there afterwards: a studio that works, work handed to a project, a fact still known later. It shows an estimate of the most it costs and starts only on a yes typed in the terminal. `WORKSTATION_LIVE_MODEL=provider/model` names another model. The same requests are checked without a model in every test run (`apps/core/src/testing/requests.ts`), and the checks of the longer jobs with a scripted agent that does them and one that only says so (`apps/core/live/work.test.ts`).
 
 ## Workstation Dev
@@ -78,7 +78,7 @@ Two Workstations run side by side, and neither gets in the other's way:
 - **What starts it.** [pitchfork](https://pitchfork.jdx.dev), a process manager from the makers of mise. [`pitchfork.toml`](../pitchfork.toml) says what the two programs are, that the page needs Core, and when each is ready. The tasks start it through `in-dev.ts`, which puts it inside the fence, so do not run `pitchfork start` by itself: Core then refuses to start.
 - **What of it is our own.** `apps/core/src/dev`: the fence round Dev, and the desktop app's window with its way to the screen. No process manager knows either.
 
-To try a changed page on your own conversations, use a [preview](designs/parts.md#previews) instead, and to live with a change for a while, [try a version](designs/data-and-settings.md#trying-a-version).
+To live with a change for a while, on your own conversations, [try a version](designs/data-and-settings.md#trying-a-version).
 
 **Looking at a page.** Open it in a browser, also one an agent drives: Dev signs it in. Athena looks with her `browser` tool, which gives her a picture too, and starts Dev with `admin_dev` when it does not run. Look in light and dark, and at the width of a phone.
 

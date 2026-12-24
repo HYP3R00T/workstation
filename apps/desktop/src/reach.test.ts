@@ -35,14 +35,6 @@ test("and from nowhere else, another port of this computer included", () => {
     assert.equal(mayLoad(url, CORE, OWN), false, url);
 });
 
-test("a preview's page is in a frame with an address of its own", () => {
-  const around = "http://p0123456789ab.localhost:7431";
-  const frame = "http://page.p0123456789ab.localhost:7431";
-  assert.equal(mayLoad(`${frame}/api/workspace`, around, OWN, frame), true);
-  assert.equal(mayLoad(`${frame}/api/workspace`, around, OWN), false);
-  assert.equal(mayLoad(`${CORE}/api/workspace`, around, OWN, frame), false);
-});
-
 test("before Workstation is found only the first screen loads", () => {
   assert.equal(mayLoad(`${OWN}screen.css`, undefined, OWN), true);
   assert.equal(mayLoad(`${CORE}/`, undefined, OWN), false);

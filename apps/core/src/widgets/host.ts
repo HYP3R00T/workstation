@@ -3,7 +3,6 @@
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import {
-  type OwnWidget,
   type Placed,
   provenance,
   type ServerEvent,
@@ -17,7 +16,6 @@ import {
 import type { ConversationHost } from "../conversation/host.ts";
 import type { Logger } from "../logging/logger.ts";
 import { RequestError } from "../shared/errors.ts";
-import { given } from "../shared/given.ts";
 import { writePrivateFile } from "../storage/home.ts";
 import { OwnWidgets } from "./own.ts";
 
@@ -45,7 +43,6 @@ export class WidgetHost {
   #surfaces: Surfaces;
   #own!: OwnWidgets;
   readonly #listeners = new Set<Listener>();
-  readonly #previews = new Set<() => void>();
 
   private constructor(options: Options, surfaces: Surfaces) {
     this.#options = options;
@@ -149,32 +146,6 @@ export class WidgetHost {
     };
   }
 
-  /** The same for a preview, which gets no more than what draws them, never their data, and runs no command. */
-  subscribePreview(listener: Listener): () => void {
-    const say = () =>
-      listener({
-        type: "widgets",
-        state: {
-          surfaces: this.#surfaces,
-          own: this.#own.list.map((info) => this.#forPreview(info)),
-        },
-      });
-    this.#previews.add(say);
-    say();
-    return () => this.#previews.delete(say);
-  }
-
-  #forPreview({ id, title, icon, size, version, refresh }: OwnWidget) {
-    const hasData = refresh !== undefined || this.#own.data.has(id);
-    return {
-      ...{ id, title, size, version, path: "" },
-      ...given({
-        icon,
-        withheld: hasData ? "A preview does not get its data." : undefined,
-      }),
-    };
-  }
-
   close(): void {
     this.#own.close();
   }
@@ -185,7 +156,6 @@ export class WidgetHost {
 
   #send(event: Parameters<Listener>[0]): void {
     for (const listener of this.#listeners) listener(event);
-    for (const say of this.#previews) say();
   }
 }
 
