@@ -57,6 +57,8 @@ The owner can also choose a model for **helpers**, the agents another agent star
 
 Summaries of long conversations stay on the conversation's own model: Pi has no setting for another one, and a weak summary would lose what the agent needs.
 
+**Claude's cache** keeps what a conversation sent for five minutes, or for an hour at a higher price: storing costs 2 times the price of input instead of 1.25, reading 0.05 times on Opus 5.6. The hour pays only when the next message comes after five minutes and within the hour. By those prices, always asking for it makes a job done in one go about 30% dearer, and one that is returned to every twenty minutes about 55% cheaper; with the rule here the first costs nothing more and the second about 35% less. So a conversation gets the hour once its last two pauses were that long, and goes back to five minutes after a pause of more than an hour (`apps/core/src/providers/longer-cache.ts`). Helpers never get it. It applies to Anthropic itself, with an API key and with a Claude plan; how much a plan counts for storing is not published, so the prices are the best guide there is. When the guess is wrong, the loss is what was stored at the higher price until the next long pause. `{"stream":{"cacheRetention":"long"}}` in the engine overrides gives every conversation the hour, helpers too.
+
 When a subscription reaches its limit, the same request goes to the closest model by price in the owner's picker on another signed-in subscription, until the limit resets. A paid API key is never used in its place.
 
 ## The engine

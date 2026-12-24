@@ -18,6 +18,7 @@ import { createNodePiImages } from "../../engine/durable-pi-images.ts";
 import { openNodeSqliteStorage } from "../../engine/durable-sqlite.ts";
 import type { ImageProcessor } from "../../engine/durable-tools.ts";
 import { FencedEnv } from "../../engine/fenced-env.ts";
+import { longerCacheExtension } from "../../providers/longer-cache.ts";
 import { providerOptionsExtension } from "../../providers/provider-options.ts";
 import { createStubToolGroup } from "../../scripted/tools.ts";
 import type { SecretStore } from "../../secrets/store.ts";
@@ -121,6 +122,7 @@ export async function openEngine(
         providerOptionsExtension(
           (id) => host()?.models.providerOptionsOf(id) ?? undefined,
         ),
+        longerCacheExtension((id) => host()?.hooks.isHelper(id) === false),
       ],
     },
   );
