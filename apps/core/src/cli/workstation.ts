@@ -38,7 +38,7 @@ workstation desktop open | close | install | remove
 workstation preview [folder] try a change to its page beside it; --core for a whole copy
 workstation preview stop
 workstation chat ["message"] talk with Athena here
-workstation update [commit]
+workstation update [commit]  the newest release you get, or one commit
 workstation back [--data]    the version from before, and the data from then
 workstation try [branch]     try a version, with a way back; without one, what is checked out
 workstation keep             keep the version you try

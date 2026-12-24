@@ -415,7 +415,16 @@ export async function startCore(
       );
     const load = new LoadHistory();
     load.start();
-    if (own) updates.start();
+    if (own) {
+      updates.start();
+      let channel = preferences.value("updates.channel");
+      preferences.subscribe(() => {
+        const next = preferences.value("updates.channel");
+        if (next === channel) return;
+        channel = next;
+        void updates.check();
+      });
+    }
     // A copy is for trying a change: it does nothing by itself, and has no previews of its own.
     if (COPY === undefined) backups.start();
     const previews =

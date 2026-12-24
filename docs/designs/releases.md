@@ -1,0 +1,50 @@
+# Releases and updates
+
+Every merge into `main` that changes the app becomes a beta. A beta that proved itself becomes the stable version. Workstation looks for new versions every hour, and the owner clicks Update. The one who develops Workstation gets it in the same way as everyone else, on the Beta channel.
+
+## From a commit to an update
+
+1. Work happens on a branch, in a worktree of its own when several go side by side. It can be looked at in a [preview](parts.md#previews), or lived with as a [trial](data-and-settings.md#trying-a-version), before it is on `main`.
+2. A merge into `main` starts `.github/workflows/release.yml`. It works out the version and the notes from the commits, builds the files, starts what it built once, and publishes a pre-release.
+3. Workstation on the Beta channel says that there is an update. Its notes are under What's new. Update fetches the package, checks and tries it, makes a backup, and restarts into it once running answers have ended. A version that does not run well is left again by itself.
+4. When a beta has proved itself, Release is started by hand on GitHub (Actions, Release, Run workflow, or `gh workflow run release.yml`), with that beta's version or none for the newest. The same commit is built again as the stable version, and every channel gets it.
+
+Nobody writes a version number or a changelog by hand, and `main` gets no commits from releases. Tags hold the versions; `package.json` in the repository keeps `0.1.0`, and the build writes the real one into every package before it begins (`scripts/release.ts stamp`). All packages have the same version. They are parts of one app and are not published to npm.
+
+## Versions
+
+`scripts/release.ts plan` says what the next release would be, on any checkout with the tags.
+
+- The commits since the last stable version decide what the next one is: a fix raises the last number, a feature the middle one. A breaking change (`!`, or `BREAKING CHANGE:`) raises the first number, or the middle one before 1.0.
+- A beta is that version with a count: `0.2.0-beta.1`, `0.2.0-beta.2`, then `0.2.0`. When the first feature comes after betas of a fix, the count begins again, at `0.3.0-beta.1` after `0.2.1-beta.4`.
+- When only `docs`, `test`, `ci`, `chore` and `style` commits came since the last release, there is no new one.
+- Merges close together can share a beta: one is made at a time, and of those that wait only the newest.
+
+## The changelog
+
+It is the list of [releases on GitHub](https://github.com/HYP3R00T/workstation/releases), and What's new in the app. The notes come from the subjects of `feat`, `fix` and `perf` commits and of breaking ones, so a subject says what changes for the owner. They begin with what the release newly allows, from the `Allows:` lines ([Development](../development.md#hooks-and-ci)). A beta's notes hold what came since the release before it; a stable version's hold everything since the last stable one. After several betas the app shows the notes of each that was missed.
+
+pi, whose releases this follows, has entries written by hand under `[Unreleased]` in a file for each package, and a script on a developer's computer that raises the version, commits, tags and pushes. Here `main` changes only through pull requests and many agents work side by side, so a file that all of them write would conflict, and a release would need a pull request of its own.
+
+## What a release has
+
+| File                                               | What it is                                                                        |
+| -------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `workstation-<version>-linux-x64.tar.gz`           | [The package](parts.md#the-package). It names the desktop app of the same version |
+| `workstation-desktop-<version>-linux-x64.tar.gz`   | The desktop app                                                                   |
+| `workstation-installer-<version>-linux-x64.tar.gz` | The desktop app as the download for a computer without Workstation                |
+| `release.json`                                     | Its version, its commit, and the commits it holds                                 |
+| `SHA256SUMS`                                       | The checksums of these                                                            |
+
+It is published as a draft first, so nobody is offered one that has only some of its files. The job that builds may only read the repository; the one that publishes runs nothing of what was built.
+
+Nothing is published while the repository variable `PUBLISH_RELEASES` is not `true`. The files are then built and checked all the same, and stay with the run for three days. A pull request that changes how releases are made does that too.
+
+## In the app
+
+- **Preferences › About › Updates you get** is Stable or Beta. It belongs to this computer, and only the owner changes it. `workstation update` in a terminal goes by it too.
+- The code is `lifecycle/releases.ts` (what GitHub lists) and `lifecycle/release-update.ts` (moving to one). A file that does not have the checksum GitHub gives for it is not used. The checksum comes from the same place as the file, so it finds a damaged download, not a stranger with the rights to this repository.
+- Asking GitHub sends nothing about the owner. It needs no sign-in.
+- A version that was built here from source has a commit and no version of its own. It is behind a release when that holds its commit and more. So a merge that also updates the app (`admin_merge` with `update: true`) is up to date when the beta of the same merge comes, and gets the next one.
+- While a channel has no release, an app that was built here follows the branch of its source, as before there were releases. `workstation update <branch or commit>` builds from the source at any time.
+- Changing from Beta to Stable never goes to an older version, which might not read the data. The next stable version ends the betas.

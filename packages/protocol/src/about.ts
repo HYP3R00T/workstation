@@ -22,7 +22,7 @@ export const AboutInfo = z.object({
 
 export type AboutInfo = z.infer<typeof AboutInfo>;
 
-/** `POST /api/about/updates`: whether the app's source has newer commits. */
+/** `POST /api/about/updates`: whether there is a newer release, or, before there are any, newer commits in the source. */
 export const UpdateCheck = z.object({
   at: z.number(),
   status: z.enum(["current", "behind", "unknown"]),
@@ -32,6 +32,16 @@ export const UpdateCheck = z.object({
   latest: z.string().optional(),
   /** How many commits that brings. */
   ahead: z.number().optional(),
+  /** The newer version is a release; `latest` is its version then. */
+  release: z
+    .object({
+      /** What it brings, in Markdown. */
+      notes: z.string(),
+      /** Its page on GitHub. */
+      url: z.string(),
+      at: z.string(),
+    })
+    .optional(),
   message: z.string().optional(),
   /** An update is running now (Update now, or `workstation update`). */
   running: z.boolean().optional(),

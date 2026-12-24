@@ -10,7 +10,7 @@ This page is what the desktop app, an installer or any other program goes by. Th
 
 | In it                                              | What it is                                                                    |
 | -------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `package.json`                                     | What it is: `format`, `version`, `protocol`, `commit`, `platform`, `arch`      |
+| `package.json`                                     | What it is: `format`, `version`, `protocol`, `commit`, `platform`, `arch`, and `release` when it was published |
 | `bin/workstation`, `bin/node`                      | The command, and the Node it runs on. `bin/workstation run` is Core           |
 | `core/`                                            | Core and the programs apart from it, as JavaScript                            |
 | `apps/web/dist/`                                   | The page, which Core serves                                                   |
@@ -24,7 +24,7 @@ This page is what the desktop app, an installer or any other program goes by. Th
 | Place                                   | What it is                                                                            |
 | --------------------------------------- | ------------------------------------------------------------------------------------- |
 | `~/.local/bin/workstation`              | The command, one small file                                                           |
-| `~/.workstation/app/versions/<commit>/` | Finished versions, each a whole package                                               |
+| `~/.workstation/app/versions/<commit>/` | Finished versions, each a whole package; one that was published is in `<version>/`    |
 | `~/.workstation/app/current`, `previous`| Links to the version that runs and the one from before                                |
 | `~/.workstation/app/from-source/`       | What building new versions needs: pnpm, its packages, the commits fetched             |
 | `~/.workstation/app/desktop/`           | The desktop app: `versions/<version>/`, `current`, and `running.json` while it runs   |
@@ -44,7 +44,7 @@ A program that finds no command there installs it like this:
 
 The desktop app does this on its first screen when it was made as an installer: `core.json` beside its program holds the package's `url`, `sha256` and `size`. That is a file apart from the desktop app itself, because the package names the app's checksum and the installer the package's, and two files cannot each hold the other's. Once Workstation runs, the installer puts the desktop app that belongs to it in its place, and goes over to that one.
 
-There is no address to get either from yet. From the source it is `mise run app:install`, which brings no desktop app; `workstation desktop install` then builds that of the same commit.
+Both files are in every [release](releases.md). From the source it is `mise run app:install`, which brings no desktop app; `workstation desktop install` then builds that of the same commit.
 
 ## The command, for a program
 
@@ -94,7 +94,7 @@ node apps/desktop/scripts/pack.ts --to <another folder> --core <the package's fi
 
 A missing or broken desktop app is never an error for Core.
 
-Until there are releases, an update builds both from the source: Core first, and once that runs the desktop app of the same commit, if one is installed (`lifecycle/desktop-build.ts`). When that fails, Core is as new as it is, the command says so, and the next update tries again. The first build of each version of Electron downloads about 120 MB, which is kept in `app/from-source/store/electron`. The app's file stays with the version it belongs to, about as much again.
+A release's package says where its desktop app is, which `workstation update` fetches when one is installed. An update to a commit builds both from the source: Core first, and once that runs the desktop app of the same commit, if one is installed (`lifecycle/desktop-build.ts`). When that fails, Core is as new as it is, the command says so, and the next update tries again. The first build of each version of Electron downloads about 120 MB, which is kept in `app/from-source/store/electron`. The app's file stays with the version it belongs to, about as much again.
 
 ### Its window
 

@@ -7,6 +7,8 @@
 //   4. If it is not healthy: points back, puts the backup in place and starts the version from before.
 //   5. Builds the desktop app of the same commit, if one is installed (desktop-build.ts).
 //
+// A release is already made, so its package is fetched and tried in place of steps 1 and 2 (release-update.ts).
+//
 // Most of steps 1 and 2 is in make.ts. A version the owner only tries comes the same way (trial.ts).
 //
 // Going back needs none of that: the versions from before are still there. It works also when Core does not.
@@ -19,7 +21,15 @@ import {
   rmSync,
 } from "node:fs";
 import { join } from "node:path";
-import { type App, appAt, CODE, packageIn, versionAt } from "../storage/app.ts";
+import {
+  type App,
+  appAt,
+  CODE,
+  nameOf,
+  packageIn,
+  versionAt,
+  versionOf,
+} from "../storage/app.ts";
 import { dataUserHome, type Home } from "../storage/home.ts";
 import { finished, noUpdate } from "../worktrees/finished.ts";
 import { isApp, point, startApp, writeCommand } from "./app.ts";
@@ -222,10 +232,12 @@ async function settle(
   { back = false, trial = false, data, report = () => {} }: Settling = {},
 ): Promise<Outcome> {
   const from = versionAt(app, "current");
-  const next = packageIn(to)?.commit ?? "";
+  const about = packageIn(to);
+  const next = about?.commit ?? "";
+  const name = about === undefined ? "" : nameOf(about);
   const steps = { ...(from && { from: from.commit }), to: next };
   const core = runningCore(home);
-  const what = `${back ? "Back to" : trial ? "Trying" : "Updated to"} ${short(next)}`;
+  const what = `${back ? "Back to" : trial ? "Trying" : "Updated to"} ${name}`;
   // Going back from a trial ends what is known of it.
   const known = allLeft(leftOf(app));
   if (core !== undefined && !isApp(core, home)) {
@@ -247,7 +259,7 @@ async function settle(
   if (problem !== undefined)
     return {
       ...{ ok: false, step: "health", reverted: true, ...steps },
-      detail: `${short(next)} does not run here. ${problem} ${said}${
+      detail: `${name} does not run here. ${problem} ${said}${
         back && data === undefined
           ? " If your data is too new for it, take the data from then too: workstation back --data"
           : ""
@@ -264,7 +276,7 @@ async function settle(
     app,
     new Set([
       ...[to, from?.folder, versionAt(app, "previous")?.folder],
-      older && join(app.versions, older.slice(0, 12)),
+      older && versionOf(app, older),
     ]),
   );
   const start =
@@ -319,7 +331,7 @@ async function endedTrial(home: Home, app: App): Promise<Outcome> {
   const problem =
     runningCore(home) === undefined ? await startApp(home) : undefined;
   return problem === undefined
-    ? { ok: true, step: "done", detail: `Back to ${short(now?.commit ?? "")}.` }
+    ? { ok: true, step: "done", detail: `Back to ${now ? nameOf(now) : ""}.` }
     : { ok: false, step: "health", detail: problem };
 }
 
@@ -344,7 +356,11 @@ export async function installPackage(
     throw new Error("That package is for another kind of computer.");
   await fenceFor(home);
   const app = appAt(home.app);
-  const folder = join(app.versions, about.commit.slice(0, 12) || about.version);
+  // A beta and the stable version made of it have one commit, so a release goes by its version.
+  const folder = join(
+    app.versions,
+    (!about.release && about.commit.slice(0, 12)) || about.version,
+  );
   if (versionAt(app, "current")?.folder === folder)
     return { ok: true, step: "start", detail: "It is installed." };
   const held = await noTrial(app);

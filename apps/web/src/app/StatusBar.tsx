@@ -16,6 +16,7 @@ import { STATUS as CONNECTION } from "@/components/status.ts";
 import { shortClient } from "@/features/account/format.ts";
 import { useNeedsYou } from "@/features/inbox/inbox-entries.ts";
 import { useTrial } from "@/features/preferences/use-trial.tsx";
+import { newerText, useUpdate } from "@/features/preferences/use-update.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
 import type { Status } from "@/state/connection.ts";
 import {
@@ -75,6 +76,7 @@ export function StatusBar({
   );
   const update = updates.value;
   const trial = useTrial(update, updates.reload);
+  const newer = useUpdate(update, updates.reload);
   return (
     <footer
       // The same solid surface as the rail, so the two frame the page together; a hairline marks where they meet it.
@@ -164,6 +166,7 @@ export function StatusBar({
       )}
       <div className="flex-1" />
       {trial.dialog}
+      {newer.dialog}
       {update?.trial !== undefined ? (
         <Readout
           title="Trial"
@@ -194,15 +197,32 @@ export function StatusBar({
           {update.running === true ? "Going back" : "Trial"}
         </Readout>
       ) : update?.status === "behind" || update?.running === true ? (
-        <Segment
+        <Readout
+          title="Update"
+          align="end"
           className="text-foreground"
           onClick={() => shell.openPreferences("about")}
+          popup={() => (
+            <div className="flex flex-col gap-2">
+              <PopupHeader
+                title={update.running === true ? "Updating" : newerText(update)}
+              />
+              <p className="text-muted-foreground">
+                It is tried first. Then Workstation restarts, once running
+                answers have ended.
+              </p>
+              {newer.problem === undefined ? null : (
+                <ErrorLine>{newer.problem}</ErrorLine>
+              )}
+              <div className="flex justify-end">{newer.buttons}</div>
+            </div>
+          )}
         >
           <ArrowUpCircleIcon
             className={cn("size-3", update.running === true && "animate-pulse")}
           />
           {update.running === true ? "Updating" : "Update"}
-        </Segment>
+        </Readout>
       ) : null}
       {tight.map((item) => (
         <Segment

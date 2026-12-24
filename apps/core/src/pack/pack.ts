@@ -115,7 +115,7 @@ function takePackages(core: string, into: string): void {
 export async function pack(
   source: string,
   into: string,
-  from: Pick<Package, "commit" | "subject" | "desktop">,
+  from: Pick<Package, "commit" | "subject" | "release" | "desktop">,
   page = join(source, "apps/web/dist"),
 ): Promise<Package> {
   if (existsSync(into) && readdirSync(into).length > 0)
