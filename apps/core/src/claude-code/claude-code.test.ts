@@ -139,7 +139,10 @@ afterAll(async () => {
 });
 
 test("Preferences shows the installed program, its account and what it brings", async () => {
-  const { body } = await request<ClaudeCodeStatus>("GET", "/api/claude-code");
+  const { body } = await request<ClaudeCodeStatus>(
+    "GET",
+    "/api/claude-code?servers",
+  );
   assert.deepEqual(
     { ...body, command: undefined },
     {
@@ -285,6 +288,31 @@ test("a conversation goes on when the program is changed, and hears what was sai
   assert.match(answer, /Another agent answered[\s\S]*on the other one/);
   // The new message stands on its own, not in what is over.
   assert.match(answer, /<\/earlier-conversation>[\s\S]*back again/);
+});
+
+test("an answer that runs while the program is changed ends where it began", async () => {
+  const id = await make();
+  /** Sends it, and changes the program once its first step is there. */
+  const during = async (text: string, runsOn: string) => {
+    const had = (await allItems(core.url, cookie, 100, id)).length;
+    const answer = tell(id, text);
+    await until(async () =>
+      (await allItems(core.url, cookie, 100, id))
+        .slice(had)
+        .some((item) => item.kind === "assistant"),
+    );
+    await set({ "agents.runsOn": runsOn });
+    return answer;
+  };
+  assert.match(
+    await during('NAT Bash {"command":"sleep 1; echo finished"}', "pi"),
+    /^Got: finished/,
+  );
+  const before = starts().length;
+  await during("run the command: sleep 1; echo on pi", "claude-code");
+  assert.match((await results(id)).at(-1)?.said ?? "", /on pi/);
+  assert.equal(starts().length, before);
+  assert.match(await tell(id, "back again"), /back again/);
 });
 
 test("what is left of the plan is shown, and near its limit work stays on Claude Code", async () => {

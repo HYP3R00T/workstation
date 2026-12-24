@@ -1,38 +1,38 @@
-// Preferences › About, the page Preferences opens on: which releases this computer gets, the version with its update,
-// what the agents run on (changed on Runs on), Core and the fence, credit to pi, what the app is built with, and the
-// licence of every package Core and the app run on.
+// Preferences › About, the page Preferences opens on: what the agents run on and which releases this computer gets, each
+// a switch; the version with its update, Core and the fence; the installed Claude Code; credit to pi, what the app is
+// built with, and the licence of every package Core and the app run on.
 
-import type { AboutInfo, Licence, UpdateCheck } from "@workstation/protocol";
+import type {
+  AboutInfo,
+  ClaudeCodeStatus,
+  Licence,
+  UpdateCheck,
+} from "@workstation/protocol";
 import { shownVersion } from "@workstation/protocol/names";
 import {
-  type PreferenceTab,
-  type SettingDefinition,
+  type SettingKey,
   settingDefinition,
 } from "@workstation/protocol/settings";
 import {
   Button,
   FilterBox,
-  IconButton,
   InfoTip,
   Section,
   Segmented,
   SettingsGroup,
   SettingsRow,
 } from "@workstation/ui";
-import {
-  ChevronRightIcon,
-  ExternalLinkIcon,
-  RefreshCwIcon,
-} from "lucide-react";
-import { version as reactVersion, useState } from "react";
+import { ExternalLinkIcon, RefreshCwIcon } from "lucide-react";
+import { type ReactNode, version as reactVersion, useState } from "react";
 import { Logo } from "@/components/Logo.tsx";
 import { Fact } from "@/components/settings/DeclaredRows.tsx";
 import { read, request } from "@/lib/api.ts";
 import { here } from "@/lib/here.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { useOnClaudeCode } from "@/state/mode.ts";
+import { MODES, notReady, useMode } from "@/state/mode.ts";
 import { usePreferences } from "@/state/preferences.tsx";
 import { version as ownVersion } from "../../../package.json";
+import { ClaudeCodeSection } from "./ClaudeCodeSection.tsx";
 import { newerText, useUpdate } from "./use-update.tsx";
 
 /** None on code that no release has. */
@@ -55,37 +55,33 @@ const BUILT_WITH: readonly { name: string; role: string }[] = [
   },
 ];
 
-export function AboutPage({ onTab }: { onTab: (tab: PreferenceTab) => void }) {
-  const onClaudeCode = useOnClaudeCode();
+export function AboutPage() {
+  const preferences = usePreferences();
+  const [asked, setAsked] = useState(0);
+  const claude = useFetched<ClaudeCodeStatus>(
+    asked === 0 ? "/api/claude-code" : `/api/claude-code?again=${asked}`,
+    0,
+    preferences.value("claudeCode.command"),
+  );
   const about = useFetched<AboutInfo>("/api/about").value;
   return (
     <div className="flex flex-col gap-10 py-2">
-      <header className="flex flex-wrap items-center gap-4">
+      <header className="flex items-center gap-4">
         <Logo size={48} />
-        <div className="min-w-48 flex-1">
+        <div>
           <h2 className="text-xl font-semibold">Workstation</h2>
           <p className="text-sm text-muted-foreground">
             One place for your agents, projects and studios.
           </p>
         </div>
-        <Channel />
       </header>
+      <div className="flex flex-wrap gap-x-12 gap-y-6">
+        <RunsOn status={claude.value} />
+        <Channel />
+      </div>
       <Section title="Version">
         <SettingsGroup>
           <Updates version={about?.version} />
-          <Fact
-            title="Runs on"
-            action={
-              <IconButton
-                label="Change what agents run on"
-                onClick={() => onTab("runson")}
-              >
-                <ChevronRightIcon />
-              </IconButton>
-            }
-          >
-            {onClaudeCode ? "Claude Code" : "pi"}
-          </Fact>
           <Fact title="Web" action={webVersion && <Mono>{webVersion}</Mono>}>
             Running in {here}.
           </Fact>
@@ -117,6 +113,12 @@ export function AboutPage({ onTab }: { onTab: (tab: PreferenceTab) => void }) {
           </Fact>
         </SettingsGroup>
       </Section>
+      <ClaudeCodeSection
+        status={claude.value}
+        failed={claude.failed}
+        again={() => setAsked(Date.now())}
+        asked={asked}
+      />
       <Section
         title="Built on pi"
         info={
@@ -203,27 +205,78 @@ function Mono({ children }: { children: string }) {
   );
 }
 
+/** A setting with its switch right under its name, for the two choices the page begins with. */
+function Choice({
+  settingKey,
+  problem,
+  children,
+}: {
+  settingKey: SettingKey;
+  /** What keeps the choice from working now. */
+  problem?: string | undefined;
+  children: ReactNode;
+}) {
+  const setting = settingDefinition(settingKey);
+  if (setting === undefined) return null;
+  return (
+    <div className="flex flex-col items-start gap-2" data-setting={setting.key}>
+      <div className="flex items-center gap-2 text-sm font-medium">
+        {setting.title}
+        <InfoTip label={`About ${setting.title}`}>
+          {setting.description}
+        </InfoTip>
+      </div>
+      {children}
+      {problem === undefined ? null : (
+        <p className="text-xs text-warning">{problem}</p>
+      )}
+    </div>
+  );
+}
+
+/** What agents run on. */
+function RunsOn({ status }: { status: ClaudeCodeStatus | undefined }) {
+  const { mode, setMode } = useMode();
+  const problem = notReady("claude-code", status);
+  return (
+    <Choice
+      settingKey="agents.runsOn"
+      problem={problem && `Claude Code: ${problem.toLowerCase()}`}
+    >
+      <Segmented
+        label="Agents run on"
+        value={mode}
+        options={MODES.map(({ value, label, soon, Icon }) => ({
+          value,
+          label: soon ? `${label} (soon)` : label,
+          icon: <Icon />,
+          disabled:
+            soon ||
+            (value === "claude-code" &&
+              value !== mode &&
+              status?.installed === false),
+        }))}
+        onChange={setMode}
+      />
+    </Choice>
+  );
+}
+
 /** Which releases this computer gets: Stable or Dev. */
 function Channel() {
   const preferences = usePreferences();
-  const setting: SettingDefinition | undefined =
-    settingDefinition("updates.channel");
-  if (setting?.type !== "enum") return null;
   return (
-    <div className="flex items-center gap-2" data-setting={setting.key}>
-      <InfoTip label={`About ${setting.title}`} title={setting.title}>
-        {setting.description}
-      </InfoTip>
+    <Choice settingKey="updates.channel">
       <Segmented
-        label={setting.title}
+        label="Updates you get"
         value={String(preferences.value("updates.channel"))}
-        options={setting.options.map(({ value, label }) => ({
-          value,
-          label: `${label} releases`,
-        }))}
+        options={[
+          { value: "stable", label: "Stable" },
+          { value: "dev", label: "Dev" },
+        ]}
         onChange={(next) => void preferences.set("updates.channel", next)}
       />
-    </div>
+    </Choice>
   );
 }
 

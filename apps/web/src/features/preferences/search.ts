@@ -37,8 +37,6 @@ const PAGE_WORDS: Record<PreferenceTab, string> = {
     "assistant profile avatar athena instructions sections name face own",
   memory:
     "memory notes remember forget learn learned knows about me review past work corrections undo search meaning",
-  runson:
-    "claude code pi engine backend program mode both plan account mcp plugins",
   providers:
     "models provider api key sign in login openai anthropic default thinking fast answer length verbosity conversation titles naming retries accounts",
   agentdefs:
@@ -64,7 +62,7 @@ const PAGE_WORDS: Record<PreferenceTab, string> = {
     "computer machine server remote ssh heavy work build run elsewhere laptop host",
   studios: "studio plugin extension screens folder video sleep limits folders",
   about:
-    "version update licences licenses credits pi built with updates releases stable dev",
+    "version update licences licenses credits built with updates releases stable dev claude code pi engine backend program mode both plan account mcp plugins runs on switch",
 };
 
 /** Parts of pages that are not declared settings. */
@@ -170,7 +168,7 @@ export function searchEntries(projects: readonly Project[]): SearchEntry[] {
       tab: setting.tab,
       where: titleOf(setting.tab),
       words: `${setting.description} ${setting.key.replace(/[.]/g, " ")} ${PAGE_WORDS[setting.tab]}`,
-      ...(setting.custom === true ? {} : { setting: setting.key }),
+      setting: setting.key,
     }));
   const extras = EXTRAS.map((entry) => ({
     ...entry,

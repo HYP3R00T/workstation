@@ -27,6 +27,17 @@ test("every place survives the trip to an address and back", () => {
   for (const place of places) assert.deepEqual(placeOf(hashOf(place)), place);
 });
 
+test("a link to a page that became part of another lands there", () => {
+  for (const [old, tab] of [
+    ["notifications", "application"],
+    ["runson", "about"],
+  ])
+    assert.deepEqual(placeOf(`#/preferences/${old}`), {
+      kind: "preferences",
+      tab,
+    });
+});
+
 test("an address that names no place gives nothing", () => {
   for (const hash of [
     "",

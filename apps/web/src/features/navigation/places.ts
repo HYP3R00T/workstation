@@ -71,8 +71,13 @@ export function placeOf(hash: string): Place | undefined {
   if (first === "preferences") {
     if (second === "project" && third !== undefined)
       return { kind: "preferences", tab: "appearance", project: third };
-    // Notifications became Application; older links still land there.
-    const name = second === "notifications" ? "application" : second;
+    // Older links still land: these pages became part of others.
+    const name =
+      second === "notifications"
+        ? "application"
+        : second === "runson"
+          ? "about"
+          : second;
     const tab = PREFERENCE_TABS.find((item) => item.id === name)?.id;
     return tab === undefined ? undefined : { kind: "preferences", tab };
   }

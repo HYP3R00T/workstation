@@ -13,7 +13,6 @@ export const PAGE_WIDTH: Record<PreferenceTab, "narrow" | "wide"> = {
   personalization: "wide",
   coordinator: "wide",
   memory: "narrow",
-  runson: "narrow",
   providers: "wide",
   agentdefs: "wide",
   instructions: "wide",

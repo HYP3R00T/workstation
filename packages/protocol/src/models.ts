@@ -271,7 +271,10 @@ export const ClaudeCodeStatus = z.object({
   /** The plan, or how it pays where there is none. */
   plan: z.string().optional(),
   method: z.string().optional(),
-  servers: z.array(z.object({ name: z.string(), state: z.string() })),
+  /** Only when asked for: each is started to see whether it answers, which takes seconds. */
+  servers: z
+    .array(z.object({ name: z.string(), state: z.string() }))
+    .optional(),
   plugins: z.array(z.object({ name: z.string(), on: z.boolean() })),
 });
 export type ClaudeCodeStatus = z.infer<typeof ClaudeCodeStatus>;

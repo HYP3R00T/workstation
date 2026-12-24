@@ -46,7 +46,6 @@ import { KeyboardTab } from "./KeyboardTab.tsx";
 import { McpPage } from "./McpPage.tsx";
 import { ModelsPage } from "./ModelsPage.tsx";
 import { NAV_TITLES } from "./PreferencesNav.tsx";
-import { RunsOnPage } from "./RunsOnPage.tsx";
 import { SecretsPage } from "./SecretsPage.tsx";
 import { SkillsPage } from "./SkillsPage.tsx";
 import { SoundPage } from "./SoundPage.tsx";
@@ -184,8 +183,6 @@ function pageFor(
           onTab={onTab}
         />
       );
-    case "runson":
-      return <RunsOnPage />;
     case "providers":
       return <ModelsPage state={providers} />;
     case "agentdefs":
@@ -215,7 +212,7 @@ function pageFor(
     case "studios":
       return <StudiosPage />;
     case "about":
-      return <AboutPage onTab={onTab} />;
+      return <AboutPage />;
     default:
       return (
         <SettingsGroup>

@@ -39,7 +39,7 @@ export function onboardingSteps(context: OnboardingContext): OnboardingStep[] {
       label: "A model",
       title: "Connect a model.",
       line: "Use your Claude Code, or sign in to a provider.",
-      info: "Claude Code keeps its own sign-in, which Workstation never sees. Each computer signs in on its own; sign-ins never leave it. Change this any time in Preferences › Runs on.",
+      info: "Claude Code keeps its own sign-in, which Workstation never sees. Each computer signs in on its own; sign-ins never leave it. Change this any time in the status bar or Preferences.",
       optional: true,
       body: <ModelsBody state={context.providers} />,
     },

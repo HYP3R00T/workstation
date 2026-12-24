@@ -19,8 +19,6 @@ export const PREFERENCE_TABS = [
     group: "client",
   },
   { id: "keyboard", title: "Shortcuts", place: "client", group: "client" },
-  /** Which program answers, and the installed Claude Code. */
-  { id: "runson", title: "Runs on", place: "machine", group: "agents" },
   {
     id: "providers",
     title: "Models & providers",
@@ -175,10 +173,10 @@ export const BACKGROUND_OFF = "off";
 export const SETTINGS = [
   {
     key: "agents.runsOn",
-    tab: "runson",
+    tab: "about",
     title: "Agents run on",
     description:
-      "Claude Code: the one installed on this computer, with its own sign-in, MCP servers and plugins. pi: Workstation's own engine, with the providers you connect. Conversations go on in either.",
+      "Claude Code: the one installed here, with its own sign-in. pi: the providers you connect. A running answer ends where it began; the next message goes to the other.",
     place: "machine",
     applies: "next-request",
     ownerOnly: true,
@@ -193,7 +191,7 @@ export const SETTINGS = [
   },
   {
     key: "claudeCode.model",
-    tab: "runson",
+    tab: "about",
     title: "Model for new conversations",
     description:
       "What a new conversation starts with on Claude Code. Each conversation can have another.",
@@ -211,7 +209,7 @@ export const SETTINGS = [
   },
   {
     key: "claudeCode.command",
-    tab: "runson",
+    tab: "about",
     title: "Claude Code's program",
     description:
       "The path of the `claude` command. Empty: the one your terminal starts.",

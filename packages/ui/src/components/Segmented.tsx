@@ -20,6 +20,7 @@ export function Segmented<Value extends string>({
     label: string;
     icon?: ReactNode;
     hint?: string;
+    disabled?: boolean;
   }[];
   onChange?: (value: Value) => void;
   iconsOnly?: boolean;
@@ -42,6 +43,7 @@ export function Segmented<Value extends string>({
           render={
             <ToggleGroupItem
               value={option.value}
+              disabled={option.disabled === true}
               {...(iconsOnly ? { "aria-label": option.label } : {})}
             />
           }

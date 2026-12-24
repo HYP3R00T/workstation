@@ -1,5 +1,5 @@
 // The status bar, on every screen: facts about the machine, left to right, and each opens the screen that explains it.
-// How many agents are running; how many things need you; the open studio; tokens spent; the machine's load. The machine
+// What agents run on, with the menu that changes it; how many agents are running; how many things need you; the open studio; tokens spent; the machine's load. The machine
 // is named only while it does not answer. Nothing here belongs to one conversation: its model and context sit by its
 // message box. A count shows only while there is something to count. No view toggles: the panes are opened from where
 // they belong (the toolbox from the thread's bar, the terminal from the toolbox).
@@ -27,6 +27,7 @@ import { runState } from "@/state/run-state.ts";
 import { useShell } from "@/state/shell.ts";
 import { useSignIns } from "@/state/sign-ins.ts";
 import { MachinePopup } from "./MachinePopup.tsx";
+import { ModeMenu } from "./ModeMenu.tsx";
 import { PopupHeader, Readout, SEGMENT } from "./Readout.tsx";
 import { TokensPopup } from "./TokensPopup.tsx";
 import { NeedsYouPopup, RunningPopup } from "./WorkPopups.tsx";
@@ -89,6 +90,7 @@ export function StatusBar({
           {CONNECTION[status].label}
         </span>
       )}
+      <ModeMenu />
       {running.length === 0 ? null : (
         <Readout
           title="Running"
