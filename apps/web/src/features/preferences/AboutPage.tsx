@@ -3,6 +3,7 @@
 // and the app run on.
 
 import type { AboutInfo, Licence, UpdateCheck } from "@workstation/protocol";
+import { shownVersion } from "@workstation/protocol/names";
 import {
   Button,
   FilterBox,
@@ -17,14 +18,13 @@ import { DeclaredRows, Fact } from "@/components/settings/DeclaredRows.tsx";
 import { read, request } from "@/lib/api.ts";
 import { here } from "@/lib/here.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { usePreferences } from "@/state/preferences.tsx";
 import { version as ownVersion } from "../../../package.json";
 import { Previews } from "./Previews.tsx";
 import { useTrial } from "./use-trial.tsx";
 import { newerText, useUpdate } from "./use-update.tsx";
 
-/** An update from the source gives the page the version it counted. */
-const webVersion: string = import.meta.env.VITE_VERSION ?? ownVersion;
+/** None on code that no release has. */
+const webVersion = shownVersion(ownVersion);
 
 const PI_REPO = "https://github.com/earendil-works/pi";
 
@@ -59,7 +59,7 @@ export function AboutPage() {
       <Previews />
       <Section title="Version">
         <SettingsGroup>
-          <Fact title="Web" action={<Mono>{webVersion}</Mono>}>
+          <Fact title="Web" action={webVersion && <Mono>{webVersion}</Mono>}>
             Running in {here}.
           </Fact>
           <Fact
@@ -208,14 +208,7 @@ function Updates() {
   const trial = useTrial(shown, reload);
   const update = useUpdate(shown, reload);
   const running = shown?.running === true;
-  const isFromCode = usePreferences().value("updates.channel") === "source";
-  const channel = (
-    <DeclaredRows
-      keys={["updates.channel"]}
-      // Only what was installed from its source can be built from it.
-      without={shown?.fromSource === true ? [] : ["source"]}
-    />
-  );
+  const channel = <DeclaredRows keys={["updates.channel"]} />;
   if (shown?.trial !== undefined)
     return (
       <>
@@ -235,8 +228,7 @@ function Updates() {
     : shown === undefined || shown.at === 0
       ? "Not checked yet."
       : shown.status === "current"
-        ? (shown.message ??
-          `Up to date with ${shown.upstream ?? "its source"}.`)
+        ? (shown.message ?? "Up to date.")
         : shown.status === "behind"
           ? newerText(shown)
           : (shown.message ?? "Could not tell.");
@@ -262,9 +254,6 @@ function Updates() {
         }
       >
         {update.problem ?? text}
-        {shown?.upstream === undefined || running || isFromCode
-          ? null
-          : ` Nothing is published for your choice yet, so updates come from ${shown.upstream}.`}
         {update.dialog}
         {last === undefined || running
           ? null

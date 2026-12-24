@@ -39,7 +39,7 @@ A program that finds no command there installs it like this:
 
 1. Get the package's file for this system, and check its SHA-256 against the one that came with the program itself, not one from the same address.
 2. Unpack it into a new empty folder.
-3. Run `<folder>/bin/workstation install --json` and read a line for each step. It copies the package into place, tries it on an empty home, writes the command and starts Core. It also takes `--desktop` (get the desktop app too), `--web` (turn the browser version on; on a new computer a package leaves it off), `--beta` (get betas from then on) and `--no-start`.
+3. Run `<folder>/bin/workstation install --json` and read a line for each step. It copies the package into place, tries it on an empty home, writes the command and starts Core. It also takes `--desktop` (get the desktop app too), `--web` (turn the browser version on; on a new computer a package leaves it off), `--dev` (get the dev versions from then on) and `--no-start`.
 4. Delete the folder.
 
 `install.sh` does this from a terminal ([Installing and updating](installing.md#installing)). The desktop app does it on its first screen when it was made as an installer: `core.json` beside its program holds the package's `url`, `sha256` and `size`. That is a file apart from the desktop app itself, because the package names the app's checksum and the installer the package's, and two files cannot each hold the other's. Once Workstation runs, the installer puts the desktop app that belongs to it in its place, and goes over to that one.
@@ -58,10 +58,10 @@ With `--json` each line it prints is an object. Steps are `{"step":"download","d
 | `workstation web on` or `off`                        | The browser version                                                                    |
 | `workstation desktop open [route]`, `close`, `install`, `remove` | The desktop app                                                            |
 | `workstation update --json`, `back --json`           | Moves every part to the newest version, or the one from before                         |
-| `workstation channel [stable, beta or source] --json` | `channel`, which versions the owner gets; with a name it changes that                 |
+| `workstation channel [stable or dev] --json`          | `channel`, which versions the owner gets; with a name it changes that                 |
 | `workstation try [branch] --yes --json`, `keep --json` | Moves every part to a version on trial, and keeps it. `back` then needs `--yes` too  |
 
-`try`, `keep`, `preview`, `update <commit>` and `channel source` are only there where the app was installed from its source.
+`try`, `keep`, `preview` and `update <commit>` are only there where the app was installed from its source.
 
 `start`, `stop`, `status`, `update`, `channel`, `try`, `keep`, `back` and `desktop` need no running Core. `back` runs the version from before, so that it works when the newest is broken.
 

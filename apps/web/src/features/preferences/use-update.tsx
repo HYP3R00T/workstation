@@ -1,5 +1,5 @@
 // A newer version, from its notice in the status bar and from Preferences, About: what is new in it, and Update, which
-// has Core fetch or build it, try it and move to it (apps/core/src/machine/updates.ts).
+// has Core fetch it, try it and move to it (apps/core/src/machine/updates.ts).
 import type { UpdateCheck } from "@workstation/protocol";
 import {
   Button,
@@ -19,16 +19,8 @@ import { Markdown } from "@/components/Markdown.tsx";
 import { call } from "@/lib/api.ts";
 
 /** What there is to move to, in a few words. */
-export const newerText = ({
-  release,
-  latest,
-  version = release && latest,
-  ahead,
-  upstream,
-}: UpdateCheck) =>
-  version === undefined
-    ? `${ahead ?? "New"} ${ahead === 1 ? "change" : "changes"} on ${upstream ?? "its source"}, up to ${latest ?? "now"}.`
-    : `${version} is available.`;
+export const newerText = ({ latest }: UpdateCheck) =>
+  `${latest ?? "A newer version"} is available.`;
 
 export function useUpdate(
   update: UpdateCheck | undefined,
@@ -46,7 +38,7 @@ export function useUpdate(
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
   const running = update?.running === true;
-  const { release, notes, latest, version = latest, ahead } = update ?? {};
+  const { release, notes, latest } = update ?? {};
   const start = async () => {
     setBusy(true);
     setProblem(await call("POST", "/api/about/update"));
@@ -81,12 +73,12 @@ export function useUpdate(
         <Dialog open={reading} onOpenChange={setReading}>
           <DialogContent className="sm:max-w-2xl">
             <DialogHeader>
-              <DialogTitle>{`What's new in ${version}`}</DialogTitle>
-              <DialogDescription>
-                {release === undefined
-                  ? `${ahead} ${ahead === 1 ? "change" : "changes"}, up to ${latest}. Update builds it on this computer.`
-                  : new Date(release.at).toLocaleString()}
-              </DialogDescription>
+              <DialogTitle>{`What's new in ${latest}`}</DialogTitle>
+              {release === undefined ? null : (
+                <DialogDescription>
+                  {new Date(release.at).toLocaleString()}
+                </DialogDescription>
+              )}
             </DialogHeader>
             <div className="max-h-[60vh] overflow-y-auto text-sm">
               <Markdown text={notes} />

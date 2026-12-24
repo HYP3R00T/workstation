@@ -1226,7 +1226,7 @@ export const SETTINGS = [
     tab: "about",
     title: "Updates you get",
     description:
-      "Stable: versions that proved themselves. Beta: every change once it is in the main branch, often several a day. Workstation asks GitHub every hour. From a beta, Stable begins with the next stable version.",
+      "Stable: versions that proved themselves. Dev: every change once it is in the main branch, often several a day. Workstation asks GitHub every hour. From a dev version, Stable begins with the next stable version.",
     place: "machine",
     local: true,
     ownerOnly: true,
@@ -1236,8 +1236,7 @@ export const SETTINGS = [
     default: "stable",
     options: [
       { value: "stable", label: "Stable" },
-      { value: "beta", label: "Beta" },
-      { value: "source", label: "From the code" },
+      { value: "dev", label: "Dev" },
     ],
     custom: true,
   },

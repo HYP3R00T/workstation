@@ -48,7 +48,6 @@ import {
 } from "./left.ts";
 import { flushVersion, makeVersion, prepareApp, tryOut } from "./make.ts";
 import { finishRestore, prepareRestore, type Restored } from "./restore.ts";
-import { sourceVersion } from "./source-version.ts";
 import {
   dataFolderOf,
   fenceFor,
@@ -357,7 +356,7 @@ export async function installPackage(
     throw new Error("That package is for another kind of computer.");
   await fenceFor(home);
   const app = appAt(home.app);
-  // A beta and the stable version made of it have one commit, so a release goes by its version.
+  // A dev version and the stable one made of it have one commit, so a release goes by its version.
   const folder = join(
     app.versions,
     (!about.release && about.commit.slice(0, 12)) || about.version,
@@ -471,8 +470,7 @@ async function updateCore(
   let folder: string;
   try {
     report("build");
-    const version = await sourceVersion(about.source, to);
-    folder = await makeVersion(app, to, report, version);
+    folder = await makeVersion(app, to, report);
   } catch (error) {
     return {
       ...{ ok: false, step: "build", ...(now && { from: now }), to },

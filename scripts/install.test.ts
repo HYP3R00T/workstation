@@ -26,7 +26,7 @@ const home = join(base, "home");
 const from = join(base, "release");
 const bin = join(base, "bin");
 const calls = join(base, "calls");
-const VERSION = "0.2.0-beta.1";
+const VERSION = "0.2.0-dev.1";
 const name = `workstation-${VERSION}-linux-x64`;
 
 const program = (path: string, text: string) => {
@@ -79,8 +79,8 @@ test("installs Core and the desktop app, and leaves nothing behind", {
 });
 
 test("hands on what was chosen", { skip }, () => {
-  assert.equal(install("--beta", "--web", "--no-desktop").status, 0);
-  assert.equal(called(), "install --beta --web\n");
+  assert.equal(install("--dev", "--web", "--no-desktop").status, 0);
+  assert.equal(called(), "install --dev --web\n");
   assert.equal(install("--all").status, 1);
 });
 

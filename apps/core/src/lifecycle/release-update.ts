@@ -4,17 +4,16 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { needSystemProgram } from "../fence/system-programs.ts";
-import {
-  type AppAbout,
-  appAt,
-  PACKAGE_FORMAT,
-  packageIn,
-  readJson,
-  versionAt,
-} from "../storage/app.ts";
+import { appAt, PACKAGE_FORMAT, packageIn, versionAt } from "../storage/app.ts";
 import type { Home } from "../storage/home.ts";
 import { fetchFile, type Report } from "./fetch-file.ts";
-import { channelOf, listReleases, noNewer, offered } from "./releases.ts";
+import {
+  channelOf,
+  listReleases,
+  noNewer,
+  noneYet,
+  offered,
+} from "./releases.ts";
 import type { Outcome } from "./swap.ts";
 import { installPackage, update } from "./update.ts";
 
@@ -24,7 +23,7 @@ export async function updateToRelease(
   version: string,
   report: Report = () => {},
 ): Promise<Outcome> {
-  const release = (await listReleases("beta")).find(
+  const release = (await listReleases("dev")).find(
     (one) => one.version === version,
   );
   if (release === undefined)
@@ -57,10 +56,7 @@ export async function updateToRelease(
   }
 }
 
-/**
- * Moves the app to the newest release the owner's setting offers. While there is none, an app that was built here goes on
- * with the newest finished work of its source.
- */
+/** Moves the app to the newest release the owner's setting offers. Without an app, one is made from this folder of code. */
 export async function updateNewest(
   home: Home,
   report: Report = () => {},
@@ -68,11 +64,10 @@ export async function updateNewest(
   const app = appAt(home.app);
   const now = versionAt(app, "current");
   if (now === undefined) return update(home, undefined, undefined, report);
-  const offer = await offered(channelOf(home), now);
+  const channel = channelOf(home);
+  const offer = await offered(channel, now);
   if (offer === undefined)
-    return readJson<AppAbout>(app.about) === undefined
-      ? { ok: true, step: "start", detail: "There is no release yet." }
-      : update(home, undefined, undefined, report);
+    return { ok: true, step: "start", detail: noneYet(channel) };
   return offer.newer
     ? updateToRelease(home, offer.release.version, report)
     : { ok: true, step: "start", detail: noNewer(offer, now) };

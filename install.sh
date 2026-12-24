@@ -2,7 +2,7 @@
 # Installs Workstation: the command `workstation`, Core and the desktop app, for this user alone and without a password.
 #
 #   curl -fsSL https://raw.githubusercontent.com/HYP3R00T/workstation/main/install.sh | sh
-#   curl -fsSL https://raw.githubusercontent.com/HYP3R00T/workstation/main/install.sh | sh -s -- --beta
+#   curl -fsSL https://raw.githubusercontent.com/HYP3R00T/workstation/main/install.sh | sh -s -- --dev
 #
 # What it does, and the choices: docs/designs/installing.md. A rehearsal gives WORKSTATION_FROM, where a release's files
 # are, and WORKSTATION_WANT, its version.
@@ -19,15 +19,15 @@ stop() {
 usage() {
   say "Installs Workstation for this user."
   say ""
-  say "  --beta         the newest version of all, and betas from then on"
+  say "  --dev          the newest dev version, and each new one from then on"
   say "  --web          turn the browser version on as well"
   say "  --no-desktop   leave the desktop app out"
   say "  --no-start     do not start it yet"
 }
 
-# The newest stable version, or with --beta the newest of all. Nothing when there is none.
+# The newest stable version, or with --dev the newest of all. Nothing when there is none.
 newest() {
-  if [ "$beta" = yes ]; then
+  if [ "$dev" = yes ]; then
     curl -fsSL "https://api.github.com/repos/$REPOSITORY/releases?per_page=1" |
       sed -n 's/.*"tag_name": *"v\([^"]*\)".*/\1/p' | head -n 1
   else
@@ -38,13 +38,13 @@ newest() {
 
 # All of it is read before any of it runs: a download that is cut off then does nothing.
 main() {
-  beta=no
+  dev=no
   web=no
   desktop=yes
   start=yes
   for choice in "$@"; do
     case $choice in
-      --beta) beta=yes ;;
+      --dev) dev=yes ;;
       --web) web=yes ;;
       --no-desktop) desktop=no ;;
       --no-start) start=no ;;
@@ -74,8 +74,8 @@ main() {
 
   version=${WORKSTATION_WANT:-$(newest)}
   if [ -z "$version" ]; then
-    [ "$beta" = yes ] && stop "There is no version to install yet, or GitHub could not be reached."
-    stop "There is no stable version yet, or GitHub could not be reached. For the newest beta, add --beta."
+    [ "$dev" = yes ] && stop "There is no version to install yet, or GitHub could not be reached."
+    stop "There is no stable version yet, or GitHub could not be reached. For the newest dev version, add --dev."
   fi
   case $version in *[!0-9a-z.-]*) stop "GitHub named no proper version: $version" ;; esac
   from=${WORKSTATION_FROM:-https://github.com/$REPOSITORY/releases/download/v$version}
@@ -97,7 +97,7 @@ main() {
   tar -xzf "$work/$file" -C "$work/package" --strip-components=1 --no-same-owner --no-same-permissions
 
   set -- install
-  [ "$beta" = no ] || set -- "$@" --beta
+  [ "$dev" = no ] || set -- "$@" --dev
   [ "$web" = no ] || set -- "$@" --web
   [ "$desktop" = no ] || set -- "$@" --desktop
   [ "$start" = yes ] || set -- "$@" --no-start

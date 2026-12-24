@@ -29,15 +29,15 @@ const values = async () =>
 
 test("a running Core takes the change, and keeps it with the next one", async () => {
   const home = s.core.home;
-  await keepChannel(home, "beta");
+  await keepChannel(home, "dev");
   const now = await values();
-  assert.equal(now.values["updates.channel"], "beta");
+  assert.equal(now.values["updates.channel"], "dev");
   await s.request("PATCH", "/api/preferences", {
     ...{ revision: now.revision, set: { "undo.keep": false } },
   });
-  assert.equal(channelOf(home), "beta");
+  assert.equal(channelOf(home), "dev");
   const { stdout } = await command(dirname(dirname(home.token)), "channel");
-  assert.match(stdout, /^Beta/);
+  assert.match(stdout, /^Dev/);
 });
 
 test("only an app from its source has what is for developing", async () => {
@@ -48,13 +48,10 @@ test("only an app from its source has what is for developing", async () => {
     assert.doesNotMatch(said, /preview|try|<commit>/);
     for (const args of [["try"], ["keep"], ["preview"], ["update", "dev"]])
       await assert.rejects(command(folder, ...args));
-    await assert.rejects(
-      command(folder, "channel", "source"),
-      /stable or beta/,
-    );
+    await assert.rejects(command(folder, "channel", "source"), /stable or dev/);
     const home = resolveHome(folder);
-    await keepChannel(home, "beta");
-    assert.equal(channelOf(home), "beta");
+    await keepChannel(home, "dev");
+    assert.equal(channelOf(home), "dev");
   } finally {
     await rm(folder, { recursive: true, force: true });
   }

@@ -1,6 +1,6 @@
 {
   "name": "@workstation/parts",
-  "version": "0.1.0",
+  "version": "0.0.0",
   "private": true,
   "description": "Larger parts for studios' screens: a board, a calendar, a timeline and the like, each loaded only where it is used",
   "license": "MIT",
