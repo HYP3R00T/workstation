@@ -1,5 +1,9 @@
 // Opens what the host runs on: the tools, Durable over its SQLite file, and the workspace record in it.
 
+import {
+  claudeExtension,
+  claudeStepGroup,
+} from "../../claude-code/extension.ts";
 import { CodemodeSandbox } from "../../engine/codemode-sandbox.ts";
 import {
   createRegistry,
@@ -14,6 +18,7 @@ import { createNodePiImages } from "../../engine/durable-pi-images.ts";
 import { openNodeSqliteStorage } from "../../engine/durable-sqlite.ts";
 import type { ImageProcessor } from "../../engine/durable-tools.ts";
 import { FencedEnv } from "../../engine/fenced-env.ts";
+import { longerCacheExtension } from "../../providers/longer-cache.ts";
 import { providerOptionsExtension } from "../../providers/provider-options.ts";
 import { createStubToolGroup } from "../../scripted/tools.ts";
 import type { SecretStore } from "../../secrets/store.ts";
@@ -30,6 +35,7 @@ import {
   type WorkspaceState,
 } from "../workspace.ts";
 import { changePoints } from "./changes.ts";
+import { claudeOps } from "./claude-ops.ts";
 import { habitPoints } from "./habits.ts";
 import { hookPoints } from "./hook-points.ts";
 import { context } from "./part.ts";
@@ -68,7 +74,10 @@ export async function openEngine(
   const run = () => options.runDefaults?.() ?? DEFAULT_RUN;
   const images = await createNodePiImages();
   const tools = createToolCatalog(
-    [createStubToolGroup({ lineDelayMs: options.stubToolLineDelayMs })],
+    [
+      createStubToolGroup({ lineDelayMs: options.stubToolLineDelayMs }),
+      claudeStepGroup(() => options.claude?.code),
+    ],
     {
       images,
       codemode,
@@ -113,10 +122,23 @@ export async function openEngine(
         providerOptionsExtension(
           (id) => host()?.models.providerOptionsOf(id) ?? undefined,
         ),
+        longerCacheExtension((id) => host()?.hooks.isHelper(id) === false),
       ],
     },
   );
+  const { claude } = options;
+  tools.lacks = (tool, group) => claude?.mode.lacks(tool, group) ?? false;
   tools.install(registry);
+  if (claude !== undefined) {
+    claude.code.ops = claudeOps(host, options, tools);
+    // After all others, so that it hears what they made of a call.
+    registry.install(
+      claudeExtension(
+        claude.code,
+        tools.groups.flatMap(({ registrations }) => registrations),
+      ),
+    );
+  }
   const models = withSummaryModel(options.models, {
     chosen: () => options.summaryModel?.() ?? "",
     refused: async (model) => host()?.spending.refusal(model, undefined),

@@ -127,7 +127,8 @@ after(async () => {
 });
 
 test("it installs from its own files alone and runs", { skip }, async () => {
-  const said = await command("install");
+  // A package leaves the browser version off, unless it is asked for.
+  const said = await command("install", "--web");
   assert.equal(said.ok, true, said.error);
   program = join(home, "app/workstation");
   const now = await core();

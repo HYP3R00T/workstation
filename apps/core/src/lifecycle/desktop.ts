@@ -1,10 +1,7 @@
 // The desktop app as the command handles it: a part of its own beside Core's versions, which talks with Core like any
 // other interface. What it must keep to is in docs/designs/parts.md. Core never needs it.
 import { execFileSync, spawn } from "node:child_process";
-import { createHash } from "node:crypto";
 import {
-  createReadStream,
-  createWriteStream,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -16,10 +13,7 @@ import {
   symlinkSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { Readable, Transform } from "node:stream";
-import { pipeline } from "node:stream/promises";
 import { setTimeout as delay } from "node:timers/promises";
-import { fileURLToPath } from "node:url";
 import { PROTOCOL_VERSION } from "@workstation/protocol";
 import type { Discovery } from "../core.ts";
 import { within } from "../fence/guard.ts";
@@ -37,12 +31,13 @@ import {
   resolveHome,
   writePrivateFile,
 } from "../storage/home.ts";
+import { fetchFile, type Report } from "./fetch-file.ts";
 import { allLeft, leftOf } from "./left.ts";
 import { alive } from "./swap.ts";
 
 const FORCE_AFTER_MS = 8000;
 
-export type Report = (step: string, done?: number, total?: number) => void;
+export type { Report };
 
 const desktopOf = (home: Home) => appAt(home.app).desktop;
 /** Written by the app while it runs. */
@@ -192,42 +187,6 @@ export async function removeDesktop(home: Home): Promise<void> {
   await closeDesktop(home);
   rmSync(desktopOf(home).root, { recursive: true, force: true });
   rmSync(home.launcher, { force: true });
-}
-
-async function checksum(file: string): Promise<string> {
-  const hash = createHash("sha256");
-  await pipeline(createReadStream(file), hash);
-  return hash.digest("hex");
-}
-
-/** Gets a file, and throws when it is not the one that was meant. */
-async function fetchFile(from: Download, into: string, report: Report) {
-  const url = new URL(from.url);
-  if (url.protocol === "file:") {
-    if ((await checksum(fileURLToPath(url))) === from.sha256)
-      return fileURLToPath(url);
-    throw new Error("The desktop app's file is not the one that was made.");
-  }
-  if (url.protocol !== "https:") throw new Error(`No download from ${url}.`);
-  const answer = await fetch(url);
-  if (!answer.ok || answer.body === null)
-    throw new Error(`The download did not come (${answer.status}).`);
-  const total = Number(answer.headers.get("content-length")) || undefined;
-  let done = 0;
-  await pipeline(
-    Readable.fromWeb(answer.body as Parameters<typeof Readable.fromWeb>[0]),
-    new Transform({
-      transform(chunk: Buffer, _encoding, next) {
-        done += chunk.length;
-        report("download", done, total);
-        next(null, chunk);
-      },
-    }),
-    createWriteStream(into, { mode: 0o600 }),
-  );
-  if ((await checksum(into)) !== from.sha256)
-    throw new Error("The download is not the file that was meant.");
-  return into;
 }
 
 /** The desktop app that belongs to the version of Workstation that runs. */

@@ -25,6 +25,7 @@ import {
   BotIcon,
   BrainIcon,
   ChevronRightIcon,
+  CpuIcon,
   FolderIcon,
   GaugeIcon,
   HammerIcon,
@@ -51,6 +52,7 @@ import { Avatar } from "@/components/Avatar.tsx";
 import { SkillIcon } from "@/components/icons.ts";
 import { ProjectIcon } from "@/components/ProjectIcon.tsx";
 import { HERE, worded } from "@/lib/here.ts";
+import { tabNow, useOnClaudeCode } from "@/state/mode.ts";
 import { useProjectSettingsTarget } from "@/state/project-settings.ts";
 import {
   revealSetting,
@@ -66,6 +68,7 @@ const TAB_ICONS: Record<PreferenceTab, typeof PaletteIcon> = {
   personalization: UserRoundPenIcon,
   coordinator: SparklesIcon,
   memory: BrainIcon,
+  runson: CpuIcon,
   providers: BotIcon,
   agentdefs: UsersIcon,
   instructions: ScrollTextIcon,
@@ -91,6 +94,7 @@ export const NAV_TITLES: Record<PreferenceTab, string> = {
   personalization: "Personalization",
   coordinator: "Athena",
   memory: "Memory",
+  runson: "Runs on",
   providers: "Models & providers",
   agentdefs: "Agents",
   instructions: "Instructions",
@@ -186,9 +190,17 @@ export function PreferencesNav({
 }) {
   const [query, setQuery] = useState("");
   const openProject = useProjectSettingsTarget();
+  const onClaudeCode = useOnClaudeCode();
   // While a project's page is open, no Preferences page is.
-  const tab = openProject === undefined ? shown : undefined;
-  const entries = useMemo(() => searchEntries(projects), [projects]);
+  const tab =
+    openProject === undefined ? tabNow(shown, onClaudeCode) : undefined;
+  const entries = useMemo(
+    () =>
+      searchEntries(projects).filter(
+        ({ tab }) => tab === undefined || tabNow(tab, onClaudeCode) === tab,
+      ),
+    [projects, onClaudeCode],
+  );
   const found = useMemo(() => search(entries, query), [entries, query]);
   const choose = (entry: SearchEntry) => {
     setQuery("");
@@ -303,7 +315,9 @@ export function PreferencesNav({
             <Group key={group.id} place={group.id} title={worded(group.title)}>
               {PREFERENCE_TABS.filter(
                 (item) =>
-                  item.group === group.id && SUB_PAGES[item.id] === undefined,
+                  item.group === group.id &&
+                  SUB_PAGES[item.id] === undefined &&
+                  tabNow(item.id, onClaudeCode) === item.id,
               ).map((item) => (
                 <li key={item.id}>{button(item.id)}</li>
               ))}

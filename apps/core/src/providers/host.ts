@@ -21,6 +21,7 @@ import type {
   ProviderState,
 } from "@workstation/protocol";
 import { baseProvider } from "@workstation/protocol";
+import type { Mode } from "../claude-code/mode.ts";
 import {
   type AnyModel,
   type AuthContext,
@@ -74,6 +75,13 @@ type ProviderHostOptions = {
   ownPath: string;
   /** Providers that need no sign-in and are always there, such as the stub. The first one's first model is the default. */
   builtin: readonly Provider[];
+  /** The installed Claude Code, and whether everything runs on it. */
+  claude?: {
+    provider: Provider;
+    mode: Mode;
+    /** Whether its sign-in is a plan, not a key paid by use. */
+    onPlan: () => Promise<boolean>;
+  };
   /** More providers, for tests. */
   extra?: readonly Provider[];
   log: Logger;
@@ -84,6 +92,7 @@ export class ProviderHost {
   readonly #credentials: FileCredentialStore;
   readonly #builtin: ReadonlySet<string>;
   readonly #default: ModelRef;
+  readonly #claude: ProviderHostOptions["claude"];
   readonly #log: Logger;
   /** The sign-in running now. */
   readonly logins: Logins;
@@ -109,6 +118,7 @@ export class ProviderHost {
       throw new Error("ProviderHost needs a built-in provider with a model.");
     }
     this.#default = { provider: first.id, modelId: firstModel.id };
+    this.#claude = options.claude;
     this.#log = options.log;
     this.logins = new Logins({
       models,
@@ -126,16 +136,20 @@ export class ProviderHost {
       authContext: SEALED_AUTH_CONTEXT,
     });
     for (const id of LEFT_OUT) models.deleteProvider(id);
+    const anthropic = models.getProvider("anthropic");
+    if (anthropic !== undefined) models.setProvider(withKeyOnly(anthropic));
     const openai = models.getProvider("openai");
     const codex = models.getProvider("openai-codex");
     for (const provider of [
       ...options.builtin,
+      ...(options.claude === undefined ? [] : [options.claude.provider]),
       ...(openai === undefined ? [] : [openaiDecisions(openai)]),
       ...(codex === undefined ? [] : [withChatgptImages(codex)]),
       ...(options.extra ?? []),
     ]) {
       models.setProvider(provider);
     }
+    options.claude?.mode.limit(models);
     const own = await OwnProviders.open(options.ownPath, models, credentials);
     return new ProviderHost(models, credentials, own, options);
   }
@@ -146,6 +160,7 @@ export class ProviderHost {
 
   /** Whether the provider is signed in with a subscription, not an API key. */
   async isSubscription(providerId: string): Promise<boolean> {
+    if (providerId === this.#claude?.provider.id) return this.#claude.onPlan();
     return (
       this.models.getProvider(providerId)?.auth.oauth?.isSubscription ===
         true && (await this.#credentials.read(providerId))?.type === "oauth"
@@ -155,6 +170,15 @@ export class ProviderHost {
   /** Connect the conversation's model setting; done once the conversation is open. */
   attach(setting: ModelSetting): void {
     this.#setting = setting;
+  }
+
+  get onClaudeCode(): boolean {
+    return this.#claude?.mode.claude === true;
+  }
+
+  /** The mode, or how Claude Code is signed in, changed: everyone who shows models is told. */
+  modeChanged(): Promise<void> {
+    return this.#changed();
   }
 
   async state(): Promise<ProviderState> {
@@ -169,8 +193,11 @@ export class ProviderHost {
     );
     const providers: ProviderInfo[] = this.models
       .getProviders()
+      .filter(
+        (provider) => this.#claude?.mode.has({ provider: provider.id }) ?? true,
+      )
       .map((provider) => {
-        const builtin = this.#builtin.has(provider.id);
+        const builtin = this.#needsNoSignIn(provider.id);
         const methods: ProviderInfo["methods"] = [];
         const { oauth, apiKey } = provider.auth;
         if (!builtin && oauth !== undefined) {
@@ -187,7 +214,12 @@ export class ProviderHost {
             subscription: false,
           });
         }
-        const connected = stored.get(provider.id);
+        const kept = stored.get(provider.id);
+        // Signed in where that was offered: here it does nothing.
+        const connected =
+          kept === "oauth" && !builtin && oauth === undefined
+            ? undefined
+            : kept;
         const address = this.#own.address(provider.id);
         const models = this.models.getAllModels(provider.id);
         const count = (test: (model: AnyModel) => boolean) =>
@@ -217,7 +249,9 @@ export class ProviderHost {
       })
       // The built-in model is for before any real provider is connected; then it leaves the lists.
       .filter((info) =>
-        info.builtin ? !realConnected : info.methods.length > 0,
+        info.builtin
+          ? !realConnected || this.onClaudeCode
+          : info.methods.length > 0,
       )
       .sort(
         (a, b) =>
@@ -240,6 +274,9 @@ export class ProviderHost {
         this.models.getModel(model.provider, model.modelId),
       ),
       ...(login === undefined ? {} : { login: structuredClone(login) }),
+      ...(this.#claude?.mode.claude === true
+        ? { picker: this.#claude.mode.picker }
+        : {}),
     };
   }
 
@@ -421,8 +458,15 @@ export class ProviderHost {
         `${provider.name} has no model ${model.modelId}.`,
       );
     }
+    if (this.#claude?.mode.has(model) === false)
+      throw new ProviderError(
+        409,
+        this.onClaudeCode
+          ? "Agents run on Claude Code now, which has only its own models."
+          : `Agents run on pi now, which ${provider.name}'s models are not for.`,
+      );
     if (
-      !this.#builtin.has(provider.id) &&
+      !this.#needsNoSignIn(provider.id) &&
       (await this.#credentials.read(provider.id)) === undefined
     ) {
       throw new ProviderError(409, `Connect ${provider.name} first.`);
@@ -445,7 +489,7 @@ export class ProviderHost {
   /** Forget a provider's credential. If the conversation used it, it goes back to the default model. */
   async disconnect(providerId: string): Promise<void> {
     const provider = this.#provider(providerId);
-    if (this.#builtin.has(provider.id)) {
+    if (this.#needsNoSignIn(provider.id)) {
       throw new ProviderError(409, `${provider.name} is built in.`);
     }
     await this.models.logout(provider.id);
@@ -461,7 +505,7 @@ export class ProviderHost {
   /** Start signing in to a provider. One sign-in runs at a time: a new one cancels the last. */
   async startLogin(providerId: string, method: AuthType): Promise<LoginState> {
     const provider = this.#provider(providerId);
-    if (this.#builtin.has(provider.id)) {
+    if (this.#needsNoSignIn(provider.id)) {
       throw new ProviderError(409, `${provider.name} needs no sign-in.`);
     }
     const supported =
@@ -480,6 +524,10 @@ export class ProviderHost {
   close(): void {
     this.logins.cancelActive();
     this.#clients.clear();
+  }
+
+  #needsNoSignIn(id: string): boolean {
+    return this.#builtin.has(id) || id === this.#claude?.provider.id;
   }
 
   #provider(id: string): Provider {
@@ -503,6 +551,15 @@ export class ProviderHost {
     for (const send of this.#clients) send(state);
   }
 }
+
+/**
+ * Claude with an API key only. A plan is for Claude Code and Anthropic's own apps, so its sign-in is not offered here:
+ * who has one uses it through the installed Claude Code (../claude-code).
+ */
+const withKeyOnly = (provider: Provider): Provider => {
+  const { oauth: _, ...auth } = provider.auth;
+  return { ...provider, auth };
+};
 
 function infoOf(model: AnyModel): ModelInfo {
   const chat = isModelType(model, "chat");

@@ -35,7 +35,7 @@ export class Skills extends HostPart {
       this.env.skills.scan(folder, rootChoices(state)),
       this.env.skills.folderFiles(folder),
     ]);
-    const model = stored.model ?? this.host.models.defaults(state).model;
+    const model = this.host.models.modelFor(state, stored);
     return {
       skills: resolveSkills(
         scan.skills,

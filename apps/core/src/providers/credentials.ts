@@ -4,6 +4,7 @@
 // through `modify`, which runs one change at a time so a token refresh and a new sign-in cannot overwrite each other.
 // Nothing here is ever sent to a browser or written to a log; the web app learns only which kind is stored.
 import { readFile } from "node:fs/promises";
+import { baseProvider } from "@workstation/protocol";
 import type {
   Credential,
   CredentialInfo,
@@ -45,14 +46,13 @@ export class FileCredentialStore implements CredentialStore {
   }
 
   async read(providerId: string): Promise<Credential | undefined> {
-    return this.#credentials.get(providerId);
+    return this.#usable(providerId);
   }
 
   async list(): Promise<readonly CredentialInfo[]> {
-    return [...this.#credentials].map(([providerId, credential]) => ({
-      providerId,
-      type: credential.type,
-    }));
+    return [...this.#credentials].flatMap(([providerId, { type }]) =>
+      this.#usable(providerId) === undefined ? [] : [{ providerId, type }],
+    );
   }
 
   modify(
@@ -60,12 +60,12 @@ export class FileCredentialStore implements CredentialStore {
     fn: (current: Credential | undefined) => Promise<Credential | undefined>,
   ): Promise<Credential | undefined> {
     return this.#enqueue(async () => {
-      const next = await fn(this.#credentials.get(providerId));
+      const next = await fn(this.#usable(providerId));
       if (next !== undefined) {
         this.#credentials.set(providerId, next);
         await this.#save();
       }
-      return this.#credentials.get(providerId);
+      return this.#usable(providerId);
     });
   }
 
@@ -73,6 +73,14 @@ export class FileCredentialStore implements CredentialStore {
     return this.#enqueue(async () => {
       if (this.#credentials.delete(providerId)) await this.#save();
     });
+  }
+
+  /** Not a Claude plan's sign-in, which an earlier version stored: Workstation has Claude by API key only. */
+  #usable(providerId: string): Credential | undefined {
+    const found = this.#credentials.get(providerId);
+    return found?.type === "oauth" && baseProvider(providerId) === "anthropic"
+      ? undefined
+      : found;
   }
 
   #enqueue<T>(task: () => Promise<T>): Promise<T> {

@@ -1,9 +1,12 @@
-// The signed-out page: why a login link failed, and a field to paste a link or code into.
+// The signed-out page: asking to be let in, why a login link failed, and a field to paste a link or code into. The place
+// that was asked for stays in the address, after the #, and opens after signing in.
 import type { LoginFailure } from "@workstation/protocol";
 import { Button, Input } from "@workstation/ui";
 import { AlertTriangleIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Logo } from "@/components/Logo.tsx";
+import { NAME } from "@/lib/dev.ts";
+import { AskToSignIn } from "./AskToSignIn.tsx";
 
 const FAILURES: Record<LoginFailure, string> = {
   invalid: "That login link is not valid. Check that you copied all of it.",
@@ -33,6 +36,11 @@ function codeFrom(input: string): string | undefined {
   }
 }
 
+const logIn = (code: string) =>
+  window.location.assign(
+    `/login?code=${encodeURIComponent(code)}${window.location.hash}`,
+  );
+
 export function SignedOut() {
   const [failure] = useState(takeLoginFailure);
   const [pasted, setPasted] = useState("");
@@ -45,21 +53,14 @@ export function SignedOut() {
       setProblem("Paste the whole login link, starting with http.");
       return;
     }
-    window.location.assign(`/login?code=${encodeURIComponent(code)}`);
+    logIn(code);
   };
 
   return (
     <div className="grid min-h-svh place-items-center bg-sidebar p-4 text-foreground">
       <main className="w-full max-w-md rounded-2xl border bg-background p-7 text-sm shadow-sm">
         <Logo size={40} className="mb-4" />
-        <h1 className="mb-1 text-lg font-semibold">Sign in to Workstation</h1>
-        <p className="mb-5 leading-relaxed text-muted-foreground">
-          Core gives out one-time login links. It prints one when it starts, and{" "}
-          <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs text-foreground">
-            workstation login
-          </code>{" "}
-          prints a new one. Open the link, or paste it here.
-        </p>
+        <h1 className="mb-1 text-lg font-semibold">Sign in to {NAME}</h1>
         {failure !== undefined ? (
           <p
             role="alert"
@@ -69,7 +70,15 @@ export function SignedOut() {
             {FAILURES[failure]}
           </p>
         ) : null}
-        <form onSubmit={submit} className="flex flex-col gap-2">
+        <AskToSignIn onLogin={logIn} />
+        <form onSubmit={submit} className="mt-6 flex flex-col gap-2">
+          <p className="leading-relaxed text-muted-foreground">
+            Or open the link that{" "}
+            <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs text-foreground">
+              workstation login
+            </code>{" "}
+            prints in a terminal, or paste it here.
+          </p>
           <Input
             value={pasted}
             onChange={(event) => {
@@ -86,7 +95,7 @@ export function SignedOut() {
           {problem !== undefined ? (
             <p className="text-xs text-destructive">{problem}</p>
           ) : null}
-          <Button type="submit" className="mt-1">
+          <Button type="submit" variant="outline" className="mt-1">
             Sign in
           </Button>
         </form>

@@ -5,11 +5,12 @@
 //   ~/.workstation-dev          all it keeps, the owner's folder too (`user/Workstation` in it). Delete it at any time
 //
 //   node scripts/dev.ts start [--tree <checkout>]   from this checkout, or another one; also to go over to that
+//   node scripts/dev.ts desktop                     opens its desktop app; starts Dev first when it does not run
 //   node scripts/dev.ts stop
 //   node scripts/dev.ts reset                       deletes ~/.workstation-dev; starts again when it ran
 //   node scripts/dev.ts status
 //
-// Both of its programs run inside the fence (docs/designs/safety.md), where they can change ~/.workstation-dev and
+// The desktop app is in dev/window.ts. All of its programs run inside the fence (docs/designs/safety.md), where they can change ~/.workstation-dev and
 // nothing else: neither the code nor anything of the installed Workstation's. Caches and /tmp in there are its own. Where systemd is there, each has a limit on
 // its memory, and lives on when the terminal closes.
 import { execFileSync, spawn } from "node:child_process";
@@ -22,47 +23,43 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createServer } from "node:net";
-import { homedir, tmpdir } from "node:os";
-import { join, relative, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { fenced, openFence } from "../apps/core/src/fence/fence.ts";
 import { guard } from "../apps/core/src/fence/guard.ts";
-import {
-  caches,
-  homeNow,
-  knownHosts,
-  NOTES,
-} from "../apps/core/src/fence/reach.ts";
-import { systemProgram } from "../apps/core/src/fence/system-programs.ts";
-import { DEV_NAME, HOST } from "../apps/core/src/shared/address.ts";
+import { HOST } from "../apps/core/src/shared/address.ts";
 import { readJson } from "../apps/core/src/storage/app.ts";
 import {
   dataUserHome,
   guardedOf,
   resolveDataFolder,
-  resolveHome,
 } from "../apps/core/src/storage/home.ts";
-
-const CORE_PORT = 7432;
-const PAGE_PORT = 5174;
-const PAGE = `http://${DEV_NAME}:${PAGE_PORT}`;
-/** The most memory each may take: this computer has run out before. */
-const MEMORY = "1500M";
+import {
+  CORE_PORT,
+  environment,
+  HOME,
+  inside,
+  limited,
+  machine,
+  PAGE,
+  PAGE_PORT,
+  short,
+} from "./dev/places.ts";
+import { closeWindow, holdWindow, isOpen, openWindow } from "./dev/window.ts";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: { tree: { type: "string" } },
 });
 const action = positionals[0] ?? "status";
-const machine = resolveHome();
-/** One of the copies the fence knows (`COPIES`), so agents see none of its keys. */
-const HOME = `${resolve(machine.root)}-dev`;
 /** What runs. Not in that folder, which may be deleted meanwhile; the computer clears this place when it restarts. */
 const NOTE = join(
   process.env.XDG_RUNTIME_DIR ?? tmpdir(),
-  "workstation-dev.json",
+  PAGE_PORT === 5174
+    ? "workstation-dev.json"
+    : `workstation-dev-${PAGE_PORT}.json`,
 );
-const short = (path: string) => path.replace(homedir(), "~");
 
 type Note = { tree: string; core: number; web: number };
 
@@ -92,6 +89,11 @@ const running = (): Note | undefined => {
 };
 
 async function stop(): Promise<boolean> {
+  await closeWindow();
+  return stopPrograms();
+}
+
+async function stopPrograms(): Promise<boolean> {
   const note = running();
   if (note === undefined) return false;
   const groups = [note.web, note.core].filter(runs);
@@ -118,47 +120,7 @@ const free = (port: number): Promise<boolean> =>
     probe.listen(port, HOST, () => probe.close(() => done(true)));
   });
 
-/** The start of a command that gives what it runs a group and a limit of its own, where systemd can. */
-function limited(): string[] {
-  const program = systemProgram("systemd-run");
-  if (program === undefined) return [];
-  const scope = [
-    ...["--user", "--scope", "--quiet", "--collect"],
-    ...["-p", `MemoryMax=${MEMORY}`, "-p", "MemorySwapMax=0"],
-  ];
-  try {
-    execFileSync(program, [...scope, "true"], {
-      stdio: "ignore",
-      timeout: 5000,
-    });
-    return [program, ...scope, "--"];
-  } catch {
-    return [];
-  }
-}
-
 const logOf = (name: string) => join(HOME, `${name}.log`);
-
-/**
- * What Dev has in place of the caches and temporary folders that the fence leaves open. Any program here can run commands
- * through it, also one whose sandbox keeps it from those. A socket put in /tmp later, as by tmux, is not there either.
- */
-function ownPlaces(): string[] {
-  const at = (path: string, name: string) => {
-    const own = join(HOME, name);
-    mkdirSync(own, { recursive: true, mode: 0o700 });
-    return ["--bind", own, path];
-  };
-  return [
-    ...caches().flatMap((path) =>
-      at(path, join("caches", relative(homeNow(), path))),
-    ),
-    ...["/tmp", "/var/tmp"].flatMap((path) => at(path, "tmp")),
-    ...[...NOTES.map((name) => join(homeNow(), name)), knownHosts()]
-      .filter(existsSync)
-      .flatMap((path) => ["--ro-bind", path, path]),
-  ];
-}
 
 /** Starts one of the two inside the fence, and gives its group. */
 function launch(
@@ -167,24 +129,17 @@ function launch(
   cwd: string,
   program: string[],
 ): number {
-  const [fence, inside] = fenced(process.execPath, program, {
-    ...{ outlives: true, write: [HOME], open: [HOME] },
-  });
-  // Last, so that it goes over what the fence opens.
-  inside.splice(inside.indexOf("--"), 0, ...ownPlaces());
-  const [command = "", ...args] = [...limit, fence, ...inside];
-  const own = Object.entries(process.env).filter(
-    ([key]) => !/^(WORKSTATION_|WATCH_|npm_|NODE_OPTIONS$)/.test(key),
-  );
+  const [command = "", ...args] = [
+    ...limit,
+    ...inside(process.execPath, program),
+  ];
   const log = openSync(logOf(name), "w", 0o600);
   const child = spawn(command, args, {
     cwd,
     detached: true,
     stdio: ["ignore", log, log],
     env: {
-      ...Object.fromEntries(own),
-      TMPDIR: "/tmp",
-      WORKSTATION_HOME: HOME,
+      ...environment(),
       WORKSTATION_DEV: HOME,
       WORKSTATION_CORE_PORT: String(CORE_PORT),
       WORKSTATION_WEB_PORT: String(PAGE_PORT),
@@ -205,21 +160,25 @@ async function answers(name: string, url: string, group: number) {
   throw new Error(`It did not start. See ${short(logOf(name))}.`);
 }
 
-async function start(tree: string): Promise<void> {
-  if (!existsSync(join(tree, "apps/core/src/main.ts")))
-    throw new Error(`No Workstation checkout at ${tree}.`);
-  await stop();
-  for (const port of [CORE_PORT, PAGE_PORT])
-    if (!(await free(port)))
-      throw new Error(`Another program has port ${port}. Stop it first.`);
+/** Without the fence the code in development could change the installed Workstation's data. */
+async function fenceIn(): Promise<void> {
   guard(
     guardedOf(machine, await resolveDataFolder(machine, dataUserHome(machine))),
   );
   const fence = await openFence();
-  // Without it the code in development could change the installed Workstation's data.
   if (!fence.on) throw new Error(`The fence does not work here: ${fence.why}.`);
+}
+
+async function start(tree: string): Promise<void> {
+  if (!existsSync(join(tree, "apps/core/src/main.ts")))
+    throw new Error(`No Workstation checkout at ${tree}.`);
+  await stopPrograms();
+  for (const port of [CORE_PORT, PAGE_PORT])
+    if (!(await free(port)))
+      throw new Error(`Another program has port ${port}. Stop it first.`);
+  await fenceIn();
   mkdirSync(HOME, { recursive: true, mode: 0o700 });
-  rmSync(join(HOME, "tmp"), { recursive: true, force: true });
+  if (!isOpen()) rmSync(join(HOME, "tmp"), { recursive: true, force: true });
   const install = ["install", "--frozen-lockfile", "--prefer-offline"];
   execFileSync(...fenced("pnpm", install, { write: [tree] }), {
     cwd: tree,
@@ -262,20 +221,35 @@ try {
     );
   else if (action === "reset") {
     const tree = running()?.tree;
+    const wasOpen = isOpen();
     await stop();
     // Go makes what it keeps read-only, and then it could not be deleted.
     if (existsSync(HOME)) execFileSync("chmod", ["-R", "u+w", HOME]);
     rmSync(HOME, { recursive: true, force: true });
-    if (tree !== undefined) await start(tree);
+    if (tree !== undefined) {
+      await start(tree);
+      if (wasOpen) await openWindow(tree);
+    }
     console.log(
       `Deleted ${short(HOME)}.${tree === undefined ? "" : `\n${said(tree)}`}`,
     );
+  } else if (action === "desktop") {
+    // From the checkout that Dev runs already, unless another is named.
+    const now = running()?.tree;
+    const tree = values.tree === undefined ? (now ?? here) : here;
+    if (now === tree) await fenceIn();
+    else await start(tree);
+    await openWindow(tree);
+    console.log(`The desktop app is open.\n${said(tree)}`);
+  } else if (action === "hold-window") {
+    await fenceIn();
+    await holdWindow();
   } else if (action === "status") {
     const note = running();
     console.log(
       note === undefined ? "Workstation Dev is not running." : said(note.tree),
     );
-  } else throw new Error("Use start, stop, reset or status.");
+  } else throw new Error("Use start, desktop, stop, reset or status.");
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
   process.exitCode = 1;

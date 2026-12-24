@@ -7,10 +7,13 @@ How Workstation works and why it is that way. Each page describes what is there 
 | [Code map](code-map.md)                       | The packages, the folders of Core and the web app, which may use which, and where to put new code       |
 | [Core and its protocol](core-and-protocol.md) | Sign-in, the event stream, sends and crashes, model providers, the engine that wraps Pi                 |
 | [Agents](agents.md)                           | What an agent is made of, the prompt, agent files, tools and switches, workers, questions               |
+| [Running on Claude Code](claude-code.md)      | The installed Claude Code in pi's place: its sign-in, its steps, what it may reach, after a crash       |
 | [Athena and projects](athena-and-projects.md) | The coordinators, their files and memory, the work ledger, who said what, developing Workstation        |
 | [Learning](learning.md)                       | Reviews of past work, proposals, undoing, whether a change helped, its model                            |
 | [Safety](safety.md)                           | What no agent can reach or do, how that is held, and what it does not stop                              |
 | [Data and settings](data-and-settings.md)     | The owner's folder and the machine folder, a new computer, backups, updates, how settings are kept      |
+| [Installing and updating](installing.md)      | The whole way at a glance: installing, running, updating, from a change to a version for everyone       |
+| [Releases and updates](releases.md)           | How a merge becomes a beta and a beta a stable version, versions, the changelog, how the app updates    |
 | [The app and its parts](parts.md)             | The package, the command, and what a desktop app or an installer goes by                                |
 | [Hooks](hooks.md)                             | Files that act at a moment of a conversation: the format, the owner's yes, what happens when one breaks |
 | [Widgets](widgets.md)                         | Where widgets come from and who draws them                                                              |

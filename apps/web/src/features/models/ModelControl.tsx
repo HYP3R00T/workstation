@@ -371,7 +371,9 @@ function ProviderGroup({
         modelId: choice.modelId,
         name: nameOf(choice),
       }));
-  const offersMore = picked.length > SHORT_LIST || id !== "workstation";
+  const offersMore =
+    picked.length > SHORT_LIST ||
+    (id !== "workstation" && id !== "claude-code");
   return (
     <div className="flex flex-col">
       <button

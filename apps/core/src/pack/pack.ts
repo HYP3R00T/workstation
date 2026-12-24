@@ -115,7 +115,7 @@ function takePackages(core: string, into: string): void {
 export async function pack(
   source: string,
   into: string,
-  from: Pick<Package, "commit" | "subject" | "desktop">,
+  from: Pick<Package, "commit" | "subject" | "release" | "desktop">,
   page = join(source, "apps/web/dist"),
 ): Promise<Package> {
   if (existsSync(into) && readdirSync(into).length > 0)
@@ -153,7 +153,8 @@ export async function pack(
   for (const path of [node, command]) chmodSync(path, 0o755);
   const made: Package = {
     name: "workstation",
-    version: aboutOf(core).version,
+    // An update from the source counts its own (lifecycle/source-version.ts).
+    version: process.env.WORKSTATION_VERSION ?? aboutOf(core).version,
     type: "module",
     private: true,
     format: PACKAGE_FORMAT,

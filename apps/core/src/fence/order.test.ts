@@ -2,7 +2,13 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { once } from "node:events";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer } from "node:net";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -54,4 +60,27 @@ for (const [name, sandbox] of Object.entries({
     } finally {
       server.close();
     }
+  });
+
+for (const [name, sandbox] of Object.entries({
+  "in the fence": undefined,
+  "in a sandbox that may read there": {
+    ...{ scratch, read: [own], write: [scratch] },
+  },
+}))
+  test(`a browser that closes while a command starts does not stop it, ${name}`, {
+    skip: state.on ? false : state.why,
+  }, async () => {
+    const browser = mkdtempSync(join(own, "B"));
+    const socket = join(browser, "SingletonSocket");
+    const server = createServer().listen(socket);
+    await once(server, "listening");
+    const [program, args] = fenced("echo", ["IT RAN"], { sandbox });
+    assert.ok(args.includes(socket), "it was to be closed");
+    server.close();
+    await once(server, "close");
+    rmSync(browser, { recursive: true });
+    const { stdout } = await promisify(execFile)(program, args, { cwd: own });
+    assert.match(stdout, /IT RAN/);
+    assert.equal(existsSync(browser), false, "nothing is left there");
   });

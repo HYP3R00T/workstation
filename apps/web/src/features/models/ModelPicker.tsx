@@ -13,7 +13,10 @@ export type Choice = {
   label: string;
 };
 
-/** The picker's models: the owner's list, in its order, from connected providers; the built-in ones always. */
+/**
+ * The picker's models: the owner's list, in its order, from connected providers; the built-in ones always. Claude Code
+ * brings its own list.
+ */
 export function pickerChoices(
   state: ProviderState,
   enabled: readonly string[],
@@ -21,13 +24,17 @@ export function pickerChoices(
   const byId = new Map(
     state.providers.map((provider) => [provider.id, provider]),
   );
-  const refs = [...new Set(enabled)];
+  const refs = [...new Set(state.picker ?? enabled)];
   const choices: Choice[] = [];
   for (const ref of refs) {
     const slash = ref.indexOf("/");
     const provider = byId.get(ref.slice(0, slash));
     if (slash < 0 || provider === undefined) continue;
-    if (provider.builtin || provider.connected === undefined) continue;
+    if (
+      state.picker === undefined &&
+      (provider.builtin || provider.connected === undefined)
+    )
+      continue;
     choices.push({
       provider: provider.id,
       modelId: ref.slice(slash + 1),

@@ -1,0 +1,42 @@
+// Claude Code as Core opens it: what it follows in Preferences, and where it keeps its sessions.
+import type { Logger } from "../logging/logger.ts";
+import type { PreferencesStore } from "../preferences/store.ts";
+import { ClaudeCode } from "./claude-code.ts";
+import { Mode } from "./mode.ts";
+import { ClaudeProgram, cleanEnv } from "./program.ts";
+
+export async function openClaudeCode(options: {
+  folder: string;
+  preferences: PreferencesStore;
+  shorten: (command: string) => Promise<string | undefined>;
+  /** Besides the owner's own environment, for tests. */
+  env?: Readonly<Record<string, string>> | undefined;
+  log: Logger;
+}): Promise<{ claude: ClaudeCode; mode: Mode }> {
+  const { folder, preferences, shorten, log } = options;
+  const program = new ClaudeProgram(
+    () => String(preferences.value("claudeCode.command") ?? ""),
+    { ...cleanEnv(), ...options.env },
+  );
+  return {
+    claude: await ClaudeCode.open({ folder, program, shorten, log }),
+    mode: new Mode(
+      () => preferences.value("agents.runsOn"),
+      () => preferences.value("claudeCode.model"),
+    ),
+  };
+}
+
+/** Calls `changed` whenever the owner has agents run on the other program. */
+export function followMode(
+  preferences: PreferencesStore,
+  mode: Mode,
+  changed: () => Promise<void>,
+): () => void {
+  let before = mode.claude;
+  return preferences.subscribe(() => {
+    if (mode.claude === before) return;
+    before = mode.claude;
+    void changed();
+  });
+}

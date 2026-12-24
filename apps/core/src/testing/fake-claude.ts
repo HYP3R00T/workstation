@@ -1,0 +1,264 @@
+#!/usr/bin/env node
+// Stands in for the installed Claude Code in tests: the same command line, the same lines in and out, the same questions
+// to Workstation's hooks and MCP server, and a transcript it goes on from. No model answers. A message says what it does:
+// `NAT Bash {"command":"ls"}` takes a step of Claude Code's own, `RUN ask_human {…}` calls one of Workstation's tools,
+// each on a line of its own, and anything else is repeated.
+import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
+import { createInterface } from "node:readline";
+
+type Input = Record<string, unknown>;
+type Result = { content: unknown; is_error: boolean };
+
+const args = process.argv.slice(2);
+const flag = (name: string) => {
+  const at = args.indexOf(name);
+  return at < 0 ? undefined : args[at + 1];
+};
+const print = (line: unknown) =>
+  process.stdout.write(`${JSON.stringify(line)}\n`);
+const home = process.env.CLAUDE_CONFIG_DIR ?? "";
+
+if (args[0] === "--version") {
+  console.log("9.9.9 (Claude Code)");
+  process.exit(0);
+}
+if (args[0] === "auth") {
+  print({
+    loggedIn: true,
+    authMethod: "claude.ai",
+    email: "someone@example.com",
+    subscriptionType: "max",
+    configDirectory: home,
+  });
+  process.exit(0);
+}
+if (args[0] === "plugin") {
+  print([{ id: "notes@shop", enabled: true }, { id: "core@builtin" }]);
+  process.exit(0);
+}
+if (args[0] === "mcp") {
+  console.log("Checking…\n\nlinear: https://example.com/mcp - ✓ Connected");
+  process.exit(0);
+}
+
+const once = args.includes("--no-session-persistence");
+const resumed = flag("--resume");
+if (resumed !== undefined && !existsSync(resumed)) {
+  print({
+    type: "result",
+    is_error: true,
+    result: "No conversation found with that session ID",
+  });
+  process.exit(1);
+}
+const session = randomUUID();
+const transcript = resumed ?? join(home, "sessions", `${session}.jsonl`);
+const settings = once
+  ? undefined
+  : (JSON.parse(readFileSync(flag("--settings") ?? "", "utf8")) as {
+      hooks: Record<string, { hooks: { url: string }[] }[]>;
+    });
+const server = once
+  ? undefined
+  : (
+      JSON.parse(readFileSync(flag("--mcp-config") ?? "", "utf8")) as {
+        mcpServers: { ws: { url: string } };
+      }
+    ).mcpServers.ws.url;
+if (!once) {
+  mkdirSync(join(home, "sessions"), { recursive: true });
+  if (resumed === undefined) writeFileSync(transcript, "");
+  // What it was started with, for a test to look at.
+  appendFileSync(join(home, "starts"), `${JSON.stringify(args)}\n`);
+}
+
+const post = async (url: string, body: unknown) =>
+  (await (
+    await fetch(url, { method: "POST", body: JSON.stringify(body) })
+  ).json()) as {
+    hookSpecificOutput?: {
+      permissionDecision?: string;
+      permissionDecisionReason?: string;
+      updatedInput?: Input;
+      updatedToolOutput?: { stdout?: string };
+      additionalContext?: string;
+    };
+    result?: {
+      content: unknown;
+      isError: boolean;
+      tools?: { name: string }[];
+    };
+  };
+const ask = async (event: string, more: Input = {}) => {
+  const url = settings?.hooks[event]?.[0]?.hooks[0]?.url;
+  if (url === undefined) return {};
+  const said = await post(url, {
+    hook_event_name: event,
+    transcript_path: transcript,
+    ...more,
+  });
+  return said.hookSpecificOutput ?? {};
+};
+const keep = (type: string, content: unknown, stop?: string) => {
+  if (!once)
+    appendFileSync(
+      transcript,
+      `${JSON.stringify({ type, message: { content, stop_reason: stop } })}\n`,
+    );
+};
+
+const event = (body: Input) => print({ type: "stream_event", event: body });
+function say(blocks: Input[], stop: string): void {
+  event({
+    type: "message_start",
+    message: { usage: { input_tokens: 10, output_tokens: 1 } },
+  });
+  blocks.forEach((block, index) => {
+    const isText = block.type === "text";
+    event({
+      type: "content_block_start",
+      index,
+      content_block: isText ? { ...block, text: "" } : { ...block, input: {} },
+    });
+    event({
+      type: "content_block_delta",
+      index,
+      delta: isText
+        ? { type: "text_delta", text: block.text }
+        : {
+            type: "input_json_delta",
+            partial_json: JSON.stringify(block.input),
+          },
+    });
+    event({ type: "content_block_stop", index });
+  });
+  event({
+    type: "message_delta",
+    delta: { stop_reason: stop },
+    usage: { output_tokens: 5 },
+  });
+  event({ type: "message_stop" });
+  keep("assistant", blocks, stop);
+}
+
+function does(name: string, input: Input): Promise<Result> {
+  if (name === "Write") {
+    writeFileSync(String(input.file_path), String(input.content));
+    return Promise.resolve({ content: "File written.", is_error: false });
+  }
+  return new Promise((resolve) => {
+    execFile("bash", ["-c", String(input.command)], (error, out, errors) => {
+      const printed = `${out}${errors}`.trimEnd();
+      resolve(
+        error === null
+          ? { content: printed, is_error: false }
+          : { content: `Exit code ${error.code}\n${printed}`, is_error: true },
+      );
+    });
+  });
+}
+
+async function step(id: string, name: string, input: Input): Promise<Result> {
+  const about = { tool_name: name, tool_use_id: id, tool_input: input };
+  const may = await ask("PreToolUse", about);
+  if (may.permissionDecision !== "allow")
+    return { content: may.permissionDecisionReason ?? "", is_error: true };
+  if (name.startsWith("mcp__ws__")) {
+    const { result } = await post(server ?? "", {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: {
+        name: name.slice("mcp__ws__".length),
+        arguments: input,
+        _meta: { "claudecode/toolUseId": id },
+      },
+    });
+    return { content: result?.content, is_error: result?.isError === true };
+  }
+  const came = await does(name, may.updatedInput ?? input);
+  const after = await ask(
+    came.is_error ? "PostToolUseFailure" : "PostToolUse",
+    {
+      ...about,
+      ...(came.is_error
+        ? { error: came.content }
+        : { tool_response: { stdout: came.content } }),
+    },
+  );
+  return after.updatedToolOutput?.stdout === undefined
+    ? came
+    : { ...came, content: after.updatedToolOutput.stdout };
+}
+
+const words = (content: unknown): string =>
+  typeof content === "string"
+    ? content
+    : (content as { text?: string }[]).map(({ text = "" }) => text).join("\n");
+
+async function answer(content: unknown): Promise<void> {
+  const said = words(content);
+  print({ type: "system", subtype: "init", session_id: session });
+  await ask("UserPromptSubmit");
+  keep("user", content);
+  const calls = [...said.matchAll(/^(NAT|RUN) (\w+) (\{.*\})$/gm)].map(
+    ([, kind, name = "", input = ""]) => ({
+      type: "tool_use",
+      id: `toolu_${randomUUID().slice(0, 12)}`,
+      name: kind === "RUN" ? `mcp__ws__${name}` : name,
+      input: JSON.parse(input) as Input,
+    }),
+  );
+  let last = once ? "A title" : `Heard: ${said}`;
+  if (calls.length > 0) {
+    say([{ type: "text", text: "Doing it." }, ...calls], "tool_use");
+    const results = await Promise.all(
+      calls.map(async ({ id, name, input }) => {
+        const result = {
+          type: "tool_result",
+          tool_use_id: id,
+          ...(await step(id, name, input)),
+        };
+        print({ type: "user", message: { content: [result] } });
+        return result;
+      }),
+    );
+    keep("user", results);
+    const { additionalContext = "" } = await ask("PostToolBatch");
+    last = `Got: ${results.map(({ content }) => words(content)).join(" | ")}${additionalContext === "" ? "" : ` and ${additionalContext}`}`;
+  }
+  say([{ type: "text", text: last }], "end_turn");
+  // The plan's use comes with an answer, as Claude Code tells it: "PLAN 0.97" in a message sets the share.
+  const used = Number(/PLAN ([\d.]+)/.exec(last)?.[1] ?? 0.21);
+  const resetsAt = Math.floor(Date.now() / 1000) + 3600;
+  print({
+    type: "rate_limit_event",
+    rate_limit_info: {
+      status: "allowed",
+      rateLimitType: "five_hour",
+      resetsAt,
+      unifiedWindows: {
+        five_hour: { utilization: used, resetsAt },
+        seven_day: { utilization: 0.4, resetsAt },
+      },
+    },
+  });
+  print({ type: "result", is_error: false, result: last, usage: {} });
+}
+
+let turn = Promise.resolve();
+createInterface({ input: process.stdin })
+  .on("line", (line) => {
+    const { message } = JSON.parse(line) as { message: { content: unknown } };
+    turn = turn.then(() => answer(message.content));
+  })
+  .on("close", () => void turn.then(() => process.exit(0)));

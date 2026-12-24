@@ -9,7 +9,7 @@ Where things are and where new code goes. The aim is that a person or an agent f
 | `apps/core`           | Core: the one background process. Agents, conversations, sign-in, HTTP and events, files         |
 | `apps/web`            | The web app: a static page that Core serves                                                      |
 | `apps/desktop`        | The desktop app: a window on that page, and the first screen where Core is missing or stopped    |
-| `packages/protocol`   | What Core and the web app say to each other, as Zod schemas and types, and the declared settings |
+| `packages/protocol`   | What Core, the web app and the desktop app say to each other, and the declared settings          |
 | `packages/ui`         | Components any project could use. Imports nothing else of this workspace                         |
 | `packages/parts`      | Large parts for studios' screens: board, calendar, timeline and more, each loaded where used     |
 | `packages/studio-api` | The types a studio is written against                                                            |
@@ -36,6 +36,7 @@ Name a file for the one thing it holds, and begin it with a comment that says wh
 | `http/`                                | The router and one file of routes per topic in `routes/`                                                          |
 | `conversation/`                        | Conversations and the workspace. `host/` has one file per thing the host does; `host.ts` joins them               |
 | `engine/`                              | The only code that imports Pi                                                                                     |
+| `claude-code/`                         | The installed Claude Code as a model provider, and the setting for what agents run on ([Running on Claude Code](claude-code.md)) |
 | `tools/`, `builtins/`                  | The tools agents call: `bash` with its background commands, `wait`, `agent` and `ask_human` in `tools`; admin, abilities, schedule, studios, hooks, trace, models, web, search, browser, cards and afresh in `builtins` |
 | `agents/`, `skills/`, `profiles/`      | Finding agent files and skills; Workstation's own three profiles                                                  |
 | `hooks/`                               | Finding, agreeing to and running the owner's hooks                                                                |

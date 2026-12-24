@@ -10,7 +10,7 @@ This page is what the desktop app, an installer or any other program goes by. Th
 
 | In it                                              | What it is                                                                    |
 | -------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `package.json`                                     | What it is: `format`, `version`, `protocol`, `commit`, `platform`, `arch`      |
+| `package.json`                                     | What it is: `format`, `version`, `protocol`, `commit`, `platform`, `arch`, and `release` when it was published |
 | `bin/workstation`, `bin/node`                      | The command, and the Node it runs on. `bin/workstation run` is Core           |
 | `core/`                                            | Core and the programs apart from it, as JavaScript                            |
 | `apps/web/dist/`                                   | The page, which Core serves                                                   |
@@ -24,7 +24,7 @@ This page is what the desktop app, an installer or any other program goes by. Th
 | Place                                   | What it is                                                                            |
 | --------------------------------------- | ------------------------------------------------------------------------------------- |
 | `~/.local/bin/workstation`              | The command, one small file                                                           |
-| `~/.workstation/app/versions/<commit>/` | Finished versions, each a whole package                                               |
+| `~/.workstation/app/versions/<commit>/` | Finished versions, each a whole package; one that was published is in `<version>/`    |
 | `~/.workstation/app/current`, `previous`| Links to the version that runs and the one from before                                |
 | `~/.workstation/app/from-source/`       | What building new versions needs: pnpm, its packages, the commits fetched             |
 | `~/.workstation/app/desktop/`           | The desktop app: `versions/<version>/`, `current`, and `running.json` while it runs   |
@@ -39,12 +39,12 @@ A program that finds no command there installs it like this:
 
 1. Get the package's file for this system, and check its SHA-256 against the one that came with the program itself, not one from the same address.
 2. Unpack it into a new empty folder.
-3. Run `<folder>/bin/workstation install --json` and read a line for each step. It copies the package into place, tries it on an empty home, writes the command and starts Core.
+3. Run `<folder>/bin/workstation install --json` and read a line for each step. It copies the package into place, tries it on an empty home, writes the command and starts Core. It also takes `--desktop` (get the desktop app too), `--web` (turn the browser version on; on a new computer a package leaves it off), `--beta` (get betas from then on) and `--no-start`.
 4. Delete the folder.
 
-The desktop app does this on its first screen when it was made as an installer: `core.json` beside its program holds the package's `url`, `sha256` and `size`. That is a file apart from the desktop app itself, because the package names the app's checksum and the installer the package's, and two files cannot each hold the other's. Once Workstation runs, the installer puts the desktop app that belongs to it in its place, and goes over to that one.
+`install.sh` does this from a terminal ([Installing and updating](installing.md#installing)). The desktop app does it on its first screen when it was made as an installer: `core.json` beside its program holds the package's `url`, `sha256` and `size`. That is a file apart from the desktop app itself, because the package names the app's checksum and the installer the package's, and two files cannot each hold the other's. Once Workstation runs, the installer puts the desktop app that belongs to it in its place, and goes over to that one.
 
-There is no address to get either from yet. From the source it is `mise run app:install`, which brings no desktop app; `workstation desktop install` then builds that of the same commit.
+Both files are in every [release](releases.md). From the source it is `mise run app:install`, which brings no desktop app; `workstation desktop install` then builds that of the same commit.
 
 ## The command, for a program
 
@@ -58,9 +58,12 @@ With `--json` each line it prints is an object. Steps are `{"step":"download","d
 | `workstation web on` or `off`                        | The browser version                                                                    |
 | `workstation desktop open [route]`, `close`, `install`, `remove` | The desktop app                                                            |
 | `workstation update --json`, `back --json`           | Moves every part to the newest version, or the one from before                         |
+| `workstation channel [stable, beta or source] --json` | `channel`, which versions the owner gets; with a name it changes that                 |
 | `workstation try [branch] --yes --json`, `keep --json` | Moves every part to a version on trial, and keeps it. `back` then needs `--yes` too  |
 
-`start`, `stop`, `status`, `update`, `try`, `keep`, `back` and `desktop` need no running Core. `back` runs the version from before, so that it works when the newest is broken.
+`try`, `keep`, `preview`, `update <commit>` and `channel source` are only there where the app was installed from its source.
+
+`start`, `stop`, `status`, `update`, `channel`, `try`, `keep`, `back` and `desktop` need no running Core. `back` runs the version from before, so that it works when the newest is broken.
 
 Core takes 7431 for every program, and 5173 as well for the browser version. Ask `status` or `start` for the address, and do not write it down.
 
@@ -86,6 +89,7 @@ node apps/desktop/scripts/pack.ts --to <another folder> --core <the package's fi
 
 - **Opening.** The command starts `program --open`, with `--route=/…` for a page in the app and `--address=http://…` for another Workstation on this computer, such as a preview, and `WORKSTATION_HOME` in its environment. A start while it runs hands these to the one that runs, brings its window to the front and ends. The command passes on only addresses that are in `status`' `addresses`; the app checks again and opens nothing else. A window for another address has storage of its own.
 - **Saying that it runs.** Once it is open it writes `app/desktop/running.json`, `{ "pid": …, "version": … }`, and removes it when it ends. The process with that number must be a program in the app's own folder, or it does not count.
+- **Starting Core.** When it is opened and Core does not run, it runs `workstation start`, as its button does. Core that stops while its page is open stays stopped: the owner may have stopped it, or an update is at work. While an update runs, `start` refuses.
 - **Closing.** SIGTERM asks it to end: it keeps what is typed and quits without a question, as it does when its last window closes. Nothing of it stays, and Core runs on. After 8 seconds it is ended.
 - **Signing in.** It runs `workstation login --for desktop --json` and opens the link in its window, which gives it a session of its own. That goes on when the browser version is off, and when Core starts again. When Core answers 401 to the page, or 409 as it asks for its key (`/api/session/page`), it does the same once more. A 403 is not a reason: Core also says that to refuse one thing, and signing in loads the page anew. After the owner signs out it waits for them to ask. No browser can claim that kind of sign-in: only who reads the owner token gets such a link, and agents cannot.
 - **What it keeps** goes in `core/desktop/`, all of it, because its cookies are a sign-in. It opens no debugging port, and starts with none of Chromium's or Node's switches ([Safety](safety.md#the-desktop-app)).
@@ -94,7 +98,7 @@ node apps/desktop/scripts/pack.ts --to <another folder> --core <the package's fi
 
 A missing or broken desktop app is never an error for Core.
 
-Until there are releases, an update builds both from the source: Core first, and once that runs the desktop app of the same commit, if one is installed (`lifecycle/desktop-build.ts`). When that fails, Core is as new as it is, the command says so, and the next update tries again. The first build of each version of Electron downloads about 120 MB, which is kept in `app/from-source/store/electron`. The app's file stays with the version it belongs to, about as much again.
+A release's package says where its desktop app is, which `workstation update` fetches when one is installed. An update to a commit builds both from the source: Core first, and once that runs the desktop app of the same commit, if one is installed (`lifecycle/desktop-build.ts`). When that fails, Core is as new as it is, the command says so, and the next update tries again. The first build of each version of Electron downloads about 120 MB, which is kept in `app/from-source/store/electron`. The app's file stays with the version it belongs to, about as much again.
 
 ### Its window
 
@@ -134,6 +138,6 @@ A change is tried beside the Workstation that runs, which makes the preview, ser
 - **A page.** `workstation preview [folder]`, or Page in Preferences › About, builds the folder's web app inside the fence and serves it from the Core that runs, at a name of its own on the same port. It shows the owner's conversations live. They can read and chat there; everything else is refused by Core ([Safety](safety.md)).
 - **A whole copy.** With `--core`, or Whole copy, for a change to Core: a second Workstation on a copy of the data, at `preview.localhost` on a port of its own, with a mark on its page. One that an agent starts has no sign-ins and answers from the scripted model. The owner's has their sign-ins to models and spends from their plans, which it says before it starts. Project folders are the real ones in both.
 
-Both open through a link that works once and signs in by itself. Agents never get that link: `admin_dev` gives them the address of the button. A preview that nobody has used for half an hour ends, or after twelve hours with its page left open. `core/previews` and the folders of the copies go with it. Pages also end when Core stops; a copy goes on, and Core takes it up again when it starts.
+Both open through a link that works once and signs in by itself. Agents never get that link: `admin_dev` gives them an address in the owner's own Workstation (`#/preview/<id>`), whose page asks Core for the link once the owner is signed in, and goes there. In the desktop app such a link in a conversation opens the preview's window. A preview that nobody has used for half an hour ends, or after twelve hours with its page left open. `core/previews` and the folders of the copies go with it. Pages also end when Core stops; a copy goes on, and Core takes it up again when it starts.
 
 A browser sends a cookie to every port of a host. So each address has a cookie name of its own (`cookieAt` in `auth/auth.ts`), and a sign-in at a second one leaves the first alone.

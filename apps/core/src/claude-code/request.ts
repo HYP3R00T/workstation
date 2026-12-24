@@ -1,0 +1,255 @@
+// Reads a model request of Durable's as a Claude Code session needs it: the instructions, the tools, and what is new
+// since the session was last told something. Also writes the short handover a session starts from when the one before it
+// is gone.
+import { createHash } from "node:crypto";
+import type {
+  ImageContent,
+  Message,
+  TextContent,
+  Tool,
+  ToolResultMessage,
+  UserMessage,
+} from "../engine/ai.ts";
+import type { Saved } from "./saved.ts";
+
+export type Input = UserMessage | ToolResultMessage;
+
+export type Request = {
+  /** The instructions' sections, joined. */
+  instructions: string;
+  tools: Tool[];
+  /** What the session is given: messages and results. */
+  inputs: Input[];
+  messages: Message[];
+};
+
+const hash = (text: string) =>
+  createHash("sha256").update(text).digest("base64url").slice(0, 12);
+
+export const wordsOf = (
+  content: string | readonly { type: string; text?: string }[],
+): string =>
+  typeof content === "string"
+    ? content
+    : content.map((part) => (part.type === "text" ? part.text : "")).join("");
+
+export function readRequest(messages: Message[]): Request {
+  let base = "";
+  const sections = new Map<string, string>();
+  const tools = new Map<string, Tool>();
+  for (const message of messages) {
+    if (message.role !== "system") continue;
+    base += wordsOf(message.content);
+    for (const [name, text] of Object.entries(message.sections ?? {}))
+      if (text === null) sections.delete(name);
+      else sections.set(name, text);
+    for (const tool of message.toolsAdded ?? []) tools.set(tool.name, tool);
+    for (const tool of message.toolsRemoved ?? []) tools.delete(tool.name);
+  }
+  return {
+    instructions: [base, ...sections.values()]
+      .filter((text) => text.trim() !== "")
+      .join("\n\n"),
+    tools: [...tools.values()],
+    inputs: messages.filter(
+      (message): message is Input =>
+        message.role === "user" || message.role === "toolResult",
+    ),
+    messages,
+  };
+}
+
+/** Which input this is, to find the place a session got to. */
+export const markOf = (input: Input): string =>
+  input.role === "toolResult"
+    ? input.toolCallId
+    : hash(`${input.timestamp}:${wordsOf(input.content)}`);
+
+/** The summary, where it is of what this request begins with. */
+export const summaryFor = (
+  summary: Saved["summary"],
+  inputs: readonly Input[],
+): Saved["summary"] => {
+  const last = inputs[(summary?.inputs ?? 0) - 1];
+  return last !== undefined && markOf(last) === summary?.last
+    ? summary
+    : undefined;
+};
+
+/** What the session was not given yet; undefined when what it knows is not how this request begins. */
+export function newSince(
+  saved: Pick<Saved, "inputs" | "last">,
+  inputs: readonly Input[],
+): Input[] | undefined {
+  if (saved.inputs === 0) return undefined;
+  const last = inputs[saved.inputs - 1];
+  return last !== undefined && markOf(last) === saved.last
+    ? inputs.slice(saved.inputs)
+    : undefined;
+}
+
+export const paragraphs = (text: string): string[] =>
+  text
+    .split(/\n{2,}/)
+    .map((part) => part.trim())
+    .filter((part) => part !== "");
+
+export const marks = (text: string): string[] => paragraphs(text).map(hash);
+
+/** Whether some of what it was told no longer stands, with nothing new in its place. */
+export const withdrawn = (
+  instructions: string,
+  told: readonly string[],
+  first: readonly string[],
+): boolean => {
+  const now = new Set(marks(instructions));
+  return (
+    changedPart(instructions, told) === undefined &&
+    first.some((mark) => !now.has(mark))
+  );
+};
+
+/** The paragraphs of the instructions a session was not told, as a note to go with its next message. */
+export function changedPart(
+  instructions: string,
+  told: readonly string[],
+): string | undefined {
+  const known = new Set(told);
+  const fresh = paragraphs(instructions).filter(
+    (part) => !known.has(hash(part)),
+  );
+  if (fresh.length === 0) return undefined;
+  return `<workstation-update>\nParts of your instructions changed. Each of these takes the place of what they said about the same thing before:\n\n${fresh.join("\n\n")}\n</workstation-update>`;
+}
+
+export type Block = { type: "text"; text: string } | ImageBlock;
+type ImageBlock = {
+  type: "image";
+  source: { type: "base64"; media_type: string; data: string };
+};
+
+const block = (part: TextContent | ImageContent): Block =>
+  part.type === "text"
+    ? { type: "text", text: part.text }
+    : {
+        type: "image",
+        source: {
+          type: "base64",
+          media_type: part.mimeType,
+          data: part.data,
+        },
+      };
+
+export const blocksOf = (input: Input): Block[] =>
+  typeof input.content === "string"
+    ? [{ type: "text", text: input.content }]
+    : input.content.map(block);
+
+/** How much of the talk before is handed over, besides a summary: about ten thousand tokens. */
+const MOST_HANDED = 40_000;
+const MOST_EACH = 6000;
+
+const short = (text: string, most: number) =>
+  text.length <= most
+    ? text
+    : `${text.slice(0, most / 2)}\n[… ${text.length - most} characters left out …]\n${text.slice(-most / 2)}`;
+
+function line(message: Message): string {
+  if (message.role === "system") return "";
+  if (message.role !== "assistant")
+    return `<${message.role === "user" ? "message" : `result of="${message.toolName}"`}>\n${short(wordsOf(message.content), message.role === "user" ? MOST_EACH : 1500)}\n</${message.role === "user" ? "message" : "result"}>`;
+  const said = message.content
+    .map((part) =>
+      part.type === "text"
+        ? part.text
+        : part.type === "toolCall"
+          ? `[used ${part.name}: ${short(JSON.stringify(part.arguments), 600)}]`
+          : "",
+    )
+    .filter((text) => text !== "")
+    .join("\n");
+  return said === "" ? "" : `<you>\n${short(said, MOST_EACH)}\n</you>`;
+}
+
+const LOST =
+  "This conversation went on in a session that is not there any more. This is what was said before, for you to go on from.";
+const AWAY =
+  "Another agent answered in this conversation for a while. This is what was said since you last did.";
+
+/** Tells the messages as they fit, the latest first in line, never the whole of a long conversation. */
+function told(
+  why: string,
+  messages: readonly Message[],
+  summary?: Saved["summary"],
+): string | undefined {
+  const lines = messages.map(line).filter((text) => text !== "");
+  const kept: string[] = [];
+  let size = 0;
+  for (const text of lines.toReversed()) {
+    if (size + text.length > MOST_HANDED && kept.length > 0) break;
+    kept.unshift(text);
+    size += text.length;
+  }
+  const missing = lines.length - kept.length;
+  const [first] = lines;
+  const parts = [
+    summary === undefined ? undefined : `Its summary:\n${summary.text}`,
+    summary === undefined && missing > 0 && first !== undefined
+      ? `It began with:\n${first}`
+      : undefined,
+    missing > 0
+      ? `[${missing} messages are left out here. Find what you need of them with \`search_conversations\`.]`
+      : undefined,
+    ...kept,
+  ].filter((part) => part !== undefined);
+  return parts.length === 0
+    ? undefined
+    : `<earlier-conversation>\n${why} Everything in it has already happened: do none of it again.\n\n${parts.join("\n\n")}\n</earlier-conversation>`;
+}
+
+/** The messages after the first `inputs` things a session was given. */
+function after(messages: readonly Message[], inputs: number): Message[] {
+  let count = 0;
+  return messages.filter((message) => {
+    if (message.role === "user" || message.role === "toolResult") count++;
+    return count > inputs;
+  });
+}
+
+/** What a new session is told of the talk before it: the newest summary, if there is one, and what was said since. */
+export const handover = (
+  messages: readonly Message[],
+  summary: Saved["summary"],
+): string | undefined =>
+  told(LOST, after(messages, summary?.inputs ?? 0), summary);
+
+/** What another model did in the conversation since the session was last told something; undefined when none did. */
+export function meanwhile(
+  messages: readonly Message[],
+  inputs: number,
+  own: string,
+): string | undefined {
+  const since = after(messages, inputs);
+  return since.some(
+    (message) => message.role === "assistant" && message.provider !== own,
+  )
+    ? told(AWAY, since)
+    : undefined;
+}
+
+/** A request in two: what was said up to the last answer or step, and the messages that wait for an answer. */
+export function atLastAnswer(messages: readonly Message[]): {
+  before: Message[];
+  waiting: Input[];
+} {
+  const last = messages.findLastIndex(
+    ({ role }) => role === "assistant" || role === "toolResult",
+  );
+  return {
+    before: messages.slice(0, last + 1),
+    // Changed instructions may stand among them, which are told another way.
+    waiting: messages
+      .slice(last + 1)
+      .filter((message) => message.role === "user"),
+  };
+}

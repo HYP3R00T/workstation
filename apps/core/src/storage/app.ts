@@ -3,10 +3,11 @@
 // change none of it, nor the command (storage/home.ts).
 //
 //   ~/.local/bin/workstation        the command
+//   ~/.workstation/app/versions     a folder for each: a release's by its version, one built here by its commit
 //   ~/.workstation/app/current      a link to the version that runs
 //   ~/.workstation/app/previous     and to the one from before
 //   ~/.workstation/app/desktop      the desktop app, if it is installed: versions and `current` in the same way
-import { readFileSync, readlinkSync } from "node:fs";
+import { readdirSync, readFileSync, readlinkSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -55,6 +56,8 @@ export type Package = {
   builtAt: string;
   /** What it and the interfaces that talk with it go by (packages/protocol). */
   protocol: number;
+  /** It was published with this version (docs/designs/releases.md). One that was built here has only its commit. */
+  release?: boolean;
   /** The desktop app of the same version, once there is one. */
   desktop?: Download;
 };
@@ -124,6 +127,25 @@ export function versionAt(app: App, link: "current" | "previous") {
     return undefined;
   }
 }
+
+/** The folder of the version made from a commit, by the commit alone: a release's folder has another name. */
+export function versionOf(app: App, commit: string): string | undefined {
+  try {
+    return readdirSync(app.versions)
+      .map((name) => join(app.versions, name))
+      .find((folder) => packageIn(folder)?.commit === commit);
+  } catch {
+    return undefined;
+  }
+}
+
+/** What a version is called to the owner. */
+export const nameOf = ({
+  version,
+  commit,
+  release,
+}: Pick<Package, "version" | "commit" | "release">): string =>
+  release ? version : commit.slice(0, 7);
 
 /** The app that the code in `code` is a version of, or undefined for source or a package elsewhere. */
 export function appOf(code: string): App | undefined {

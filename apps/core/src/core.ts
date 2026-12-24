@@ -4,10 +4,6 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { PROTOCOL_VERSION } from "@workstation/protocol";
-import {
-  type AdminMode,
-  DEFAULT_ADMIN_MODE,
-} from "@workstation/protocol/settings";
 import { Auth, sessionCookieName } from "./auth/auth.ts";
 import { admin } from "./builtins/admin/ops.ts";
 import {
@@ -19,9 +15,10 @@ import {
   visitor,
   widgetTools,
 } from "./builtins/kernel.ts";
+import { followMode, openClaudeCode } from "./claude-code/open.ts";
 import { ActivityLog } from "./conversation/activity-log.ts";
 import { sweepArchives } from "./conversation/archive-sweep.ts";
-import { harnessSettingsFrom } from "./conversation/harness-settings.ts";
+import { followed } from "./conversation/followed.ts";
 import { ConversationHost } from "./conversation/host.ts";
 import type { CoreOptions, Discovery, RunningCore } from "./core-types.ts";
 import { openFence } from "./fence/fence.ts";
@@ -154,7 +151,25 @@ export async function startCore(
       logger.warn("agents run without a fence, so they could answer for you", {
         why: fence.why,
       });
+    const rtk = new Rtk();
+    const shorten = (command: string) =>
+      preferences.value("tools.shortOutput") === false
+        ? Promise.resolve(undefined)
+        : rtk.rewrite(command);
+    const { claude, mode } = await openClaudeCode({
+      folder: home.claudeCode,
+      preferences,
+      shorten,
+      env: options.claudeEnv,
+      log,
+    });
+    begun.push(() => claude.close());
     providers = await ProviderHost.open({
+      claude: {
+        provider: claude.provider,
+        mode,
+        onPlan: () => claude.program.onPlan(),
+      },
       credentialsPath: home.credentials,
       deviceIdPath: home.deviceId,
       ownPath: home.ownProviders,
@@ -173,11 +188,16 @@ export async function startCore(
     // Before the conversations open: an unfinished turn may ask a model at once.
     const signIns = providers;
     const activity = await ActivityLog.open(home.activity, log);
+    const pickerModels = () =>
+      mode.claude
+        ? mode.picker
+        : (preferences.value("models.enabled") as readonly string[]);
     const { subscriptions, spending } = await openMeters({
       home,
       providers: signIns,
       preferences,
       activity,
+      picker: pickerModels,
       log,
     });
     const extras = new ExtraModelChoice(signIns.models, (kind) =>
@@ -187,14 +207,13 @@ export async function startCore(
         ),
       ),
     );
-    const pickerModels = () =>
-      preferences.value("models.enabled") as readonly string[];
     const { background, learner } = smallModelChoices(
       {
         models: signIns.models,
         picker: pickerModels,
         isSubscription: (id) => signIns.isSubscription(id),
         builtin: signIns.defaultModel.provider,
+        mine: (setting) => mode.ref(setting),
       },
       (key) => String(preferences.value(key) ?? ""),
     );
@@ -219,7 +238,6 @@ export async function startCore(
       readCatalogs();
     };
     const secrets = await SecretStore.open(home.secrets, home.secretsKey);
-    const rtk = new Rtk();
     const studioRoots = await firstRoots(
       [data.studioCode, home.studios],
       data.studioConfig,
@@ -229,10 +247,8 @@ export async function startCore(
       secrets,
       studioRoots,
       workstationFolder: () => data.root,
-      shorten: (command) =>
-        preferences.value("tools.shortOutput") === false
-          ? Promise.resolve(undefined)
-          : rtk.rewrite(command),
+      shorten,
+      claude: { code: claude, mode },
       storagePath: data.durable,
       searchPath: home.search,
       meaningPath: home.meaning,
@@ -246,69 +262,8 @@ export async function startCore(
       stubToolLineDelayMs: options.stubToolLineDelayMs ?? 15,
       background: () => background.chosen(),
       decisions: extras,
-      learning: () => preferences.value("coordinator.learning") !== false,
       learner: () => learner.chosen(),
-      offers: () => preferences.value("learning.offers") !== false,
-      reviews: () =>
-        preferences.value("learning.review") as "off" | "daily" | "weekly",
-      habits: () => ({
-        promises: preferences.value("habits.promises") !== false,
-        corrections: preferences.value("habits.corrections") !== false,
-        failures: preferences.value("habits.failures") !== false,
-      }),
-      wholeHome: () => preferences.value("agents.wholeHome") === true,
-      undo: () => preferences.value("undo.keep") !== false,
-      versions: () => preferences.value("workstation.versions") === true,
-      newConversation: () => ({
-        model: String(preferences.value("models.defaultModel") ?? ""),
-        thinking: String(preferences.value("models.defaultThinking") ?? "last"),
-      }),
-      helperModel: () => String(preferences.value("models.helpers") ?? ""),
-      summaryModel: () => String(preferences.value("models.summaries") ?? ""),
-      admin: {
-        mode: () =>
-          (preferences.value("coordinator.adminMode") as
-            | AdminMode
-            | undefined) ?? DEFAULT_ADMIN_MODE,
-        getSettings: () => preferences.get().values,
-        setSetting: async (key, value) => {
-          await preferences.patch({
-            revision: preferences.get().revision,
-            set: { [key]: value },
-          });
-        },
-      },
-      runDefaults: () => ({
-        autoCompaction: preferences.value("agent.autoCompaction") !== false,
-        maxTurns: Number(preferences.value("agent.maxTurns")) || 0,
-        retries: Number(preferences.value("agent.retries") ?? 3),
-        compaction: {
-          keepRecentTokens: Number(
-            preferences.value("agent.compactionKeepRecent"),
-          ),
-          backgroundTokens: Number(
-            preferences.value("agent.compactionBackground"),
-          ),
-        },
-        context: {
-          limit: Number(preferences.value("context.limit")) || 0,
-          summarizeAt: Number(preferences.value("context.summarizeAt")) || 85,
-        },
-      }),
-      workerLimits: () => ({
-        atOnce: Number(preferences.value("agent.workersAtOnce")) || 0,
-        minutes: Number(preferences.value("agent.taskMinutes")) || 0,
-        tokens: Number(preferences.value("agent.taskTokens")) || 0,
-      }),
-      harness: () => harnessSettingsFrom((key) => preferences.value(key)),
-      codemode: {
-        memoryLimitBytes:
-          Number(preferences.value("codemode.memoryLimit")) * 1024 * 1024,
-        // 0 is no limit.
-        timeoutMs:
-          Number(preferences.value("codemode.timeout")) * 1000 ||
-          Number.POSITIVE_INFINITY,
-      },
+      ...followed(preferences, mode),
       log,
       activity,
       workstationHome: data.root,
@@ -326,6 +281,13 @@ export async function startCore(
     });
     mediaTools.media = media;
     unlimit = preferences.subscribe(() => opened.spending.look());
+    begun.push(
+      followMode(preferences, mode, async () => {
+        await readChoices();
+        await signIns.modeChanged();
+        opened.store.publish();
+      }),
+    );
     providers.attach({
       get: () => opened.models.model(),
       set: (model) => opened.models.setModel(model),
@@ -430,7 +392,10 @@ export async function startCore(
       () => previews?.close(),
     );
     load.start();
-    if (own) updates.start();
+    if (own) {
+      updates.start();
+      updates.follow(preferences);
+    }
     // A copy is for trying a change: it does nothing by itself, and has no previews of its own.
     if (COPY === undefined) backups.start();
     const previews =
@@ -476,6 +441,7 @@ export async function startCore(
       spending,
       extras,
       media,
+      claudeCode: claude.program,
       background,
       terminals,
       secrets,
@@ -553,6 +519,7 @@ export async function startCore(
           studioTools.visit = undefined;
           await studios.close();
           providerHost.close();
+          await claude.close();
           await opened.close();
           await subscriptions.close();
           await spending.close();

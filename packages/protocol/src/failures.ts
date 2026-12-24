@@ -51,6 +51,14 @@ const KINDS: readonly [pattern: RegExp, failure: Failure][] = [
     },
   ],
   [
+    /^Claude Code is not (signed in|installed)/,
+    {
+      kind: "sign-in",
+      title: "Claude Code is not ready",
+      next: "Install it, or run `claude` in a terminal and sign in there.",
+    },
+  ],
+  [
     new RegExp(
       `${status("401")}|unauthori[sz]ed|authentication|invalid_grant|(invalid|expired|missing|revoked).{0,24}(key|token|credential)|(key|token|session).{0,24}(expired|revoked|invalid)|no api key|sign.?in|log.?in again`,
       "i",

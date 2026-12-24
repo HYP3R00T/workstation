@@ -3,7 +3,6 @@
 import {
   COPY_GETS,
   type Preview,
-  type PreviewLink,
   type PreviewList,
   type StartPreview,
 } from "@workstation/protocol";
@@ -18,9 +17,9 @@ import { EyeIcon, ServerIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { ConfirmDialog, type ConfirmSpec } from "@/components/dialogs.tsx";
 import { Fact } from "@/components/settings/DeclaredRows.tsx";
-import { call, request } from "@/lib/api.ts";
-import { desktopApp } from "@/lib/desktop-app.ts";
+import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
+import { openPreview } from "@/state/previews.ts";
 
 const nameOf = (folder: string) => folder.split(/[\\/]/).at(-1) ?? folder;
 
@@ -50,21 +49,9 @@ export function Previews() {
   const start = (body: StartPreview): undefined =>
     void act(call("POST", "/api/previews", body));
   const open = async (id: string) => {
-    // Opened at once, as a browser holds back a window that comes later. The desktop app has a window for previews.
-    const tab =
-      desktopApp === undefined ? window.open("", "_blank") : undefined;
-    const answer = await request<PreviewLink>(
-      "POST",
-      `/api/previews/${id}/open`,
-    );
-    setProblem(answer.ok ? undefined : answer.problem);
-    if (!answer.ok) tab?.close();
-    else if (tab === undefined) window.open(answer.value.url);
-    else if (tab === null) setLink(answer.value.url);
-    else {
-      tab.opener = null;
-      tab.location.href = answer.value.url;
-    }
+    const { problem, link } = await openPreview(id);
+    setProblem(problem);
+    setLink(link);
   };
   return (
     <Section

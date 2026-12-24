@@ -113,7 +113,7 @@ export class SpendingLimits extends HostPart {
     // The model it was just set to, which its engine takes up when the message goes.
     const { state } = this.store;
     const model = this.host.models.modelOf(
-      this.store.find(id)?.model ?? this.host.models.defaults(state).model,
+      this.host.models.modelFor(state, this.store.find(id) ?? {}),
     );
     const found =
       model === undefined

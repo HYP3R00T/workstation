@@ -14,6 +14,7 @@ const FILES = import.meta.glob<string>(
 const ICON: Record<string, string> = {
   "amazon-bedrock": "bedrock",
   "ant-ling": "ling",
+  "claude-code": "claudecode",
   "cloudflare-ai-gateway": "cloudflare",
   "cloudflare-workers-ai": "cloudflare",
   "github-copilot": "githubcopilot",

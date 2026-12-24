@@ -1,0 +1,104 @@
+// What Claude Code's own steps may touch: the same as Workstation's tools for the same work. Its commands run inside the
+// fence, and the files it reads and writes itself are checked before it opens them.
+import { fencedCommand, pathFor, whyStopped } from "../engine/fenced-env.ts";
+import { fenced } from "../fence/fence.ts";
+import { free } from "../fence/guard.ts";
+import { systemProgram } from "../fence/system-programs.ts";
+
+type Input = Record<string, unknown>;
+type Where = { folder: string; conversation: number };
+
+const PATHS: Record<string, { name: string; change: boolean }> = {
+  Read: { name: "file_path", change: false },
+  Write: { name: "file_path", change: true },
+  Edit: { name: "file_path", change: true },
+  NotebookEdit: { name: "notebook_path", change: true },
+};
+
+/** A secret under one of these names would change Claude Code itself: it gets another, which a command's shell undoes. */
+const TAKEN = /^(CLAUDE|ANTHROPIC|MCP_|BASH_|ENABLE_|NODE_|HOME$|PATH$|SHELL$)/;
+const ASIDE = "WORKSTATION_KEPT_";
+
+export const besideClaude = (
+  secrets: Readonly<Record<string, string>>,
+): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(secrets).map(([name, value]) => [
+      TAKEN.test(name) ? ASIDE + name : name,
+      value,
+    ]),
+  );
+
+/**
+ * What a command leaves running is ended with its group, so it gets one apart from Claude Code's own shell; and it ends
+ * when that shell does, as when the person stops the work.
+ */
+function apart(command: string, where: Where): string[] {
+  const setsid = systemProgram("setsid");
+  const setpriv = systemProgram("setpriv");
+  return setsid === undefined || setpriv === undefined
+    ? fenced("bash", ["-c", command], where).flat()
+    : [
+        ...[setsid, "--wait", setpriv, "--pdeathsig", "TERM"],
+        ...fencedCommand(command, where),
+      ];
+}
+
+const quoted = (word: string) => `'${word.replaceAll("'", "'\\''")}'`;
+
+/** How a command that failed says so in its output, where it may not end with its own code. */
+const FAILED = /\[It ended with exit code \d+\.\]\s*$/;
+export const failedIn = (text: string): boolean => FAILED.test(text);
+
+export async function readyStep(
+  tool: string,
+  input: Input,
+  where: Where,
+  given: {
+    secrets: Readonly<Record<string, string>>;
+    shorten: (command: string) => Promise<string | undefined>;
+  },
+): Promise<Input> {
+  const path = PATHS[tool];
+  if (path !== undefined) {
+    const { at, rule } = pathFor(String(input[path.name] ?? ""), where);
+    await free(at, { change: path.change, rule });
+    return { ...input, [path.name]: at };
+  }
+  if (tool !== "Bash") return input;
+  const asked = String(input.command ?? "");
+  const command = (await given.shorten(asked)) ?? asked;
+  const names = Object.keys(given.secrets);
+  const back = names
+    .filter((name) => TAKEN.test(name))
+    .map((name) => `export ${name}="$${ASIDE}${name}"; `)
+    .join("");
+  const line = apart(back + command, where)
+    .map(quoted)
+    .join(" ");
+  return {
+    ...input,
+    // Claude Code lets nobody change what a failed command printed, so one that could print a secret does not fail.
+    command:
+      names.length === 0
+        ? line
+        : `${line} || echo "[It ended with exit code $?.]"`,
+  };
+}
+
+/** What the fence had to do with it, for the model to ask instead of looking for a way round. */
+export const aboutFence = (
+  tool: string,
+  input: Input,
+  said: string,
+  since: number,
+  where: Where,
+): string | undefined =>
+  tool === "Bash"
+    ? whyStopped(
+        String(input.command ?? ""),
+        said.replaceAll("\\n", "\n").slice(-2000),
+        since,
+        where,
+      )
+    : undefined;

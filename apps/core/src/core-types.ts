@@ -27,6 +27,8 @@ export type CoreOptions = {
   stubToolLineDelayMs?: number;
   /** More model providers, for tests. */
   extraProviders?: readonly Provider[];
+  /** What Claude Code's environment has besides the owner's, for tests. */
+  claudeEnv?: Readonly<Record<string, string>>;
   /** Where Core logs; by default ~/.workstation/logs/core.log and the terminal. */
   log?: Logger;
   /** With the default log, also print to the terminal. Default true. */

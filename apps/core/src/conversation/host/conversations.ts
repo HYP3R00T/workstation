@@ -440,7 +440,7 @@ export class Conversations extends HostPart {
   info(state: WorkspaceState, stored: StoredConversation): ConversationInfo {
     const {
       titled: _titled,
-      model: own,
+      model: _model,
       thinkingLevel: _level,
       tools: _tools,
       skills: _skills,
@@ -452,7 +452,7 @@ export class Conversations extends HostPart {
       ...rest
     } = stored;
     const defaults = this.host.models.defaults(state);
-    const model = own ?? defaults.model;
+    const model = this.host.models.modelFor(state, stored);
     const thinking = this.host.models.thinking(
       model,
       stored.thinkingLevel ?? defaults.thinkingLevel,

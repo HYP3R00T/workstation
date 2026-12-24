@@ -204,6 +204,8 @@ export const ProviderState = z.object({
   /** Which of those the model new conversations start with has. */
   controls: ModelControls.optional(),
   login: LoginState.optional(),
+  /** The models to choose from as provider/model, where the owner's own list does not count: on Claude Code. */
+  picker: z.array(z.string()).optional(),
 });
 
 export type ProviderState = z.infer<typeof ProviderState>;
@@ -258,6 +260,21 @@ export const ExtraModels = z.object({
 });
 
 export type ExtraModels = z.infer<typeof ExtraModels>;
+
+/** The installed Claude Code, as Preferences shows it. Its sign-in is its own: Workstation only reads who is signed in. */
+export const ClaudeCodeStatus = z.object({
+  installed: z.boolean(),
+  command: z.string().optional(),
+  version: z.string().optional(),
+  signedIn: z.boolean().optional(),
+  account: z.string().optional(),
+  /** The plan, or how it pays where there is none. */
+  plan: z.string().optional(),
+  method: z.string().optional(),
+  servers: z.array(z.object({ name: z.string(), state: z.string() })),
+  plugins: z.array(z.object({ name: z.string(), on: z.boolean() })),
+});
+export type ClaudeCodeStatus = z.infer<typeof ClaudeCodeStatus>;
 
 /** `GET /api/background-model`: the model Core uses for its own small jobs. */
 export const BackgroundModel = z.object({

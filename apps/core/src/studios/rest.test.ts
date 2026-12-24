@@ -81,11 +81,17 @@ test("it rests when nothing needs it, and a call starts it again", async () => {
 
 test("calls that come together start it once", async () => {
   await asleep();
-  const before = (await notes()).filter((what) => what === "start").length;
+  const count = (noted: string[], what: string) =>
+    noted.filter((item) => item === what).length;
+  const before = await notes();
   await asleep();
   const all = await Promise.all([notes(), notes(), notes()]);
-  for (const one of all)
-    assert.equal(one.filter((what) => what === "start").length, before + 1);
+  for (const one of all) {
+    const starts = count(one, "start") - count(before, "start");
+    // On a busy computer its own rhythm may have started it in between as well, and says so.
+    const woke = count(one, "every") - count(before, "every");
+    assert.ok(starts >= 1 && starts <= 1 + woke, `${starts} starts, ${woke}`);
+  }
 });
 
 test("a change of its settings reaches it, with what they were", async () => {

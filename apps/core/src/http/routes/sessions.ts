@@ -7,10 +7,11 @@ import {
   type Session,
   type SessionList,
 } from "@workstation/protocol";
-import type { SessionInfo } from "../../auth/auth.ts";
+import { type SessionInfo, signedInAs } from "../../auth/auth.ts";
+import { givenIn } from "../../conversation/host/recording.ts";
 import { COPY } from "../../shared/copy.ts";
 import { RequestError } from "../../shared/errors.ts";
-import { type Api, type Call, SENT } from "../router.ts";
+import { type Api, type Call, ownersYes, SENT } from "../router.ts";
 
 export function sessionsRoutes({
   on,
@@ -62,6 +63,22 @@ export function sessionsRoutes({
     if (!(await auth.allow(id)))
       throw new RequestError(404, "No such session.");
     log.info(`allowed session ${id} to give the owner's yes`);
+  });
+  // A browser that asked for a sign-in (auth/asks.ts). Not in FOR_PROGRAMS, so only who may give the owner's yes gets here.
+  on("POST", "/api/sign-in-asks/:id/allow", (c, id) => {
+    const by = signedInAs(ownersYes(c));
+    const ask = auth.asks.settle(id, true);
+    if (ask === undefined)
+      throw new RequestError(404, "That request has ended.");
+    conversation.env.record.add({
+      kind: "yes",
+      who: "You",
+      text: `Sign in a browser that asked, code ${ask.code}: ${ask.client}\n${givenIn(by)}`,
+    });
+  });
+  on("DELETE", "/api/sign-in-asks/:id", (c, id) => {
+    ownersYes(c);
+    auth.asks.settle(id, false);
   });
   on("POST", "/api/session/ask", (c) => auth.ask(c.session.id));
   on("POST", "/api/client-errors", async (c) => {
@@ -115,12 +132,14 @@ export function sessionsRoutes({
     }
     stream.onClose(options.widgets.subscribe(send));
     const signIns = () => {
-      const mine = auth.mayAnswer(c.session) ? auth.waiting() : [];
+      const may = auth.mayAnswer(c.session);
+      const mine = may ? auth.waiting() : [];
       send({
         type: "sign-ins",
         waiting: mine
           .filter((one) => one.id !== c.session.id)
           .map((one) => describe(one, c.session)),
+        asks: may ? auth.asks.list() : [],
       });
     };
     signIns();
