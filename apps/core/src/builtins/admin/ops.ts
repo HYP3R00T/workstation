@@ -37,13 +37,15 @@ export type AdminOps = {
   previews?: { list: Previews; page: () => string };
   /** What the app could move to, and moving it there, which only the owner's yes may start. */
   next(want?: string): Promise<Finished>;
-  update(commit: string): Promise<void>;
+  update(commit: string, work?: string): Promise<void>;
   /** Merges Workstation's dev branch into the main one, now or later, or lists and cancels scheduled merges (worktrees/dev.ts). */
   merge(request: {
     action: "now" | "schedule" | "list" | "cancel";
     at?: string | undefined;
     unit?: string | undefined;
     work?: string | undefined;
+    /** Only this commit of dev, which the owner said yes to, and then the app moves to the merge. */
+    update?: string | undefined;
   }): Promise<string>;
   /** Makes a folder, only inside a folder the owner gave the global coordinator; returns its full path. */
   makeFolder(path: string): Promise<string>;

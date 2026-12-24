@@ -309,11 +309,14 @@ export async function checkBackup(
 }
 
 /** The lines of a report file, newest last; for the last outcome. */
-export async function lastLine<T>(path: string): Promise<T | undefined> {
+export async function lastLine<T>(
+  path: string,
+  which: (line: string) => boolean = () => true,
+): Promise<T | undefined> {
   const line = (await readFile(path, "utf8").catch(() => ""))
     .trim()
     .split("\n")
-    .at(-1);
+    .findLast(which);
   try {
     return line === undefined || line === ""
       ? undefined

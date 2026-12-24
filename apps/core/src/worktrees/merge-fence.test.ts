@@ -52,16 +52,26 @@ test("a merge changes the repository it is for, and nothing else in the home fol
   git("branch", "-q", "--set-upstream-to=origin/main", "main");
   git("switch", "-q", "-c", "dev");
   git("commit", "-q", "--allow-empty", "-m", "two");
+  // It has checks on GitHub.
+  mkdirSync(join(repo, ".github/workflows"), { recursive: true });
+  writeFileSync(join(repo, ".github/workflows/ci.yml"), "on: pull_request\n");
+  git("add", ".");
+  git("commit", "-q", "-m", "three");
 
   // The checks also try a place beside the repository. gh merges by moving the remote's main.
   const outside = join(home, "Documents/left");
   const where = join(dirname(home), "tmp/where");
+  const asked = join(dirname(home), "tmp/asked");
   const programs = {
     pnpm: `pwd > ${where}; touch ${outside} 2>/dev/null; exit 0`,
     gh: `case "$2" in
   list) echo https://example.test/pull/1 ;;
   merge) git push -q origin dev:main ;;
   view) git rev-parse dev ;;
+  # GitHub begins them a moment after the push.
+  checks)
+    if test ! -e ${asked}; then touch ${asked}; echo "no checks reported on the 'dev' branch" >&2; exit 1; fi
+    echo done >> ${asked} ;;
 esac`,
   };
   for (const [name, body] of Object.entries(programs)) {
@@ -70,11 +80,26 @@ esac`,
   }
 
   const machine = join(home, ".workstation");
-  const ran = spawnSync(
-    process.execPath,
-    [script, "--repo", repo, "--home", machine],
-    { encoding: "utf8", env },
-  );
+  const merge = (...args: string[]) =>
+    spawnSync(
+      process.execPath,
+      [script, "--repo", repo, "--home", machine, ...args],
+      { encoding: "utf8", env },
+    );
+  const lines = (name: string) =>
+    readFileSync(join(machine, "core", name), "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as Record<string, unknown>);
+
+  // The owner said yes to what was there before the last commit.
+  const main = git("rev-parse", "main");
+  merge("--work", "w0", "--commit", git("rev-parse", "dev~1"), "--update");
+  assert.match(String(lines("merges.jsonl").at(-1)?.detail), /not at .* any/);
+  assert.equal(git("rev-parse", "main"), main);
+  assert.equal(existsSync(join(machine, "core/updates.jsonl")), false);
+
+  const ran = merge();
   const outcome = JSON.parse(ran.stdout) as { ok: boolean; detail: string };
   assert.equal(outcome.ok, true, `${outcome.detail}\n${ran.stderr}`);
   assert.equal(git("rev-parse", "main"), git("rev-parse", "dev"));
@@ -83,4 +108,20 @@ esac`,
   assert.equal(existsSync(outside), false);
   // In /tmp the tests of the sandboxes cannot pass.
   assert.ok(readFileSync(where, "utf8").startsWith(join(home, ".cache/")));
+  assert.equal(readFileSync(asked, "utf8"), "done\n", "it waited for them");
+
+  // With a yes to the update too, the program for that comes next, and tells how it went for the same piece of work.
+  mkdirSync(join(machine, "app"), { recursive: true });
+  writeFileSync(
+    join(machine, "app/app.json"),
+    JSON.stringify({ source: repo, branch: "main" }),
+  );
+  git("commit", "-q", "--allow-empty", "-m", "four");
+  merge("--work", "w1", "--commit", git("rev-parse", "dev"), "--update");
+  const merged = lines("merges.jsonl").at(-1);
+  assert.deepEqual([merged?.ok, merged?.next], [true, "update"]);
+  const [began, ended] = lines("updates.jsonl");
+  assert.deepEqual([began?.event, began?.work], ["started", "w1"]);
+  // This repository is no Workstation, so there is nothing to build.
+  assert.deepEqual([ended?.work, ended?.ok], ["w1", false]);
 });

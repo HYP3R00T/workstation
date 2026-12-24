@@ -87,31 +87,37 @@ const MERGE = fileURLToPath(
 const MERGE_UNIT = "workstation-merge";
 
 /** The merge script's command line, for this Core's home and a ledger row. */
-function mergeCommand(home: string, work: string | undefined): string[] {
+function mergeCommand(
+  home: string,
+  work: string | undefined,
+  update?: string | undefined,
+): string[] {
   return [
     process.execPath,
     // Through the link, so that a merge set for later finds the version that runs then.
     APP === undefined ? MERGE : join(APP.current, relative(CODE, MERGE)),
     ...["--home", home, "--repo", DEVELOPMENT],
     ...(work === undefined ? [] : ["--work", work]),
+    ...(update === undefined ? [] : ["--commit", update, "--update"]),
   ];
 }
 
-/** Starts the merge script now, apart from Core: it outlives the restart it causes. Its output goes to the logs. */
+/** Starts the merge script now, apart from Core: it outlives a restart. Its output goes to the logs. */
 async function mergeNow(
   home: string,
   work: string | undefined,
+  update: string | undefined,
 ): Promise<string> {
   const logs = join(home, "logs");
   await mkdir(logs, { recursive: true });
   const log = openSync(join(logs, "merge.log"), "a", 0o600);
-  const [command, ...args] = mergeCommand(home, work);
+  const [command, ...args] = mergeCommand(home, work, update);
   spawn(command ?? process.execPath, args, {
     cwd: DEVELOPMENT,
     detached: true,
     stdio: ["ignore", log, log],
   }).unref();
-  return `The merge started. It merges in a temporary worktree, runs the checks (several minutes) and changes the main branch only if they pass. Nothing restarts. The outcome goes to the work ledger and ${join(home, "core", "merges.jsonl")}.`;
+  return `The merge started. It merges in a temporary worktree, runs the checks (several minutes) and changes the main branch only if they pass. ${update === undefined ? "Nothing restarts." : "Then the update to it is built and tried, and Workstation restarts."} End your turn now, and do not wait or look for it: Core starts a turn for you here when it has ended, and says how it went.`;
 }
 
 /**
@@ -219,6 +225,7 @@ type MergeRequest = {
   at?: string | undefined;
   unit?: string | undefined;
   work?: string | undefined;
+  update?: string | undefined;
 };
 
 /** One admin_merge action. */
@@ -233,7 +240,8 @@ export async function mergeAction(
     if (!(await hasDevBranch(DEVELOPMENT)))
       return `There is no ${DEV_BRANCH} branch to merge: development happens directly in ${DEVELOPMENT}.`;
   }
-  if (request.action === "now") return mergeNow(home, request.work);
+  if (request.action === "now")
+    return mergeNow(home, request.work, request.update);
   if (request.action === "schedule")
     return scheduleMerge(home, request.at ?? "", request.work);
   if (request.action === "cancel") return cancelMerge(request.unit ?? "");

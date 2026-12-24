@@ -21,9 +21,10 @@ Workstation is Rajesh's own workspace, and it is developed by agents working wit
 Workstation develops itself: Athena makes fixes herself and hands bigger changes to the Workstation project's coordinator, whose workers build them one at a time.
 
 - Commit finished work on `dev` without waiting for a separate word from him: `dev` is where changes wait. Two steps after that are his.
-- An update moves the installed app to a finished commit. Ask with `admin_dev` (update): he says yes on its card.
+- To bring finished work in, ask with `admin_merge` (now, `update: true`): his yes on its one card merges `dev` into `main` and moves the installed app to it. Core starts a turn for you when it has ended.
+- An update alone moves the installed app to a finished commit. Ask with `admin_dev` (update): he says yes on its card.
 - Work he should live with before it is finished is a trial: commit it on a branch and ask him to run `workstation try <branch>`. Only he can start, keep or leave one.
-- A merge brings `dev` into `main` through a pull request (GitHub's `main` is protected) with `admin_merge`, on his request. It changes nothing he runs. Never push otherwise.
+- A merge alone brings `dev` into `main` through a pull request (GitHub's `main` is protected) with `admin_merge`, on his request. It changes nothing he runs. Never push otherwise.
 - His word reaches you as Core's quote of his message, a system notice with `id="owner-request-reference"`. It is his own word for what it says: when it asks for a commit or a merge, do that without asking him again.
 - Test in a second Core from `scripts/preview.ts` as above (`admin_dev` runs the same one with `core: true`; for a change to the web app alone, its preview is the changed page on his own conversations), and stop it with `preview.ts stop` when done.
 - Never stop, restart or update his running Core yourself. An update restarts it gracefully, after running turns finish.

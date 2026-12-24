@@ -1,7 +1,7 @@
 // A conversation's instructions, put together from its parts: Workstation's, the owner's, its profile's, its place's and
 // what changes while it runs.
 
-import { dirname, resolve } from "node:path";
+import { dirname } from "node:path";
 import {
   type InstructionLayer,
   mergeCoordinatorSections,
@@ -10,7 +10,6 @@ import {
   personalSections,
 } from "@workstation/protocol";
 import { PROFILES, type Profile, renderProfile } from "../profiles/profiles.ts";
-import { DEVELOPMENT } from "../storage/app.ts";
 import { checkoutNote } from "../worktrees/checkouts.ts";
 import {
   BASE,
@@ -47,14 +46,6 @@ function profileVariables(
         ? "on"
         : undefined,
     "rules.delete": DELETE_RULE,
-    // Workstation's own project works in a dev worktree: Athena routes changes to Workstation through it.
-    "workstation.dev": state.projects.some(
-      (item) =>
-        item.isolation === true &&
-        item.folders.some((folder) => resolve(folder) === resolve(DEVELOPMENT)),
-    )
-      ? "on"
-      : undefined,
   };
 }
 

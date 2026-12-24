@@ -14,6 +14,9 @@ let s: ScriptedCore;
 let athena: number;
 let newest: string;
 const started: string[] = [];
+const merged: { update?: string; work?: string }[] = [];
+/** The call that is asked for, and the tool whose results count. */
+let call = 'admin_dev {"action":"update"}';
 
 before(async () => {
   // Even in Full: an update is never what a mode lets through.
@@ -28,7 +31,9 @@ after(() => s.close());
 
 const results = async () =>
   (await allItems(s.core.url, s.cookie, 100, athena)).flatMap((item) =>
-    item.kind === "toolResult" && item.name === "admin_dev" ? [item] : [],
+    item.kind === "toolResult" && item.name === call.split(" ")[0]
+      ? [item]
+      : [],
   );
 
 /** Asks for the update and answers its card with `value`. */
@@ -36,7 +41,7 @@ async function ask(value: boolean, shown?: (question: QuestionInfo) => void) {
   const count = (await results()).length;
   await s.request("POST", `/api/conversations/${athena}/messages`, {
     clientId: randomUUID(),
-    text: 'call the tool admin_dev {"action":"update"}',
+    text: `call the tool ${call}`,
   });
   const waiting = await until(async () =>
     (await s.request<Workspace>("GET", "/api/workspace")).body.questions?.find(
@@ -66,7 +71,15 @@ test("the card shows the commit and all it brings, and the yes is for that one",
       allows: ["A studio can play sound and record."],
       silent: ["fix: open the fence"],
     }),
-    update: async (commit: string) => void started.push(commit),
+    update: async (commit: string, work: string) => {
+      started.push(commit);
+      const row = (await s.workspace()).work?.find(({ id }) => id === work);
+      assert.deepEqual([row?.state, row?.requestedBy], ["running", athena]);
+    },
+    merge: async (request: (typeof merged)[number]) => {
+      merged.push(request);
+      return "The merge started.";
+    },
   });
   const said = await ask(true, ({ question }) => {
     assert.match(
@@ -87,4 +100,22 @@ test("the card shows the commit and all it brings, and the yes is for that one",
 test("a no starts nothing", async () => {
   assert.match(await ask(false), /did not agree/);
   assert.deepEqual(started, []);
+});
+
+test("one yes is for a merge and the update to it, of the commit on the card", async () => {
+  call = 'admin_merge {"action":"now","update":true}';
+  assert.match(await ask(false), /did not agree/);
+  assert.equal(merged.length, 0);
+  const said = await ask(true, ({ question }) => {
+    assert.match(question.title, /Merge dev .* and update .* to aaaaaaa\?/);
+    assert.equal(question.cardOnly, true);
+    newest = "b".repeat(40);
+  });
+  assert.equal(said, "The merge started.");
+  const [asked] = merged;
+  assert.equal(asked?.update, "a".repeat(40));
+  // The merge begins the update itself.
+  assert.deepEqual(started, []);
+  const row = (await s.workspace()).work?.find(({ id }) => id === asked?.work);
+  assert.equal(row?.state, "running");
 });

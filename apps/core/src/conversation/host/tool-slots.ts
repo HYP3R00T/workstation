@@ -59,7 +59,8 @@ export function connectTools(
         : `${said}\nLast update of what the owner runs, ${last.at}: ${last.ok ? "" : "failed. "}${last.detail}`;
     },
     next: nextVersion,
-    update: (commit) => startUpdate(resolveHome(machineHome), commit),
+    update: (commit, work) =>
+      startUpdate(resolveHome(machineHome), commit, work),
     merge: (request) => mergeAction(request, machineHome),
   };
   workers.register = (parentId, childId, task, checkout, cast) =>

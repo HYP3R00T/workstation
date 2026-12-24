@@ -1,6 +1,7 @@
-// Reports what became of the merges `admin_merge` started. A merge outlives the Core that started it (it restarts
-// Core), so its script writes a journal, and Core reads it every few seconds: each outcome, or a script that died
-// without one, is told to the conversation that asked, once, and settles its row in the work ledger.
+// Reports what became of the merges `admin_merge` started, and of the updates agents asked for. Both outlive the Core that
+// started them (an update restarts it), so their programs write journals, and Core reads those every few seconds: each
+// outcome, or a program that died without one, is told to the conversation that asked, once, and settles its row in the
+// work ledger. A merge that an update follows is one piece of work, told when the update has ended.
 import { readFile } from "node:fs/promises";
 import type { WorkItem } from "@workstation/protocol";
 import type { Logger } from "../logging/logger.ts";
@@ -15,7 +16,13 @@ type MergeLedger = {
   /** Whether the conversation that asked for a merge is still there. */
   exists: (conversationId: number) => boolean;
   /** Tells a conversation; a repeat of `requestId` is not told again. */
-  tell: (id: number, requestId: string, text: string) => Promise<void>;
+  tell: (
+    id: number,
+    requestId: string,
+    text: string,
+    /** What the owner runs is another version now. */
+    updated: boolean,
+  ) => Promise<void>;
   /** Changes one row with what `update` returns for it. */
   update: (
     id: string,
@@ -23,15 +30,22 @@ type MergeLedger = {
   ) => Promise<void>;
 };
 
+type What = "merge" | "update";
 type Outcome = { work: string; ok: boolean; step: string; detail: string };
 type Journal = {
   started: Map<string, number[]>;
   outcomes: Map<string, Outcome>;
+  /** Merges that went well and that an update follows, with what they said. */
+  merged: Map<string, string>;
 };
 
-/** The journal's whole lines: one still being written, or a broken one, proves nothing. */
+/** A journal's whole lines: one still being written, or a broken one, proves nothing. */
 function parseJournal(contents: string): Journal {
-  const journal: Journal = { started: new Map(), outcomes: new Map() };
+  const journal: Journal = {
+    started: new Map(),
+    outcomes: new Map(),
+    merged: new Map(),
+  };
   for (const line of contents.split("\n").slice(0, -1)) {
     let item: Record<string, unknown> | null;
     try {
@@ -41,12 +55,14 @@ function parseJournal(contents: string): Journal {
     }
     const work = item?.work;
     if (item === null || typeof work !== "string") continue;
-    const { event, pid, ok, step, detail } = item;
+    const { event, pid, ok, step, detail, next } = item;
     if (event === "started" && Number.isSafeInteger(pid) && Number(pid) > 0)
       journal.started.set(work, [
         ...(journal.started.get(work) ?? []),
         Number(pid),
       ]);
+    else if (next === "update" && typeof detail === "string")
+      journal.merged.set(work, detail);
     else if (
       typeof ok === "boolean" &&
       typeof step === "string" &&
@@ -69,7 +85,7 @@ function alive(pid: number): boolean {
 }
 
 export class MergeRecovery {
-  readonly #path: string;
+  readonly #paths: Record<What, string>;
   readonly #ledger: MergeLedger;
   readonly #log: Logger;
   /** Merges already reported, as `<how>:<work>`. */
@@ -77,8 +93,8 @@ export class MergeRecovery {
   #timer: ReturnType<typeof setInterval> | undefined;
   #scan: Promise<void> | undefined;
 
-  constructor(path: string, ledger: MergeLedger, log: Logger) {
-    this.#path = path;
+  constructor(paths: Record<What, string>, ledger: MergeLedger, log: Logger) {
+    this.#paths = paths;
     this.#ledger = ledger;
     this.#log = log;
   }
@@ -104,9 +120,9 @@ export class MergeRecovery {
     await this.#scan;
   }
 
-  async #read(): Promise<Journal> {
+  async #read(what: What): Promise<Journal> {
     try {
-      return parseJournal(await readFile(this.#path, "utf8"));
+      return parseJournal(await readFile(this.#paths[what], "utf8"));
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT")
         return parseJournal("");
@@ -115,25 +131,48 @@ export class MergeRecovery {
   }
 
   async #run(): Promise<void> {
-    const { started, outcomes } = await this.#read();
-    for (const { work, ok, step, detail } of outcomes.values()) {
-      const result = `${step}: ${detail}`.slice(0, 2000);
-      await this.#report(
-        work,
-        "outcome",
-        `Managed merge ${ok ? "succeeded" : "failed"} [work:${work}]: ${result}`,
-        {
-          state: ok ? "done" : "failed",
-          outcome: ok ? "good" : "failed",
-          result,
-        },
+    const merges = await this.#read("merge");
+    const updates = await this.#read("update");
+    for (const [what, { outcomes }] of [
+      ["merge", merges],
+      ["update", updates],
+    ] as const)
+      for (const { work, ok, step, detail } of outcomes.values()) {
+        const before = what === "update" ? merges.merged.get(work) : undefined;
+        const result = [before, `${step}: ${detail}`]
+          .filter(Boolean)
+          .join("\n")
+          .slice(0, 2000);
+        await this.#report(
+          work,
+          "outcome",
+          `Managed ${what} ${ok ? "succeeded" : "failed"} [work:${work}]: ${result}`,
+          {
+            state: ok ? "done" : "failed",
+            outcome: ok ? "good" : "failed",
+            result,
+          },
+          ok && what === "update",
+        );
+      }
+    const told = (work: string) =>
+      merges.outcomes.has(work) || updates.outcomes.has(work);
+    for (const work of new Set([
+      ...merges.started.keys(),
+      ...updates.started.keys(),
+    ])) {
+      if (told(work) || this.#told.has(`interrupted:${work}`)) continue;
+      const pids = [merges, updates].flatMap(
+        ({ started }) => started.get(work) ?? [],
       );
-    }
-    for (const [work, pids] of started) {
-      if (outcomes.has(work) || this.#told.has(`interrupted:${work}`)) continue;
-      // The script may have written its outcome after the first read, and only then ended.
-      if (pids.some(alive) || (await this.#read()).outcomes.has(work)) continue;
-      const text = `Managed merge outcome unknown [work:${work}]: the merge process exited without recording an outcome. Do not assume success or failure; inspect the checkout, Core health, and merge log before taking further action.`;
+      if (pids.some(alive)) continue;
+      // The program may have written its outcome after the first read, and only then ended.
+      const now = [await this.#read("merge"), await this.#read("update")];
+      if (now.some(({ outcomes }) => outcomes.has(work))) continue;
+      const before = now[0]?.merged.get(work);
+      const what: What =
+        before !== undefined || updates.started.has(work) ? "update" : "merge";
+      const text = `Managed ${what} outcome unknown [work:${work}]: the ${what} process exited without recording an outcome. Do not assume success or failure; inspect the checkout, Core health, and ${what} log before taking further action.${before === undefined ? "" : ` Before it: ${before}`}`;
       await this.#report(work, "interrupted", text, {
         state: "blocked",
         result: text.slice(0, 2000),
@@ -147,6 +186,7 @@ export class MergeRecovery {
     how: NonNullable<WorkItem["mergeRecovery"]>,
     text: string,
     settled: Partial<WorkItem>,
+    updated = false,
   ): Promise<void> {
     const key = `${how}:${work}`;
     if (this.#told.has(key)) return;
@@ -161,7 +201,7 @@ export class MergeRecovery {
       if (row?.owner !== "athena" || asked === undefined) return;
       if (!this.#ledger.exists(asked)) return;
       if (!known(row)) {
-        await this.#ledger.tell(asked, `merge-${how}:${work}`, text);
+        await this.#ledger.tell(asked, `merge-${how}:${work}`, text, updated);
         await this.#ledger.update(work, (current) =>
           known(current)
             ? undefined

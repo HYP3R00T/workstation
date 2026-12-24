@@ -69,7 +69,7 @@ The page of a preview (`workstation preview`) is an agent's code on the owner's 
 
 What is left: the page can look like something it is not, which is why the mark stands outside it and says to type no password there. A browser without `Connection-Allowlist`, such as Firefox or a Chrome before 152, would let a page send data out by WebRTC, so Core shows no preview there. An agent's page could already do this with what the agent reads, so previews add what the owner can read and the agent cannot: mostly other projects' conversations.
 
-`admin_merge` runs from the installed app, with its script and its Node. The script itself is outside the fence; git, gh and the checks of what it merges run inside, where they can change the repository they merge in, temporary folders and caches, and nothing else. An update runs what it builds inside the fence too, where that can write only to its own new version (`lifecycle/update.ts`).
+`admin_merge` runs from the installed app, with its script and its Node. The script itself is outside the fence; git, gh and the checks of what it merges run inside, where they can change the repository they merge in, temporary folders and caches, and nothing else. A yes to a merge with the update is for the commit on the card: the update does not follow when the merge holds anything else. An update runs what it builds inside the fence too, where that can write only to its own new version (`lifecycle/update.ts`).
 
 `apps/core/src/fence/fence.test.ts` tries each of these as an attack, `lifecycle/update.test.ts` the installed app, and `planted.test.ts` what an agent leaves for Core to pick up.
 

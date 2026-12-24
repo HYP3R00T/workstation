@@ -3,8 +3,11 @@
 // can change. By hand:
 //
 //   node scripts/merge-dev.ts [--repo <development folder>] [--home <machine folder>] [--work <ledger row>]
+//                             [--commit <commit> [--update]]
 //
-// Only committed work on dev is merged, and what the owner runs does not change: `workstation update` does that.
+// Only committed work on dev is merged, and what the owner runs does not change: `workstation update` does that. With
+// --commit nothing is merged unless dev is at that commit, and with --update what the owner runs moves to the merge when
+// that holds exactly what the commit does: their yes was to that.
 //
 // 1. Merges dev into the main branch in a temporary worktree; a conflict stops here. When the main branch tracks a
 //    GitHub remote, the merge starts from the remote's main.
@@ -16,9 +19,17 @@
 //
 // Every run appends one JSON line to `<home>/core/merges.jsonl` and prints it. Core replays managed outcomes
 // to notify and settle the ledger row given with --work. Only one merge runs at a time.
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { realSync } from "../apps/core/src/fence/guard.ts";
 import { holdReach } from "../apps/core/src/fence/reach.ts";
@@ -39,6 +50,8 @@ const { values } = parseArgs({
     repo: { type: "string" },
     home: { type: "string" },
     work: { type: "string" },
+    commit: { type: "string" },
+    update: { type: "boolean", default: false },
   },
 });
 const home = resolve(
@@ -93,6 +106,48 @@ function upstreamOf(top: string, main: string): Remote | undefined {
 /** gh's output, trimmed; it runs in the main folder, so it finds the repository from its remote. */
 function gh(top: string, args: string[], timeout = 60_000): string {
   return inFence("gh", args, { cwd: top, timeout });
+}
+
+const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+/** How long GitHub may take to begin the checks of what was pushed. */
+const CHECKS_BEGIN_MS = 2 * 60 * 1000;
+
+/**
+ * Waits for the pull request's own checks; what is wrong with them, if anything. GitHub begins them some seconds after
+ * the push, and until then says that there are none, or shows those of the commit before.
+ */
+async function pullRequestChecks(
+  top: string,
+  url: string,
+  head: string,
+): Promise<string | undefined> {
+  const begin = Date.now() + CHECKS_BEGIN_MS;
+  const expected = existsSync(join(top, ".github/workflows"));
+  for (;;) {
+    let none: boolean;
+    try {
+      const at = gh(top, [
+        ...["pr", "view", url, "--json", "headRefOid"],
+        ...["--jq", ".headRefOid"],
+      ]);
+      none = at !== head;
+      if (!none)
+        gh(
+          top,
+          ["pr", "checks", url, "--watch", "--interval", "20"],
+          30 * 60 * 1000,
+        );
+    } catch (error) {
+      const text = tail(error);
+      none = /no checks reported/i.test(text);
+      if (!none) return text;
+    }
+    if (!none) return undefined;
+    if (!expected) return undefined;
+    if (Date.now() > begin) return "They did not begin.";
+    await sleep(5000);
+  }
 }
 
 /**
@@ -172,20 +227,12 @@ async function throughPullRequest(
     );
   }
   // The pull request's own checks, when the repository has any.
-  try {
-    gh(
-      top,
-      ["pr", "checks", url, "--watch", "--interval", "20"],
-      30 * 60 * 1000,
+  const wrong = await pullRequestChecks(top, url, head);
+  if (wrong !== undefined)
+    return fail(
+      "pull request checks",
+      `The checks of ${url} did not pass:\n${wrong}`,
     );
-  } catch (error) {
-    const text = tail(error);
-    if (!/no checks reported/i.test(text))
-      return fail(
-        "pull request checks",
-        `The checks of ${url} did not pass:\n${text}`,
-      );
-  }
   try {
     gh(top, ["pr", "merge", url, "--merge", "--match-head-commit", head]);
   } catch (error) {
@@ -209,7 +256,7 @@ async function throughPullRequest(
     } catch {
       merged = "";
     }
-    if (merged === "") await new Promise((done) => setTimeout(done, 2000));
+    if (merged === "") await sleep(2000);
   }
   if (merged === "")
     return fail("pull request merge", `${url} did not report a merge commit.`);
@@ -254,6 +301,14 @@ async function merge(): Promise<Outcome> {
       from,
     };
   }
+  const { commit } = values;
+  if (commit !== undefined && git(top, ["rev-parse", DEV_BRANCH]) !== commit)
+    return {
+      ok: false,
+      step: "start",
+      detail: `${DEV_BRANCH} is not at ${commit.slice(0, 7)} any more, which the owner said yes to. Nothing was merged. Ask again for what is there now.`,
+      from,
+    };
   const remote = upstreamOf(top, main);
   if (remote !== undefined) {
     try {
@@ -356,6 +411,22 @@ async function merge(): Promise<Outcome> {
   }
 }
 
+/** Whether `merged` holds exactly what the commit the owner said yes to does, and not something more from main. */
+function sameContent(merged: string, agreed: string): boolean {
+  try {
+    const tree = (commit: string) =>
+      git(mainFolder(), ["rev-parse", `${commit}^{tree}`]);
+    return tree(merged) === tree(agreed);
+  } catch {
+    return false;
+  }
+}
+
+/** The program that moves the app, of the same version as this one. */
+const UPDATE = fileURLToPath(
+  new URL("../apps/core/src/cli/update.ts", import.meta.url),
+);
+
 mkdirSync(join(home, "core"), { recursive: true });
 // Record the managed attempt before doing any merge work. A missing terminal record means unknown, not failure.
 if (values.work !== undefined)
@@ -371,13 +442,35 @@ const outcome = await oneAtATime<Outcome>(
 ).catch(
   (error): Outcome => ({ ok: false, step: "error", detail: tail(error) }),
 );
+const wanted = values.update && outcome.ok;
+const goesOn =
+  wanted &&
+  outcome.to !== undefined &&
+  values.commit !== undefined &&
+  sameContent(outcome.to, values.commit);
+if (wanted && !goesOn)
+  outcome.detail +=
+    " What the owner runs was not updated: main also has changes that were not on the card. Ask for that update by itself.";
 const line = JSON.stringify({
   startedAt,
   ...(values.work === undefined ? {} : { work: values.work }),
   endedAt: new Date().toISOString(),
   ...outcome,
+  // How it all went is in the journal of updates then.
+  ...(goesOn ? { next: "update" } : {}),
 });
 // A leading newline separates this record from an earlier append interrupted mid-line.
 appendFileSync(report, `\n${line}\n`, { mode: 0o600 });
 console.log(line);
 process.exitCode = outcome.ok ? 0 : 1;
+// This program stays until it is done: Core takes a merge whose program is gone for one that was cut off.
+if (goesOn)
+  process.exitCode =
+    spawnSync(
+      process.execPath,
+      [
+        ...[UPDATE, outcome.to ?? "", "--home", home],
+        ...(values.work === undefined ? [] : ["--work", values.work]),
+      ],
+      { stdio: "inherit" },
+    ).status ?? 1;
