@@ -5,14 +5,9 @@ import { openSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type {
-  TrialWayBack,
-  UpdateCheck,
-  UpdateOutcome,
-} from "@workstation/protocol";
+import type { UpdateCheck, UpdateOutcome } from "@workstation/protocol";
 import { lastLine } from "../lifecycle/backup.ts";
-import { trialOf } from "../lifecycle/left.ts";
-import { lockHeld, oneAtATime } from "../lifecycle/lock.ts";
+import { lockHeld } from "../lifecycle/lock.ts";
 import {
   CHANNEL,
   type Channel,
@@ -21,13 +16,6 @@ import {
   noneYet,
   offered,
 } from "../lifecycle/releases.ts";
-import type { Outcome } from "../lifecycle/swap.ts";
-import {
-  asideText,
-  heldByTrial,
-  keepTrial,
-  wayBack,
-} from "../lifecycle/trial.ts";
 import type { PreferencesStore } from "../preferences/store.ts";
 import { RequestError } from "../shared/errors.ts";
 import {
@@ -73,23 +61,10 @@ export async function nextVersion(want?: string): Promise<Finished> {
   if (about === undefined || now === undefined)
     throw new RequestError(409, NO_APP);
   if (now.release === true) throw new RequestError(409, FROM_GITHUB);
-  const held = APP && heldByTrial(APP);
-  if (held !== undefined) throw new RequestError(409, held);
   return finished(about.source, want ?? about.branch, now.commit);
 }
 
-/** Runs a program that moves the app, apart from Core, which it restarts; its output goes to the logs. */
-async function apart(home: Home, program: string, args: string[]) {
-  if (updateRuns(home)) throw new RequestError(409, "An update is running.");
-  await mkdir(home.logs, { recursive: true });
-  const log = openSync(join(home.logs, "update.log"), "a", 0o600);
-  spawn(program, args, {
-    ...{ cwd: CODE, detached: true, stdio: ["ignore", log, log] },
-    env: { ...process.env, WORKSTATION_HOME: home.root },
-  }).unref();
-}
-
-/** `work` is the ledger's row of the agent that asked, which is told how it went. */
+/** Starts the update apart from Core, which it restarts. `work` is the ledger's row of the agent that asked, which is told how it went. */
 export async function startUpdate(
   home: Home,
   commit?: string,
@@ -98,24 +73,20 @@ export async function startUpdate(
   release?: string,
 ): Promise<void> {
   if (APP === undefined) throw new RequestError(409, NO_APP);
-  const held = heldByTrial(APP);
-  if (held !== undefined) throw new RequestError(409, held);
-  await apart(home, process.execPath, [
+  if (updateRuns(home)) throw new RequestError(409, "An update is running.");
+  await mkdir(home.logs, { recursive: true });
+  const log = openSync(join(home.logs, "update.log"), "a", 0o600);
+  const args = [
     fileURLToPath(new URL("../cli/update.ts", import.meta.url)),
     ...(commit === undefined ? [] : [commit]),
     ...["--home", home.root],
     ...(release === undefined ? [] : ["--release", release]),
     ...(work === undefined ? [] : ["--work", work]),
-  ]);
-}
-
-/** As the command does: the version from before runs it. */
-async function leaveTrial(home: Home): Promise<void> {
-  if (APP === undefined || trialOf(APP) === undefined)
-    throw new RequestError(409, "No trial is running.");
-  await apart(home, join(APP.previous, "bin/workstation"), [
-    ...["back", "--yes", "--json"],
-  ]);
+  ];
+  spawn(process.execPath, args, {
+    ...{ cwd: CODE, detached: true, stdio: ["ignore", log, log] },
+    env: { ...process.env, WORKSTATION_HOME: home.root },
+  }).unref();
 }
 
 export class Updates {
@@ -173,8 +144,6 @@ export class Updates {
     const now = packageIn(CODE);
     if (APP === undefined || now === undefined)
       throw new RequestError(409, NO_APP);
-    const held = heldByTrial(APP);
-    if (held !== undefined) throw new RequestError(409, held);
     const channel = channelOf(this.#home);
     const offer = await offered(channel, now);
     if (offer === undefined)
@@ -192,8 +161,6 @@ export class Updates {
   /** The last look with what is happening now. */
   async state(): Promise<UpdateCheck> {
     const last = await lastUpdate(this.#home);
-    const trial = APP && trialOf(APP);
-    const { subject = "" } = packageIn(CODE) ?? {};
     return {
       ...(this.#last ?? {
         ...{ at: 0, status: "unknown" as const },
@@ -201,12 +168,6 @@ export class Updates {
       }),
       running: updateRuns(this.#home),
       ...(last === undefined ? {} : { last }),
-      ...(trial && {
-        trial: {
-          ...{ commit: trial.commit.slice(0, 7), subject },
-          startedAt: trial.startedAt,
-        },
-      }),
     };
   }
 
@@ -214,32 +175,6 @@ export class Updates {
   async run(): Promise<UpdateCheck> {
     // The one they were shown, also when another came since.
     await startUpdate(this.#home, undefined, undefined, this.#last?.latest);
-    return { ...(await this.state()), running: true };
-  }
-
-  /** What going back from the trial would do. */
-  async wayBack(): Promise<TrialWayBack> {
-    const way = APP && (await wayBack(this.#home));
-    if (way === undefined) throw new RequestError(409, "No trial is running.");
-    return { to: way.to.slice(0, 7), text: asideText(way) };
-  }
-
-  /** Keep, on the trial's notice. */
-  async keep(): Promise<UpdateCheck> {
-    // One that runs from a folder of code, as Workstation Dev does, has no trial of its own to end.
-    if (APP === undefined) throw new RequestError(409, "No trial is running.");
-    const outcome = await oneAtATime<Outcome>(
-      lockOf(this.#home),
-      { ok: false, step: "start", detail: "An update is running." },
-      () => keepTrial(this.#home),
-    );
-    if (!outcome.ok) throw new RequestError(409, outcome.detail);
-    return this.check();
-  }
-
-  /** Go back, there. */
-  async back(): Promise<UpdateCheck> {
-    await leaveTrial(this.#home);
     return { ...(await this.state()), running: true };
   }
 }

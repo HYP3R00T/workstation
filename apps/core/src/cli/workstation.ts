@@ -21,7 +21,6 @@ import {
   removeDesktop,
   runningDesktop,
 } from "../lifecycle/desktop.ts";
-import { trialOf } from "../lifecycle/left.ts";
 import { lockHeld } from "../lifecycle/lock.ts";
 import { memoryOf } from "../lifecycle/memory.ts";
 import { type Channel, channelOf, keepChannel } from "../lifecycle/releases.ts";
@@ -55,10 +54,7 @@ workstation restore <file>
 workstation uninstall        your data stays`;
 
 /** Only where Workstation was installed from its source: nobody else has versions to switch between. */
-const DEV_HELP = `workstation try [branch]     try a version, with a way back; without one, what is checked out
-workstation keep             keep the version you try
-workstation back             leave it
-workstation update <commit>  move to one commit or branch`;
+const DEV_HELP = `workstation update <commit>  move to one commit or branch`;
 
 const args = process.argv.slice(2);
 /** Whether `--name` is there; takes it out. */
@@ -190,7 +186,6 @@ async function ask(question: string): Promise<boolean> {
 function status(): void {
   const now = versionAt(app, "current");
   const before = versionAt(app, "previous");
-  const trial = trialOf(app) !== undefined;
   const desktop = installedDesktop(home);
   const window = runningDesktop(home);
   const web = webIsOn(home.root);
@@ -201,7 +196,6 @@ function status(): void {
     core: {
       installed: now && nameOf(now),
       commit: now?.commit,
-      trial,
       running: core !== undefined,
       ...(core && { pid: core.pid, url: core.url, from: core.cwd, memory }),
     },
@@ -251,7 +245,6 @@ function status(): void {
         desktop && shownVersion(desktop.version),
       ),
       ...(before === undefined ? [] : [`\nBefore: ${label(before)}`]),
-      ...(trial ? ["On trial: workstation keep, or workstation back"] : []),
     ].join("\n"),
     seen,
   );
@@ -270,26 +263,6 @@ function mayMove(): boolean {
     );
     return false;
   }
-}
-
-const count = (many: number, what: string) =>
-  `${many} ${what}${many === 1 ? "" : "s"}`;
-
-/** Says what a trial would bring and asks; the commit, once the owner said yes. */
-async function askToTry(want?: string): Promise<string | undefined> {
-  const { planTrial, trialText } = await import("../lifecycle/trial.ts");
-  const plan = await planTrial(home, want);
-  return (await ask(`${trialText(plan)}\nTry it?`)) ? plan.commit : undefined;
-}
-
-/** Says what going back from a trial costs and asks. Without a trial there is nothing to ask. */
-async function askToGoBack(withData: boolean): Promise<boolean> {
-  const { asideText, wayBack } = await import("../lifecycle/trial.ts");
-  const way = await wayBack(home);
-  if (way === undefined) return true;
-  return ask(
-    `${asideText({ ...way, data: way.data || withData })}\nGo back to ${way.to.slice(0, 7)}?`,
-  );
 }
 
 /** What the installer may choose besides Core. None of it changes what is there when Workstation was here before. */
@@ -399,18 +372,13 @@ async function desktop(what = "open"): Promise<void> {
   }
 }
 
-/** A command, or a way to use one, that is for developing Workstation. */
+/** A way to use a command that is for developing Workstation. */
 const forDevelopment = (): boolean =>
-  ["try", "keep"].includes(command) ||
-  (command === "update" && rest[0] !== undefined && !rest[0].startsWith("-"));
+  command === "update" && rest[0] !== undefined && !rest[0].startsWith("-");
 
 async function run(): Promise<void> {
   if (!fromSource && forDevelopment())
-    return fail(
-      command === "update"
-        ? "Say only: workstation update"
-        : `There is no ${command}.\n${HELP}`,
-    );
+    return fail("Say only: workstation update");
   switch (command) {
     case "status":
       return status();
@@ -460,20 +428,9 @@ async function run(): Promise<void> {
       return install();
     case "channel":
       return channel(rest[0]);
-    case "try": {
-      if (!mayMove() || elsewhere(core)) return;
-      const commit = await askToTry(rest[0]);
-      if (commit === undefined) return;
-      pass(command, commit);
-      if (json) process.argv.push("--json");
-      return void (await import("./update.ts"));
-    }
     case "back":
-    case "keep":
     case "update":
       if (!mayMove()) return;
-      if (command === "back" && !(await askToGoBack(rest.includes("--data"))))
-        return;
       pass(...(command === "update" ? [] : [command]), ...rest);
       if (json) process.argv.push("--json");
       return void (await import("./update.ts"));

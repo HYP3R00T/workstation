@@ -1,13 +1,13 @@
 // Installing the app and moving it, with a small stand-in for Workstation: what is built, what is tried, and the way back.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { existsSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { afterAll, beforeAll, describe, test } from "vitest";
 import { fenced, openFence } from "../fence/fence.ts";
 import { readJson, versionAt } from "../storage/app.ts";
 import { downloadOf } from "../storage/download.ts";
-import { resolveHome } from "../storage/home.ts";
 import { cutAt, everyCut } from "../testing/cut-off.ts";
 import { APP, standIn } from "../testing/stand-in-app.ts";
 import { point, startApp } from "./app.ts";
@@ -19,19 +19,8 @@ import { goBack, update } from "./update.ts";
 const state = await openFence();
 const skip = !state.on;
 
-const {
-  base,
-  repo,
-  home,
-  app,
-  data,
-  notes,
-  current,
-  commit,
-  stop,
-  begin,
-  end,
-} = standIn("ws-app-");
+const { base, repo, home, app, notes, current, commit, stop, begin, end } =
+  standIn("ws-app-");
 let one = "";
 
 describe("the app", { skip }, () => {
@@ -105,6 +94,28 @@ describe("the app", { skip }, () => {
     assert.equal(back.ok, true, back.detail);
     assert.equal(current(), one);
     assert.equal(readFileSync(notes, "utf8"), `${then}one\n`);
+  });
+
+  test("the data waits while Workstation runs from somewhere else, which has it open", async () => {
+    commit("elsewhere");
+    assert.equal((await update(home)).ok, true);
+    const now = current();
+    await stop();
+    const other = spawn(process.execPath, ["apps/core/src/main.ts"], {
+      ...{ cwd: repo, stdio: "ignore" },
+      env: { ...process.env, WORKSTATION_HOME: home.root },
+    });
+    while (runningCore(home)?.pid !== other.pid) await delay(50);
+    const was = readFileSync(notes, "utf8");
+    const waits = await goBack(home, true);
+    assert.equal(waits.ok, false);
+    assert.match(waits.detail, /runs from .*Stop it there first/);
+    assert.equal(current(), now);
+    assert.equal(readFileSync(notes, "utf8"), was);
+    await stop();
+    const back = await goBack(home, true);
+    assert.equal(back.ok, true, back.detail);
+    assert.equal(current(), one);
   });
 
   test("changes nothing when the backup from then is damaged", async () => {

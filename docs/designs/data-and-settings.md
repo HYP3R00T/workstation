@@ -70,21 +70,6 @@ Preferences, About and the status bar show when there is a newer [release](relea
 
 The work is `lifecycle/update.ts`, apart from Core. A release's package is fetched and checked; a commit is built: it fetches the commit, installs its packages by the lockfile, builds the page, and makes the package. Either is then tried on an empty home: Core must answer and every file of the page must come. Until then nothing changes. Then it stops Core once running answers have ended, makes a full backup, points `current` at the new version and starts it. If that is not healthy, it points back, puts the backup in place and starts the version from before; what the new one had written is kept beside the owner's folder. The way back, which is the version that was left and its backup, is written down before the switch (`lifecycle/left.ts`), so that an update cut off anywhere, as by a power cut, still has it. `workstation back` returns to the version from before with the data as it is now, also when Core is down. When a newer pi has changed the data so that the older version cannot read it, `workstation back --data` takes the data from before the update too, and keeps the other beside it. That backup is checked and unpacked before Core stops, and is never thinned out. One-off schedules whose time has passed come back switched off, since they most likely ran. Settings and schedules an older version does not know stay in their files, so they are there again with the newer one. Moving the two links is written down first (`app/links.json`) and a version is flushed before a link leads to it, so after a power cut the next update or `workstation back` knows how far it came.
 
-## Trying a version
-
-`workstation try [branch or commit]` moves the installed app to work that is not finished, for the owner to live with and then keep or leave. Without a name it takes what is checked out in the development folder, only what is committed. It says what that brings and what it lacks, and asks. From there it is an update like any other: built and tried first, with a backup, and undone by itself when it does not run well. Answers that take longer than 90 seconds go on in the new version.
-
-- **`workstation keep`** makes it the installed version, without a restart. `workstation back` still leads to the one from before.
-- **`workstation back`** first says what it costs. When the trial stores data as before, only the version changes and nothing is lost. When it stores data in another way, the backup comes back and everything written since is set aside in `<folder>-before-restore-<time>`; it says how many messages that is. `--data` does this also when it is not needed. While Workstation runs from another folder, a trial cannot be left: stop it there first.
-
-What tells these apart are marks taken before the trial (`lifecycle/marks.ts`): the layout of the owner's folder, and the shape of the conversation store. If the marks are the same and the older version still does not run, the trial goes on, and it says to use `--data`.
-
-The trial is written down with the way back (`left.json`, `lifecycle/left.ts`), so one that is cut off anywhere can be left with `workstation back`, also when Core is down. Afterwards the ways back are what they were before it. While it runs, the version to return to, the one before that, their backups and the desktop app are never tidied away, and no update or second trial starts.
-
-A version from before trials existed cannot be tried: it could not say that it is one. Only the owner can start, keep or leave a trial. An agent commits the work and asks them to.
-
-While one runs, the status bar says Trial in the place of Update, with Keep and Go back in its pop-up; Preferences, About has the same. Go back says first what it costs. What is on trial comes from Core, so the notice is right also in a window that still shows the page from before.
-
 ## The installed app
 
 The Workstation the owner uses is an app in `~/.workstation/app`, never the folder it is developed in. Saving a file while developing therefore restarts nothing, and agents, who can write to the development folder, cannot change what runs ([Safety](safety.md)). What is in it, its command and its parts are in [The app and its parts](parts.md).

@@ -33,7 +33,6 @@ import { useFetched } from "@/lib/use-fetched.ts";
 import { useOnClaudeCode } from "@/state/mode.ts";
 import { usePreferences } from "@/state/preferences.tsx";
 import { version as ownVersion } from "../../../package.json";
-import { useTrial } from "./use-trial.tsx";
 import { newerText, useUpdate } from "./use-update.tsx";
 
 /** None on code that no release has. */
@@ -256,19 +255,8 @@ function Updates({ version }: { version: string | undefined }) {
     setCheck(undefined);
     fetched.reload();
   };
-  const trial = useTrial(shown, reload);
   const update = useUpdate(shown, reload);
   const running = shown?.running === true;
-  if (shown?.trial !== undefined)
-    return (
-      <Fact title="Trial" action={trial.buttons}>
-        {running
-          ? "Going back. Workstation restarts."
-          : (trial.problem ??
-            `You are trying ${shown.trial.commit}: ${shown.trial.subject}`)}
-        {trial.dialog}
-      </Fact>
-    );
   const last = shown?.last;
   const text = running
     ? "Getting the new version ready and trying it. Then Workstation restarts."

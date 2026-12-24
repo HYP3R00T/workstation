@@ -29,7 +29,7 @@ export const HOLDS = [
   "apps/core/src/builtins/admin/project-folder.ts",
 ];
 
-/** What stands above `allows` and `silent` wherever the owner is asked: on an update's card and before a trial. */
+/** What stands above `allows` and `silent` where the owner is asked, on an update's card. */
 export const ALLOWS = "What it newly allows:";
 export const SILENT =
   "These change what agents and studios may do, and do not say how. Ask before you say yes:";
@@ -127,7 +127,7 @@ export async function finished(
   };
 }
 
-/** What to say when a branch brings no update: that is also so after the owner kept a version that is not in it yet. */
+/** What to say when a branch brings no update: that is also so while the owner runs a commit that is not in it yet. */
 export function noUpdate({ branch, lacks, subjects }: Finished): string {
   if (lacks === 0) return "Already up to date.";
   const changes = (count: number) =>

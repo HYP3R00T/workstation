@@ -57,4 +57,4 @@ Both come from GitHub. An app that was installed from its source goes over to th
 
 ## What only a developer has
 
-`workstation try` and `keep`, and `workstation update <commit>`, work on a computer where Workstation was installed from its source. `workstation help dev` lists them there. Elsewhere they do not exist, and the help does not name them.
+`workstation update <commit>` works on a computer where Workstation was installed from its source. `workstation help dev` says so there. Elsewhere it does not exist, and the help does not name it.

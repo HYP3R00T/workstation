@@ -9,7 +9,7 @@
 //
 // A release is already made, so its package is fetched and tried in place of steps 1 and 2 (release-update.ts).
 //
-// Most of steps 1 and 2 is in make.ts. A version the owner only tries comes the same way (trial.ts).
+// Most of steps 1 and 2 is in make.ts.
 //
 // Going back needs none of that: the versions from before are still there. It works also when Core does not.
 import {
@@ -28,7 +28,6 @@ import {
   nameOf,
   packageIn,
   versionAt,
-  versionOf,
 } from "../storage/app.ts";
 import { dataUserHome, type Home } from "../storage/home.ts";
 import { finished, noUpdate } from "../worktrees/finished.ts";
@@ -37,15 +36,7 @@ import { makeBackup } from "./backup.ts";
 import { inRepository } from "./build.ts";
 import { installedDesktop, matchDesktop, type Report } from "./desktop.ts";
 import { bringDesktop } from "./desktop-build.ts";
-import {
-  allLeft,
-  finishSwitch,
-  forgetTrial,
-  keepLeft,
-  type Left,
-  leftOf,
-  trialOf,
-} from "./left.ts";
+import { allLeft, finishSwitch, keepLeft, type Left, leftOf } from "./left.ts";
 import { flushVersion, makeVersion, prepareApp, tryOut } from "./make.ts";
 import { finishRestore, prepareRestore, type Restored } from "./restore.ts";
 import {
@@ -57,7 +48,6 @@ import {
   stopCore,
   tail,
 } from "./swap.ts";
-import { beginTrial, heldByTrial, planTrial, wayBack } from "./trial.ts";
 
 const KEEP = 3;
 
@@ -85,8 +75,6 @@ type Move = {
   back: boolean;
   /** Going back with the data from before too: that backup. */
   data?: string | undefined;
-  /** The owner tries `to`. */
-  trial: boolean;
 };
 
 /** Points the app at another version, with a backup to go back to, and has Core run from it. */
@@ -127,7 +115,6 @@ async function move(work: Move): Promise<{ problem?: string; said: string }> {
     );
   }
   let backup: string | undefined;
-  let trial: Left["trial"];
   try {
     // The first time there may be nothing yet.
     if (existsSync(data.root))
@@ -136,22 +123,13 @@ async function move(work: Move): Promise<{ problem?: string; said: string }> {
         ...{ kind: "update", keep: KEEP },
         spare: allLeft(former).map((one) => one.backup),
       });
-    if (work.trial)
-      trial = beginTrial(
-        packageIn(to)?.commit ?? "",
-        data,
-        former,
-        before && packageIn(before)?.commit,
-      );
   } catch (error) {
     if (!back) return stay(`The backup failed: ${tail(error)}`);
   }
   const left: Left | undefined =
     !back && backup !== undefined && commit !== undefined
-      ? { commit, backup, desktop: installedDesktop(home)?.version, trial }
+      ? { commit, backup, desktop: installedDesktop(home)?.version }
       : undefined;
-  if (work.trial && left === undefined)
-    return stay("There is no data yet: start Workstation once first.");
   let restored: Restored | undefined;
   try {
     // The data before the version: cut off in between, going back with the data is still what comes next.
@@ -171,14 +149,11 @@ async function move(work: Move): Promise<{ problem?: string; said: string }> {
   }
   /** The new version runs, so nothing goes back to the one before that any more. */
   const settled = async () => {
-    // The trial is over.
-    if (back && former?.trial !== undefined)
-      return forgetTrial(app).catch(() => {});
     // Without it there is one more to choose from, which does no harm.
     const now = left ?? (former?.former && { ...former, former: undefined });
     if (now !== undefined) await keepLeft(app, now).catch(() => {});
   };
-  if (core === undefined && !back && !work.trial) {
+  if (core === undefined && !back) {
     await settled();
     return { said: "" };
   }
@@ -220,7 +195,7 @@ async function move(work: Move): Promise<{ problem?: string; said: string }> {
 
 const short = (commit: string) => commit.slice(0, 7);
 
-type Settling = Partial<Pick<Move, "back" | "data" | "trial">> & {
+type Settling = Partial<Pick<Move, "back" | "data">> & {
   report?: Report;
 };
 
@@ -229,7 +204,7 @@ async function settle(
   home: Home,
   app: App,
   to: string,
-  { back = false, trial = false, data, report = () => {} }: Settling = {},
+  { back = false, data, report = () => {} }: Settling = {},
 ): Promise<Outcome> {
   const from = versionAt(app, "current");
   const about = packageIn(to);
@@ -237,12 +212,11 @@ async function settle(
   const name = about === undefined ? "" : nameOf(about);
   const steps = { ...(from && { from: from.commit }), to: next };
   const core = runningCore(home);
-  const what = `${back ? "Back to" : trial ? "Trying" : "Updated to"} ${name}`;
-  // Going back from a trial ends what is known of it.
+  const what = `${back ? "Back to" : "Updated to"} ${name}`;
   const known = allLeft(leftOf(app));
   if (core !== undefined && !isApp(core, home)) {
-    // It would go on with the data, so that has to stay as it is, and a trial goes on until it can end whole.
-    if (trial || data !== undefined || trialOf(app) !== undefined)
+    // It would go on with the data, so that has to stay as it is.
+    if (data !== undefined)
       return {
         ...{ ok: false, step: "start", ...steps },
         detail: `Workstation runs from ${core.cwd}. Stop it there first.`,
@@ -254,7 +228,7 @@ async function settle(
     };
   }
   const { problem, said } = await move({
-    ...{ home, app, core, from: from?.folder, to, back, data, trial },
+    ...{ home, app, core, from: from?.folder, to, back, data },
   });
   if (problem !== undefined)
     return {
@@ -270,38 +244,23 @@ async function settle(
     report,
     known.find(({ commit }) => commit === next)?.desktop,
   );
-  // Also what `back` leads to now, and what it will lead to after a trial.
-  const older = leftOf(app)?.trial?.before;
-  prune(
-    app,
-    new Set([
-      ...[to, from?.folder, versionAt(app, "previous")?.folder],
-      older && versionOf(app, older),
-    ]),
-  );
+  // Also what `back` leads to now.
+  prune(app, new Set([to, from?.folder, versionAt(app, "previous")?.folder]));
   const start =
-    core === undefined && !back && !trial ? " Start it: workstation start" : "";
-  const choose =
-    trial && "When you know: workstation keep, or workstation back.";
+    core === undefined && !back ? " Start it: workstation start" : "";
   return {
     ...{ ok: true, step: "done", ...steps },
-    detail: [`${what}.${start}`, said, desktop, choose]
-      .filter(Boolean)
-      .join(" "),
+    detail: [`${what}.${start}`, said, desktop].filter(Boolean).join(" "),
   };
 }
 
 /**
  * Goes back to the version from before, which is still there. Data that a newer version wrote stays, unless
- * `withData`: then it is what it was when that version was left, and what is there now is kept beside it. From a trial
- * that stores data in another way it always goes back with the data.
+ * `withData`: then it is what it was when that version was left, and what is there now is kept beside it.
  */
-export async function goBack(home: Home, asked = false): Promise<Outcome> {
+export async function goBack(home: Home, withData = false): Promise<Outcome> {
   const app = appAt(home.app);
   await finishSwitch(app, true);
-  if (leftOf(app)?.trial !== undefined && trialOf(app) === undefined)
-    return endedTrial(home, app);
-  const withData = asked || (await wayBack(home))?.data === true;
   const to = versionAt(app, "previous");
   if (to === undefined)
     return {
@@ -324,26 +283,6 @@ export async function goBack(home: Home, asked = false): Promise<Outcome> {
   });
 }
 
-/** The way back from a trial, or the way into one, was cut off after the version from before was there again. */
-async function endedTrial(home: Home, app: App): Promise<Outcome> {
-  await forgetTrial(app);
-  const now = versionAt(app, "current");
-  const problem =
-    runningCore(home) === undefined ? await startApp(home) : undefined;
-  return problem === undefined
-    ? { ok: true, step: "done", detail: `Back to ${now ? nameOf(now) : ""}.` }
-    : { ok: false, step: "health", detail: problem };
-}
-
-/** No other version comes while one is on trial; what one that is over left behind goes. */
-async function noTrial(app: App): Promise<Outcome | undefined> {
-  await finishSwitch(app);
-  const held = heldByTrial(app);
-  if (held !== undefined) return { ok: false, step: "start", detail: held };
-  await forgetTrial(app);
-  return undefined;
-}
-
 /** Installs the package in `from`, which came as one file, and tries it first. */
 export async function installPackage(
   home: Home,
@@ -363,8 +302,7 @@ export async function installPackage(
   );
   if (versionAt(app, "current")?.folder === folder)
     return { ok: true, step: "start", detail: "It is installed." };
-  const held = await noTrial(app);
-  if (held !== undefined) return held;
+  await finishSwitch(app);
   rmSync(folder, { recursive: true, force: true });
   mkdirSync(app.build, { recursive: true, mode: 0o700 });
   mkdirSync(app.versions, { recursive: true, mode: 0o700 });
@@ -399,20 +337,6 @@ export async function update(
   return withDesktop(home, report, updateCore(home, want, source, report));
 }
 
-/** Moves the app to `want` for the owner to try, with all it takes to go back (trial.ts). */
-export async function tryVersion(
-  home: Home,
-  want?: string,
-  report: Report = () => {},
-): Promise<Outcome> {
-  const { commit } = await planTrial(home, want);
-  return withDesktop(
-    home,
-    report,
-    updateCore(home, commit, CODE, report, true),
-  );
-}
-
 async function withDesktop(
   home: Home,
   report: Report,
@@ -432,12 +356,10 @@ async function updateCore(
   want: string | undefined,
   source: string,
   report: Report,
-  trial = false,
 ): Promise<Outcome> {
   await fenceFor(home);
   const [app, about] = await prepareApp(home, source);
-  const held = await noTrial(app);
-  if (held !== undefined) return held;
+  await finishSwitch(app);
   const current = versionAt(app, "current");
   const now = current?.commit;
   const target = await finished(about.source, want ?? about.branch, now);
@@ -479,5 +401,5 @@ async function updateCore(
   }
   await writeCommand(home);
   report("move");
-  return settle(home, app, folder, { report, trial });
+  return settle(home, app, folder, { report });
 }

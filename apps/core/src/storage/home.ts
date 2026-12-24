@@ -225,8 +225,8 @@ export function dataUserHome(home: Home, userHome = homedir()): string {
   return root === defaultMachineHome(userHome) ? userHome : join(root, "user");
 }
 
-/** The owner's own, the copy of it that earlier versions made to try a change, and Workstation Dev (dev/). */
-export const COPIES = ["", "-preview", "-dev"] as const;
+/** The owner's own, and Workstation Dev (dev/). */
+export const COPIES = ["", "-dev"] as const;
 
 /**
  * What no agent may reach, or may only read: this computer's keys and records with the conversation store, and the
@@ -242,7 +242,6 @@ export function guardedOf(home: Home, data: DataFolder): Guarded {
           ["core", "logs", "backups"].map((name) => join(one, name)),
         ),
       ),
-      join(`${home.root}-preview`, "user", "Workstation", "state"),
       data.state,
     ],
     readOnly: [

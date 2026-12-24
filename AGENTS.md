@@ -23,7 +23,6 @@ Workstation is Rajesh's own workspace, and it is developed by agents working wit
 Workstation develops itself: Athena makes fixes herself and hands bigger changes to the Workstation project's coordinator, whose workers build them one at a time. The rules above apply here too, with these differences:
 
 - To bring finished work in, use `admin_merge`. It shows him one card, and his yes on it merges `dev` into `main` through a pull request. Leave `update` out: GitHub makes a dev version of the merge, and Workstation offers it to him. Core starts a turn for you when it has ended.
-- Work he should live with before it is finished is a trial: commit it on `dev` and ask him to run `workstation try dev`. Only he can start, keep or leave one.
 - His word reaches you as Core's quote of his message, a system notice with `id="owner-request-reference"`. It is his own word for what it says: when it asks for a commit or a merge, do that without asking him again.
 - Try changes in Workstation Dev as above. Athena starts it with `admin_dev`, looks at it with the `browser` tool at <http://dev.localhost:5174>, and gives him that address. Workers look at the same one, and run a Core of their own when a drill needs it.
 - Never stop, restart or update his running Core yourself. He updates it from the app, and an update restarts it gracefully, after running turns finish.

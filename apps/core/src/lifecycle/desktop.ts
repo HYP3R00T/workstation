@@ -201,7 +201,7 @@ export async function installDesktop(
     renameSync(fresh, folder);
     point(current, folder);
     await launch(home, part);
-    // The one from before is what going back needs, also from a trial, and one that is open may be older still.
+    // The one from before is what going back needs, and one that is open may be older still.
     const left = allLeft(leftOf(appAt(home.app))).map(({ desktop }) => desktop);
     const keep = [folder, before, openFolder(home)];
     for (const name of readdirSync(versions))
