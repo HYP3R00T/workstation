@@ -1,11 +1,11 @@
-// Runs Core. With `--dev`, the web dev server (Vite) serves the web app and proxies to Core, and login links point
-// there; without it, Core serves the built web app itself, with `--page` at the page's own port too.
+// Runs Core. With `--dev` it is Workstation Dev's (scripts/dev.ts): the web dev server (Vite) serves the web app and
+// proxies to Core, and login links point there; without it, Core serves the built web app itself, with `--page` at the page's own port too.
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { StorageTooNew } from "./conversation/host/open.ts";
 import { startCore } from "./core.ts";
 import { finishRestore } from "./lifecycle/restore.ts";
-import { DEFAULT_PORT, originAt, PAGE_PORT } from "./shared/address.ts";
+import { DEFAULT_PORT, DEV_NAME, PAGE_PORT } from "./shared/address.ts";
 import { COPY } from "./shared/copy.ts";
 import { forgetLittleMemory } from "./shared/little-memory.ts";
 import { APP } from "./storage/app.ts";
@@ -27,7 +27,7 @@ const port = Number(
   values.port ?? process.env.WORKSTATION_CORE_PORT ?? DEFAULT_PORT,
 );
 const pagePort = Number(process.env.WORKSTATION_WEB_PORT ?? PAGE_PORT);
-const webOrigin = values.dev ? originAt(pagePort) : undefined;
+const webOrigin = values.dev ? `http://${DEV_NAME}:${pagePort}` : undefined;
 
 // WORKSTATION_SCRIPTED=1 starts with the scripted stub model (`$ui-showcase`, trigger phrases) instead of the echo model.
 const scripted = process.env.WORKSTATION_SCRIPTED === "1";

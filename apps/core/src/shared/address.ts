@@ -7,3 +7,9 @@ export const DEFAULT_PORT = 7431;
 export const PAGE_PORT = 5173;
 
 export const originAt = (port: number): string => `http://${HOST}:${port}`;
+
+/**
+ * The name Workstation Dev's page is opened by. A browser sends what it keeps for a name to every port, so by 127.0.0.1 it
+ * would send Dev the sign-in of the installed one too.
+ */
+export const DEV_NAME = "dev.localhost";

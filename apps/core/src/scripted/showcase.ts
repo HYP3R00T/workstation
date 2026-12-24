@@ -64,7 +64,7 @@ const CODE = [
   "```",
   "",
   "```bash",
-  "mise run server && echo 'listening'",
+  "mise run dev && echo 'listening'",
   "```",
   "",
   "```json",

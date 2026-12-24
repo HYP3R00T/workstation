@@ -120,6 +120,11 @@ export async function startCore(
       tokenPath: home.token,
       sessionsPath: home.sessions,
     });
+    // Workstation Dev signs every browser in by itself, so there is nothing to ask in another window.
+    if (options.webOrigin !== undefined)
+      auth.watch(() => {
+        for (const { id } of auth.waiting()) void auth.allow(id);
+      });
     const opening = await openDataFolder(home, data);
     dataLock = opening.lock;
     unguard = guard(guardedOf(home, data));

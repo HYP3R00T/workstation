@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { once } from "node:events";
 import { mkdtemp, rm, stat } from "node:fs/promises";
 import { get } from "node:http";
+import { type AddressInfo, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
@@ -318,4 +320,38 @@ describe("Core", () => {
     assert.equal(whole.output.text.length, result.output.length);
     assert.equal(whole.output.text.split("\n").filter(Boolean).length, 400);
   });
+});
+
+test("Workstation Dev never asks about a new sign-in", async () => {
+  const home = await mkdtemp(join(tmpdir(), "workstation-core-test-"));
+  // A free port, as login links lead to the page's address, which is Core's own here.
+  const probe = createServer().listen(0, "127.0.0.1");
+  await once(probe, "listening");
+  const { port } = probe.address() as AddressInfo;
+  probe.close();
+  await once(probe, "close");
+  const core = await startCore({
+    ...{ scripted: true, home, port, log: silentLogger },
+    webOrigin: `http://127.0.0.1:${port}`,
+  });
+  let window: EventStream | undefined;
+  try {
+    // Elsewhere a new one waits for the window that is open.
+    window = await EventStream.open(
+      core.url,
+      await signIn(core.url, core.home.token),
+    );
+    const cookie = await signIn(core.url, core.home.token);
+    const { sessions } = (await fetch(`${core.url}/api/sessions`, {
+      headers: { cookie },
+    }).then((answer) => answer.json())) as { sessions: { waits?: true }[] };
+    assert.deepEqual(
+      sessions.map(({ waits }) => waits),
+      [undefined, undefined],
+    );
+  } finally {
+    await window?.close();
+    await core.close();
+    await rm(home, { recursive: true, force: true });
+  }
 });

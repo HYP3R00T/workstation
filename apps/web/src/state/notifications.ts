@@ -4,6 +4,7 @@
 import type { ConversationInfo } from "@workstation/protocol";
 import { useEffect, useRef } from "react";
 import { desktopApp } from "@/lib/desktop-app.ts";
+import { NAME } from "@/lib/dev.ts";
 import { worded } from "@/lib/here.ts";
 import { alertsFor, needsYou, type Seen, seenOf, titleWith } from "./alerts.ts";
 import { usePreferences } from "./preferences.tsx";
@@ -64,6 +65,6 @@ export function useNotifications(
   const count =
     conversations === undefined || !tabCount ? 0 : needsYou(conversations);
   useEffect(() => {
-    document.title = titleWith(count);
+    document.title = titleWith(count, NAME);
   }, [count]);
 }

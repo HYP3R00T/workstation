@@ -19,7 +19,7 @@ export type CoreOptions = {
   pagePort?: number;
   /** The built web app to serve; leave out when the web dev server serves it. */
   webDist?: string;
-  /** The web dev server's origin, which proxies to Core, such as `http://127.0.0.1:5173`. */
+  /** Workstation Dev's page: the web dev server's origin, which proxies to Core and signs every browser in. */
   webOrigin?: string;
   /** Start with the scripted stub model instead of the echo model: for tests and trying the interface. */
   scripted?: boolean;
