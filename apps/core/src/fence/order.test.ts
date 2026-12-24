@@ -21,15 +21,15 @@ const state = fenceState();
 after(() => rmSync(home, { recursive: true, force: true }));
 
 const own = join(home, "own");
-const socket = join(own, "S", "SingletonSocket");
 const scratch = join(own, "sandbox/a");
-for (const path of ["core", "S", "sandbox/a", "sandbox/b"])
+for (const path of ["core", "sandbox/a", "sandbox/b"])
   mkdirSync(join(own, path), { recursive: true });
 writeFileSync(join(own, "core/token"), "THE TOKEN");
 writeFileSync(join(own, "sandbox/b/kept"), "ANOTHER'S");
 guard({ hidden: [join(own, "core")], readOnly: [] });
 
-const TRY = `cat core/token sandbox/b/kept 2>/dev/null; node -e 'require("net").connect("S/SingletonSocket").on("error", () => console.log("NO WAY")).on("connect", () => { console.log("TOLD"); process.exit(); })'`;
+const tryIn = (folder: string) =>
+  `cat core/token sandbox/b/kept 2>/dev/null; node -e 'require("net").connect("${folder}/SingletonSocket").on("error", () => console.log("NO WAY")).on("connect", () => { console.log("TOLD"); process.exit(); })'`;
 
 for (const [name, sandbox] of Object.entries({
   "in the fence": undefined,
@@ -38,16 +38,20 @@ for (const [name, sandbox] of Object.entries({
   },
 }))
   test(name, { skip: state.on ? false : state.why }, async () => {
-    const server = createServer().listen(socket);
+    // A place of its own: a fence that another program makes just as this one closes leaves an empty file there.
+    const folder = sandbox === undefined ? "S" : "T";
+    mkdirSync(join(own, folder));
+    const server = createServer().listen(join(own, folder, "SingletonSocket"));
     await once(server, "listening");
     try {
-      const [program, args] = fenced("bash", ["-c", TRY], { sandbox });
+      const [program, args] = fenced("bash", ["-c", tryIn(folder)], {
+        sandbox,
+      });
       const { stdout } = await promisify(execFile)(program, args, { cwd: own });
       assert.match(stdout, /NO WAY/);
       assert.doesNotMatch(stdout, /THE TOKEN/);
       if (sandbox !== undefined) assert.doesNotMatch(stdout, /ANOTHER'S/);
     } finally {
-      // The next one listens at the same place.
-      await new Promise((closed) => server.close(closed));
+      server.close();
     }
   });

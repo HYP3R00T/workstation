@@ -13,7 +13,6 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
@@ -22,6 +21,7 @@ import { PROTOCOL_VERSION } from "@workstation/protocol";
 import { openFence } from "../fence/fence.ts";
 import { CODE, type Download } from "../storage/app.ts";
 import { downloadOf } from "../storage/download.ts";
+import { freePort } from "../testing/ports.ts";
 import { pack } from "./pack.ts";
 
 /** What Core may hold when nothing happens, in MB. More of it means that something is loaded before it is needed. */
@@ -33,13 +33,6 @@ const home = join(base, "home");
 const fence = await openFence();
 const skip = fence.on ? false : fence.why;
 
-const freePort = (): Promise<number> =>
-  new Promise((done) => {
-    const probe = createServer().listen(0, "127.0.0.1", () => {
-      const at = probe.address();
-      probe.close(() => done(typeof at === "object" ? (at?.port ?? 0) : 0));
-    });
-  });
 let env: Record<string, string>;
 let page: string;
 let program = join(made, "bin/workstation");

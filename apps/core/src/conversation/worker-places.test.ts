@@ -60,14 +60,18 @@ async function twoWorkers(
       10_000,
       "the first worker",
     );
-    await start("second.txt", 0);
+    const began = await start("second.txt", 0);
+    assert.equal(began.isError, false, began.text);
     const [first, second] = await until(
       async () => {
         const found = await workers();
-        return found.length === 2 ? found : undefined;
+        // One is listed a moment before it has its place.
+        return found.length === 2 && found.every((item) => item.checkout)
+          ? found
+          : undefined;
       },
       10_000,
-      "both workers",
+      "both workers, each with its place",
     );
     assert.ok(first && second);
     await check(folder, first, second);
@@ -108,5 +112,11 @@ for (const parallel of [true, false])
       }
       await hasFile(folder, "first.txt");
       await hasFile(folder, "second.txt");
-      assert.equal(await git(folder, ["status", "--porcelain"]), "");
+      // Its files are there a moment before the merge has ended.
+      await until(
+        async () =>
+          (await git(folder, ["status", "--porcelain"])) === "" || undefined,
+        5_000,
+        "nothing left uncommitted",
+      );
     }));

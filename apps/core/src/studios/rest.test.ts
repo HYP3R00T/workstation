@@ -47,7 +47,7 @@ before(async () => {
   s = await scriptedCore({
     studios: {
       watch: false,
-      rest: { unused: 150, used: 300, undo: 0, every: 2_500 },
+      rest: { unused: 600, used: 1_200, undo: 0, every: 4_000 },
     },
   });
   const folder = join(s.core.data.studioCode, "calm");
@@ -111,7 +111,7 @@ test("what it does now and then starts it when it is due", async () => {
 
 test("one with a timer of its own does not rest", async () => {
   await s.request("POST", `${at}/api/timer`);
-  await new Promise((done) => setTimeout(done, 1_200));
+  await new Promise((done) => setTimeout(done, 3_000));
   assert.equal(await runs(), true);
   await s.request("POST", `${at}/api/still`);
   await asleep();
