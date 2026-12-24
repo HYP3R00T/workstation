@@ -1,0 +1,50 @@
+// What Claude Code is told of the conversations it runs: where each works, its secrets, and the owner's hooks on the
+// steps of its own helpers.
+import type { ClaudeOps } from "../../claude-code/claude-code.ts";
+import { maskSecrets } from "../../secrets/store.ts";
+import type { ToolCatalog } from "../../tools/catalog.ts";
+import type { ConversationOptions } from "../options.ts";
+import type { HostParts } from "./parts.ts";
+
+export function claudeOps(
+  host: () => HostParts | undefined,
+  { secrets }: ConversationOptions,
+  tools: ToolCatalog,
+): ClaudeOps {
+  const now = () => {
+    const parts = host();
+    if (parts === undefined) throw new Error("Core is still starting.");
+    return parts;
+  };
+  const folderOf = (id: number): string => {
+    const { store, folders } = now();
+    const stored = store.find(id);
+    // Without a folder of its own, as Athena is, it stands in the owner's.
+    return (stored && folders.folderOf(store.state, stored)) ?? store.root();
+  };
+  return {
+    place: (id) => ({
+      folder: folderOf(id),
+      secrets: secrets?.values(host()?.store.projectIdOf(id)) ?? {},
+    }),
+    helperStep: async (id, tool, args) => {
+      const said = await now().hooks.run(
+        "before-tool",
+        id,
+        { tool, arguments: args },
+        { cwd: folderOf(id) },
+      );
+      if (said?.stop !== undefined) return said.stop;
+      return said?.ask === undefined
+        ? undefined
+        : `${said.ask}\nThis needs the person's yes, and a helper cannot ask them: say so in your report.`;
+    },
+    mask: (text) => maskSecrets(text, secrets?.allValues() ?? {}),
+    rare: (name) =>
+      tools.groups.some(({ registrations }) =>
+        registrations.some(
+          (tool) => tool.name === name && tool.deferred === true,
+        ),
+      ),
+  };
+}

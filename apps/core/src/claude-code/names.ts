@@ -1,0 +1,118 @@
+// Claude Code's tools and Workstation's names for them. A step Claude Code takes is shown, switched, recorded and asked
+// about under the name the same step has in Workstation, so a hook on `bash` or a switch for `write` counts in both modes.
+type Args = Record<string, unknown>;
+
+type Step = {
+  ours: string;
+  /** The arguments as Workstation's tool takes them. */
+  to: (input: Args) => Args;
+  /** Claude Code's input with what a hook changed in those arguments. */
+  back?: (input: Args, args: Args) => Args;
+};
+
+/** Every step that has no name of its own here, such as a tool of one of Claude Code's own MCP servers. */
+export const OTHER_STEP = "claude_step";
+/** Steps that only find or load a tool: nobody needs to see them. */
+const UNSEEN = new Set(["ToolSearch", "WaitForMcpServers"]);
+/** The name of the MCP server Workstation's own tools come from. */
+export const OWN_SERVER = "ws";
+const OWN = `mcp__${OWN_SERVER}__`;
+
+const some = (args: Args): Args =>
+  Object.fromEntries(
+    Object.entries(args).filter(([, value]) => value !== undefined),
+  );
+const path =
+  (name: string) =>
+  (input: Args, args: Args): Args => ({ ...input, [name]: args.path });
+
+const STEPS: Record<string, Step> = {
+  Bash: {
+    ours: "bash",
+    to: ({ command, timeout }) =>
+      some({
+        command,
+        timeout: typeof timeout === "number" ? timeout / 1000 : undefined,
+      }),
+    back: (input, args) => ({ ...input, command: args.command }),
+  },
+  Read: {
+    ours: "read",
+    to: ({ file_path, offset, limit }) =>
+      some({ path: file_path, offset, limit }),
+    back: path("file_path"),
+  },
+  Write: {
+    ours: "write",
+    to: ({ file_path, content }) => some({ path: file_path, content }),
+    back: (input, args) => ({
+      ...input,
+      file_path: args.path,
+      content: args.content,
+    }),
+  },
+  Edit: {
+    ours: "edit",
+    to: ({ file_path, old_string, new_string }) =>
+      some({
+        path: file_path,
+        edits: [{ oldText: old_string, newText: new_string }],
+      }),
+    back: (input, args) => {
+      const [edit] = Array.isArray(args.edits)
+        ? (args.edits as { oldText?: unknown; newText?: unknown }[])
+        : [];
+      return {
+        ...input,
+        file_path: args.path,
+        old_string: edit?.oldText ?? input.old_string,
+        new_string: edit?.newText ?? input.new_string,
+      };
+    },
+  },
+  WebFetch: { ours: "web_fetch", to: ({ url }) => some({ url }) },
+  WebSearch: { ours: "web_search", to: ({ query }) => some({ query }) },
+  Agent: {
+    ours: "agent",
+    to: ({ prompt, description }) =>
+      some({ task: [description, prompt].filter(Boolean).join("\n\n") }),
+  },
+};
+
+/** What Workstation calls the tools whose work Claude Code does itself. */
+export const DONE_THERE: ReadonlySet<string> = new Set([
+  ...Object.values(STEPS).map(({ ours }) => ours),
+  OTHER_STEP,
+]);
+
+/** The tools Claude Code is started with, for a conversation that has these of Workstation's. */
+export const toolsFor = (offered: ReadonlySet<string>): string[] => [
+  ...Object.entries(STEPS).flatMap(([name, { ours }]) =>
+    offered.has(ours) ? [name] : [],
+  ),
+  ...(offered.has("edit") ? ["NotebookEdit"] : []),
+  ...(offered.has(OTHER_STEP) ? ["Skill"] : []),
+  "ToolSearch",
+];
+
+export type Shown = { name: string; args: Args; own: boolean };
+
+/** A call as Workstation shows it; undefined for one it does not show. `own`: it is one of Workstation's tools. */
+export function shownAs(name: string, input: Args): Shown | undefined {
+  if (UNSEEN.has(name)) return undefined;
+  if (name.startsWith(OWN))
+    return { name: name.slice(OWN.length), args: input, own: true };
+  const step = STEPS[name];
+  return step === undefined
+    ? { name: OTHER_STEP, args: { tool: name, input }, own: false }
+    : { name: step.ours, args: step.to(input), own: false };
+}
+
+/** Claude Code's input, with the arguments Workstation's hooks left. */
+export function inputFrom(name: string, input: Args, args: Args): Args {
+  const step = STEPS[name];
+  if (step?.back === undefined) return input;
+  return JSON.stringify(step.to(input)) === JSON.stringify(args)
+    ? input
+    : step.back(input, args);
+}

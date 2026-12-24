@@ -45,6 +45,8 @@ type BackgroundOptions = {
   isSubscription: (provider: string) => Promise<boolean>;
   /** The provider that ships with Workstation and only answers with what was typed: never picked automatically. */
   builtin: string;
+  /** Reads a setting for the program agents run on now: a model of the other one counts as none. */
+  mine?: (setting: string) => string;
   /** Of the small ones, the lowest price is chosen, not the best family. */
   cheapest?: true;
   /** What is used when there is no small one. */
@@ -126,14 +128,15 @@ export function smallModelChoices(
   options: Omit<BackgroundOptions, "setting" | "cheapest" | "otherwise">,
   setting: (key: "models.background" | "learning.model") => string,
 ): { background: BackgroundChoice; learner: BackgroundChoice } {
+  const { mine = (chosen: string) => chosen } = options;
   const background = new BackgroundChoice({
     ...options,
-    setting: () => setting("models.background"),
+    setting: () => mine(setting("models.background")),
   });
   const learner = new BackgroundChoice({
     ...options,
     setting: () =>
-      setting("learning.model") ||
+      mine(setting("learning.model")) ||
       (setting("models.background") === BACKGROUND_OFF ? BACKGROUND_OFF : ""),
     cheapest: true,
     otherwise: () => background.chosen(),

@@ -374,7 +374,7 @@ export class WorkLedger extends HostPart {
   ): Promise<Pick<WorkItem, "model" | "thinking" | "tokens">> {
     const stored = this.store.find(id);
     if (stored === undefined) return {};
-    const ref = stored.model ?? this.store.state.model;
+    const ref = this.host.models.modelFor(this.store.state, stored);
     const thinking = stored.thinkingLevel ?? this.store.state.thinkingLevel;
     const spent = toUsage(
       await this.env.harness

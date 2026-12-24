@@ -160,6 +160,7 @@ export class ToolSwitches extends HostPart {
   toolCatalog(): ToolCatalogInfo {
     return {
       groups: this.env.tools.groups
+        .map((group) => this.env.tools.lacking(group))
         .filter((group) => group.tools.length > 0)
         .map(
           ({
@@ -250,6 +251,7 @@ export class ToolSwitches extends HostPart {
     return (
       this.env.tools
         .resolve(this.#levelsFor(state, stored), folder !== undefined)
+        .filter((group) => group.tools.length > 0)
         // The admin tools: switches like any, except that outside a project and for workers they cannot be used.
         .map((group) => {
           if (group.scope === undefined) return group;

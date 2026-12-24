@@ -37,6 +37,7 @@ export type HostEnv = {
   readonly log: Logger;
   readonly models: Models;
   readonly defaultModel: ModelRef;
+  readonly claude: ConversationOptions["claude"];
   readonly background: BackgroundChoice["chosen"];
   /** The decision models of the owner's accounts. */
   readonly decisions: Pick<ExtraModelChoice, "chosen"> | undefined;
@@ -177,6 +178,7 @@ export function hostEnv(
     log: options.log,
     models: options.models,
     defaultModel: options.defaultModel,
+    claude: options.claude,
     background:
       options.background ??
       (() => ({ missing: "There is no background model" })),

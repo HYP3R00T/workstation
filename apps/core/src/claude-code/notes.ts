@@ -1,0 +1,30 @@
+// What Workstation tells Claude Code besides the person's words: how its tools go by another name there, and what
+// happened while a session was away.
+import { textIn } from "./transcript.ts";
+
+/** Added to the instructions, which speak of Workstation's tools by Workstation's names. */
+export const TOOL_NAMES = `# Tools in this conversation
+You work inside Workstation, which runs you and shows the person what you do.
+- Where these instructions, a skill or a message name one of the tools \`read\`, \`write\`, \`edit\`, \`bash\`, \`web_fetch\`, \`web_search\` or \`agent\`, that is your own Read, Write, Edit, Bash, WebFetch, WebSearch or Agent.
+- Workstation's other tools are called mcp__ws__<name>: \`ask_human\` is mcp__ws__ask_human. Those you do not see yet, ToolSearch finds. There is no \`abilities\` and no \`codemode\` here.
+- A command starts in the conversation's folder each time: a \`cd\` does not last.
+- What you remember, schedule or ask the person goes through Workstation's tools only.
+- A message may begin with a <workstation-update>: that part comes from Workstation, not from the person.`;
+
+export const GO_ON = "Go on from where you stopped.";
+/** After a stop or a restart in the middle of its steps. */
+export const CUT_OFF =
+  "<workstation-update>\nYour last steps were cut off, and nothing you started then is running any more. What is done is done: do none of it again.\n</workstation-update>";
+
+/** What a call came to that the session never heard of. */
+export const cameTo = (tool: string, content: unknown): string =>
+  `<workstation-update>\nYour call of ${tool} came to this:\n${textIn(content)}\n</workstation-update>`;
+
+/** What the person wrote while it worked, which reaches it with the results of its steps. */
+export const written = (text: string): string =>
+  `The person wrote this while you worked. Take it into account now:\n${text}`;
+
+export const NOT_BEGUN =
+  "Workstation was restarted before this step began. It did not run.";
+export const UNKNOWN_END =
+  "Workstation was restarted while this step ran, and what came of it was not saved. It may be done, half done or not done: look before you do it again.";

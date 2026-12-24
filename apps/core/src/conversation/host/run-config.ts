@@ -39,7 +39,7 @@ export class RunConfig extends HostPart {
   /** What a conversation runs with: its own model, and its project's folder and instructions. */
   agentFor(state: WorkspaceState, conversation: StoredConversation) {
     const defaults = this.host.models.defaults(state);
-    const model = conversation.model ?? defaults.model;
+    const model = this.host.models.modelFor(state, conversation);
     return {
       model,
       thinkingLevel: this.host.models.thinking(
@@ -78,12 +78,13 @@ export class RunConfig extends HostPart {
       compaction.reserveTokens === undefined &&
       defaults.context !== undefined
     ) {
-      const model =
-        conversation.model ?? this.host.models.defaults(state).model;
+      const model = this.host.models.modelFor(state, conversation);
       const window = this.host.models.modelOf(model)?.contextWindow;
       const reserve = reserveFor(window, defaults.context);
       if (reserve !== undefined) compaction.reserveTokens = reserve;
     }
+    // It keeps its own session short, and Durable's record of the whole conversation stays.
+    if (this.env.claude?.mode.claude === true) compaction.enabled = false;
     return {
       maxTurns: turns > 0 ? turns : null,
       compaction: Object.keys(compaction).length === 0 ? null : compaction,

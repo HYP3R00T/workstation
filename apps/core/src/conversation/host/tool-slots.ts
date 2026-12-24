@@ -70,7 +70,7 @@ export function connectTools(
   agentDefs.effort = (parentId, model, effort) => {
     const parent = host.store.find(parentId);
     return host.models.thinking(
-      model ?? parent?.model ?? host.models.defaults(host.store.state).model,
+      model ?? host.models.modelFor(host.store.state, parent ?? {}),
       effort,
     ).level;
   };

@@ -1,0 +1,142 @@
+// How Claude Code is started for a conversation: its command line, and the files that hold what should not stand there.
+import { type ChildProcess, spawn } from "node:child_process";
+import { writeFileSync } from "node:fs";
+import type { Tool } from "../engine/ai.ts";
+import { OWN_SERVER, toolsFor } from "./names.ts";
+import type { Saved, SavedSessions } from "./saved.ts";
+
+const DAY_SECONDS = 24 * 60 * 60;
+/** Its own saved sessions stay this long: Claude Code throws them away after a month by itself. */
+const KEEP_DAYS = 3650;
+/** How long a command may hold up a turn, unless the agent gives it longer: the same as Workstation's own. */
+const LIMIT_SECONDS = 600;
+
+export type Start = {
+  command: string;
+  env: Record<string, string>;
+  cwd: string;
+  model: string;
+  effort: string | undefined;
+  tools: readonly Tool[];
+  instructions: string;
+  /** Its instructions take the place of those the saved session began with. */
+  anew: boolean;
+  /** Claude Code's own MCP servers and plugins. */
+  servers: string | undefined;
+  plugins: readonly string[];
+};
+
+export const signatureOf = (start: Start): string =>
+  JSON.stringify([
+    start.command,
+    start.env,
+    start.cwd,
+    start.model,
+    start.effort,
+    start.tools.map(({ name, description, parameters }) => [
+      name,
+      description,
+      parameters,
+    ]),
+    start.servers,
+    start.plugins,
+  ]);
+
+/** Starts it. `way` is where it finds Workstation (door.ts). */
+export function launch(
+  start: Start,
+  saved: Saved,
+  store: SavedSessions,
+  way: { hooks: string; mcp: string },
+): ChildProcess {
+  const hook = [
+    {
+      hooks: [
+        {
+          type: "http",
+          url: way.hooks,
+          timeout: DAY_SECONDS,
+          // Without Core nothing may run.
+          onFailure: "block",
+        },
+      ],
+    },
+  ];
+  const file = (name: string, text: string) => {
+    const path = store.path(`${saved.key}.${name}`);
+    writeFileSync(path, text, { mode: 0o600 });
+    return path;
+  };
+  // In files, not in the command line, which other programs can read.
+  const settings = file(
+    "settings",
+    JSON.stringify({
+      hooks: {
+        // Only to hear where it saves the session.
+        UserPromptSubmit: hook,
+        PreToolUse: hook,
+        PostToolUse: hook,
+        PostToolUseFailure: hook,
+        PostToolBatch: hook,
+        PostCompact: hook,
+      },
+      cleanupPeriodDays: KEEP_DAYS,
+      showThinkingSummaries: true,
+      crossSessionInbound: "hold",
+    }),
+  );
+  const mcp = file(
+    "mcp",
+    JSON.stringify({
+      mcpServers: {
+        [OWN_SERVER]: {
+          type: "http",
+          url: way.mcp,
+          timeout: DAY_SECONDS * 1000,
+        },
+      },
+    }),
+  );
+  const prompt = file("prompt", start.instructions);
+  const args = [
+    "-p",
+    ...["--input-format", "stream-json"],
+    ...["--output-format", "stream-json"],
+    "--verbose",
+    "--include-partial-messages",
+    ...[
+      "--tools",
+      toolsFor(new Set(start.tools.map(({ name }) => name))).join(","),
+    ],
+    ...["--settings", settings],
+    // The person's own settings, memory files and hooks for Claude Code stay out of Workstation's conversations.
+    ...["--setting-sources", ""],
+    ...[
+      "--mcp-config",
+      mcp,
+      ...(start.servers === undefined ? [] : [start.servers]),
+    ],
+    ...start.plugins.flatMap((folder) => ["--plugin-dir", folder]),
+    ...["--permission-mode", "dontAsk"],
+    ...["--append-system-prompt-file", prompt],
+    ...["--model", start.model],
+    ...(start.effort === undefined ? [] : ["--effort", start.effort]),
+    ...(saved.transcript === undefined
+      ? []
+      : ["--resume", saved.transcript, "--allow-account-switch"]),
+    ...(start.anew ? ["--system-prompt-snapshot", "off"] : []),
+  ];
+  return spawn(start.command, args, {
+    cwd: start.cwd,
+    env: {
+      ...start.env,
+      CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
+      CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1",
+      CLAUDE_CODE_DISABLE_CRON: "1",
+      CLAUDE_CODE_GOAL_CHECKIN_MINUTES: "0",
+      ENABLE_TOOL_SEARCH: "true",
+      BASH_DEFAULT_TIMEOUT_MS: String(LIMIT_SECONDS * 1000),
+    },
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+}

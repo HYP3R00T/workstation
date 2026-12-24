@@ -25,7 +25,10 @@ export class ModelChoices extends HostPart {
    * Whether the owner picked a model or a level for the next conversation since the last one started: that pick wins
    * over Preferences' default until a conversation starts with it.
    */
-  picked = { model: false, thinking: false };
+  picked: { model: boolean; thinking: boolean; claude?: ModelRef } = {
+    model: false,
+    thinking: false,
+  };
 
   /** The model new conversations start with. */
   async model(): Promise<ModelRef | undefined> {
@@ -33,6 +36,11 @@ export class ModelChoices extends HostPart {
   }
 
   async setModel(model: ModelRef): Promise<void> {
+    // Pi's own default stays what it was.
+    if (this.env.claude?.mode.claude === true) {
+      this.picked.claude = model;
+      return;
+    }
     this.picked.model = true;
     await this.store.update(async (state) => ({ ...state, model }));
   }
@@ -92,8 +100,10 @@ export class ModelChoices extends HostPart {
         undefined
         ? { provider: ref.slice(0, slash), modelId: ref.slice(slash + 1) }
         : undefined;
+    const usual = set ?? state.model ?? this.env.defaultModel;
+    const { mode } = this.env.claude ?? {};
     return {
-      model: set ?? state.model ?? this.env.defaultModel,
+      model: mode?.claude === true ? (this.picked.claude ?? mode.model) : usual,
       thinkingLevel:
         !this.picked.thinking &&
         chosen.thinking !== "last" &&
@@ -101,6 +111,17 @@ export class ModelChoices extends HostPart {
           ? chosen.thinking
           : (state.thinkingLevel ?? "off"),
     };
+  }
+
+  /** The model a conversation runs on now: its own as this mode has it, else the default. */
+  modelFor(
+    state: WorkspaceState,
+    { model }: { model?: ModelRef | undefined },
+  ): ModelRef {
+    const usual = this.defaults(state).model;
+    return model === undefined
+      ? usual
+      : (this.env.claude?.mode.now(model, usual) ?? model);
   }
 
   /** What a new conversation in a section's project starts with, where the project sets its own. */
@@ -113,7 +134,10 @@ export class ModelChoices extends HostPart {
     } as StoredConversation);
     return {
       ...given({
-        model: project?.model,
+        model:
+          project?.model === undefined
+            ? undefined
+            : this.modelFor(state, project),
         thinkingLevel: project?.thinkingLevel,
       }),
     };
@@ -169,10 +193,7 @@ export class ModelChoices extends HostPart {
   ): Promise<ConversationInfo> {
     return this.store.change(async (state) => {
       const current = this.store.stored(state, id);
-      const { levels } = this.thinking(
-        current.model ?? this.defaults(state).model,
-        "off",
-      );
+      const { levels } = this.thinking(this.modelFor(state, current), "off");
       if (!levels.includes(level as ModelThinkingLevel))
         throw new WorkspaceError(
           400,

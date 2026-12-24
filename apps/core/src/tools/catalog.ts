@@ -86,6 +86,8 @@ export class ToolCatalog {
   readonly waits: Waits;
   /** The web pages agents have open. */
   readonly pages: Pages;
+  /** Whether a tool has no place in the program agents run on now, as if it were not there. */
+  lacks: (tool: string, group: ToolGroupEntry) => boolean = () => false;
   readonly #byName = new Map<string, ToolGroupEntry>();
   #registry: Registry | undefined;
   constructor(
@@ -168,6 +170,16 @@ export class ToolCatalog {
       : `${owner.name} has a tool called ${name}. Use another name.`;
   }
 
+  /** A group with only the tools that have a place here now. */
+  lacking<T extends ToolGroupEntry>(group: T): T {
+    return group.tools.some((tool) => this.lacks(tool.name, group))
+      ? {
+          ...group,
+          tools: group.tools.filter((tool) => !this.lacks(tool.name, group)),
+        }
+      : group;
+  }
+
   /** The groups a project's conversations have: another project's own tools are not among them. */
   #here(projectId: string | undefined): readonly ToolGroupEntry[] {
     const here = this.#groups.filter(
@@ -228,8 +240,7 @@ export class ToolCatalog {
   /**
    * Tells the model which tools exist but are switched off here, so it says what it needs instead of pretending to use
    * them or asking the person to confirm something it cannot do. One line per group, and only what the owner can
-   * switch on in this conversation: a group marked `unlisted`, a studio's, and the tools this conversation's profile leaves out are not mentioned. Helpers of a group
-   * (code mode's) are left out.
+   * switch on in this conversation: not one marked `unlisted`, a studio's, what its profile leaves out, or code mode's helpers.
    */
   #switchedOffExtension(): Extension {
     return defineExtension({
@@ -262,6 +273,7 @@ export class ToolCatalog {
           group.unlisted !== true &&
           group.scope !== "coordinators",
       )
+      .map((group) => this.lacking(group))
       .flatMap((group) => {
         const off = group.tools.filter(
           (tool) =>
@@ -350,7 +362,11 @@ export class ToolCatalog {
       ({ extension, registrations, unlisted, blockedBy, ...group }) => ({
         ...group,
         tools: group.tools
-          .filter((tool) => (nearer.get(tool.name) ?? group.id) === group.id)
+          .filter(
+            (tool) =>
+              (nearer.get(tool.name) ?? group.id) === group.id &&
+              !this.lacks(tool.name, group as ToolGroupEntry),
+          )
           .map((tool) => {
             const why = waits(tool) ?? blockedBy?.();
             const { enabled, source } = switchAt<ToolSource>(

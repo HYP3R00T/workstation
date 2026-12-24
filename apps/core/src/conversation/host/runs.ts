@@ -237,7 +237,7 @@ export class Runs extends HostPart {
       // Nothing was written, such as a summary of older messages: not an answer.
       if (last === undefined && failure === undefined) return;
       const why = failure === undefined ? undefined : inWords(failure);
-      const ref = stored.model ?? this.store.state.model;
+      const ref = this.host.models.modelFor(this.store.state, stored);
       log.add({
         at: Date.now(),
         ...last,
