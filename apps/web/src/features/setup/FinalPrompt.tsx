@@ -1,5 +1,6 @@
 // "System prompt": the system prompt a conversation was last sent, section by section in the order the model got them,
 // and the tools it was offered then. Read-only; it is what Durable stored, so every layer can be traced.
+
 import {
   type FinalPrompt as FinalPromptBody,
   promptLabel,
@@ -23,7 +24,8 @@ import {
   XIcon,
 } from "lucide-react";
 import { useState } from "react";
-import { Markdown } from "@/features/chat/Markdown.tsx";
+import { Markdown } from "@/components/Markdown.tsx";
+import { read } from "@/lib/api.ts";
 
 /** The same labels as the live prompt on the coordinator's and a Lead's settings pages. */
 const labelFor = promptLabel;
@@ -64,10 +66,10 @@ export function FinalPromptButton({ id }: { id: number }) {
   const show = async () => {
     setOpen(true);
     setError(undefined);
-    const response = await fetch(`/api/conversations/${id}/prompt`).catch(
-      () => undefined,
+    const found = await read<FinalPromptBody>(
+      `/api/conversations/${id}/prompt`,
     );
-    if (response?.ok) setPrompt((await response.json()) as FinalPromptBody);
+    if (found !== undefined) setPrompt(found);
     else setError("Core could not read the prompt.");
   };
   const chars =

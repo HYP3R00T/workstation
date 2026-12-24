@@ -30,31 +30,44 @@ export const PREFERENCE_TABS = [
     place: "machine",
     group: "agents",
   },
+  /** What is remembered and learned, and how. */
+  { id: "memory", title: "Memory", place: "machine", group: "agents" },
   {
     id: "providers",
     title: "Models & providers",
     place: "machine",
     group: "agents",
   },
-  { id: "agentdefs", title: "Agents", place: "machine", group: "agents" },
   {
     id: "instructions",
     title: "Instructions",
     place: "machine",
     group: "agents",
   },
-  { id: "skills", title: "Skills", place: "machine", group: "agents" },
-  { id: "tools", title: "Tools", place: "machine", group: "agents" },
   {
     id: "conversations",
     title: "Conversations",
     place: "machine",
     group: "agents",
   },
+  /** One page for each kind of thing that is made or added, with its files and switches. */
+  { id: "agentdefs", title: "Agents", place: "machine", group: "abilities" },
+  { id: "skills", title: "Skills", place: "machine", group: "abilities" },
+  { id: "tools", title: "Tools", place: "machine", group: "abilities" },
+  { id: "mcp", title: "MCP servers", place: "machine", group: "abilities" },
+  { id: "sound", title: "Sound & video", place: "machine", group: "abilities" },
+  { id: "hooks", title: "Hooks", place: "machine", group: "abilities" },
+  { id: "widgets", title: "Widgets", place: "machine", group: "abilities" },
+  { id: "studios", title: "Studios", place: "machine", group: "abilities" },
   /** "advanced" is the General page of the machine. */
   { id: "advanced", title: "General", place: "machine", group: "machine" },
   { id: "secrets", title: "Secrets", place: "machine", group: "machine" },
-  { id: "studios", title: "Studios", place: "machine", group: "machine" },
+  {
+    id: "computers",
+    title: "Other computers",
+    place: "machine",
+    group: "machine",
+  },
   /** A sub-page of Application, not listed in the nav; machine-wide, since it names Core's version. */
   { id: "about", title: "About", place: "machine", group: "machine" },
 ] as const;
@@ -64,10 +77,12 @@ export const SUB_PAGES: Partial<
 > = {
   about: "application",
 };
-/** The nav's groups, by what the person is doing: this browser, shaping the agents, or running this machine. */
+/** The nav's groups, by what the person is doing: this browser, shaping the agents, what they have to work
+ * with, or running this machine. */
 export const PREFERENCE_GROUPS = [
   { id: "client", title: "This browser" },
   { id: "agents", title: "Agents" },
+  { id: "abilities", title: "Abilities" },
   { id: "machine", title: "Machine" },
 ] as const;
 export type PreferenceTab = (typeof PREFERENCE_TABS)[number]["id"];
@@ -81,7 +96,7 @@ export type PreferenceTab = (typeof PREFERENCE_TABS)[number]["id"];
 export type SettingPlace = "client" | "machine";
 
 /**
- * How far a setting reaches, widest first (docs/discovery/scopes-and-settings.md). Run, turn and tool-call settings are
+ * How far a setting reaches, widest first (docs/designs/data-and-settings.md). Run, turn and tool-call settings are
  * rules declared at a wider level that apply at that moment, not stores of their own.
  */
 export type SettingScope =
@@ -107,6 +122,8 @@ export type SettingApplies = "live" | "next-request" | "restart" | "creation";
 
 type Base = {
   key: string;
+  /** The name it had before: a value kept under that name still counts. */
+  was?: string;
   tab: PreferenceTab;
   title: string;
   description: string;
@@ -119,6 +136,8 @@ type Base = {
   custom?: boolean;
   /** Kept and read by Core, but not offered in Preferences or its search, such as a feature switched off for now. */
   hidden?: boolean;
+  /** Only the owner changes it, in Preferences: no agent may, whatever its Admin mode. */
+  ownerOnly?: boolean;
   /**
    * A machine setting that belongs to this computer alone (a path, a program here): Core keeps it in the machine folder
    * (`~/.workstation`), never in the owner's own folder, so it does not travel when that folder is copied or cloned.
@@ -153,6 +172,9 @@ export type SettingDefinition =
   | (Base & { type: "accent"; default: "theme" })
   /** Custom themes; checked with checkTheme from ./themes.ts. */
   | (Base & { type: "themes"; default: readonly [] });
+
+/** The value of `models.background` that keeps Core from asking any model on its own. */
+export const BACKGROUND_OFF = "off";
 
 export const SETTINGS = [
   {
@@ -329,11 +351,12 @@ export const SETTINGS = [
     custom: true,
   },
   {
-    key: "chat.titleModel",
+    key: "models.background",
+    was: "chat.titleModel",
     tab: "providers",
-    title: "Conversation titles",
+    title: "Background model",
     description:
-      "What names a new conversation: its first message, or a model from your picker asked once for a short title.",
+      "Names conversations, and decides when you have no decision model. Empty: a small model of your accounts. Off: none of these ask a model.",
     place: "machine",
     scopes: ["backend"],
     applies: "next-request",
@@ -433,6 +456,34 @@ export const SETTINGS = [
     custom: true,
   },
   {
+    key: "models.helpers",
+    tab: "providers",
+    title: "Helpers",
+    description:
+      "What an agent starts another agent on, as provider/model, unless it or the agent's file names one. Empty: its own.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "live",
+    type: "string",
+    default: "",
+    maxLength: 300,
+    custom: true,
+  },
+  {
+    key: "models.summaries",
+    tab: "providers",
+    title: "Summaries",
+    description:
+      "What summarizes the older messages of a long conversation, as provider/model. Empty: the conversation's own.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "live",
+    type: "string",
+    default: "",
+    maxLength: 300,
+    custom: true,
+  },
+  {
     key: "usage.switchAt",
     tab: "providers",
     title: "Move new work at",
@@ -451,6 +502,71 @@ export const SETTINGS = [
       { value: "90", label: "90%" },
       { value: "95", label: "95%" },
       { value: "100", label: "Only at the limit" },
+    ],
+    custom: true,
+  },
+  {
+    key: "spending.day",
+    tab: "providers",
+    title: "Paid keys, per day",
+    description:
+      "At this much, work without you waits and your next message asks first. The Inbox lets it go on. Counted from list prices; a model without a price counts as nothing.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "live",
+    ownerOnly: true,
+    type: "enum",
+    default: "0",
+    range: { min: 1, max: 100000, unit: " dollars" },
+    options: [
+      { value: "0", label: "No limit" },
+      { value: "2", label: "$2" },
+      { value: "5", label: "$5" },
+      { value: "10", label: "$10" },
+      { value: "25", label: "$25" },
+    ],
+    custom: true,
+  },
+  {
+    key: "spending.month",
+    tab: "providers",
+    title: "Paid keys, per month",
+    description: "The same for a calendar month.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "live",
+    ownerOnly: true,
+    type: "enum",
+    default: "0",
+    range: { min: 1, max: 1000000, unit: " dollars" },
+    options: [
+      { value: "0", label: "No limit" },
+      { value: "20", label: "$20" },
+      { value: "50", label: "$50" },
+      { value: "100", label: "$100" },
+      { value: "250", label: "$250" },
+    ],
+    custom: true,
+  },
+  {
+    key: "spending.share",
+    tab: "providers",
+    title: "Subscriptions, without you",
+    description:
+      "Once this much of a subscription is used, by you or by agents, work without you waits until it resets. The rest stays for your own messages.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "live",
+    ownerOnly: true,
+    type: "enum",
+    default: "100",
+    range: { min: 1, max: 100, unit: "%" },
+    options: [
+      { value: "50", label: "Up to 50%" },
+      { value: "70", label: "Up to 70%" },
+      { value: "80", label: "Up to 80%" },
+      { value: "90", label: "Up to 90%" },
+      { value: "100", label: "No limit" },
     ],
     custom: true,
   },
@@ -550,6 +666,20 @@ export const SETTINGS = [
     type: "string",
     default: "~/Workstation",
     maxLength: 500,
+    custom: true,
+  },
+  {
+    key: "workstation.versions",
+    tab: "advanced",
+    title: "Keep versions",
+    description:
+      "Commits what agents change in your folder with git, after each turn. Makes the folder a repository if it is not one. On this computer only; nothing is pushed.",
+    place: "machine",
+    local: true,
+    scopes: ["backend"],
+    applies: "live",
+    type: "boolean",
+    default: false,
     custom: true,
   },
   {
@@ -706,6 +836,66 @@ export const SETTINGS = [
     ],
   },
   {
+    key: "agent.workersAtOnce",
+    tab: "conversations",
+    title: "Workers at once",
+    description:
+      "How many agents started by other agents run at the same time. The rest wait their turn.",
+    place: "machine",
+    scopes: ["backend", "run"],
+    applies: "live",
+    type: "enum",
+    default: "3",
+    range: { min: 1, max: 100, unit: "" },
+    options: [
+      { value: "1", label: "1" },
+      { value: "2", label: "2" },
+      { value: "3", label: "3" },
+      { value: "5", label: "5" },
+      { value: "8", label: "8" },
+      { value: "0", label: "No limit" },
+    ],
+  },
+  {
+    key: "agent.taskMinutes",
+    tab: "conversations",
+    title: "Time per task",
+    description:
+      "A worker still on one task after this long is stopped, and says so to the agent that started it.",
+    place: "machine",
+    scopes: ["backend", "run"],
+    applies: "live",
+    type: "enum",
+    default: "0",
+    range: { min: 1, max: 10080, unit: " minutes" },
+    options: [
+      { value: "0", label: "No limit" },
+      { value: "15", label: "15 minutes" },
+      { value: "30", label: "30 minutes" },
+      { value: "60", label: "1 hour" },
+      { value: "180", label: "3 hours" },
+    ],
+  },
+  {
+    key: "agent.taskTokens",
+    tab: "conversations",
+    title: "Tokens per task",
+    description:
+      "A worker that has used this many tokens on one task is stopped, and says so to the agent that started it. Counted as in Usage, after each step.",
+    place: "machine",
+    scopes: ["backend", "run"],
+    applies: "live",
+    type: "enum",
+    default: "0",
+    range: { min: 1000, max: 1000000000, unit: " tokens" },
+    options: [
+      { value: "0", label: "No limit" },
+      { value: "500000", label: "500K tokens" },
+      { value: "2000000", label: "2M tokens" },
+      { value: "10000000", label: "10M tokens" },
+    ],
+  },
+  {
     key: "agent.retries",
     tab: "providers",
     title: "Retries after a model error",
@@ -829,10 +1019,149 @@ export const SETTINGS = [
   },
   {
     key: "coordinator.learning",
-    tab: "coordinator",
+    tab: "memory",
     title: "Learn after each turn",
     description:
-      "After Athena or a project's coordinator answers, the background model (Conversation titles) reads the turn and keeps facts worth remembering as notes at once; each waits in the Inbox, where you keep or revert it. Dropping a note waits for your approval.",
+      "After Athena or a project's Lead answers, a small model keeps facts worth remembering as notes. Each waits in the Inbox, where you keep or undo it.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "live",
+    type: "boolean",
+    default: true,
+  },
+  {
+    key: "learning.review",
+    tab: "memory",
+    title: "Review past work",
+    description:
+      "Reads what was said and what failed, and proposes changes to notes, skills and instructions. Nothing changes until you approve it in the Inbox. Spending limits apply.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "live",
+    type: "enum",
+    default: "off",
+    options: [
+      { value: "off", label: "Off" },
+      { value: "daily", label: "Every day" },
+      { value: "weekly", label: "Every week" },
+    ],
+  },
+  {
+    key: "learning.model",
+    tab: "memory",
+    title: "Learning model",
+    description:
+      "Reads your work to learn from it. Empty: the cheapest small model of your accounts.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "next-request",
+    type: "string",
+    default: "",
+    maxLength: 300,
+    custom: true,
+  },
+  {
+    key: "habits.promises",
+    tab: "conversations",
+    title: "Offer to schedule what is promised",
+    description:
+      "An answer that says it will do something later offers to schedule it.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "live",
+    type: "boolean",
+    default: true,
+  },
+  {
+    key: "learning.offers",
+    tab: "memory",
+    title: "Offer to make what repeats",
+    description:
+      "When you ask for the same thing in three conversations, the Inbox offers to make a skill, a tool or a workflow of it: one offer a week at most. No model is asked.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "live",
+    type: "boolean",
+    default: true,
+  },
+  {
+    key: "habits.corrections",
+    tab: "memory",
+    title: "Offer to remember a repeated correction",
+    description:
+      "When you correct the same thing twice, you are offered a hook, a skill or a note for it.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "live",
+    type: "boolean",
+    default: true,
+  },
+  {
+    key: "habits.failures",
+    tab: "conversations",
+    title: "Stop repeating a failing step",
+    description:
+      "After the same tool call fails three times, the agent sees its tries and looks for another way.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "live",
+    type: "boolean",
+    default: true,
+  },
+  {
+    key: "backup.daily",
+    tab: "advanced",
+    title: "Daily backup",
+    description: "How many are kept. Ones you make yourself always stay.",
+    place: "machine",
+    local: true,
+    scopes: ["backend"],
+    applies: "live",
+    type: "enum",
+    default: "0",
+    options: [
+      { value: "0", label: "Off" },
+      { value: "3", label: "Keep 3" },
+      { value: "7", label: "Keep 7" },
+      { value: "14", label: "Keep 14" },
+      { value: "30", label: "Keep 30" },
+    ],
+    custom: true,
+  },
+  {
+    key: "backup.folder",
+    tab: "advanced",
+    title: "Backup folder",
+    description: "Empty: ~/.workstation/backups. Another disk is safer.",
+    place: "machine",
+    local: true,
+    scopes: ["backend"],
+    applies: "live",
+    type: "string",
+    default: "",
+    maxLength: 4096,
+    custom: true,
+  },
+  {
+    key: "agents.wholeHome",
+    tab: "conversations",
+    title: "Agents may change my whole home folder",
+    description:
+      "Without asking. They could then also change files that start programs outside Workstation's fence.",
+    place: "machine",
+    local: true,
+    ownerOnly: true,
+    scopes: ["backend"],
+    applies: "live",
+    type: "boolean",
+    default: false,
+  },
+  {
+    key: "undo.keep",
+    tab: "conversations",
+    title: "Undo what agents change",
+    description:
+      "Keeps copies of changed files for two weeks, on this computer. Not files your project ignores, or over 10 MB.",
     place: "machine",
     scopes: ["backend"],
     applies: "live",

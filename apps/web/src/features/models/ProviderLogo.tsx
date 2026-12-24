@@ -2,6 +2,7 @@
 // OpenAI, xAI…) takes the text's colour so it stays visible in every theme. The logos are LobeHub's AI brand icons
 // (MIT). A provider with none, such as a local or custom one, shows its first letter in a small square; a model of a
 // family not known here shows its provider's logo.
+import { baseProvider } from "@workstation/protocol";
 import { cn } from "@workstation/ui";
 
 const FILES = import.meta.glob<string>(
@@ -29,7 +30,8 @@ const ICON: Record<string, string> = {
   "zai-coding-cn": "zai",
 };
 
-function iconName(provider: string) {
+function iconName(id: string) {
+  const provider = baseProvider(id);
   if (provider.startsWith("qwen")) return "qwen";
   if (provider.startsWith("xiaomi")) return "xiaomimimo";
   return ICON[provider] ?? provider;
@@ -81,12 +83,12 @@ function file(name: string) {
 }
 
 /** The provider's logo file, the coloured one when there is one, or undefined when there is none. */
-export function logoOf(provider: string) {
+function logoOf(provider: string) {
   return file(iconName(provider));
 }
 
 /** The model family's logo file, or undefined when the family is not known here. */
-export function modelLogoOf(modelId: string) {
+function modelLogoOf(modelId: string) {
   const id = modelId.toLowerCase();
   const family = FAMILIES.find(([pattern]) => pattern.test(id));
   return family === undefined ? undefined : file(family[1]);

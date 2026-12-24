@@ -1,0 +1,88 @@
+// The whole workspace, and the stream of events that keeps a client up to date.
+
+import { z } from "zod";
+import { CoreReport, InboxItem, TaskInfo } from "./activity.ts";
+import { ConversationId } from "./base.ts";
+import { ConversationInfo } from "./conversations.ts";
+import { CoordinatorProfile } from "./coordinator.ts";
+import { MemoryNote, Proposal } from "./memory.ts";
+import { ProviderState } from "./models.ts";
+import { Personalization } from "./personalization.ts";
+import { Preferences } from "./preferences.ts";
+import { Project, Section } from "./projects.ts";
+import { QuestionInfo } from "./questions.ts";
+import { Session } from "./sign-in.ts";
+import { StudioList, StudioStreamEvent } from "./studios.ts";
+import { Item, Live, LiveText, Page } from "./transcript.ts";
+import { SpendingWait } from "./usage.ts";
+import { WidgetState } from "./widgets.ts";
+import { WorkItem } from "./work.ts";
+
+export const Workspace = z.object({
+  /** The coordinator: one conversation above every project, shown in its own window rather than in the lists. */
+  coordinator: ConversationId,
+  profile: CoordinatorProfile,
+  projects: z.array(Project),
+  sections: z.array(Section),
+  conversations: z.array(ConversationInfo),
+  /** Every live task, for the task panel. `POST /api/tasks/:id/stop` stops one and the work it owns. */
+  tasks: z.array(TaskInfo).optional(),
+  /** Durable's newest reports, newest first, until `DELETE /api/reports` clears them. */
+  reports: z.array(CoreReport).optional(),
+  /** What arrived without the owner asking, newest first; absent while there is none. */
+  inbox: z.array(InboxItem).optional(),
+  /** Work that waits at a spending limit; absent while there is none. */
+  spending: z.array(SpendingWait).optional(),
+  /** What the coordinators remember, oldest first; absent while there is none. */
+  notes: z.array(MemoryNote).optional(),
+  /** The owner's personalization, every agent's base; absent while nothing is set. */
+  personalization: Personalization.optional(),
+  /** Questions waiting for the owner, saved for later, or recently resolved; absent while there is none. */
+  questions: z.array(QuestionInfo).optional(),
+  /** The work ledger: open work first, then the newest finished; absent while there is none. */
+  work: z.array(WorkItem).optional(),
+  /** Changes agents proposed: pending first, then the newest decided; absent while there is none. */
+  proposals: z.array(Proposal).optional(),
+});
+
+export type Workspace = z.infer<typeof Workspace>;
+
+/**
+ * Events on a page's live line, `GET /api/events?conversation=<id>`, a WebSocket (an SSE stream without `upgrade`): the conversation's snapshot and changes, and the
+ * workspace, providers and preferences. Without `conversation` it streams the coordinator; with "none", or one that no
+ * longer exists, no conversation. The `type` names the event.
+ */
+export const ServerEvent = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("snapshot"),
+    protocol: z.number().int(),
+    conversationId: z.number().int(),
+    page: Page,
+    live: Live,
+    text: LiveText.optional(),
+  }),
+  z.object({ type: z.literal("items"), items: z.array(Item) }),
+  z.object({ type: z.literal("live"), live: Live }),
+  z.object({ type: z.literal("text"), text: LiveText }),
+  /** Sent every 10 seconds, so a client can tell a quiet stream from a dead one. */
+  z.object({ type: z.literal("ping") }),
+  z.object({ type: z.literal("providers"), state: ProviderState }),
+  z.object({ type: z.literal("preferences"), preferences: Preferences }),
+  z.object({ type: z.literal("workspace"), workspace: Workspace }),
+  /** The studios: at first, and when one comes, goes or is switched. */
+  z.object({ type: z.literal("studios"), list: StudioList }),
+  /** One studio changed, or its Core part sent its screens an event. */
+  z.object({
+    type: z.literal("studio"),
+    id: z.string(),
+    event: StudioStreamEvent,
+  }),
+  /** The owner's widgets and where all sit: at first, and on each change. */
+  z.object({ type: z.literal("widgets"), state: WidgetState }),
+  /** The data of one of the owner's widgets: at first, and on each change. */
+  z.object({ type: z.literal("widget"), id: z.string(), data: z.json() }),
+  /** New sign-ins that wait to be allowed, for a window that may: at first, and on each change. */
+  z.object({ type: z.literal("sign-ins"), waiting: z.array(Session) }),
+]);
+
+export type ServerEvent = z.infer<typeof ServerEvent>;

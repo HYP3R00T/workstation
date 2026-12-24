@@ -5,8 +5,14 @@ import type { StudioInfo } from "@workstation/protocol";
 import { cn, Hint, StatusIcon } from "@workstation/ui";
 import { ChevronLeftIcon, MonitorIcon, PlusIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { useShell } from "@/app/shell.tsx";
-import { closeStudio, openStudio, useStudios } from "./runtime.ts";
+import { useShell } from "@/state/shell.ts";
+import {
+  closeStudio,
+  openStudio,
+  screensToCome,
+  studiosWithScreens,
+  useStudios,
+} from "./runtime.ts";
 
 /** A cover from the studio's name: two hues of the same seed, so each studio keeps its own. */
 export function studioCover(name: string): string {
@@ -15,7 +21,7 @@ export function studioCover(name: string): string {
   return `linear-gradient(135deg, oklch(0.55 0.13 ${hash}), oklch(0.32 0.09 ${(hash + 60) % 360}))`;
 }
 
-export function StudioBadge({
+function StudioBadge({
   name,
   className,
 }: {
@@ -37,7 +43,7 @@ export function StudioBadge({
 }
 
 /** Whether it is awake, asleep or off, in a few words. */
-export function studioState(studio: StudioInfo): "awake" | "asleep" | "off" {
+function studioState(studio: StudioInfo): "awake" | "asleep" | "off" {
   if (!studio.enabled) return "off";
   return studio.running ? "awake" : "asleep";
 }
@@ -81,7 +87,7 @@ export function StudiosList() {
           className="min-h-0 flex-1 overflow-y-auto px-2"
         >
           <ul className="flex flex-col gap-px">
-            {open.screens.map((screen) => (
+            {open.added.screens.map((screen) => (
               <li key={screen.id}>
                 <button
                   type="button"
@@ -122,7 +128,7 @@ export function StudiosList() {
         </div>
       </div>
     );
-  const studios = list?.studios ?? [];
+  const studios = studiosWithScreens(list);
   const groups: [string, StudioInfo[]][] = [
     ["Awake", studios.filter((item) => studioState(item) === "awake")],
     ["Asleep", studios.filter((item) => studioState(item) === "asleep")],
@@ -156,13 +162,14 @@ export function StudiosList() {
             items.length === 0 ? null : (
               <Group key={title} title={title}>
                 {items.map((studio) => {
-                  const screen = loaded[studio.id]?.screens[0];
+                  const screen = loaded[studio.id]?.added.screens[0];
                   const problem = studio.error ?? loaded[studio.id]?.error;
                   const state = studioState(studio);
                   return (
                     <li key={studio.id}>
                       <button
                         type="button"
+                        disabled={screensToCome(studio, loaded[studio.id])}
                         onClick={() =>
                           screen === undefined
                             ? shell.openPreferences("studios")

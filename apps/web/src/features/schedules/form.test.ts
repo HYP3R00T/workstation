@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Schedule } from "@workstation/protocol";
+import type { CreateSchedule, Schedule } from "@workstation/protocol";
 import {
   emptyForm,
   formOf,
@@ -59,6 +59,45 @@ test("a one-off and a cron form, into a section and into a conversation", () => 
   });
   assert.deepEqual(cron.where, { kind: "fresh", sectionId: "s1" });
   assert.equal(cron.missed, "skip");
+});
+
+test("an event form, there and back, and how a list shows it", () => {
+  const form = {
+    ...emptyForm(NOW, "UTC"),
+    prompt: "x",
+    kind: "file",
+    folder: "/home/me/In/",
+    match: "*.pdf",
+  } as const;
+  const made = requestOf(form);
+  assert.ok(!("error" in made));
+  assert.deepEqual(made.when, {
+    kind: "file",
+    folder: "/home/me/In/",
+    match: "*.pdf",
+  });
+  const schedule: Schedule = {
+    ...made,
+    id: "a",
+    missed: "run",
+    enabled: true,
+    createdAt: NOW,
+  };
+  assert.equal(formOf(schedule, "UTC").match, "*.pdf");
+  assert.equal(whenText(schedule.when), "New *.pdf in In");
+  assert.equal(nextText(schedule, NOW), "Watching");
+  assert.deepEqual(requestOf({ ...form, kind: "github" }), {
+    error: "Choose a project.",
+  });
+});
+
+test("a schedule on new mail goes into the form and back", () => {
+  const form = { ...emptyForm(NOW, "UTC"), prompt: "x", kind: "mail" as const };
+  const of = (search: string) =>
+    (requestOf({ ...form, search }) as CreateSchedule).when;
+  assert.deepEqual(of(" "), { kind: "mail" });
+  assert.deepEqual(of(" from:bank "), { kind: "mail", match: "from:bank" });
+  assert.equal(whenText(of("from:bank")), "New mail, from:bank");
 });
 
 test("a form says what is wrong", () => {

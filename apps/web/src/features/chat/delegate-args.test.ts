@@ -21,7 +21,5 @@ test("an agent call that starts one is a hand-over; its other actions are not", 
   assert.equal(isHandoffCall("agent", '{"task":"x"}'), true);
   assert.equal(isHandoffCall("agent", '{"task":"x","agent":"reviewer"}'), true);
   assert.equal(isHandoffCall("agent", '{"action":"wait","id":3}'), false);
-  // The name the tool had before, in earlier conversations.
-  assert.equal(isHandoffCall("subagent", undefined), true);
   assert.equal(isHandoffCall("read", '{"path":"a"}'), false);
 });

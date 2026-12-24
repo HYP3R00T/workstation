@@ -28,6 +28,13 @@ test("every place survives the trip to an address and back", () => {
 });
 
 test("an address that names no place gives nothing", () => {
-  for (const hash of ["", "#", "#/nowhere", "#/c/abc", "#/preferences/nope"])
+  for (const hash of [
+    "",
+    "#",
+    "#/nowhere",
+    "#/machines",
+    "#/c/abc",
+    "#/preferences/nope",
+  ])
     assert.equal(placeOf(hash), undefined);
 });

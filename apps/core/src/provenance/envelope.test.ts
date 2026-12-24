@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { OWNER_MESSAGE, provenance } from "@workstation/protocol";
 import { scheduleProvenance } from "../builtins/schedule/scheduler.ts";
-import { MESSAGES_RULE } from "../conversation/workspace.ts";
+import { MESSAGES_RULE } from "../conversation/instruction-text.ts";
 import type { EntryRecord } from "../engine/durable.ts";
 import { toItem, toLive, USER_ENTRY } from "../engine/mapping.ts";
 import { athenaInstructions } from "../testing/helpers.ts";
-import { agentInput, fromChild, fromParent } from "../tools/child-agent.ts";
+import { agentInput, fromChild, fromParent } from "../tools/agent/child.ts";
 import {
   envelope,
   envelopeOpen,

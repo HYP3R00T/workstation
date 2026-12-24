@@ -25,7 +25,14 @@ import {
   TrashIcon,
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import { friendlyTime, missedText, nextText, whenText } from "./form.ts";
+import { chosenSchedule } from "./chosen.ts";
+import {
+  friendlyTime,
+  missedText,
+  nextText,
+  onEvent,
+  whenText,
+} from "./form.ts";
 import { ScheduleDialog } from "./ScheduleDialog.tsx";
 import { useSchedules } from "./use-schedules.ts";
 
@@ -73,7 +80,7 @@ export function SchedulesPage({
     return () => clearInterval(timer);
   }, []);
   const [editing, setEditing] = useState<{ schedule?: Schedule }>();
-  const [chosenId, setChosenId] = useState<string>();
+  const chosenId = chosenSchedule.use();
   const [confirming, setConfirming] = useState(false);
   const [running, setRunning] = useState(false);
   const schedules = store.schedules ?? [];
@@ -134,7 +141,7 @@ export function SchedulesPage({
                           <button
                             aria-label={`${schedule.title ?? schedule.prompt} · ${friendlyTime(at, now)}`}
                             type="button"
-                            onClick={() => setChosenId(schedule.id)}
+                            onClick={() => chosenSchedule.set(schedule.id)}
                             className={cn(
                               "absolute top-2.5 bottom-2.5 w-1.5 -translate-x-1/2 rounded-full",
                               HUES[order % HUES.length],
@@ -199,7 +206,7 @@ export function SchedulesPage({
                     >
                       <button
                         type="button"
-                        onClick={() => setChosenId(schedule.id)}
+                        onClick={() => chosenSchedule.set(schedule.id)}
                         className="flex min-w-0 flex-1 items-center gap-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <span
@@ -231,6 +238,9 @@ export function SchedulesPage({
                             {schedule.title ?? schedule.prompt}
                           </span>
                           <span className="truncate text-xs text-muted-foreground">
+                            {schedule.studio === undefined
+                              ? ""
+                              : `${schedule.studio.name} · `}
                             {place(schedule)} · {whenText(schedule.when)}
                           </span>
                         </span>
@@ -283,7 +293,8 @@ export function SchedulesPage({
             <Field title="When">
               <p>{whenText(chosen.when)}</p>
               <p className="text-xs text-muted-foreground">
-                Next: {nextText(chosen, now)}
+                {onEvent(chosen.when) ? "" : "Next: "}
+                {nextText(chosen, now)}
                 {missedText(chosen) === undefined
                   ? ""
                   : ` · ${missedText(chosen)}`}

@@ -1,6 +1,6 @@
 // `ask_human`: the agent asks the owner a question and waits for the answer without holding a process. The call parks
 // on a Durable signal, so the question survives a restart; the web app shows it as a card and Core delivers the
-// answer with `harness.signal()`. The design is docs/discovery/approvals-durable-mechanism.md, "Input requests".
+// answer with `harness.signal()`. The design is docs/designs/agents.md.
 
 import type { AskAnswer, AskQuestion } from "@workstation/protocol";
 import type { Context } from "../engine/chord-context.ts";
@@ -15,6 +15,7 @@ import {
 import {
   arr,
   bool,
+  map,
   num,
   obj,
   oneOf,
@@ -22,6 +23,8 @@ import {
   str,
   union,
 } from "../engine/schema.ts";
+import { given } from "../shared/given.ts";
+import { decisionText, parseQuestion, resultText } from "./ask-check.ts";
 import type { ToolGroupEntry } from "./catalog.ts";
 
 export const ASK_TOOL = "ask_human";
@@ -32,18 +35,71 @@ export const AskSignal = defineSignal({
   version: 1,
   schema: obj({
     outcome: oneOf(["answered", "declined", "discuss"]),
-    value: opt(union([str(), arr(str()), bool()])),
+    value: opt(
+      union([
+        str(),
+        arr(str()),
+        bool(),
+        map(union([str(), num(), bool(), arr(str())])),
+      ]),
+    ),
     note: opt(str()),
   }),
 });
 
+/** The signal keys of what a call can wait for besides `ask_human`'s answer: a hook's question, and its tool's own. */
+export const HOOK_SIGNAL = "hook";
+export const OWN_SIGNAL = "own";
+export type HeldBy = typeof HOOK_SIGNAL | typeof OWN_SIGNAL;
+const HELD_BY: readonly HeldBy[] = [HOOK_SIGNAL, OWN_SIGNAL];
+
+/** The id of the question that holds a call back: one answer must never serve both of a call's questions. */
+export const heldId = (callId: string, by: HeldBy): string => `${callId}#${by}`;
+
+/** The key a waiting question's answer goes to. */
+export const answerKey = (askId: string): string =>
+  HELD_BY.find((by) => askId.endsWith(`#${by}`)) ?? "answer";
+
+/** The call a waiting question is about. */
+export const callOf = (askId: string): string => {
+  const by = answerKey(askId);
+  return by === "answer" ? askId : askId.slice(0, -by.length - 1);
+};
+
+const FIELD_KINDS = [
+  "text",
+  "long",
+  "number",
+  "date",
+  "single",
+  "multi",
+  "confirm",
+] as const;
+
 const Parameters = obj({
   title: str({ description: "The question, short." }),
   message: opt(str({ description: "Context the owner needs to answer." })),
-  kind: oneOf(["text", "single", "multi", "confirm"], {
+  kind: oneOf(["text", "single", "multi", "confirm", "form"], {
     description:
-      "text: a written answer; single: pick one option; multi: pick any number; confirm: yes or no.",
+      "text: a written answer; single: pick one option; multi: pick any number; confirm: yes or no; form: several fields at once.",
   }),
+  fields: opt(
+    arr(
+      obj({
+        id: str(),
+        label: str(),
+        kind: oneOf(FIELD_KINDS),
+        options: opt(arr(obj({ id: str(), label: str() }))),
+        optional: opt(bool()),
+        value: opt(
+          union([str(), num(), bool(), arr(str())], {
+            description: "What it starts with.",
+          }),
+        ),
+      }),
+      { description: "The fields of a form. The answer is JSON by field id." },
+    ),
+  ),
   options: opt(
     arr(
       obj({
@@ -134,188 +190,6 @@ export function linkedAgent(args: unknown): number | undefined {
     : undefined;
 }
 
-/** The question as the model wrote it, or why it cannot be asked. */
-export function parseQuestion(args: unknown): AskQuestion | string {
-  if (typeof args !== "object" || args === null) return "No question.";
-  const a = args as Record<string, unknown>;
-  const kind = a.kind;
-  if (
-    typeof a.title !== "string" ||
-    a.title.trim() === "" ||
-    (kind !== "text" &&
-      kind !== "single" &&
-      kind !== "multi" &&
-      kind !== "confirm")
-  )
-    return "A question needs a title and a kind: text, single, multi or confirm.";
-  const options = Array.isArray(a.options)
-    ? a.options.flatMap((option) => {
-        if (typeof option !== "object" || option === null) return [];
-        const o = option as Record<string, unknown>;
-        if (typeof o.id !== "string" || typeof o.label !== "string") return [];
-        const effect =
-          o.effect === "approve" ||
-          o.effect === "hold" ||
-          o.effect === "decline"
-            ? (o.effect as "approve" | "hold" | "decline")
-            : undefined;
-        return [
-          {
-            id: o.id,
-            label: o.label,
-            ...(typeof o.reason === "string" ? { reason: o.reason } : {}),
-            ...(effect === undefined ? {} : { effect }),
-          },
-        ];
-      })
-    : [];
-  if ((kind === "single" || kind === "multi") && options.length === 0)
-    return `A ${kind} question needs options, each with an id and a label.`;
-  if (new Set(options.map((option) => option.id)).size !== options.length)
-    return "Option ids must differ.";
-  return {
-    title: a.title,
-    ...(typeof a.message === "string" && a.message !== ""
-      ? { message: a.message }
-      : {}),
-    kind,
-    ...(options.length > 0 ? { options } : {}),
-    ...(a.allowOther === true ? { allowOther: true } : {}),
-    ...(typeof a.revision === "string" && a.revision.trim() !== ""
-      ? { revision: a.revision.trim() }
-      : {}),
-    ...(typeof a.path === "string" && a.path.trim() !== ""
-      ? { link: { path: a.path.trim() } }
-      : {}),
-  };
-}
-
-/** The answer in a few words, as the owner gave it: for a card's resolved state and a worker's decision. */
-export function answerSummary(
-  question: AskQuestion,
-  answer: AskAnswer,
-): string {
-  if (answer.outcome === "declined") return "Declined";
-  if (answer.outcome === "discuss") return "Replied in the chat instead";
-  const { value } = answer;
-  const label = (id: string) =>
-    question.options?.find((option) => option.id === id)?.label ?? id;
-  if (typeof value === "boolean") return value ? "Yes" : "No";
-  if (Array.isArray(value)) return value.map(label).join(", ");
-  return question.kind === "text" ? (value ?? "") : label(value ?? "");
-}
-
-/** The effect of the options an answer picked: approve, hold or decline, as the question marked them. */
-function effectsOf(
-  question: AskQuestion,
-  answer: AskAnswer,
-): Set<"approve" | "hold" | "decline"> {
-  const { value } = answer;
-  return new Set(
-    (Array.isArray(value) ? value : [value]).flatMap((id) => {
-      const effect = question.options?.find((o) => o.id === id)?.effect;
-      return effect === undefined ? [] : [effect];
-    }),
-  );
-}
-
-/**
- * The owner's decision as the worker waiting on it reads it: the question, the answer in a few words, their note, and
- * what the answer means when it does not approve, so a hold or a refusal is never read as a go-ahead.
- */
-export function decisionText(question: AskQuestion, answer: AskAnswer): string {
-  const note =
-    answer.note === undefined || answer.note.trim() === ""
-      ? ""
-      : ` (note: ${answer.note.trim()})`;
-  const said = `${question.title}: ${answerSummary(question, answer)}${note}`;
-  const effects = effectsOf(question, answer);
-  const meaning =
-    answer.outcome === "declined" || effects.has("decline")
-      ? "This refuses the action: do not do it."
-      : effects.has("hold")
-        ? "This is a hold, not an approval: do not run the protected action. It may run only after a later, explicit approval of this same action."
-        : question.kind === "confirm" && answer.value === false
-          ? "The answer is no: do not do it."
-          : question.revision !== undefined
-            ? `This answer covers revision ${question.revision} only: a different revision needs a new decision.`
-            : undefined;
-  return meaning === undefined ? said : `${said}\n${meaning}`;
-}
-
-/** Why an answer does not fit its question, or undefined when it does. */
-export function checkAnswer(
-  question: AskQuestion,
-  answer: AskAnswer,
-): string | undefined {
-  if (answer.outcome !== "answered") return undefined;
-  const { value } = answer;
-  const ids = new Set((question.options ?? []).map((option) => option.id));
-  const other = question.allowOther === true;
-  switch (question.kind) {
-    case "text":
-      return typeof value === "string" && value.trim() !== ""
-        ? undefined
-        : "Write an answer.";
-    case "confirm":
-      return typeof value === "boolean" ? undefined : "Answer yes or no.";
-    case "single":
-      return typeof value === "string" &&
-        (ids.has(value) || (other && value.trim() !== ""))
-        ? undefined
-        : "Pick one of the options.";
-    case "multi":
-      return Array.isArray(value) &&
-        value.length > 0 &&
-        value.every((id) => ids.has(id) || (other && id.trim() !== ""))
-        ? undefined
-        : "Pick at least one option.";
-  }
-}
-
-/** What the model reads back. */
-function resultText(question: AskQuestion, answer: AskAnswer): string {
-  const note =
-    answer.note === undefined || answer.note.trim() === ""
-      ? ""
-      : `\nTheir note: ${answer.note.trim()}`;
-  if (answer.outcome === "declined")
-    return `The person declined.${note}\nDo not take the action this question was about, and do not ask this again unless they tell you to; go on without it or end your turn.`;
-  if (answer.outcome === "discuss")
-    return `The person did not answer this question: they wrote in the chat instead, and their message reaches you next.${note}\nEnd your turn now; ask again later only if the work still cannot go on without it.`;
-  const label = (id: string) => {
-    const option = question.options?.find((o) => o.id === id);
-    return option === undefined
-      ? `"${id}" (their own answer)`
-      : `${option.label} (${id})`;
-  };
-  const { value } = answer;
-  const said =
-    typeof value === "boolean"
-      ? value
-        ? "Yes"
-        : "No"
-      : Array.isArray(value)
-        ? value.map(label).join(", ")
-        : question.kind === "single"
-          ? label(value ?? "")
-          : (value ?? "");
-  const bound =
-    question.revision === undefined
-      ? ""
-      : `\nThis answer covers revision ${question.revision} only: a different revision needs a new question.`;
-  if (question.kind === "confirm")
-    return value === true
-      ? `The person answered: Yes.${note}${bound}\nGo ahead now. Do not ask this again.`
-      : `The person answered: No.${note}\nDo not do it, and do not ask this again.`;
-  const effects = effectsOf(question, answer);
-  if (effects.has("decline"))
-    return `The person answered: ${said}.${note}\nThis refuses the action: do not do it, and do not ask this again.`;
-  if (effects.has("hold"))
-    return `The person answered: ${said}.${note}\nThis is a hold, not an approval: do not run the protected action. It may run only after a later, explicit approval of this same action.`;
-  return `The person answered: ${said}.${note}${bound}\nContinue with the task. Do not ask this again.`;
-}
-
 /** A question's identity: kind, title, message and options, so a reworded question counts as new. */
 function sameQuestion(a: AskQuestion, b: AskQuestion): boolean {
   const norm = (q: AskQuestion) =>
@@ -324,6 +198,7 @@ function sameQuestion(a: AskQuestion, b: AskQuestion): boolean {
       q.title.trim().toLowerCase(),
       (q.message ?? "").trim().toLowerCase(),
       (q.options ?? []).map((option) => [option.id, option.label]),
+      (q.fields ?? []).map((field) => [field.id, field.label]),
     ]);
   return norm(a) === norm(b);
 }
@@ -335,7 +210,7 @@ const LOOK_BACK = 200;
  * The text an identical question got since the person's last message, or undefined. Only answered results count: a
  * question that failed or was declined may be asked again after they say so.
  */
-export async function answeredBefore(
+async function answeredBefore(
   tx: Tx,
   conversationId: ConversationId,
   callId: string,
@@ -400,7 +275,7 @@ export async function answeredBefore(
 export const askTool = defineTool({
   name: ASK_TOOL,
   description:
-    "Pause work you have already started and hold it until the person answers: free text, one or several of your options (give each a reason), or yes or no. It is for the middle of a task, when the work cannot go on without a decision that is theirs. It is not how you talk to the person: your reply is, and ending your turn hands them the conversation. Once they answer, act on it. They can decline, or reply in the chat instead.",
+    "Ask the person on a card they answer with a press, and wait for the answer. Ask here, not in the text of your reply, whenever you need an answer to go on: confirm for yes or no, single to pick one, multi to pick several, text for words of their own, form for several questions at once, never one card after another. When you can name the likely answers, give them as options, your recommendation first, each with a short reason. Do not ask what you can find out or safely decide yourself, or whether to go on with what they asked for. Once they answer, act on it; they can also decline, or reply in the chat. Never ask for a password or key here: ask_secret does that.",
   parameters: Parameters,
   // The call runs again when the answer arrives, and only reads what was stored.
   replay: "safe",
@@ -428,7 +303,14 @@ export const askTool = defineTool({
       const answer = state.value as AskAnswer;
       const text = resultText(question, answer);
       if (link === undefined || answer.outcome === "discuss")
-        return { output: [{ type: "text", text }] };
+        return {
+          output: [{ type: "text", text }],
+          // For a run of steps, which asks for itself (made/flow.ts).
+          details: {
+            outcome: answer.outcome,
+            ...given({ value: answer.value, note: answer.note }),
+          },
+        };
       // The decision goes to the worker that is waiting on it, once: the task key keeps a rerun from sending it again.
       await workerDecisions.forward(
         api,
@@ -515,6 +397,10 @@ export function askGroup(): ToolGroupEntry {
         description:
           "Ask a question: written, pick one, pick several, or yes or no.",
         enabledByDefault: true,
+        card: {
+          use: "A choice that is the person's, or a step that cannot be undone.",
+          avoid: "What you can find out or safely assume yourself.",
+        },
       },
     ],
     extension,

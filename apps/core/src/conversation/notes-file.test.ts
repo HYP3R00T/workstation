@@ -31,7 +31,7 @@ test("a note whose text is unchanged keeps its ID; a reworded one is new", () =>
   assert.deepEqual(
     notesFrom(have, ["New words.", "Keep."], "p", () => "x", 9),
     [
-      { id: "x", scope: "p", text: "New words.", at: 9 },
+      { id: "x", scope: "p", text: "New words.", at: 9, from: "file" },
       { id: "a", scope: "p", text: "Keep.", at: 1 },
     ],
   );

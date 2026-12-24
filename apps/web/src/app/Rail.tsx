@@ -1,10 +1,9 @@
-// The rail: the app's spine, icons only, 52px. Home, Projects, Studios, Inbox, Activity, Schedules and (for now)
-// Components, with Preferences and you at the bottom. The Inbox carries the count of what needs you; the area on screen is marked. It keeps
-// its own solid surface everywhere, Home's scene included, so its icons read the same on every page and in every theme.
+// The rail: the app's spine, icons only, 52px. Home, Projects, Studios, Inbox, Activity, Usage and Schedules, with
+// Preferences at the bottom. The Inbox carries the count of what needs you; the area on screen is marked. It keeps its
+// own solid surface everywhere, Home's scene included, so its icons read the same on every page and in every theme.
 import { cn, Hint } from "@workstation/ui";
 import {
   ActivityIcon,
-  BlocksIcon,
   ChartColumnIcon,
   ClockIcon,
   FolderIcon,
@@ -15,16 +14,13 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useShortcut } from "@/commands/CommandProvider.tsx";
-import { type Activity, useShell } from "./shell.tsx";
+import { type Activity, useShell } from "@/state/shell.ts";
 
 export function Rail({
   needsYou,
-  nickname = "",
 }: {
   /** What needs the owner: the Inbox's first tab. */
   needsYou: number;
-  /** The owner's nickname from Personalization, for their avatar. */
-  nickname?: string | undefined;
 }) {
   const shell = useShell();
   const keys: Partial<Record<Activity, string | undefined>> = {
@@ -34,10 +30,8 @@ export function Rail({
     inbox: useShortcut("view.showInbox"),
     schedules: useShortcut("view.showSchedules"),
     activity: useShortcut("view.showActivity"),
-    gallery: useShortcut("view.showComponents"),
     preferences: useShortcut("preferences.open"),
   };
-  const name = nickname.trim();
   const item = (
     activity: Activity,
     label: string,
@@ -59,7 +53,7 @@ export function Rail({
     <nav
       id="sidebar-primary"
       aria-label="Areas"
-      className="relative z-10 flex w-[52px] shrink-0 flex-col items-center gap-1 border-border/70 border-r bg-sidebar py-2"
+      className="relative z-10 flex w-[52px] shrink-0 flex-col items-center gap-1 border-border/70 border-r bg-sidebar py-2 max-sm:h-13 max-sm:w-full max-sm:flex-row max-sm:justify-around max-sm:border-t max-sm:border-r-0 max-sm:px-1 max-sm:py-0"
     >
       {item("home", "Home", <HomeIcon />)}
       {item("conversations", "Projects", <FolderIcon />)}
@@ -73,18 +67,8 @@ export function Rail({
       {item("activity", "Activity", <ActivityIcon />)}
       {item("usage", "Usage", <ChartColumnIcon />)}
       {item("schedules", "Schedules", <ClockIcon />)}
-      {/* Temporary, while the shared components are being built: the gallery of every one of them. */}
-      {item("gallery", "Components", <BlocksIcon />)}
-      <div className="flex-1" />
+      <div className="flex-1 max-sm:hidden" />
       {item("preferences", "Preferences", <SettingsIcon />)}
-      <RailButton
-        label={name === "" ? "You" : name}
-        onClick={() => shell.openPreferences("advanced")}
-      >
-        <span className="grid size-6 place-items-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground">
-          {(name[0] ?? "Y").toUpperCase()}
-        </span>
-      </RailButton>
     </nav>
   );
 }

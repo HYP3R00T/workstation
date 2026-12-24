@@ -1,48 +1,49 @@
 // The signed-in browsers (Preferences › General), with sign-out for each and for all the others at once.
+
 import type { Session, SessionList } from "@workstation/protocol";
 import { Badge, Button, Hint, IconButton, Skeleton } from "@workstation/ui";
 import { LogOutIcon } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
-import { ago, shortClient } from "./format.ts";
+import { useState } from "react";
+import { agoInWords } from "@/lib/ago.ts";
+import { call } from "@/lib/api.ts";
+import { HERE, here } from "@/lib/here.ts";
+import { useFetched } from "@/lib/use-fetched.ts";
+import { useSignIns } from "@/state/sign-ins.ts";
+import { shortClient } from "./format.ts";
 import { signOut } from "./sign-out.ts";
 
 export function AccountPanel() {
-  const [sessions, setSessions] = useState<Session[] | undefined>();
-  const [error, setError] = useState<string | undefined>();
-
-  const load = useCallback(async () => {
-    const response = await fetch("/api/sessions").catch(() => undefined);
-    if (response?.ok !== true) {
-      setError("Could not load the list. Is Core running?");
-      return;
-    }
-    setError(undefined);
-    setSessions(((await response.json()) as SessionList).sessions);
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const {
+    value,
+    failed,
+    reload: load,
+  } = useFetched<SessionList>("/api/sessions", 0, useSignIns());
+  const sessions = value?.sessions;
+  const [problem, setProblem] = useState<string>();
+  const error =
+    problem ??
+    (failed ? "Could not load the list. Is Core running?" : undefined);
 
   const revoke = async (session: Session) => {
-    const response = await fetch(`/api/sessions/${session.id}`, {
-      method: "DELETE",
-    }).catch(() => undefined);
+    const failure = await call("DELETE", `/api/sessions/${session.id}`);
     if (session.current) {
       window.location.assign("/");
       return;
     }
-    if (response?.ok !== true) setError("Could not sign that browser out.");
-    await load();
+    setProblem(failure);
+    load();
+  };
+
+  const allow = async (session: Session) => {
+    setProblem(await call("POST", `/api/sessions/${session.id}/allow`));
+    load();
   };
 
   const others = sessions?.filter((session) => !session.current) ?? [];
   const signOutOthers = async () => {
     for (const session of others)
-      await fetch(`/api/sessions/${session.id}`, { method: "DELETE" }).catch(
-        () => undefined,
-      );
-    await load();
+      await call("DELETE", `/api/sessions/${session.id}`);
+    load();
   };
 
   const now = Date.now();
@@ -73,21 +74,32 @@ export function AccountPanel() {
                   label={session.client}
                   render={<p className="truncate font-medium" />}
                 >
-                  {shortClient(session.client)}
+                  {shortClient(session)}
                   {session.current ? (
-                    <Badge className="ml-2">This browser</Badge>
+                    <Badge className="ml-2">{HERE}</Badge>
+                  ) : null}
+                  {session.waits ? (
+                    <Badge className="ml-2">Cannot answer</Badge>
                   ) : null}
                 </Hint>
                 <p className="text-xs text-muted-foreground">
-                  Signed in {ago(session.createdAt, now)}, last seen{" "}
-                  {ago(session.lastSeenAt, now)}
+                  Signed in {agoInWords(session.createdAt, now)}, last seen{" "}
+                  {agoInWords(session.lastSeenAt, now)}
                 </p>
               </div>
+              {session.waits && !session.current ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="ml-auto"
+                  onClick={() => void allow(session)}
+                >
+                  Allow
+                </Button>
+              ) : null}
               <IconButton
                 danger
-                label={
-                  session.current ? "Sign out of this browser" : "Sign it out"
-                }
+                label={session.current ? `Sign out of ${here}` : "Sign it out"}
                 side="left"
                 onClick={() =>
                   void (session.current ? signOut() : revoke(session))

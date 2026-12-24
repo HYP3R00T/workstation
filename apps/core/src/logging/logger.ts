@@ -6,9 +6,9 @@ import { join } from "node:path";
 import pino from "pino";
 import { redact, SECRET_FIELDS } from "./redact.ts";
 
-export const LOG_LEVELS = ["error", "warn", "info", "debug"] as const;
+const LOG_LEVELS = ["error", "warn", "info", "debug"] as const;
 export type LogLevel = (typeof LOG_LEVELS)[number];
-export type LogFields = Record<string, unknown>;
+type LogFields = Record<string, unknown>;
 
 export type Logger = {
   error(message: string, fields?: LogFields): void;
@@ -30,7 +30,7 @@ export const silentLogger: Logger = {
   close() {},
 };
 
-export type LoggerOptions = {
+type LoggerOptions = {
   /** The folder for core.log and its rotated copies. */
   dir: string;
   level?: LogLevel;

@@ -1,92 +1,26 @@
 // The file viewer: a file of the conversation's project shown in the right-hand panel's Outputs tab. HTML renders in a
-// frame with scripts off (a button allows them), images zoom, Markdown and code read as in the chat. The file comes
+// frame with scripts off (a button allows them), images zoom, Markdown and code read as in the chat, a CSV file is a table,
+// and the browser shows PDF files and plays sound and video. The file comes
 // from Core, which refuses any path outside the project's folders.
+
 import type { SkillFileContent } from "@workstation/protocol";
 import { cn, ErrorLine, Hint, IconButton } from "@workstation/ui";
 import {
   ArrowLeftIcon,
-  FileCodeIcon,
-  FileIcon,
-  FileTextIcon,
-  ImageIcon,
   MaximizeIcon,
   ShieldAlertIcon,
   ShieldIcon,
   ZoomInIcon,
   ZoomOutIcon,
 } from "lucide-react";
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-  useSyncExternalStore,
-} from "react";
-import { Markdown, MarkdownCode } from "@/features/chat/Markdown.tsx";
-import { useOpenToolbox } from "@/features/split/pane.tsx";
-import { type FileKind, kindOf, languageOf, nameOf } from "./kinds.ts";
-
-/** The conversation whose project folder a path in a reply is relative to. */
-export const FilesContext = createContext<number | undefined>(undefined);
-
-type Viewing = { conversationId: number; path: string };
-let viewing: Viewing | undefined;
-const listeners = new Set<() => void>();
-const set = (next: Viewing | undefined) => {
-  viewing = next;
-  for (const listen of listeners) listen();
-};
-
-/** The file the panel shows now, if any. */
-export function useViewedFile(): Viewing | undefined {
-  return useSyncExternalStore(
-    (listen) => {
-      listeners.add(listen);
-      return () => listeners.delete(listen);
-    },
-    () => viewing,
-  );
-}
-
-export const closeFile = () => set(undefined);
-
-/** Shows a file of a conversation's project in the panel's viewer. */
-export const showFile = (conversationId: number, path: string) =>
-  set({ conversationId, path });
-
-/** Opens a file of the current conversation's project in the panel; undefined outside a conversation. */
-export function useOpenFile(): ((path: string) => void) | undefined {
-  const conversationId = useContext(FilesContext);
-  const openToolbox = useOpenToolbox();
-  if (conversationId === undefined) return undefined;
-  return (path) => {
-    set({ conversationId, path });
-    openToolbox("files");
-  };
-}
-
-const ICONS: Record<FileKind, typeof FileIcon> = {
-  html: FileCodeIcon,
-  image: ImageIcon,
-  markdown: FileTextIcon,
-  code: FileCodeIcon,
-  text: FileTextIcon,
-};
-
-export function FileTypeIcon({
-  path,
-  className,
-}: {
-  path: string;
-  className?: string;
-}) {
-  const kind = kindOf(path);
-  const Icon = kind === undefined ? FileIcon : ICONS[kind];
-  return <Icon className={className} />;
-}
-
-const size = (bytes: number) =>
-  bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`;
+import { useEffect, useState } from "react";
+import { Markdown, MarkdownCode } from "@/components/Markdown.tsx";
+import { request } from "@/lib/api.ts";
+import { type FileKind, kindOf, languageOf, nameOf } from "@/lib/file-kinds.ts";
+import { sizeText } from "@/lib/size.ts";
+import { useOpenFile } from "@/state/viewed-file.ts";
+import { CsvTable } from "./CsvTable.tsx";
+import { FileTypeIcon } from "./FileTypeIcon.tsx";
 
 const ZOOMS = [0.5, 1, 2, 4] as const;
 
@@ -107,27 +41,19 @@ export function FileViewer({
   const [zoom, setZoom] = useState(-1);
   const query = `conversation=${conversationId}&path=${encodeURIComponent(path)}`;
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new file starts from the top
   useEffect(() => {
     setContent(undefined);
     setFailed(undefined);
     setScripts(false);
     setZoom(-1);
     let current = true;
-    void fetch(`/api/files?${query}`)
-      .then(async (response) => {
-        if (!response.ok)
-          throw new Error(
-            (
-              (await response.json().catch(() => undefined)) as {
-                error?: string;
-              }
-            )?.error ?? "Core cannot show this file.",
-          );
-        return (await response.json()) as SkillFileContent;
-      })
-      .then((body) => current && setContent(body))
-      .catch((error: Error) => current && setFailed(error.message));
+    void request<SkillFileContent>("GET", `/api/files?${query}`).then(
+      (answer) => {
+        if (!current) return;
+        if (answer.ok) setContent(answer.value);
+        else setFailed(answer.problem);
+      },
+    );
     return () => {
       current = false;
     };
@@ -149,7 +75,7 @@ export function FileViewer({
         </Hint>
         {content === undefined ? null : (
           <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-            {size(content.bytes)}
+            {sizeText(content.bytes)}
           </span>
         )}
         {kind === "html" && content?.kind === "text" ? (
@@ -220,6 +146,23 @@ function Body({
   scripts: boolean;
   zoom: number;
 }) {
+  const media = `/api/files/media?${query}`;
+  if (kind === "pdf")
+    return (
+      <iframe
+        title={nameOf(path)}
+        src={media}
+        className="h-[75vh] w-full rounded-md bg-white"
+      />
+    );
+  if (kind === "audio")
+    // biome-ignore lint/a11y/useMediaCaption: the file has no captions of its own
+    return <audio controls src={media} className="w-full" />;
+  if (kind === "video")
+    return (
+      // biome-ignore lint/a11y/useMediaCaption: the file has no captions of its own
+      <video controls src={media} className="max-h-[70vh] w-full rounded-md" />
+    );
   if (content.kind === "image" && content.dataUrl !== undefined)
     return (
       <div className="max-h-[70vh] overflow-auto rounded-md bg-muted/40 p-2">
@@ -242,7 +185,7 @@ function Body({
   if (content.kind === "large")
     return (
       <p className="text-xs text-muted-foreground">
-        This file is too large to show here ({size(content.bytes)}).
+        This file is too large to show here ({sizeText(content.bytes)}).
       </p>
     );
   if (content.kind === "binary" || content.text === undefined)
@@ -262,6 +205,13 @@ function Body({
         className="h-[70vh] w-full rounded-md bg-white"
       />
     );
+  if (kind === "table")
+    return (
+      <CsvTable
+        text={content.text}
+        separator={/\.tsv$/i.test(path) ? "\t" : ","}
+      />
+    );
   if (kind === "markdown") return <Markdown text={content.text} />;
   return <MarkdownCode code={content.text} lang={languageOf(path)} />;
 }
@@ -273,6 +223,7 @@ export function FileCard({ path }: { path: string }) {
   return (
     <Hint
       label={path}
+      whenCut
       render={
         <button
           type="button"

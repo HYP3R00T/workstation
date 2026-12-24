@@ -1,8 +1,8 @@
 // A project's settings, as a page of Preferences under Projects: its name, icon and folders (each with Open in terminal
-// and editor), its repository's open pull requests and issues, the model and thinking level its new conversations
-// start with, its context choices, workers, sandbox (coming), its own secrets, commands and instructions, and its tool
+// and editor), the model and thinking level its new conversations
+// start with, its context choices, workers, its own secrets, commands and instructions, and its tool
 // and skill switches. Each choice either follows the machine's ("Machine (…)") or is set for the project,
-// with a reset. On the right, the whole prompt the project's coordinator receives, which follows the instructions as typed.
+// with a reset. On the right, the whole prompt the project's Lead receives, which follows the instructions as typed.
 
 import type {
   AgentDefCatalog,
@@ -12,57 +12,47 @@ import type {
 } from "@workstation/protocol";
 import {
   Badge,
-  ComingSoonRow,
   ErrorLine,
   Hint,
   IconButton,
-  InfoTip,
-  Input,
   Section,
   Switch,
-  Textarea,
 } from "@workstation/ui";
 import { FolderIcon, Trash2Icon } from "lucide-react";
-import { type ReactNode, useEffect, useId, useState } from "react";
+import { useState } from "react";
 import { AppFolders } from "@/components/AppFolders.tsx";
+import { ConfirmDialog, type ConfirmSpec } from "@/components/dialogs.tsx";
 import { OpenIn } from "@/components/OpenIn.tsx";
+import { ProjectIcon } from "@/components/ProjectIcon.tsx";
 import { SCOPES } from "@/components/scopes.tsx";
-import { prefillComposer } from "@/features/chat/prefill.ts";
+import { SettingsRow } from "@/components/settings/layout.tsx";
+import { SecretsList } from "@/components/settings/SecretsList.tsx";
+import { startChoices } from "@/features/agents/start-choices.ts";
 import { IconPicker } from "@/features/conversations/ProjectDialog.tsx";
-import { ProjectIcon } from "@/features/conversations/ProjectIcon.tsx";
-import {
-  ConfirmDialog,
-  type ConfirmSpec,
-} from "@/features/conversations/WorkspaceDialogs.tsx";
-import { workspaceApi } from "@/features/conversations/workspace.ts";
 import { pickerChoices } from "@/features/models/ModelPicker.tsx";
 import { THINKING_LABELS } from "@/features/models/thinking.ts";
-import { SettingSelect, SettingsRow } from "@/features/preferences/layout.tsx";
-import { SecretsList } from "@/features/preferences/SecretsPage.tsx";
-import { usePreferences } from "@/features/preferences/use-preferences.tsx";
-import { closeProjectSettings } from "@/features/projects/open.ts";
 import { PromptView } from "@/features/setup/PromptView.tsx";
 import { ThresholdRows } from "@/features/setup/ThresholdRows.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
+import { usePreferences } from "@/state/preferences.tsx";
+import { closeProjectSettings } from "@/state/project-settings.ts";
+import { workspaceApi } from "@/state/workspace.ts";
+import { ProjectComputer } from "./ProjectComputer.tsx";
 import { ProjectCoordinator } from "./ProjectCoordinator.tsx";
-import { ProjectGitHub } from "./ProjectGitHub.tsx";
 import { ProjectHow } from "./ProjectHow.tsx";
+import { ProjectNetwork } from "./ProjectNetwork.tsx";
 import { ProjectToolsSkills } from "./ProjectToolsSkills.tsx";
+import { Choice, Group, NameField, TextSetting } from "./project-fields.tsx";
 import { SavedCommands } from "./SavedCommands.tsx";
-
-const MACHINE = "machine";
 
 export function ProjectSettings({
   projectId,
   workspace,
   providers,
-  onNew,
 }: {
   projectId: string | undefined;
   workspace: Workspace | undefined;
   providers: ProviderState | undefined;
-  /** Opens a new conversation in one of the project's sections. */
-  onNew: (sectionId: string) => void;
 }) {
   const project = workspace?.projects.find((item) => item.id === projectId);
   const [confirm, setConfirm] = useState<ConfirmSpec>();
@@ -118,7 +108,7 @@ export function ProjectSettings({
           </Hint>
         </h1>
         <Hint
-          label={SCOPES.project.hint}
+          label="This project's conversations; over the machine's defaults"
           render={<Badge variant="secondary" className="ml-auto" />}
         >
           <FolderIcon />
@@ -161,6 +151,7 @@ export function ProjectSettings({
               </div>
               <Section foldId="project-folders" title="Folders">
                 <AppFolders
+                  agentsChange
                   folders={project.folders.map((path, i) => ({
                     path,
                     ...(i === 0 && project.folders.length > 1
@@ -179,24 +170,6 @@ export function ProjectSettings({
                   }
                 />
               </Section>
-            </Group>
-
-            <Group title="GitHub">
-              <p className="text-xs text-muted-foreground">
-                Open pull requests and issues of this project's repository, read
-                with gh. Details open on GitHub.
-              </p>
-              <ProjectGitHub
-                projectId={project.id}
-                onAsk={(text) => {
-                  const section = workspace?.sections.find(
-                    (item) => item.projectId === project.id,
-                  );
-                  if (section === undefined) return;
-                  prefillComposer(text);
-                  onNew(section.id);
-                }}
-              />
             </Group>
 
             <ProjectHow
@@ -291,11 +264,29 @@ export function ProjectSettings({
               />
             </Group>
 
+            <Group title="Safety">
+              <SettingsRow
+                label="Run in a sandbox"
+                htmlFor={`${project.id}-sandbox`}
+                info="What agents run in this project's folders can change only those folders, a scratch folder and tool caches of its own. Your other folders are not there, but settings and sign-ins in hidden folders can be read. From the next command on."
+              >
+                <Switch
+                  id={`${project.id}-sandbox`}
+                  checked={project.sandbox === true}
+                  onCheckedChange={(sandbox) => patch({ sandbox })}
+                />
+              </SettingsRow>
+              {project.sandbox === true ? (
+                <ProjectNetwork network={project.network} onChange={patch} />
+              ) : null}
+              <ProjectComputer project={project} onChange={patch} />
+            </Group>
+
             <Group title="Workers">
               <SettingsRow
                 label="Review changes"
                 htmlFor={`${project.id}-review`}
-                info="The coordinator has a second worker review each change before it reports it done."
+                info="The Lead has a second worker review each change before it reports it done."
               >
                 <Switch
                   id={`${project.id}-review`}
@@ -306,7 +297,7 @@ export function ProjectSettings({
               <SettingsRow
                 label="Dev worktree"
                 htmlFor={`${project.id}-isolation`}
-                info="Workers change code in one dev worktree beside the project's folder, on the branch dev, taking turns; the folder you work in is never changed. Outside git, workers take turns in the folder."
+                info="Workers change code in one dev worktree beside the project's folder, on the branch dev, taking turns; the folder you work in is not changed. If you have dev checked out there, each works in a copy and finished work is merged into it. Outside git, workers take turns in the folder."
               >
                 <Switch
                   id={`${project.id}-isolation`}
@@ -314,14 +305,19 @@ export function ProjectSettings({
                   onCheckedChange={(isolation) => patch({ isolation })}
                 />
               </SettingsRow>
-            </Group>
-
-            <Group title="Sandbox">
-              <ComingSoonRow
-                label="Run commands in a sandbox"
-                info="Commands could write only in this project's folders, enforced by the system."
-                preview={<Switch aria-label="Run commands in a sandbox" />}
-              />
+              {project.isolation === true ? (
+                <SettingsRow
+                  label="Several at once"
+                  htmlFor={`${project.id}-parallel`}
+                  info="Instead of waiting for the dev worktree, a worker gets one of its own. Its commits are merged into dev when it is done, and conflicts are reported."
+                >
+                  <Switch
+                    id={`${project.id}-parallel`}
+                    checked={project.parallel === true}
+                    onCheckedChange={(parallel) => patch({ parallel })}
+                  />
+                </SettingsRow>
+              ) : null}
             </Group>
 
             <Group title="Secrets">
@@ -355,8 +351,8 @@ export function ProjectSettings({
                 }}
               />
               <TextSetting
-                label="For the coordinator only"
-                info="lead.md beside the project's notes in the Workstation folder: how its coordinator runs this project, read after its profile. The coordinator can change it when you ask."
+                label="For the Lead only"
+                info="lead.md beside the project's notes in the Workstation folder: how its Lead runs this project, read after its profile. The Lead can change it when you ask."
                 value={project.lead ?? ""}
                 multiline
                 onDraft={(lead) =>
@@ -376,7 +372,7 @@ export function ProjectSettings({
             <ErrorLine className="text-sm">{error}</ErrorLine>
           </div>
           <PromptView
-            name="its coordinator"
+            name="its Lead"
             target={{ lead: project.id }}
             draft={leadDraft}
             refresh={[project, workspace?.personalization]}
@@ -385,148 +381,5 @@ export function ProjectSettings({
       </div>
       <ConfirmDialog spec={confirm} onClose={() => setConfirm(undefined)} />
     </section>
-  );
-}
-
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section aria-label={title} className="flex flex-col gap-2">
-      <h3 className="text-sm font-semibold">{title}</h3>
-      {children}
-    </section>
-  );
-}
-
-/** A select whose first choice follows the machine's value. */
-/** The agents a new conversation can start as: usable, switched on, and not ones that only run as a child. */
-export function startChoices(
-  catalog: AgentDefCatalog | undefined,
-  current: string | undefined,
-): { value: string; label: string }[] {
-  const names = (catalog?.agents ?? [])
-    .filter(
-      (agent) =>
-        agent.scope !== "builtin" &&
-        agent.status === "ok" &&
-        agent.enabled &&
-        agent.mode !== "ask",
-    )
-    .map((agent) => agent.name);
-  // A choice whose agent is gone stays in the list, so it can be seen and changed.
-  if (current !== undefined && current !== "none" && !names.includes(current))
-    names.push(current);
-  return names.map((name) => ({ value: name, label: name }));
-}
-
-function Choice({
-  label,
-  value,
-  machine,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: string | undefined;
-  machine: string | undefined;
-  options: { value: string; label: string }[];
-  onChange: (value: string | null) => void;
-}) {
-  return (
-    <SettingSelect
-      label={label}
-      value={value ?? MACHINE}
-      items={[
-        { value: MACHINE, label: `Machine (${machine ?? "default"})` },
-        ...options,
-      ]}
-      onChange={(next) => onChange(next === MACHINE ? null : next)}
-    />
-  );
-}
-
-/** Text saved when the field loses focus, if it changed. Empty removes it. */
-function TextSetting({
-  label,
-  info,
-  value,
-  multiline = false,
-  onSave,
-  onDraft,
-}: {
-  label: string;
-  /** A line or two behind an info button beside the label. */
-  info?: string;
-  value: string;
-  multiline?: boolean;
-  onSave: (value: string) => void;
-  /** What is being typed, before it is saved. */
-  onDraft?: (value: string) => void;
-}) {
-  const id = useId();
-  const [draft, setDraft] = useState(value);
-  useEffect(() => setDraft(value), [value]);
-  const save = () => {
-    if (draft !== value) onSave(draft);
-  };
-  return (
-    <div className="flex flex-col gap-1.5 text-sm">
-      <span className="inline-flex items-center gap-1">
-        <label htmlFor={id}>{label}</label>
-        {info === undefined ? null : (
-          <InfoTip label={`About ${label}`}>{info}</InfoTip>
-        )}
-      </span>
-      {multiline ? (
-        <Textarea
-          id={id}
-          value={draft}
-          rows={5}
-          onChange={(event) => {
-            setDraft(event.target.value);
-            onDraft?.(event.target.value);
-          }}
-          onBlur={save}
-        />
-      ) : (
-        <Input
-          id={id}
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onBlur={save}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") save();
-          }}
-        />
-      )}
-    </div>
-  );
-}
-
-/** The project's name, saved when the field loses focus; an empty name goes back to the saved one. */
-function NameField({
-  value,
-  onSave,
-}: {
-  value: string;
-  onSave: (name: string) => void;
-}) {
-  const [draft, setDraft] = useState(value);
-  const save = () => {
-    const next = draft.trim();
-    if (next === "") setDraft(value);
-    else if (next !== value) onSave(next);
-  };
-  return (
-    <Input
-      aria-label="Project name"
-      value={draft}
-      maxLength={80}
-      className="h-9 flex-1 text-base font-medium"
-      onChange={(event) => setDraft(event.target.value)}
-      onBlur={save}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") event.currentTarget.blur();
-      }}
-    />
   );
 }

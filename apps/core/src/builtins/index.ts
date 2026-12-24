@@ -1,28 +1,50 @@
 // Optional built-in extensions: tool groups that ship with Core but are not part of its kernel. Each has a manifest
 // (who it is for, where its code is) and a group factory, and is loaded through the same door that outside extensions
 // will use. The kernel keeps only what needs the host: the coding tools, `ask_human`, and the `agent` tool. The design note is
-// docs/discovery/engine-seam-and-layers.md.
+// docs/designs/core-and-protocol.md.
 import { fileURLToPath } from "node:url";
+import type { Pages } from "../machine/pages.ts";
 import type { ToolGroupEntry } from "../tools/catalog.ts";
+import type { CommandTask } from "../tools/command/task.ts";
+import { abilitiesGroup } from "./abilities/tool.ts";
 import { adminGroup } from "./admin/admin.ts";
+import { afreshGroup } from "./afresh/tool.ts";
+import { browserGroup } from "./browser/tool.ts";
+import { cardsGroup } from "./cards/tool.ts";
+import { changeGroup } from "./change/tool.ts";
+import { computersGroup } from "./computers/tool.ts";
+import { hooksGroup } from "./hooks/tool.ts";
+import { makeGroup } from "./make/tool.ts";
+import { filmingGroup, hearingGroup, speakingGroup } from "./media/tool.ts";
 import { decisionsGroup, imagesGroup, modelsGroup } from "./models/tool.ts";
 import { scheduleGroup } from "./schedule/tool.ts";
+import { searchGroup } from "./search/tool.ts";
+import { studiosGroup } from "./studios/tool.ts";
+import { traceGroup } from "./trace/tool.ts";
 import { webGroup } from "./web/tool.ts";
+import { widgetsGroup } from "./widgets/tool.ts";
 
-export type BuiltinManifest = {
+type BuiltinManifest = {
   /** The tool group's ID. */
   id: string;
   name: string;
   description: string;
   /** The file its tools are written in, for Preferences to show. */
   file: string;
-  group: () => ToolGroupEntry;
+  group: (core: { pages: Pages; command: CommandTask }) => ToolGroupEntry;
 };
 
 const here = (relative: string) =>
   fileURLToPath(new URL(relative, import.meta.url));
 
 export const BUILTINS: readonly BuiltinManifest[] = [
+  {
+    id: "abilities",
+    name: "Abilities",
+    description: "Lets an agent find which tool, skill or studio fits a job.",
+    file: here("./abilities/tool.ts"),
+    group: abilitiesGroup,
+  },
   {
     id: "admin",
     name: "Workstation admin",
@@ -40,12 +62,90 @@ export const BUILTINS: readonly BuiltinManifest[] = [
     group: scheduleGroup,
   },
   {
+    id: "studios",
+    name: "Studios",
+    description:
+      "Lets an agent make a studio, switch studios on and off, and read their errors.",
+    file: here("./studios/tool.ts"),
+    group: studiosGroup,
+  },
+  {
+    id: "widgets",
+    name: "Widgets",
+    description:
+      "Lets an agent make widgets, keep their data up to date and put them on Home, a project's page or in the chat.",
+    file: here("./widgets/tool.ts"),
+    group: widgetsGroup,
+  },
+  {
+    id: "hooks",
+    name: "Hooks",
+    description:
+      "Lets an agent write and test hooks, and ask you to switch them on or off.",
+    file: here("./hooks/tool.ts"),
+    group: hooksGroup,
+  },
+  {
+    id: "make",
+    name: "Make",
+    description:
+      "Lets an agent make skills, personas and tools, as files you can edit.",
+    file: here("./make/tool.ts"),
+    group: makeGroup,
+  },
+  {
+    id: "trace",
+    name: "Looking back",
+    description:
+      "Lets an agent see what a run did, step by step, and what failed lately.",
+    file: here("./trace/tool.ts"),
+    group: traceGroup,
+  },
+  {
+    id: "search",
+    name: "Past conversations",
+    description:
+      "Lets an agent search what was said in its project's earlier conversations.",
+    file: here("./search/tool.ts"),
+    group: searchGroup,
+  },
+  {
+    id: "afresh",
+    name: "Fresh start",
+    description: "Lets an agent clear a long context and go on from a note.",
+    file: here("./afresh/tool.ts"),
+    group: afreshGroup,
+  },
+  {
+    id: "change",
+    name: "Other folders",
+    description:
+      "Lets an agent ask you before it changes a file that is in no project.",
+    file: here("./change/tool.ts"),
+    group: changeGroup,
+  },
+  {
     id: "web",
     name: "Web",
-    description:
-      "Lets an agent search the web and read pages as text. Off by default.",
+    description: "Lets an agent search the web and read pages as text.",
     file: here("./web/tool.ts"),
     group: webGroup,
+  },
+  {
+    id: "cards",
+    name: "Cards",
+    description:
+      "Lets an agent show a table, a chart, a list to tick, buttons or a small page in the chat.",
+    file: here("./cards/tool.ts"),
+    group: cardsGroup,
+  },
+  {
+    id: "browser",
+    name: "Browser",
+    description:
+      "Lets an agent use web pages in a separate browser with an empty profile.",
+    file: here("./browser/tool.ts"),
+    group: browserGroup,
   },
   {
     id: "models",
@@ -62,6 +162,38 @@ export const BUILTINS: readonly BuiltinManifest[] = [
       "Lets an agent draw pictures with an image model, once an account that has one is connected.",
     file: here("./models/tool.ts"),
     group: imagesGroup,
+  },
+  {
+    id: "hearing",
+    name: "Speech to text",
+    description:
+      "Lets an agent write down what is said in a recording, once you added an engine for it.",
+    file: here("./media/tool.ts"),
+    group: hearingGroup,
+  },
+  {
+    id: "speaking",
+    name: "Text to speech",
+    description:
+      "Lets an agent read a text aloud into a file, once you added an engine for it.",
+    file: here("./media/tool.ts"),
+    group: speakingGroup,
+  },
+  {
+    id: "filming",
+    name: "Video",
+    description:
+      "Lets an agent make short clips, once an add-on that does is picked. Each one asks you first, with its cost.",
+    file: here("./media/film.ts"),
+    group: filmingGroup,
+  },
+  {
+    id: "computers",
+    name: "Other computers",
+    description:
+      "Lets an agent run a heavy command on another computer of yours, once you added one.",
+    file: here("./computers/tool.ts"),
+    group: computersGroup,
   },
   {
     id: "decisions",

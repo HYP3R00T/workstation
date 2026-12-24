@@ -1,6 +1,6 @@
 // Preferences › Conversations: how long an answer may go on and what happens to messages sent meanwhile (Answers),
-// how much of the model's window a conversation uses and when older messages become a summary (Context), and how
-// archived conversations go (Archive), with the archived ones listed to restore or delete.
+// how much of the model's window a conversation uses and when older messages become a summary (Context), what Core
+// notices for the agents (Habits), whether file changes can be undone (Files), and how archived conversations go (Archive), with the archived ones listed to restore or delete.
 
 import type { ConversationInfo, Workspace } from "@workstation/protocol";
 import type { PreferenceTab } from "@workstation/protocol/settings";
@@ -25,11 +25,15 @@ import {
   ConfirmDialog,
   type ConfirmSpec,
   deleteSpec,
-} from "@/features/conversations/WorkspaceDialogs.tsx";
-import { workspaceApi } from "@/features/conversations/workspace.ts";
-import { DeclaredRows, Fact, SliderSetting } from "./rows.tsx";
-import { SettingRow } from "./SettingRow.tsx";
-import { usePreferences } from "./use-preferences.tsx";
+} from "@/components/dialogs.tsx";
+import {
+  DeclaredRows,
+  Fact,
+  SliderSetting,
+} from "@/components/settings/DeclaredRows.tsx";
+import { SettingRow } from "@/components/settings/SettingRow.tsx";
+import { usePreferences } from "@/state/preferences.tsx";
+import { workspaceApi } from "@/state/workspace.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -54,6 +58,20 @@ export function ConversationsPage({
               "queue.steering",
               "queue.followUp",
               "queue.afterFailedRun",
+            ]}
+          />
+        </SettingsGroup>
+      </Section>
+      <Section
+        title="Workers"
+        info="Agents that other agents start. One that has to wait shows as Waiting its turn."
+      >
+        <SettingsGroup>
+          <DeclaredRows
+            keys={[
+              "agent.workersAtOnce",
+              "agent.taskMinutes",
+              "agent.taskTokens",
             ]}
           />
         </SettingsGroup>
@@ -100,6 +118,19 @@ export function ConversationsPage({
             Used by /compact. Automatic summaries use Durable's own prompt,
             which cannot be changed.
           </Fact>
+        </SettingsGroup>
+      </Section>
+      <Section
+        title="Habits"
+        info="Core notices these itself. An ordinary answer costs no extra model call."
+      >
+        <SettingsGroup>
+          <DeclaredRows keys={["habits.promises", "habits.failures"]} />
+        </SettingsGroup>
+      </Section>
+      <Section title="Files">
+        <SettingsGroup>
+          <DeclaredRows keys={["agents.wholeHome", "undo.keep"]} />
         </SettingsGroup>
       </Section>
       <Section

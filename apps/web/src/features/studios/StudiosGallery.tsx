@@ -3,15 +3,21 @@
 import { Button, cn, PageHeader, StatusIcon } from "@workstation/ui";
 import { DownloadIcon, LayoutGridIcon, SettingsIcon } from "lucide-react";
 import { useEffect } from "react";
-import { useShell } from "@/app/shell.tsx";
-import { openStudio, refreshStudios, useStudios } from "./runtime.ts";
+import { useShell } from "@/state/shell.ts";
+import {
+  openStudio,
+  refreshStudios,
+  screensToCome,
+  studiosWithScreens,
+  useStudios,
+} from "./runtime.ts";
 import { studioCover as cover } from "./StudiosList.tsx";
 
 export function StudiosGallery() {
   const shell = useShell();
   const { list, loaded } = useStudios();
   useEffect(() => void refreshStudios(), []);
-  const studios = list?.studios ?? [];
+  const studios = studiosWithScreens(list);
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PageHeader
@@ -43,7 +49,7 @@ export function StudiosGallery() {
               </li>
             ) : null}
             {studios.map((studio) => {
-              const screen = loaded[studio.id]?.screens[0];
+              const screen = loaded[studio.id]?.added.screens[0];
               // Core may run a studio whose screens then fail in this window: say so on the card.
               const problem = studio.error ?? loaded[studio.id]?.error;
               const awake = studio.enabled && studio.running;
@@ -52,6 +58,7 @@ export function StudiosGallery() {
                 : awake
                   ? "awake"
                   : "asleep";
+              const coming = screensToCome(studio, loaded[studio.id]);
               const open = () =>
                 studio.enabled && screen !== undefined
                   ? openStudio({
@@ -65,6 +72,7 @@ export function StudiosGallery() {
                   <button
                     type="button"
                     onClick={open}
+                    disabled={coming}
                     className="group flex size-full flex-col overflow-hidden rounded-xl bg-card text-left outline-none transition-[box-shadow,transform] hover:-translate-y-px hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <div
@@ -101,7 +109,9 @@ export function StudiosGallery() {
                           ? "off, turn it on in Preferences"
                           : screen === undefined
                             ? problem === undefined
-                              ? "no screens built"
+                              ? coming
+                                ? "loading its screens…"
+                                : "no screens built"
                               : "its screens did not load"
                             : (studio.folder.split("/").at(-1) ?? studio.id)}
                       </p>

@@ -7,14 +7,14 @@ import type { AgentToolProblem } from "@workstation/protocol";
  * Claude Code's tool names, lower-cased, and ours. Grep and Glob only read files here, so they map to `read`: a
  * read-only agent must not be given the shell to search with.
  */
-export const CLAUDE_TOOLS: Readonly<Record<string, readonly string[]>> = {
+const CLAUDE_TOOLS: Readonly<Record<string, readonly string[]>> = {
   read: ["read"],
   grep: ["read"],
   glob: ["read"],
   write: ["write"],
   edit: ["edit"],
   multiedit: ["edit"],
-  bash: ["bash"],
+  bash: ["bash", "commands"],
   // The three tools `agent` replaced on 2026-12-20, which agent files written before then may still name.
   subagent: ["agent"],
   background_agent: ["agent"],
@@ -27,7 +27,8 @@ export function mapToolName(
   has: (tool: string) => boolean,
 ): string[] {
   const own = name.trim();
-  if (has(own)) return [own];
+  // The shell comes with the tool that reads what it runs in the background.
+  if (has(own) && own !== "bash") return [own];
   const mapped = CLAUDE_TOOLS[own.toLowerCase()] ?? [];
   return mapped.filter(has);
 }
@@ -55,7 +56,9 @@ export function narrowTools<T extends { name: string }>(
       available.some((item) => item.name === tool),
     );
     for (const tool of on) allowed.add(tool);
-    if (on.length === 0) problems.push({ name, problem: "off" });
+    // The first is the tool itself, the rest only go with it.
+    if (!on.some((tool) => tool === mapped[0]))
+      problems.push({ name, problem: "off" });
   }
   return {
     tools: available.filter((tool) => allowed.has(tool.name)),

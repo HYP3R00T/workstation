@@ -1,5 +1,5 @@
-// The Preferences page, shown in the main area; its categories are in the secondary sidebar (PreferencesNav), in three
-// groups: This browser, Agents and Machine. Most tabs have a page of their own made of the shared settings parts; a
+// The Preferences page, shown in the main area; its categories are in the secondary sidebar (PreferencesNav), in four
+// groups: This browser, Agents, Abilities and Machine. Most tabs have a page of their own made of the shared settings parts; a
 // tab without one lists the settings declared for it. The Reset button resets the declared settings the page draws.
 import type {
   CoordinatorProfile,
@@ -15,50 +15,47 @@ import {
 } from "@workstation/protocol/settings";
 import {
   ErrorLine,
-  Hint,
   IconButton,
+  PageStart,
   ScrollArea,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   SettingsGroup,
 } from "@workstation/ui";
-import { ArrowLeftIcon, MonitorIcon, RotateCcwIcon } from "lucide-react";
+import { MonitorIcon, RotateCcwIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { ConfirmDialog, type ConfirmSpec } from "@/components/dialogs.tsx";
 import { SCOPES } from "@/components/scopes.tsx";
+import { DeclaredRows } from "@/components/settings/DeclaredRows.tsx";
+import { PAGE_WIDTH, PageWidth } from "@/components/settings/layout.tsx";
 import { AppearanceTab } from "@/features/appearance/AppearanceTab.tsx";
-import type { Status } from "@/features/chat/use-conversation.ts";
-import {
-  ConfirmDialog,
-  type ConfirmSpec,
-} from "@/features/conversations/WorkspaceDialogs.tsx";
 import { CoordinatorPreferences } from "@/features/coordinator/CoordinatorPreferences.tsx";
 import { MachineTabs } from "@/features/machines/MachineTabs.tsx";
 import { usePreferenceMachine } from "@/features/machines/preference-machine.ts";
+import { MemoryPage } from "@/features/memory/MemoryPage.tsx";
 import { PersonalizationPage } from "@/features/personalization/PersonalizationPage.tsx";
+import type { Status } from "@/state/connection.ts";
+import { usePreferences } from "@/state/preferences.tsx";
 import { AboutPage } from "./AboutPage.tsx";
 import { AgentsPage } from "./AgentsPage.tsx";
 import { ApplicationPage } from "./ApplicationPage.tsx";
+import { ComputersPage } from "./ComputersPage.tsx";
 import { ConversationsPage } from "./ConversationsPage.tsx";
 import { GeneralPage } from "./GeneralPage.tsx";
+import { HooksPage } from "./HooksPage.tsx";
 import { InstructionsPage } from "./InstructionsPage.tsx";
 import { KeyboardTab } from "./KeyboardTab.tsx";
-import { PAGE_WIDTH, PageWidth } from "./layout.tsx";
+import { McpPage } from "./McpPage.tsx";
 import { ModelsPage } from "./ModelsPage.tsx";
 import { NAV_TITLES } from "./PreferencesNav.tsx";
-import { DeclaredRows } from "./rows.tsx";
 import { SecretsPage } from "./SecretsPage.tsx";
 import { SkillsPage } from "./SkillsPage.tsx";
+import { SoundPage } from "./SoundPage.tsx";
 import { StudiosPage } from "./StudiosPage.tsx";
 import { ToolsPage } from "./ToolsPage.tsx";
-import { usePreferences } from "./use-preferences.tsx";
+import { WidgetsPage } from "./WidgetsPage.tsx";
 
 export function PreferencesPage({
   tab,
   onTab,
-  onClose,
   providers,
   status,
   coordinator,
@@ -66,7 +63,6 @@ export function PreferencesPage({
 }: {
   tab: PreferenceTab;
   onTab: (tab: PreferenceTab) => void;
-  onClose: () => void;
   providers: ProviderState | undefined;
   status: Status;
   coordinator: CoordinatorProfile | undefined;
@@ -82,21 +78,10 @@ export function PreferencesPage({
   const current = PREFERENCE_TABS.find((item) => item.id === tab);
   // A sub-page, such as About, names the page it opens from, which leads back.
   const parent = SUB_PAGES[tab];
-  const listed = PREFERENCE_TABS.filter(
-    (item) => SUB_PAGES[item.id] === undefined || item.id === tab,
-  );
   return (
     <section aria-label="Preferences" className="flex h-full min-h-0 flex-col">
-      <div className="flex h-11 shrink-0 items-center gap-2 pr-2 pl-4 max-[900px]:pl-2">
-        {/* On a narrow window the categories are in a drawer, so the way out sits here. */}
-        <IconButton
-          label="Close preferences"
-          className="min-[901px]:hidden"
-          onClick={onClose}
-        >
-          <ArrowLeftIcon />
-        </IconButton>
-        {/* On a narrow window the category menu on the right names the page. */}
+      <div className="flex h-11 shrink-0 items-center gap-2 pr-2 pl-4">
+        <PageStart />
         <span className="text-sm text-muted-foreground max-[900px]:hidden">
           Preferences
         </span>
@@ -110,17 +95,17 @@ export function PreferencesPage({
               onClick={() => onTab(parent)}
               className="text-sm text-muted-foreground hover:text-foreground max-[900px]:hidden"
             >
-              {NAV_TITLES[parent]?.title}
+              {NAV_TITLES[parent]}
             </button>
             <span className="text-sm text-muted-foreground/60 max-[900px]:hidden">
               /
             </span>
           </>
         )}
-        <h1 className="truncate text-sm font-medium max-[900px]:sr-only">
+        <h1 className="truncate text-sm font-medium">
           {tab === "coordinator"
             ? (coordinator?.name ?? current?.title)
-            : (NAV_TITLES[tab]?.title ?? current?.title)}
+            : NAV_TITLES[tab]}
         </h1>
         <div className="ml-auto flex shrink-0 items-center gap-2">
           {settings.some((setting) =>
@@ -147,12 +132,10 @@ export function PreferencesPage({
             </IconButton>
           ) : null}
           {current?.place === "client" ? (
-            <Hint label={SCOPES.client.hint}>
-              <span className="flex items-center gap-1.5 text-xs text-muted-foreground [&_svg]:size-3.5">
-                <MonitorIcon />
-                {SCOPES.client.label}
-              </span>
-            </Hint>
+            <span className="flex items-center gap-1.5 text-xs text-muted-foreground [&_svg]:size-3.5">
+              <MonitorIcon />
+              {SCOPES.client.label}
+            </span>
           ) : null}
           {current?.place === "machine" ? (
             <MachineTabs
@@ -161,36 +144,6 @@ export function PreferencesPage({
               status={status}
             />
           ) : null}
-          <Select
-            items={listed.map((item) => ({
-              value: item.id,
-              label:
-                item.id === "coordinator"
-                  ? (coordinator?.name ?? item.title)
-                  : item.title,
-            }))}
-            value={tab}
-            onValueChange={(next) => {
-              if (next !== null) onTab(next as PreferenceTab);
-            }}
-          >
-            <SelectTrigger
-              size="sm"
-              aria-label="Preference category"
-              className="min-[901px]:hidden"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent align="end">
-              {listed.map((item) => (
-                <SelectItem key={item.id} value={item.id}>
-                  {item.id === "coordinator"
-                    ? (coordinator?.name ?? item.title)
-                    : item.title}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
         </div>
       </div>
       {preferences.error !== undefined && tab !== "keyboard" ? (
@@ -235,6 +188,8 @@ function pageFor(
       return <KeyboardTab />;
     case "personalization":
       return <PersonalizationPage workspace={workspace} />;
+    case "memory":
+      return <MemoryPage state={providers} workspace={workspace} />;
     case "coordinator":
       return (
         <CoordinatorPreferences
@@ -253,12 +208,22 @@ function pageFor(
       return <SkillsPage />;
     case "tools":
       return <ToolsPage />;
+    case "mcp":
+      return <McpPage />;
+    case "sound":
+      return <SoundPage />;
+    case "widgets":
+      return <WidgetsPage />;
+    case "hooks":
+      return <HooksPage />;
     case "conversations":
       return <ConversationsPage onTab={onTab} workspace={workspace} />;
     case "advanced":
       return <GeneralPage />;
     case "secrets":
       return <SecretsPage workspace={workspace} />;
+    case "computers":
+      return <ComputersPage />;
     case "studios":
       return <StudiosPage />;
     case "about":

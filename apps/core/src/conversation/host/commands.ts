@@ -1,0 +1,73 @@
+// The background commands and the waiting calls of the conversations: tells each command's task when its process ended,
+// wakes the calls that wait for it, and ends the commands whose conversation is over. The tools are in tools/command/
+// and tools/wait/.
+import {
+  type ConversationId,
+  InboxDoc,
+  type SignalToken,
+  type TaskId,
+} from "../../engine/durable.ts";
+import type { CommandRecord } from "../../tools/command/process.ts";
+import { COMMAND_TASK, CommandEnded } from "../../tools/command/task.ts";
+import { WAIT_SIGNAL, WakeUp } from "../../tools/wait/tool.ts";
+import { context, HostPart } from "./part.ts";
+
+export class BackgroundCommands extends HostPart {
+  /** Before work resumes: a command the last Core ran ended with it. */
+  async start(): Promise<void> {
+    const { commands, waits } = this.env.tools;
+    waits.wake = (id, key) => void this.#signal(id, WakeUp, key, {});
+    waits.hasMessage = async (id) => {
+      const inbox = await this.env.harness.snapshot(
+        InboxDoc,
+        id as ConversationId,
+        context,
+      );
+      return inbox?.items.some((item) => item.mode !== "write") === true;
+    };
+    commands.isAwaited = waits.isAwaited;
+    commands.onEnd = (record) => {
+      void this.#ended(record);
+      waits.commandEnded(record.id);
+    };
+    for (const task of this.host.runs.tasks)
+      if (
+        task.kind === COMMAND_TASK &&
+        task.status === "sleeping" &&
+        !commands.isRunning(task.id)
+      )
+        await this.#ended({ id: task.id, how: "core" });
+    // What a call waits for may have happened while Core was off, and nothing watches for it yet: it looks again.
+    for (const { id, state } of Object.values(
+      this.host.runs.graph?.value.tasks ?? {},
+    ))
+      if (state.status === "sleeping")
+        for (const { signal, key } of state.signals ?? [])
+          if (signal === WAIT_SIGNAL)
+            await this.#signal(Number(id), WakeUp, key, {});
+  }
+
+  #ended({ id, how }: Pick<CommandRecord, "id" | "how">): Promise<void> {
+    return this.#signal(id, CommandEnded, "ended", { how: how ?? "exited" });
+  }
+
+  async #signal<T>(
+    id: number,
+    token: SignalToken<T>,
+    key: string,
+    value: T,
+  ): Promise<void> {
+    await this.env.harness
+      .signal(id as TaskId, token, key, value, context)
+      .catch((error: unknown) =>
+        this.env.log.warn(`could not wake task ${id}`, { error }),
+      );
+  }
+
+  /** Ends what a conversation has running: it is put away, or it is a helper that is done. */
+  stopAll(conversationId: number): void {
+    const { commands } = this.env.tools;
+    for (const { id } of commands.of(conversationId))
+      if (commands.isRunning(id)) void commands.stop(id);
+  }
+}

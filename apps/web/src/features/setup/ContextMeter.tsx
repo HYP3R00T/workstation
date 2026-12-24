@@ -14,8 +14,9 @@ import {
 } from "@workstation/ui";
 import { ListTreeIcon, ShrinkIcon } from "lucide-react";
 import { useState } from "react";
-import { useToolbox } from "@/features/split/pane.tsx";
+import { compactConversation } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
+import { useToolbox } from "@/state/toolbox.ts";
 import {
   ContextBar,
   ContextRows,
@@ -27,24 +28,6 @@ const compact = new Intl.NumberFormat(undefined, {
   notation: "compact",
   maximumFractionDigits: 1,
 });
-
-/** Asks Core to summarize older messages now; a problem to show, or undefined when it did. */
-async function compactConversation(id: number): Promise<string | undefined> {
-  const response = await fetch(`/api/conversations/${id}/compact`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: "{}",
-  }).catch(() => undefined);
-  if (response === undefined) return "Core did not answer. Is it running?";
-  const body = (await response.json().catch(() => ({}))) as {
-    compacted?: boolean;
-    error?: string;
-  };
-  if (!response.ok) return body.error ?? `Core answered ${response.status}.`;
-  return body.compacted === false
-    ? "There is too little to summarize yet."
-    : undefined;
-}
 
 export function ContextMeter({
   conversationId,

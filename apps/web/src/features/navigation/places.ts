@@ -5,9 +5,9 @@ import {
   PREFERENCE_TABS,
   type PreferenceTab,
 } from "@workstation/protocol/settings";
-import type { Activity } from "@/app/shell.tsx";
-import type { ProjectTab } from "@/features/projects/project-page.ts";
 import type { StudioView } from "@/features/studios/runtime.ts";
+import type { ProjectTab } from "@/state/project-page.ts";
+import type { Activity } from "@/state/shell.ts";
 
 export type Place =
   | {
@@ -23,7 +23,6 @@ export type Place =
 
 const AREAS = [
   "home",
-  "machines",
   "inbox",
   "schedules",
   "activity",
@@ -69,6 +68,8 @@ export function placeOf(hash: string): Place | undefined {
   if (first === undefined) return undefined;
   if ((AREAS as readonly string[]).includes(first) && second === undefined)
     return { kind: "area", area: first as (typeof AREAS)[number] };
+  // What Athena sends for a preview: they are opened from there.
+  if (first === "preview") return { kind: "preferences", tab: "about" };
   if (first === "preferences") {
     if (second === "project" && third !== undefined)
       return { kind: "preferences", tab: "appearance", project: third };

@@ -1,812 +1,596 @@
-// The studio loader: finds studios in Core's studio folder and the owner's extra folders, runs the Core part of each
-// one switched on, builds its screens for the app, and reloads both when its files change. A studio is not sandboxed:
-// its code runs inside Core as the owner. What it registers through its context is tracked so a stop or a reload takes
-// all of it back. The design note is docs/discovery/studio-plugins.md.
+// The studio loader: finds studios in Core's studio folder and the owner's extra folders, runs the Core part of each one
+// switched on in a process of its own, builds its screens for the app, and reloads both when its files change. A studio
+// is held to what the owner agreed to (asks.ts). Its process keeps a crash or an endless loop from reaching Core and the other
+// studios; one that crashes is started again a few times. The design note is docs/designs/studios.md.
 
-import { randomUUID } from "node:crypto";
-import { type FSWatcher, watch } from "node:fs";
-import {
-  mkdir,
-  readdir,
-  readFile,
-  rm,
-  stat,
-  writeFile,
-} from "node:fs/promises";
-import { join, relative, resolve, sep } from "node:path";
-import { pathToFileURL } from "node:url";
+import { mkdir, stat } from "node:fs/promises";
+import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import type {
-  Project,
+  ServerEvent,
+  StudioActionResult,
+  StudioAsks,
   StudioInfo,
   StudioList,
+  StudioProblem,
+  StudioSave,
   StudioStreamEvent,
+  UndoStudio,
 } from "@workstation/protocol";
-import { provenance } from "@workstation/protocol";
-import type {
-  RouteHandler,
-  StudioContext,
-  StudioManifest,
-  StudioRequest,
-  StudioResponse,
-  StudioTool,
-} from "@workstation/studio-api";
-import { build } from "rolldown";
-import { z } from "zod";
+import type { StudioManifest, StudioRequest } from "@workstation/studio-api";
 import type { ConversationHost } from "../conversation/host.ts";
-import {
-  defineExtension,
-  defineTool,
-  type ToolRegistration,
-} from "../engine/durable.ts";
-import { unsafe } from "../engine/schema.ts";
-import { RequestError } from "../errors.ts";
 import type { Logger } from "../logging/logger.ts";
-import { writePrivateFile } from "../storage/home.ts";
-import type { ToolGroupEntry } from "../tools/catalog.ts";
-import { studioStyles, webFolder } from "./styles.ts";
+import type { Media } from "../media/media.ts";
+import type { SecretStore } from "../secrets/store.ts";
+import { messageOf, RequestError } from "../shared/errors.ts";
+import { given } from "../shared/given.ts";
+import type { Yeses } from "../storage/yeses.ts";
+import { AddOns } from "./add-ons.ts";
+import { askedBy } from "./asks.ts";
+import { type Bringing, bring } from "./brings.ts";
+import { StudioConfig } from "./config.ts";
+import { studioProject } from "./conversations.ts";
+import { copyTemplate, studioId } from "./create.ts";
+import { packData } from "./data-file.ts";
+import {
+  apiMisfit,
+  type FoundStudio,
+  findStudios,
+  readStudio,
+} from "./manifest.ts";
+import { offer, offeredIn, offerPlace, unoffer } from "./offer.ts";
+import { type SettingValue, StudioSettings } from "./settings.ts";
+import { share } from "./share.ts";
+import { askOther, tellUsers } from "./sharing.ts";
+import { Studio, type StudioTiming } from "./studio.ts";
+import { actionsOf } from "./tool-group.ts";
 
-const Manifest = z.object({
-  id: z
-    .string()
-    .regex(/^[a-z][a-z0-9-]{0,39}$/, "lower-case letters, digits and dashes"),
-  name: z.string().min(1).max(80),
-  description: z.string().max(400).optional(),
-  version: z.string().max(40).optional(),
-  workstation: z.string().optional(),
-  core: z.string().optional(),
-  web: z.string().optional(),
-});
+/** How often Core looks for studio folders that came, changed or went. */
+const LOOK_MS = 2_000;
 
-const Config = z.object({
-  enabled: z.record(z.string(), z.boolean()).default({}),
-  folders: z.array(z.string()).default([]),
-});
-type Config = z.infer<typeof Config>;
+class StudioError extends RequestError {}
 
-/** Imports the screens may use from the app, which hands them over instead of each studio bundling its own copy. */
-const SHARED = /^(react|react-dom|@workstation\/ui|lucide-react)(\/|$)/;
-/** Changes to these are never a studio's code. */
-const IGNORED = /(^|[/\\])(node_modules|\.git|dist|\.build)([/\\]|$)/;
-const SETTLE_MS = 250;
+/** How long Core's own start waits for the studios. */
+const OPEN_MS = 5_000;
 
-export class StudioError extends RequestError {}
+type Listener = (
+  event: Extract<ServerEvent, { type: "studios" | "studio" }>,
+) => void;
 
-type Running = {
-  tools: StudioTool<Record<string, unknown>>[];
-  routes: Map<string, RouteHandler>;
-  stops: (() => void | Promise<void>)[];
-  /** The module's activate, to start it again if its replacement fails. */
-  activate: (ctx: StudioContext) => unknown;
-};
-
-type Entry = {
-  manifest: StudioManifest;
-  folder: string;
-  running?: Running;
-  error?: string;
-  web?: { code: string; css: string; version: number };
-  webError?: string;
-  listeners: Set<(event: StudioStreamEvent) => void>;
-  watcher?: FSWatcher;
-  timer?: NodeJS.Timeout;
-  changed: Set<string>;
-  builds: number;
-  /** Reloads one after another, never two at once. */
-  queue: Promise<void>;
-};
-
-export type StudioHostOptions = {
-  /** Core's own studio folder, always looked in. */
+type StudioHostOptions = StudioTiming & {
+  /** The owner's studio folder, always looked in: new studios are made here. */
   home: string;
+  /** Where studios were kept before, in the machine folder. Still looked in. */
+  older?: string;
   /** Where each studio's data folder goes. */
   data: string;
+  sandboxes: string;
+  /** Where the save points of their code go. */
+  saves: string;
+  yeses: Yeses;
   /** Which are switched on, and the extra folders. */
   config: string;
   conversations: ConversationHost;
+  media: Media;
+  secrets: SecretStore;
   log: Logger;
-  /** Watch studio folders and reload on change. On by default; tests turn it off and call `reload`. */
-  watch?: boolean;
-};
+} & Bringing;
 
 export class StudioHost {
   readonly #options: StudioHostOptions;
-  #config: Config = { enabled: {}, folders: [] };
-  readonly #entries = new Map<string, Entry>();
+  readonly #config: StudioConfig;
+  readonly #settings: StudioSettings;
+  readonly #entries = new Map<string, Studio>();
+  /** Those from a link. */
+  readonly addOns: AddOns;
   #closed = false;
+  /** What the last look found. */
+  #found: readonly FoundStudio[] = [];
+  /** Scans one after another, never two at once. */
+  #scans: Promise<void> = Promise.resolve();
+  #looking: NodeJS.Timeout | undefined;
+  readonly #listeners = new Set<Listener>();
 
-  private constructor(options: StudioHostOptions) {
+  private constructor(options: StudioHostOptions, config: StudioConfig) {
     this.#options = options;
+    this.#config = config;
+    this.#settings = new StudioSettings(config, options.secrets);
+    this.addOns = new AddOns({
+      ...options,
+      config,
+      settings: this.#settings,
+      files: options.localLinks === true,
+      folderOf: (id) => this.#entries.get(id)?.folder,
+      info: (id) => this.get(id),
+      forget: async (id) => {
+        await unoffer(options.conversations, id);
+        await options.media.forget(id);
+      },
+      enable: (id, on, agreed) => this.setEnabled(id, on, agreed),
+      agree: (id, mark) => this.#entry(id).agree(mark),
+      apart: async (id, work) => {
+        const turn = this.#scans.then(async () => {
+          await this.#entries.get(id)?.stop();
+          await work();
+        });
+        this.#scans = turn.catch(() => {});
+        await turn.finally(() => this.scan());
+      },
+    });
   }
 
   static async open(options: StudioHostOptions): Promise<StudioHost> {
-    const host = new StudioHost(options);
-    try {
-      host.#config = Config.parse(
-        JSON.parse(await readFile(options.config, "utf8")),
-      );
-    } catch {
-      host.#config = { enabled: {}, folders: [] };
-    }
+    const host = new StudioHost(
+      options,
+      await StudioConfig.open(options.config),
+    );
     await mkdir(options.home, { recursive: true });
-    await host.scan();
+    // One that is slow to start does not hold up Core.
+    await Promise.race([host.scan(), delay(OPEN_MS)]);
+    if (options.watch !== false) host.#lookLater();
     return host;
   }
 
+  /** Looks for studio folders now and then: a look reads a few small files, and works where watching a folder does not. */
+  #lookLater(): void {
+    if (this.#closed) return;
+    this.#looking = setTimeout(async () => {
+      const found = await findStudios(this.#parents(), this.#options.shipped);
+      if (
+        JSON.stringify(found) !== JSON.stringify(this.#found) &&
+        !this.#closed
+      )
+        await this.scan().catch((error: unknown) =>
+          this.#options.log.warn("could not take the studios", { error }),
+        );
+      this.#lookLater();
+    }, LOOK_MS);
+    this.#looking.unref();
+  }
+
+  #parents(): string[] {
+    const { home, older } = this.#options;
+    return [
+      home,
+      ...(older === undefined ? [] : [older]),
+      ...this.#config.folders,
+    ];
+  }
+
   /** Finds the studios in every folder, starts those switched on, and stops those gone or switched off. */
-  async scan(): Promise<void> {
-    const found = new Map<
-      string,
-      { manifest: StudioManifest; folder: string }
-    >();
-    for (const parent of [this.#options.home, ...this.#config.folders]) {
-      // A folder may itself be a studio, or hold studio folders.
-      const candidates = [parent];
-      try {
-        for (const item of await readdir(parent, { withFileTypes: true }))
-          if (item.isDirectory()) candidates.push(join(parent, item.name));
-      } catch {
-        continue;
-      }
-      for (const folder of candidates) {
-        const manifest = await readManifest(folder);
-        if (manifest === undefined || found.has(manifest.id)) continue;
-        found.set(manifest.id, { manifest, folder });
-      }
-    }
-    for (const [id, entry] of this.#entries)
-      if (!found.has(id) || found.get(id)?.folder !== entry.folder) {
-        await this.#stop(entry);
+  scan(): Promise<void> {
+    const scan = this.#scans.then(async () => {
+      this.#found = await findStudios(this.#parents(), this.#options.shipped);
+      await this.#take(this.#found);
+      await this.#bring();
+    });
+    this.#scans = scan.catch(() => {});
+    return scan;
+  }
+
+  async #take(found: readonly FoundStudio[]): Promise<void> {
+    for (const [id, entry] of this.#entries) {
+      // A studio.json that an edit broke keeps the studio as it was.
+      const now = found.find((item) => item.folder === entry.folder);
+      if (now === undefined || (now.manifest && now.manifest.id !== id)) {
+        await entry.stop();
         this.#entries.delete(id);
       }
-    for (const [id, { manifest, folder }] of found) {
+    }
+    const starts: Promise<void>[] = [];
+    for (const { manifest, missing = [], folder } of found) {
+      if (manifest === undefined) continue;
+      const { id } = manifest;
       let entry = this.#entries.get(id);
       if (entry === undefined) {
-        entry = {
-          manifest,
-          folder,
-          listeners: new Set(),
-          changed: new Set(),
-          builds: 0,
-          queue: Promise.resolve(),
-        };
+        entry = this.#makeEntry(manifest, folder);
         this.#entries.set(id, entry);
-      } else entry.manifest = manifest;
-      if (this.#config.enabled[id] === true) await this.#start(entry);
-      else await this.#stop(entry);
+      }
+      entry.manifest = manifest;
+      entry.missing = missing;
+      // Studios start side by side: a slow one holds up no other.
+      if (entry.enabled) starts.push(entry.start());
     }
+    await Promise.all(starts);
+  }
+
+  /** Why the studio.json in a folder cannot be read, if it cannot. */
+  #unreadable(folder: string): string | undefined {
+    return this.#found.find((item) => item.folder === folder)?.error;
   }
 
   list(): StudioList {
+    const entries = [...this.#entries.values()];
     return {
-      studios: [...this.#entries.values()].map((entry) => this.#info(entry)),
+      studios: entries.map((entry) => entry.info()),
       folders: this.#config.folders,
       home: this.#options.home,
+      unreadable: this.#found.flatMap(({ folder, error }) =>
+        error === undefined || entries.some((item) => item.folder === folder)
+          ? []
+          : [{ folder, error }],
+      ),
     };
+  }
+
+  /**
+   * Sends the list now and whenever a studio comes, goes or is switched, a studio's info when it changes (a rebuild, a
+   * reload, an error), and the events the Core parts emit.
+   */
+  subscribe(listener: Listener): () => void {
+    this.#listeners.add(listener);
+    listener({ type: "studios", list: this.list() });
+    return () => this.#listeners.delete(listener);
+  }
+
+  #tellList(): void {
+    this.#send({ type: "studios", list: this.list() });
   }
 
   get(id: string): StudioInfo {
-    return this.#info(this.#entry(id));
+    return this.#entry(id).info();
   }
 
-  async setEnabled(id: string, enabled: boolean): Promise<StudioInfo> {
+  /** `agreed` is the mark of what the person was shown it asks for, when they said yes to that. */
+  async setEnabled(
+    id: string,
+    enabled: boolean,
+    agreed?: string,
+  ): Promise<StudioInfo> {
     const entry = this.#entry(id);
-    this.#config = {
-      ...this.#config,
-      enabled: { ...this.#config.enabled, [id]: enabled },
+    const waited = entry.waits && entry.core.running;
+    if (agreed !== undefined) await entry.agree(agreed);
+    await this.#config.setOn(id, enabled);
+    if (enabled) await entry.start();
+    else await entry.stop();
+    if (enabled && waited && !entry.waits) await entry.reload();
+    await this.#bring();
+    return entry.info();
+  }
+
+  /**
+   * Sets a studio's settings; null goes back to the default, or takes a secret away. A folder the person chooses here is
+   * their yes to it; one an agent sets waits for that.
+   */
+  async set(
+    id: string,
+    change: Record<string, SettingValue | null>,
+    byPerson = false,
+  ): Promise<StudioInfo> {
+    const entry = this.#entry(id);
+    const before = entry.asks;
+    await this.#settings.set(entry.manifest, change);
+    const { asks } = entry;
+    if (asks !== undefined && asks.mark !== before?.mark) {
+      if (byPerson && before?.agreed !== false) await entry.agree(asks.mark);
+      if (entry.enabled) await entry.reload();
+    } else entry.core.settingsChanged();
+    this.#tellList();
+    return entry.info();
+  }
+
+  /** Its tools, and where else than in its own project they are on. */
+  offeredIn(id: string) {
+    return offeredIn(this.#options.conversations, id);
+  }
+
+  /** The name of the project meant, or "everywhere". */
+  offerPlace(to: string): string {
+    const project = offerPlace(this.#options.conversations, to);
+    return project === undefined ? to : `in ${project.name}`;
+  }
+
+  /** Switches its tools on or off in another project, or everywhere. */
+  offer(id: string, to: string, on: boolean): Promise<void> {
+    return offer(
+      this.#options.conversations,
+      this.#entry(id).manifest.id,
+      to,
+      on,
+    );
+  }
+
+  /** Puts what the studios that are on bring in its places (brings.ts), and tells the list. */
+  async #bring(): Promise<void> {
+    if (this.#closed) return;
+    const workspace = this.#options.conversations.workspace();
+    await bring(
+      this.#options,
+      [...this.#entries.values()].filter(
+        ({ manifest }) =>
+          this.#config.isOn(manifest.id) && apiMisfit(manifest) === undefined,
+      ),
+      (id) => {
+        const project = studioProject(this.#options.conversations, id);
+        return project === undefined
+          ? undefined
+          : workspace.sections.find((item) => item.projectId === project.id)
+              ?.id;
+      },
+      (id, what, error) =>
+        this.#entries.get(id)?.problems.add("start", what, error),
+    );
+    this.#tellList();
+  }
+
+  /** Makes a studio from the template, in the owner's studio folder unless `folder` says where, and switches it on. */
+  async create(input: {
+    name: string;
+    description?: string;
+    folder?: string;
+    conversationId: number;
+  }): Promise<StudioInfo> {
+    const id = studioId(input.name);
+    const folder = input.folder ?? join(this.#options.home, id);
+    if (
+      this.#entries.has(id) ||
+      (await stat(folder).catch(() => undefined)) !== undefined
+    )
+      throw new StudioError(
+        409,
+        `There is already a studio ${id}, or something at ${folder}.`,
+      );
+    await copyTemplate(folder, {
+      id,
+      name: input.name,
+      description: input.description ?? "",
+    });
+    await this.#config.setMadeIn(id, input.conversationId);
+    if (input.folder !== undefined)
+      await this.#config.setFolders([...this.#config.folders, folder]);
+    await this.scan();
+    return this.setEnabled(id, true);
+  }
+
+  /** The conversation an agent made the studio in, if one did. */
+  madeIn(id: string): number | undefined {
+    return this.#config.madeIn(id);
+  }
+
+  /** What a folder kept elsewhere holds, which `add` would bring here. */
+  async at(
+    folder: string,
+  ): Promise<{ id: string; name: string; asks?: StudioAsks | undefined }> {
+    const found = await readStudio(folder);
+    if (found?.manifest === undefined)
+      throw new StudioError(
+        400,
+        found?.error ?? `${folder} is not a studio: it has no studio.json.`,
+      );
+    const known = this.#entries.get(found.manifest.id);
+    if (known !== undefined)
+      throw new StudioError(
+        409,
+        `There is already a studio ${known.manifest.id}, in ${known.folder}.`,
+      );
+    const { id, name } = found.manifest;
+    return {
+      id,
+      name,
+      asks: askedBy(found.manifest, {
+        settings: this.#settings,
+        yeses: this.#options.yeses,
+      }),
     };
-    if (!enabled) delete this.#config.enabled[id];
-    await this.#save();
-    if (enabled) await this.#start(entry);
-    else await this.#stop(entry);
-    return this.#info(entry);
+  }
+
+  /** Runs a studio from where it is: its folder stays there, a repository of its own if it is one. */
+  async add(folder: string, agreed?: string): Promise<StudioInfo> {
+    const { id } = await this.at(folder);
+    await this.setFolders([...this.#config.folders, folder]);
+    return this.setEnabled(id, true, agreed);
+  }
+
+  /** Forgets a studio kept elsewhere. Its folder and its data stay. */
+  async forget(id: string): Promise<void> {
+    const { folder } = this.#entry(id);
+    if (!this.#config.folders.includes(folder))
+      throw new StudioError(
+        400,
+        `${id} is not kept elsewhere: it is in ${folder}. Switch it off instead.`,
+      );
+    await this.setEnabled(id, false);
+    await this.setFolders(this.#config.folders.filter((one) => one !== folder));
   }
 
   async setFolders(folders: string[]): Promise<StudioList> {
-    const checked: string[] = [];
-    for (const folder of folders) {
-      const path = resolve(folder);
-      const info = await stat(path).catch(() => undefined);
-      if (info?.isDirectory() !== true)
-        throw new StudioError(
-          400,
-          `${folder} is not a folder on this machine.`,
-        );
-      if (!checked.includes(path)) checked.push(path);
-    }
-    this.#config = { ...this.#config, folders: checked };
-    await this.#save();
+    await this.#config.setFolders(folders);
     await this.scan();
     return this.list();
   }
 
-  /** The bundle of a studio's screens, for the app to load. */
-  webCode(id: string): string {
-    const entry = this.#entry(id);
-    if (entry.web === undefined)
-      throw new StudioError(
-        404,
-        entry.webError ?? `${entry.manifest.name} has no screens built.`,
-      );
-    return entry.web.code;
+  /** Someone has one of its screens open: it stays awake for a while. */
+  open(id: string): Promise<void> {
+    return this.#entry(id).core.open();
   }
 
-  /** The styles of a studio's screens: the Tailwind classes they use, and their own CSS. */
-  webStyles(id: string): string {
-    return this.#entry(id).web?.css ?? "";
+  /** A studio's newest errors, newest first. */
+  problems(id: string): readonly StudioProblem[] {
+    return this.#entry(id).problems.list;
+  }
+
+  /** The bundle of a studio's screens, and their styles: the Tailwind classes they use, and their own CSS. */
+  web(id: string): { code: string; css: string } {
+    const { manifest, web } = this.#entry(id);
+    if (web.code === undefined)
+      throw new StudioError(
+        404,
+        web.error ?? `${manifest.name} has no screens built.`,
+      );
+    return { code: web.code, css: web.css };
   }
 
   /** Calls one of a running studio's routes. */
   async call(
     id: string,
-    request: StudioRequest,
+    request: Omit<StudioRequest, "params">,
   ): Promise<{ status: number; body: unknown }> {
     const entry = this.#entry(id);
-    const handler = entry.running?.routes.get(
-      `${request.method} ${request.path}`,
-    );
-    if (handler === undefined)
-      throw new StudioError(
-        404,
-        `${entry.manifest.name} has no route ${request.method} ${request.path}.`,
-      );
+    if (!entry.enabled)
+      throw new StudioError(404, `${entry.manifest.name} is switched off.`);
     try {
-      return answerOf(await handler(request));
+      const answer = await entry.core.route(request);
+      if (answer !== undefined) return answer;
     } catch (error) {
       this.#options.log.warn(`studio ${id} route ${request.path} failed`, {
         error,
       });
+      entry.problems.add(
+        "run",
+        `Route ${request.method} ${request.path}`,
+        error,
+      );
       return { status: 500, body: { error: messageOf(error) } };
+    }
+    throw new StudioError(
+      404,
+      `${entry.manifest.name} has no route ${request.method} ${request.path}.`,
+    );
+  }
+
+  /** Does one of its actions for the person. */
+  async act(
+    id: string,
+    name: string,
+    args: Record<string, unknown>,
+  ): Promise<StudioActionResult> {
+    const { core } = this.#entry(id);
+    if (!actionsOf(core.tools).some((action) => action.name === name))
+      throw new StudioError(404, `${id} has no action ${name} now.`);
+    try {
+      return await core.tool({ name, args, conversationId: undefined });
+    } catch (error) {
+      return { text: messageOf(error), isError: true };
     }
   }
 
-  /** Follows a studio: its info when it changes (a rebuild, a reload, an error) and the events its Core part emits. */
-  follow(id: string, listener: (event: StudioStreamEvent) => void): () => void {
+  /** Takes back the newest change, or the step given; or does again what was taken back. */
+  async undo(id: string, which: UndoStudio): Promise<StudioActionResult> {
+    const { redo = false } = which;
+    try {
+      const done = await this.#entry(id).core.undo({
+        redo,
+        ...given({ id: which.step }),
+      });
+      if (done === undefined)
+        return {
+          text: redo ? "Nothing to redo." : "Nothing to undo.",
+          isError: true,
+        };
+      const what = redo ? "Done again" : "Undone";
+      return {
+        text: done.label === "" ? `${what}.` : `${what}: ${done.label}`,
+        ...given({ step: done.step }),
+      };
+    } catch (error) {
+      return { text: messageOf(error), isError: true };
+    }
+  }
+
+  /** The save points of its code, newest first. */
+  saves(id: string): Promise<StudioSave[]> {
+    return this.#entry(id).saved();
+  }
+
+  /** Puts its code back as it was at a save point; gives what became of it, and the files that would not go back. */
+  async back(id: string, save: number): Promise<string[]> {
+    return this.#entry(id).back(save);
+  }
+
+  /** Stops one of its jobs. */
+  async stopJob(id: string, job: number): Promise<void> {
+    if (!(await this.#entry(id).core.stopJob(job)))
+      throw new StudioError(404, "That job is not under way any more.");
+  }
+
+  /** Stops the jobs of every studio. */
+  async stopJobs(): Promise<void> {
+    await Promise.all(
+      [...this.#entries.values()].flatMap(({ core }) =>
+        core.jobs
+          .filter((job) => job.endedAt === undefined)
+          .map((job) => core.stopJob(job.id).catch(() => false)),
+      ),
+    );
+  }
+
+  /** The process of each studio that runs, with the studio's name. */
+  processes(): Map<number, string> {
+    return new Map(
+      [...this.#entries.values()].flatMap(({ core, manifest }) =>
+        core.pid === undefined ? [] : [[core.pid, manifest.name] as const],
+      ),
+    );
+  }
+
+  /** Its data as one file, for the caller to send and remove with its folder. */
+  async packData(id: string): Promise<string> {
+    const { manifest, dataFolder } = this.#entry(id);
+    return packData(manifest, dataFolder);
+  }
+
+  /** Its code as others would get it; with the `mark` of what was shown, also as a file, as `packData` gives. */
+  share(id: string, mark?: string) {
+    return share(this.#entry(id), this.#options.secrets.allValues(), mark);
+  }
+
+  takeData(id: string, file: string): Promise<string> {
+    return this.#entry(id).takeData(file);
+  }
+
+  /** Shows one of its screens to a person who has the conversation, or the studio, open. */
+  show(
+    id: string,
+    view: Omit<Extract<StudioStreamEvent, { kind: "show" }>, "kind">,
+  ): void {
     const entry = this.#entry(id);
-    entry.listeners.add(listener);
-    return () => entry.listeners.delete(listener);
+    if (!entry.enabled)
+      throw new StudioError(409, `${entry.manifest.name} is switched off.`);
+    entry.publish({ kind: "show", ...view });
   }
 
   /** Reloads a studio now, as a change to its files would: for tests, and the studios page's reload button. */
   async reload(id: string): Promise<StudioInfo> {
     const entry = this.#entry(id);
-    if (this.#config.enabled[id] === true) {
-      entry.changed.add("studio.json");
-      await this.#flush(entry);
+    if (entry.enabled) {
+      await entry.reload();
+      await this.#bring();
     }
-    return this.#info(entry);
+    return entry.info();
   }
 
   async close(): Promise<void> {
     this.#closed = true;
-    for (const entry of this.#entries.values()) await this.#stop(entry);
+    for (const entry of this.#entries.values()) entry.close();
+    clearTimeout(this.#looking);
+    await Promise.all([...this.#entries.values()].map((it) => it.stop()));
+    await this.#scans;
   }
 
-  #entry(id: string): Entry {
+  #entry(id: string): Studio {
     const entry = this.#entries.get(id);
     if (entry === undefined)
       throw new StudioError(404, `There is no studio ${id}.`);
     return entry;
   }
 
-  #info(entry: Entry): StudioInfo {
-    const { manifest } = entry;
-    const project = this.#project(manifest.id);
-    const error = entry.error ?? entry.webError;
-    return {
-      id: manifest.id,
-      name: manifest.name,
-      description: manifest.description ?? "",
-      version: manifest.version ?? "0.0.0",
-      folder: entry.folder,
-      enabled: this.#config.enabled[manifest.id] === true,
-      ...(project === undefined ? {} : { projectId: project.id }),
-      hasWeb: manifest.web !== undefined,
-      ...(entry.web === undefined ? {} : { webVersion: entry.web.version }),
-      ...(error === undefined ? {} : { error }),
-      running: entry.running !== undefined,
-    };
-  }
-
-  #project(id: string): Project | undefined {
-    return this.#options.conversations
-      .workspace()
-      .projects.find((project) => project.studio === id);
-  }
-
-  async #save(): Promise<void> {
-    await writePrivateFile(
-      this.#options.config,
-      `${JSON.stringify(this.#config, null, 2)}\n`,
-    );
-  }
-
-  #publish(entry: Entry, event: StudioStreamEvent): void {
-    for (const listener of entry.listeners) {
+  #send(event: Parameters<Listener>[0]): void {
+    for (const listener of this.#listeners) {
       try {
         listener(event);
       } catch {}
     }
   }
 
-  /** Starts a studio switched on: its project, its Core part, its screens, and the watch on its folder. */
-  async #start(entry: Entry): Promise<void> {
-    if (this.#closed) return;
-    const { manifest } = entry;
-    if (this.#project(manifest.id) === undefined)
-      await this.#options.conversations.createProject(
-        { name: manifest.name, folders: [entry.folder], icon: "layers" },
-        manifest.id,
-      );
-    if (entry.running === undefined && manifest.core !== undefined) {
-      entry.changed.add(manifest.core);
-      await this.#flush(entry);
-    } else if (entry.web === undefined && manifest.web !== undefined) {
-      entry.changed.add(manifest.web);
-      await this.#flush(entry);
-    }
-    if (entry.watcher === undefined && this.#options.watch !== false) {
-      try {
-        entry.watcher = watch(
-          entry.folder,
-          { recursive: true },
-          (_event, name) => {
-            if (name === null || IGNORED.test(name)) return;
-            entry.changed.add(name);
-            clearTimeout(entry.timer);
-            entry.timer = setTimeout(() => void this.#flush(entry), SETTLE_MS);
-          },
-        );
-        entry.watcher.on("error", () => {});
-      } catch (error) {
-        this.#options.log.warn(`cannot watch studio ${manifest.id}`, { error });
-      }
-    }
-  }
-
-  async #stop(entry: Entry): Promise<void> {
-    clearTimeout(entry.timer);
-    entry.watcher?.close();
-    delete entry.watcher;
-    await entry.queue;
-    if (entry.running !== undefined)
-      await this.#deactivate(entry, entry.running);
-    delete entry.running;
-    delete entry.error;
-    delete entry.web;
-    delete entry.webError;
-    this.#publish(entry, { kind: "info", studio: this.#info(entry) });
-  }
-
-  /** Applies the changes collected since the last flush: a new manifest, Core part or screens, in that order. */
-  #flush(entry: Entry): Promise<void> {
-    entry.queue = entry.queue.then(async () => {
-      const changed = [...entry.changed];
-      entry.changed.clear();
-      if (changed.length === 0 || this.#closed) return;
-      if (changed.includes("studio.json")) {
-        const manifest = await readManifest(entry.folder);
-        if (manifest !== undefined && manifest.id === entry.manifest.id)
-          entry.manifest = manifest;
-      }
-      const { manifest } = entry;
-      const inWeb = (name: string) =>
-        manifest.web !== undefined &&
-        name.split(/[/\\]/)[0] === manifest.web.split("/")[0];
-      if (manifest.core !== undefined && changed.some((name) => !inWeb(name)))
-        await this.#loadCore(entry);
-      if (
-        manifest.web !== undefined &&
-        (entry.web === undefined ||
-          changed.some(inWeb) ||
-          changed.includes("studio.json"))
-      )
-        await this.#buildWeb(entry);
-      this.#publish(entry, { kind: "info", studio: this.#info(entry) });
+  #makeEntry(manifest: StudioManifest, folder: string): Studio {
+    return new Studio(manifest, folder, {
+      ...this.#options,
+      config: this.#config,
+      settings: this.#settings,
+      unreadable: (at) => this.#unreadable(at),
+      publish: (id, event) => this.#send({ type: "studio", id, event }),
+      use: (by, use, args) => askOther(this.#entries, by, use, args),
+      dataChanged: (id) => tellUsers(this.#entries, id),
     });
-    return entry.queue;
   }
-
-  /**
-   * Bundles the Core part into one module and runs it in place of the old one. A build or import that fails, or an
-   * `activate` that throws, leaves the last good version running.
-   */
-  async #loadCore(entry: Entry): Promise<void> {
-    const { manifest } = entry;
-    if (manifest.core === undefined) return;
-    const log = this.#options.log;
-    let activate: (ctx: StudioContext) => unknown;
-    try {
-      const out = await build({
-        input: join(entry.folder, manifest.core),
-        cwd: entry.folder,
-        platform: "node",
-        write: false,
-        logLevel: "silent",
-        external: (id) =>
-          id.startsWith("node:") || id === "@workstation/studio-api",
-        output: { format: "esm" },
-      });
-      const code = out.output[0]?.type === "chunk" ? out.output[0].code : "";
-      const dir = join(this.#options.data, manifest.id, ".build");
-      await mkdir(dir, { recursive: true });
-      const file = join(
-        dir,
-        `core-${Date.now()}-${randomUUID().slice(0, 8)}.mjs`,
-      );
-      await writeFile(file, code);
-      const module = (await import(pathToFileURL(file).href)) as {
-        default?: unknown;
-      };
-      if (typeof module.default !== "function")
-        throw new Error(
-          `${manifest.core} has no default export activate(ctx).`,
-        );
-      activate = module.default as (ctx: StudioContext) => unknown;
-    } catch (error) {
-      entry.error = `Its Core part did not load: ${messageOf(error)}`;
-      log.warn(`studio ${manifest.id} did not load`, { error });
-      return;
-    }
-    const old = entry.running;
-    if (old !== undefined) await this.#deactivate(entry, old);
-    const fresh = await this.#activate(entry, activate);
-    if (fresh instanceof Error) {
-      entry.error = `Its Core part failed to start: ${fresh.message}`;
-      log.warn(`studio ${manifest.id} failed to start`, { error: fresh });
-      delete entry.running;
-      if (old !== undefined) {
-        // Back to the version that worked: its activate runs again with a fresh context.
-        const again = await this.#activate(entry, old.activate);
-        if (!(again instanceof Error)) entry.running = again;
-      }
-      return;
-    }
-    entry.running = fresh;
-    delete entry.error;
-    log.info(`studio ${manifest.id} running`);
-  }
-
-  async #activate(
-    entry: Entry,
-    activate: (ctx: StudioContext) => unknown,
-  ): Promise<Running | Error> {
-    const { manifest } = entry;
-    const project = this.#project(manifest.id);
-    if (project === undefined) return new Error("its project is gone");
-    const running: Running = {
-      tools: [],
-      routes: new Map(),
-      stops: [],
-      activate,
-    };
-    const dataFolder = join(this.#options.data, manifest.id);
-    await mkdir(dataFolder, { recursive: true });
-    const route =
-      (method: StudioRequest["method"]) =>
-      (path: string, handler: RouteHandler) => {
-        running.routes.set(
-          `${method} ${path.startsWith("/") ? path : `/${path}`}`,
-          handler,
-        );
-      };
-    const host = this;
-    const ctx: StudioContext = {
-      id: manifest.id,
-      folder: entry.folder,
-      dataFolder,
-      // Read when used, so a folder the owner adds to the project counts at once.
-      project: {
-        id: project.id,
-        get folders() {
-          return [...(host.#project(manifest.id)?.folders ?? project.folders)];
-        },
-      },
-      tools: {
-        register: (tool) => {
-          running.tools.push(tool as StudioTool<Record<string, unknown>>);
-        },
-      },
-      routes: {
-        get: route("GET"),
-        post: route("POST"),
-        put: route("PUT"),
-        delete: route("DELETE"),
-      },
-      events: {
-        emit: (type, data) =>
-          this.#publish(entry, { kind: "event", type, data: data ?? null }),
-      },
-      conversations: this.#conversations(entry, dataFolder),
-      storage: {
-        read: async (name, fallback) => {
-          try {
-            return JSON.parse(
-              await readFile(dataPath(dataFolder, name), "utf8"),
-            );
-          } catch {
-            return fallback;
-          }
-        },
-        write: (name, value) =>
-          writePrivateFile(
-            dataPath(dataFolder, name),
-            `${JSON.stringify(value, null, 2)}\n`,
-          ),
-      },
-      onStop: (stop) => {
-        running.stops.push(stop);
-      },
-      log: (message, detail) =>
-        this.#options.log.info(`studio ${manifest.id}: ${message}`, detail),
-    };
-    try {
-      await activate(ctx);
-      if (running.tools.length > 0)
-        this.#options.conversations.addToolGroup(
-          toolGroup(manifest, project.id, running.tools),
-        );
-      return running;
-    } catch (error) {
-      await this.#deactivate(entry, running);
-      return error instanceof Error ? error : new Error(String(error));
-    }
-  }
-
-  async #deactivate(entry: Entry, running: Running): Promise<void> {
-    this.#options.conversations.removeToolGroup(groupId(entry.manifest.id));
-    for (const stop of running.stops.reverse()) {
-      try {
-        await stop();
-      } catch (error) {
-        this.#options.log.warn(`studio ${entry.manifest.id} stop failed`, {
-          error,
-        });
-      }
-    }
-    running.stops = [];
-    running.routes.clear();
-  }
-
-  /** The studio's conversations: only in its own project, found again by key in its data folder. */
-  #conversations(
-    entry: Entry,
-    dataFolder: string,
-  ): StudioContext["conversations"] {
-    const host = this.#options.conversations;
-    const file = join(dataFolder, "conversations.json");
-    const read = async (): Promise<Record<string, number>> => {
-      try {
-        return JSON.parse(await readFile(file, "utf8")) as Record<
-          string,
-          number
-        >;
-      } catch {
-        return {};
-      }
-    };
-    const live = (id: number | undefined) => {
-      if (id === undefined) return undefined;
-      const project = this.#project(entry.manifest.id);
-      const workspace = host.workspace();
-      const found = workspace.conversations.find((item) => item.id === id);
-      const section = workspace.sections.find(
-        (item) => item.id === found?.sectionId,
-      );
-      return found !== undefined &&
-        found.archived !== true &&
-        section?.projectId === project?.id
-        ? found
-        : undefined;
-    };
-    const from = () =>
-      provenance(
-        { kind: "studio", id: entry.manifest.id, name: entry.manifest.name },
-        "studio_event",
-      );
-    const open = async (key: string, title?: string) => {
-      const keys = await read();
-      const existing = live(keys[key]);
-      if (existing !== undefined) return { id: existing.id, created: false };
-      const project = this.#project(entry.manifest.id);
-      const section = host
-        .workspace()
-        .sections.find((item) => item.projectId === project?.id);
-      if (section === undefined)
-        throw new Error("The studio's project has no section.");
-      const created = await host.createConversation(
-        { sectionId: section.id, ...(title === undefined ? {} : { title }) },
-        from(),
-      );
-      await writePrivateFile(
-        file,
-        `${JSON.stringify({ ...keys, [key]: created.id }, null, 2)}\n`,
-      );
-      return { id: created.id, created: true };
-    };
-    return {
-      open,
-      send: async (key, text, options) => {
-        const { id } = await open(key, options?.title);
-        await host.send(
-          id,
-          { clientId: randomUUID(), text, mode: "followUp" },
-          from(),
-        );
-        return { id };
-      },
-      list: async () => {
-        const keys = await read();
-        return Object.entries(keys).flatMap(([key, id]) => {
-          const found = live(id);
-          return found === undefined
-            ? []
-            : [{ key, id, title: found.title, busy: found.busy }];
-        });
-      },
-    };
-  }
-
-  /** Bundles the screens; a build that fails keeps the last good bundle and says why. */
-  async #buildWeb(entry: Entry): Promise<void> {
-    const { manifest } = entry;
-    if (manifest.web === undefined) return;
-    try {
-      const out = await build({
-        input: join(entry.folder, manifest.web),
-        cwd: entry.folder,
-        write: false,
-        logLevel: "silent",
-        external: (id) => SHARED.test(id) || id === "@workstation/studio-api",
-        transform: { jsx: "react-jsx" },
-        output: {
-          format: "iife",
-          name: globalName(manifest.id),
-          globals: (id) => `__workstationShared[${JSON.stringify(id)}]`,
-          exports: "named",
-        },
-      });
-      const code = out.output[0]?.type === "chunk" ? out.output[0].code : "";
-      const css = await studioStyles(webFolder(entry.folder, manifest.web));
-      entry.builds += 1;
-      entry.web = { code, css, version: entry.builds };
-      delete entry.webError;
-    } catch (error) {
-      entry.webError = `Its screens did not build: ${messageOf(error)}`;
-      this.#options.log.warn(`studio ${manifest.id} screens did not build`, {
-        error,
-      });
-    }
-  }
-}
-
-/** The global a studio's screens bundle assigns itself to, which the app reads after loading it. */
-export function globalName(id: string): string {
-  return `__workstationStudio_${id.replace(/-/g, "_")}`;
-}
-
-const groupId = (id: string) => `studio:${id}`;
-
-/** A studio's tool as the model calls it: the studio's id first, so two studios' tools never share a name. */
-export function studioToolName(id: string, name: string): string {
-  return `${id.replace(/-/g, "_")}_${name}`;
-}
-
-function toolGroup(
-  manifest: StudioManifest,
-  projectId: string,
-  tools: StudioTool<Record<string, unknown>>[],
-): ToolGroupEntry {
-  const registrations: ToolRegistration[] = tools.map((tool) =>
-    defineTool({
-      name: studioToolName(manifest.id, tool.name),
-      description: tool.description,
-      parameters: unsafe<Record<string, unknown>>(tool.parameters),
-      replay: "unsafe",
-      execute: async (args, api, context) => {
-        try {
-          const result = await tool.run(args as Record<string, unknown>, {
-            signal: context.abortSignal,
-            conversationId: api.conversationId,
-          });
-          const text = typeof result === "string" ? result : result.text;
-          const isError =
-            typeof result === "string" ? false : result.isError === true;
-          return {
-            output: [{ type: "text" as const, text }],
-            ...(isError ? { isError: true as const } : {}),
-          };
-        } catch (error) {
-          return {
-            output: [
-              {
-                type: "text" as const,
-                text: `The studio's tool failed: ${messageOf(error)}`,
-              },
-            ],
-            isError: true as const,
-          };
-        }
-      },
-    }),
-  );
-  return {
-    id: groupId(manifest.id),
-    name: manifest.name,
-    description: manifest.description ?? `The ${manifest.name} studio's tools.`,
-    kind: "studio",
-    needsFolder: false,
-    projectId,
-    tools: tools.map((tool) => ({
-      name: studioToolName(manifest.id, tool.name),
-      label: tool.label ?? tool.name,
-      description: tool.description,
-      enabledByDefault: true,
-    })),
-    extension: defineExtension({
-      name: `workstation-studio-${manifest.id}`,
-      tools: registrations,
-    }),
-    registrations,
-  };
-}
-
-async function readManifest(
-  folder: string,
-): Promise<StudioManifest | undefined> {
-  let text: string;
-  try {
-    text = await readFile(join(folder, "studio.json"), "utf8");
-  } catch {
-    return undefined;
-  }
-  try {
-    const parsed = Manifest.parse(JSON.parse(text));
-    const strip = <T extends object>(value: T) =>
-      Object.fromEntries(
-        Object.entries(value).filter(([, item]) => item !== undefined),
-      ) as T;
-    return strip(parsed) as StudioManifest;
-  } catch {
-    return undefined;
-  }
-}
-
-/** A file in a studio's data folder; a name that climbs out of it is refused. */
-function dataPath(folder: string, name: string): string {
-  const path = resolve(folder, name.endsWith(".json") ? name : `${name}.json`);
-  const inside = relative(folder, path);
-  if (inside === "" || inside.startsWith("..") || inside.includes(`..${sep}`))
-    throw new Error(`${name} is outside the studio's data folder.`);
-  return path;
-}
-
-function answerOf(response: StudioResponse): { status: number; body: unknown } {
-  if (
-    response !== null &&
-    typeof response === "object" &&
-    !Array.isArray(response) &&
-    typeof (response as { status?: unknown }).status === "number" &&
-    Object.keys(response).every((key) => key === "status" || key === "body")
-  ) {
-    const { status, body } = response as { status: number; body?: unknown };
-    return { status, body: body ?? null };
-  }
-  return { status: 200, body: response ?? null };
-}
-
-function messageOf(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  return String(error);
-}
-
-/** Old builds of a studio's Core part, from earlier runs of Core. Removed at start, never while Core runs. */
-export async function clearBuilds(data: string): Promise<void> {
-  try {
-    for (const item of await readdir(data, { withFileTypes: true }))
-      if (item.isDirectory())
-        await rm(join(data, item.name, ".build"), {
-          recursive: true,
-          force: true,
-        });
-  } catch {}
 }

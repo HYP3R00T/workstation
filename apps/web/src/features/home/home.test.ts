@@ -1,39 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { greetingText, homeRows, layoutFrom } from "./home.ts";
-
-test("a stored Home layout drops unknown cards and hides Latest results by default", () => {
-  assert.deepEqual(layoutFrom({ hidden: ["inbox", "gone", "inbox"] }).hidden, [
-    "inbox",
-  ]);
-  assert.deepEqual(layoutFrom(undefined).hidden, ["results"]);
-});
-
-test("Home's rows keep their places and close up around a hidden card", () => {
-  assert.deepEqual(homeRows(["results"]), [
-    [["working"], ["usage", "projects"]],
-    [["git"], ["pulls"], ["issues"]],
-    [["studios"], ["machine"]],
-    [["inbox"], ["schedules"]],
-  ]);
-  // Hiding Issues leaves Git activity and Pull requests sharing their row.
-  assert.deepEqual(homeRows(["issues"])[1], [["git"], ["pulls"]]);
-  // Without Working now, Usage and Projects sit side by side.
-  assert.deepEqual(homeRows(["working"])[0], [["usage"], ["projects"]]);
-  // A row with every card hidden goes.
-  assert.equal(homeRows(["inbox", "schedules", "results"]).length, 3);
-});
+import { greetingText, lookFrom } from "./home.ts";
+import { layoutWithout } from "./old-hidden.ts";
 
 test("the scene and greeting fall back to the sand and the question", () => {
-  const layout = layoutFrom({ scene: "moon", greeting: 3, name: "Rajesh" });
-  assert.equal(layout.scene, "sand");
-  assert.equal(layout.greeting, "question");
-  assert.equal(layout.clock, true);
-  assert.equal(layoutFrom({ scene: "coast" }).scene, "coast");
+  const look = lookFrom({ scene: "moon", greeting: 3, name: "Rajesh" });
+  assert.equal(look.scene, "sand");
+  assert.equal(look.greeting, "question");
+  assert.equal(look.clock, true);
+  assert.equal(lookFrom({ scene: "coast" }).scene, "coast");
 });
 
 test("the greeting uses the nickname, and reads without it when there is none", () => {
-  const home = layoutFrom(undefined);
+  const home = lookFrom(undefined);
   assert.equal(
     greetingText(home, "Raj", "Athena"),
     "What should we work on, Raj?",
@@ -58,4 +37,20 @@ test("the greeting uses the nickname, and reads without it when there is none", 
     greetingText({ ...home, greeting: "none" }, "Raj", "Athena"),
     undefined,
   );
+});
+
+test("cards hidden in the browser are off Home's first layout in Core, and an untouched Home stays as it starts", () => {
+  const off = (hidden: string[]) =>
+    layoutWithout(JSON.stringify({ hidden }))?.map((item) => item.widget);
+  assert.equal(layoutWithout(null), undefined);
+  assert.equal(layoutWithout("{"), undefined);
+  assert.equal(off(["app/results"]), undefined);
+  assert.deepEqual(off(["results", "git", "app/studios", "pulls"]), [
+    "own/working",
+    "own/usage",
+    "own/projects",
+    "own/issues",
+    "own/schedules",
+  ]);
+  assert.equal(off([])?.at(-1), "own/results");
 });

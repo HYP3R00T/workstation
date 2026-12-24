@@ -88,7 +88,9 @@ describe("message provenance", () => {
       /^show the envelope/,
       "the answer",
     );
-    assert.deepEqual(user.from, OWNER_MESSAGE);
+    const { by, ...from } = user.from ?? {};
+    assert.deepEqual(from, OWNER_MESSAGE);
+    assert.equal(by?.client, "browser");
     assert.equal(user.text.text, "show the envelope, please");
     assert.equal(
       answer,

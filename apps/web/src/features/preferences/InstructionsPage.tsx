@@ -1,6 +1,6 @@
 // Preferences › Instructions: every place text reaches a model, in the order the model sees it: what is found and
 // listed for each request, then the five parts of the instructions (base, you, profile, place, state). Workstation's
-// own texts are fixed; the owner's are edited here or on the page a row jumps to. See docs/discovery/primitives.md.
+// own texts are fixed; the owner's are edited here or on the page a row jumps to. See docs/designs/agents.md.
 
 import type { PromptList } from "@workstation/protocol";
 import type { PreferenceTab } from "@workstation/protocol/settings";
@@ -22,6 +22,7 @@ import {
 import { type ReactNode, useEffect, useState } from "react";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
+import { SavedPromptList } from "./SavedPromptList.tsx";
 
 type SetBy = "You" | "Workstation" | "Found in files";
 
@@ -82,7 +83,7 @@ export function InstructionsPage({
           kind="jump"
           title="Agents list"
           setBy="Found in files"
-          where="Only for a profile that lists agents, such as a project's coordinator."
+          where="Only for a profile that lists agents, such as a project's Lead."
         >
           {jump("agentdefs", "Open Agents")}
         </Row>
@@ -144,7 +145,7 @@ export function InstructionsPage({
           kind="jump"
           title="3. Profile"
           setBy="Found in files"
-          where="Who the agent is here: Athena, a coordinator, a worker, or an agent of yours. A plain conversation has none."
+          where="Who the agent is here: Athena, a Lead, a worker, or an agent of yours. A plain conversation has none."
         >
           {jump("agentdefs", "Open Agents")}
         </Row>
@@ -172,6 +173,7 @@ export function InstructionsPage({
           </Note>
         </Row>
       </Section>
+      <SavedPromptList />
     </div>
   );
 }

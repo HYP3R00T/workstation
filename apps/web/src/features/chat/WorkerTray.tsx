@@ -20,21 +20,26 @@ import {
 } from "@workstation/ui";
 import { SquareIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useShell } from "@/app/shell.tsx";
 import {
   failureText,
   RunStateTimer,
 } from "@/features/conversations/RunStateMark.tsx";
-import { requestAgent } from "@/features/panel/open-agent.ts";
-import { useOpenToolbox } from "@/features/split/pane.tsx";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
+import { requestAgent } from "@/state/open-agent.ts";
+import { useShell } from "@/state/shell.ts";
+import { useOpenToolbox } from "@/state/toolbox.ts";
 import { type Worker, type WorkerState, workersOf } from "./workers.ts";
 
 /** A chip's status: a finished worker is a new result to read, in green, until the chip clears. */
 function chipStatus(state: WorkerState): Status {
   return state.kind === "done" ? "new" : state.kind;
 }
+
+const underWay = (state: WorkerState) =>
+  state.kind === "working" ||
+  state.kind === "waiting" ||
+  state.kind === "queued";
 
 function chipLabel(state: WorkerState): string {
   return state.kind === "failed"
@@ -73,10 +78,7 @@ export function WorkerTray({
   const openToolbox = useOpenToolbox();
   const subagents = useSubagents(conversationId, workspace);
   const all = workersOf(conversationId, workspace, subagents);
-  const active = all.filter(
-    (worker) =>
-      worker.state.kind === "working" || worker.state.kind === "waiting",
-  );
+  const active = all.filter((worker) => underWay(worker.state));
   // The workers seen running since the tray last opened; it shows them until it is closed.
   const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
   const [problem, setProblem] = useState<string>();
@@ -119,7 +121,7 @@ export function WorkerTray({
 
   const open = (worker: Worker) => {
     // Opened, a chip that has ended has been seen.
-    if (worker.state.kind !== "working" && worker.state.kind !== "waiting")
+    if (!underWay(worker.state))
       setSeen(
         (current) => new Set([...current].filter((key) => key !== worker.key)),
       );
@@ -187,13 +189,10 @@ export function WorkerTray({
       </ul>
       <ErrorLine className="self-center">{problem}</ErrorLine>
       {active.length > 0 ? (
-        <Hint
-          label="Stop every worker that is still running"
-          render={<Button variant="ghost" size="xs" onClick={stopAll} />}
-        >
+        <Button variant="ghost" size="xs" onClick={stopAll}>
           <SquareIcon />
           Stop all
-        </Hint>
+        </Button>
       ) : (
         <IconButton
           label="Close the workers"

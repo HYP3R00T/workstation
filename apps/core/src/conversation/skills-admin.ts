@@ -9,14 +9,15 @@ import type {
   SkillFile,
   SkillFileContent,
 } from "@workstation/protocol";
+import { WorkspaceError } from "../shared/workspace-error.ts";
 import { fileInSkill, type SkillScan } from "../skills/scan.ts";
 import { SkillService } from "../skills/service.ts";
 import { resolveSkills } from "../skills/skills.ts";
-import { WorkspaceError, type WorkspaceState } from "./workspace.ts";
+import type { WorkspaceState } from "./workspace.ts";
 
 /** What the admin needs of the host: the current workspace, and one change at a time to it. */
 export type WorkspaceAccess = {
-  state(): WorkspaceState;
+  readonly state: WorkspaceState;
   change(
     change: (
       state: WorkspaceState,
@@ -43,7 +44,7 @@ export class SkillsAdmin {
 
   /** Every scan Core knows of: the machine's and each project folder's. Only skills these found are shown or opened. */
   allScans(): Promise<SkillScan[]> {
-    const state = this.#access.state();
+    const state = this.#access.state;
     const folders = [
       undefined,
       ...new Set(state.projects.flatMap((project) => project.folders)),
@@ -55,7 +56,7 @@ export class SkillsAdmin {
 
   /** Every skill found, with the switches for new conversations; with a project, its folder's and switches too. */
   async catalog(projectId?: string): Promise<SkillCatalog> {
-    const state = this.#access.state();
+    const state = this.#access.state;
     const project =
       projectId === undefined
         ? undefined
@@ -82,7 +83,7 @@ export class SkillsAdmin {
    * machine or a project are accepted; an added folder must exist.
    */
   async setRoots(change: SetSkillRoots): Promise<void> {
-    const state = this.#access.state();
+    const state = this.#access.state;
     const listed = (await this.allScans()).flatMap((scan) => scan.roots);
     const known = (path: string) => listed.find((root) => root.path === path);
     for (const path of Object.keys(change.roots ?? {}))
@@ -163,14 +164,10 @@ export class SkillsAdmin {
   }
 
   /** The folder of a found skill, or one file in it, to show in the file manager; anything else is refused. */
-  async pathToOpen(path: string, file?: string): Promise<string> {
+  async pathToOpen(path: string): Promise<string> {
     const skill = SkillService.found(path, await this.allScans());
     if (skill === undefined)
       throw new WorkspaceError(404, "No skill Core found has that file.");
-    if (file === undefined) return skill.dir;
-    const real = await fileInSkill(skill.dir, file);
-    if (real === undefined)
-      throw new WorkspaceError(404, "That skill has no such file.");
-    return real;
+    return skill.dir;
   }
 }

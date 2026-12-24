@@ -5,10 +5,12 @@ import {
   addNote,
   addVersion,
   addVideo,
+  cutOf,
   EMPTY,
   finish,
   openNotes,
   requestText,
+  setCut,
   setNote,
   slug,
 } from "./state.ts";
@@ -102,5 +104,25 @@ test("a video's versions, notes and finish keep the original and the final one",
         8,
       ),
     /finished/,
+  );
+});
+
+test("a cut belongs to the last version, and is gone with the next", () => {
+  let { library } = addVideo(
+    EMPTY,
+    { title: "Talk", path: "/m/talk.mp4", duration: 10 },
+    1,
+  );
+  const made = setCut(library, "talk", [{ from: 2, to: 99 }]);
+  assert.deepEqual(cutOf(made.video), [{ from: 2, to: 10 }]);
+  ({ library } = addVersion(
+    made.library,
+    { video: "talk", path: "/m/2.mp4", by: "owner" },
+    2,
+  ));
+  assert.equal(cutOf(library.videos[0] as never), undefined);
+  assert.throws(
+    () => setCut(library, "talk", [{ from: 0, to: 1 }]),
+    /length is not known/,
   );
 });

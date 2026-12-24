@@ -1,32 +1,40 @@
 // The status bar, on every screen: facts about the machine, left to right, and each opens the screen that explains it.
-// The machine and whether it answers; how many agents are running; how many things need you; the open studio; tokens
-// spent; the machine's load. Nothing here belongs to one conversation: its model and context sit by its message box.
-// It changes with what matters: a quiet machine says "Nothing running". Over Home's scene it turns translucent. No
-// view toggles: the panes are opened from where they belong (the toolbox from the thread's bar, the terminal from the
-// toolbox).
+// How many agents are running; how many things need you; the open studio; tokens spent; the machine's load. The machine
+// is named only while it does not answer. Nothing here belongs to one conversation: its model and context sit by its
+// message box. A count shows only while there is something to count. No view toggles: the panes are opened from where
+// they belong (the toolbox from the thread's bar, the terminal from the toolbox).
 import type { UpdateCheck, Workspace } from "@workstation/protocol";
-import { cn, Hint, StatusDot, StatusIcon } from "@workstation/ui";
-import { ArrowUpCircleIcon, LayoutGridIcon } from "lucide-react";
-import type { ReactNode } from "react";
-import type { Status } from "@/features/chat/use-conversation.ts";
-import { runState } from "@/features/conversations/run-state.ts";
-import { useNeedsYouCount } from "@/features/inbox/InboxPage.tsx";
+import { cn, ErrorLine, Hint, StatusDot, StatusIcon } from "@workstation/ui";
 import {
+  ArrowUpCircleIcon,
+  FlaskConicalIcon,
+  KeyRoundIcon,
+  LayoutGridIcon,
+} from "lucide-react";
+import type { ReactNode } from "react";
+import { STATUS as CONNECTION } from "@/components/status.ts";
+import { shortClient } from "@/features/account/format.ts";
+import { useNeedsYou } from "@/features/inbox/inbox-entries.ts";
+import { useTrial } from "@/features/preferences/use-trial.tsx";
+import { useFetched } from "@/lib/use-fetched.ts";
+import type { Status } from "@/state/connection.ts";
+import {
+  CPU_BUSY,
+  compactTokens,
   fullest,
   gigabytes,
   useMachine,
   useSubscriptions,
   useSwitchAt,
   useUsageDays,
-  useUsageTotal,
-} from "@/features/machines/use-machine.ts";
-import { useFetched } from "@/lib/use-fetched.ts";
-import { useShell } from "./shell.tsx";
-
-const compact = new Intl.NumberFormat(undefined, {
-  notation: "compact",
-  maximumFractionDigits: 0,
-});
+} from "@/state/machine.ts";
+import { elapsed, runState } from "@/state/run-state.ts";
+import { useShell } from "@/state/shell.ts";
+import { useSignIns } from "@/state/sign-ins.ts";
+import { MachinePopup } from "./MachinePopup.tsx";
+import { PopupHeader, Readout, SEGMENT } from "./Readout.tsx";
+import { TokensPopup } from "./TokensPopup.tsx";
+import { NeedsYouPopup, RunningPopup } from "./WorkPopups.tsx";
 
 export function StatusBar({
   status,
@@ -43,8 +51,7 @@ export function StatusBar({
 }) {
   const shell = useShell();
   const machine = useMachine();
-  const spent = useUsageTotal();
-  const today = useUsageDays()?.at(-1);
+  const days = useUsageDays();
   // Only what is nearly used up or out; the rest is on the Usage page.
   const switchAt = useSwitchAt();
   const tight = useSubscriptions().filter(
@@ -53,17 +60,21 @@ export function StatusBar({
   const conversations = workspace?.conversations ?? [];
   const running = conversations.filter(
     (item) => runState(item, false).kind === "working",
-  ).length;
-  const needsYou = useNeedsYouCount(workspace);
+  );
+  const needsYou = useNeedsYou(workspace);
+  const signIns = useSignIns();
   const parked = conversations.filter(
     (item) => item.archived !== true && runState(item, false).kind === "parked",
   );
-  const connected = status === "live";
   // Core checks for an update every few hours; this reads its last answer now and then.
-  const update = useFetched<UpdateCheck>(
+  const updates = useFetched<UpdateCheck>(
     "/api/about/updates",
-    10 * 60 * 1000,
-  ).value;
+    60 * 1000,
+    // Another version may be there after a restart.
+    status,
+  );
+  const update = updates.value;
+  const trial = useTrial(update, updates.reload);
   return (
     <footer
       // The same solid surface as the rail, so the two frame the page together; a hairline marks where they meet it.
@@ -71,39 +82,71 @@ export function StatusBar({
       // urgent fact, is left to the Activity screen.
       className="flex h-7 min-w-0 shrink-0 items-center gap-0.5 overflow-hidden border-border/70 border-t bg-sidebar px-2 text-xs text-muted-foreground"
     >
-      <Segment
-        label={`${machine?.hostname ?? "This computer"}: ${connected ? "connected" : status}`}
-        onClick={() => shell.selectActivity("activity")}
-      >
-        <StatusDot tone={connected ? "success" : "danger"} />
-        {machine?.hostname ?? "This computer"}
-      </Segment>
-      <Segment
-        label={running === 0 ? "Nothing running" : `${running} running`}
-        onClick={() => shell.selectActivity("activity")}
-      >
-        {running === 0 ? (
-          "Nothing running"
-        ) : (
-          <>
-            <StatusIcon status="working" dot />
-            {running} running
-          </>
-        )}
-      </Segment>
-      {needsYou === 0 ? null : (
-        <Segment
-          label={`${needsYou} need${needsYou === 1 ? "s" : ""} you`}
+      {status === "live" ? null : (
+        <span role="status" className="flex items-center gap-1.5 px-1.5">
+          <StatusDot
+            tone={CONNECTION[status].tone}
+            pulse={CONNECTION[status].pulse === true}
+          />
+          <span className="text-foreground">
+            {machine?.hostname ?? "This computer"}
+          </span>
+          {CONNECTION[status].label}
+        </span>
+      )}
+      {running.length === 0 ? null : (
+        <Readout
+          title="Running"
+          onClick={() => shell.selectActivity("activity")}
+          popup={(close) => (
+            <RunningPopup
+              running={running}
+              workspace={workspace}
+              onOpen={(id) => {
+                close();
+                onOpen?.(id);
+              }}
+            />
+          )}
+        >
+          <StatusIcon status="working" dot />
+          {running.length} running
+        </Readout>
+      )}
+      {/* Home names them itself, under its message box. */}
+      {needsYou.length === 0 || shell.activity === "home" ? null : (
+        <Readout
+          title="Needs you"
           className="text-foreground"
           onClick={() => shell.selectActivity("inbox")}
+          popup={(close) => (
+            <NeedsYouPopup
+              entries={needsYou}
+              onInbox={() => {
+                close();
+                shell.selectActivity("inbox");
+              }}
+            />
+          )}
         >
           <StatusIcon status="waiting" dot />
-          {needsYou} need{needsYou === 1 ? "s" : ""} you
+          {needsYou.length} need{needsYou.length === 1 ? "s" : ""} you
+        </Readout>
+      )}
+      {signIns.length === 0 ? null : (
+        <Segment
+          className="text-warning"
+          hint={signIns.map((one) => shortClient(one)).join(", ")}
+          onClick={() => shell.openPreferences("advanced")}
+        >
+          <KeyRoundIcon className="size-3" />
+          {signIns.length === 1
+            ? "New sign-in"
+            : `${signIns.length} new sign-ins`}
         </Segment>
       )}
       {parked.length === 0 ? null : (
         <Segment
-          label={`${parked.length} parked: open ${parked.length === 1 ? "it" : "the first"}`}
           onClick={() => {
             const first = parked[0];
             if (first !== undefined) onOpen?.(first.id);
@@ -114,22 +157,44 @@ export function StatusBar({
         </Segment>
       )}
       {studio === undefined ? null : (
-        <Segment
-          label={`${studio}: open`}
-          onClick={() => shell.selectActivity("studios")}
-        >
+        <Segment onClick={() => shell.selectActivity("studios")}>
           <LayoutGridIcon className="size-3" />
           {studio}
         </Segment>
       )}
       <div className="flex-1" />
-      {update?.status === "behind" || update?.running === true ? (
+      {trial.dialog}
+      {update?.trial !== undefined ? (
+        <Readout
+          title="Trial"
+          align="end"
+          className="text-foreground"
+          onClick={() => shell.openPreferences("about")}
+          popup={() => (
+            <div className="flex flex-col gap-2">
+              <PopupHeader
+                title={`Trying ${update.trial?.commit}`}
+                aside={elapsed(
+                  Date.now() - Date.parse(update.trial?.startedAt ?? ""),
+                )}
+              />
+              <p className="line-clamp-2 text-muted-foreground">
+                {update.trial?.subject}
+              </p>
+              {trial.problem === undefined ? null : (
+                <ErrorLine>{trial.problem}</ErrorLine>
+              )}
+              <div className="flex justify-end">{trial.buttons}</div>
+            </div>
+          )}
+        >
+          <FlaskConicalIcon
+            className={cn("size-3", update.running === true && "animate-pulse")}
+          />
+          {update.running === true ? "Going back" : "Trial"}
+        </Readout>
+      ) : update?.status === "behind" || update?.running === true ? (
         <Segment
-          label={
-            update.running === true
-              ? "Updating Workstation"
-              : "An update is ready: open About"
-          }
           className="text-foreground"
           onClick={() => shell.openPreferences("about")}
         >
@@ -142,43 +207,44 @@ export function StatusBar({
       {tight.map((item) => (
         <Segment
           key={item.provider}
-          label={`${item.name} ${item.out === undefined ? "is nearly used up" : "reached its limit"}${item.standIn === undefined ? "" : `: work goes to ${item.standIn}`}`}
+          hint={
+            item.standIn === undefined
+              ? undefined
+              : `Work goes to ${item.standIn}`
+          }
           className="text-warning"
           onClick={() => shell.selectActivity("usage")}
         >
           {item.name}{" "}
           {item.out === undefined
-            ? `${Math.round(fullest(item) ?? 0)}%`
+            ? `${Math.max(0, Math.round(100 - (fullest(item) ?? 0)))}% left`
             : "at its limit"}
         </Segment>
       ))}
-      {today?.tokens !== undefined ? (
-        <Segment
-          label="Tokens spent on this machine today"
+      {days === undefined ? null : (
+        <Readout
+          title="Tokens"
+          align="end"
           onClick={() => shell.selectActivity("usage")}
+          popup={() => <TokensPopup days={days} />}
         >
-          {compact.format(today.tokens)} today
-        </Segment>
-      ) : spent === undefined || spent.total.totalTokens === 0 ? null : (
-        <Segment
-          label="Tokens spent on this machine, all time"
-          onClick={() => shell.selectActivity("usage")}
-        >
-          {compact.format(spent.total.totalTokens)} tokens
-        </Segment>
+          {compactTokens(days.at(-1)?.tokens ?? 0)} today
+        </Readout>
       )}
       {machine === undefined ? null : (
-        <Segment
-          label="Machine load"
+        <Readout
+          title="Machine load"
+          align="end"
           className="max-sm:hidden"
           onClick={() => shell.selectActivity("activity")}
+          popup={() => <MachinePopup machine={machine} />}
         >
-          <span className={cn(machine.cpu >= 85 && "text-warning")}>
+          <span className={cn(machine.cpu >= CPU_BUSY && "text-warning")}>
             CPU {machine.cpu}%
           </span>
           <span className="text-muted-foreground/50">·</span>
           RAM {gigabytes(machine.memoryUsed)}
-        </Segment>
+        </Readout>
       )}
     </footer>
   );
@@ -186,28 +252,25 @@ export function StatusBar({
 
 /** One fact: a button that opens the screen behind it. */
 function Segment({
-  label,
+  hint,
   onClick,
   className,
   children,
 }: {
-  label: string;
+  /** A fact its words leave out. */
+  hint?: string | undefined;
   onClick: () => void;
   className?: string;
   children: ReactNode;
 }) {
   return (
     <Hint
-      label={label}
+      label={hint}
       render={
         <button
           type="button"
-          aria-label={label}
           onClick={onClick}
-          className={cn(
-            "flex h-6 shrink-0 items-center gap-1.5 rounded-md px-1.5 tabular-nums outline-none hover:bg-foreground/8 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-            className,
-          )}
+          className={cn(SEGMENT, className)}
         />
       }
     >

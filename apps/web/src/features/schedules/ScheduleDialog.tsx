@@ -1,6 +1,7 @@
 // The New / Edit schedule dialog: the name and prompt first, then three short sections (When, Send to, If Core was off),
 // each a segmented choice with its inputs in a roomy row. The When section shows the next run as Core works it out, or
 // why the rule is not valid, before anything is saved.
+
 import type {
   CreateSchedule,
   Schedule,
@@ -9,6 +10,8 @@ import type {
 import {
   cn,
   DialogShell,
+  IconButton,
+  InfoTip,
   Input,
   Label,
   Segmented,
@@ -22,7 +25,11 @@ import {
 import {
   CalendarClockIcon,
   ClockIcon,
+  FilePlusIcon,
+  FolderOpenIcon,
+  GitPullRequestIcon,
   HistoryIcon,
+  MailIcon,
   MessageSquarePlusIcon,
   MessageSquareTextIcon,
   RepeatIcon,
@@ -31,11 +38,15 @@ import {
   SlidersHorizontalIcon,
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
+import { FolderChooser } from "@/components/FolderChooser.tsx";
+import { request } from "@/lib/api.ts";
 import {
   emptyForm,
   type FormState,
   formOf,
   friendlyTime,
+  GITHUB_EVENTS,
+  onEvent,
   requestOf,
   whenOf,
 } from "./form.ts";
@@ -172,34 +183,32 @@ function usePreview(form: FormState): {
     if ("error" in rule) return;
     let current = true;
     const timer = setTimeout(async () => {
-      const response = await fetch("/api/schedules/preview", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ when: rule }),
-      }).catch(() => undefined);
-      if (!current || response === undefined) return;
-      const body = (await response.json().catch(() => ({}))) as {
-        nextAt?: number;
-        error?: string;
-      };
-      if (!current) return;
-      setState(
-        response.ok
-          ? {
-              key,
-              text:
-                body.nextAt === undefined
-                  ? "It would not run."
-                  : `${friendlyTime(body.nextAt, Date.now())} (${new Date(body.nextAt).toLocaleDateString()})`,
-            }
-          : { key, problem: body.error ?? "That rule is not valid." },
+      const answer = await request<{ nextAt?: number }>(
+        "POST",
+        "/api/schedules/preview",
+        { when: rule },
       );
+      if (!current || (!answer.ok && answer.status === 0)) return;
+      if (!answer.ok) return setState({ key, problem: answer.problem });
+      const { nextAt } = answer.value;
+      setState({
+        key,
+        text:
+          nextAt === undefined
+            ? onEvent(rule)
+              ? "Starts with the next one"
+              : "It would not run."
+            : `Next run ${friendlyTime(nextAt, Date.now())} (${new Date(nextAt).toLocaleDateString()})`,
+      });
     }, 300);
     return () => {
       current = false;
       clearTimeout(timer);
     };
   }, [key]);
+  // Nothing chosen yet is not a mistake; Create says what is missing.
+  if (form.kind === "file" && form.folder === "") return {};
+  if (form.kind === "github" && form.projectId === "") return {};
   if ("error" in when) return { problem: when.error };
   return state?.key === key ? state : {};
 }
@@ -224,6 +233,7 @@ export function ScheduleDialog({
   );
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const set = (patch: Partial<FormState>) =>
     setForm((current) => ({ ...current, ...patch }));
   const preview = usePreview(form);
@@ -290,6 +300,24 @@ export function ScheduleDialog({
               hint: "A cron rule",
             },
             { value: "once", label: "Once", icon: <CalendarClockIcon /> },
+            {
+              value: "file",
+              label: "New file",
+              icon: <FilePlusIcon />,
+              hint: "When a file appears in a folder",
+            },
+            {
+              value: "github",
+              label: "GitHub",
+              icon: <GitPullRequestIcon />,
+              hint: "When something is new on GitHub",
+            },
+            {
+              value: "mail",
+              label: "Mail",
+              icon: <MailIcon />,
+              hint: "When mail comes to your Gmail",
+            },
           ]}
           onChange={(kind) => set({ kind })}
         />
@@ -352,6 +380,92 @@ export function ScheduleDialog({
             </Field>
           </div>
         ) : null}
+        {form.kind === "file" ? (
+          <div className="grid grid-cols-[1fr_auto_10rem] items-end gap-2">
+            <Field label="Folder" htmlFor="schedule-folder">
+              <Input
+                id="schedule-folder"
+                className="h-10 font-mono text-xs"
+                value={form.folder}
+                onChange={(event) => set({ folder: event.target.value })}
+              />
+            </Field>
+            <IconButton
+              type="button"
+              label="Choose a folder"
+              className="size-10"
+              onClick={() => setChoosing(true)}
+            >
+              <FolderOpenIcon />
+            </IconButton>
+            <Field label="Only names like" htmlFor="schedule-match">
+              <Input
+                id="schedule-match"
+                className="h-10 font-mono text-xs"
+                value={form.match}
+                placeholder="*.pdf"
+                onChange={(event) => set({ match: event.target.value })}
+              />
+            </Field>
+            <FolderChooser
+              open={choosing}
+              start={form.folder === "" ? undefined : form.folder}
+              onChoose={([folder]) => {
+                setChoosing(false);
+                if (folder !== undefined) set({ folder });
+              }}
+              onClose={() => setChoosing(false)}
+            />
+          </div>
+        ) : null}
+        {form.kind === "github" ? (
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Project" htmlFor="schedule-project">
+              <Choose
+                id="schedule-project"
+                label="Project"
+                value={form.projectId}
+                items={(workspace?.projects ?? []).map((item) => ({
+                  value: item.id,
+                  label: item.name,
+                }))}
+                placeholder="Choose a project"
+                onChange={(projectId) => set({ projectId })}
+              />
+            </Field>
+            <Field label="Event" htmlFor="schedule-event">
+              <Choose
+                id="schedule-event"
+                label="Event"
+                value={form.event}
+                items={Object.entries(GITHUB_EVENTS).map(([value, label]) => ({
+                  value,
+                  label,
+                }))}
+                onChange={(event) =>
+                  set({ event: event as FormState["event"] })
+                }
+              />
+            </Field>
+          </div>
+        ) : null}
+        {form.kind === "mail" ? (
+          <Field label="Only mail like" htmlFor="schedule-search">
+            <div className="flex items-center gap-1">
+              <Input
+                id="schedule-search"
+                className="h-10 font-mono text-xs"
+                value={form.search}
+                placeholder="from:bank subject:invoice"
+                onChange={(event) => set({ search: event.target.value })}
+              />
+              <InfoTip label="About mail">
+                A search as in Gmail. It looks every 5 minutes, and each run
+                costs what a message costs: say which mail matters.
+              </InfoTip>
+            </div>
+          </Field>
+        ) : null}
         <p
           role={preview.problem === undefined ? undefined : "alert"}
           className={cn(
@@ -366,7 +480,7 @@ export function ScheduleDialog({
           ) : preview.text === undefined ? null : (
             <>
               <ClockIcon />
-              Next run {preview.text}
+              {preview.text}
             </>
           )}
         </p>

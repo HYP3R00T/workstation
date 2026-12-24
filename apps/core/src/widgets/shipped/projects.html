@@ -1,0 +1,29 @@
+---
+title: Projects
+icon: folder
+width: 6
+height: 2
+---
+<!-- Each project, and how many of its conversations run. -->
+<div id="list"></div>
+<script>
+  const SHOWN = 5;
+  widget.read("/api/workspace", ({ projects, sections, conversations }) => {
+    const running = (id) =>
+      conversations.filter(
+        (item) =>
+          item.busy && !item.archived && !item.waiting && item.sideOf === undefined &&
+          sections.some((section) => section.id === item.sectionId && section.projectId === id),
+      ).length;
+    widget.rows(
+      list,
+      projects.slice(0, SHOWN).map(({ id, name }) => ({
+        dot: running(id) > 0 ? "info" : "",
+        text: name,
+        note: running(id) > 0 ? `${running(id)} running` : "quiet",
+        open: `#/projects/${encodeURIComponent(id)}/overview`,
+      })),
+      "No projects yet. A folder becomes one.",
+    );
+  });
+</script>

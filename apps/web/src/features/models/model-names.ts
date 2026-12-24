@@ -1,26 +1,29 @@
 // The models' own names ("GPT-6 Luna"), not their ids ("gpt-6-luna"), for the model control. Fetched once per
 // provider and kept for the page's life; an id stands in until its name arrives.
+
 import type { ModelInfo } from "@workstation/protocol";
 import { useEffect, useState } from "react";
+import { read } from "@/lib/api.ts";
 
 const loaded = new Map<string, Promise<ModelInfo[]>>();
 
 function modelsOf(provider: string): Promise<ModelInfo[]> {
   let found = loaded.get(provider);
   if (found === undefined) {
-    found = fetch(`/api/providers/${encodeURIComponent(provider)}/models`)
-      .then(async (response) =>
-        response.ok
-          ? ((await response.json()) as { models: ModelInfo[] }).models
-          : [],
-      )
-      .catch(() => {
-        loaded.delete(provider);
-        return [];
-      });
+    found = read<{ models: ModelInfo[] }>(
+      `/api/providers/${encodeURIComponent(provider)}/models`,
+    ).then((body) => {
+      if (body === undefined) loaded.delete(provider);
+      return body?.models ?? [];
+    });
     loaded.set(provider, found);
   }
   return found;
+}
+
+/** A provider's list changed: it is read again where it is next asked for. */
+export function forgetModels(provider: string): void {
+  loaded.delete(provider);
 }
 
 /** A model's name without its provider's, which the list shows as a heading: "OpenRouter: Free" becomes "Free". */

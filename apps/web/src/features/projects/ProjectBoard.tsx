@@ -1,6 +1,7 @@
 // A project's board: its conversations in five columns by what each is doing now (working, waiting on you, failed, a
 // new result, done), each in its state's colour, moving as the work changes. A card opens its conversation; a waiting
 // one offers Answer, and a failed one Retry, or Done to leave it. Empty columns stay narrow so the busy ones get the room.
+
 import type { Page } from "@workstation/protocol";
 import {
   Button,
@@ -18,24 +19,16 @@ import {
   RunStateIcon,
   RunStateTimer,
 } from "@/features/conversations/RunStateMark.tsx";
-import { markInboxRead } from "@/features/inbox/inbox.ts";
+import { ago } from "@/lib/ago.ts";
+import { call, read } from "@/lib/api.ts";
 import {
   type Board,
   type Card,
   COLUMNS,
   lastAnswer,
   lastQuestion,
-} from "./board.ts";
-
-/** How long ago, in the one largest unit: "now", "5m", "2h", "3d". */
-export function ago(at: number, now: number): string {
-  const seconds = Math.max(0, Math.round((now - at) / 1000));
-  if (seconds < 60) return "now";
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m`;
-  const hours = Math.floor(minutes / 60);
-  return hours < 24 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
-}
+} from "@/state/board.ts";
+import { markInboxRead } from "@/state/inbox.ts";
 
 /** The board's five columns for one project. */
 export function ProjectBoard({
@@ -131,11 +124,10 @@ export function usePreviews(cards: readonly Card[]): Map<number, string> {
     let current = true;
     void Promise.all(
       cards.map(async (card) => {
-        const response = await fetch(
+        const page = await read<Page>(
           `/api/conversations/${card.conversation.id}/messages?limit=8`,
-        ).catch(() => undefined);
-        if (response === undefined || !response.ok) return undefined;
-        const page = (await response.json()) as Page;
+        );
+        if (page === undefined) return undefined;
         const text =
           card.state.kind === "waiting"
             ? lastQuestion(page.items)
@@ -177,15 +169,10 @@ export function BoardCard({
   const line =
     state.kind === "failed" ? `Failed: ${failureText(state.reason)}` : preview;
   const retry = () =>
-    void fetch(`/api/conversations/${card.conversation.id}/continue`, {
-      method: "POST",
-    })
-      .then((response) =>
-        setProblem(
-          response.ok ? undefined : `Core answered ${response.status}.`,
-        ),
-      )
-      .catch(() => setProblem("Core did not answer. Is it running?"));
+    void call(
+      "POST",
+      `/api/conversations/${card.conversation.id}/continue`,
+    ).then(setProblem);
   return (
     <div
       className={cn(
@@ -214,7 +201,7 @@ export function BoardCard({
               className="mx-0.5 size-3 fill-current"
             />
           ) : idle ? null : (
-            <RunStateIcon state={state} />
+            <RunStateIcon state={state} named={state.kind === "failed"} />
           )}
           {state.kind === "working"
             ? null

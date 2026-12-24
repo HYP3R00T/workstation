@@ -1,7 +1,6 @@
 // Skills as Core serves them: scans for a folder, kept for a moment so one request's prompt sections and the sidebar
 // share them, and the read-only view of a found skill's file.
 
-import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import type {
@@ -9,6 +8,9 @@ import type {
   SkillFile,
   SkillFileContent,
 } from "@workstation/protocol";
+import { readOpen } from "../fence/guard.ts";
+import { given } from "../shared/given.ts";
+import { rootsOf, type StudioRoots } from "../shared/studio-roots.ts";
 import { folderFiles } from "./folder-files.ts";
 import {
   type FoundSkill,
@@ -24,13 +26,15 @@ import {
 /** How long a scan is reused: long enough for one request, short enough that a new skill shows up at once. */
 const FRESH_MS = 2_000;
 
-export type SkillServiceOptions = {
+type SkillServiceOptions = {
   /** The owner's home folder, where `~/.agents` and the rest live. */
   userHome?: string;
   /** Workstation's data folder; its `skills` folder is a root. */
   workstationHome: string;
   /** The folder of skills that ship with Workstation; the repository's `skills/builtin` unless given. */
   builtIn?: string | undefined;
+  /** What the studios that are on bring. */
+  studios?: StudioRoots | undefined;
 };
 
 /** The skills that ship with Workstation, found from this file in the repository. */
@@ -42,6 +46,7 @@ export class SkillService {
   readonly userHome: string;
   readonly workstationHome: string;
   readonly builtIn: string;
+  readonly #studios: StudioRoots | undefined;
   readonly #scans = new Map<string, { at: number; scan: Promise<SkillScan> }>();
   readonly #files = new Map<
     string,
@@ -52,18 +57,21 @@ export class SkillService {
     this.userHome = options.userHome ?? homedir();
     this.workstationHome = options.workstationHome;
     this.builtIn = options.builtIn ?? SHIPPED;
+    this.#studios = options.studios;
   }
 
   /** The skills for a folder (or none), with the owner's choices about roots. */
   scan(folder: string | undefined, choices: RootChoices): Promise<SkillScan> {
     const list = (paths: readonly string[] | undefined) =>
       [...(paths ?? [])].sort().join("\t");
+    const studios = rootsOf(this.#studios, "skills");
     const key = [
       folder ?? "",
       list(choices.added),
       list(choices.hidden),
       list(choices.custom),
       list(choices.removed),
+      list(studios.map((root) => root.path)),
     ].join("\n");
     const now = Date.now();
     const cached = this.#scans.get(key);
@@ -74,6 +82,7 @@ export class SkillService {
       workstationHome: this.workstationHome,
       builtIn: this.builtIn,
       ...choices,
+      studios,
     }).then(scanSkills);
     this.#scans.set(key, { at: now, scan });
     if (this.#scans.size > 50) this.#prune(now);
@@ -122,11 +131,12 @@ export class SkillService {
   ): Promise<SkillFile | undefined> {
     const skill = SkillService.found(path, scans);
     if (skill === undefined || skill.bytes > MAX_SKILL_BYTES) return undefined;
-    const text = await readFile(skill.path, "utf8").catch(() => undefined);
+    const text = await readOpen(skill.path).catch(() => undefined);
     if (text === undefined) return undefined;
     return {
       name: skill.name,
       description: skill.description,
+      ...given({ card: skill.card }),
       path: skill.path,
       dir: skill.dir,
       text,

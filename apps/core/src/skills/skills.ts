@@ -1,22 +1,22 @@
 // Skills for conversations: which are on (switches at the defaults, a project and a conversation, like tools), the
 // skills list the model gets in its prompt under a size budget, and `/skill:name`, which puts a skill into the owner's message. The design note is
-// docs/discovery/advanced-controls-skills-workflows.md, section 4.
+// docs/designs/agents.md
 
-import { readFile } from "node:fs/promises";
 import type {
   FolderFile,
   SkillSource,
   SkillState,
 } from "@workstation/protocol";
 import { defineExtension, type Extension, section } from "../engine/durable.ts";
+import { readOpen } from "../fence/guard.ts";
 import { prompts } from "../prompts/registry.ts";
-import { switchAt } from "../tools/switches.ts";
+import { shortList } from "../shared/short-list.ts";
+import { switchAt } from "../shared/switches.ts";
 import { folderFilesSection } from "./folder-files.ts";
 import {
   type FoundSkill,
   listingLine,
   listingRoot,
-  oneLine,
   skillFiles,
 } from "./scan.ts";
 
@@ -24,15 +24,15 @@ import {
 export const READ_TOOL = "read";
 
 /** Skill switches by name, one level of them. */
-export type SkillSwitches = Readonly<Record<string, boolean>>;
-export type SkillLevels = {
+type SkillSwitches = Readonly<Record<string, boolean>>;
+type SkillLevels = {
   defaults?: SkillSwitches | undefined;
   project?: SkillSwitches | undefined;
   conversation?: SkillSwitches | undefined;
 };
 
 /** A found skill with its switch for one conversation. */
-export type ResolvedSkill = SkillState & { dir: string };
+type ResolvedSkill = SkillState & { dir: string };
 
 /** Each skill's switch: a found, usable skill the model may call is on unless a level switches it off. */
 export function resolveSkills(
@@ -51,63 +51,38 @@ export function resolveSkills(
   });
 }
 
-/** The default budget of the skills list when the model's window is unknown: 2% of 200,000 tokens. */
-const DEFAULT_WINDOW = 200_000;
-/** Descriptions are cut to this length before skills are dropped. */
-const SHORTER = 100;
-
 /**
- * The skills list for the prompt, within about 2% of the context window: under each skills folder, one line per skill
- * with its name and what it is for (see `listingLine`). If the list is too long, descriptions are shortened; if that
- * is not enough, the furthest skills (lowest precedence) are dropped and returned in `dropped`, and the list says
- * where they are.
+ * The skills list for the prompt: under each skills folder, one line per skill with its name and what it is for (see
+ * `listingLine`), nearest first. When there are many, the further ones are only named, and then only counted
+ * (shared/short-list.ts); those counted are returned in `dropped`.
  */
 export function skillsList(
   skills: readonly ResolvedSkill[],
-  window: number | undefined,
+  window?: number,
 ): { text: string | undefined; dropped: string[] } {
   const listed = skills.filter(
     (skill) => skill.enabled && skill.modelInvocable && skill.status === "ok",
   );
   if (listed.length === 0) return { text: undefined, dropped: [] };
-  const budget = Math.floor((window ?? DEFAULT_WINDOW) * 0.02 * 4);
-  let lines = listed.map((skill) => listingLine(skill));
-  const size = () => lines.reduce((sum, line) => sum + line.length + 1, 0);
-  if (size() > budget)
-    lines = listed.map((skill) =>
-      listingLine(skill, oneLine(skill.description, SHORTER)),
-    );
-  const dropped: string[] = [];
-  while (size() > budget && lines.length > 1) {
-    lines.pop();
-    dropped.push(listed[lines.length]?.name ?? "");
-  }
+  const { lines, rest, left } = shortList(
+    listed,
+    listingLine,
+    listed.length === 1 ? "skill" : "skills",
+    // A small model has less to spare.
+    window === undefined ? undefined : Math.min(4_000, Math.floor(window / 12)),
+  );
   // Each folder is named once, above its skills, in the order its first skill comes.
-  const roots: string[] = [];
-  const byRoot = new Map<string, string[]>();
-  lines.forEach((line, index) => {
-    const root = listingRoot(listed[index] as ResolvedSkill);
-    if (!byRoot.has(root)) {
-      roots.push(root);
-      byRoot.set(root, []);
-    }
-    byRoot.get(root)?.push(line);
-  });
+  const roots = new Map<string, string[]>();
+  for (const skill of lines) {
+    const root = listingRoot(skill);
+    roots.set(root, [...(roots.get(root) ?? []), listingLine(skill)]);
+  }
   const text = [
     prompts.text("skills.preface"),
-    ...roots.flatMap((root) => [
-      "",
-      `In ${root}:`,
-      ...(byRoot.get(root) ?? []),
-    ]),
-    ...(dropped.length === 0
-      ? []
-      : [
-          "",
-          `${dropped.length} more ${dropped.length === 1 ? "skill is" : "skills are"} not listed for lack of room. List the folders above when nothing here fits.`,
-        ]),
+    ...[...roots].flatMap(([root, all]) => ["", `In ${root}:`, ...all]),
+    ...(rest === undefined ? [] : ["", rest]),
   ].join("\n");
-  return { text, dropped: dropped.reverse() };
+  return { text, dropped: left };
 }
 
 /** What one conversation's skills section needs, looked up by conversation. */
@@ -118,13 +93,13 @@ export type ConversationSkills = {
   window: number | undefined;
 };
 
-export type SkillLookup = (
+type SkillLookup = (
   conversationId: number,
 ) => Promise<ConversationSkills | undefined>;
 
 /** A skill's instructions, as `/skill:name` and `$name` give them to the model. */
 export async function skillText(skill: FoundSkill): Promise<string> {
-  const body = await readFile(skill.path, "utf8");
+  const body = await readOpen(skill.path);
   const files = (await skillFiles(skill.dir)).filter(
     (file) => file !== "SKILL.md",
   );

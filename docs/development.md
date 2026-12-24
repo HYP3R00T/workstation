@@ -2,7 +2,7 @@
 
 Run commands from the repository root with mise activated. Mise resolves the tool versions recorded in [`mise.lock`](../mise.lock).
 
-For how agents develop Workstation through the dev worktree, see [Working on Workstation from inside Workstation](../AGENTS.md#working-on-workstation-from-inside-workstation).
+For how agents develop Workstation, see [Working on Workstation from inside Workstation](../AGENTS.md#working-on-workstation-from-inside-workstation).
 
 ## Setup
 
@@ -26,16 +26,18 @@ The Bash shell-entry hook also registers missing Git hooks when mise is activate
 Mise tasks are the front door. Run `mise tasks` to list them.
 
 - `mise run install` installs the pnpm workspace dependencies.
-- `mise run server` starts Core and the web UI together, with each line labelled `[core]` or `[web]`. Ctrl+C stops both. Core prints a one-time login link: open it to sign in.
-- `mise run server:core` starts Core alone, at <http://127.0.0.1:7431>, and restarts it when a file changes.
-- `mise run server:web` starts the web UI dev server alone, at <http://127.0.0.1:5173>. It passes `/api` and `/login` to Core.
-- `mise run start` builds the web UI, then runs Core serving it at <http://127.0.0.1:7431>.
+- `mise run server` starts Core and the web UI from this folder, with each line labelled `[core]` or `[web]`. Ctrl+C stops both. Core prints a one-time login link: open it to sign in. This is for development: once Workstation is installed, it has a home and data of its own, `~/.workstation-dev`. Until then this folder is the only Workstation there is, and it runs on the usual ones.
+- `mise run server:core` starts Core alone, at <http://127.0.0.1:7432>, and restarts it when a file changes.
+- `mise run server:web` starts the web UI dev server alone, at <http://127.0.0.1:5174>. It passes `/api` and `/login` to Core.
+- `mise run app:install` installs Workstation from the newest commit on `main`, or one you name. From then on it has a command of its own, `workstation`, and nothing here runs it. See [The app and its parts](designs/parts.md).
+- `workstation try <branch>` runs a branch as the installed app until you keep it or go back. See [Trying a version](designs/data-and-settings.md#trying-a-version).
+- `apps/desktop` holds the desktop app. How its file is made is in [The app and its parts](designs/parts.md#a-desktop-app). Try it only with a Workstation in a scratch `WORKSTATION_HOME`. Its safety tests (`src/fence.test.ts`, `src/preview.test.ts`) need the packed app and an invisible desktop, so `pnpm test` leaves them out and says so: `pnpm test --desktop` packs it and runs them.
 - `mise run pi:news` lists what is new in pi since the version Workstation runs. See [Upgrading pi](pi-upgrades.md).
-- `mise run login` prints a fresh login link for the running Core.
 - `mise run check` runs every prek hook, type-checks, tests and builds.
+- `mise run behaviour` checks how agents behave with a real model: the right ability for a request, a card for a choice, a look at a changed screen, and three longer jobs judged by what is there afterwards: a studio that works, work handed to a project, a fact still known later. It shows an estimate of the most it costs and starts only on a yes typed in the terminal. `WORKSTATION_LIVE_MODEL=provider/model` names another model. The same requests are checked without a model in every test run (`apps/core/src/testing/requests.ts`), and the checks of the longer jobs with a scripted agent that does them and one that only says so (`apps/core/live/work.test.ts`).
 - `mise run typecheck`, `mise run test`, `mise run lint` and `mise run build` run one step each.
 
-Core keeps its data in `~/.workstation`; `WORKSTATION_HOME`, `WORKSTATION_CORE_PORT` and `WORKSTATION_WEB_PORT` choose another folder and ports, and only one Core runs per data folder. To run a second Core beside the live one, use `node scripts/preview.ts start`: on a copy of the owner's data, or with `--empty` on an empty home and the scripted stub model, for drills. Stop it only with `node scripts/preview.ts stop` (with the same `--empty`), which stops the Core it started by its recorded PID; never stop a Core by name or pattern. How Core, its protocol and the chat page work is in [First slice](discovery/first-slice-protocol.md).
+Core keeps its data in `~/.workstation`; `WORKSTATION_HOME`, `WORKSTATION_CORE_PORT` and `WORKSTATION_WEB_PORT` choose another folder and ports, and only one Core runs per data folder. To run a second Core beside the live one, use `node scripts/preview.ts start`: on a quiet copy of the owner's data, or with `--empty` on an empty home and the scripted stub model, for drills. Stop it only with `node scripts/preview.ts stop` (with the same `--empty`), which stops the Core it started by its recorded PID; never stop a Core by name or pattern. Such a copy runs no schedules, backups or studio timers, and ends after half an hour without use. To try a change beside the Workstation you use, on your own conversations, run `workstation preview <folder>`; see [Previews](designs/parts.md#previews). How Core and its protocol work is in [Core and its protocol](designs/core-and-protocol.md).
 
 ## Preview screenshots
 
@@ -45,11 +47,13 @@ With a managed preview already running, capture a signed-in Workstation page wit
 node scripts/preview.ts screenshot --route '/#/gallery' --width 390 --height 844 --theme dark --out /tmp/gallery-dark.png
 ```
 
-This requires Chromium on `PATH`. It opens only the managed preview for the selected machine home (`--home` or `WORKSTATION_HOME`): the loopback port from that preview's `preview.json`, never the live Core port, signed in with the preview's own owner token. The route defaults to `/`; other pages use Workstation's `/#/...` addresses. The viewport defaults to 1440 × 900 in light mode. Use a new `.png` path, open it to check what actually rendered, and stop the preview when you are done with it. Screenshots may show data from the preview snapshot; keep them private unless you have permission to share them.
+This requires Chromium or Chrome on `PATH`. It opens only the managed preview for the selected machine home (`--home` or `WORKSTATION_HOME`): the loopback port from that preview's `core/preview.json`, never the live Core port, signed in with the preview's own owner token. The route defaults to `/`; other pages use Workstation's `/#/...` addresses. The viewport defaults to 1440 × 900 in light mode. Use a new `.png` path, open it to check what actually rendered, and stop the preview when you are done with it. Screenshots may show data from the preview snapshot; keep them private unless you have permission to share them.
 
 ## Workspace
 
 A single pnpm workspace holds `apps/*`, `packages/*` and `studios/*`. Mise pins Node and pnpm. Versions shared by more than one package go in the `catalog` of [`pnpm-workspace.yaml`](../pnpm-workspace.yaml). Node packages extend [`tsconfig.base.json`](../tsconfig.base.json) and run their TypeScript directly with Node's type stripping.
+
+Where each kind of code goes, and the limits that `mise run test` checks on file size and imports, are in the [code map](designs/code-map.md).
 
 ## Web UI
 
@@ -63,9 +67,11 @@ Borders belong only to the two big boxes, the primary sidebar and the main area.
 
 ## Shared components and the gallery
 
-Components built on the shadcn/ui primitives that more than one place uses (IconButton, Folders, the settings rows and the like) live in `packages/ui/src/components`, and the primitives in `packages/ui/src/ui`. Import them by the package name, `import { Folders } from "@workstation/ui"`: the package's `exports` map is its public surface (`.` for the components and primitives, `./styles.css` for the Tailwind sources, `./sources` for the gallery's Code tab), and nothing reaches into its files by path. A consumer's CSS does `@import "@workstation/ui/styles.css";` instead of a relative `@source`. Apps and packages talk to each other only through package names resolved by the pnpm workspace (`workspace:*`), never by relative path. `@workstation/ui` is agnostic to this project: it imports only itself, its own npm dependencies and Node, never `@workstation/protocol`, Core or the app (`packages/ui/src/independence.test.ts` fails if it does). A component that knows about the app (Core's API types, the chat, the folder chooser that asks Core) stays in `apps/web` and hands its data to the generic component through props; `AppFolders` is `Folders` with the app's chooser plugged in. Folders are listed, added (chooser, dropped or pasted path), switched and removed through one component, `Folders` (pages use `AppFolders`), which has no heading or fold; a page puts it in a folding `Section` and adds refresh or restore there. Do not write a second one. A wrapper that only adds a class name to a primitive does not belong in the package.
+Components built on the shadcn/ui primitives that more than one place uses (IconButton, Folders, the settings rows and the like) live in `packages/ui/src/components`, and the primitives in `packages/ui/src/ui`. Import them by the package name, `import { Folders } from "@workstation/ui"`: the package's `exports` map is its public surface (`.` for the components and primitives, `./styles.css` for the Tailwind sources, `./sources` for the gallery's Code tab), and nothing reaches into its files by path. A consumer's CSS does `@import "@workstation/ui/styles.css";` instead of a relative `@source`. Apps and packages talk to each other only through package names resolved by the pnpm workspace (`workspace:*`), never by relative path. `@workstation/ui` is agnostic to this project: it imports only itself, its own npm dependencies and Node, never `@workstation/protocol`, Core or the app (`packages/ui/src/independence.test.ts` fails if it does). A component that knows about the app (Core's API types, the chat, the folder chooser that asks Core) stays in `apps/web/src/components` and hands its data to the generic component through props; `AppFolders` is `Folders` with the app's chooser plugged in. Folders are listed, added (chooser, dropped or pasted path), switched and removed through one component, `Folders` (pages use `AppFolders`), which has no heading or fold; a page puts it in a folding `Section` and adds refresh or restore there. Do not write a second one. A wrapper that only adds a class name to a primitive does not belong in the package.
 
-The Components item in the primary sidebar opens the gallery (`apps/web/src/features/gallery`): every shared component with an example, a resizable preview and its source. To add one, write its example in `examples.tsx` and add one entry to `registry.tsx`.
+"Show the component gallery" in the command palette (or `#/gallery`) opens the gallery (`apps/web/src/features/gallery`): every shared component with an example, a resizable preview and its source. To add one, write its example in `examples.tsx` and add one entry to `registry.tsx`.
+
+Larger parts made for studios are in `packages/parts`, one file for each at the top of its `src`, imported by path (`@workstation/parts/board`) so that each loads only where it is used. A new one also goes into `PARTS` in `apps/core/src/studios/build.ts` and in `apps/web/src/frame/main.tsx` (a test compares them), and gets an example in the gallery's `parts.tsx`.
 
 ### Publishing `@workstation/ui` later
 
@@ -100,9 +106,10 @@ Run `shellcheck scripts/*.sh` to lint the Bash scripts.
 ## Hooks and CI
 
 - [`prek.toml`](../prek.toml) defines the hook suite, including file hygiene, private-key detection, secret scanning with gitleaks, and syntax checks. Type-checking and tests are not git hooks: run them with `mise run check`. Prek manages Commitizen in an isolated environment to enforce Conventional Commits.
+- A commit that changes what agents, studios or programs may do ends with a line that says so in plain words, among its trailers: `Allows: A studio can play sound. That includes recording from the microphone.` Say what it opens also where that was not the aim, or `Allows: nothing new`. The card that asks for an update shows these lines first. It also names each commit without one that touches what holds agents (`HOLDS`, `worktrees/finished.ts`).
 - Run `prek run --all-files` to check tracked files. Use `prek run --files <paths>` to include untracked files. Some hooks fix whitespace or line endings. Review any edits and rerun the checks.
 - GitHub Actions runs the same all-files check with the official prek action on pull requests and pushes to `main`.
 
 ## Documentation
 
-Add design documents under `docs/designs/` and link them from the [design index](designs/SITEMAP.md).
+The pages in the [design index](designs/SITEMAP.md) say how Workstation works now. Change the page in the same commit as the code it describes, and delete what no longer holds. Keep plans, research and records of discussion out of the repository: the git history has what was. Where code goes and the rules its structure keeps are in the [code map](designs/code-map.md).

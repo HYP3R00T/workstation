@@ -1,36 +1,45 @@
 // Preferences, Studios: the studios Core found, each with its switch, what it is, and why it is not running if it is
-// not; and the folders Core looks in besides its own. A studio's code runs inside Core as the owner, unsandboxed, so
-// switching one on says so. The design note is docs/discovery/studio-plugins.md.
-import type { StudioInfo } from "@workstation/protocol";
+// not; and the folders Core looks in besides its own. A studio's code can use the owner's files, so
+// switching one on says so. The design note is docs/designs/studios.md.
+import { STUDIO_PARTS, type StudioInfo } from "@workstation/protocol";
 import {
+  Button,
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
   ErrorLine,
-  Hint,
   IconButton,
+  Section,
   SettingsGroup,
   Switch,
 } from "@workstation/ui";
 import {
+  KeyRoundIcon,
   LayoutGridIcon,
+  LinkIcon,
   RefreshCwIcon,
   SquareArrowOutUpRightIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { AbilityCardRows } from "@/components/AbilityCard.tsx";
 import { AppFolders } from "@/components/AppFolders.tsx";
+import { PlaceLine } from "@/components/OpenIn.tsx";
 import {
   openStudio,
   refreshStudios,
   useStudios,
 } from "@/features/studios/runtime.ts";
 import { call } from "@/lib/api.ts";
+import { AddOnDialog } from "./AddOnDialog.tsx";
+import { StudioData } from "./StudioData.tsx";
+import { StudioSettings } from "./StudioSettings.tsx";
 
 export function StudiosPage() {
   const { list, loaded } = useStudios();
   const [problem, setProblem] = useState<string>();
+  const [adding, setAdding] = useState(false);
   useEffect(() => void refreshStudios(), []);
   const run = async (method: string, path: string, body?: unknown) => {
     setProblem(undefined);
@@ -41,14 +50,20 @@ export function StudiosPage() {
   };
   if (list === undefined)
     return <p className="text-sm text-muted-foreground">Reading…</p>;
+  const add = (
+    <IconButton label="Add from a link" onClick={() => setAdding(true)}>
+      <LinkIcon />
+    </IconButton>
+  );
   return (
     <div className="flex flex-col gap-6">
-      <p className="text-sm text-muted-foreground">
-        A studio is a folder with screens and tools of its own, and a project
-        where its conversations live. Its code runs inside Core as you, with no
-        sandbox: switch on only studios whose code you trust.
-      </p>
       <ErrorLine className="text-sm">{problem}</ErrorLine>
+      {list.unreadable.map(({ folder, error }) => (
+        <ErrorLine key={folder} className="text-sm">
+          {`${folder}: ${error}`}
+        </ErrorLine>
+      ))}
+      {adding ? <AddOnDialog onClose={() => setAdding(false)} /> : null}
       {list.studios.length === 0 ? (
         <Empty>
           <EmptyHeader>
@@ -58,31 +73,60 @@ export function StudiosPage() {
             <EmptyTitle>No studios found</EmptyTitle>
             <EmptyDescription>{`Put a studio folder in ${list.home}, or add a folder that holds studios below.`}</EmptyDescription>
           </EmptyHeader>
+          {add}
         </Empty>
       ) : (
-        <SettingsGroup>
-          {list.studios.map((studio) => (
-            <StudioRow
-              key={studio.id}
+        <Section
+          title="Studios"
+          info="A studio adds to Workstation. It uses its own code and data, and what is listed under it: switching it on is your yes to that, and asking for more needs a new one. Its hooks and schedules wait for a yes of their own."
+          count={`${list.studios.filter((studio) => studio.enabled).length}/${list.studios.length}`}
+          countLabel="studios, and how many are on"
+          actions={add}
+        >
+          <SettingsGroup>
+            {list.studios.map((studio) => (
+              <StudioRow
+                key={studio.id}
+                studio={studio}
+                screenError={loaded[studio.id]?.error}
+                firstScreen={loaded[studio.id]?.added.screens[0]?.id}
+                onSwitch={(enabled) =>
+                  void run("PUT", `/api/studios/${studio.id}`, {
+                    enabled,
+                    // What it asks for is beside the switch.
+                    ...(enabled && studio.asks !== undefined
+                      ? { agreed: studio.asks.mark }
+                      : {}),
+                  })
+                }
+                onReload={() =>
+                  void run("POST", `/api/studios/${studio.id}/reload`)
+                }
+              />
+            ))}
+          </SettingsGroup>
+        </Section>
+      )}
+      {list.studios
+        .filter(
+          (studio) => studio.enabled && (studio.settings?.length ?? 0) > 0,
+        )
+        .map((studio) => (
+          <Section key={studio.id} title={studio.name}>
+            <StudioSettings
               studio={studio}
-              screenError={loaded[studio.id]?.error}
-              firstScreen={loaded[studio.id]?.screens[0]?.id}
-              onSwitch={(enabled) =>
-                void run("PUT", `/api/studios/${studio.id}`, { enabled })
-              }
-              onReload={() =>
-                void run("POST", `/api/studios/${studio.id}/reload`)
+              onSet={(settings) =>
+                void run("PUT", `/api/studios/${studio.id}/settings`, {
+                  settings,
+                })
               }
             />
-          ))}
-        </SettingsGroup>
-      )}
-      <section aria-label="Studio folders" className="flex flex-col gap-2">
-        <h3 className="text-sm font-medium">Folders with studios</h3>
-        <p className="text-xs text-muted-foreground">
-          Core always looks in {list.home}. A folder here may be a studio
-          itself, or hold studio folders.
-        </p>
+          </Section>
+        ))}
+      <Section
+        title="Folders"
+        info={`Core always looks in ${list.home}. A folder here may be a studio itself, or hold studio folders.`}
+      >
         <AppFolders
           folders={list.folders}
           onAdd={(paths) =>
@@ -96,7 +140,7 @@ export function StudiosPage() {
             })
           }
         />
-      </section>
+      </Section>
     </div>
   );
 }
@@ -128,21 +172,48 @@ function StudioRow({
         {studio.description === "" ? null : (
           <span className="text-muted-foreground">{studio.description}</span>
         )}
-        <Hint
-          label={studio.folder}
-          render={
-            <span className="truncate font-mono text-xs text-muted-foreground" />
-          }
-        >
-          {studio.folder}
-        </Hint>
+        <AbilityCardRows card={studio.card} />
+        {studio.parts.length === 0 ? null : (
+          <span className="text-xs text-muted-foreground">
+            {studio.parts.map((part) => STUDIO_PARTS[part]).join(" · ")}
+          </span>
+        )}
+        {studio.asks === undefined ? null : (
+          <ul
+            aria-label={`What ${studio.name} asks for`}
+            className="my-1 flex flex-col gap-1 text-xs"
+          >
+            {studio.asks.words.map((words) => (
+              <li key={words} className="flex items-start gap-1.5">
+                <KeyRoundIcon className="mt-0.5 size-3 shrink-0 text-muted-foreground" />
+                {words}
+              </li>
+            ))}
+          </ul>
+        )}
+        {studio.from === undefined ? null : (
+          <span className="text-xs break-all text-muted-foreground">
+            {studio.from}
+          </span>
+        )}
+        <PlaceLine path={studio.folder} folder />
         {error === undefined ? null : (
           <span role="alert" className="text-xs text-destructive">
             {error}
           </span>
         )}
+        {studio.missing === undefined ? null : (
+          <span role="alert" className="text-xs text-destructive">
+            {`Not installed: ${studio.missing.join(", ")}`}
+          </span>
+        )}
       </div>
       <div className="flex shrink-0 items-center gap-1">
+        {studio.enabled && studio.asks?.agreed === false ? (
+          <Button size="sm" onClick={() => onSwitch(true)}>
+            Allow
+          </Button>
+        ) : null}
         {studio.enabled && firstScreen !== undefined ? (
           <IconButton
             label={`Open ${studio.name}`}
@@ -158,6 +229,7 @@ function StudioRow({
             <RefreshCwIcon />
           </IconButton>
         ) : null}
+        <StudioData studio={studio} />
         <Switch
           aria-label={`${studio.name} on`}
           checked={studio.enabled}

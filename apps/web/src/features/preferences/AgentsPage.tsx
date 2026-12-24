@@ -1,9 +1,9 @@
 // Preferences › Agents: the named agents Core found (`.agents/agents`, and the read-only `.claude` and plugin folders
 // Advanced can switch off) with a switch for each, for every new conversation. Typing `#name` makes a conversation one;
-// skills and the `agent` tool start one as a child. Files in `~/.agents/agents` can be written, copied into and
+// skills and the `agent` tool start one as a child. The owner's files can be written, copied into and
 // removed here; the rest are read-only. Folders can be added. A new or edited agent
 // opens in AgentEditor (a form, or the raw file). Project switches live on the project's settings page. The design notes
-// are docs/discovery/agents-registry-and-modes.md and settings-pages-redesign.md.
+// are in docs/designs/agents.md.
 
 import type {
   AgentDefCatalog,
@@ -12,56 +12,31 @@ import type {
 } from "@workstation/protocol";
 import type { PreferenceTab } from "@workstation/protocol/settings";
 import {
-  Badge,
-  CodeBlock,
-  CodeBlockActions,
-  CodeBlockContent,
-  CodeBlockCopyButton,
-  ComingSoonRow,
   ErrorLine,
   FilterBox,
-  Hint,
   IconButton,
-  ListRow,
   onePerPath,
   Section,
   SettingSelect,
   SettingsRow,
 } from "@workstation/ui";
-import {
-  CopyPlusIcon,
-  PencilIcon,
-  PlusIcon,
-  RefreshCwIcon,
-  RotateCcwIcon,
-  SquareArrowOutUpRightIcon,
-  Trash2Icon,
-} from "lucide-react";
+import { PlusIcon, RefreshCwIcon, RotateCcwIcon } from "lucide-react";
 import { useState } from "react";
 import { AppFolders } from "@/components/AppFolders.tsx";
-import { AgentFace } from "@/features/agents/AgentFace.tsx";
-import { ModelSelect } from "@/features/models/ModelSelect.tsx";
-import { startChoices } from "@/features/projects/ProjectSettings.tsx";
+import { startChoices } from "@/features/agents/start-choices.ts";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
+import { AgentEditor } from "./AgentEditor.tsx";
+import { AgentRow } from "./AgentRow.tsx";
 import {
-  AgentEditor,
   type AgentForm,
   agentFile,
   NEW_AGENT,
   parseAgent,
-} from "./AgentEditor.tsx";
-
-const SCOPES: Record<AgentState["scope"], string> = {
-  project: "Project",
-  user: "Yours",
-  plugin: "Plugin",
-  custom: "Added",
-  builtin: "Workstation",
-};
+} from "./agent-file.ts";
 
 /** A definition's file as text, rebuilt from its fields. */
-export function agentText(agent: AgentState): string {
+function agentText(agent: AgentState): string {
   const lines = [
     "---",
     `name: ${agent.name}`,
@@ -182,7 +157,7 @@ export function AgentsPage({
       <Section
         foldId="agents-builtin"
         title="Workstation's own"
-        info="The profiles Workstation gives a conversation by what it is: Athena, a project's coordinator, and a worker. Copy one to change it: your file of the same name replaces it."
+        info="The profiles Workstation gives a conversation by what it is: Athena, a project's Lead (coordinator), and a worker. Copy one to change it: your file of the same name replaces it."
         count={builtin.length}
         countLabel="profiles"
       >
@@ -207,7 +182,7 @@ export function AgentsPage({
       <Section
         foldId="agents-list"
         title="Your agents"
-        info="Agents found on this machine. Type #name to make a conversation one, or let a conversation hand work to one. Coordinators read each description to decide who gets the work."
+        info="Agents found on this machine. Type #name to make a conversation one, or let a conversation hand work to one. Athena and Leads read each description to decide who gets the work."
         count={`${enabledCount}/${found}`}
         countLabel="agents found, and how many are switched on"
       >
@@ -309,226 +284,5 @@ export function AgentsPage({
         />
       </Section>
     </div>
-  );
-}
-
-function AgentRow({
-  agent,
-  providers,
-  onModel,
-  onEdit,
-  onCopy,
-  onRemove,
-  onToggle,
-  onAthena,
-}: {
-  agent: AgentState;
-  providers: ProviderState | undefined;
-  onModel: (model: string | null) => void;
-  onEdit: () => void;
-  onCopy: () => void;
-  onRemove: () => void;
-  onToggle: (value: boolean) => void;
-  /** Opens Athena's own page, from her profile. */
-  onAthena?: () => void;
-}) {
-  const own = agent.scope === "builtin";
-  const usable = agent.status === "ok";
-  const mine = agent.editable && agent.scope === "user";
-  return (
-    <ListRow
-      icon={<AgentFace agent={agent} className="size-5" />}
-      title={agent.name}
-      hint={agent.description}
-      label={`${agent.name} details`}
-      muted={!usable}
-      status={
-        <>
-          <Hint label={agent.label} render={<Badge variant="secondary" />}>
-            {SCOPES[agent.scope]}
-          </Hint>
-          {agent.mode === "ask" ? (
-            <Hint
-              label="Always runs as a subagent"
-              render={<Badge variant="secondary" />}
-            >
-              Ask
-            </Hint>
-          ) : null}
-          {agent.role === "coordinator" ? (
-            <Badge variant="secondary">Coordinator</Badge>
-          ) : null}
-          {usable ? null : (
-            <Hint
-              label={
-                agent.status === "problem"
-                  ? agent.problem
-                  : `Shadowed by ${agent.shadowedBy}`
-              }
-              render={
-                <Badge
-                  variant={
-                    agent.status === "problem" ? "destructive" : "secondary"
-                  }
-                />
-              }
-            >
-              {agent.status === "problem"
-                ? "Problem"
-                : own
-                  ? "Replaced by yours"
-                  : "Shadowed"}
-            </Hint>
-          )}
-        </>
-      }
-      actions={
-        mine ? (
-          <>
-            <IconButton label={`Edit ${agent.name}`} onClick={onEdit}>
-              <PencilIcon />
-            </IconButton>
-            <IconButton
-              danger
-              label={`Delete ${agent.name}`}
-              onClick={onRemove}
-            >
-              <Trash2Icon />
-            </IconButton>
-          </>
-        ) : (
-          <>
-            {onAthena === undefined ? null : (
-              <IconButton
-                label="Athena's name, face and your instructions for her"
-                onClick={onAthena}
-              >
-                <SquareArrowOutUpRightIcon />
-              </IconButton>
-            )}
-            <IconButton
-              label={
-                own
-                  ? `Copy ${agent.name} to ~/.agents/agents to change it`
-                  : `Copy ${agent.name} to ~/.agents/agents`
-              }
-              onClick={onCopy}
-            >
-              <CopyPlusIcon />
-            </IconButton>
-          </>
-        )
-      }
-      {...(own
-        ? {}
-        : {
-            switchProps: {
-              checked: agent.enabled && usable,
-              disabled: !usable,
-              onChange: onToggle,
-              label: `${agent.name} in new conversations`,
-            },
-          })}
-    >
-      <p className="text-xs text-foreground/80">{agent.description}</p>
-      <dl className="grid grid-cols-[6rem_1fr] gap-x-2 gap-y-1 text-xs text-muted-foreground">
-        <dt>File</dt>
-        <Hint label={agent.path} render={<dd className="truncate font-mono" />}>
-          {agent.path}
-        </Hint>
-        <dt>Model</dt>
-        <dd>{agent.model ?? "Same as the conversation"}</dd>
-        <dt>Tools</dt>
-        <dd>
-          {agent.tools?.join(", ") ??
-            (own ? "Whatever is switched on" : "All the caller has")}
-        </dd>
-        {agent.disallowedTools === undefined ? null : (
-          <>
-            <dt>Never has</dt>
-            <dd>{agent.disallowedTools.join(", ")}</dd>
-          </>
-        )}
-        {agent.on === undefined ? null : (
-          <>
-            <dt>On by default</dt>
-            <dd>{agent.on.join(", ")}</dd>
-          </>
-        )}
-        {agent.agents === undefined ? null : (
-          <>
-            <dt>Lists agents</dt>
-            <dd>{agent.agents.join(", ")}</dd>
-          </>
-        )}
-        {agent.workers === undefined ? null : (
-          <>
-            <dt>Workers run as</dt>
-            <dd>{agent.workers}</dd>
-          </>
-        )}
-        {own ? null : (
-          <>
-            <dt>Mode</dt>
-            <dd>
-              {agent.mode === "ask"
-                ? "Ask: #name runs it as a subagent"
-                : "Be: #name makes the conversation this agent"}
-            </dd>
-          </>
-        )}
-        {agent.tone === undefined ? null : (
-          <>
-            <dt>Tone</dt>
-            <dd>{agent.tone}</dd>
-          </>
-        )}
-        {agent.skills === undefined ? null : (
-          <>
-            <dt>Skills</dt>
-            <dd>{agent.skills.join(", ")}</dd>
-          </>
-        )}
-      </dl>
-      {mine ? (
-        <div className="flex flex-col gap-1">
-          <SettingsRow
-            label="Model"
-            info="Only models in your picker, from providers you're signed in to. Empty: the same as the conversation."
-          >
-            <ModelSelect
-              label={`${agent.name} model`}
-              state={providers}
-              value={agent.model ?? ""}
-              none="Same as the conversation"
-              onChange={onModel}
-            />
-          </SettingsRow>
-          <ComingSoonRow
-            label="Check work with"
-            info="An advisor model it asks before big decisions and before saying it is done."
-            preview={
-              <SettingSelect
-                label="Check work with"
-                value="nobody"
-                items={[{ value: "nobody", label: "Nobody" }]}
-                onChange={() => undefined}
-              />
-            }
-          />
-        </div>
-      ) : null}
-      <CodeBlock size="sm" aria-label={`${agent.name} instructions`}>
-        <CodeBlockActions>
-          <CodeBlockCopyButton
-            value={agent.instructions}
-            aria-label={`Copy ${agent.name} instructions`}
-          />
-        </CodeBlockActions>
-        <CodeBlockContent wrap className="max-h-80 text-xs">
-          {agent.instructions}
-        </CodeBlockContent>
-      </CodeBlock>
-    </ListRow>
   );
 }

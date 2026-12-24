@@ -1,6 +1,6 @@
 // Preferences, Personalization: the base every conversation, coordinator and agent starts from, like ChatGPT's. On the
 // left, how they talk (a style and four traits) and what they know about you; on the right, the sections this makes,
-// as every agent reads them before anything else. Memory is not built yet: its row says so.
+// as every agent reads them before anything else.
 import {
   mergeSections,
   PERSONAL_TRAITS,
@@ -12,7 +12,6 @@ import {
   type Workspace,
 } from "@workstation/protocol";
 import {
-  ComingSoonRow,
   ErrorLine,
   Input,
   Label,
@@ -132,16 +131,10 @@ export function PersonalizationPage({
           </div>
         </div>
         <ErrorLine className="text-sm">{problem}</ErrorLine>
-        <SettingsGroup>
-          <ComingSoonRow
-            label="Memory"
-            info="Agents remembering you between conversations."
-          />
-        </SettingsGroup>
       </div>
       <Told
         title="What every agent is told"
-        info="Every conversation, coordinator and Athena reads this first."
+        info="Every conversation, Lead and Athena reads this first."
         text={mergeSections(sections)}
       >
         {sections.map((section) => (

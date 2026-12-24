@@ -1,7 +1,7 @@
 // The briefing: a short "State" block Core adds to a coordinator's prompt on every turn, built from what Core already
 // holds (projects, conversations, questions, the Inbox, the work ledger), with no model call. Athena sees every
 // project; a project's coordinator sees its own. Capped, so it stays a few hundred tokens whatever happens. The design
-// note is docs/discovery/athena-steward.md.
+// note is docs/designs/athena-and-projects.md.
 import type { Workspace } from "@workstation/protocol";
 
 /** The briefing's size limit, in characters. */

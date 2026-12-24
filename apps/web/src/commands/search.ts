@@ -3,7 +3,7 @@
 // "Switch between light and dark". Pure functions; the palette supplies the commands and draws the result.
 
 /** Words that mean nearly the same thing. A query word in a group also finds the group's other words, at lower rank. */
-export const SYNONYMS: readonly (readonly string[])[] = [
+const SYNONYMS: readonly (readonly string[])[] = [
   [
     "theme",
     "appearance",
@@ -39,7 +39,7 @@ export const SYNONYMS: readonly (readonly string[])[] = [
 ];
 
 /** The command fields the search reads. */
-export type Searchable = {
+type Searchable = {
   id: string;
   title: string;
   category: string;
@@ -47,7 +47,7 @@ export type Searchable = {
   keywords?: string;
 };
 
-export type Match = {
+type Match = {
   /** Higher is better; 0 when the query is empty. */
   score: number;
   /** Positions in the title of the characters that matched, for highlighting. */
@@ -87,7 +87,7 @@ export function relatedWords(word: string): string[] {
 }
 
 /** How well one query word matches some text, and which characters of it. */
-export function matchWord(
+function matchWord(
   token: string,
   text: string,
 ): { score: number; indexes: number[] } | undefined {

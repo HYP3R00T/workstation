@@ -34,8 +34,13 @@ description = "Type-check every package"
 run = "pnpm -r typecheck"
 
 [tasks.test]
-description = "Run every package's tests"
-run = "pnpm -r test"
+description = "Check the code's structure and run every package's tests"
+run = "pnpm test"
+
+[tasks.behaviour]
+description = "Check how agents behave with a real model: shows the cost and asks first"
+raw = true
+run = "node apps/core/live/run.ts"
 
 [tasks.build]
 description = "Build the web UI"
@@ -45,39 +50,24 @@ run = "pnpm --filter @workstation/web build"
 description = "Lint, type-check, test and build"
 depends = ["lint", "typecheck", "test", "build"]
 
+# Development: this folder's code. Once Workstation is installed, on data and ports of its own (scripts/server.sh).
 [tasks."server:core"]
 description = "Run Core for development, restarting on file changes"
-run = "pnpm --filter @workstation/core dev"
+run = "bash scripts/server.sh core"
 
 [tasks."server:web"]
 description = "Run the web UI dev server"
-run = "pnpm --filter @workstation/web dev"
+run = "bash scripts/server.sh web"
 
 [tasks.server]
-description = "Run Core and the web UI together"
+description = "Run Core and the web UI from this folder"
 depends = ["server:core", "server:web"]
-
-[tasks.start]
-description = "Build the web UI, then run Core serving it"
-depends = ["build"]
-run = "pnpm --filter @workstation/core start"
-
-[tasks.ws]
-description = "Talk with Athena in the terminal: streams answers, asks her questions as prompts"
-run = "pnpm --silent --filter @workstation/core run ws"
-
-[tasks.restart]
-description = "Restart the running Core gracefully and check it comes back healthy"
-run = "pnpm --silent --filter @workstation/core run restart"
-
-[tasks.update]
-description = "Update to the remote's newest commit: snapshot, install, build, restart, roll back if unhealthy"
-run = "pnpm --silent --filter @workstation/core run update"
 
 [tasks."pi:news"]
 description = "List what is new in pi since the version Workstation runs (docs/pi-upgrades.md)"
 run = "node scripts/pi.ts news"
 
-[tasks.login]
-description = "Print a one-time login link for the running Core"
-run = "pnpm --silent --filter @workstation/core run login-link"
+# The Workstation you use is an installed app, with the command `workstation`: `workstation help`.
+[tasks."app:install"]
+description = "Install Workstation from a finished commit of this repository: the newest on main, or one you name"
+run = "node apps/core/src/cli/workstation.ts install"

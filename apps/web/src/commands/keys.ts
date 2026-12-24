@@ -35,7 +35,7 @@ const CODE_NAMES: Record<string, string> = {
 };
 
 /** The key's own name from a `KeyboardEvent.code`, or undefined for a modifier or an unknown key. */
-export function keyName(code: string): string | undefined {
+function keyName(code: string): string | undefined {
   if (/^Key[A-Z]$/.test(code)) return code.slice(3);
   if (/^Digit\d$/.test(code)) return code.slice(5);
   if (/^F\d{1,2}$/.test(code)) return code;
@@ -71,7 +71,7 @@ export function normalizeChord(chord: string, platform: Platform): string {
   return [...ordered, key].join("+");
 }
 
-export type KeyEventLike = {
+type KeyEventLike = {
   code: string;
   ctrlKey: boolean;
   metaKey: boolean;

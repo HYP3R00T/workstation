@@ -1,5 +1,6 @@
 // The folder chooser dialog: lists the folders Core can see (and the system picker when it has one). It talks to Core, so it lives
 // in the app; the generic Folders component in @workstation/ui takes it as its `chooser` prop.
+
 import type {
   FolderListing,
   PickedPaths,
@@ -38,6 +39,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { read, request } from "@/lib/api.ts";
 
 async function list(
   path: string | undefined,
@@ -48,14 +50,8 @@ async function list(
   if (path !== undefined) query.set("path", path);
   if (files) query.set("files", "1");
   if (hidden) query.set("hidden", "1");
-  const response = await fetch(`/api/folders?${query}`).catch(() => undefined);
-  if (response === undefined) return { error: "Core is not answering." };
-  const body = (await response.json().catch(() => ({}))) as FolderListing & {
-    error?: string;
-  };
-  return response.ok
-    ? body
-    : { error: body.error ?? `Core answered ${response.status}.` };
+  const answer = await request<FolderListing>("GET", `/api/folders?${query}`);
+  return answer.ok ? answer.value : { error: answer.problem };
 }
 
 /** Whether Core can open the computer's own picker; asked once. */
@@ -63,10 +59,9 @@ let pickerAvailable: Promise<boolean> | undefined;
 function usePickerAvailable(): boolean {
   const [available, setAvailable] = useState(false);
   useEffect(() => {
-    pickerAvailable ??= fetch("/api/picker")
-      .then((response) => response.json() as Promise<PickerInfo>)
-      .then((info) => info.available)
-      .catch(() => false);
+    pickerAvailable ??= read<PickerInfo>("/api/picker").then(
+      (info) => info?.available === true,
+    );
     void pickerAvailable.then(setAvailable);
   }, []);
   return available;
@@ -135,22 +130,13 @@ export function FolderChooser({
 
   const openNative = async () => {
     setNative(true);
-    const response = await fetch("/api/picker", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        kind: files ? "files" : "folder",
-        ...(listing === undefined ? {} : { start: listing.path }),
-      }),
-    }).catch(() => undefined);
+    const answer = await request<PickedPaths>("POST", "/api/picker", {
+      kind: files ? "files" : "folder",
+      ...(listing === undefined ? {} : { start: listing.path }),
+    });
     setNative(false);
-    if (response === undefined) return setProblem("Core is not answering.");
-    const body = (await response.json().catch(() => ({}))) as PickedPaths & {
-      error?: string;
-    };
-    if (!response.ok)
-      return setProblem(body.error ?? `Core answered ${response.status}.`);
-    if (body.paths.length > 0) onChoose(body.paths);
+    if (!answer.ok) return setProblem(answer.problem);
+    if (answer.value.paths.length > 0) onChoose(answer.value.paths);
   };
 
   const empty =

@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import type { Provenance } from "@workstation/protocol";
 import { silentLogger } from "../../logging/logger.ts";
+import { until } from "../../testing/helpers.ts";
+import { type Found, Offline } from "./found.ts";
 import { type ScheduleRunner, Scheduler } from "./scheduler.ts";
 
 type Sent = { to: number | string; text: string };
@@ -29,10 +31,26 @@ describe("scheduler", () => {
       return { queued: busy };
     },
     start: async (sectionId, text, _title, from) => {
+      if (broken) throw new Error("No such section.");
       sent.push({ to: sectionId ?? "none", text });
       froms.push(from);
+      return { conversationId: sent.length };
+    },
+    look: async () => {
+      looks++;
+      if (blind !== undefined) throw blind;
+      return there;
+    },
+    failing: async (item) => {
+      told.push(item.lastError ?? "");
     },
   };
+  let looks = 0;
+  /** What a look finds, or why it cannot look. */
+  let there: Found[] = [];
+  let blind: Error | undefined;
+  /** What the owner was told about failing schedules. */
+  let told: string[] = [];
   const open = (path = join(dir, "schedules.json")) =>
     Scheduler.open({
       path,
@@ -52,11 +70,26 @@ describe("scheduler", () => {
     froms = [];
     busy = false;
     broken = false;
+    there = [];
+    blind = undefined;
+    told = [];
     sending = new Promise((resolve) => {
       onSend = resolve;
     });
     return join(dir, `${name}.json`);
   };
+
+  test("a schedule of a newer version stays in the file", async () => {
+    const path = join(dir, "newer.json");
+    const newer = { id: "n1", when: { kind: "moonrise" }, of: "later" };
+    await writeFile(path, JSON.stringify({ schedules: [newer] }));
+    const scheduler = await open(path);
+    await scheduler.start();
+    assert.deepEqual(scheduler.list(), []);
+    const file = JSON.parse(await readFile(path, "utf8"));
+    assert.deepEqual(file.schedules, [newer]);
+    await scheduler.close();
+  });
 
   test("an every rule fires, repeats and keeps its own place", async () => {
     const path = await reset("every");
@@ -138,6 +171,143 @@ describe("scheduler", () => {
     await scheduler.close();
     assert.deepEqual(sent, [{ to: 9, text: "ping" }]);
     assert.equal(scheduler.list()[0]?.lastStatus, "queued");
+  });
+
+  /** Reopens at a later time, which does what is due, and closes once it is done. */
+  const later = async (path: string, ms: number) => {
+    clock += ms;
+    const before = looks;
+    const scheduler = await open(path);
+    await scheduler.start();
+    // The timer looks at once; close then waits for what it does.
+    if (scheduler.list().some((item) => item.enabled))
+      await until(() => (looks > before ? true : undefined));
+    await scheduler.close();
+    return scheduler;
+  };
+
+  test("an event rule runs once for what is new, with it in the prompt", async () => {
+    const path = await reset("event");
+    there = [{ id: "old.pdf", line: "/in/old.pdf" }];
+    const scheduler = await open(path);
+    const made = await scheduler.create({
+      prompt: "File it",
+      when: { kind: "file", folder: "/in" },
+      where: { kind: "fresh" },
+    });
+    // The look has a time, the schedule as others see it has not.
+    assert.equal(made.nextAt, undefined);
+    assert.equal("seen" in made, false);
+    await scheduler.close();
+    there = [
+      { id: "a.pdf", line: "/in/a.pdf" },
+      { id: "half.pdf", line: "/in/half.pdf", unfinished: true },
+      ...there,
+    ];
+    await later(path, 30_000);
+    assert.deepEqual(
+      sent.map((item) => item.text),
+      ["File it\n\nNew files:\n- /in/a.pdf"],
+    );
+    // The one that was still being written comes with the next look, the others not again.
+    there = there.map(({ unfinished: _unfinished, ...item }) => item);
+    await later(path, 30_000);
+    assert.equal(sent.length, 2);
+    assert.match(sent[1]?.text ?? "", /New files:\n- \/in\/half\.pdf$/);
+  });
+
+  test("what came while Core was off is skipped when asked", async () => {
+    const path = await reset("event-skip");
+    const scheduler = await open(path);
+    await scheduler.create({
+      prompt: "x",
+      when: { kind: "file", folder: "/in" },
+      where: { kind: "fresh" },
+      missed: "skip",
+    });
+    await scheduler.close();
+    there = [{ id: "a", line: "a" }];
+    await later(path, 60_000);
+    assert.deepEqual(sent, []);
+  });
+
+  test("a rule that keeps starting itself is switched off", async () => {
+    const path = await reset("storm");
+    const scheduler = await open(path);
+    await scheduler.create({
+      prompt: "x",
+      when: { kind: "file", folder: "/in" },
+      where: { kind: "fresh" },
+    });
+    await scheduler.close();
+    let last = scheduler;
+    for (let run = 0; run < 12; run++) {
+      there = [{ id: `${run}`, line: `${run}` }, ...there];
+      last = await later(path, 30_000);
+    }
+    assert.equal(sent.length, 10);
+    assert.equal(last.list()[0]?.enabled, false);
+    assert.equal(told.length, 1);
+  });
+
+  test("two failures in a row tell the owner once, until it worked again", async () => {
+    const path = await reset("failing");
+    const scheduler = await open(path);
+    await scheduler.start();
+    const made = await scheduler.create({
+      prompt: "x",
+      when: { kind: "every", amount: 1, unit: "hours" },
+      where: { kind: "fresh" },
+    });
+    const run = async (error?: string) => {
+      await scheduler.runNow(made.id);
+      await scheduler.ended(sent.length, error);
+    };
+    await run("limit reached");
+    assert.deepEqual(told, []);
+    broken = true;
+    await scheduler.runNow(made.id);
+    assert.deepEqual(told, ["No such section."]);
+    broken = false;
+    await run("limit reached");
+    assert.equal(told.length, 1);
+    assert.equal(scheduler.get(made.id)?.failures, 3);
+    assert.equal(scheduler.get(made.id)?.runs?.[0]?.status, "failed");
+    await run();
+    assert.equal(scheduler.get(made.id)?.failures, undefined);
+    await run("again");
+    await run("and again");
+    assert.deepEqual(told, ["No such section.", "and again"]);
+    // The end of a conversation no schedule started is nobody's.
+    await scheduler.ended(999, "other");
+    assert.equal(told.length, 2);
+    await scheduler.close();
+  });
+
+  test("a look that fails counts, but not when GitHub is out of reach", async () => {
+    const path = await reset("blind");
+    blind = new Error("GitHub needs a sign-in: gh auth login.");
+    const scheduler = await open(path);
+    const input = {
+      prompt: "x",
+      when: { kind: "github", projectId: "p", event: "issue" },
+      where: { kind: "fresh" },
+    } as const;
+    await assert.rejects(scheduler.create(input), /sign-in/);
+    blind = undefined;
+    await scheduler.create(input);
+    await scheduler.close();
+    blind = new Offline("GitHub could not be reached.");
+    await later(path, 300_000);
+    assert.equal((await open(path)).list()[0]?.lastStatus, undefined);
+    blind = new Error("No access.");
+    await later(path, 300_000);
+    await later(path, 300_000);
+    await later(path, 300_000);
+    assert.deepEqual(told, ["No access."]);
+    blind = undefined;
+    const well = await later(path, 300_000);
+    assert.equal(well.list()[0]?.lastStatus, undefined);
   });
 
   test("a failed run is recorded and a repeating schedule goes on", async () => {

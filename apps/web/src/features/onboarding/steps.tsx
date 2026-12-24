@@ -16,7 +16,7 @@ import {
 } from "./bodies.tsx";
 
 /** What the steps read from the app. */
-export type OnboardingContext = {
+type OnboardingContext = {
   profile: CoordinatorProfile | undefined;
   nickname: string | undefined;
   style: PersonalStyle | undefined;

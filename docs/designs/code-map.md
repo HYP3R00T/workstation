@@ -1,0 +1,67 @@
+# Code map
+
+Where things are and where new code goes. The aim is that a person or an agent finds the right file from its name and reads little else to change it.
+
+## Packages
+
+| Package               | What it is                                                                                       |
+| --------------------- | ------------------------------------------------------------------------------------------------ |
+| `apps/core`           | Core: the one background process. Agents, conversations, sign-in, HTTP and events, files         |
+| `apps/web`            | The web app: a static page that Core serves                                                      |
+| `apps/desktop`        | The desktop app: a window on that page, and the first screen where Core is missing or stopped    |
+| `packages/protocol`   | What Core and the web app say to each other, as Zod schemas and types, and the declared settings |
+| `packages/ui`         | Components any project could use. Imports nothing else of this workspace                         |
+| `packages/parts`      | Large parts for studios' screens: board, calendar, timeline and more, each loaded where used     |
+| `packages/studio-api` | The types a studio is written against                                                            |
+| `studios/`            | The studios that come with Workstation: Git (the widgets on Home) and Video                       |
+
+## Rules
+
+`scripts/structure.test.ts` checks these on every `mise run test`:
+
+- A source file stays under 600 lines. The few long ones are named in the test: lists, drawings and a shadcn file.
+- No files import each other in a circle.
+- In the web app each layer uses only the ones below it: `lib`, `state`, `commands`, `components`, `features`, `app`. Features use each other one way.
+- Core's folders use each other one way. The exception is `builtins` and `tools`: one holds tools and the other lists them.
+
+Three more tests guard one boundary each: only `apps/core/src/engine` imports Pi packages (`engine/seam.test.ts`), the rest of Core reaches a built-in through `builtins/kernel.ts` (`builtins/door.test.ts`), and `packages/ui` stays independent (`independence.test.ts`).
+
+Name a file for the one thing it holds, and begin it with a comment that says what that is. When a file grows past its topic, split it by topic. When two folders need the same thing, move it down a layer instead of importing across.
+
+## Core
+
+| Folder                                 | What is in it                                                                                                     |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `main.ts`, `core.ts`                   | Starting and stopping                                                                                             |
+| `http/`                                | The router and one file of routes per topic in `routes/`                                                          |
+| `conversation/`                        | Conversations and the workspace. `host/` has one file per thing the host does; `host.ts` joins them               |
+| `engine/`                              | The only code that imports Pi                                                                                     |
+| `tools/`, `builtins/`                  | The tools agents call: `bash` with its background commands, `wait`, `agent` and `ask_human` in `tools`; admin, abilities, schedule, studios, hooks, trace, models, web, search, browser, cards and afresh in `builtins` |
+| `agents/`, `skills/`, `profiles/`      | Finding agent files and skills; Workstation's own three profiles                                                  |
+| `hooks/`                               | Finding, agreeing to and running the owner's hooks                                                                |
+| `providers/`, `usage/`                 | Model providers and their sign-ins; tokens, cost, subscriptions and spending limits                                          |
+| `computers/`                           | Other computers of the owner's, and running a command on one over ssh ([Safety](safety.md#another-computer))       |
+| `media/`                               | Engines for speech and video ([Sound and video](media.md))                                                         |
+| `scripted/`                            | The scripted model that tests and drills run on                                                                   |
+| `studios/`                             | The studio loader                                                                                                 |
+| `widgets/`                             | Where widgets sit, and the owner's own ones with their data and commands                                          |
+| `search/`                              | Notes and documents in the search index, and search by meaning                                                    |
+| `storage/`, `preferences/`, `secrets/` | Files on disk, settings, secrets                                                                                  |
+| `files/`                               | Folders and files: pickers, git summaries, terminals, documents as text, copies for undo                          |
+| `pack/`, `lifecycle/`, `cli/`          | Making the package; installing, moving and going back; the command `workstation` ([Parts](parts.md))              |
+| `worktrees/`                           | Dev worktrees and finished work                                                                                   |
+| `fence/`                               | What keeps agents' programs and Core's own file reads away from Core's keys ([Safety](safety.md))                 |
+| `shared/`                              | Small things several folders need                                                                                 |
+
+## The web app
+
+| Folder        | What is in it                                                                             |
+| ------------- | ----------------------------------------------------------------------------------------- |
+| `lib/`        | Plain helpers. `api.ts` is the only way to call Core                                      |
+| `state/`      | What the whole page knows: the workspace, preferences, which page is open, the connection |
+| `commands/`   | The command registry and key bindings                                                     |
+| `components/` | Pieces several features draw, such as Markdown, faces, dialogs and settings rows          |
+| `features/`   | One folder per part of the app                                                            |
+| `app/`        | The window: its layout, what fills each side, the status bar                              |
+
+Switches for tools, skills and agents are drawn by `features/switches` at every level. Do not write another list of them.

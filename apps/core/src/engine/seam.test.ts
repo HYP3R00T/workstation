@@ -17,7 +17,7 @@ async function files(dir: string): Promise<string[]> {
   return found;
 }
 
-// Pi's packages change; Core meets them in one place, so an upgrade is fixed there (docs/discovery/engine-seam-and-layers.md).
+// Pi's packages change; Core meets them in one place, so an upgrade is fixed there (docs/designs/core-and-protocol.md).
 test("only the engine folder imports Pi packages", async () => {
   const offenders: string[] = [];
   for (const file of await files(root)) {

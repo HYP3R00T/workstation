@@ -114,11 +114,13 @@ export function Onboarding({
   // A new step takes the focus to its first field.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs per step
   useEffect(() => {
-    const first = heading.current
+    const body = heading.current
       ?.closest("form")
-      ?.querySelector<HTMLElement>(
-        "[data-onboarding-body] input, [data-onboarding-body] button",
-      );
+      ?.querySelector("[data-onboarding-body]");
+    // A field before a button: the button may be the info mark beside the field's label.
+    const first =
+      body?.querySelector<HTMLElement>("input") ??
+      body?.querySelector<HTMLElement>("button");
     first?.focus();
   }, [id]);
 

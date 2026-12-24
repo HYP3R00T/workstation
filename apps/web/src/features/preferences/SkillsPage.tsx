@@ -2,42 +2,28 @@
 // Each folder can be hidden or shown; a folder added by path can be removed. A skill's row opens its files, read-only:
 // the tree on the left, the chosen file on the right. Project switches live on the project's settings page.
 
-import type {
-  SkillCatalog,
-  SkillFile,
-  SkillFileContent,
-  SkillState,
-} from "@workstation/protocol";
+import type { SkillCatalog, SkillState } from "@workstation/protocol";
 import {
   Badge,
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
   ErrorLine,
   FilterBox,
   Hint,
   IconButton,
-  ListRow,
   onePerPath,
   Section,
-  SwitchGroup,
 } from "@workstation/ui";
-import { cn } from "cn";
-import {
-  ChevronRightIcon,
-  FileIcon,
-  FileTextIcon,
-  FolderOpenIcon,
-  RefreshCwIcon,
-  RotateCcwIcon,
-  SquareArrowOutUpRightIcon,
-} from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { RefreshCwIcon, RotateCcwIcon } from "lucide-react";
+import { useState } from "react";
 import { AppFolders } from "@/components/AppFolders.tsx";
-import { Markdown, MarkdownCode } from "@/features/chat/Markdown.tsx";
-import { groupSkills, switchable, tally } from "@/features/skills/groups.ts";
+import { skillItems } from "@/features/switches/groups.tsx";
+import {
+  type SwitchItem,
+  SwitchList,
+} from "@/features/switches/SwitchList.tsx";
+import { tally } from "@/features/switches/skill-groups.ts";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
+import { SkillViewer } from "./SkillViewer.tsx";
 
 export function SkillsPage() {
   const {
@@ -92,41 +78,18 @@ export function SkillsPage() {
         {catalog !== undefined && skills.length === 0 ? (
           <p className="px-2 text-xs text-muted-foreground">No skills found.</p>
         ) : null}
-        {groupSkills(skills).map((group) => {
-          const { on, of } = tally(group.skills);
-          return (
-            <SwitchGroup
-              key={group.id}
-              id={`skills:${group.id}`}
-              title={group.title}
-              on={on}
-              of={of}
-              switchLabel={`All ${group.title} skills`}
-              onToggle={(value) =>
-                void run("PUT", "/api/skills", {
-                  skills: Object.fromEntries(
-                    group.skills
-                      .filter(switchable)
-                      .map((skill) => [skill.name, value]),
-                  ),
-                })
-              }
-            >
-              {group.skills.map((skill) => (
-                <SkillRow
-                  key={skill.path}
-                  skill={skill}
-                  onToggle={(value) =>
-                    void run("PUT", "/api/skills", {
-                      skills: { [skill.name]: value },
-                    })
-                  }
-                  onError={setError}
-                />
-              ))}
-            </SwitchGroup>
-          );
-        })}
+        <SwitchList
+          id="skills"
+          noun="skills"
+          groups={skillItems(skills, (skill) => ({
+            on: skill.enabled && skill.status === "ok",
+            switchLabel: `${skill.name} in new conversations`,
+            row: skillRow(skill, setError),
+          }))}
+          onChange={(change) =>
+            void run("PUT", "/api/skills", { skills: change })
+          }
+        />
       </Section>
       <Section
         foldId="skills"
@@ -170,309 +133,37 @@ export function SkillsPage() {
   );
 }
 
-function SkillRow({
-  skill,
-  onToggle,
-  onError,
-}: {
-  skill: SkillState;
-  onToggle: (value: boolean | null) => void;
-  onError: (error: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const usable = skill.status === "ok";
-  const why =
+/** What a skill's row shows beside its name and switch: why it is not offered, and its files when it opens. */
+function skillRow(
+  skill: SkillState,
+  onError: (error: string) => void,
+): NonNullable<SwitchItem["row"]> {
+  const mark =
     skill.status === "problem"
-      ? skill.problem
+      ? { word: "Problem", why: skill.problem }
       : skill.status === "shadowed"
-        ? `Shadowed by ${skill.shadowedBy}`
+        ? { word: "Replaced", why: `Replaced by ${skill.shadowedBy}` }
         : !skill.modelInvocable
-          ? `Only with $${skill.name}`
+          ? { word: "Manual", why: `Only with $${skill.name}` }
           : undefined;
-  return (
-    <ListRow
-      indent={1}
-      title={skill.name}
-      hint={skill.description}
-      label={`${skill.name} files`}
-      muted={!usable}
-      onOpenChange={setOpen}
-      status={
-        why === undefined ? undefined : (
-          <Hint
-            label={why}
-            render={
-              <Badge
-                variant={
-                  skill.status === "problem" ? "destructive" : "secondary"
-                }
-              />
-            }
-          >
-            {skill.status === "problem"
-              ? "Problem"
-              : skill.status === "shadowed"
-                ? "Shadowed"
-                : "Manual"}
-          </Hint>
-        )
-      }
-      switchProps={{
-        checked: skill.enabled && usable,
-        disabled: !usable || !skill.modelInvocable,
-        onChange: (checked) => onToggle(checked),
-        label: `${skill.name} in new conversations`,
-      }}
-    >
-      {open ? <SkillViewer skill={skill} onError={onError} /> : null}
-    </ListRow>
-  );
-}
-
-/** A folder or a file in a skill's tree. */
-type Node = { name: string; path: string; children?: Node[] };
-
-/** The files as a tree: `SKILL.md` first, then folders, then files, by name. */
-function treeOf(files: readonly string[]): Node[] {
-  const root: Node = { name: "", path: "", children: [] };
-  for (const file of files) {
-    let at = root;
-    const parts = file.split("/");
-    parts.forEach((part, index) => {
-      const path = parts.slice(0, index + 1).join("/");
-      const leaf = index === parts.length - 1;
-      let next = at.children?.find((child) => child.name === part);
-      if (next === undefined) {
-        next = leaf ? { name: part, path } : { name: part, path, children: [] };
-        at.children?.push(next);
-      }
-      at = next;
-    });
-  }
-  const rank = (node: Node) =>
-    node.path === "SKILL.md" ? 0 : node.children === undefined ? 2 : 1;
-  const sort = (nodes: Node[]): Node[] =>
-    nodes
-      .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name))
-      .map((node) =>
-        node.children === undefined
-          ? node
-          : { ...node, children: sort(node.children) },
-      );
-  return sort(root.children ?? []);
-}
-
-const LANGUAGES: Record<string, string> = {
-  sh: "bash",
-  bash: "bash",
-  zsh: "bash",
-  py: "python",
-  ts: "typescript",
-  tsx: "tsx",
-  js: "javascript",
-  mjs: "javascript",
-  json: "json",
-  yaml: "yaml",
-  yml: "yaml",
-  toml: "toml",
-  html: "html",
-  css: "css",
-  rb: "ruby",
-  go: "go",
-  rs: "rust",
-};
-
-const size = (bytes: number) =>
-  bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`;
-
-/** `SKILL.md` without its frontmatter, which the viewer shows as its header. */
-const body = (text: string) =>
-  text.replace(/^﻿?---\r?\n[\s\S]*?\r?\n---\s*(\r?\n|$)/, "");
-
-function SkillViewer({
-  skill,
-  onError,
-}: {
-  skill: SkillState;
-  onError: (error: string) => void;
-}) {
-  const [file, setFile] = useState<SkillFile>();
-  const [chosen, setChosen] = useState("SKILL.md");
-  const [content, setContent] = useState<SkillFileContent>();
-  const [failed, setFailed] = useState<string>();
-  const query = `path=${encodeURIComponent(skill.path)}`;
-
-  useEffect(() => {
-    void fetch(`/api/skills/file?${query}`)
-      .then((response) => (response.ok ? response.json() : undefined))
-      .then((body: SkillFile | undefined) =>
-        body === undefined
-          ? setFailed("Core cannot show this skill.")
-          : setFile(body),
-      )
-      .catch(() => setFailed("Core did not answer."));
-  }, [query]);
-
-  useEffect(() => {
-    setContent(undefined);
-    if (chosen === "SKILL.md") return;
-    void fetch(`/api/skills/file?${query}&file=${encodeURIComponent(chosen)}`)
-      .then((response) => (response.ok ? response.json() : undefined))
-      .then((body: SkillFileContent | undefined) => setContent(body))
-      .catch(() => undefined);
-  }, [query, chosen]);
-
-  const tree = useMemo(() => treeOf(file?.files ?? []), [file]);
-  const reveal = async (target?: string) => {
-    const problem = await call("POST", "/api/skills/open", {
-      path: skill.path,
-      ...(target === undefined ? {} : { file: target }),
-    });
-    if (problem !== undefined) onError(problem);
+  return {
+    ...(skill.studio === undefined ? {} : { meta: skill.studio }),
+    hint: skill.description,
+    label: `${skill.name} files`,
+    muted: skill.status !== "ok",
+    status:
+      mark === undefined ? undefined : (
+        <Hint
+          label={mark.why}
+          render={
+            <Badge
+              variant={skill.status === "problem" ? "destructive" : "secondary"}
+            />
+          }
+        >
+          {mark.word}
+        </Hint>
+      ),
+    children: <SkillViewer skill={skill} onError={onError} />,
   };
-
-  if (failed !== undefined)
-    return <p className="px-8 pb-3 text-xs text-destructive">{failed}</p>;
-  if (file === undefined) return null;
-  return (
-    <div className="mx-2 mb-2 flex h-[30rem] overflow-hidden rounded-md border bg-background">
-      <nav
-        aria-label={`${skill.name} files`}
-        className="flex w-56 shrink-0 flex-col border-r"
-      >
-        <div className="flex h-9 shrink-0 items-center gap-1 border-b pr-1 pl-2">
-          <Hint
-            label={file.dir}
-            render={
-              <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground" />
-            }
-          >
-            {file.dir}
-          </Hint>
-          <IconButton label="Open the folder" onClick={() => void reveal()}>
-            <FolderOpenIcon />
-          </IconButton>
-        </div>
-        <div className="min-h-0 flex-1 overflow-auto py-1">
-          <Tree nodes={tree} chosen={chosen} onChoose={setChosen} depth={0} />
-        </div>
-      </nav>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex h-9 shrink-0 items-center gap-2 border-b pr-1 pl-3">
-          <span className="min-w-0 flex-1 truncate font-mono text-xs">
-            {chosen}
-          </span>
-          {content === undefined ? null : (
-            <span className="text-xs text-muted-foreground tabular-nums">
-              {size(content.bytes)}
-            </span>
-          )}
-          <IconButton
-            label="Open this file"
-            onClick={() => void reveal(chosen)}
-          >
-            <SquareArrowOutUpRightIcon />
-          </IconButton>
-        </div>
-        <div className="min-h-0 flex-1 overflow-auto px-4 py-3 text-sm">
-          {chosen === "SKILL.md" ? (
-            <>
-              <header className="mb-4 flex flex-col gap-1 rounded-md bg-muted/50 px-3 py-2">
-                <span className="font-semibold">{file.name}</span>
-                <p className="text-foreground/80">{file.description}</p>
-              </header>
-              <Markdown text={body(file.text)} />
-            </>
-          ) : (
-            <FileView content={content} />
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function FileView({ content }: { content: SkillFileContent | undefined }) {
-  if (content === undefined) return null;
-  if (content.kind === "image" && content.dataUrl !== undefined)
-    return (
-      <img
-        src={content.dataUrl}
-        alt={content.file}
-        className="max-w-full rounded-md"
-      />
-    );
-  if (content.kind !== "text" || content.text === undefined)
-    return (
-      <p className="text-xs text-muted-foreground">
-        {content.kind === "large" ? "Too large to show." : "Not a text file."}
-      </p>
-    );
-  const extension = content.file.split(".").pop()?.toLowerCase() ?? "";
-  if (extension === "md" || extension === "markdown")
-    return <Markdown text={content.text} />;
-  return (
-    <MarkdownCode code={content.text} lang={LANGUAGES[extension] ?? "text"} />
-  );
-}
-
-function Tree({
-  nodes,
-  chosen,
-  onChoose,
-  depth,
-}: {
-  nodes: readonly Node[];
-  chosen: string;
-  onChoose: (path: string) => void;
-  depth: number;
-}) {
-  const indent = { paddingLeft: `${0.5 + depth * 0.75}rem` };
-  return (
-    <ul>
-      {nodes.map((node) =>
-        node.children === undefined ? (
-          <li key={node.path}>
-            <button
-              type="button"
-              style={indent}
-              aria-current={chosen === node.path ? "true" : undefined}
-              onClick={() => onChoose(node.path)}
-              className={cn(
-                "flex h-7 w-full items-center gap-1.5 pr-2 text-left text-xs hover:bg-muted/60",
-                chosen === node.path && "bg-muted font-medium text-foreground",
-              )}
-            >
-              {node.name.endsWith(".md") ? (
-                <FileTextIcon className="size-3.5 shrink-0 text-muted-foreground" />
-              ) : (
-                <FileIcon className="size-3.5 shrink-0 text-muted-foreground" />
-              )}
-              <span className="truncate">{node.name}</span>
-            </button>
-          </li>
-        ) : (
-          <li key={node.path}>
-            <Collapsible defaultOpen>
-              <CollapsibleTrigger
-                style={indent}
-                className="group/folder flex h-7 w-full items-center gap-1.5 pr-2 text-left text-xs hover:bg-muted/60"
-              >
-                <ChevronRightIcon className="size-3 shrink-0 text-muted-foreground transition-transform group-data-[panel-open]/folder:rotate-90" />
-                <span className="truncate">{node.name}</span>
-              </CollapsibleTrigger>
-              <CollapsibleContent>
-                <Tree
-                  nodes={node.children}
-                  chosen={chosen}
-                  onChoose={onChoose}
-                  depth={depth + 1}
-                />
-              </CollapsibleContent>
-            </Collapsible>
-          </li>
-        ),
-      )}
-    </ul>
-  );
 }

@@ -1,7 +1,12 @@
 // A conversation's run state as the app shows it everywhere: its StatusIcon and, while it works, a running timer.
 import { Hint, STATUS, StatusIcon } from "@workstation/ui";
 import { useEffect, useState } from "react";
-import { elapsed, failureText, type RunState, statusOf } from "./run-state.ts";
+import {
+  elapsed,
+  failureText,
+  type RunState,
+  statusOf,
+} from "@/state/run-state.ts";
 
 export { failureText };
 
@@ -17,14 +22,17 @@ function useNow(on: boolean): number {
   return now;
 }
 
-/** The status icon of a run state, named in full for screen readers and on hover. */
+/** The status icon of a run state, named for screen readers, and on hover where nothing beside it names it. */
 export function RunStateIcon({
   state,
   stopped = false,
+  named = false,
 }: {
   state: RunState;
   /** An idle conversation whose last run was stopped. */
   stopped?: boolean;
+  /** Words beside it say the state already. */
+  named?: boolean;
 }) {
   const status = statusOf(state.kind, stopped);
   const label =
@@ -34,7 +42,10 @@ export function RunStateIcon({
         ? "Finished, not opened yet"
         : STATUS[status].label;
   return (
-    <Hint label={label} render={<span className="flex items-center" />}>
+    <Hint
+      label={named || status === "done" ? undefined : label}
+      render={<span className="flex items-center" />}
+    >
       <StatusIcon status={status} label={label} />
     </Hint>
   );

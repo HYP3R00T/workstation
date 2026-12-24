@@ -4,7 +4,8 @@
 
 import { spawn } from "node:child_process";
 import { stat } from "node:fs/promises";
-import { RequestError } from "../errors.ts";
+import { systemProgram } from "../fence/system-programs.ts";
+import { RequestError } from "../shared/errors.ts";
 import { findCommands } from "./commands.ts";
 
 export type OpenApp = {
@@ -15,8 +16,8 @@ export type OpenApp = {
 };
 
 type Launch = {
-  /** The arguments that open `folder`. */
-  open: (folder: string) => string[];
+  /** The arguments that open `folder`, and a file in it. */
+  open: (folder: string, file?: string) => string[];
   /** The arguments that run `command` in `folder`, for a terminal. */
   run?: (folder: string, command: readonly string[]) => string[];
 };
@@ -74,19 +75,23 @@ const TERMINALS: readonly (OpenApp & Launch)[] = [
   },
 ];
 
+const withFile = (folder: string, file?: string) =>
+  file === undefined ? [folder] : [folder, file];
+const alone = (_folder: string, file = ".") => [file];
+
 const EDITORS: readonly (OpenApp & Launch)[] = [
-  { id: "code", name: "VS Code", open: (folder) => [folder] },
-  { id: "cursor", name: "Cursor", open: (folder) => [folder] },
-  { id: "zed", name: "Zed", open: (folder) => [folder] },
-  { id: "codium", name: "VSCodium", open: (folder) => [folder] },
-  { id: "subl", name: "Sublime Text", open: (folder) => [folder] },
-  { id: "nvim", name: "Neovim", inTerminal: true, open: () => ["."] },
-  { id: "hx", name: "Helix", inTerminal: true, open: () => ["."] },
+  { id: "code", name: "VS Code", open: withFile },
+  { id: "cursor", name: "Cursor", open: withFile },
+  { id: "zed", name: "Zed", open: withFile },
+  { id: "codium", name: "VSCodium", open: withFile },
+  { id: "subl", name: "Sublime Text", open: withFile },
+  { id: "nvim", name: "Neovim", inTerminal: true, open: alone },
+  { id: "hx", name: "Helix", inTerminal: true, open: alone },
 ];
 
 export type OpenInApps = { terminals: OpenApp[]; editors: OpenApp[] };
 
-export class OpenInError extends RequestError {}
+class OpenInError extends RequestError {}
 
 const listing = ({ id, name, inTerminal }: OpenApp): OpenApp => ({
   id,
@@ -113,13 +118,14 @@ export async function findOpenInApps(): Promise<OpenInApps> {
 
 /**
  * Opens `folder` in the terminal or editor `app` (an id from `findOpenInApps`), or the first one found when `app` is
- * empty. `terminal` is the terminal a terminal editor runs in.
+ * empty. `terminal` is the terminal a terminal editor runs in; an editor opens `file` in the folder too.
  */
 export async function openIn(
   kind: "terminal" | "editor",
   folder: string,
   app: string,
   terminal: string,
+  file?: string,
 ): Promise<OpenApp> {
   const found = await stat(folder).catch(() => undefined);
   if (found === undefined || !found.isDirectory())
@@ -139,7 +145,7 @@ export async function openIn(
   if (editor === undefined)
     throw new OpenInError(404, "No editor was found on this machine.");
   const launch = EDITORS.find((item) => item.id === editor.id);
-  const args = launch?.open(folder) ?? [folder];
+  const args = launch?.open(folder, file) ?? [folder];
   if (editor.inTerminal !== true) {
     start(editor.id, args, folder);
     return editor;
@@ -155,7 +161,8 @@ export async function openIn(
 }
 
 function start(program: string, args: readonly string[], cwd: string): void {
-  const child = spawn(program, args, {
+  // The system's own before one of the same name in a folder agents can write.
+  const child = spawn(systemProgram(program) ?? program, args, {
     cwd,
     detached: true,
     stdio: "ignore",

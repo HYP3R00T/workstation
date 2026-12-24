@@ -1,0 +1,24 @@
+// What an MCP tool hands to a script beside its words: the data of its answer, in the shape the server says it has.
+import { createMcpResultSchema, type Tool } from "../../engine/mcp.ts";
+import { compile, type JsonSchema } from "../../engine/schema.ts";
+
+export type Shape = {
+  /** Of the whole answer: its blocks, and the data as `structuredContent`. */
+  schema: object;
+  fits: (data: unknown) => boolean;
+};
+
+/** The shape of a tool's data; undefined when it names none, or one that cannot be read. */
+export function shapeOf({ outputSchema }: Tool): Shape | undefined {
+  if (outputSchema === undefined) return undefined;
+  const schema = createMcpResultSchema(outputSchema);
+  try {
+    const whole = compile(schema as JsonSchema, { unresolvedRefs: "reject" });
+    return {
+      schema,
+      fits: (data) => whole.check({ content: [], structuredContent: data }),
+    };
+  } catch {
+    return undefined;
+  }
+}

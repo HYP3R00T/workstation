@@ -1,0 +1,46 @@
+---
+title: Git activity
+icon: git-commit-horizontal
+width: 4
+height: 3
+---
+<!-- Your commits per day, in every project or in the one whose page this is on. -->
+<style>
+  body { display: flex; flex-direction: column; height: 100vh; }
+  #bars { display: flex; align-items: flex-end; gap: 4px; height: 56px; margin-top: auto; border-bottom: 1px solid var(--border); }
+  #bars i { flex: 1; min-height: 1px; border-radius: 3px 3px 0 0; background: var(--muted-foreground); opacity: 0.6; }
+  #bars i:last-child { background: var(--success); opacity: 1; }
+  #bars i.none { background: none; }
+  .add { color: var(--success); } .cut { color: var(--destructive); }
+</style>
+<div id="all"></div>
+<div id="lines" class="small"></div>
+<div id="bars" role="img"></div>
+<div class="ends muted"><span id="first"></span><span>Today</span></div>
+<script>
+  const DAYS = 14;
+  const count = new Intl.NumberFormat();
+  const short = (date) => new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  const add = (parent, tag, className, textContent) =>
+    parent.appendChild(Object.assign(document.createElement(tag), { className, textContent }));
+  widget.read(
+    () => `/api/git/activity?days=${DAYS}${widget.project === undefined ? "" : `&project=${widget.project}`}`,
+    ({ repositories, commits, additions, deletions, days, projects }) => {
+      for (const part of [all, lines, bars]) part.replaceChildren();
+      if (repositories === 0) return add(all, "p", "muted", "No project is in git yet.");
+      add(all, "span", "big", count.format(commits));
+      add(all, "span", "muted", ` ${commits === 1 ? "commit" : "commits"} in ${DAYS} days`);
+      all.title = projects.map(({ name, commits }) => `${name}: ${count.format(commits)}`).join("\n");
+      add(lines, "span", "add", `+${count.format(additions)} `);
+      add(lines, "span", "cut", `−${count.format(deletions)}`);
+      const most = Math.max(1, ...days.map((day) => day.commits));
+      for (const day of days) {
+        const bar = add(bars, "i", day.commits === 0 ? "none" : "", "");
+        bar.style.height = `${(day.commits / most) * 100}%`;
+        bar.title = `${short(day.date)}: ${day.commits}`;
+      }
+      bars.setAttribute("aria-label", `Commits per day: ${days.map((day) => day.commits).join(", ")}`);
+      first.textContent = short(days[0].date);
+    },
+  );
+</script>

@@ -274,28 +274,24 @@ describe("ask_human", () => {
     const id = await newConversation();
     const stream = await EventStream.open(core.url, cookie, id);
     try {
-      const idle = await request("PATCH", `/api/conversations/${id}`, {
-        parked: true,
-      });
-      assert.equal(idle.status, 409);
       await sendTo(id, "ask me text");
       const ask = await waitingAsk(stream);
       // Core learns that the run waits a moment after the question shows.
       const parked = await until(
         async () => {
-          const tried = await request<ConversationInfo>(
-            "PATCH",
-            `/api/conversations/${id}`,
-            { parked: true },
+          await request(
+            "POST",
+            `/api/conversations/${id}/asks/${ask.callId}/save`,
+            { saved: true },
           );
-          return tried.status === 200 ? tried : undefined;
+          const { body } = await request<Workspace>("GET", "/api/workspace");
+          const found = body.conversations.find((item) => item.id === id);
+          return found?.parked === true ? found : undefined;
         },
         30_000,
         "the question to be parked",
       );
-      assert.equal(parked.status, 200);
-      assert.equal(parked.body.parked, true);
-      assert.equal(parked.body.waiting, true);
+      assert.equal(parked.waiting, true);
       const reply = await answer(id, ask.callId, {
         outcome: "answered",
         value: "Here it is.",

@@ -1,21 +1,28 @@
 // Where a message an agent receives came from. Every message placed in a conversation carries who sent it, how far it
 // may be trusted and why the agent was woken, so another agent's request is never mistaken for the owner's approval.
 // Core decides all three; nothing a client or a model sends can set them. The design note is
-// docs/discovery/message-provenance.md.
+// docs/designs/athena-and-projects.md.
 import { z } from "zod";
+import { AnsweredBy } from "./sign-in.ts";
 
 /**
  * Who sent a message: the owner, another agent (a coordinator, a parent, a worker), Core itself, a schedule, or a
  * studio. A studio's code may have been written by an agent, so its messages are information, never the owner's word.
+ * So is the page of a preview, a change to Workstation that is tried: what comes from there is no word of theirs either.
  */
 export const MessageSource = z.object({
-  kind: z.enum(["owner", "agent", "system", "schedule", "studio"]),
+  kind: z.enum(["owner", "agent", "system", "schedule", "studio", "preview"]),
   /** A stable name for the sender where it has one: a schedule's ID, an agent's conversation as text. */
   id: z.string().optional(),
   /** What the owner calls it: the coordinator's name, a schedule's title. */
   name: z.string().optional(),
   /** The conversation the sender speaks from, for an agent. */
   conversationId: z.number().int().positive().optional(),
+  /**
+   * For the owner: written through a program that signed in with the owner token alone, such as `workstation chat`. It
+   * asks for work as the owner does, and is no yes to anything, since any program of theirs could have written it.
+   */
+  via: z.literal("program").optional(),
 });
 export type MessageSource = z.infer<typeof MessageSource>;
 
@@ -37,10 +44,14 @@ export const WakeReason = z.enum([
   "schedule",
   /** An agent it started reported back. */
   "worker_report",
+  /** An agent working beside it, started by the same one, told it something. */
+  "worker_message",
   /** Core told it something. */
   "notice",
   /** A studio sent it something: the owner's gesture there, or the studio's own event. */
   "studio_event",
+  /** Written in a preview of a change to Workstation. */
+  "preview_message",
 ]);
 export type WakeReason = z.infer<typeof WakeReason>;
 
@@ -61,6 +72,8 @@ export const Provenance = z.object({
   source: MessageSource,
   trust: MessageTrust,
   wake: WakeReason,
+  /** What the owner wrote it with. */
+  by: AnsweredBy.optional(),
   /** The handoff ID this message carries, such as an Athena delegation's. Set by Core. */
   handoff: z.string().optional(),
   /** An earlier handoff this message follows up, checked by Core to come from the same sender to the same recipient. */
@@ -76,6 +89,7 @@ export function trustOf(source: MessageSource): MessageTrust {
     case "owner":
       return "owner";
     case "agent":
+    case "preview":
       return "peer";
     default:
       return "system";
@@ -94,4 +108,16 @@ export function provenance(
 export const OWNER_MESSAGE: Provenance = provenance(
   { kind: "owner" },
   "owner_message",
+);
+
+/** The owner writing through a program, such as `workstation chat`. */
+export const PROGRAM_MESSAGE: Provenance = provenance(
+  { kind: "owner", via: "program" },
+  "owner_message",
+);
+
+/** Written in a preview: most likely by the owner, but its page is code that an agent wrote. */
+export const PREVIEW_MESSAGE: Provenance = provenance(
+  { kind: "preview" },
+  "preview_message",
 );

@@ -16,6 +16,17 @@ type Props = {
 };
 type State = { error: Error | undefined; copied: boolean };
 
+/** Tells Core what failed. A page that cannot reach Core puts its own way here. */
+export const errorReports = {
+  send: (error: { where: string; message: string; stack: string }): void => {
+    void fetch("/api/client-errors", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(error),
+    }).catch(() => undefined);
+  },
+};
+
 export class ErrorBoundary extends Component<Props, State> {
   override state: State = { error: undefined, copied: false };
 
@@ -28,15 +39,11 @@ export class ErrorBoundary extends Component<Props, State> {
       0,
       8000,
     );
-    void fetch("/api/client-errors", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        where: this.props.where,
-        message: String(error.message).slice(0, 2000),
-        stack,
-      }),
-    }).catch(() => undefined);
+    errorReports.send({
+      where: this.props.where,
+      message: String(error.message).slice(0, 2000),
+      stack,
+    });
   }
 
   override render() {

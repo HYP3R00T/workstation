@@ -1,0 +1,7 @@
+{
+  "id": "site",
+  "name": "Recipes",
+  "api": 1,
+  "core": "core/index.ts",
+  "web": "site/index.html"
+}

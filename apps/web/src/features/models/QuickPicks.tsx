@@ -11,7 +11,7 @@ import {
   Command as CommandRoot,
 } from "@workstation/ui";
 import type { Choice } from "@/commands/registry.ts";
-import { usePreferences } from "@/features/preferences/use-preferences.tsx";
+import { usePreferences } from "@/state/preferences.tsx";
 import { pickerChoices } from "./ModelPicker.tsx";
 import { chooseModel, chooseThinking } from "./ThinkingPicker.tsx";
 import { thinkingLabel } from "./thinking.ts";

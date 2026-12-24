@@ -10,10 +10,13 @@ const here = import.meta.dirname;
 const FILES = [
   ...readdirSync(here).map((name) => join(here, name)),
   join(here, "../projects/ProjectSettings.tsx"),
-].filter((path) => path.endsWith(".tsx") && !path.endsWith("layout.tsx"));
+].filter((path) => path.endsWith(".tsx"));
 
 test("every Preferences page declares a width", () => {
-  const declared = readFileSync(join(here, "layout.tsx"), "utf8");
+  const declared = readFileSync(
+    join(here, "../../components/settings/layout.tsx"),
+    "utf8",
+  );
   assert.deepEqual(
     PREFERENCE_TABS.filter(
       (tab) => !new RegExp(`\\b${tab.id}: "(narrow|wide)"`).test(declared),
@@ -26,11 +29,7 @@ test("settings pages use SettingSelect, not a select of their own size", () => {
   const offenders = FILES.filter((path) =>
     /<SelectTrigger/.test(readFileSync(path, "utf8")),
   ).map((path) => path.slice(here.length + 1));
-  // The narrow-window category menu in the page header is not a setting.
-  assert.deepEqual(
-    offenders.filter((name) => name !== "PreferencesPage.tsx"),
-    [],
-  );
+  assert.deepEqual(offenders, []);
 });
 
 test("settings rows have no reset of their own", () => {
@@ -44,6 +43,7 @@ test("settings rows have no reset of their own", () => {
       (name) =>
         ![
           "KeyboardTab.tsx",
+          "ShortcutRow.tsx",
           "InstructionsPage.tsx",
           "ToolDescriptions.tsx",
         ].includes(name),

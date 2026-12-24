@@ -5,14 +5,14 @@
 import type { Project, ProviderState, Workspace } from "@workstation/protocol";
 import { LayoutGridIcon } from "lucide-react";
 import { useState } from "react";
-import { useShell } from "@/app/shell.tsx";
+import { SettingSelect, SettingsRow } from "@/components/settings/layout.tsx";
 import { Notes, notesFor } from "@/features/memory/Notes.tsx";
 import { pickerChoices } from "@/features/models/ModelPicker.tsx";
 import { chooseModel } from "@/features/models/ThinkingPicker.tsx";
-import { SettingSelect, SettingsRow } from "@/features/preferences/layout.tsx";
-import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { useStudios } from "@/features/studios/runtime.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
+import { usePreferences } from "@/state/preferences.tsx";
+import { useShell } from "@/state/shell.ts";
 
 const GUIDES = ["AGENTS.md", "CLAUDE.md", "GEMINI.md", ".cursorrules"];
 export function ProjectHow({
@@ -57,16 +57,14 @@ export function ProjectHow({
     <section aria-label="How it runs" className="flex flex-col gap-2">
       <h3 className="text-sm font-semibold">How it runs</h3>
       <SettingsRow
-        label="Coordinator model"
+        label="Lead model"
         info="Used for delegating. Threads choose their own."
       >
         {coordinator === undefined ? (
-          <span className="text-xs text-muted-foreground">
-            No coordinator yet
-          </span>
+          <span className="text-xs text-muted-foreground">No Lead yet</span>
         ) : (
           <SettingSelect
-            label="Coordinator model"
+            label="Lead model"
             value={`${coordinator.model.provider}/${coordinator.model.modelId}`}
             items={models.map((choice) => ({
               value: `${choice.provider}/${choice.modelId}`,
@@ -102,7 +100,7 @@ export function ProjectHow({
           <Notes
             workspace={workspace}
             scope={project.id}
-            empty="Nothing yet. The coordinator keeps notes as it learns this project."
+            empty="Nothing yet. The Lead keeps notes as it learns this project."
           />
         </div>
       ) : null}

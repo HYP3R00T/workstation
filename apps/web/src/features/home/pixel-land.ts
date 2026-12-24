@@ -78,7 +78,7 @@ export const smooth = (a: number, b: number, t: number) => {
 export type Texel = { color: RGB; emit?: number };
 
 /** What the ground is at a place: its material and, optionally, light of its own. */
-export type Ground = (x: number, z: number, h: number, slope: number) => Texel;
+type Ground = (x: number, z: number, h: number, slope: number) => Texel;
 
 export class Land {
   readonly px = new Pixels(LAND_W, LAND_H);

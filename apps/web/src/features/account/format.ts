@@ -1,9 +1,15 @@
 // Short labels for the list of signed-in browsers.
+import type { Session } from "@workstation/protocol";
 
-/** "Chrome on Linux" from a user agent; the full text stays in the tooltip. */
-export function shortClient(userAgent: string): string {
+/** "Chrome on Linux" or "Desktop app on Linux" from a user agent; the full text stays in the tooltip. */
+export function shortClient({
+  client: userAgent,
+  program,
+}: Pick<Session, "client" | "program">): string {
+  if (program) return "Terminal";
   const browser =
     [
+      ["Electron/", "Desktop app"],
       ["Edg/", "Edge"],
       ["Firefox/", "Firefox"],
       ["Chrome/", "Chrome"],
@@ -21,13 +27,4 @@ export function shortClient(userAgent: string): string {
       ["Linux", "Linux"],
     ].find(([mark]) => userAgent.includes(mark as string))?.[1] ?? undefined;
   return system === undefined ? browser : `${browser} on ${system}`;
-}
-
-export function ago(time: number, now: number): string {
-  const minutes = Math.round((now - time) / 60_000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
-  return new Date(time).toLocaleDateString();
 }

@@ -2,6 +2,7 @@
 // fix). Kept apart from the page so it can be tested without a browser.
 import type {
   CreateSchedule,
+  GitHubEvent,
   Schedule,
   ScheduleWhen,
 } from "@workstation/protocol";
@@ -16,6 +17,12 @@ export type FormState = {
   unit: "minutes" | "hours";
   cron: string;
   timezone: string;
+  folder: string;
+  match: string;
+  /** Which mail, as one searches in Gmail. */
+  search: string;
+  projectId: string;
+  event: GitHubEvent;
   target: "conversation" | "fresh";
   conversationId: string;
   /** "" is outside every project. */
@@ -26,7 +33,7 @@ export type FormState = {
 const pad = (value: number) => String(value).padStart(2, "0");
 
 /** A `datetime-local` value for an instant, in this computer's time. */
-export function localValue(at: number): string {
+function localValue(at: number): string {
   const date = new Date(at);
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
@@ -41,6 +48,11 @@ export function emptyForm(now: number, timezone: string): FormState {
     unit: "hours",
     cron: "0 9 * * 1-5",
     timezone,
+    folder: "",
+    match: "",
+    search: "",
+    projectId: "",
+    event: "issue",
     target: "fresh",
     conversationId: "",
     sectionId: "",
@@ -67,6 +79,15 @@ export function formOf(schedule: Schedule, timezone: string): FormState {
           timezone: schedule.when.timezone ?? timezone,
         }
       : {}),
+    ...(schedule.when.kind === "file"
+      ? { folder: schedule.when.folder, match: schedule.when.match ?? "" }
+      : {}),
+    ...(schedule.when.kind === "github"
+      ? { projectId: schedule.when.projectId, event: schedule.when.event }
+      : {}),
+    ...(schedule.when.kind === "mail"
+      ? { search: schedule.when.match ?? "" }
+      : {}),
     target: schedule.where.kind,
     conversationId:
       schedule.where.kind === "conversation"
@@ -92,6 +113,23 @@ export function whenOf(form: FormState): ScheduleWhen | { error: string } {
       return { error: "Repeat every a whole number, at least 1." };
     return { kind: "every", amount, unit: form.unit };
   }
+  if (form.kind === "file") {
+    if (form.folder.trim() === "") return { error: "Choose a folder." };
+    return {
+      kind: "file",
+      folder: form.folder.trim(),
+      ...(form.match.trim() === "" ? {} : { match: form.match.trim() }),
+    };
+  }
+  if (form.kind === "github") {
+    if (form.projectId === "") return { error: "Choose a project." };
+    return { kind: "github", projectId: form.projectId, event: form.event };
+  }
+  if (form.kind === "mail")
+    return {
+      kind: "mail",
+      ...(form.search.trim() === "" ? {} : { match: form.search.trim() }),
+    };
   if (form.cron.trim() === "") return { error: "Write the cron expression." };
   return {
     kind: "cron",
@@ -153,6 +191,18 @@ export function friendlyTime(at: number, now: number): string {
   return `${new Date(at).toLocaleDateString([], { month: "short", day: "numeric", year: new Date(at).getFullYear() === new Date(now).getFullYear() ? undefined : "numeric" })} ${clock(at)}`;
 }
 
+/** What on GitHub starts a schedule, by name. */
+export const GITHUB_EVENTS: Record<GitHubEvent, string> = {
+  issue: "New issue",
+  pull: "New pull request",
+  comment: "Comment by someone else",
+  check: "Failed check",
+};
+
+/** Whether it starts on an event, and so has no next time. */
+export const onEvent = (when: ScheduleWhen): boolean =>
+  when.kind === "file" || when.kind === "github" || when.kind === "mail";
+
 /** The rule in short words for a card. A one-off's time is shown as its next time instead. */
 export function whenText(when: ScheduleWhen): string {
   if (when.kind === "once") return "Once";
@@ -160,12 +210,21 @@ export function whenText(when: ScheduleWhen): string {
     return when.amount === 1
       ? `Every ${when.unit.slice(0, -1)}`
       : `Every ${when.amount} ${when.unit}`;
+  if (when.kind === "file")
+    return `New ${when.match ?? "file"} in ${when.folder.split("/").findLast((part) => part !== "") ?? "/"}`;
+  if (when.kind === "github") return GITHUB_EVENTS[when.event];
+  if (when.kind === "mail")
+    return when.match === undefined ? "New mail" : `New mail, ${when.match}`;
   return `Cron ${when.expression}${when.timezone === undefined ? "" : `, ${when.timezone}`}`;
 }
 
 /** What happens to a run that came due while Core was off. A one-off always runs late. */
 export function missedText(schedule: Schedule): string | undefined {
   if (schedule.when.kind === "once") return undefined;
+  if (onEvent(schedule.when))
+    return schedule.missed === "run"
+      ? "Catches up after a break"
+      : "Skips what it missed";
   return schedule.missed === "run"
     ? "Runs once if missed"
     : "Skipped if missed";
@@ -175,6 +234,7 @@ export function missedText(schedule: Schedule): string | undefined {
 export function nextText(schedule: Schedule, now: number): string {
   if (schedule.done === true) return "Done";
   if (!schedule.enabled) return "Off";
+  if (onEvent(schedule.when)) return "Watching";
   return schedule.nextAt === undefined
     ? "No next time"
     : friendlyTime(schedule.nextAt, now);

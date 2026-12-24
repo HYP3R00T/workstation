@@ -141,18 +141,18 @@ test("delegation makes a row, the coordinator's report settles it, and admin_wor
       {
         title: work[0]?.title,
         owner: work[0]?.owner,
-        state: work[0]?.state,
         projectId: work[0]?.projectId,
         conversationId: work[0]?.conversationId,
       },
       {
         title: "Fix the build",
         owner: "lead",
-        state: "running",
         projectId: alpha.id,
         conversationId: lead.id,
       },
     );
+    // On a fast machine the stub Lead has ended already, without a report.
+    assert.match(work[0]?.state ?? "", /^(running|blocked)$/);
 
     const reported = await s.tool(lead.id, "admin_update_project", {
       report: {

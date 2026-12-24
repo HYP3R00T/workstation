@@ -1,7 +1,7 @@
 // The machine's Connection preferences as Durable harness settings, read at every use so a change applies from the
 // next request. The queue modes are ours: they change how chatting feels. Everything else Durable lets a host set
 // (retries, stream, restarts, progress) comes from one JSON preference, "Engine overrides", passed on as written, so
-// Core does not mirror Durable's settings one by one. The design note is docs/discovery/engine-seam-and-layers.md.
+// Core does not mirror Durable's settings one by one. The design note is docs/designs/core-and-protocol.md.
 import type { HarnessSettings } from "../engine/durable.ts";
 
 /** What the host adds to Durable's harness settings. */

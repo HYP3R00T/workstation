@@ -1,10 +1,9 @@
 // Using agent definitions: the lookup Core installs so tools can find a conversation's agents, the prompt's agents
 // list, and how an agent's instructions reach the child that plays it. The design note is
-// docs/discovery/agents-personas-and-project-coordinator.md, section 4.3.
+// docs/designs/agents.md
 
 import type { AgentDef, MessageSource, ModelRef } from "@workstation/protocol";
-import { type Checkout, checkoutNote } from "../conversation/checkouts.ts";
-import type { Models } from "../engine/ai.ts";
+import type { Models, ModelThinkingLevel } from "../engine/ai.ts";
 import {
   AgentDoc,
   type ConversationId,
@@ -12,6 +11,10 @@ import {
   type ToolRegistration,
   type Tx,
 } from "../engine/durable.ts";
+import { given } from "../shared/given.ts";
+import { shortList } from "../shared/short-list.ts";
+import { type Checkout, checkoutNote } from "../worktrees/checkouts.ts";
+import { isOwn } from "../worktrees/worker-trees.ts";
 
 export { checkoutNote };
 
@@ -30,14 +33,20 @@ export const agentDefs: {
   listed: (conversationId: number) => "none" | "all" | readonly string[];
   /**
    * What a child of this conversation runs with: its instructions, composed for a worker in the same place playing
-   * `role`, and, when its parent keeps its own switches for its workers (a project's coordinator), its tools.
-   * Without `tools` the child has a copy of its parent's. Undefined when Core does not know the conversation.
+   * `role`, and the tools switched on for it. Undefined when Core does not know the conversation.
    */
   worker: (
     conversationId: number,
     role?: string,
     checkout?: Checkout,
-  ) => { tools?: ToolRegistration[]; instructions: string } | undefined;
+  ) =>
+    | {
+        tools: ToolRegistration[];
+        /** The rarely used ones the model is sent too, see ToolCatalog.declared. */
+        modelTools: { add: ToolRegistration[] } | null;
+        instructions: string;
+      }
+    | undefined;
   /**
    * The project's dev worktree, when the conversation starting the worker uses one (a project coordinator whose project
    * has it on, in a git repository). `key` names the start: the worker holds the worktree's turn until it ends.
@@ -46,19 +55,37 @@ export const agentDefs: {
     conversationId: number,
     key: string,
   ) => Promise<Checkout | undefined>;
+  /** The nearest level to `effort` that the child's model has; without `model`, its parent's model. */
+  effort: (
+    conversationId: number,
+    model: ModelRef | undefined,
+    effort: ModelThinkingLevel,
+  ) => ModelThinkingLevel;
+  /** What the owner chose for helpers, as provider/model; empty for their parent's. */
+  usual: () => string;
 } = {
   lookup: async () => [],
+  effort: (_id, _model, effort) => effort,
+  usual: () => "",
   listed: () => "none",
   worker: () => undefined,
   checkout: async () => undefined,
 };
 
-/** The line a worker's report ends with when it worked in the dev worktree. */
-export function branchLine(childId: number): string {
+/**
+ * The line a worker's report ends with when it worked in the dev worktree, or in one of its own, whose work a finished
+ * report brings into dev.
+ */
+export async function branchLine(
+  childId: number,
+  finished: boolean,
+): Promise<string> {
   const checkout = workers.checkoutOf(childId);
+  const landed = finished ? await workers.land(childId) : undefined;
+  if (landed !== undefined) return `\n\n${landed}`;
   return checkout === undefined
     ? ""
-    : `\n\nIts work is on the branch ${checkout.branch}, in the dev worktree at ${checkout.path}.`;
+    : `\n\nIts work is on the branch ${checkout.branch}, in ${isOwn(checkout) ? "its own" : "the dev"} worktree at ${checkout.path}.`;
 }
 
 /** An agent by name among the usable ones, or why not. */
@@ -77,17 +104,29 @@ export function findAgent(
   };
 }
 
-/** Who a child is: the role it plays, which goes in its system prompt, and its model when it is not its parent's. */
-export type Cast = { role?: string; model?: ModelRef };
+/** Who a child is: the role it plays, which goes in its system prompt, and what it runs with where that is not its parent's. */
+export type Cast = {
+  role?: string;
+  model?: ModelRef;
+  thinkingLevel?: ModelThinkingLevel;
+  maxTurns?: number;
+};
 
 /**
- * The child that `agent` (a name from the agents folders) and `model` ask for, or why there is none. A model asked for
- * must be one there is; the one a role's own file names is used where the owner's accounts have it.
+ * The child that `agent` (a name from the agents folders), `model` and `effort` ask for, or why there is none. A model
+ * asked for must be one there is; the one a role's own file names, or else the owner chose for helpers, is used where their accounts have it.
  */
 export async function castAgent(
   parentId: number,
-  agent: string | undefined,
-  model: string | undefined,
+  {
+    agent,
+    model,
+    effort,
+  }: {
+    agent?: string | undefined;
+    model?: string | undefined;
+    effort?: ModelThinkingLevel | undefined;
+  },
   models: Models,
 ): Promise<Cast | { error: string }> {
   let def: AgentDef | undefined;
@@ -96,42 +135,44 @@ export async function castAgent(
     if ("error" in found) return found;
     def = found.agent;
   }
-  const wanted = model?.trim() || def?.model;
+  const wanted = model?.trim() || def?.model || agentDefs.usual() || undefined;
   const found =
     wanted === undefined
       ? undefined
       : matchModel(wanted, await models.getAvailable());
   if (model !== undefined && model.trim() !== "" && found === undefined)
     return {
-      error: `No chat model here is called ${model}: list_models names them. Leave model out to use yours.`,
+      error: `No chat model here is called ${model}: list_models names them. Leave model out for the usual one.`,
     };
+  const ref =
+    found === undefined
+      ? undefined
+      : { provider: found.provider, modelId: found.id };
+  // The scan keeps only a level there is.
+  const level = effort ?? (def?.effort as ModelThinkingLevel | undefined);
   return {
     ...(def === undefined ? {} : { role: agentIntro(def) }),
-    ...(found === undefined
-      ? {}
-      : { model: { provider: found.provider, modelId: found.id } }),
+    ...given({
+      model: ref,
+      thinkingLevel:
+        level === undefined
+          ? undefined
+          : agentDefs.effort(parentId, ref, level),
+      maxTurns: def?.maxTurns,
+    }),
   };
 }
 
 /** The agents list for the prompt, within a budget of characters; undefined when there are none. */
-export function agentsList(
-  defs: readonly AgentDef[],
-  budget = 6000,
-): string | undefined {
+export function agentsList(defs: readonly AgentDef[]): string | undefined {
   const usable = defs.filter((def) => def.status === "ok");
   if (usable.length === 0) return undefined;
-  const lines: string[] = [];
-  let size = 0;
-  for (const def of usable) {
-    const line = agentLine(def);
-    if (size + line.length + 1 > budget) break;
-    lines.push(line);
-    size += line.length + 1;
-  }
+  const { lines, rest } = shortList(usable, agentLine, "agents");
   return [
     "Agents you can start by name with the agent tool's `agent` argument; each plays its role on the task you give it:",
     "",
-    ...lines,
+    ...lines.map(agentLine),
+    ...(rest === undefined ? [] : [rest]),
   ].join("\n");
 }
 
@@ -144,22 +185,20 @@ export async function configureChild(
   parentId: number,
   childId: ConversationId,
   remove: readonly ToolRegistration[],
-  { role, model }: Cast = {},
+  { role, ...runs }: Cast = {},
   checkout?: Checkout,
 ): Promise<void> {
   const own = {
     ...(checkout === undefined ? {} : { cwd: checkout.path }),
-    ...(model === undefined ? {} : { model }),
+    ...given(runs),
   };
   const worker = agentDefs.worker(parentId, role, checkout);
   if (worker !== undefined)
     return configure(tx, childId, {
-      tools:
-        worker.tools === undefined
-          ? { remove }
-          : worker.tools.filter(
-              (tool) => !remove.some((gone) => gone.name === tool.name),
-            ),
+      tools: worker.tools.filter(
+        (tool) => !remove.some((gone) => gone.name === tool.name),
+      ),
+      modelTools: worker.modelTools,
       ...own,
       instructions: worker.instructions,
     });
@@ -190,11 +229,26 @@ export const workers: {
     childId: number,
     task: string,
     checkout?: Checkout,
+    cast?: Cast,
   ) => Promise<void>;
+  /** Waits until the child may run: only so many do at once, and the rest wait in order. Rejects when `signal` aborts. */
+  turn: (childId: number, signal: AbortSignal | undefined) => Promise<void>;
+  /** Why Core stopped the child's last run, when it reached a limit. */
+  limitOf: (childId: number) => string | undefined;
   /** Who the agent in a conversation is, for the messages it sends a child or a parent. Core names it. */
   senderOf: (conversationId: number) => MessageSource;
+  /** The other children of the conversation that started this one, that run now. */
+  beside: (conversationId: number) => Promise<{ id: number; title: string }[]>;
+  /** A child was sent something by another: wakes it where it sleeps until a message comes. */
+  told: (conversationId: number) => void;
   /** The dev worktree the worker works in, if its project has one. */
   checkoutOf: (conversationId: number) => Checkout | undefined;
+  /** Makes sure the child's own worktree is there before it is sent more. */
+  ready: (conversationId: number) => Promise<void>;
+  /** Brings what a child did in a worktree of its own into dev, and says how it went. */
+  land: (conversationId: number) => Promise<string | undefined>;
+  /** Removes a stopped child's own worktree when nothing in it would be lost. */
+  close: (conversationId: number) => Promise<void>;
   /** Marks a worker conversation as waiting on its delegator's answer, or not. Others are ignored. */
   asking: (conversationId: number, asking: boolean) => Promise<void>;
   /** Puts a report a child posted to its parent in the owner's inbox; `key` keeps a rerun from adding it twice. */
@@ -206,6 +260,12 @@ export const workers: {
     outcome: "answered" | "questions" | "stopped";
     deliveredToWaiter?: boolean;
   }) => Promise<void>;
+  /** What the owner's hooks add to a report before its parent reads it, or nothing. */
+  finished: (
+    parentId: number,
+    text: string,
+    failed: boolean,
+  ) => Promise<string>;
   /**
    * Grades a child's finished answer against its tool calls (src/conversation/grade.ts) and records the outcome on its
    * work row. `retry` is what to send it back with, when the grade failed and it was not sent back already; `note` is
@@ -218,8 +278,16 @@ export const workers: {
   ) => Promise<{ retry?: string; note?: string } | undefined>;
 } = {
   register: async () => {},
+  turn: async () => {},
+  limitOf: () => undefined,
   checkoutOf: () => undefined,
+  beside: async () => [],
+  told: () => {},
+  ready: async () => {},
+  land: async () => undefined,
+  close: async () => {},
   reported: async () => {},
+  finished: async () => "",
   grade: async () => undefined,
   asking: async () => {},
   senderOf: (conversationId) => ({ kind: "agent", conversationId }),

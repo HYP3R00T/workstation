@@ -12,17 +12,11 @@ import {
 } from "@workstation/ui";
 import { BotIcon, ChevronRightIcon, PanelRightOpenIcon } from "lucide-react";
 import { useState } from "react";
-import { requestAgent } from "@/features/panel/open-agent.ts";
-import { useOpenToolbox } from "@/features/split/pane.tsx";
+import { duration } from "@/lib/duration.ts";
+import { requestAgent } from "@/state/open-agent.ts";
+import { useOpenToolbox } from "@/state/toolbox.ts";
 import { delegateArgs } from "./delegate-args.ts";
 import type { ToolStep } from "./ToolSteps.tsx";
-
-const seconds = (ms: number) =>
-  ms < 1000
-    ? `${Math.round(ms)} ms`
-    : ms < 60_000
-      ? `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)} s`
-      : `${Math.floor(ms / 60_000)} min ${Math.round((ms % 60_000) / 1000)} s`;
 
 /** The last thing the agent wrote or ran, for the line that says what it is doing now. */
 function lastLine(output: string | undefined): string | undefined {
@@ -59,7 +53,7 @@ export function DelegateCard({ step }: { step: ToolStep }) {
         <span className="flex-1" />
         {step.result?.durationMs === undefined || running ? null : (
           <span className="text-xs text-muted-foreground tabular-nums">
-            {seconds(step.result.durationMs)}
+            {duration(step.result.durationMs)}
           </span>
         )}
         <IconButton

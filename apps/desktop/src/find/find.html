@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' file:; style-src 'self' file:"
+    />
+    <title>Find in page</title>
+    <link rel="stylesheet" href="find.css" />
+  </head>
+  <body>
+<main>
+    <input id="text" type="text" aria-label="Find in page" placeholder="Find in page" spellcheck="false" autocomplete="off" />
+    <output id="count" for="text"></output>
+    <button id="previous" type="button" aria-label="Previous" title="Previous (Shift+Enter)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 15-6-6-6 6" /></svg>
+    </button>
+    <button id="next" type="button" aria-label="Next" title="Next (Enter)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+    </button>
+    <button id="close" type="button" aria-label="Close" title="Close (Esc)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+    </button>
+    </main>
+<script src="find.js"></script>
+  </body>
+</html>

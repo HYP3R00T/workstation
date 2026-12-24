@@ -1,0 +1,212 @@
+# Safety
+
+An agent works as the owner: it can read their files, change their projects, use their sign-ins to GitHub, and reach the network. What it must not be able to do is answer for them. A yes on a card, a switch in Preferences and a message written in the app count as the owner's own word, so anything that lets a program act as the owner's browser undoes every other protection.
+
+## The fence
+
+Every program Core starts for an agent, a hook, a widget or a studio runs inside a fence: shell commands in front and in the background, studios' processes with what they start, the agents' browser, and also what Core itself starts on files an agent can change: git and gh, because a repository's settings can name a program to run, `rtk`, the checks of an update or a merge, and the script behind `admin_dev`. The fence is [bubblewrap](https://github.com/containers/bubblewrap), which gives the program its own view of the disk. It is always on and has no setting. It lives in `apps/core/src/fence`.
+
+Inside, what is there to read is as usual, except as listed here. What can be changed is in the next section.
+
+- **Core's keys and records are not there:** the owner token, browser sessions, sign-ins to models, the secrets and their key, the yeses, the logs and Core's backups, all in `~/.workstation`, and the conversation store in `state/`.
+- **The settings can only be read.** Agents change a setting with the admin tools, which refuse what is the owner's to change.
+- **The installed app can only be read,** with its Node, its older versions, the link to the one that runs and the desktop app. It is apart from the folder Workstation is developed in ([The installed app](data-and-settings.md#the-installed-app)).
+- **Browsers' profiles are empty,** since they hold the sign-in to Workstation.
+- **Only the devices work needs are there** (`fence/devices.ts`): those every program expects, such as `/dev/null`, terminals of its own, and the graphics cards for computing and drawing. The camera, the microphones, the owner's terminals, disks and what makes a virtual keyboard or mouse are not, and neither is a device that is plugged in later. The file tools open no device at all.
+- **Sound can be played and not recorded.** The sound server runs outside and does everything for everyone who reaches it: it records, shows the camera, and loads modules, one of which opens it to the network. So its own sockets are not there. Programs find one of Core's, where each command passes a filter and only what playing needs goes on (`fence/sound-filter.ts`). The filter is a process that runs only while something plays.
+- **Nothing else can be asked to run a program outside:** the desktop and its launchers, systemd, Docker, Podman, tmux, Herdr, the ssh server systemd keeps for this computer itself, a browser that is open, and `sudo`. The desktop bus passes through a filter (`xdg-dbus-proxy`) that lets only the keyring and notifications through, because git and gh keep their sign-ins in the keyring.
+- **Core and other programs outside cannot be looked into** with a debugger or through `/proc`.
+
+Core notes where it runs in two places. `~/.workstation/core.json` is for any program to read. A program that then sends the owner token there, or stops that process, goes by `core/running.json`, which agents cannot reach: a read-only file stays read-only for a program only until Core writes it anew.
+
+The few programs Core starts outside it (bubblewrap itself and the filters for the bus and for sound, systemd, tar, the file manager and the file picker) are taken only from folders that the owner's account cannot change, by their full path (`system-programs.ts`). Core's PATH begins with folders an agent can write, such as `~/.local/bin`, and a program left there under one of those names would otherwise run with everything the owner has.
+
+When a command fails for one of these reasons, its output says so.
+
+The file tools run in Core itself, so they are guarded there (`guard.ts`, `engine/fenced-env.ts`): the file is opened first and then checked where it really is, so a link that changes in between leads nowhere. The same guard holds for what Core reads from a place an agent can write, such as a skill, an `AGENTS.md`, a new file in a branch or a studio's code while it is built. And what Core writes to use a moment later, such as an add-on it fetched, is never in `/tmp`, where agents could change it or put a link in its way: it goes in `~/.workstation/staging`, which they can only read (`staged` in `guard.ts`). A studio's stylesheet cannot name a Tailwind plugin, which would be a script running in Core.
+
+## What agents can change
+
+The whole disk is there to read only, except these places (`fence/reach.ts`):
+
+- **Workstation's own working folders:** `~/Workstation`, without its settings and `state/`, and in `~/.workstation` the studios with their saves and the scratch folders.
+- **The projects' folders,** with their worktrees and a git folder that lies elsewhere.
+- **Temporary folders,** and a short list of what everyday tools write: `~/.cache`, the caches of npm, pnpm, Bun, Cargo and Go, what mise notes in `~/.local/state/mise`, and `~/.ssh/known_hosts`. It was checked by running git, gh, mise, pnpm, npm, uv, prek and pi with the rest of the home folder closed. The caches of Bun, Cargo and Go are on it because a project's sandbox has them too, and were not measured.
+
+So an agent cannot leave a program or a setting elsewhere in the home folder that starts later outside the fence, and Core makes nothing there to prevent it. What these places leave open is under What it does not stop.
+
+Adding a folder to a project lets agents change it for good, so an agent can only propose it: the owner says yes on a card that names the folder, also when the switch below is on. No card comes for a folder that agents may change for good already, such as one inside a project's folder. The folders the owner gave Athena to make projects in open nothing by themselves.
+
+A folder counts as the place it was when the owner added it. Refused as a project's folder are the home folder and what is above it, and a folder that holds the installed app, Core's own files, browsers' profiles or keys (`~/.ssh`, `~/.gnupg`, the keyring, `~/.config/gh`), also through a link. When a link stands in a folder's place later, the folder is closed until the owner adds it again, and a command cannot move a folder that is open away while it runs.
+
+For another file or folder an agent asks on a card, with `ask_to_change` (`builtins/change`). What it meets first is an error that names this tool. The card names the place and shows the agent's reason in its own words. It says so when what is changed there can start programs outside the fence, as with `~/.bashrc` or `~/.config/hypr`: a yes to one of those trusts the agent with more than the file. The same line comes up when the owner adds such a folder to a project themselves.
+
+- **A yes holds for that place in that conversation, for a day,** and for its helpers, workers and background commands. The day is there because Athena's conversation has no end. The conversation's panel lists the places under May change, and there the owner takes a yes back. The next command then has it no more, but one that is running keeps it until it ends. A project that is added is the lasting yes.
+- **Helpers and workers cannot ask.** They are refused, and say so in their report.
+- **When nobody is there, the card waits,** also in work that a schedule started. Hooks, widgets, MCP servers and studios have no conversation, so no yes reaches them.
+- **Some places are never asked for:** the home folder as a whole, Core's own files, the installed app, keys, and what the owner's own account cannot change.
+- **A file that was allowed alone is written in place.** A command that puts a new file where the old one was, such as `sed -i`, needs its folder.
+
+**The switch.** With Agents may change my whole home folder on (Preferences, Conversations), agents change anything in the home folder without asking. It is off until the owner turns it on, and applies to the next command. Nothing outside the home folder opens, and Core's own files, the installed app, browsers' profiles and keys stay closed. No agent, studio, hook, widget or add-on can turn it: Core takes it only from a sign-in that may answer cards, keeps it with its own files, and writes each change in the record with what gave it.
+
+What it costs: an agent can then change a start file, a program in `~/.local/bin` or a setting of the desktop, and what starts from there runs outside the fence with all that the owner can do. Such a program could answer a card. So with the switch on, or after a yes to a start file, cards hold back an agent that makes mistakes, and not one that means harm.
+
+It does not touch a project with a sandbox of its own, nor a studio's process: both keep to what they were given. An agent that a studio writes to is held as any other agent.
+
+What runs without a conversation has the first list of places and nothing more, also with the switch on: hooks, widgets' commands, MCP servers, tools from files, and the git that Core runs. Some of them come from other people, and nobody sees what they write. A studio has only what it asked for, and never what starts programs outside the fence, such as `~/.config/hypr` or `~/.bashrc`, when that lies in a folder it was given (`fence/starts.ts`).
+
+`fence/reach.test.ts` tries each way in, in a home folder made for the test.
+
+A preview an agent starts (`admin_dev`, or `scripts/preview.ts` in its shell) runs code the agent wrote, and so does the script itself. Core makes it a copy of the data without sign-ins, secrets and yeses, in `~/.cache/workstation-try`, from a list of what a copy gets (`worktrees/preview-copy.ts`), and everything else happens inside the fence. The owner's own (`workstation preview --core`, the button in Preferences › About, or the script) runs inside the fence too, and says before it starts what it gets: their sign-ins to models, which its Core, also written by agents, could read. No other sign-in, secret, service key or yes goes along. The sign-ins come without what renews them: a provider ends the old one at each renewal, so a copy that renews would sign the real Workstation out.
+
+The page of a preview (`workstation preview`) is an agent's code on the owner's real conversations, so Core treats it as a stranger's:
+
+- It has a host of its own on Core's port, `page.<id>.localhost`, and no other sign-in of Workstation's is sent there. Its own works nowhere else, ends with the sign-in that opened it, and is not kept over a restart.
+- Core refuses every route that is not listed in `FOR_PREVIEWS` (`http/preview-site.ts`). The page reads along and chats. Answers on cards, sign-ins, secrets, settings, files that change and studios' own routes are not on the list, and a route made later is not either.
+- Home shows its widgets there as frames whose page the preview cannot read or add code to. It gets their names, sizes and places, and neither their data nor their commands. One that needs its data, a studio's code or a route that is not on the list says so in its place.
+- What it writes comes from `preview` with the trust of a peer. It approves nothing, chooses no agent, switches no tools and spends from the limits for work without the owner.
+- It is shown in a frame of a page Core writes, which carries the mark. A content policy keeps the page's requests, and the frame's address, on that host. Chromium also takes `Connection-Allowlist`, which holds what that policy does not: WebRTC, and pages opened ahead of time.
+
+What is left: the page can look like something it is not, which is why the mark stands outside it and says to type no password there. A browser without `Connection-Allowlist`, such as Firefox or a Chrome before 152, would let a page send data out by WebRTC, so Core shows no preview there. An agent's page could already do this with what the agent reads, so previews add what the owner can read and the agent cannot: mostly other projects' conversations.
+
+`admin_merge` runs outside the fence with git and gh, so it runs only from the installed app, with its script and its Node; the checks of what it merges run inside. An update runs what it builds inside the fence too, where that can write only to its own new version (`lifecycle/update.ts`).
+
+`apps/core/src/fence/fence.test.ts` tries each of these as an attack, `lifecycle/update.test.ts` the installed app, and `planted.test.ts` what an agent leaves for Core to pick up.
+
+## Installing
+
+What comes into Workstation itself waits for a yes on a card that says what it is: an add-on, an MCP server, a tool, a hook. A program for the whole computer needs `sudo`, which the fence does not have, so only the owner can install one. In a project's sandbox nothing lands outside the project's own folders and caches.
+
+A program in the owner's home folder, such as with `npm install --global` or `mise install`, is a change there like any other, so an agent cannot install one by itself. What is left is a package in a project's folder, which is ordinary work.
+
+## The desktop app
+
+The desktop app holds a sign-in as a browser does, and it is a program that can be started with switches. So:
+
+- **What it keeps is out of agents' reach,** in `core/desktop`: its cookies, and the socket on which a second start speaks to the one that runs. The app moves that socket out of `/tmp` itself.
+- **It is started with three arguments and no others.** Anything else ends it before it opens a window or a port. What would make Node of it, or open its inspector by a signal or a variable, is taken out of the program (Electron's fuses).
+- **The page is a page:** in Chromium's sandbox, without Node, and with the few calls of `src/bridge.ts`, which the app answers only to the top frame of the owner's own Workstation.
+- **It loads from Core's address alone.** Links to other sites open in the owner's browser, and every other request is refused, another port of this computer included. Chromium itself asks Google for one thing, a dictionary, and only when the owner turned on Spell check.
+- **A preview has a window of its own,** with storage in memory, no answer from the bridge, and a bar that says Preview. The bar is the app's: agents wrote the page, and it could paint over anything in it. The page is given nothing it asks for, and opens no address outside ([Its window](parts.md#its-window)). A page that agents changed is held to Core's address with that. A whole copy's own Core is not: agents wrote that too, and it has the network as any program of theirs.
+
+An agent can start the app, but inside the fence it finds no sign-in and does not reach the window that is open. `apps/desktop/src/fence.test.ts` tries these on the packed app, `preview.test.ts` a preview whose page tries every way out, and `reach.test.ts` and `arguments.test.ts` the rules.
+
+## A project's sandbox
+
+The fence lets a project's agents read the owner's other files and change the other projects. A project can ask for more with Run in a sandbox, in its settings (`fence/sandbox.ts`). It goes over the fence, is bubblewrap's work too, and goes by the folder something runs in. So it holds commands, background commands, hooks, tools from files, MCP servers, the agents' browser and the git that Core runs there, and the file tools follow the same rule.
+
+- **It can change** the project's folders with their worktrees and git folder, the project's scratch folder, and a `/tmp` of its own.
+- **Tool caches are the project's own** (`~/.cache`, npm, pnpm's store, Cargo, Go, Bun), kept in `~/.workstation/sandbox`. Something left in one cannot run in another project or for the owner. The price is that a project downloads its packages once more.
+- **The rest that lies open in the home folder, and other disks, are not there.** Hidden folders can be read, since tools, their settings and sign-ins are in them.
+- **Other programs are not there** to see or stop, and what a command started ends with it.
+- **When it stops something, the output says so** and tells the agent to ask. The prompt has one line about it.
+- **Only the owner switches it** or changes the folders of a project that has it. Where it cannot be made, the switch is refused, and work in a project that has it does not run.
+
+### Its network
+
+The network is on, off, or open to named sites only (`fence/network.ts`). Off or limited, the project's work has a network of its own with nothing in it, which its commands and browser share. A program that ignores the limit reaches nothing, and no name is looked up. The one way out is a proxy in Core, which passes on what goes to a named site and refuses a name that leads back to this computer. Common tools (git over https, gh, curl, npm, pnpm, uv, Go, Node) use it by themselves. What Core fetches itself for the work follows the list at each step, also where a site leads on to another: `web_fetch`, the search for MCP servers, and MCP servers at an address with their sign-in (`fetchFor`). Web search needs an open network. A page that is open in the browser when the limits change, by the agent or by the owner, is closed before the agent's next look. A server started in there is offered on this computer under the same port.
+
+What the limit cannot do:
+
+- **Judge what is sent.** The proxy sees which site is asked for, not what goes there. A site that takes uploads, such as github.com with the owner's sign-in, can take anything.
+- **Tell sites behind one address apart.** A network that serves many sites may pass a request on to another of them.
+- **Hold back the model.** What the agent reads goes to the model's provider.
+- **Serve every program.** One that knows no proxy, such as git over ssh, does not work with named sites.
+
+### What the sandbox leaves open
+
+- **What can be read, when the network is on:** hidden folders hold sign-ins.
+- **What the project's own files do later outside.** A git hook, a `package.json` script or a build file runs with everything when the owner runs it in their terminal.
+- **Other agents.** One in a sandbox can still ask Athena for something, who works outside it.
+- **MCP servers at a web address,** which run elsewhere, and commands that ran before the switch.
+- **A folder in two projects** has the sandbox for both when one asks for it.
+
+`fence/sandbox.test.ts` and `network.test.ts` try to get out, in a home folder made for the test.
+
+## Another computer
+
+`run_there` runs a command on another computer that the owner added in Preferences, Other computers (`computers/there.sh`). It is ssh and rsync, started inside the fence and the project's sandbox. A new one is switched off. Each run asks on a card, except in a project whose settings name that computer: that is a standing yes to send it the project's files and to run any command there.
+
+- **What goes there:** the folder the agent works in, without `.git`, `.env` files and what `.gitignore` names. A file with a secret in it that git knows goes too. Outside git the whole folder goes. The saved secrets, the sign-ins to models and Core's environment stay here, and neither the ssh agent nor a port is passed on. Nothing listens on this computer.
+- **What comes back:** only the paths the agent named, inside its folder, and no link that leads out of it. A file that was changed here meanwhile is left as it is, and the agent is told.
+- **When it ends:** the other side ends the command when the connection closes, or after 90 seconds without a sign of life. So Stop, a time limit, Core's end or a closed laptop ends it there. On Linux this finds also what left the command's group; elsewhere such a program can stay.
+- **A changed address:** when the name leads to another computer than on the day it was switched on, nothing runs until the owner switches it on again.
+
+What is not protected: there is no fence there. The command can do all that the owner's account can do on that computer, use its network, and read what other work left there. The copies stay until the owner deletes them. Nor is this a wall around ssh itself: outside a project with a limited network, an agent's shell can use the owner's ssh keys as they can, with or without this tool. Because that computer has its own network, `run_there` refuses where the project's is off or limited.
+
+`builtins/computers/computers.test.ts` runs it against an ssh server made for the test.
+
+pi has `pi-env`, which puts a conversation's whole environment on another computer. It is not used: it installs a service there, and moves every file and command instead of the heavy one.
+
+## A studio
+
+A studio's process runs in a sandbox of its own, made from what its `studio.json` asks for (`studios/asks.ts`). It is stricter than a project's: of the owner's home folder only these are there.
+
+- **Its own code** to read, and its data folder to change. Core builds its code elsewhere, where a link the studio plants cannot lead Core's writing.
+- **The folders it named**, to read or to change.
+- **The sites it named**, through the same proxy as a project's. One that names none has no network at all.
+- **What the programs it named keep under their own name**, such as `~/.config/ffmpeg`. The keyring stays shut. For `gh`, Core hands over `gh`'s own sign-in alone.
+- **The programs themselves**, and Workstation's code, to read.
+- **The speakers**, for one that asks for `sound`, through the same filter as every program in the fence. Recording, from a microphone or from what plays, is a request of its own (`microphone`): a yes to playing is none to that. No request opens the camera or the screen.
+
+It does not get Core's environment, where keys may be. Its build cannot take in files from elsewhere either. What it was refused on the network is among its errors.
+
+The owner sees what it asks for beside its switch, and a yes is to exactly that. The yes is kept with Core's own records on this computer.
+
+What a studio takes from another it asks for in the same way, and a yes to one studio is no yes for what it then does with that: a studio with the network could send on what it reads from another.
+
+What this leaves open: `programs` does not stop it from running another program of the system, which reaches no more than it does. A program that is named gives the studio its sign-in, to use for anything. A studio with `asksAgents` can write to agents that are not held to its limits; Run in a sandbox in its project's settings limits those. Where the computer cannot make a sandbox, a studio runs without one, and the list says so.
+
+## The page
+
+The app's page can do all the owner can, so code that agents wrote never runs in it. A studio's screens, widgets and cards, an agent's HTML and the owner's own widgets each run in a sandboxed frame with an origin of its own, without the sign-in and without a network, and ask the app for what they may have ([Studios](studios.md), [Widgets](widgets.md)). A click or key counts only while the person is really pressing something.
+
+A browser sends the sign-in's cookie to every port of the computer, so also to a page an agent serves. The cookie alone only reads: changes need a key that stays with the page that signed in ([Core and its protocol](core-and-protocol.md)).
+
+## The cards
+
+An agent that needs something switched on, or a password or key, asks on a card, and its call waits (`apps/core/src/builtins/agree.ts`).
+
+- **A yes is a click on that card.** `switch_ability`, `studios` and `hooks` name the one thing and where it applies, and act on what the card showed, also when it changed meanwhile. Athena may pass on what the owner wrote for an ordinary question, never for one of these. A helper cannot ask: it is refused, and says so in its report.
+- **The owner token alone gives no yes.** A program that can read it signs in to talk and to look. Of what changes something it may ask for what `FOR_PROGRAMS` lists (`http/owner-only.ts`), and a route made later is refused until it is listed: answers on cards, permissions of studios, tools, hooks, widgets and computers, settings, secrets, sign-ins, updates and restores are the owner's. The look an agent takes at a studio's screen has such a sign-in too, so nothing it presses there is a yes.
+- **A new sign-in waits.** While a window that may answer is open, a new browser or desktop app may only do what a program may, until the owner presses Allow in that window: New sign-in at its foot, or Preferences, General. With no such window open there is nobody to ask, so it may answer, until one opens. A program always waits, and `workstation chat` asks when a card comes up in it. The check is one, `ownersYes` (`http/router.ts`), and `Auth.mayAnswer` says for whom it holds.
+- **What a program writes for the owner approves nothing.** Agents see it as theirs with `via="program"`. It asks for work, and no merge, no answer and no quoted request goes by it.
+- **A secret has a card of its own** (`ask_secret`), which no other question can look like. Core takes what was typed out of the answer before the answer goes anywhere, and puts it in the secret store or a studio's setting. The agent learns the name. Tool results have secrets taken out before a hook or a model reads them.
+
+## Spending
+
+Limits in Preferences, Models & providers hold what models cost: dollars per day and per month for paid keys, and the share of a subscription after which work without the owner stops. All are off until the owner sets them, and no agent can change them.
+
+- **One meter.** `usage/spending.ts` wraps the models once, so conversations, helpers, summaries, pictures, decisions and what studios ask all count.
+- **Work waits, nothing fails.** Each request of a conversation asks first (`conversation/host/spending.ts`). At a limit it waits until the limit starts over, is raised, or the owner lets it go on. The Inbox and the conversation say so. What Core and studios ask on their own is turned away, and so is a picture or a decision.
+- **The owner's own message goes through** after one question. That covers the answer to it and the helpers that answer waits for, not what goes on after it.
+- **A yes is worth the limit once more,** so there is always a next stop, also for an answer that runs all night.
+
+What this leaves open: costs come from list prices, and a model without a price counts as nothing. A request already on its way ends, so spending can go a little over. A summary of a conversation counts but does not wait. A paid service that a tool, a studio or an MCP server uses with a key of its own is not seen. A provider says how much of a plan is used only with its answers, for every app on that plan. A wait that is cut off by more restarts than Retries allows ends as a failure, to be continued.
+
+## The record
+
+Activity, Record lists every tool call of an agent: the command or the arguments, in which conversation, whose message it answers, how it ended, and the owner's yes that let it. Calls that were refused are in it too. So are the runs of hooks and of widgets' commands, the starts of studios, and what the owner answered, allowed, took back or changed in Preferences and in what a project may do (`storage/run-record.ts`).
+
+- **It is only added to.** It lies among Core's own files, which the fence keeps from every program an agent starts, and nothing in Core changes a line that is written, but for counting what a widget or hook does over and over.
+- **It cannot be flooded.** It keeps 200,000 lines. Beyond that the oldest go from whoever filled it most, and never a yes.
+- **It holds no secrets.** They are taken out as they are of tool results.
+- **An answer on a card says what gave it:** the desktop app, a browser, the phone or a terminal, with the public ID of its sign-in and when that was made, never its secret. The answered card shows it too. For an answer Athena passed on from a message, it says that.
+- **A yes to a file keeps the file's text,** so it shows what was agreed to after the file changed.
+
+What this leaves open: without bubblewrap the fence is not there, and an agent's command could change the file. What a command starts in turn, and what a studio does within its limits, is not listed by itself. The owner's own work in the terminal panel is not in it.
+
+## What it does not stop
+
+- **A program that runs on the owner's account outside the fence,** such as a coding agent in a terminal, or a script the owner starts. The page and the desktop app are the owner's own programs, and whatever has the same rights can do what they do. It could copy the desktop app's sign-in from `core/desktop` and take its page's key, press keys and the mouse, change the file of sign-ins and start Core again, or close every window and then sign in as a browser. It can also start an update, start, keep or leave a trial, or restore a backup with the command `workstation`, as the owner does in their terminal. Making a yes from the owner token alone takes that much more on purpose now, and what is left behind is a sign-in in the list and on the answer. What does stop such a program is the fence, or an account of its own.
+- **An agent changing code that runs outside the fence later.** Everything here is a file of the owner's that agents can write:
+  - What an update brings. It is code agents wrote, and once it runs it has everything Core has. That is why only the owner's yes starts one, on a card that names the commit and its changes. The card says first what they newly allow, in the words of the commits, and which of them change what holds agents without saying it. An agent wrote those words, so they help the owner to ask and prove nothing. A version on trial is the same, and has no card: the owner starts it in a terminal, where the question says the same first (`trialText`, `lifecycle/trial.ts`). An agent's command cannot write to the app's folder, and Keep and Go back in the interface go through the check that a card's answer does (`ownersYes`, `http/router.ts`).
+  - Workstation's development folder, for whoever runs its scripts there by hand or starts Core from it, as `mise run server` does on data of its own. `workstation` starts nothing from there.
+  - **What a project's folder holds that the owner runs or links to,** such as start files kept in a repository, a theme for the desktop, or its scripts and git hooks.
+  - **Caches.** A tool that keeps programs in its cache, such as `npx`, `uv` or prek, runs them for the owner too. What mise notes is open as well, so an agent could mark a project's mise settings as trusted.
+- **A command that is still running from before** the owner starts a preview of their own, or before the owner's folder is first made: it does not have those behind the fence yet.
+- **Other sign-ins of the owner's.** Agents can use git, gh and the keyring, which is what makes them useful.
+- **What the graphics card and the bus still give.** A program on the graphics card shares it with the desktop, and rests on the driver to keep the two apart. The keyring gives any program in the fence every password in it, and notifications can be shown that look like another program's.
+- **Harm that needs no yes,** such as deleting a project's files or stopping Core.
+- **A computer without bubblewrap,** with it only in a folder of the owner's, or where the system forbids it. Programs run without the fence there and can change every file; only the file tools keep to the places above. Preferences, About says so, and so does the log. Without `xdg-dbus-proxy` the fence stands, and the keyring cannot be reached inside it.
+- **X11 programs** on a desktop where the X server listens on an abstract socket.

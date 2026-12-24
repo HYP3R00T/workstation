@@ -8,19 +8,11 @@
 //
 // The folder is part of the owner's folder, which they may track with git as one repository; Core makes no commits of
 // its own. The files are the truth; Core keeps a copy in the workspace and reads them before she answers.
-// A project's Lead has one such file, `lead.md` beside the project's notes. See docs/discovery/coordinator-files.md.
+// A project's Lead has one such file, `lead.md` beside the project's notes. See docs/designs/athena-and-projects.md.
 import { execFile } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import {
-  mkdir,
-  mkdtemp,
-  readFile,
-  rename,
-  rm,
-  stat,
-  writeFile,
-} from "node:fs/promises";
+import { mkdir, mkdtemp, rename, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
@@ -28,6 +20,8 @@ import type {
   CoordinatorProfile,
   InstructionSection,
 } from "@workstation/protocol";
+import { fenced } from "../fence/fence.ts";
+import { readOpen } from "../fence/guard.ts";
 import { profileFile } from "../profiles/profiles.ts";
 import { parseFrontmatter } from "../skills/frontmatter.ts";
 import { folderName } from "./folders.ts";
@@ -37,7 +31,7 @@ export function coordinatorFolder(root: string): string {
   return join(root, "coordinator");
 }
 
-export type CoordinatorFileName = "persona" | "operating" | "notes";
+type CoordinatorFileName = "persona" | "operating" | "notes";
 
 export function coordinatorFile(
   root: string,
@@ -148,7 +142,7 @@ async function exists(path: string): Promise<boolean> {
 
 export async function readText(path: string): Promise<string | undefined> {
   try {
-    return await readFile(path, "utf8");
+    return await readOpen(path);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
     throw error;
@@ -225,7 +219,7 @@ export function applyEdit(text: string, edit: FileEdit): string {
 
 // ---- Setting the folder up
 
-export type Seed = {
+type Seed = {
   profile: CoordinatorProfile;
 };
 
@@ -233,7 +227,8 @@ export type Seed = {
  * Makes her folder and its files when missing: persona.md from her name and the owner's instructions for her,
  * operating.md from the built-in profile, and topics/. A file that is already there is left alone, so this can run on
  * every start. When the built-in operating file changes, an operating.md nobody changed follows it, and an edited one
- * takes its changes with a three-way merge; only a conflicting one waits, for her to merge it (`clashNote`) or the owner to replace it.
+ * takes its changes with a three-way merge. Where both changed the same lines both stay, and she tidies them
+ * (`clashNote`): an update is never held back, since her tools are in that file too.
  */
 export async function ensureCoordinatorFolder(
   root: string,
@@ -266,7 +261,12 @@ export async function ensureCoordinatorFolder(
     );
 }
 
-type SeedRecord = { operating?: string; base?: string };
+type SeedRecord = {
+  operating?: string;
+  base?: string;
+  /** The hash of operating.md as an update that clashed with her edits left it: any later edit settles it. */
+  clashed?: string;
+};
 
 async function readSeed(root: string): Promise<SeedRecord | undefined> {
   const text = await readText(join(coordinatorFolder(root), SEED_FILE));
@@ -284,10 +284,14 @@ async function seedOf(root: string): Promise<string | undefined> {
 }
 
 /** Records the built-in file operating.md now stands on: its hash, and its text for the next three-way merge. */
-async function writeSeed(root: string, shipped: string): Promise<void> {
+async function writeSeed(
+  root: string,
+  shipped: string,
+  clashed?: string,
+): Promise<void> {
   await writeText(
     join(coordinatorFolder(root), SEED_FILE),
-    `${JSON.stringify({ operating: hashOf(shipped), base: shipped }, null, 2)}\n`,
+    `${JSON.stringify({ operating: hashOf(shipped), base: shipped, clashed }, null, 2)}\n`,
   );
 }
 
@@ -307,21 +311,25 @@ async function baseOf(
   const folder = dirname(file);
   try {
     const { stdout } = await run(
-      "git",
-      ["-C", folder, "log", "--format=%H", "-n", "200", "--", file],
+      ...fenced("git", [
+        "-C",
+        folder,
+        "log",
+        "--format=%H",
+        "-n",
+        "200",
+        "--",
+        file,
+      ]),
       { maxBuffer: 1 << 20 },
     );
-    const { stdout: top } = await run("git", [
-      "-C",
-      folder,
-      "rev-parse",
-      "--show-toplevel",
-    ]);
+    const { stdout: top } = await run(
+      ...fenced("git", ["-C", folder, "rev-parse", "--show-toplevel"]),
+    );
     const path = relative(top.trim(), file).split(sep).join("/");
     for (const commit of stdout.split("\n").filter(Boolean)) {
       const { stdout: text } = await run(
-        "git",
-        ["-C", folder, "show", `${commit}:${path}`],
+        ...fenced("git", ["-C", folder, "show", `${commit}:${path}`]),
         { maxBuffer: 1 << 22 },
       );
       if (hashOf(text) === seeded) return text;
@@ -332,10 +340,44 @@ async function baseOf(
   return undefined;
 }
 
+/** A profile's frontmatter, with its fences, and the text after it. */
+function split(text: string): [head: string, body: string] {
+  const head = /^---\r?\n[\s\S]*?\n---\r?\n/.exec(text)?.[0] ?? "";
+  return [head, text.slice(head.length)];
+}
+
+/** Merges what two sides made of `base`; with `union`, lines both changed stay in both versions. Undefined on a conflict. */
+async function merge3(
+  [mine, base, theirs]: readonly [string, string, string],
+  union = false,
+): Promise<string | undefined> {
+  const folder = await mkdtemp(join(tmpdir(), "ws-operating-"));
+  try {
+    const files = { mine, base, theirs };
+    for (const [name, text] of Object.entries(files))
+      await writeFile(join(folder, name), text, { flag: "wx" });
+    const { stdout } = await run(
+      ...fenced("git", [
+        "merge-file",
+        "-p",
+        ...(union ? ["--union"] : []),
+        ...Object.keys(files).map((name) => join(folder, name)),
+      ]),
+      { maxBuffer: 1 << 22 },
+    );
+    return stdout;
+  } catch {
+    // A conflict (a positive exit), or no git.
+    return undefined;
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+}
+
 /**
  * Brings the built-in file's changes into an operating.md someone edited, with a three-way merge from the built-in
- * text it was made from. Clean, the edits and the new built-in text both stay. On a conflict, or without that base,
- * nothing changes and the page offers the replacement as before.
+ * text it was made from. Where both changed the same lines, the new frontmatter wins, so that her tools are never out of
+ * date, and the text has both versions. Without that base, her text stays under the new frontmatter.
  */
 async function mergeOperating(
   root: string,
@@ -344,39 +386,34 @@ async function mergeOperating(
   shipped: string,
 ): Promise<void> {
   const base = await baseOf(root, seeded);
-  if (base === undefined) return;
-  const folder = await mkdtemp(join(tmpdir(), "ws-operating-"));
-  try {
-    const paths = {
-      current: join(folder, "current.md"),
-      base: join(folder, "base.md"),
-      shipped: join(folder, "shipped.md"),
-    };
-    await writeFile(paths.current, current);
-    await writeFile(paths.base, base);
-    await writeFile(paths.shipped, shipped);
-    let merged: string;
-    try {
-      ({ stdout: merged } = await run(
-        "git",
-        ["merge-file", "-p", paths.current, paths.base, paths.shipped],
-        { maxBuffer: 1 << 22 },
-      ));
-    } catch {
-      // A conflict (a positive exit) or a failure: leave the file to the owner.
-      return;
-    }
-    await writeText(coordinatorFile(root, "operating"), merged);
-    await writeSeed(root, shipped);
-  } finally {
-    await rm(folder, { recursive: true, force: true });
+  const [head, body] = split(current);
+  const [newHead, newBody] = split(shipped);
+  let clean: string | undefined;
+  let merged = newHead + body;
+  if (base !== undefined) {
+    const [baseHead, baseBody] = split(base);
+    const heads = await merge3([head, baseHead, newHead]);
+    const sides = [body, baseBody, newBody] as const;
+    const bodies = await merge3(sides);
+    if (heads !== undefined && bodies !== undefined) clean = heads + bodies;
+    merged =
+      (heads ?? newHead) + (bodies ?? (await merge3(sides, true)) ?? body);
   }
+  const text = clean ?? merged;
+  await writeText(coordinatorFile(root, "operating"), text);
+  await writeSeed(
+    root,
+    shipped,
+    clean === undefined ? hashOf(text) : undefined,
+  );
 }
 
-/** Whether the built-in operating file changed since operating.md was made from it. */
-export async function operatingOutdated(root: string): Promise<boolean> {
-  const seeded = await seedOf(root);
-  return seeded !== undefined && seeded !== hashOf(builtinOperating());
+/** Whether the last update of the built-in file clashed with her edits, and nobody has tidied operating.md since. */
+export async function operatingClashed(root: string): Promise<boolean> {
+  const clashed = (await readSeed(root))?.clashed;
+  if (clashed === undefined) return false;
+  const current = await readText(coordinatorFile(root, "operating"));
+  return current !== undefined && hashOf(current) === clashed;
 }
 
 /** Records that operating.md, just rewritten whole, takes the built-in file as it ships now into account. */
@@ -384,9 +421,9 @@ export async function settleOperating(root: string): Promise<void> {
   await writeSeed(root, builtinOperating());
 }
 
-/** What she is told while a built-in change clashes with her own edits: only she can say what both should become. */
+/** What she is told until she has tidied a clash: only she can say what both should become. */
 export function clashNote(root: string): string {
-  return `Your built-in instructions changed in lines you had edited, so the new version is not in use yet, its tools included. Before other work, read ${profileFile("athena")} (new) and ${coordinatorFile(root, "operating")} (yours), then write the merged file whole with admin_update_coordinator (file operating, write): the new text and tools, plus your edits that still add something. Tell the owner in a line.`;
+  return `An update changed lines of your instructions that you had edited. Your tools are up to date and nothing is lost, but ${coordinatorFile(root, "operating")} may now say the same thing twice, or miss the new text. Before other work, compare it with ${profileFile("athena")} (the new built-in version), and settle it with admin_update_coordinator (file operating): keep the new text, and your edits that still add something. Tell the owner in a line.`;
 }
 
 /** Replaces operating.md with the built-in file as it ships now; the old one stays in the owner's git history, if any. */

@@ -13,6 +13,9 @@ import type {
   Item,
   StudioInfo,
   StudioList,
+  StudioProblems,
+  StudioSave,
+  StudioWeb,
   ToolCatalog,
   Workspace,
 } from "@workstation/protocol";
@@ -51,6 +54,9 @@ describe("studios in a running Core", () => {
     base = await mkdtemp(join(tmpdir(), "ws-studios-"));
     folder = join(base, "mine", "hello");
     await cp(FIXTURE, folder, { recursive: true });
+    const file = join(folder, "studio.json");
+    const manifest = JSON.parse(await readFile(file, "utf8"));
+    await writeFile(file, JSON.stringify({ ...manifest, asksAgents: true }));
     core = await startCore({
       scripted: true,
       home: join(base, "data"),
@@ -60,7 +66,7 @@ describe("studios in a running Core", () => {
       log: silentLogger,
       picker: null,
       userHome: join(base, "home"),
-      watchStudios: false,
+      studios: { watch: false },
     });
     cookie = await signIn(core.url, core.home.token);
   });
@@ -77,8 +83,16 @@ describe("studios in a running Core", () => {
     const found = listed.body.studios.find((item) => item.id === "hello");
     assert.equal(found?.enabled, false);
     assert.equal(found?.running, false);
+    // It asks for something, so it waits for a yes to exactly that.
+    const waits = await request<StudioInfo>("PUT", "/api/studios/hello", {
+      enabled: true,
+    });
+    assert.equal(waits.body.running, false);
+    assert.equal(waits.body.webVersion, undefined);
+    assert.match(waits.body.error ?? "", /waits for your yes/);
     const on = await request<StudioInfo>("PUT", "/api/studios/hello", {
       enabled: true,
+      agreed: waits.body.asks?.mark,
     });
     assert.equal(on.status, 200);
     assert.equal(on.body.running, true, on.body.error);
@@ -107,13 +121,37 @@ describe("studios in a running Core", () => {
       (await request("GET", "/api/studios/hello/api/nothing")).status,
       404,
     );
-    const web = await request<string>("GET", "/api/studios/hello/web.js");
-    assert.match(web.body, /__workstationStudio_hello/);
-    assert.match(web.body, /__workstationShared\["react"\]/);
-    assert.doesNotMatch(web.body, /function useState/);
-    const css = await request<string>("GET", "/api/studios/hello/web.css");
-    assert.match(css.body, /\.text-2xl\b/);
-    assert.match(css.body, /\.tabular-nums\b/);
+    const { code, css, media } = (
+      await request<StudioWeb>("GET", "/api/studios/hello/web")
+    ).body;
+    assert.match(code, /__workstationStudio_hello/);
+    assert.match(code, /__workstationShared\["react"\]/);
+    assert.doesNotMatch(code, /function useState/);
+    assert.match(css, /\.text-2xl\b/);
+    assert.match(css, /\.tabular-nums\b/);
+    // Its frame has no sign-in: this key shows the studio's own media, and nothing else.
+    await writeFile(join(core.data.studioData, "hello", "dot.png"), "a dot");
+    const show = async (address: string, path: string) =>
+      (await fetch(`${core.url}${address}${encodeURIComponent(path)}`)).status;
+    const dot = join(core.data.studioData, "hello", "dot.png");
+    assert.equal(await show(media, dot), 200);
+    assert.notEqual(await show(media.replace("hello", "video"), dot), 200);
+    assert.equal(await show(media.replace(/.\?path=/, "?path="), dot), 401);
+    assert.notEqual(await show(media, core.home.token), 200);
+  });
+
+  test("a picture it keeps in its data folder is shown", async () => {
+    const { projectId } = (
+      await request<StudioInfo>("PUT", "/api/studios/hello", { enabled: true })
+    ).body;
+    const path = join(core.data.studioData, "hello", "cover.png");
+    await writeFile(path, "a picture");
+    const shown = await fetch(
+      `${core.url}/api/files/media?${new URLSearchParams({ project: projectId ?? "", path })}`,
+      { headers: { cookie } },
+    );
+    assert.equal(shown.status, 200);
+    assert.equal(shown.headers.get("content-type"), "image/png");
   });
 
   test("media in its project's folders is sent in the ranges a player asks for", async () => {
@@ -167,7 +205,7 @@ describe("studios in a running Core", () => {
     await outside.text();
   });
 
-  test("its tool is offered only in its project's conversations", async () => {
+  test("its tool is on in its project, and off elsewhere until switched on", async () => {
     const studio = (await request<StudioInfo>("GET", "/api/studios/hello"))
       .body;
     const tools = (await request<ToolCatalog>("GET", "/api/tools")).body;
@@ -175,7 +213,7 @@ describe("studios in a running Core", () => {
     assert.equal(group?.projectId, studio.projectId);
     assert.deepEqual(
       group?.tools.map((tool) => tool.name),
-      ["hello_greet"],
+      ["hello_greet", "hello_add"],
     );
     const workspace = (await request<Workspace>("GET", "/api/workspace")).body;
     const section = workspace.sections.find(
@@ -200,17 +238,31 @@ describe("studios in a running Core", () => {
       "the greeting",
     );
     assert.equal(result, "Hello, Ada!");
+    // Elsewhere it is there to switch on, and off until someone does.
     const elsewhere = (
       await request<ConversationInfo>("POST", "/api/conversations", {})
     ).body.id;
-    const setup = await request<ConversationSetup>(
-      "GET",
-      `/api/conversations/${elsewhere}/setup`,
-    );
-    assert.equal(
-      setup.body.groups.some((item) => item.id === "studio:hello"),
-      false,
-    );
+    const greet = async () =>
+      (
+        await request<ConversationSetup>(
+          "GET",
+          `/api/conversations/${elsewhere}/setup`,
+        )
+      ).body.groups
+        .find((item) => item.id === "studio:hello")
+        ?.tools.find((tool) => tool.name === "hello_greet");
+    assert.equal((await greet())?.enabled, false);
+    assert.equal((await greet())?.unavailable, undefined);
+    await request("PUT", "/api/tools", { tools: { hello_greet: true } });
+    assert.equal((await greet())?.enabled, true);
+    // Off for the machine is off elsewhere: its own project keeps it.
+    const { defaults } = (
+      await request<ToolCatalog>("PUT", "/api/tools", {
+        tools: { hello_greet: false },
+      })
+    ).body;
+    assert.equal(defaults.hello_greet, undefined);
+    assert.equal((await greet())?.enabled, false);
   });
 
   test("its conversations are found again by key, and its messages come from the studio", async () => {
@@ -287,6 +339,41 @@ describe("studios in a running Core", () => {
       ).body.greeting,
       "Hi",
     );
+    const { problems } = (
+      await request<StudioProblems>("GET", "/api/studios/hello/problems")
+    ).body;
+    assert.equal(problems[0]?.kind, "build");
+    assert.match(problems[0]?.message ?? "", /greeting\.ts/);
+    const saves = async () =>
+      (
+        await request<{ saves: StudioSave[] }>(
+          "GET",
+          "/api/studios/hello/saves",
+        )
+      ).body.saves;
+    // How it was at first and once it said Hi; the broken one never worked.
+    const [hi, first] = await saves();
+    assert.deepEqual(hi?.files, ["core/greeting.ts"]);
+    assert.equal(hi?.now, undefined);
+    for (const [save, greeting] of [
+      [hi, "Hi"],
+      [first, "Hello"],
+    ] as const) {
+      const back = await request<{ left: string[] }>(
+        "POST",
+        `/api/studios/hello/saves/${save?.id}/back`,
+        {},
+      );
+      assert.deepEqual(back.body, { left: [] });
+      const now = await request<{ greeting: string; error?: string }>(
+        "GET",
+        "/api/studios/hello/api/count",
+      );
+      assert.equal(now.body.greeting, greeting);
+    }
+    const kept = await saves();
+    assert.equal(kept[0]?.now, true);
+    assert.ok(kept.some(({ worked }) => !worked));
     const off = (
       await request<StudioInfo>("PUT", "/api/studios/hello", { enabled: false })
     ).body;

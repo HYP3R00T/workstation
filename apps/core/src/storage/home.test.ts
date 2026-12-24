@@ -132,7 +132,7 @@ test("the folder is laid out once, and a computer it has not seen is noticed", a
     assert.equal(await noteComputer(second, data), true);
     assert.equal(await noteComputer(second, data), false);
     const marker = JSON.parse(await readFile(data.marker, "utf8"));
-    assert.equal(marker.layout, 1);
+    assert.equal(marker.layout, 2);
     assert.equal(marker.computers.length, 2);
   } finally {
     await rm(base, { recursive: true, force: true });

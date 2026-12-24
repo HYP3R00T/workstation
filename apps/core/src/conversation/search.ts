@@ -1,43 +1,41 @@
 // Searching past conversations: a SQLite FTS5 index over what the person and the agents said (no tool output, which
 // is large, noisy and the main way untrusted text would get in). The index is derived and can be deleted at any time:
 // it is brought up to date from the conversations themselves before each search, reading only what is new since the
-// last one. See docs/discovery/memory-approach.md (option B) and docs/discovery/athena-steward.md.
+// last one. See docs/designs/athena-and-projects.md.
 import { DatabaseSync } from "node:sqlite";
+import type { FoundLine } from "@workstation/protocol";
+import { Meaning } from "../search/meaning.ts";
+import { MeaningModel } from "../search/model.ts";
+import { Pages } from "../search/pages.ts";
+import { type Row, together, Vectors } from "../search/vectors.ts";
+import { queries, SNIPPET } from "../shared/search-words.ts";
 
-export type TranscriptLine = {
+type TranscriptLine = {
   id: number;
   role: "user" | "assistant";
   text: string;
   at: number | undefined;
 };
 
-export type SearchHit = {
-  conversationId: number;
-  entryId: number;
-  role: "user" | "assistant";
-  at: number | undefined;
-  snippet: string;
-};
+export type SearchHit = Omit<FoundLine, "title" | "project">;
 
 /** How many entries are read from a conversation at a time while indexing. */
 const BATCH = 200;
 
-/** The words of a query as an FTS5 expression: each word quoted, so punctuation never breaks the syntax. */
-export function ftsQuery(query: string, any = false): string | undefined {
-  const words = query
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}_]+/u)
-    .filter((word) => word.length > 0)
-    .slice(0, 12);
-  if (words.length === 0) return undefined;
-  return words.map((word) => `"${word}"`).join(any ? " OR " : " ");
-}
+/** What was said, among the vectors. */
+const SAID = "said";
 
 export class SearchIndex {
   readonly #db: DatabaseSync;
+  readonly #vectors: Vectors;
+  /** Notes and documents, beside what was said. */
+  readonly pages: Pages;
+  /** The owner's switch for search by meaning. */
+  readonly meaning: MeaningModel | undefined;
   #queue: Promise<unknown> = Promise.resolve();
 
-  constructor(path: string) {
+  /** `meaning` is the folder of the table for search by meaning. */
+  constructor(path: string, meaning?: string) {
     this.#db = new DatabaseSync(path);
     this.#db.exec(`
       PRAGMA journal_mode = WAL;
@@ -49,6 +47,13 @@ export class SearchIndex {
         conversation INTEGER PRIMARY KEY, last_entry INTEGER NOT NULL, updated_at INTEGER NOT NULL
       );
     `);
+    const table = meaning === undefined ? undefined : new Meaning(meaning);
+    this.#vectors = new Vectors(this.#db, table);
+    this.pages = new Pages(this.#db, this.#vectors);
+    this.meaning =
+      meaning === undefined || table === undefined
+        ? undefined
+        : new MeaningModel(meaning, table, () => this.#vectors.clear());
   }
 
   /**
@@ -111,50 +116,122 @@ export class SearchIndex {
         }
         mark.run(conversation.id, after, conversation.updatedAt);
       }
+      const rows = this.#db.prepare(
+        "SELECT rowid AS row, conversation AS place, text FROM lines WHERE rowid > ? ORDER BY rowid LIMIT 50",
+      );
+      await this.#vectors.fill(SAID, (after) =>
+        (rows.all(after) as Row[]).map((row) => ({
+          ...row,
+          place: String(row.place),
+        })),
+      );
     });
     this.#queue = run.catch(() => {});
     return run;
   }
 
-  /** The best matches for `query` among `allowed` conversations (all when undefined), best first. */
-  search(
+  /**
+   * The best matches for `query` among `allowed` conversations (all when undefined), best first: those with all its
+   * words, those with some, and, once the owner switched it on, those about the same thing.
+   */
+  async search(
     query: string,
     allowed: ReadonlySet<number> | undefined,
     limit = 10,
-  ): SearchHit[] {
+    typing = false,
+  ): Promise<SearchHit[]> {
+    const asked = queries(query, typing);
+    if (asked.length === 0) return [];
+    const among = allowed === undefined ? null : JSON.stringify([...allowed]);
     const select = this.#db.prepare(
-      "SELECT conversation, entry, role, at, snippet(lines, 0, '«', '»', '…', 24) AS snippet FROM lines WHERE lines MATCH ? ORDER BY bm25(lines) LIMIT ?",
+      "SELECT rowid FROM lines WHERE lines MATCH ? AND (? IS NULL OR conversation IN (SELECT value FROM json_each(?))) ORDER BY bm25(lines) LIMIT ?",
     );
-    const find = (expression: string) =>
-      (
-        select.all(expression, limit * 20) as {
-          conversation: number;
-          entry: number;
-          role: "user" | "assistant";
-          at: number | null;
-          snippet: string;
-        }[]
-      )
-        .filter(
-          (row) =>
-            allowed === undefined || allowed.has(Number(row.conversation)),
+    const byWords: number[] = [];
+    for (const expression of asked)
+      for (const { rowid } of select.all(expression, among, among, limit) as {
+        rowid: number;
+      }[])
+        if (!byWords.includes(rowid)) byWords.push(rowid);
+    const near = await this.#vectors.nearest(
+      SAID,
+      query,
+      allowed && new Set([...allowed].map(String)),
+      limit,
+    );
+    // A number reaches SQLite as a fraction, which FTS5 does not take for a row.
+    const marked = this.#db.prepare(
+      `SELECT ${SNIPPET("lines")} AS snippet FROM lines WHERE lines MATCH ? AND rowid = CAST(? AS INTEGER)`,
+    );
+    return together([byWords, near], (row) => row)
+      .slice(0, limit)
+      .flatMap((rowid) => {
+        const row = this.#db
+          .prepare(
+            "SELECT conversation, entry, role, at, text FROM lines WHERE rowid = ?",
+          )
+          .get(rowid) as
+          | {
+              conversation: number;
+              entry: number;
+              role: "user" | "assistant";
+              at: number | null;
+              text: string;
+            }
+          | undefined;
+        if (row === undefined) return [];
+        const hit = asked
+          .map((expression) => marked.get(expression, rowid))
+          .find((found) => found !== undefined) as
+          | { snippet: string }
+          | undefined;
+        return {
+          conversationId: Number(row.conversation),
+          entryId: Number(row.entry),
+          role: row.role,
+          at: row.at === null ? undefined : Number(row.at),
+          snippet: (hit?.snippet ?? row.text.slice(0, 200))
+            .replace(/\s+/g, " ")
+            .trim(),
+        };
+      });
+  }
+
+  /** A line, with up to `each` before and after it, oldest first. */
+  around(
+    conversation: number,
+    entry: number,
+    each: number,
+  ): { id: number; role: "user" | "assistant"; text: string }[] {
+    const side = (compare: string, order: string, count: number) =>
+      this.#db
+        .prepare(
+          `SELECT entry AS id, role, text FROM lines WHERE conversation = ? AND entry ${compare} ? ORDER BY entry ${order} LIMIT ?`,
         )
-        .slice(0, limit)
-        .map(
-          (row): SearchHit => ({
-            conversationId: Number(row.conversation),
-            entryId: Number(row.entry),
-            role: row.role,
-            at: row.at === null ? undefined : Number(row.at),
-            snippet: row.snippet.replace(/\s+/g, " ").trim(),
-          }),
-        );
-    const all = ftsQuery(query);
-    if (all === undefined) return [];
-    const hits = find(all);
-    if (hits.length > 0) return hits;
-    const any = ftsQuery(query, true);
-    return any === undefined || any === all ? [] : find(any);
+        .all(conversation, entry, count) as {
+        id: number;
+        role: "user" | "assistant";
+        text: string;
+      }[];
+    return [
+      ...side("<", "DESC", each).toReversed(),
+      ...side(">=", "ASC", each + 1),
+    ];
+  }
+
+  /** Each message to an agent since `since`, newest first. */
+  said(
+    since: number,
+  ): { conversation: number; entry: number; text: string; at: number }[] {
+    return this.#db
+      .prepare(
+        "SELECT conversation, entry, text, at FROM lines WHERE at >= ? AND role = 'user' ORDER BY at DESC LIMIT 5000",
+      )
+      .all(since) as {
+      conversation: number;
+      entry: number;
+      text: string;
+      at: number;
+    }[];
   }
 
   /** What was said since `since`, oldest first per conversation, newest conversations first, up to `chars`. */
@@ -200,6 +277,7 @@ export class SearchIndex {
 
   /** Drops a deleted conversation's lines. */
   forget(conversationId: number): void {
+    this.#vectors.drop(SAID, String(conversationId));
     this.#db
       .prepare("DELETE FROM lines WHERE conversation = ?")
       .run(conversationId);

@@ -12,48 +12,17 @@ import type {
 import { cn, ErrorLine, IconButton, StatusIcon } from "@workstation/ui";
 import { ArrowLeftIcon, SquareIcon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Markdown } from "@/components/Markdown.tsx";
 import { ActivityMessage } from "@/features/chat/ActivityMessage.tsx";
-import { Markdown } from "@/features/chat/Markdown.tsx";
 import { ToolSteps } from "@/features/chat/ToolSteps.tsx";
 import { useSubagents } from "@/features/chat/WorkerTray.tsx";
-import {
-  takeAgentRequest,
-  useAgentRequest,
-} from "@/features/panel/open-agent.ts";
 import { SetupSection } from "@/features/setup/SetupSection.tsx";
-import { label, state } from "@/features/tasks/task-text.ts";
+import { label, stands } from "@/features/tasks/task-text.ts";
+import { ago } from "@/lib/ago.ts";
 import { call } from "@/lib/api.ts";
-
-function elapsed(since: number | undefined, now: number): string {
-  if (since === undefined) return "";
-  const seconds = Math.max(0, Math.round((now - since) / 1000));
-  if (seconds < 60) return `${seconds}s`;
-  const minutes = Math.floor(seconds / 60);
-  return minutes < 60
-    ? `${minutes}m ${seconds % 60}s`
-    : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
-}
-
-/** How long ago, in the one largest unit: "now", "5m", "2h", "3d". */
-function ago(since: number | undefined, now: number): string {
-  if (since === undefined) return "";
-  const seconds = Math.max(0, Math.round((now - since) / 1000));
-  if (seconds < 10) return "now";
-  if (seconds < 60) return `${seconds}s`;
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m`;
-  const hours = Math.floor(minutes / 60);
-  return hours < 24 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
-}
-
-function useNow(interval: number): number {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), interval);
-    return () => clearInterval(timer);
-  }, [interval]);
-  return now;
-}
+import { useFetched } from "@/lib/use-fetched.ts";
+import { useNow } from "@/lib/use-now.ts";
+import { takeAgentRequest, useAgentRequest } from "@/state/open-agent.ts";
 
 /** The first line of a task, without its Markdown marks. */
 function titleOf(task: string, fallback: string): string {
@@ -146,12 +115,20 @@ export function AgentsTab({
                     onClick={() => setOpen(agent)}
                     className="flex h-8 min-w-0 flex-1 items-center gap-2 text-left"
                   >
-                    <StatusIcon status={agent.running ? "working" : "done"} />
+                    <StatusIcon
+                      status={
+                        agent.queued === true
+                          ? "queued"
+                          : agent.running
+                            ? "working"
+                            : "done"
+                      }
+                    />
                     <span className="min-w-0 flex-1 truncate">
                       {titleOf(agent.task, `Subagent ${agent.id}`)}
                     </span>
                     <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                      {ago(agent.startedAt ?? task?.since, now)}
+                      {ago(agent.startedAt ?? task?.since ?? now, now)}
                     </span>
                   </button>
                   {agent.running ? (
@@ -189,14 +166,11 @@ function TaskRow({
 }) {
   return (
     <li className={cn(ROW, "pr-1 hover:bg-muted")}>
-      <span className="min-w-0 flex-1 truncate">{label(task)}</span>
-      <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-        {task.status === "sleeping" && task.until !== undefined
-          ? `next ${new Date(task.until).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}`
-          : `${state(task)} · ${elapsed(task.since, now)}`}
+      <span className="min-w-0 flex-1 truncate tabular-nums">
+        {stands(task, now)}
       </span>
       <StopButton
-        title={`Stop ${label(task)}`}
+        title={`Stop the ${label(task)}`}
         onClick={() => onStop(task.id)}
         disabled={task.stopping}
       />
@@ -243,29 +217,12 @@ function AgentTranscript({
   agent: SubagentInfo;
   onBack: () => void;
 }) {
-  const [items, setItems] = useState<Item[]>();
-  const [problem, setProblem] = useState<string>();
-  useEffect(() => {
-    let current = true;
-    const read = () =>
-      void fetch(`/api/agents/${agent.id}/messages?limit=100`)
-        .then(async (response) => {
-          if (!response.ok) throw new Error(String(response.status));
-          return (await response.json()) as Page;
-        })
-        .then((page) => {
-          if (current) setItems(page.items);
-        })
-        .catch(() => {
-          if (current) setProblem("Its transcript could not be read.");
-        });
-    read();
-    const timer = agent.running ? setInterval(read, 2000) : undefined;
-    return () => {
-      current = false;
-      if (timer !== undefined) clearInterval(timer);
-    };
-  }, [agent.id, agent.running]);
+  const { value: page, failed } = useFetched<Page>(
+    `/api/agents/${agent.id}/messages?limit=100`,
+    agent.running ? 2000 : 0,
+  );
+  const items = page?.items;
+  const problem = failed ? "Its transcript could not be read." : undefined;
   const results = new Map(
     (items ?? []).flatMap((item) =>
       item.kind === "toolResult" ? [[item.callId, item] as const] : [],

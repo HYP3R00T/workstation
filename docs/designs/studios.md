@@ -1,0 +1,165 @@
+# Studios
+
+A studio is a folder that adds to Workstation, such as the video studio in `studios/video`: screens and tools, and also skills, agents, hooks, settings, commands, schedules and models. It is the one format for add-ons, and every part of it is optional. It is loaded like an Obsidian plugin: a folder of code Core runs as it changes. Unlike one, it is held to what it asks for ([Safety](safety.md)). The loader is `apps/core/src/studios`, the web side is `apps/web/src/features/studios`, and a studio is written against the types in `packages/studio-api`.
+
+## On disk
+
+```text
+studio.json      id, name, description, api, the programs it needs, and the two parts
+core/index.ts    runs in a process of its own: tools, routes, events, storage
+web/index.tsx    runs in the web app, in a frame of its own: screens, widgets and tool cards
+AGENTS.md        how an agent edits this studio
+```
+
+`api` is the version of the studio API the studio is written for, now 1 (`STUDIO_API` in `packages/studio-api`). Core does not run a studio written for another version, and says whether to update the studio or Workstation.
+
+`programs` names the programs the studio runs, such as `ffmpeg`. Core looks for them on its `PATH`, and Preferences and the `studios` tool name those that are not installed. The studio runs all the same: a program may be for one part of it only.
+
+`folders`, `network`, `programs`, `uses`, `sound`, `microphone` and `asksAgents` say what the studio needs beyond its own code and data (`asks.ts`). Preferences and the agent's card show that in a few words, and it runs after the owner's yes to exactly that. When a new version asks for something else, the old one goes on until the owner agrees. A folder can be the value of a setting: one the owner chooses in Preferences counts as their yes, and one an agent sets waits for it.
+
+A new studio starts as a copy of `apps/core/src/studios/template`: a small list with one tool, one screen and one test, which works as it is.
+
+## What it can bring
+
+Beside `core` and `web`, `studio.json` can name these. Each shows up where Workstation's own of its kind are, with the studio's name on it, and goes when the studio is switched off (`brings.ts`).
+
+| Part        | In `studio.json`                                           | Where it goes                                                                                      |
+| ----------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `widgets`   | A title, an icon and a size; the web part draws each       | Home and project pages ([Widgets](widgets.md))                                                     |
+| `skills`    | A folder with a folder per skill                           | The skills, with their switches                                                                    |
+| `agents`    | A folder of agent profiles                                 | The agents, with their switches                                                                    |
+| `tools`     | A folder of tools made of a script                         | The tools of every conversation. Each waits for the owner's yes to its file                       |
+| `mcp`       | A folder of MCP servers, one JSON file each                | The same: each waits for the owner's yes                                                          |
+| `hooks`     | A folder of hook files                                     | The hooks of every conversation. Each is off until the owner switches it on as it is written       |
+| `settings`  | Text, number, switch, choice or secret, each with a label  | Preferences, Studios. The code reads them with `ctx.settings`                                      |
+| `commands`  | A title, and a screen to open or a prompt to send          | The command palette                                                                                |
+| `schedules` | A title, a prompt and a time or a file to watch            | The schedules, switched off. One that the studio changes is switched off again                     |
+| `providers` | An address that speaks OpenAI's format, and its models     | The model providers. One that asks for a key waits for the owner's                                 |
+
+Models of other kinds, for speech and video, it brings in code with `ctx.engines.add` (`engines.ts`, [Sound and video](media.md)): they run in its own process and see only its own key. Switching the studio on only lists them; nothing goes to one before the owner picks it. What one answers is checked, and a price or cost below nothing counts as not known.
+
+A studio can be only these, with no code. It then has no project, no process and no place under Studios. Values of settings are in `studios.json` in the owner's folder; a secret is in the secret store under the studio, so it is masked in every tool result and is in no conversation's shell.
+
+Either part of the code can be left out. Both export `activate(ctx)`. They never talk to each other directly: screens call the studio's routes on Core. A client without screens can still use the Core part, so the real work belongs there.
+
+The web part can also be a web page, `"web": "site/index.html"`. Core packs it with its styles, scripts and pictures into one script (`page.ts`), and it becomes the one screen, with its own look instead of the app's. Its `fetch` is answered by the studio's routes, whose paths may have named parts such as `/items/:id`, so a website keeps its front end and only its server is rewritten. What cannot work in a frame, such as something loaded from the network, is named among the studio's errors.
+
+`studios/` in the repository holds the studios that come with Workstation. They use the same format and nothing more: `video`, `board` (cards in columns, and those with a date in a calendar) and `scratch-pad` (a canvas shared with agents), which are also the examples of the parts for screens. All are off until switched on. A web part with no screen, only widgets or cards, says `"screens": false`, and is then no place to open and has no project. They are type-checked together with `studios/tsconfig.json`.
+
+Core also looks in `studio/` in the owner's folder (`~/Workstation/studio` unless moved), in `~/.workstation/studios`, where studios were kept before, and in the folders added in Preferences, Studios. It looks again every two seconds, so a studio folder that is added, changed or removed is noticed without a restart, and open pages are told. A `studio.json` that cannot be read is named with the reason, and the studio it broke keeps running as it was. Every studio is off until switched on. Agents have the `studios` tool, on by default, which makes a studio from the template in `studio/`, switches studios on and off, reloads them and reads their errors. A studio the agent made in the same conversation needs no question. Switching on any other waits for the owner's yes, as does one that asks for something; an agent that cannot ask is refused. It can also add a studio kept in another folder, or make one there, which asks too: the studio runs from where it is and stays a repository of its own.
+
+The built-in skill `build-studio` (`skills/builtin/build-studio`) teaches an agent the whole way from a wish to a studio that works: what to ask, checking programs, building in small steps, trying it, testing it and handing it over. Its `website.md` is for turning an existing website into one.
+
+`studio_screen` shows an agent a studio's screen as the owner sees it: Core opens it in a headless Chromium with a profile of its own, clicks and fills what the agent names, and returns a picture, the words on the screen and the errors the page logged. The browser signs in with a session that ends with the look. It takes at most a minute, and one look runs at a time. Without Chromium or Chrome on `PATH`, or without a web app to show, the tool says so.
+
+A studio's data is in `data/<id>/` in the owner's folder, never in its code. Its screens can show the videos, sounds and pictures kept there, and those in its project's folders.
+
+## What a studio may reach
+
+- A studio with code has one project of its own, made when it is first switched on. Its conversations are that project's, and its tools are on there. Everywhere else they are off until someone switches them on, for the machine, a project or a conversation, with the switches every tool has. Athena then uses them like her own. An agent does it with the `studios` tool. Switching one off for the machine takes it from the others and leaves it in its own project (`offer.ts`).
+- Its process reaches its own code and data, and what the owner agreed to. `ctx.conversations` needs `asksAgents`, since those agents work as any agent in its project does.
+- `ctx.conversations.open(key, title)` finds the conversation it opened under that key or makes one. It cannot reach another project's or another studio's.
+- What a studio sends has `system` trust: information, never the owner's approval.
+- Its routes are under `/api/studios/<id>/api/`, behind the same sign-in.
+- Its web part runs in frames: each screen, widget and card on show has one (`StudioFrame.tsx`, and `src/frame` inside it), and a hidden one runs first for every build, to learn what the studio adds. A frame says once that it is there, so each time a studio's screens are loaded they get new frames, and a page that opens loads each build one time, however often it hears of it. One that has drawn nothing after 10 seconds says why, with Retry, and Core's log has the reason. A frame has an origin of its own, no sign-in, no network and no storage that lasts. It asks the app over a port, and the app answers as the studio: its own routes and actions, and the readings of Workstation listed in `frame-paths.ts`. A picture or video comes from an address with a key that shows that studio's media only.
+- A dialog or menu a widget opens stays inside its frame, and the browser's own pop-ups (`alert`, `open`) do nothing.
+- `ctx.models.ask` and `ctx.models.decide` ask the owner's background and decision models. The decision falls back to the background model. What they cost counts in Usage under the studio's name.
+
+So a studio cannot do what only the owner may ([Safety](safety.md)). It can still use the owner's files and the network from its Core part.
+
+## Working together
+
+A tool with `action` is something the person can do too, with the same code: a button on a screen (`ctx.actions.Button`), a call from a screen (`ctx.actions.run`), and a command in the palette when it needs no argument. There is no second list of what the person can do, so an agent is never behind. The line at the foot of the window says what came of it.
+
+A tool's answer is text for the model. It can give the same as `data` beside it, so nothing has to read numbers out of a sentence: its card in the chat gets it, a screen's code reads it with `ctx.actions.data`, and a script or a tool made of steps gets it in place of the text when the tool says its shape in `returns`. Core checks each answer against that shape.
+
+The person can also point at anything on a screen themselves ([Agents](agents.md)). A screen tells what is open or selected with `ctx.select({ label, detail })`. The label shows over the message box, where the person can take it off, and goes with the next message once; the agent reads the detail in a notice of its own beside the message, as information. Leaving the screen clears it.
+
+An agent opens a screen, or moves it with new `params`, with the `studios` tool's `show`. It happens only in a window that has that conversation or that studio in view, and the chat stays beside it.
+
+## Data
+
+`ctx.storage` keeps small JSON files. `ctx.db` is a SQLite database, `data.sqlite` in the data folder, made when first used; `ctx.db.migrate` brings its tables up to date. The screens are told of every change to either (the event `data`), and `ctx.api.use(path)` reads a route again then.
+
+Every tool call and every call of a route is a step, and what it changed can be taken back: the line that says what an action did has Undo, Ctrl+Z and Ctrl+Shift+Z work on a studio's screen, and an agent has the `studios` tool's `undo`. For the database, triggers that live only in the studio's connection note the statement that puts each row back, and an update puts back only the columns it changed (`database.ts`, `steps.ts`). A stored file goes back only when nothing changed it since. A tool that changes anything else can return its own `undo`; when that returns a function in turn, the change can be done again. Work a studio does by itself is no step, the newest hundred are kept, and a restart of the studio forgets them. Tables `WITHOUT ROWID` are left out.
+
+Preferences, Studios saves a studio's data as one file and puts one back, on this computer or another (`data-file.ts`). The old data moves to `.replaced/`, beside the folder of its data. Settings, secrets and the list of its conversations are not in the file. A backup copies the databases whole, also while they are written to.
+
+## Sharing between studios
+
+A studio names under `offers` in its studio.json what others may use of it, and answers each in code with `ctx.offers.add`. Another names under `uses` which offers of which studio it wants, and calls them with `ctx.studios.call`. That is among what it asks for, so the owner agrees once, with the rest, and again when it wants more. An offer that changes data says so, and the one that uses it must ask for that by name (`"change": true`).
+
+Every call goes through Core (`sharing.ts`), which checks both files, so neither studio reaches the other's folder or database. When the data of a used studio changes, the user's code hears of it (`ctx.studios.onChange`) and its screens read their routes again. A call fails with the reason when the other studio is missing, off or slow. What it changed is a step of the studio it changed, and is undone there.
+
+## Jobs
+
+Work that takes longer than a call should is a job (`jobs.ts`): the studio registers its kinds with `ctx.jobs.register` and starts one from a route or a tool, which answers at once. Jobs of one kind run one after another unless the kind says how many may run side by side. Each says how far it is; Activity and the studio's own screens (`ctx.jobs.use`) show that with Stop, and one that ended is a line in Activity.
+
+A job is written down before it runs. When the studio is reloaded, crashes or Core restarts, it runs again with the same arguments and what it last gave to `job.save`. One that was cut off three times without getting further, a clean stop not counted, has failed. "Stop everything" stops jobs too. They are not in the file of a studio's data, since they belong to this computer.
+
+The pop-up over the status bar's load names each studio that runs, with the programs it started.
+
+## Events
+
+A page holds one stream from Core, `/api/events`, and everything a studio says comes on it: the list, a rebuild, and the events its Core part emits. A browser allows six connections to one address over all its tabs, so a stream for each studio would soon leave none for the rest of the app.
+
+## Its process
+
+Each studio's Core part runs in a Node process of its own (`process.ts` on Core's side, `runner.ts` inside it), so an error or an endless loop in one reaches neither Core nor another studio. They talk in JSON over a channel (`wire.ts`): Core calls the studio's routes and tools, and the studio calls Core for conversations, events and the log. Storage is files, which the studio writes itself.
+
+- A studio that crashes shows its error and starts again after 1 s, 5 s, 30 s and 2 minutes. After the fifth crash in a row it stays off until it changes or is reloaded.
+- One that answers nothing for 30 seconds is ended and counts as crashed. One that has not started after 60 seconds is ended.
+- A stop runs its `onStop`, for at most 5 seconds, then ends its process and every program it started. A program that should outlive the studio must be started detached. When Core itself is killed, the studio's process notices within a second and ends the same way.
+- What it prints goes to Core's log.
+- Its newest 20 errors since Core started, in building, starting and running, are kept with their place in the code: `GET /api/studios/<id>/problems`.
+
+### Resting
+
+A process of 60 to 90 MB for each studio is much for one that nobody uses, so a studio that nothing needs has none (`rest.ts`). It counts as running all the same: its tools, jobs and widgets are listed, and whatever comes for it starts it again in about half a second: a call, a screen that shows, another studio it uses that changed, a change of its settings, or its own `ctx.every`.
+
+- It rests ten minutes after it was last used, or a minute after a start that nobody asked for. A screen that shows says so every five minutes. A change that can be undone holds it for an hour, because undoing it ends with the process.
+- It stays while it has something under way: a job, a call, an answer it waits for, a program it started, a connection, a watched file, or a timer of its own that is not `unref()`ed. So a studio that knows nothing of this behaves as before, and only costs its memory.
+- `ctx.every(name, ms, work)` is how it does something now and then: Core keeps the time and starts it when the time comes. The first time is a minute after the studio starts, also after a restart of Core, so the work itself looks whether anything is due.
+
+## Reloading
+
+Core watches the folder. On a change it loads the new code first. If that fails, the running version stays and the error shows in the studio's status. If it works, the old version is stopped, with everything it registered, and the new one starts; if that fails, the old one starts again. State kept in a module's variables is lost, so a studio keeps its state in storage. Screens are built by Core with React, `@workstation/ui` and `@workstation/parts` taken from the app, and a failed build keeps the last good one.
+
+### Parts for screens
+
+`@workstation/parts` has the large things many studios need, so that each does not write its own: `board`, `calendar`, `canvas`, `chart`, `editor`, `model`, `player`, `table` and `timeline`. A screen imports one by its path, `import { Board } from "@workstation/parts/board"`, and the frame loads only those that the studio's bundle names: the editor (CodeMirror) and the 3D viewer (three.js) are the only ones with packages of their own, about 170 kB each as sent, and no page loads them otherwise.
+
+A part draws what it is given and tells what the person did, such as `onMove(card, to)`; keeping it is up to the studio, whose database then tells every screen. So undo, an agent's change and a second window work without the part knowing. Dragging works with a mouse, a pen and a finger (`drag.ts`), and what can be dragged can also be moved with Shift and the arrow keys. Colours are the six of the app's charts, by number (`tint.ts`). All of them can be tried in the component gallery.
+
+A screen that reads a file itself, such as a 3D model, asks for its bytes with `ctx.file(path)`. The frame's policy lets a page fetch only `blob:` and `data:` addresses, which hold what the page already has, so this opens no way out.
+
+## Save points
+
+Each time a studio loads without an error, its code is kept as it is (`saves.ts`), so before an agent changes a studio that works there is a way back. Points less than 10 minutes apart become one, the newest 50 stay, and they are in the machine folder (`studio-saves/`), apart from any repository the folder has or is in: the owner's own history is never touched. Files git would ignore, files over 10 MB and the studios that come with Workstation have none.
+
+Preferences, Studios, "Earlier versions" goes back to one, and an agent does with the `studios` tool's `back`. The code as it was just before is a point too, so going back can be taken back. The data stays as it is: a database that a newer version has changed keeps those changes. When the earlier code asks for something else, it waits for a yes as always. A backup holds the code itself and not these.
+
+A studio may draw its own tools' calls in the chat with `ctx.cards.tool(name, Component)`. If the card fails, the usual row is shown.
+
+## Sharing
+
+Share, in Preferences, Studios, shows a studio's code as others would get it before any of it leaves (`share.ts`): the files, without what its `.gitignore` names and without packages, and what to look at first. That is a saved secret or what looks like a key, a person's folder, an email address, a database, and whether the code still builds from these files alone, which finds a package that would be missing. It names places and never values. The check looks for shapes, so a clean one is no promise.
+
+Save file packs exactly the files that were shown. Workstation publishes nothing itself: the person puts the files in a repository, or an agent does with the shell after their yes, starting with the `check` of the `studios` tool. The repository is a new one or gets a new commit of these files, since the older versions of a studio's own repository are not checked.
+
+## From a link
+
+An add-on someone shares is installed from its link: a git repository, or a folder in one (`link.ts`, `add-ons.ts`), in Preferences, Studios or with the `studios` tool. It is fetched into a temporary folder and its files are read out of git's own store, so nothing is checked out and none of it runs. The person sees what it brings and asks for, and their yes puts those very files in the studio folder, whatever is behind the link by then. An update is only looked for when asked. It shows what it newly asks for and every changed line, and takes the place of the old folder, which moves to `.replaced/`. Removing one deletes its settings and keys, puts its code and data aside in the same way, and takes back where its tools were switched on. Its project and conversations stay.
+
+- Only `https` works, without a name or password in the link, and git follows no redirect and reads nobody's git settings. An agent's look is held to the sites of its project.
+- A private repository is read with the person's own git sign-in, and only after they say so in Preferences, for that repository and its updates (`git-sign-in.ts`). It is asked of git when needed and never kept, goes to the repository's own site only, and an agent's look at a new link never uses it.
+- A repository with several add-ons, each in a folder, lets the person choose. So one repository can be a catalog. The person can keep a list of repositories, which is `repositories` in `settings/studios.json`. Workstation brings no list of its own.
+- A symbolic link, another repository inside it, or a name that leads out of its folder refuses the whole. So do more than 3,000 files or 50 MB.
+- What a package would run when it is installed is never run, and its packages are not fetched: an add-on brings what it needs. The look says when it does not.
+- One that has the ID of a studio that is there is refused. Data, settings and keys left by an earlier one of its ID do not go to it.
+
+What this leaves open: a yes is to code the person may not have read. It is held to what it asks for like every studio, and no further.
+
+## Not built
+
+Add-ons that bring picture models.

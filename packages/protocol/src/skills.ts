@@ -1,12 +1,19 @@
 // Skills and folder instruction files: what Core found on the machine, and the switches that turn skills on and off.
-// The design note is docs/discovery/advanced-controls-skills-workflows.md, section 4.
+// The design note is docs/designs/agents.md
 import { z } from "zod";
+import { AbilityCard } from "./ability.ts";
 
 /**
  * Where a skill was found: a project's folders, the owner's own folders, a folder the owner added by path, or a vendor's
  * folder the owner switched on.
  */
-export const SkillScope = z.enum(["project", "user", "custom", "other"]);
+export const SkillScope = z.enum([
+  "project",
+  "user",
+  "custom",
+  "studio",
+  "other",
+]);
 export type SkillScope = z.infer<typeof SkillScope>;
 
 /**
@@ -21,6 +28,7 @@ export const SkillGroup = z.enum([
   "gemini",
   "pi",
   "hermes",
+  "studio",
   "custom",
 ]);
 export type SkillGroup = z.infer<typeof SkillGroup>;
@@ -28,12 +36,13 @@ export type SkillGroup = z.infer<typeof SkillGroup>;
 /** The groups in the order they are listed, with their names. */
 export const SKILL_GROUPS: readonly { id: SkillGroup; title: string }[] = [
   { id: "project", title: "This project" },
-  { id: "agnostic", title: "Shared (.agents)" },
+  { id: "agnostic", title: "Every project" },
   { id: "claude", title: "Claude Code" },
   { id: "codex", title: "Codex" },
   { id: "gemini", title: "Gemini" },
   { id: "pi", title: "Pi" },
   { id: "hermes", title: "Hermes" },
+  { id: "studio", title: "Studios" },
   { id: "custom", title: "Added folders" },
 ];
 
@@ -63,6 +72,8 @@ export const SkillInfo = z.object({
   root: z.string(),
   scope: SkillScope,
   group: SkillGroup,
+  /** The name of the studio that brought it. */
+  studio: z.string().optional(),
   /** Size of `SKILL.md` in bytes. */
   bytes: z.number().int().nonnegative(),
   /** Tokens its line in the skills list costs, estimated at four characters a token. */
@@ -74,6 +85,8 @@ export const SkillInfo = z.object({
   problem: z.string().optional(),
   /** `context: fork` in its frontmatter: it runs as a subagent's task. `agent` names which agent plays it. */
   fork: z.boolean().optional(),
+  /** `when-to-use`, `when-not-to-use` and `goes-with` in its frontmatter. */
+  card: AbilityCard.optional(),
   agent: z.string().optional(),
   /**
    * `enable-tool-groups` in its frontmatter: ids of tool groups it needs. Using the skill by `$name` or `/skill:name` in
@@ -145,6 +158,7 @@ export const SkillFile = z.object({
   name: z.string(),
   /** The whole description from its frontmatter. */
   description: z.string(),
+  card: AbilityCard.optional(),
   path: z.string(),
   /** The skill's folder. */
   dir: z.string(),
@@ -165,11 +179,8 @@ export const SkillFileContent = z.object({
 });
 export type SkillFileContent = z.infer<typeof SkillFileContent>;
 
-/** `POST /api/skills/open`: shows a found skill's folder, or one file in it, in the computer's file manager. */
-export const OpenSkillPath = z.object({
-  path: z.string(),
-  file: z.string().optional(),
-});
+/** `POST /api/skills/open`: shows a found skill's folder in the computer's file manager. */
+export const OpenSkillPath = z.object({ path: z.string() });
 export type OpenSkillPath = z.infer<typeof OpenSkillPath>;
 
 /** An instruction file found in a conversation's folder or above it, up to the repository's root: `AGENTS.md` or `CLAUDE.md`. */

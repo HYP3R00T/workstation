@@ -1,6 +1,8 @@
 // When a schedule is next due. Pure: a time rule, a starting point and an anchor in, the next time out.
 import type { ScheduleWhen } from "@workstation/protocol";
 
+import { isEvent, lookEvery } from "./events.ts";
+
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
@@ -74,7 +76,7 @@ export function parseCron(expression: string): Cron {
 const formatters = new Map<string, Intl.DateTimeFormat>();
 
 /** Whether the zone name is one this runtime knows. */
-export function validZone(zone: string): boolean {
+function validZone(zone: string): boolean {
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: zone });
     return true;
@@ -155,7 +157,7 @@ export function checkWhen(when: ScheduleWhen, now: number): void {
 }
 
 /**
- * The next time the rule is due after `after`. A one-off is due at its time (even if that is past, so it fires late);
+ * When Core next acts on the rule: a run, or for an event the next look. The next time the rule is due after `after`. A one-off is due at its time (even if that is past, so it fires late);
  * an `every` rule counts from the anchor, the time it was made.
  */
 export function nextDue(
@@ -164,6 +166,7 @@ export function nextDue(
   anchor: number,
 ): number | undefined {
   if (when.kind === "once") return when.at;
+  if (isEvent(when)) return after + lookEvery(when);
   if (when.kind === "every") {
     const step = when.amount * (when.unit === "hours" ? HOUR : MINUTE);
     return anchor + (Math.floor((after - anchor) / step) + 1) * step;
@@ -176,5 +179,11 @@ export function describeWhen(when: ScheduleWhen): string {
   if (when.kind === "once") return `once at ${new Date(when.at).toISOString()}`;
   if (when.kind === "every")
     return `every ${when.amount === 1 ? "" : `${when.amount} `}${when.unit.slice(0, -1)}${when.amount === 1 ? "" : "s"}`;
+  if (when.kind === "file")
+    return `on a new file in ${when.folder}${when.match === undefined ? "" : ` like ${when.match}`}`;
+  if (when.kind === "github")
+    return `on GitHub: a new ${when.event} in project ${when.projectId}`;
+  if (when.kind === "mail")
+    return `on new mail${when.match === undefined ? "" : ` like ${when.match}`}`;
   return `cron ${when.expression}${when.timezone === undefined ? "" : ` (${when.timezone})`}`;
 }

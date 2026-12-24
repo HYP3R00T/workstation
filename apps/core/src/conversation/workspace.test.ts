@@ -10,6 +10,7 @@ import type {
   Preferences,
   Project,
   Section,
+  UsageBreakdown,
   Workspace,
 } from "@workstation/protocol";
 import { type RunningCore, startCore } from "../core.ts";
@@ -40,9 +41,11 @@ describe("projects, sections and conversations", () => {
     home = await mkdtemp(join(tmpdir(), "workstation-workspace-test-"));
     folder = join(home, "site");
     await mkdir(folder);
+    await mkdir(join(home, "more"));
     core = await startCore({
       scripted: true,
       home: join(home, "data"),
+      userHome: home,
       port: 0,
       stubTokensPerSecond: 2000,
       stubToolLineDelayMs: 0,
@@ -79,13 +82,13 @@ describe("projects, sections and conversations", () => {
 
     const created = await request<Project>("POST", "/api/projects", {
       name: "Site",
-      folders: [folder, join(home, "data"), folder],
+      folders: [folder, join(home, "more"), folder],
       icon: "rocket",
       color: "teal",
     });
     assert.equal(created.status, 201);
     // Repeats are dropped; the first folder is where agents start.
-    assert.deepEqual(created.body.folders, [folder, join(home, "data")]);
+    assert.deepEqual(created.body.folders, [folder, join(home, "more")]);
     assert.equal(created.body.icon, "rocket");
     assert.equal(created.body.color, "teal");
     const sections = (await workspace()).sections.filter(
@@ -292,12 +295,12 @@ describe("projects, sections and conversations", () => {
     assert.ok(items.some((item) => item.kind === "user"));
   });
 
-  test("with a title model set, the model names a new conversation", async () => {
+  test("with a background model set, the model names a new conversation", async () => {
     const set = async (value: string | null) => {
       const current = await request<Preferences>("GET", "/api/preferences");
       const patched = await request("PATCH", "/api/preferences", {
         revision: current.body.revision,
-        set: { "chat.titleModel": value },
+        set: { "models.background": value },
       });
       assert.equal(patched.status, 200);
     };
@@ -315,6 +318,10 @@ describe("projects, sections and conversations", () => {
       return found?.title.startsWith("Short answer to") ? found : undefined;
     });
     assert.ok(titled.title.length <= 60);
+    const { tools } = (
+      await request<UsageBreakdown>("GET", "/api/usage/breakdown")
+    ).body.summary;
+    assert.ok((tools["background: titles"]?.totalTokens ?? 0) > 0);
     await set(null);
   });
 

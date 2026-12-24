@@ -19,7 +19,7 @@ import {
   TabletIcon,
 } from "lucide-react";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
-import { useHighlightedCode } from "@/hooks/use-highlighted-code.ts";
+import { useHighlightedCode } from "@/lib/use-highlighted-code.ts";
 import { GALLERY, type GalleryEntry } from "./registry.tsx";
 import { useSelectedComponent } from "./selection.ts";
 import { loadSource } from "./sources.ts";

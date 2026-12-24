@@ -1,0 +1,21 @@
+{
+  "id": "scratch-pad",
+  "name": "Scratch pad",
+  "description": "A canvas without edges for notes, shapes and drawings, which agents see and add to",
+  "card": {
+    "use": "Thinking with the person on one surface: ideas as notes, how things hang together, a quick sketch.",
+    "avoid": "Text to read from top to bottom, and tasks with dates."
+  },
+  "version": "0.1.0",
+  "api": 1,
+  "core": "core/index.ts",
+  "web": "web/index.tsx",
+  "widgets": [
+    {
+      "id": "jot",
+      "title": "Scratch pad",
+      "icon": "sticky-note",
+      "size": [4, 2]
+    }
+  ]
+}

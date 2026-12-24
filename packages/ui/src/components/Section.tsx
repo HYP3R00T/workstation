@@ -31,7 +31,7 @@ export function Section({
   line?: ReactNode;
   /** What the section holds or changes, behind an info button beside the title. */
   info?: ReactNode;
-  /** Beside the title, such as a ComingSoonBadge for a part not built yet. */
+  /** Beside the title, such as a state. */
   badge?: ReactNode;
   count?: number | string | undefined;
   /** What the count counts, for the tooltip and screen readers. */

@@ -12,6 +12,8 @@ import { allItems, client, signIn, until } from "./helpers.ts";
 export type ScriptedCore = {
   core: RunningCore;
   base: string;
+  /** Signs a request of its own in. */
+  cookie: string;
   request<T>(
     method: string,
     path: string,
@@ -58,6 +60,7 @@ export async function scriptedCore(
   return {
     core,
     base,
+    cookie,
     request,
     workspace: async () =>
       (await request<Workspace>("GET", "/api/workspace")).body,

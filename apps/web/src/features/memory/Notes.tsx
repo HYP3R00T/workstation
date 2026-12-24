@@ -4,10 +4,12 @@
 import type { MemoryNote, Workspace } from "@workstation/protocol";
 import { cn, Hint } from "@workstation/ui";
 import { PlusIcon, XIcon } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
+import { ago } from "@/lib/ago.ts";
 import { call } from "@/lib/api.ts";
+import { useNow } from "@/lib/use-now.ts";
 
-export const notesApi = {
+const notesApi = {
   add: (scope: string, text: string) =>
     call("POST", "/api/notes", { scope, text }),
   edit: (id: string, text: string) =>
@@ -18,8 +20,11 @@ export const notesApi = {
 export function notesFor(
   workspace: Workspace | undefined,
   scope: string,
+  search = "",
 ): MemoryNote[] {
-  return (workspace?.notes ?? []).filter((note) => note.scope === scope);
+  return (workspace?.notes ?? []).filter(
+    (note) => note.scope === scope && note.text.toLowerCase().includes(search),
+  );
 }
 
 export function Notes({
@@ -27,13 +32,19 @@ export function Notes({
   scope,
   empty = "Nothing yet. They keep notes as they learn how you work.",
   compact = false,
+  search = "",
+  origins = false,
 }: {
   workspace: Workspace | undefined;
   scope: string;
   empty?: string;
   compact?: boolean;
+  /** Only those with this in them, in small letters. */
+  search?: string;
+  /** Whether each says where it came from. */
+  origins?: boolean;
 }) {
-  const notes = notesFor(workspace, scope);
+  const notes = notesFor(workspace, scope, search);
   const [adding, setAdding] = useState("");
   const add = () => {
     const text = adding.trim();
@@ -44,11 +55,15 @@ export function Notes({
   return (
     <div className="flex flex-col gap-1">
       {notes.length === 0 ? (
-        <p className="px-1 text-xs text-muted-foreground">{empty}</p>
+        <p className="px-1 text-xs text-muted-foreground">
+          {search === "" ? empty : "Nothing found."}
+        </p>
       ) : (
         <ul className="flex flex-col gap-px">
           {notes.map((note) => (
-            <Note key={note.id} note={note} compact={compact} />
+            <Note key={`${note.id} ${note.text}`} note={note} compact={compact}>
+              {origins ? <Origin note={note} workspace={workspace} /> : null}
+            </Note>
           ))}
         </ul>
       )}
@@ -71,7 +86,47 @@ export function Notes({
   );
 }
 
-function Note({ note, compact }: { note: MemoryNote; compact: boolean }) {
+const ORIGINS = { you: "You", file: "Its file", review: "A review" };
+
+function Origin({
+  note: { from, at },
+  workspace,
+}: {
+  note: MemoryNote;
+  workspace: Workspace | undefined;
+}) {
+  const now = useNow(60_000);
+  const title =
+    typeof from === "number"
+      ? workspace?.conversations.find(({ id }) => id === from)?.title
+      : from && ORIGINS[from];
+  return (
+    <span className="flex max-w-[40%] shrink-0 items-center gap-2 py-1 text-xs text-muted-foreground">
+      {title === undefined ? null : typeof from === "number" ? (
+        <a
+          href={`#/c/${from}`}
+          title={title}
+          className="truncate rounded outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {title}
+        </a>
+      ) : (
+        <span className="truncate">{title}</span>
+      )}
+      <span className="shrink-0">{ago(at, now)}</span>
+    </span>
+  );
+}
+
+function Note({
+  note,
+  compact,
+  children,
+}: {
+  note: MemoryNote;
+  compact: boolean;
+  children: ReactNode;
+}) {
   const [text, setText] = useState(note.text);
   const save = () => {
     const next = text.trim();
@@ -102,6 +157,7 @@ function Note({ note, compact }: { note: MemoryNote; compact: boolean }) {
           compact && "line-clamp-3 focus:line-clamp-none",
         )}
       />
+      {children}
       <Hint
         label="Forget"
         render={
@@ -109,7 +165,7 @@ function Note({ note, compact }: { note: MemoryNote; compact: boolean }) {
             type="button"
             aria-label="Forget this note"
             onClick={() => void notesApi.drop(note.id)}
-            className="mt-0.5 grid size-6 shrink-0 place-items-center rounded text-muted-foreground opacity-0 outline-none group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5"
+            className="mt-0.5 grid size-6 shrink-0 place-items-center rounded text-muted-foreground opacity-0 outline-none group-hover:opacity-100 pointer-coarse:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5"
           />
         }
       >

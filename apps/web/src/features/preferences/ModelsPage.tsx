@@ -1,19 +1,22 @@
 // Preferences › Models & providers: the accounts and the models the owner hand-picked for their picker, in order
 // (Providers); what a new conversation starts with, every choice a list of the picker's models (Defaults); and how
 // Core talks to providers (Requests).
-import type { ProviderState } from "@workstation/protocol";
-import { settingDefinition } from "@workstation/protocol/settings";
+import type { BackgroundModel, ProviderState } from "@workstation/protocol";
 import {
-  ComingSoonRow,
+  BACKGROUND_OFF,
+  settingDefinition,
+} from "@workstation/protocol/settings";
+import {
   Section,
   SettingSelect,
   SettingsGroup,
   SettingsRow,
 } from "@workstation/ui";
+import { DeclaredRows } from "@/components/settings/DeclaredRows.tsx";
 import { ModelSelect } from "@/features/models/ModelSelect.tsx";
 import { ModelsPanel } from "@/features/models/ModelsPanel.tsx";
-import { DeclaredRows } from "./rows.tsx";
-import { usePreferences } from "./use-preferences.tsx";
+import { useFetched } from "@/lib/use-fetched.ts";
+import { usePreferences } from "@/state/preferences.tsx";
 
 export function ModelsPage({ state }: { state: ProviderState | undefined }) {
   return (
@@ -28,55 +31,81 @@ export function ModelsPage({ state }: { state: ProviderState | undefined }) {
       </Section>
       <Section
         title="Defaults"
-        info="What a new conversation starts with. Each list holds only the models in your picker."
+        info="What new conversations start with, and what does other work. Each list holds only the models in your picker."
       >
         <SettingsGroup>
-          <DefaultModel state={state} />
+          <ModelRow
+            setting="models.defaultModel"
+            label="Model"
+            none="Same as last"
+            info="Same as last: the model you used most recently."
+            state={state}
+          />
           <DefaultThinking />
-          <TitleModel state={state} />
+          <ModelRow
+            setting="models.helpers"
+            label="Helpers"
+            none="Same as the agent"
+            info="For agents that another agent starts. One that asks for a model by name still gets it."
+            state={state}
+          />
+          <ModelRow
+            setting="models.summaries"
+            label="Summaries"
+            none="Same as the conversation"
+            info="Shortens long conversations. If it fails, the conversation's own model does it."
+            state={state}
+          />
+          <BackgroundModelRow state={state} />
+        </SettingsGroup>
+      </Section>
+      <Section
+        title="Spending"
+        info="At a limit, work without you waits and the Inbox says so. Your own message always goes through, after a warning."
+      >
+        <SettingsGroup>
+          <DeclaredRows
+            keys={["spending.day", "spending.month", "spending.share"]}
+          />
         </SettingsGroup>
       </Section>
       <Section title="Requests" info="How Core talks to providers.">
         <SettingsGroup>
           <DeclaredRows keys={["agent.retries", "usage.switchAt"]} />
-          <ComingSoonRow
-            label="Prompt cache length"
-            info="For API-key providers: keep the cache 5 minutes or 1 hour. Subscriptions decide this themselves."
-            preview={
-              <SettingSelect
-                label="Prompt cache length"
-                value="short"
-                items={[
-                  { value: "short", label: "5 minutes" },
-                  { value: "long", label: "1 hour" },
-                  { value: "off", label: "Off" },
-                ]}
-                onChange={() => undefined}
-              />
-            }
-          />
         </SettingsGroup>
       </Section>
     </div>
   );
 }
 
-function DefaultModel({ state }: { state: ProviderState | undefined }) {
+function ModelRow({
+  setting,
+  label,
+  none,
+  info,
+  state,
+}: {
+  setting: "models.defaultModel" | "models.helpers" | "models.summaries";
+  label: string;
+  none: string;
+  info: string;
+  state: ProviderState | undefined;
+}) {
   const preferences = usePreferences();
   return (
     <SettingsRow
-      data-setting="models.defaultModel"
-      label="Model"
-      htmlFor="default-model"
-      info="Same as last: the model you used most recently."
+      data-setting={setting}
+      label={label}
+      htmlFor={setting}
+      info={info}
     >
       <ModelSelect
-        id="default-model"
-        label="Default model"
+        id={setting}
+        label={label}
         state={state}
-        value={String(preferences.value("models.defaultModel") ?? "")}
-        none="Same as last"
-        onChange={(next) => void preferences.set("models.defaultModel", next)}
+        value={String(preferences.value(setting) ?? "")}
+        none={none}
+        onChange={(next) => void preferences.set(setting, next)}
       />
     </SettingsRow>
   );
@@ -106,22 +135,36 @@ function DefaultThinking() {
   );
 }
 
-function TitleModel({ state }: { state: ProviderState | undefined }) {
+function BackgroundModelRow({ state }: { state: ProviderState | undefined }) {
   const preferences = usePreferences();
+  const setting = settingDefinition("models.background");
+  const picked = String(preferences.value("models.background") ?? "");
+  const { value: found } = useFetched<BackgroundModel>(
+    "/api/background-model",
+    0,
+    `${picked} ${state?.providers.map((item) => item.connected).join()} ${preferences.value("models.enabled")}`,
+  );
+  if (setting === undefined) return null;
+  const using = found?.using;
   return (
     <SettingsRow
-      data-setting="chat.titleModel"
-      label="Conversation titles"
-      htmlFor="title-model"
-      info="A model is asked once, after the first message, for a short title."
+      data-setting={setting.key}
+      label={setting.title}
+      htmlFor="background-model"
+      info={setting.description}
     >
       <ModelSelect
-        id="title-model"
-        label="Conversation titles"
+        id="background-model"
+        label={setting.title}
         state={state}
-        value={String(preferences.value("chat.titleModel") ?? "")}
-        none="From your first message"
-        onChange={(next) => void preferences.set("chat.titleModel", next)}
+        value={picked}
+        none={
+          picked !== "" || found === undefined
+            ? "Automatic"
+            : `Automatic (${using?.slice(using.indexOf("/") + 1) ?? "none yet"})`
+        }
+        off={BACKGROUND_OFF}
+        onChange={(next) => void preferences.set("models.background", next)}
       />
     </SettingsRow>
   );

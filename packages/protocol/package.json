@@ -7,6 +7,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./in-page": "./src/in-page.js",
+    "./in-page-pick": "./src/in-page-pick.js",
     "./settings": "./src/settings.ts",
     "./themes": "./src/themes.ts"
   },
@@ -21,7 +23,10 @@
     "@types/node": "catalog:",
     "typescript": "catalog:"
   },
-  "sideEffects": false,
+  "sideEffects": [
+    "./src/in-page.js",
+    "./src/in-page-pick.js"
+  ],
   "files": [
     "src"
   ]

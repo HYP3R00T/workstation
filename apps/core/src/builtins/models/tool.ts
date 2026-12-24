@@ -1,13 +1,8 @@
 // The tools for the models an agent can use: `generate_image` draws a picture into a file, `decide` asks a decision
-// model typed questions about some data, and `list_models` says which models there are. The first two use the model
-// picked in Preferences › Tools unless the call names another, and are not offered until an account that has such a
-// model is connected.
+// model typed questions about some data (the background model where there is none), and `list_models` says which models
+// there are. The first two use the model picked in Preferences › Tools unless the call names another.
 import type { ExtraModelKind } from "@workstation/protocol";
-import type {
-  ClassifierAnswer,
-  ClassifierQuestion,
-  ImageContent,
-} from "../../engine/ai.ts";
+import type { ClassifierQuestion, ImageContent } from "../../engine/ai.ts";
 import type { Context } from "../../engine/chord-context.ts";
 import type { JsonValue } from "../../engine/chord-json.ts";
 import {
@@ -17,19 +12,34 @@ import {
   type ToolExecutionResult,
 } from "../../engine/durable.ts";
 import { arr, obj, oneOf, opt, str } from "../../engine/schema.ts";
+import type { BackgroundChoice } from "../../providers/background.ts";
+import {
+  type Answer,
+  decide as ask,
+  chooseDecider,
+} from "../../providers/decisions.ts";
 import type { ExtraModelChoice } from "../../providers/extra-models.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
+
+const NOT_READY = "Core is still starting: try again in a moment";
 
 /** What Core lends the tools: which models there are, and the owner's model picker. Set when Core starts. */
 export const extraModels: {
   choice: ExtraModelChoice | undefined;
   picker: () => readonly string[];
+  /** Why a conversation may not use a model now: a spending limit was reached. */
+  refusal: (
+    conversation: number,
+    model: { provider: string; id: string },
+  ) => Promise<string | undefined>;
+  /** The model for Core's own small jobs, which decides when no account has a decision model. */
+  background: BackgroundChoice["chosen"];
 } = {
   choice: undefined,
+  background: () => ({ missing: NOT_READY }),
   picker: () => [],
+  refusal: async () => undefined,
 };
-
-const NOT_READY = "Core is still starting: try again in a moment";
 
 function chosen<K extends ExtraModelKind>(kind: K, asked?: string) {
   return extraModels.choice?.chosen(kind, asked) ?? { missing: NOT_READY };
@@ -42,11 +52,12 @@ const ModelName = opt(
   }),
 );
 
-/** Why a group's tools cannot run now, or undefined when they can. */
-const blockedBy = (kind: ExtraModelKind) => () => {
-  const found = chosen(kind);
-  return "missing" in found ? found.missing : undefined;
-};
+const decider = (asked?: string) =>
+  chooseDecider(extraModels.choice, extraModels.background, asked);
+
+/** Why a tool cannot run now, or undefined when it can. */
+const missingOf = (found: object) =>
+  "missing" in found ? String(found.missing) : undefined;
 
 const refusal = (why: string): ToolExecutionResult<never> => ({
   output: [{ type: "text" as const, text: why }],
@@ -103,8 +114,9 @@ export function picturePath(path: string, ext: string, n: number): string {
   return `${stem}${n === 0 ? "" : `-${n + 1}`}${ending}`;
 }
 
-export const generateImage = defineTool({
+const generateImage = defineTool({
   name: "generate_image",
+  deferred: true,
   description:
     "Draw a picture from a description, or change pictures you give it, and save it as a file. The owner sees it in the conversation and you see it in the result. Describe the subject, style, composition, colours and any exact words to show. For diagrams, icons or anything better written as SVG, HTML or code, write that instead. Each call costs money: draw one, look at it, then change it if needed.",
   parameters: obj({
@@ -134,6 +146,8 @@ export const generateImage = defineTool({
     const found = chosen("image", args.model);
     if ("missing" in found) return refusal(`${found.missing}.`);
     const { model } = found;
+    const limit = await extraModels.refusal(Number(api.conversationId), model);
+    if (limit !== undefined) return refusal(limit);
     const { env } = api;
     if (env === undefined) return refusal("There is no folder to save it in.");
     let references: ImageContent[] = [];
@@ -209,21 +223,27 @@ export const generateImage = defineTool({
 
 const percent = (share: number) => `${Math.round(share * 100)}%`;
 
-/** One answer as a line the agent reads: what was decided and how sure the model is. */
-export function answerLine(id: string, answer: ClassifierAnswer): string {
+const odds = (share: number | undefined, words = "") =>
+  share === undefined ? "" : ` (${percent(share)}${words})`;
+
+/** One answer as a line the agent reads: what was decided and, from a decision model, how sure it is. */
+export function answerLine(id: string, answer: Answer): string {
   switch (answer.type) {
     case "choice": {
-      const others = Object.entries(answer.probabilities)
-        .filter(([label]) => label !== answer.choice)
+      const { choice, probabilities = {}, confidence } = answer;
+      const others = Object.entries(probabilities)
+        .filter(([label]) => label !== choice)
         .sort(([, a], [, b]) => b - a)
         .map(([label, share]) => `${label} ${percent(share)}`);
-      const share = answer.probabilities[answer.choice] ?? answer.confidence;
-      return `${id}: ${answer.choice} (${percent(share)}${others.length === 0 ? "" : `; ${others.join(", ")}`})`;
+      return `${id}: ${choice}${odds(
+        probabilities[choice] ?? confidence,
+        others.length === 0 ? "" : `; ${others.join(", ")}`,
+      )}`;
     }
     case "score":
-      return `${id}: ${Number(answer.score.toFixed(2))} (${percent(answer.confidence)} sure)`;
+      return `${id}: ${Number(answer.score.toFixed(2))}${odds(answer.confidence, " sure")}`;
     case "bool":
-      return `${id}: ${answer.probability >= 0.5 ? "yes" : "no"} (${percent(answer.probability)} yes)`;
+      return `${id}: ${answer.answer ? "yes" : "no"}${odds(answer.probability, " yes")}`;
   }
 }
 
@@ -289,7 +309,7 @@ export function toQuestion(question: {
 export const decide = defineTool({
   name: "decide",
   description:
-    "Ask a small, fast decision model typed questions about some text or data, and get each answer with how sure it is. Better and far cheaper than judging one by one yourself when many things need the same call: sorting, labelling, scoring, ranking, checking against a rule. In code mode, call it once per item in a loop: each answer comes back as data with its probabilities. It only reads what you give it: no files, tools or conversation. For hard reasoning decide yourself, and a decision that is the owner's stays the owner's.",
+    "Ask a small, fast model typed questions about some text or data. A decision model says how sure it is of each answer; without one the owner's background model answers, without odds. Better and far cheaper than judging one by one yourself when many things need the same call: sorting, labelling, scoring, ranking, checking against a rule. In code mode, call it once per item in a loop: each answer comes back as data. It only reads what you give it: no files, tools or conversation. For hard reasoning decide yourself, and a decision that is the owner's stays the owner's.",
   parameters: obj({
     about: str({
       description:
@@ -306,13 +326,13 @@ export const decide = defineTool({
     ),
     model: ModelName,
   }),
-  // What a script gets: by question, `choice` or `score` or `probability` (of yes), and how sure the model is.
+  // What a script gets: by question, `choice` or `score` or `answer` (true for yes), and from a decision model how sure
+  // it is; `by` names the model.
   structuredOutputSchema: { type: "object" } as const,
   replay: "safe",
   execute: async (args, api, context) => {
-    const found = chosen("decision", args.model);
+    const found = decider(args.model);
     if ("missing" in found) return refusal(`${found.missing}.`);
-    const { model } = found;
     const questions: Record<string, ClassifierQuestion> = {};
     for (const item of args.questions) {
       if (item.id in questions)
@@ -323,6 +343,7 @@ export const decide = defineTool({
     }
     let images: ImageContent[] = [];
     if (args.images !== undefined && args.images.length > 0) {
+      const { model } = found;
       if (!model.input.includes("image"))
         return refusal(
           `${model.name} reads only text. Leave out images, or name a model that takes pictures (list_models says which).`,
@@ -331,33 +352,35 @@ export const decide = defineTool({
       if (typeof read === "string") return refusal(read);
       images = read;
     }
-    const result = await api.models.classify(
-      model,
-      {
-        state: { about: args.about },
-        ...(images.length === 0 ? {} : { images }),
-        questions,
-      },
-      context.abortSignal === undefined ? {} : { signal: context.abortSignal },
+    const limit = await extraModels.refusal(
+      Number(api.conversationId),
+      found.model,
     );
+    if (limit !== undefined) return refusal(limit);
+    const result = await ask(api.models, found, {
+      about: args.about,
+      questions,
+      images,
+      signal: context.abortSignal,
+    });
     const usage = result.usage === undefined ? {} : { usage: result.usage };
-    if (result.stopReason !== "stop")
-      return {
-        ...refusal(
-          `${model.name} did not answer: ${result.errorMessage ?? result.stopReason}`,
-        ),
-        ...usage,
-      };
+    if ("error" in result) return { ...refusal(result.error), ...usage };
+    const { answers, by } = result;
     return {
       output: [
         {
           type: "text" as const,
-          text: Object.entries(result.answers)
-            .map(([id, answer]) => answerLine(id, answer))
-            .join("\n"),
+          text: [
+            ...Object.entries(answers).map(([id, answer]) =>
+              answerLine(id, answer),
+            ),
+            `Answered by ${by}${found.kind === "decision" ? "" : ", the background model, which gives no odds"}.`,
+          ].join("\n"),
         },
       ],
-      structuredOutput: result.answers as unknown as JsonValue,
+      structuredOutput: Object.fromEntries(
+        Object.entries(answers).map(([id, answer]) => [id, { ...answer, by }]),
+      ) as unknown as JsonValue,
       ...usage,
     };
   },
@@ -390,10 +413,11 @@ function modelLine(
   ].join(", ")}`;
 }
 
-export const listModels = defineTool({
+const listModels = defineTool({
   name: "list_models",
+  deferred: true,
   description:
-    "The models you can use here, by what they do. chat: for a worker you start with the agent tool. image: for generate_image. decision: for decide, small models that only answer typed questions with odds, which makes them the cheapest and steadiest at it. Prices are list prices; a subscription is not billed by them. Look here before building something that needs a model, or when the usual one does not fit.",
+    "The models you can use here, by what they do. chat: for a worker you start with the agent tool. image: for generate_image. decision: small models that only answer typed questions with odds, which makes them the cheapest and steadiest at decide. Prices are list prices; a subscription is not billed by them. Look here before building something that needs a model, or when the usual one does not fit.",
   parameters: obj({
     kind: oneOf(["chat", "image", "decision"]),
     find: opt(str({ description: "Only names with this in them." })),
@@ -456,6 +480,11 @@ export function modelsGroup(): ToolGroupEntry {
         label: "List models",
         description: "List the models by what they do, with their prices.",
         enabledByDefault: true,
+        card: {
+          use: "Choosing a model for an agent, a picture or a decision.",
+          avoid: "Your own model, which the person chooses.",
+          with: ["agent", "decide", "generate_image"],
+        },
       },
     ],
     extension: defineExtension({
@@ -473,15 +502,21 @@ export function imagesGroup(): ToolGroupEntry {
     description: "Draw pictures, or change ones you have, and save them.",
     kind: "builtin",
     needsFolder: true,
-    blockedBy: blockedBy("image"),
+    blockedBy: () => missingOf(chosen("image")),
     tools: [
       {
         name: generateImage.name,
         label: "Draw a picture",
         description: "Make or change a picture with an image model.",
         enabledByDefault: true,
+        card: {
+          use: "A photo, illustration or texture.",
+          avoid: "Diagrams, icons and charts, which code draws better.",
+          with: ["list_models"],
+        },
       },
     ],
+    changes: { [generateImage.name]: "folder" },
     extension: defineExtension({
       name: "workstation-images",
       tools: [generateImage],
@@ -494,17 +529,21 @@ export function decisionsGroup(): ToolGroupEntry {
   return {
     id: "decisions",
     name: "Decisions",
-    description:
-      "Sort, label, score or check things with a small, fast decision model.",
+    description: "Sort, label, score or check things with a small, fast model.",
     kind: "builtin",
     needsFolder: false,
-    blockedBy: blockedBy("decision"),
+    blockedBy: () => missingOf(decider()),
     tools: [
       {
         name: decide.name,
         label: "Decide",
         description: "Answer typed questions about some data, with odds.",
         enabledByDefault: true,
+        card: {
+          use: "The same small judgement on many items.",
+          avoid: "One judgement you can make yourself.",
+          with: ["codemode"],
+        },
       },
     ],
     extension: defineExtension({

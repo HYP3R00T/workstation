@@ -1,8 +1,8 @@
 // The Appearance tab, in four sections down the page, ordered so the preview beside it changes page once: Theme (light
 // or dark, the accent and whether a project's colour replaces it, which theme each uses, and your own themes) and Home
 // screen (its scene and greeting) show on the preview's Home; Fonts (for the interface and for code, or your own) and
-// Behaviour (what opens first, text size, animations, sending, spell check, the message box's hint, and what is
-// coming) show on its Interface page.
+// Behaviour (what opens first, text size, animations, sending, spell check and the message box's hint)
+// show on its Interface page.
 
 import type { Workspace } from "@workstation/protocol";
 import {
@@ -10,11 +10,8 @@ import {
   settingDefinition,
 } from "@workstation/protocol/settings";
 import {
-  ACCENTS,
-  type AccentChoice,
   allThemes,
   BUILTIN_THEMES,
-  findTheme,
   type Theme,
   type ThemeMode,
   withAccent,
@@ -22,10 +19,7 @@ import {
 import {
   ChoiceCard,
   ChoiceGrid,
-  ColorChoice,
-  ComingSoonRow,
   IconButton,
-  PickerGroup,
   Section,
   Segmented,
   SettingsGroup,
@@ -41,20 +35,17 @@ import {
   Trash2Icon,
   UploadIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
-import { SettingRow } from "@/features/preferences/SettingRow.tsx";
-import { usePreferences } from "@/features/preferences/use-preferences.tsx";
+import { useRef, useState } from "react";
+import { SettingRow } from "@/components/settings/SettingRow.tsx";
+import { here } from "@/lib/here.ts";
 import {
   type AppearanceMode,
   activeTheme,
   appearanceFrom,
-  onThemeChange,
 } from "@/lib/theme.ts";
-import {
-  MiniApp,
-  type PreviewPart,
-  tryInPreview,
-} from "./AppearancePreview.tsx";
+import { usePreferences } from "@/state/preferences.tsx";
+import { AccentSection, themeKey, useShownTheme } from "./AccentSection.tsx";
+import { MiniApp, tryInPreview } from "./AppearancePreview.tsx";
 import { FontPicker } from "./FontPicker.tsx";
 import { HomeLook } from "./HomeLook.tsx";
 import {
@@ -66,10 +57,7 @@ import {
 import { ThemeEditor } from "./ThemeEditor.tsx";
 import { ThemePreview } from "./ThemePreview.tsx";
 import { duplicate, importThemes } from "./themes.ts";
-
-function themeKey(mode: ThemeMode) {
-  return mode === "light" ? "appearance.lightTheme" : "appearance.darkTheme";
-}
+import { usePartInView } from "./use-part-in-view.ts";
 
 const MODES: { id: AppearanceMode; label: string; icon: typeof SunIcon }[] = [
   { id: "system", label: "Same as the system", icon: MonitorIcon },
@@ -309,7 +297,7 @@ export function AppearanceTab({
         <div ref={track("fonts")} className="flex flex-col gap-4">
           <Section
             title="Fonts"
-            info="A handful of fonts that read well, or your own. Font files you upload stay in this browser."
+            info={`A handful of fonts that read well, or your own. Font files you upload stay in ${here}.`}
           >
             <FontPicker />
           </Section>
@@ -325,35 +313,6 @@ export function AppearanceTab({
               <SettingRowFor settingKey="appearance.sendWith" />
               <SettingRowFor settingKey="appearance.spellCheck" />
               <SettingRowFor settingKey="appearance.composerHint" />
-              <ComingSoonRow
-                label="Voice dictation"
-                info="Speak instead of typing. Off by default: tools like Wispr Flow, Handy or Hex already type into any field."
-                about="Local speech to text with Parakeet (downloaded once), or a cloud service with your own key."
-                preview={
-                  <Segmented
-                    label="Voice dictation engine"
-                    value={"local" as string}
-                    options={[
-                      { value: "local", label: "Local" },
-                      { value: "cloud", label: "Cloud" },
-                    ]}
-                  />
-                }
-              />
-              <ComingSoonRow
-                label="Diff markers"
-                info="Marks for added and removed lines in the coming Changes panel, beside a conversation."
-                preview={
-                  <Segmented
-                    label="Diff markers"
-                    value={"bars" as string}
-                    options={[
-                      { value: "bars", label: "Bars" },
-                      { value: "signs", label: "+ and −" },
-                    ]}
-                  />
-                }
-              />
             </SettingsGroup>
           </Section>
         </div>
@@ -415,155 +374,4 @@ function ReadingRows() {
 function SettingRowFor({ settingKey }: { settingKey: SettingKey }) {
   const setting = settingDefinition(settingKey);
   return setting === undefined ? null : <SettingRow setting={setting} />;
-}
-
-/** The accent picker: the theme's own colour, a set that sits on every theme, or one of your own. */
-function AccentSection({
-  accent,
-  onAccent,
-}: {
-  accent: AccentChoice;
-  onAccent: (accent: AccentChoice) => void;
-}) {
-  const mode = activeTheme().mode;
-  const appearance = appearanceFrom(usePreferences().preferences?.values);
-  // The theme on screen before any accent, so each swatch shows the shade it would take on it.
-  const base = findTheme(appearance[mode], mode, appearance.custom);
-  const shade = (choice: AccentChoice) =>
-    withAccent(base, choice).palette.accent;
-  const custom = accent.startsWith("#");
-  // The last custom colour stays on offer after picking another accent.
-  const [customColor, setCustomColor] = useState(custom ? accent : "#8b5cf6");
-  const choices: { id: AccentChoice; name: string; color: string }[] = [
-    { id: "theme", name: "The theme's own", color: shade("theme") },
-    ...ACCENTS.map((item) => ({
-      id: item.id,
-      name: item.name,
-      color: shade(item.id),
-    })),
-  ];
-  return (
-    <section className="flex flex-col gap-2">
-      <div>
-        <h4 className="text-sm font-medium">Accent colour</h4>
-      </div>
-      {/* Resting on a colour tries it in the preview, on the theme on screen. */}
-      <div
-        className="flex flex-wrap items-center gap-3"
-        onPointerOver={(event) => {
-          const name = (event.target as Element)
-            .closest("button[aria-label]")
-            ?.getAttribute("aria-label");
-          const choice =
-            name === "Your own colour"
-              ? customColor
-              : choices.find((item) => item.name === name)?.id;
-          if (choice !== undefined && name !== null && name !== undefined)
-            tryInPreview({
-              theme: withAccent(base, choice),
-              label: name.toLowerCase().startsWith("the theme")
-                ? "the theme's own accent"
-                : `${name.toLowerCase()} accent`,
-            });
-        }}
-        onPointerLeave={() => tryInPreview({})}
-      >
-        <PickerGroup
-          label="Accent colour"
-          value={custom ? "custom" : accent}
-          onChange={(choice) =>
-            onAccent(choice === "custom" ? customColor : choice)
-          }
-        >
-          {choices.map((choice) => (
-            <ColorChoice
-              key={choice.id}
-              value={choice.id}
-              name={choice.name}
-              color={choice.color}
-              chosen={accent === choice.id}
-            />
-          ))}
-          <ColorChoice
-            value="custom"
-            name="Your own colour"
-            color={shade(customColor)}
-            chosen={custom}
-          />
-        </PickerGroup>
-        {custom ? (
-          <label className="flex items-center gap-2 text-xs text-muted-foreground">
-            {/* No colour well in shadcn/ui: the browser's, framed in the theme's own colours. */}
-            <input
-              type="color"
-              value={customColor}
-              onChange={(event) => {
-                setCustomColor(event.target.value);
-                onAccent(event.target.value);
-              }}
-              className="size-7 cursor-pointer rounded-md bg-muted p-0.5"
-            />
-            Choose your colour
-          </label>
-        ) : null}
-      </div>
-    </section>
-  );
-}
-
-/** The theme on screen now, kept current as it changes. */
-function useShownTheme(): Theme {
-  const [, changed] = useReducer((count: number) => count + 1, 0);
-  useEffect(() => onThemeChange(changed), []);
-  return activeTheme();
-}
-
-/** Which section is in the middle band of the window, for the preview to follow; `track` marks each one. */
-function usePartInView() {
-  const [part, setPart] = useState<PreviewPart>("theme");
-  const parts = useRef(new Map<PreviewPart, HTMLElement>());
-  useEffect(() => {
-    const first = parts.current.values().next().value;
-    const scroller = first === undefined ? null : scrollerOf(first);
-    if (scroller === null) return;
-    // The last section whose top has passed the upper third of the page is the one being read; at the very bottom,
-    // the last section, however short.
-    const pick = () => {
-      const view = scroller.getBoundingClientRect();
-      const line = view.top + view.height / 3;
-      const atEnd =
-        scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4;
-      let found: PreviewPart = "theme";
-      let highest = Number.NEGATIVE_INFINITY;
-      for (const [id, element] of parts.current) {
-        const top = element.getBoundingClientRect().top;
-        if ((atEnd || top <= line) && top > highest) {
-          highest = top;
-          found = id;
-        }
-      }
-      setPart(found);
-    };
-    pick();
-    scroller.addEventListener("scroll", pick, { passive: true });
-    return () => scroller.removeEventListener("scroll", pick);
-  }, []);
-  // Leaving the page while resting on a card leaves nothing tried.
-  useEffect(() => () => tryInPreview({}), []);
-  const track = useCallback(
-    (id: PreviewPart) => (element: HTMLDivElement | null) => {
-      if (element !== null) parts.current.set(id, element);
-    },
-    [],
-  );
-  return { part, track };
-}
-
-/** The nearest element around this one that scrolls. */
-function scrollerOf(element: HTMLElement): HTMLElement | null {
-  for (let at = element.parentElement; at !== null; at = at.parentElement) {
-    const overflow = getComputedStyle(at).overflowY;
-    if (overflow === "auto" || overflow === "scroll") return at;
-  }
-  return null;
 }

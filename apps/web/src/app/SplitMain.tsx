@@ -13,7 +13,7 @@ import {
 } from "@workstation/ui";
 import type { ReactNode } from "react";
 import { useDefaultLayout } from "react-resizable-panels";
-import { useShell } from "./shell.tsx";
+import { useShell } from "@/state/shell.ts";
 
 export function SplitMain({
   children,

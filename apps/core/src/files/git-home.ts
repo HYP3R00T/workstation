@@ -8,16 +8,17 @@ import type {
   ProjectGitHub,
   ProjectGitHubItem,
 } from "@workstation/protocol";
+import { fenced } from "../fence/fence.ts";
 
 function run(
   command: string,
   args: readonly string[],
   timeout = 5_000,
+  folder?: string,
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     execFile(
-      command,
-      args,
+      ...fenced(command, args, { folder }),
       {
         timeout,
         maxBuffer: 8 * 1024 * 1024,
@@ -38,7 +39,7 @@ function run(
 }
 
 const git = (folder: string, args: readonly string[], timeout?: number) =>
-  run("git", ["-C", folder, ...args], timeout);
+  run("git", ["-C", folder, ...args], timeout, folder);
 
 /** YYYY-MM-DD in local time. */
 export function dayOf(ms: number): string {
@@ -87,32 +88,30 @@ export function parseLog(
   return commits;
 }
 
-/** The owner's commits over the last `count` days, today last, across the repositories that hold `folders`. */
+/** The owner's commits over the last `count` days, today last, across the repositories of `projects`. */
 export async function gitActivity(
-  folders: readonly string[],
+  projects: readonly { name: string; folders: readonly string[] }[],
   count: number,
   now = Date.now(),
 ): Promise<GitActivity> {
-  const tops = [
-    ...new Set(
-      (await Promise.all(folders.map(topOf))).filter(
-        (top): top is string => top !== undefined,
-      ),
+  const found = await Promise.all(
+    projects.flatMap(({ name, folders }) =>
+      folders.map(async (folder) => ({ name, top: await topOf(folder) })),
     ),
-  ];
+  );
+  // Each repository once, for the first project that has it.
+  const tops = new Map<string, string>();
+  for (const { name, top } of found)
+    if (top !== undefined && !tops.has(top)) tops.set(top, name);
   const start = new Date(now);
   start.setHours(0, 0, 0, 0);
   start.setDate(start.getDate() - (count - 1));
-  const seen = new Map<
-    string,
-    { at: number; additions: number; deletions: number }
-  >();
-  await Promise.all(
-    tops.map(async (top) => {
+  const logs = await Promise.all(
+    [...tops].map(async ([top, name]) => {
       const email = (
         await git(top, ["config", "user.email"]).catch(() => "")
       ).trim();
-      if (email === "") return;
+      if (email === "") return { name, commits: [] };
       const text = await git(
         top,
         [
@@ -126,7 +125,7 @@ export async function gitActivity(
         ],
         10_000,
       ).catch(() => "");
-      for (const commit of parseLog(text)) seen.set(commit.hash, commit);
+      return { name, commits: parseLog(text) };
     }),
   );
   const days = Array.from({ length: count }, (_, index) => {
@@ -137,19 +136,27 @@ export async function gitActivity(
   const byDate = new Map(days.map((day) => [day.date, day]));
   let additions = 0;
   let deletions = 0;
-  for (const commit of seen.values()) {
-    const day = byDate.get(dayOf(commit.at));
-    if (day === undefined) continue;
-    day.commits += 1;
-    additions += commit.additions;
-    deletions += commit.deletions;
-  }
+  const seen = new Set<string>();
+  const split = new Map<string, number>();
+  for (const { name, commits } of logs)
+    for (const commit of commits) {
+      const day = byDate.get(dayOf(commit.at));
+      if (day === undefined || seen.has(commit.hash)) continue;
+      seen.add(commit.hash);
+      day.commits += 1;
+      additions += commit.additions;
+      deletions += commit.deletions;
+      split.set(name, (split.get(name) ?? 0) + 1);
+    }
   return {
     days,
     commits: days.reduce((sum, day) => sum + day.commits, 0),
     additions,
     deletions,
-    repositories: tops.length,
+    repositories: tops.size,
+    projects: [...split]
+      .map(([name, commits]) => ({ name, commits }))
+      .sort((a, b) => b.commits - a.commits),
   };
 }
 
@@ -268,8 +275,7 @@ export async function projectGitHub(
   const gh = (args: readonly string[]) =>
     new Promise<string>((resolve, reject) => {
       execFile(
-        "gh",
-        args,
+        ...fenced("gh", args, { folder }),
         {
           cwd: folder,
           timeout: 15_000,

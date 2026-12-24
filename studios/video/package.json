@@ -1,6 +1,6 @@
 {
   "name": "@workstation/studio-video",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "The video studio: review a video with notes pinned to moments, and an agent makes the next version",
   "license": "MIT",
@@ -12,6 +12,7 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "@types/react": "^19.3.0",
+    "@workstation/parts": "workspace:*",
     "@workstation/studio-api": "workspace:*",
     "@workstation/ui": "workspace:*",
     "lucide-react": "^1.89.0",

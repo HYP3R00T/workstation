@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Item } from "@workstation/protocol";
-import { sourcesOf } from "./sources.ts";
+import { filesOf, sourcesOf } from "./sources.ts";
 
 const call = (id: number, name: string, path: string, callId: string) =>
   ({
@@ -32,4 +32,20 @@ test("files read, once each, without failed reads or writes", () => {
     { path: "a.md", count: 2 },
     { path: "b.md", count: 1 },
   ]);
+});
+
+test("a file read and then changed is listed once, among the changed", () => {
+  const { changed, read } = filesOf([
+    call(1, "read", "a.md", "c1"),
+    call(2, "read", "b.md", "c2"),
+    call(3, "edit", "a.md", "c3"),
+  ]);
+  assert.deepEqual(
+    changed.map((file) => file.path),
+    ["a.md"],
+  );
+  assert.deepEqual(
+    read.map((file) => file.path),
+    ["b.md"],
+  );
 });

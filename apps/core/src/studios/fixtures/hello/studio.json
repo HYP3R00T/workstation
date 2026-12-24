@@ -3,6 +3,10 @@
   "name": "Hello studio",
   "description": "A test studio: one tool, a few routes and one screen",
   "version": "0.1.0",
+  "api": 1,
   "core": "core/index.ts",
-  "web": "web/index.tsx"
+  "web": "web/index.tsx",
+  "widgets": [
+    { "id": "count", "title": "Count", "icon": "hash", "size": [3, 2] }
+  ]
 }

@@ -2,8 +2,10 @@
 // Tools › Shorter command output on: before `bash` runs a command, `rtk rewrite` names the rtk form of it, such as
 // `git status` → `rtk git status`, which prints the same facts in fewer tokens. rtk decides what it can rewrite; a
 // command it does not know, or anything that fails, runs unchanged. rtk's own approval rules play no part: Workstation
-// has no per-command approvals, so both of its rewrite answers (0 and 3) are taken.
+// has no per-command approvals, so both of its rewrite answers (0 and 3) are taken. It is the owner's own program, in a
+// folder agents can write to, so it runs inside the fence.
 import { execFile } from "node:child_process";
+import { fenced } from "../fence/fence.ts";
 
 /** How long a rewrite may take before the command runs unchanged. */
 const REWRITE_TIMEOUT_MS = 1500;
@@ -23,8 +25,7 @@ function run(
 ): Promise<{ code: number; stdout: string; stderr: string }> {
   return new Promise((resolve) => {
     execFile(
-      "rtk",
-      args,
+      ...fenced("rtk", args),
       { timeout, encoding: "utf8", windowsHide: true },
       (error, stdout, stderr) => {
         const code =
@@ -57,7 +58,11 @@ export class Rtk {
     const result = await run(["--version"], 3000);
     if (result.code === 0)
       return { found: true, version: result.stdout.trim() };
-    if (result.code === -1 && result.stderr === "") return { found: false };
+    if (
+      (result.code === -1 && result.stderr === "") ||
+      /^bwrap: execvp rtk: No such file/m.test(result.stderr)
+    )
+      return { found: false };
     const line = `${result.stderr}\n${result.stdout}`
       .split("\n")
       .map((item) => item.trim())

@@ -1,5 +1,6 @@
-// Preferences' categories, shown in the secondary sidebar, in three groups by what the person is doing: This browser
-// (kept here only), Agents (shaping how the agents work) and Machine (running this machine's Core), then each project's
+// Preferences' categories, shown in the secondary sidebar, in four groups by what the person is doing: This browser
+// (kept here only), Agents (shaping how the agents work), Abilities (what they have to work with, a page for each kind)
+// and Machine (running this machine's Core), then each project's
 // own page. Each group folds away and remembers it.
 
 import type { CoordinatorProfile, Project } from "@workstation/protocol";
@@ -20,9 +21,12 @@ import {
   InputGroupInput,
 } from "@workstation/ui";
 import {
+  AudioLinesIcon,
   BotIcon,
+  BrainIcon,
   ChevronRightIcon,
   FolderIcon,
+  GaugeIcon,
   HammerIcon,
   InfoIcon,
   KeyboardIcon,
@@ -31,19 +35,23 @@ import {
   LayoutGridIcon,
   MessagesSquareIcon,
   PaletteIcon,
+  PlugIcon,
   ScrollTextIcon,
   SearchIcon,
+  ServerIcon,
   SparklesIcon,
   UserRoundPenIcon,
   UsersIcon,
+  WebhookIcon,
   WrenchIcon,
   XIcon,
 } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { Avatar } from "@/components/Avatar.tsx";
 import { SkillIcon } from "@/components/icons.ts";
-import { ProjectIcon } from "@/features/conversations/ProjectIcon.tsx";
-import { Avatar } from "@/features/coordinator/Avatar.tsx";
-import { useProjectSettingsTarget } from "@/features/projects/open.ts";
+import { ProjectIcon } from "@/components/ProjectIcon.tsx";
+import { HERE, worded } from "@/lib/here.ts";
+import { useProjectSettingsTarget } from "@/state/project-settings.ts";
 import {
   revealSetting,
   type SearchEntry,
@@ -51,62 +59,59 @@ import {
   searchEntries,
 } from "./search.ts";
 
-export const TAB_ICONS: Record<PreferenceTab, typeof PaletteIcon> = {
+const TAB_ICONS: Record<PreferenceTab, typeof PaletteIcon> = {
   appearance: PaletteIcon,
   application: LaptopIcon,
   keyboard: KeyboardIcon,
   personalization: UserRoundPenIcon,
   coordinator: SparklesIcon,
+  memory: BrainIcon,
   providers: BotIcon,
   agentdefs: UsersIcon,
   instructions: ScrollTextIcon,
   skills: SkillIcon,
   tools: HammerIcon,
+  hooks: WebhookIcon,
+  mcp: PlugIcon,
+  sound: AudioLinesIcon,
+  widgets: GaugeIcon,
   conversations: MessagesSquareIcon,
   advanced: WrenchIcon,
   secrets: KeyRoundIcon,
+  computers: ServerIcon,
   studios: LayoutGridIcon,
   about: InfoIcon,
 };
 
-/** Each category's name in the nav and the line under it that says what is inside. */
-export const NAV_TITLES: Record<
-  PreferenceTab,
-  { title: string; line: string }
-> = {
-  appearance: { title: "Appearance", line: "Themes, fonts, scenes, reading" },
-  application: {
-    title: "Application",
-    line: "Notifications, screen, about",
-  },
-  keyboard: { title: "Shortcuts", line: "Every command and its keys" },
-  personalization: {
-    title: "Personalization",
-    line: "Style, traits, about you",
-  },
-  coordinator: { title: "Athena", line: "Name, face, own instructions" },
-  providers: {
-    title: "Models & providers",
-    line: "Accounts, your models, defaults",
-  },
-  agentdefs: { title: "Agents", line: "Built-in and your own" },
-  instructions: { title: "Instructions", line: "What every agent is told" },
-  skills: { title: "Skills", line: "Reusable instructions" },
-  tools: { title: "Tools", line: "CLIs, code mode, the web" },
-  conversations: {
-    title: "Conversations",
-    line: "Answers, context, archive",
-  },
-  advanced: { title: "General", line: "Folders, apps, browsers, logs" },
-  secrets: { title: "Secrets", line: "Keys agents may use" },
-  studios: { title: "Studios", line: "Sleep, limits, folders" },
-  about: { title: "About", line: "Version, updates, credits" },
+/** Each category's name in the nav. */
+export const NAV_TITLES: Record<PreferenceTab, string> = {
+  appearance: "Appearance",
+  application: "Application",
+  keyboard: "Shortcuts",
+  personalization: "Personalization",
+  coordinator: "Athena",
+  memory: "Memory",
+  providers: "Models & providers",
+  agentdefs: "Agents",
+  instructions: "Instructions",
+  skills: "Skills",
+  tools: "Tools",
+  hooks: "Hooks",
+  mcp: "MCP servers",
+  sound: "Sound & video",
+  widgets: "Widgets",
+  conversations: "Conversations",
+  advanced: "General",
+  secrets: "Secrets",
+  computers: "Other computers",
+  studios: "Studios",
+  about: "About",
 };
 
-export const PLACE_TITLES = {
-  client: { title: "This browser", hint: "Kept in this browser only" },
-  machine: { title: "Machine", hint: "Kept by the machine's Core" },
-  projects: { title: "Projects", hint: "Each project's own settings" },
+const PLACE_TITLES = {
+  client: HERE,
+  machine: "Machine",
+  projects: "Projects",
 } as const;
 
 const OPEN_KEY = "workstation.preferences.groups";
@@ -125,7 +130,7 @@ function storedGroups(): Record<string, boolean> {
 function Group({
   place,
   title = place in PLACE_TITLES
-    ? PLACE_TITLES[place as keyof typeof PLACE_TITLES].title
+    ? PLACE_TITLES[place as keyof typeof PLACE_TITLES]
     : place,
   children,
 }: {
@@ -201,7 +206,6 @@ export function PreferencesNav({
   }, [shown, openProject]);
   const button = (id: PreferenceTab) => {
     const Icon = TAB_ICONS[id];
-    const names = NAV_TITLES[id];
     return (
       <button
         type="button"
@@ -222,15 +226,9 @@ export function PreferencesNav({
         ) : (
           <Icon className="size-4 shrink-0 text-muted-foreground" />
         )}
-        <span className="flex min-w-0 flex-col">
-          <span className="truncate text-sm">
-            {id === "coordinator"
-              ? (coordinator?.name ?? names?.title)
-              : names?.title}
-          </span>
-          <span className="truncate text-xs text-muted-foreground">
-            {names?.line}
-          </span>
+        <span className="min-w-0 truncate text-sm">
+          {(id === "coordinator" ? coordinator?.name : undefined) ??
+            NAV_TITLES[id]}
         </span>
       </button>
     );
@@ -302,7 +300,7 @@ export function PreferencesNav({
           className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-1.5 pb-3"
         >
           {PREFERENCE_GROUPS.map((group) => (
-            <Group key={group.id} place={group.id} title={group.title}>
+            <Group key={group.id} place={group.id} title={worded(group.title)}>
               {PREFERENCE_TABS.filter(
                 (item) =>
                   item.group === group.id && SUB_PAGES[item.id] === undefined,

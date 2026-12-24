@@ -45,6 +45,18 @@ test("words a title does not say find it too, and projects have pages", () => {
       (entry) => entry.id === "x.skill-folders",
     ),
   );
+  // What a page holds, said nowhere in the nav.
+  for (const [query, tab] of [
+    ["scenes", "appearance"],
+    ["traits", "personalization"],
+    ["accounts", "providers"],
+    ["sleep", "studios"],
+    ["updates", "about"],
+  ])
+    assert.ok(
+      search(entries, query ?? "").some((entry) => entry.id === `page.${tab}`),
+      query,
+    );
   assert.equal(search(entries, "temp")[0]?.project, "p1");
   assert.deepEqual(search(entries, "   "), []);
   assert.deepEqual(search(entries, "zzqqxx"), []);

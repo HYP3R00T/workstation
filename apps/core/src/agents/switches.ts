@@ -1,12 +1,12 @@
 // Agent switches: which found agents are on for a conversation. Three levels, as for skills: the defaults, a project and
 // the conversation; a found, usable agent is on unless a level switches it off. The design note is
-// docs/discovery/agents-registry-and-modes.md, section 1.
+// docs/designs/agents.md
 import type { AgentDef, AgentSource, AgentState } from "@workstation/protocol";
-import { switchAt } from "../tools/switches.ts";
+import { switchAt } from "../shared/switches.ts";
 
 /** Agent switches by name, one level of them. */
 export type AgentSwitches = Readonly<Record<string, boolean>>;
-export type AgentLevels = {
+type AgentLevels = {
   defaults?: AgentSwitches | undefined;
   project?: AgentSwitches | undefined;
   conversation?: AgentSwitches | undefined;

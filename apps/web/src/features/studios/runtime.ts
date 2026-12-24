@@ -1,33 +1,30 @@
 // The studios in the app: the list from Core, the screens and chat cards each switched-on studio registers, and its
-// stream. A studio's screens are one script Core builds (studios/host.ts in Core); it takes React, the shared UI and
-// the icons from the app through `window.__workstationShared` rather than bundling its own. A rebuild is announced on
-// the studio's stream, and the screens are loaded again. The design note is docs/discovery/studio-plugins.md.
+// events. A studio's screens are one script Core builds (studios/host.ts in Core), and each screen, widget and card
+// runs in a frame of its own (StudioFrame.tsx), away from the app. Here a hidden one runs first, once for every build,
+// and tells what the studio has. The design note is docs/designs/studios.md.
+
 import type {
   StudioInfo,
+  StudioJobInfo,
   StudioList,
   StudioStreamEvent,
+  StudioWeb,
 } from "@workstation/protocol";
-import type {
-  Component,
-  StudioScreenProps,
-  StudioWebContext,
-  ToolCardProps,
-} from "@workstation/studio-api";
 import { useSyncExternalStore } from "react";
-
-export type StudioScreen = {
-  id: string;
-  title: string;
-  component: Component<StudioScreenProps>;
-};
+import { read, request } from "@/lib/api.ts";
+import { connect, FRAME, lookNow } from "./frame.ts";
+import type { Added } from "./frame-words.ts";
 
 export type LoadedStudio = {
   info: StudioInfo;
-  screens: StudioScreen[];
-  /** By the tool's full name, as the model calls it. */
-  cards: ReadonlyMap<string, Component<ToolCardProps>>;
+  /** The tools it draws cards for and the widgets it draws are named as the studio names them. */
+  added: Added;
+  /** What its frames run. */
+  web?: StudioWeb;
   /** The build these screens came from; screens remount when it changes. */
   version: number | undefined;
+  /** Another for every time they were loaded: a frame runs what it was opened with, so other screens need another. */
+  run: number;
   /** Why its screens could not be loaded here. */
   error?: string;
 };
@@ -39,7 +36,7 @@ export type StudioView = {
   params: Record<string, string>;
 };
 
-export type StudiosState = {
+type StudiosState = {
   list: StudioList | undefined;
   loaded: Readonly<Record<string, LoadedStudio>>;
   view: StudioView | undefined;
@@ -51,7 +48,6 @@ const eventListeners = new Map<
   string,
   Set<(type: string, data: unknown) => void>
 >();
-const streams = new Map<string, EventSource>();
 let navigate: ((view: StudioView) => void) | undefined;
 
 function set(next: Partial<StudiosState>) {
@@ -69,6 +65,34 @@ export function useStudios(): StudiosState {
   );
 }
 
+/** The studios that are a place to go: the others bring only widgets, skills and the like. */
+export const studiosWithScreens = (
+  list: StudioList | undefined,
+): StudioInfo[] =>
+  (list?.studios ?? []).filter((studio) => studio.parts.includes("screens"));
+
+/** The studios with a job that waits or runs, and those jobs. */
+export function useStudioJobs(): {
+  id: string;
+  name: string;
+  jobs: StudioJobInfo[];
+}[] {
+  return (useStudios().list?.studios ?? []).flatMap(({ id, name, jobs }) => {
+    const live = (jobs ?? []).filter((job) => job.endedAt === undefined);
+    return live.length === 0 ? [] : [{ id, name, jobs: live }];
+  });
+}
+
+/** Whether a studio that is on has screens still to come: Core builds them, or this page is loading them. */
+export const screensToCome = (
+  info: StudioInfo | undefined,
+  loaded: LoadedStudio | undefined,
+): boolean =>
+  info?.enabled === true &&
+  info.hasWeb &&
+  info.error === undefined &&
+  loaded?.version === undefined;
+
 /** How a studio's `open` reaches the shell: the app sets it once. */
 export function setStudioNavigator(
   go: (view: StudioView) => void,
@@ -77,6 +101,16 @@ export function setStudioNavigator(
   navigate = go;
   openConversation = conversation;
 }
+
+/** What an agent shows: the app opens it when the person is where they would expect it. */
+let shown: ((view: StudioView, conversationId: number) => void) | undefined;
+
+export function onStudioShown(listener: NonNullable<typeof shown>): void {
+  shown = listener;
+}
+
+/** Puts a view on the screen without going anywhere. */
+export const setStudioView = (view: StudioView) => set({ view });
 
 let openConversation: ((id: number) => void) | undefined;
 
@@ -91,201 +125,126 @@ export function closeStudio(): void {
 }
 
 /** The prefix Core puts before a studio's tool names (`video_cut`). */
-export function toolPrefix(id: string): string {
+function toolPrefix(id: string): string {
   return `${id.replace(/-/g, "_")}_`;
 }
 
-/** The studio card for a tool, if a studio drew one for it. */
+/** The studio that draws a card for a tool, and the tool's name there. */
 export function studioCard(
   name: string,
   loaded: StudiosState["loaded"] = state.loaded,
-): { studio: string; component: Component<ToolCardProps> } | undefined {
-  for (const [id, studio] of Object.entries(loaded)) {
-    const component = studio.cards.get(name);
-    if (component !== undefined) return { studio: id, component };
+): { studio: LoadedStudio; tool: string } | undefined {
+  for (const studio of Object.values(loaded)) {
+    const tool = studio.added.cards.find(
+      (item) => `${toolPrefix(studio.info.id)}${item}` === name,
+    );
+    if (tool !== undefined) return { studio, tool };
   }
   return undefined;
 }
 
-type Shared = Record<string, unknown>;
-let shared: Promise<void> | undefined;
+export const openStudioConversation = (id: number) => openConversation?.(id);
 
-/** Puts React, the shared UI and the icons where a studio's script looks for them, once. */
-function ensureShared(): Promise<void> {
-  shared ??= (async () => {
-    const [react, jsx, dom, client, ui, icons] = await Promise.all([
-      import("react"),
-      import("react/jsx-runtime"),
-      import("react-dom"),
-      import("react-dom/client"),
-      import("@workstation/ui"),
-      import("lucide-react"),
-    ]);
-    (window as unknown as { __workstationShared: Shared }).__workstationShared =
-      {
-        react,
-        "react/jsx-runtime": jsx,
-        "react-dom": dom,
-        "react-dom/client": client,
-        "@workstation/ui": ui,
-        "lucide-react": icons,
-      };
-  })();
-  return shared;
-}
-
-async function call<T>(
+/** Hears a studio's events; returns what stops it. */
+export function listen(
   id: string,
-  method: string,
-  path: string,
-  body?: unknown,
-): Promise<T> {
-  const response = await fetch(
-    `/api/studios/${id}/api${path.startsWith("/") ? path : `/${path}`}`,
-    {
-      method,
-      headers: body === undefined ? {} : { "content-type": "application/json" },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    },
-  );
-  const value = (await response.json().catch(() => null)) as unknown;
-  if (!response.ok) {
-    const message =
-      value !== null && typeof value === "object" && "error" in value
-        ? String((value as { error: unknown }).error)
-        : `The studio answered ${response.status}.`;
-    throw new Error(message);
-  }
-  return value as T;
+  listener: (type: string, data: unknown) => void,
+): () => void {
+  const own = eventListeners.get(id) ?? new Set();
+  eventListeners.set(id, own);
+  own.add(listener);
+  return () => own.delete(listener);
 }
 
-/** Puts the stylesheet of a studio's build in the page, in place of its last one. */
-function applyStyles(id: string, version: number): void {
-  const marker = `studio-styles-${id}`;
-  const link = document.createElement("link");
-  link.rel = "stylesheet";
-  link.href = `/api/studios/${id}/web.css?v=${version}`;
-  link.dataset.studio = marker;
-  const old = document.querySelectorAll(`link[data-studio="${marker}"]`);
-  // The old one goes once the new one is in, so the screen never shows unstyled.
-  link.onload = () => {
-    for (const item of old) item.remove();
-  };
-  document.head.append(link);
+const NOTHING: Added = { screens: [], cards: [], widgets: [] };
+/** How long a studio gets to say what it has. */
+const TELL_MS = 20_000;
+
+/** Runs a studio's script in a frame nobody sees, for what it adds to the app. */
+function whatItAdds(studio: StudioInfo, web: StudioWeb): Promise<Added> {
+  const frame = document.createElement("iframe");
+  frame.setAttribute("sandbox", FRAME.sandbox);
+  frame.src = FRAME.src;
+  frame.hidden = true;
+  let ended = () => {};
+  return new Promise<Added>((resolve, reject) => {
+    const { end } = connect(
+      frame,
+      () => ({ studio, web, look: lookNow("", "") }),
+      (said) => {
+        if (said.say === "added") resolve(said);
+        if (said.say === "failed") reject(new Error(said.problem));
+      },
+    );
+    const late = setTimeout(
+      () => reject(new Error("Its screens took too long to start.")),
+      TELL_MS,
+    );
+    document.body.append(frame);
+    ended = () => {
+      clearTimeout(late);
+      end();
+      frame.remove();
+    };
+  }).finally(() => ended());
 }
 
-function dropStyles(id: string): void {
-  for (const item of document.querySelectorAll(
-    `link[data-studio="studio-styles-${id}"]`,
-  ))
-    item.remove();
-}
+let runs = 0;
 
-/** Runs a studio's script and its `activate`, collecting what it registers. */
 async function loadScreens(info: StudioInfo): Promise<LoadedStudio> {
   const base: LoadedStudio = {
     info,
-    screens: [],
-    cards: new Map(),
+    added: NOTHING,
     version: info.webVersion,
+    run: ++runs,
   };
   if (!info.hasWeb || info.webVersion === undefined) return base;
-  const name = `__workstationStudio_${info.id.replace(/-/g, "_")}`;
-  const holder = window as unknown as Record<string, unknown>;
-  // The script declares a global `var`, which cannot be deleted: it is emptied instead.
-  holder[name] = undefined;
+  const answer = await request<StudioWeb>("GET", `/api/studios/${info.id}/web`);
+  if (!answer.ok) return { ...base, error: answer.problem };
+  const web = answer.value;
   try {
-    await ensureShared();
-    await new Promise<void>((resolve, reject) => {
-      const script = document.createElement("script");
-      script.src = `/api/studios/${info.id}/web.js?v=${info.webVersion}`;
-      script.async = true;
-      script.onload = () => {
-        script.remove();
-        resolve();
-      };
-      script.onerror = () => {
-        script.remove();
-        reject(new Error("Its screens could not be fetched."));
-      };
-      document.head.append(script);
-    });
-    applyStyles(info.id, info.webVersion);
-    const module = holder[name] as { default?: unknown } | undefined;
-    if (typeof module?.default !== "function")
-      throw new Error("Its screens have no default export activate(ctx).");
-    const screens: StudioScreen[] = [];
-    const cards = new Map<string, Component<ToolCardProps>>();
-    const prefix = toolPrefix(info.id);
-    const ctx: StudioWebContext = {
-      id: info.id,
-      projectId: info.projectId,
-      screens: { add: (screen) => void screens.push(screen) },
-      cards: {
-        tool: (tool, component) =>
-          void cards.set(`${prefix}${tool}`, component),
-      },
-      api: {
-        get: (path) => call(info.id, "GET", path),
-        post: (path, body) => call(info.id, "POST", path, body ?? {}),
-        put: (path, body) => call(info.id, "PUT", path, body ?? {}),
-        delete: (path) => call(info.id, "DELETE", path),
-      },
-      events: {
-        on: (listener) => {
-          const own = eventListeners.get(info.id) ?? new Set();
-          eventListeners.set(info.id, own);
-          own.add(listener);
-          return () => own.delete(listener);
-        },
-      },
-      open: (screen, params) =>
-        openStudio({ studio: info.id, screen, params: params ?? {} }),
-      openConversation: (id) => openConversation?.(id),
-      mediaUrl: (path) =>
-        `/api/files/media?${new URLSearchParams({ project: info.projectId ?? "", path })}`,
-    };
-    await (module.default as (ctx: StudioWebContext) => unknown)(ctx);
-    return { ...base, screens, cards };
+    return { ...base, web, added: await whatItAdds(info, web) };
   } catch (error) {
-    return {
-      ...base,
-      error: error instanceof Error ? error.message : String(error),
-    };
-  } finally {
-    holder[name] = undefined;
+    const message = error instanceof Error ? error.message : String(error);
+    void request("POST", "/api/client-errors", {
+      where: `studio ${info.id}`,
+      message,
+    });
+    return { ...base, error: message };
   }
 }
 
-/** Follows a switched-on studio's stream: a new build loads its screens again; its events go to its screens. */
-function follow(info: StudioInfo): void {
-  if (streams.has(info.id)) return;
-  const source = new EventSource(`/api/studios/${info.id}/stream`);
-  streams.set(info.id, source);
-  source.addEventListener("info", (message) => {
-    const event = JSON.parse(
-      (message as MessageEvent<string>).data,
-    ) as StudioStreamEvent;
-    if (event.kind === "info") void apply(event.studio);
-  });
-  source.addEventListener("event", (message) => {
-    const event = JSON.parse(
-      (message as MessageEvent<string>).data,
-    ) as StudioStreamEvent;
-    if (event.kind !== "event") return;
-    for (const listener of eventListeners.get(info.id) ?? []) {
-      try {
-        listener(event.type, event.data);
-      } catch {}
-    }
-  });
+/**
+ * The builds being loaded now. A page that opens hears of the studios several times at once, from the list and from
+ * Core's events; each build is loaded and run one time all the same.
+ */
+const loading = new Map<
+  string,
+  { version: number | undefined; done: Promise<LoadedStudio> }
+>();
+
+/** Loads a studio's screens again, after they could not be. */
+export async function retryStudio(id: string): Promise<void> {
+  const info = state.loaded[id]?.info;
+  if (info === undefined) return;
+  const { [id]: _failed, ...rest } = state.loaded;
+  set({ loaded: rest });
+  await apply(info);
 }
 
-function unfollow(id: string): void {
-  dropStyles(id);
-  streams.get(id)?.close();
-  streams.delete(id);
-  eventListeners.delete(id);
+/** What Core says of one studio: a new build loads its screens again; its events go to its screens. */
+export function studioSaid(id: string, event: StudioStreamEvent): void {
+  if (event.kind === "info") return void apply(event.studio);
+  if (event.kind === "show") {
+    const { screen, params, conversationId } = event;
+    shown?.({ studio: id, screen, params }, conversationId);
+    return;
+  }
+  for (const listener of eventListeners.get(id) ?? []) {
+    try {
+      listener(event.type, event.data);
+    } catch {}
+  }
 }
 
 /** Brings one studio up to date: loads its screens when its build changed, drops them when it is off. */
@@ -301,7 +260,8 @@ async function apply(info: StudioInfo): Promise<void> {
       },
     });
   if (!info.enabled) {
-    unfollow(info.id);
+    eventListeners.delete(info.id);
+    loading.delete(info.id);
     const { [info.id]: _gone, ...rest } = state.loaded;
     set({
       loaded: rest,
@@ -309,21 +269,32 @@ async function apply(info: StudioInfo): Promise<void> {
     });
     return;
   }
-  follow(info);
   const current = state.loaded[info.id];
   if (current !== undefined && current.version === info.webVersion) {
     set({ loaded: { ...state.loaded, [info.id]: { ...current, info } } });
     return;
   }
-  const loaded = await loadScreens(info);
-  set({ loaded: { ...state.loaded, [info.id]: loaded } });
+  let load = loading.get(info.id);
+  if (load === undefined || load.version !== info.webVersion) {
+    load = { version: info.webVersion, done: loadScreens(info) };
+    loading.set(info.id, load);
+  }
+  const loaded = await load.done;
+  // Taken already, or a newer build came or it was switched off meanwhile.
+  if (loading.get(info.id) !== load) return;
+  loading.delete(info.id);
+  const now = state.list?.studios.find((item) => item.id === info.id) ?? info;
+  set({ loaded: { ...state.loaded, [info.id]: { ...loaded, info: now } } });
 }
 
 /** Reads the list from Core and loads every switched-on studio's screens. */
 export async function refreshStudios(): Promise<void> {
-  const response = await fetch("/api/studios").catch(() => undefined);
-  if (response?.ok !== true) return;
-  const list = (await response.json()) as StudioList;
+  const list = await read<StudioList>("/api/studios");
+  if (list !== undefined) await showStudios(list);
+}
+
+/** Takes the list of studios from Core: loads the screens of those switched on, and drops those of the rest. */
+export async function showStudios(list: StudioList): Promise<void> {
   set({ list });
   for (const id of Object.keys(state.loaded))
     if (!list.studios.some((item) => item.id === id && item.enabled))

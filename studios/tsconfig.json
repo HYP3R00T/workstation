@@ -1,0 +1,23 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "lib": ["esnext", "dom", "dom.iterable"],
+    "typeRoots": ["../apps/web/node_modules/@types"],
+    "paths": {
+      "@workstation/studio-api": ["../packages/studio-api/src/index.ts"],
+      "@workstation/parts/*": ["../packages/parts/src/*.tsx"],
+      "@workstation/ui": ["../packages/ui/src/index.ts"],
+      "lucide-react": [
+        "../apps/web/node_modules/lucide-react/dist/lucide-react.d.ts"
+      ],
+      "react": ["../apps/web/node_modules/@types/react/index.d.ts"],
+      "react/jsx-runtime": [
+        "../apps/web/node_modules/@types/react/jsx-runtime.d.ts"
+      ]
+    }
+  },
+  "files": [],
+  "include": ["*/core", "*/web"],
+  "exclude": ["video", "*/node_modules"]
+}

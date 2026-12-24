@@ -23,8 +23,12 @@ import {
 } from "@workstation/ui";
 import { useState } from "react";
 import { AppFolders } from "@/components/AppFolders.tsx";
-import { COLORS, ProjectIcon, useProjectColor } from "./ProjectIcon.tsx";
-import { workspaceApi } from "./workspace.ts";
+import {
+  COLORS,
+  ProjectIcon,
+  useProjectColor,
+} from "@/components/ProjectIcon.tsx";
+import { workspaceApi } from "@/state/workspace.ts";
 
 type Draft = {
   name: string;
@@ -122,6 +126,7 @@ export function ProjectDialog({
       </div>
       <Section title="Folders">
         <AppFolders
+          agentsChange
           folders={draft.folders.map((path, i) =>
             i === 0 && draft.folders.length > 1
               ? { path, badges: ["Main"] }

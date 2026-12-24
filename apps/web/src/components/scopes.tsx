@@ -1,4 +1,4 @@
-// Which scope a settings page edits, shown as a secondary Badge with the icon and label in its header (information-architecture.md): this browser, the
+// Which scope a settings page edits, shown as a secondary Badge with the icon and label in its header: this browser, the
 // machine, a project or a conversation. The words stay because no common icon names a scope.
 import {
   FolderIcon,
@@ -7,31 +7,25 @@ import {
   MonitorIcon,
   ServerIcon,
 } from "lucide-react";
+import { HERE } from "@/lib/here.ts";
 
-export type Scope = "client" | "machine" | "project" | "conversation";
+type Scope = "client" | "machine" | "project" | "conversation";
 
-export const SCOPES: Record<
-  Scope,
-  { icon: LucideIcon; label: string; hint: string }
-> = {
+export const SCOPES: Record<Scope, { icon: LucideIcon; label: string }> = {
   client: {
     icon: MonitorIcon,
-    label: "This browser",
-    hint: "Kept in this browser only",
+    label: HERE,
   },
   machine: {
     icon: ServerIcon,
     label: "Machine",
-    hint: "Defaults for every conversation on this machine",
   },
   project: {
     icon: FolderIcon,
     label: "Project",
-    hint: "This project's conversations; over the machine's defaults",
   },
   conversation: {
     icon: MessageSquareIcon,
     label: "Conversation",
-    hint: "This conversation only; over its project's and the machine's",
   },
 };

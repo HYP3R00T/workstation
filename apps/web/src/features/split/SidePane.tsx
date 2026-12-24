@@ -1,12 +1,12 @@
 // The conversation beside the main one, on its own stream: its own title bar, message box and toolbox, like the main
 // pane. Closing a side chat archives it.
 import type { ReactNode } from "react";
+import { Pane } from "@/components/Pane.tsx";
 import { Chat } from "@/features/chat/Chat.tsx";
 import { useConversation } from "@/features/chat/use-conversation.ts";
-import { workspaceApi } from "@/features/conversations/workspace.ts";
 import { Toolbox } from "@/features/panel/Toolbox.tsx";
-import { Pane } from "./pane.tsx";
-import { openSide } from "./split.ts";
+import { openSide } from "@/state/side.ts";
+import { workspaceApi } from "@/state/workspace.ts";
 
 const OUTBOX = "workstation.outbox.side";
 

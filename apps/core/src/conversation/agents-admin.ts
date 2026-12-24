@@ -4,8 +4,8 @@ import { stat } from "node:fs/promises";
 import { isAbsolute, resolve } from "node:path";
 import type { SetAgentRoots } from "@workstation/protocol";
 import type { AgentService } from "../agents/service.ts";
+import { WorkspaceError } from "../shared/workspace-error.ts";
 import type { WorkspaceAccess } from "./skills-admin.ts";
-import { WorkspaceError } from "./workspace.ts";
 
 export class AgentsAdmin {
   readonly #agents: AgentService;
@@ -42,7 +42,7 @@ export class AgentsAdmin {
     }
     if (
       change.remove !== undefined &&
-      !(this.#access.state().customAgentRoots ?? []).includes(change.remove) &&
+      !(this.#access.state.customAgentRoots ?? []).includes(change.remove) &&
       known(change.remove) === undefined
     )
       throw new WorkspaceError(404, `${change.remove} is not in the list.`);

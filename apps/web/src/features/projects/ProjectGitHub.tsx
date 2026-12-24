@@ -21,7 +21,7 @@ import {
   MessageSquarePlusIcon,
   RefreshCwIcon,
 } from "lucide-react";
-import { ago } from "@/features/projects/ProjectBoard.tsx";
+import { agoPhrase } from "@/lib/ago.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 
 const CHECKS: Record<
@@ -45,7 +45,7 @@ export function ProjectGitHub({
 }: {
   projectId: string;
   /** Starts a conversation in the project with this text. */
-  onAsk: (text: string) => void;
+  onAsk: ((text: string) => void) | undefined;
 }) {
   const { value, reload } = useFetched<GitHubList>(
     `/api/projects/${encodeURIComponent(projectId)}/github`,
@@ -95,7 +95,7 @@ export function ProjectGitHub({
               {[
                 item.draft === true ? "Draft" : undefined,
                 item.author,
-                `updated ${ago(item.updatedAt, now)}`,
+                `updated ${agoPhrase(item.updatedAt, now)}`,
                 item.kind === "issue" && item.comments
                   ? `${item.comments} comments`
                   : undefined,
@@ -125,16 +125,18 @@ export function ProjectGitHub({
           >
             <ExternalLinkIcon />
           </IconButton>
-          <IconButton
-            label="Ask an agent about it"
-            onClick={() =>
-              onAsk(
-                `${item.kind === "pull" ? "Pull request" : "Issue"} #${item.number}: ${item.title}\n${item.url}\n\n`,
-              )
-            }
-          >
-            <MessageSquarePlusIcon />
-          </IconButton>
+          {onAsk === undefined ? null : (
+            <IconButton
+              label="Ask an agent about it"
+              onClick={() =>
+                onAsk(
+                  `${item.kind === "pull" ? "Pull request" : "Issue"} #${item.number}: ${item.title}\n${item.url}\n\n`,
+                )
+              }
+            >
+              <MessageSquarePlusIcon />
+            </IconButton>
+          )}
         </li>
       ))}
     </ul>

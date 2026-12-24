@@ -29,7 +29,7 @@ import {
   editText,
   ensureCoordinatorFolder,
   hashOf,
-  operatingOutdated,
+  operatingClashed,
   parsePersona,
   renderPersona,
   writeText,
@@ -116,7 +116,7 @@ test("the folder is made once, never overwritten, and is no git repository of it
   }
 });
 
-test("an untouched operating.md follows the built-in one; an edited one without a known base waits for the owner", async () => {
+test("an untouched operating.md follows the built-in one; an edited one without a known base keeps its text", async () => {
   const root = await mkdtemp(join(tmpdir(), "ws-coordinator-"));
   const profile = {
     name: "Athena",
@@ -133,28 +133,31 @@ test("an untouched operating.md follows the built-in one; an edited one without 
     // Made from an older built-in file and never changed: it follows.
     await writeFile(coordinatorFile(root, "operating"), "old");
     await seed("old");
-    assert.equal(await operatingOutdated(root), true);
     await ensureCoordinatorFolder(root, { profile });
     assert.equal(
       await readFile(coordinatorFile(root, "operating"), "utf8"),
       builtinOperating(),
     );
-    assert.equal(await operatingOutdated(root), false);
-    // Changed by the owner: it stays, and the page says the built-in one moved on.
-    await writeFile(coordinatorFile(root, "operating"), "mine");
+    assert.equal(await operatingClashed(root), false);
+    // Changed by the owner: the text stays under the new tools, and the page says so until it is edited.
+    const mine = "---\nname: athena\non: read\n---\nmine\n";
+    await writeFile(coordinatorFile(root, "operating"), mine);
     await seed("old");
     await ensureCoordinatorFolder(root, { profile });
-    assert.equal(
-      await readFile(coordinatorFile(root, "operating"), "utf8"),
-      "mine",
-    );
-    assert.equal(await operatingOutdated(root), true);
+    const now = await readFile(coordinatorFile(root, "operating"), "utf8");
+    assert.match(now, /\non: .*write, edit/);
+    assert.match(now, /---\nmine\n$/);
+    assert.equal(await operatingClashed(root), true);
+    await ensureCoordinatorFolder(root, { profile });
+    assert.equal(await operatingClashed(root), true);
+    await writeFile(coordinatorFile(root, "operating"), `${now}Tidy.\n`);
+    assert.equal(await operatingClashed(root), false);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
 });
 
-test("an edited operating.md takes the built-in file's changes by a three-way merge; a conflict waits for the owner", async () => {
+test("an edited operating.md takes the built-in file's changes by a three-way merge; a conflict keeps both", async () => {
   const root = await mkdtemp(join(tmpdir(), "ws-coordinator-"));
   const profile = {
     name: "Athena",
@@ -180,13 +183,12 @@ test("an edited operating.md takes the built-in file's changes by a three-way me
       `${base}- Her own rule.\n`,
     );
     await seedFrom(base);
-    assert.equal(await operatingOutdated(root), true);
     await ensureCoordinatorFolder(root, { profile });
     assert.equal(
       await readFile(coordinatorFile(root, "operating"), "utf8"),
       `${shipped}- Her own rule.\n`,
     );
-    assert.equal(await operatingOutdated(root), false);
+    assert.equal(await operatingClashed(root), false);
     // The next built-in change merges from the text kept this time.
     const seedText = JSON.parse(
       await readFile(
@@ -195,16 +197,19 @@ test("an edited operating.md takes the built-in file's changes by a three-way me
       ),
     ) as { base?: string };
     assert.equal(seedText.base, shipped);
-    // She changed the very line the built-in file changed: a conflict, so the file stays and the page says so.
-    const hers = base.replace("Report back when you can.", "Report hourly.");
-    await writeFile(coordinatorFile(root, "operating"), hers);
-    await seedFrom(base);
-    await ensureCoordinatorFolder(root, { profile });
-    assert.equal(
-      await readFile(coordinatorFile(root, "operating"), "utf8"),
-      hers,
+    // She changed the very line the built-in file changed, and the tools changed too: both lines stay, with the new tools.
+    const older = base.replace(/^on: .*$/m, "on: admin, read");
+    await writeFile(
+      coordinatorFile(root, "operating"),
+      older.replace("Report back when you can.", "Report hourly."),
     );
-    assert.equal(await operatingOutdated(root), true);
+    await seedFrom(older);
+    await ensureCoordinatorFolder(root, { profile });
+    const both = await readFile(coordinatorFile(root, "operating"), "utf8");
+    assert.ok(both.includes(line) && both.includes("Report hourly."));
+    assert.match(both, /^on: .*write, edit/m);
+    assert.doesNotMatch(both, /<<<<|>>>>/);
+    assert.equal(await operatingClashed(root), true);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

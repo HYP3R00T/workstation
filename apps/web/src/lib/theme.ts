@@ -54,7 +54,7 @@ let appearance: Appearance = {
 let preview: { theme: Theme; ownAccent: boolean } | undefined;
 const listeners = new Set<() => void>();
 
-export function systemMode(): ThemeMode {
+function systemMode(): ThemeMode {
   return query().matches ? "dark" : "light";
 }
 

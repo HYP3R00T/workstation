@@ -1,5 +1,11 @@
 // The files a conversation read, from its `read` calls: what it looked at to answer, once each.
 import type { Item } from "@workstation/protocol";
+import {
+  type ChangedCall,
+  type Output,
+  outputsOf,
+  withSeen,
+} from "@/state/outputs.ts";
 
 export type Source = { path: string; count: number };
 
@@ -29,4 +35,24 @@ export function sourcesOf(items: readonly Item[]): Source[] {
     }
   }
   return [...byPath.values()];
+}
+
+/** What a conversation changed, and what it only read: a file it did both to is among the changed ones. */
+export function filesOf(
+  items: readonly Item[],
+  calls: readonly ChangedCall[] = [],
+): {
+  changed: Output[];
+  read: Source[];
+} {
+  const changed = withSeen(outputsOf(items), calls);
+  return {
+    changed,
+    read: sourcesOf(items).filter(
+      ({ path }) =>
+        !changed.some(
+          (file) => file.path === path || file.path.endsWith(`/${path}`),
+        ),
+    ),
+  };
 }

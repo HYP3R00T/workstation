@@ -21,7 +21,7 @@ import {
 } from "./pixel-land.ts";
 
 /** A lake in a forested valley, a mountain range behind it, a jetty and a cabin on the shore. */
-export function paintMountains(light: Light): Pixels {
+function paintMountains(light: Light): Pixels {
   const land = new Land(light, { horizon: 150, eye: 3.2, far: 6000 });
   const valley = (z: number) =>
     34 + z * 0.42 + (fbm(z / 260, 3, 8, 3) - 0.5) * 90;
@@ -127,7 +127,7 @@ export function paintMountains(light: Light): Pixels {
 }
 
 /** A clifftop path above a bay: chalk cliffs and a cove beach curving away, sea stacks, a lighthouse on the headland. */
-export function paintCoast(light: Light): Pixels {
+function paintCoast(light: Light): Pixels {
   // The sea is to the right of the shoreline; a beach runs along it below the cliffs, wide near you, gone by the headland.
   const coast = (z: number) =>
     3 -
@@ -309,7 +309,7 @@ export function paintCoast(light: Light): Pixels {
 }
 
 /** Rolling farmland from a hilltop: a patchwork of fields and hedges, a village, a windmill, a road winding away. */
-export function paintHills(light: Light): Pixels {
+function paintHills(light: Light): Pixels {
   const road = (z: number) => 6 + 26 * Math.sin(z / 85) + z * 0.05;
   const cell = (x: number, z: number) => {
     const wx = x + (noise(z / 180, 0, 7) - 0.5) * 90;

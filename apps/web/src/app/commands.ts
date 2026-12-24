@@ -6,16 +6,18 @@ import {
   useRegisterCommands,
 } from "@/commands/CommandProvider.tsx";
 import type { Choice, Command } from "@/commands/registry.ts";
+import { askToStopEverything } from "@/components/StopEverything.tsx";
 import { signOut } from "@/features/account/sign-out.ts";
 import type { QuickPick } from "@/features/models/QuickPicks.tsx";
 import { openShortcutSheet } from "@/features/palette/ShortcutSheet.tsx";
-import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { toggleTerminal } from "@/features/terminal/panel.ts";
+import { here } from "@/lib/here.ts";
 import { activeTheme } from "@/lib/theme.ts";
-import { type Shell, useShell } from "./shell.tsx";
+import { usePreferences } from "@/state/preferences.tsx";
+import { type Shell, useShell } from "@/state/shell.ts";
 
 /** Focus the chat's message box. */
-export function focusChatInput(): void {
+function focusChatInput(): void {
   document.querySelector<HTMLElement>('[data-focus="chatInput"]')?.focus();
 }
 
@@ -92,6 +94,13 @@ export function AppCommands({
         },
       },
       {
+        id: "work.stopEverything",
+        keywords: "halt cancel abort kill all agents workers commands",
+        title: "Stop everything",
+        category: "General",
+        run: askToStopEverything,
+      },
+      {
         id: "view.togglePrimarySidebar",
         keywords: "collapse navigation left side",
         title: "Expand or shrink the primary sidebar",
@@ -99,15 +108,6 @@ export function AppCommands({
         keys: [{ key: "Mod+B" }],
         worksWhileTyping: true,
         run: () => shellRef.current?.toggle("primary"),
-      },
-      {
-        id: "view.showMachines",
-        keywords: "computers devices hosts servers",
-        title: "Manage machines",
-        category: "View",
-        keys: [{ key: "Mod+Shift+M" }],
-        worksWhileTyping: true,
-        run: () => shellRef.current?.toggleActivity("machines"),
       },
       {
         id: "view.showConversations",
@@ -230,7 +230,7 @@ export function AppCommands({
       {
         id: "account.signOut",
         keywords: "logout log out signout leave",
-        title: "Sign out of this browser",
+        title: `Sign out of ${here}`,
         category: "Account",
         run: () => signOut(),
       },

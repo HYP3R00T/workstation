@@ -1,0 +1,383 @@
+// What agents and the owner make as files: skills, personas and tools, each at the level it is for. Everywhere is the
+// owner's folder; a project's are in its `.agents`, a studio's in its own folder. docs/designs/agents.md, "Places".
+import { mkdir, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
+import type {
+  ConnectService,
+  MadeTool,
+  ServiceInfo,
+} from "@workstation/protocol";
+import { readOpen } from "../../fence/guard.ts";
+import { given } from "../../shared/given.ts";
+import {
+  ownerPlaces,
+  type Place,
+  type PlaceKind,
+  projectPlaces,
+} from "../../shared/places.ts";
+import { WorkspaceError } from "../../shared/workspace-error.ts";
+import { parseFrontmatter } from "../../skills/frontmatter.ts";
+import {
+  type MadeToolFile,
+  parseTool,
+  TOOL_NAME,
+} from "../../tools/made/file.ts";
+import { parseServer } from "../../tools/server/file.ts";
+import { SERVICES, serviceFile } from "../../tools/server/services.ts";
+import { projectOf } from "../workspace.ts";
+import { HostPart } from "./part.ts";
+
+export type MakeKind = "skill" | "persona" | "tool" | "server";
+export type MakeLevel = "everywhere" | "project" | "studio";
+
+/** One of these files, as it is for one conversation. */
+export type Made = {
+  kind: MakeKind;
+  name: string;
+  level: MakeLevel;
+  path: string;
+  text: string;
+  problem?: string;
+  /** For a tool: whether the owner agreed to the file as it is. */
+  tool?: Pick<MadeTool, "key" | "hash" | "state" | "note">;
+  /** What it does one after the other, for a tool made of steps. */
+  steps?: string[];
+  /** A nearer one of the same name is used in its place. */
+  replaced?: true;
+};
+
+const FOLDERS: Record<MakeKind, Exclude<PlaceKind, "hooks">> = {
+  skill: "skills",
+  persona: "agents",
+  tool: "tools",
+  server: "mcp",
+};
+const NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
+const endOf = (kind: MakeKind) => (kind === "server" ? ".json" : ".md");
+
+const fileOf = (kind: MakeKind, folder: string, name: string): string =>
+  kind === "skill"
+    ? join(folder, name, "SKILL.md")
+    : join(folder, `${name}${endOf(kind)}`);
+
+const levelOf = ({ level, label }: Place): MakeLevel =>
+  level !== "project"
+    ? "everywhere"
+    : label === "This studio"
+      ? "studio"
+      : "project";
+
+/** Why a file does not work, or undefined. */
+export function problemOf(
+  kind: MakeKind,
+  name: string,
+  text: string,
+): string | undefined {
+  if (kind === "tool") {
+    const tool = parseTool(name, text);
+    return "problem" in tool ? tool.problem : undefined;
+  }
+  if (kind === "server") {
+    const server = parseServer(name, text);
+    return "problem" in server ? server.problem : undefined;
+  }
+  if (!NAME.test(name)) return "Its name is lowercase letters, digits and -.";
+  const parsed = parseFrontmatter(text);
+  if (parsed === undefined)
+    return "It does not start with a --- block of fields.";
+  if (parsed.fields.name?.trim() !== name)
+    return `Its field "name" must be ${name}.`;
+  if ((parsed.fields.description ?? "").trim() === "")
+    return 'It has no "description": agents choose it by that.';
+  if (parsed.body.trim() === "") return "There is nothing under its fields.";
+  return undefined;
+}
+
+export class Making extends HostPart {
+  /** Reads the tools kept as files: the owner's, and one conversation's project's, or every project's without one. */
+  async readTools(conversation?: number): Promise<void> {
+    const { state } = this.store;
+    const project =
+      conversation === undefined
+        ? undefined
+        : projectOf(state, this.store.find(conversation)).project;
+    const projects =
+      conversation === undefined
+        ? state.projects
+        : project === undefined
+          ? []
+          : [project];
+    await this.env.made.read(projects);
+    await this.env.servers.read(projects);
+  }
+
+  /** The owner's yes to a tool or server with this mark, or the yes taken back; `signIn` is where they sign in first. */
+  async allow(
+    key: string,
+    on: boolean,
+    hash: string,
+    conversation?: number,
+  ): Promise<{ signIn?: string }> {
+    await this.readTools();
+    if (key.startsWith("mcp:"))
+      return this.env.servers.allow(key, on, hash, conversation);
+    await this.env.made.allow(key, on, hash);
+    await this.readTools();
+    return {};
+  }
+
+  /** The services with an official MCP server, and which of them the owner connected. */
+  async services(): Promise<ServiceInfo[]> {
+    const files = await Promise.all(SERVICES.map((one) => this.#service(one)));
+    const apps = new Map(
+      files.flatMap(({ clientId }, at) => {
+        const app = SERVICES[at]?.app?.id;
+        return app === undefined || clientId === undefined
+          ? []
+          : [[app, clientId] as const];
+      }),
+    );
+    return SERVICES.map(({ id, name, app, token, always }, at) => ({
+      id,
+      name,
+      connected: files[at]?.connected === true,
+      ...given({ app, token, always, clientId: apps.get(app?.id ?? "") }),
+    }));
+  }
+
+  /** The owner's yes to a service: writes its file as Core has it, and starts the sign-in. */
+  async connectService(
+    id: string,
+    { changes, clientId, secret }: ConnectService,
+  ): Promise<{ signIn?: string }> {
+    const service = SERVICES.find((one) => one.id === id);
+    if (service === undefined)
+      throw new WorkspaceError(404, `There is no service ${id}.`);
+    const { path, text: before, connected } = await this.#service(service);
+    if (before !== undefined && !connected)
+      throw new WorkspaceError(
+        409,
+        `${path} is for something else: move it first.`,
+      );
+    const app =
+      clientId ??
+      (await this.services()).find((one) => one.id === id)?.clientId;
+    if (service.app !== undefined && app === undefined)
+      throw new WorkspaceError(400, "It needs the client ID of your app.");
+    const needs = (service.app ?? service.token)?.secret;
+    const { secrets } = this.env;
+    if (needs !== undefined && secret !== undefined)
+      await secrets?.set(needs, secret);
+    if (needs !== undefined && secrets?.values()[needs] === undefined)
+      throw new WorkspaceError(400, "It needs the secret.");
+    const key = `mcp:own/${id}`;
+    await this.readTools();
+    if (connected) await this.env.servers.allow(key, false, "");
+    const text = serviceFile(service, { changes, clientId: app });
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, text);
+    await this.readTools();
+    const found = this.env.servers.get(key);
+    // The yes is for this text, not for what someone else wrote there meanwhile.
+    if (found.text !== text)
+      throw new WorkspaceError(409, "Its file changed meanwhile. Try again.");
+    return this.env.servers.allow(key, true, found.hash);
+  }
+
+  /** Takes the yes and the sign-in back, and the file away. */
+  async disconnectService(id: string): Promise<void> {
+    const service = SERVICES.find((one) => one.id === id);
+    const file = service && (await this.#service(service));
+    if (file?.connected !== true)
+      throw new WorkspaceError(404, "It is not connected.");
+    await this.readTools();
+    await this.env.servers.allow(`mcp:own/${id}`, false, "");
+    await rm(file.path);
+    await this.readTools();
+  }
+
+  async #service({ id, url }: (typeof SERVICES)[number]): Promise<{
+    path: string;
+    text?: string;
+    connected: boolean;
+    clientId?: string;
+  }> {
+    const path = join(this.store.root(), "mcp", `${id}.json`);
+    const text = await readOpen(path).catch(() => undefined);
+    if (text === undefined) return { path, connected: false };
+    const file = parseServer(id, text);
+    if ("problem" in file || file.kind !== "http")
+      return { path, text, connected: false };
+    return {
+      path,
+      text,
+      connected: new URL(file.config.url).host === new URL(url).host,
+      ...given({ clientId: file.config.oauth?.clientId }),
+    };
+  }
+
+  #folder(conversation: number): string | undefined {
+    const { state } = this.store;
+    return projectOf(state, this.store.find(conversation)).project?.folders[0];
+  }
+
+  async #places(kind: MakeKind, conversation: number): Promise<Place[]> {
+    const userHome = this.env.agents.userHome ?? homedir();
+    const folder = this.#folder(conversation);
+    return [
+      ...(folder === undefined
+        ? []
+        : await projectPlaces(FOLDERS[kind], folder, userHome)),
+      ...ownerPlaces(FOLDERS[kind], this.store.root(), userHome),
+    ];
+  }
+
+  /** Those of a kind that a conversation could have, nearest first. */
+  async list(kind: MakeKind, conversation: number): Promise<Made[]> {
+    const found: Made[] = [];
+    const project = projectOf(this.store.state, this.store.find(conversation));
+    const { id } = project.project ?? {};
+    const tools: (MadeTool & { name: string; tool?: MadeToolFile })[] =
+      kind === "server" ? this.env.servers.list(id) : this.env.made.list(id);
+    for (const place of await this.#places(kind, conversation))
+      for (const entry of (await readdir(place.path).catch(() => [])).sort()) {
+        const name =
+          kind === "skill" ? entry : entry.slice(0, -endOf(kind).length);
+        if (kind !== "skill" && !entry.endsWith(endOf(kind))) continue;
+        const path = fileOf(kind, place.path, name);
+        const text = await readOpen(path).catch(() => undefined);
+        if (text === undefined) continue;
+        const tool = tools.find((item) => item.path === path);
+        found.push({
+          kind,
+          name,
+          level: levelOf(place),
+          path,
+          text,
+          ...given({
+            tool,
+            steps: tool?.tool?.steps?.map((step) => step.name),
+            problem: tool?.problem ?? problemOf(kind, name, text),
+          }),
+          ...(found.some((item) => item.name === name)
+            ? { replaced: true as const }
+            : {}),
+        });
+      }
+    return found;
+  }
+
+  /** One of these files; the nearest of its name, unless a level is given. */
+  async find(
+    kind: MakeKind,
+    name: string,
+    conversation: number,
+    level?: MakeLevel,
+  ): Promise<Made> {
+    const all = await this.list(kind, conversation);
+    const found = all.find(
+      (item) =>
+        item.name === name && (level === undefined || item.level === level),
+    );
+    if (found === undefined)
+      throw new WorkspaceError(
+        404,
+        `There is no ${kind} "${name}"${level === undefined ? "" : ` for ${level}`} among these files. There are: ${all.map((item) => item.name).join(", ") || "none"}.`,
+      );
+    return found;
+  }
+
+  async #at(
+    kind: MakeKind,
+    name: string,
+    conversation: number,
+    level: MakeLevel,
+  ): Promise<string> {
+    if (!(kind === "tool" ? TOOL_NAME : NAME).test(name))
+      throw new WorkspaceError(
+        400,
+        kind === "tool"
+          ? "A tool's name is lowercase letters, digits and _."
+          : "A name is lowercase letters, digits and -.",
+      );
+    const place = (await this.#places(kind, conversation)).find(
+      (item) => levelOf(item) === level,
+    );
+    if (place === undefined)
+      throw new WorkspaceError(
+        400,
+        level === "studio"
+          ? "This conversation is not in a studio's project."
+          : "This conversation is in no project with a folder.",
+      );
+    return fileOf(kind, place.path, name);
+  }
+
+  async create(
+    kind: MakeKind,
+    name: string,
+    text: string,
+    conversation: number,
+    level: MakeLevel,
+  ): Promise<Made> {
+    const path = await this.#at(kind, name, conversation, level);
+    this.#check(kind, name, text);
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, text, { flag: "wx" }).catch(
+      (error: NodeJS.ErrnoException) => {
+        if (error.code !== "EEXIST") throw error;
+        throw new WorkspaceError(
+          409,
+          `There is a ${kind} ${name} already, at ${path}. Read it, then update it, or use another name.`,
+        );
+      },
+    );
+    await this.#changed(conversation);
+    return this.find(kind, name, conversation, level);
+  }
+
+  async update(made: Made, text: string, conversation: number): Promise<Made> {
+    this.#check(made.kind, made.name, text);
+    await writeFile(made.path, text);
+    await this.#changed(conversation);
+    return this.find(made.kind, made.name, conversation, made.level);
+  }
+
+  /** Moves one to another level, a skill with the files beside it. A tool's yes stays behind. */
+  async move(
+    made: Made,
+    level: MakeLevel,
+    conversation: number,
+  ): Promise<Made> {
+    const { kind, name } = made;
+    const to = await this.#at(kind, name, conversation, level);
+    const [from, there] =
+      kind === "skill" ? [dirname(made.path), dirname(to)] : [made.path, to];
+    if ((await readOpen(to).catch(() => undefined)) !== undefined)
+      throw new WorkspaceError(409, `There is one already, at ${to}.`);
+    await mkdir(dirname(there), { recursive: true });
+    await rename(from, there);
+    await this.#changed(conversation);
+    return this.find(kind, name, conversation, level);
+  }
+
+  async remove(made: Made, conversation: number): Promise<void> {
+    await rm(made.kind === "skill" ? dirname(made.path) : made.path, {
+      recursive: true,
+    });
+    await this.#changed(conversation);
+  }
+
+  #check(kind: MakeKind, name: string, text: string): void {
+    const problem = problemOf(kind, name, text);
+    if (problem !== undefined) throw new WorkspaceError(400, problem);
+  }
+
+  async #changed(conversation: number): Promise<void> {
+    this.host.skills.refreshSkills();
+    this.host.agents.refreshAgents();
+    await this.readTools(conversation);
+  }
+}

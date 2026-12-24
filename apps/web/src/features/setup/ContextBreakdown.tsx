@@ -17,7 +17,7 @@ export const compact = new Intl.NumberFormat(undefined, {
   maximumFractionDigits: 1,
 });
 
-export const ESTIMATE = "Estimated at four characters a token";
+const ESTIMATE = "Estimated at four characters a token";
 
 type Item = { key: string; label: string; tokens?: number };
 export type Part = {
@@ -241,6 +241,7 @@ function PartRow({
               <Hint
                 key={item.key}
                 label={item.label}
+                whenCut
                 render={<li className="flex items-center gap-2 py-0.5" />}
               >
                 <span className="min-w-0 flex-1 truncate text-muted-foreground">

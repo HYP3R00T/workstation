@@ -30,6 +30,7 @@ import {
 import { slotOf } from "@/features/home/pixel-scene.ts";
 import type { SceneId } from "@/features/home/Scene.tsx";
 import { ScenePicker } from "@/features/home/ScenePicker.tsx";
+import { here } from "@/lib/here.ts";
 
 const SLOT_NAMES = {
   dawn: "dawn",
@@ -112,7 +113,7 @@ export function HomeLook({
           <InfoTip label="About your own picture">
             {OWN_PICTURE.width}×{OWN_PICTURE.height} (16:9) shows best. PNG, JPG
             or WebP, up to 5 MB. Keep the subject in the top half. It stays in
-            this browser.
+            {here}.
           </InfoTip>
           <input
             ref={file}

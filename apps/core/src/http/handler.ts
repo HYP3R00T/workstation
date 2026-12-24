@@ -1,32 +1,63 @@
-// Core's web address: plain HTTP for reads and sends, one SSE stream per client for live events, the login link, and
+// Core's web address: plain HTTP for reads and sends, open lines for live events (a WebSocket for a page), the login link, and
 // the built web app. Every request must name a loopback host (against DNS rebinding), every API call needs a session,
-// and a browser's POST must come from one of Core's own origins (against cross-site requests).
+// and a browser's POST or WebSocket must come from one of Core's own origins (against cross-site requests).
 import { randomBytes } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join, normalize, sep } from "node:path";
 import type { LoginLink } from "@workstation/protocol";
-import { type Auth, readCookie, SESSION_COOKIE } from "../auth/auth.ts";
+import {
+  type Auth,
+  cookieAt,
+  OWN_CLIENTS,
+  PAGE_KEY,
+  readCookie,
+  SESSION_COOKIE,
+  type SessionInfo,
+} from "../auth/auth.ts";
 import type { Scheduler } from "../builtins/kernel.ts";
 import type { ConversationHost } from "../conversation/host.ts";
-import { RequestError } from "../errors.ts";
 import type { NativePicker } from "../files/native-picker.ts";
 import type { PathOpener } from "../files/open-path.ts";
 import type { Terminals } from "../files/terminals.ts";
 import type { Logger } from "../logging/logger.ts";
-import type { Updates } from "../machine/about.ts";
+import type { Backups } from "../machine/backups.ts";
+import type { LoadHistory } from "../machine/load.ts";
+import type { LoginStart } from "../machine/login-start.ts";
+import type { Updates } from "../machine/updates.ts";
+import type { Media } from "../media/media.ts";
 import {
   PreferencesError,
   type PreferencesStore,
 } from "../preferences/store.ts";
+import type { Previews } from "../previews/previews.ts";
+import type { PromptShelf } from "../prompts/saved.ts";
+import type { BackgroundChoice } from "../providers/background.ts";
 import type { ExtraModelChoice } from "../providers/extra-models.ts";
 import type { ProviderHost } from "../providers/host.ts";
 import type { SecretStore } from "../secrets/store.ts";
+import { RequestError } from "../shared/errors.ts";
+import { webIsOn } from "../storage/web-switch.ts";
 import type { StudioHost } from "../studios/host.ts";
 import type { Rtk } from "../tools/rtk.ts";
 import type { UsageDays } from "../usage/days.ts";
+import type { Spending } from "../usage/spending.ts";
 import type { Subscriptions } from "../usage/subscriptions.ts";
-import { apiRoutes, Call, SENT } from "./routes.ts";
+import type { WidgetHost } from "../widgets/host.ts";
+import { FRAME_POLICY } from "./apart.ts";
+import type { Address } from "./listen.ts";
+import {
+  holdPage,
+  PREVIEW_COOKIE,
+  pageOrigin,
+  previewHost,
+  sendAround,
+  sendPageIn,
+} from "./preview-site.ts";
+import { Call, SENT } from "./router.ts";
+import { sendMedia } from "./routes/files.ts";
+import { apiRoutes } from "./routes.ts";
+import { wantsSocket } from "./web-socket.ts";
 import { Streams, sendError, sendJson } from "./wire.ts";
 
 export type HttpOptions = {
@@ -35,8 +66,12 @@ export type HttpOptions = {
   providers: ProviderHost;
   preferences: PreferencesStore;
   scheduler: Scheduler;
+  /** The machine's CPU and memory, now and over the last minutes. */
+  load: LoadHistory;
   /** Update checks and Update now. */
   updates: Updates;
+  backups: Backups;
+  loginStart: LoginStart;
   /** The machine folder, and its logs, for the update script. */
   machineHome: string;
   /** The owner's folder Core uses now, and the one its next start will use (they differ after a move, until a restart). */
@@ -44,12 +79,12 @@ export type HttpOptions = {
   logs: string;
   /** The folder of the built web app, or undefined when another server (Vite) serves it. */
   webDist: string | undefined;
-  /** The session cookie's name: its own per Core port, so two Cores on one host keep separate sign-ins. */
+  /** The session cookie's name at the page's address: its own per machine folder (auth/auth.ts). */
   sessionCookie?: () => string;
-  /** Origins allowed to call Core: its own, and the web dev server's in development. */
-  origins: () => readonly string[];
-  /** Where login links point: Core itself, or the web dev server that proxies to it. */
-  publicUrl: () => string;
+  /** The previews of changes to Workstation. */
+  previews?: Previews | undefined;
+  /** Which origins may call Core, and where login links lead. */
+  address: Pick<Address, "origins" | "page" | "lasting" | "showPage">;
   log: Logger;
   /** This computer's own file picker, when Core runs on a desktop. */
   picker: NativePicker | undefined;
@@ -59,12 +94,22 @@ export type HttpOptions = {
   terminals?: Terminals | undefined;
   /** The studios Core found, their routes, screens and streams. */
   studios?: StudioHost | undefined;
+  /** The prompts the owner saved. */
+  prompts: PromptShelf;
+  /** Where the widgets sit. */
+  widgets: WidgetHost;
   /** Tokens and cost per day (usage/days.ts). */
   usageDays?: UsageDays | undefined;
   /** What each subscription has used (usage/subscriptions.ts). */
   subscriptions: Subscriptions;
+  /** What paid keys cost and the limits on it (usage/spending.ts). */
+  spending: Spending;
   /** The image and decision models (providers/extra-models.ts). */
   extras: ExtraModelChoice;
+  /** The engines for sound (media/media.ts). */
+  media: Media;
+  /** The model for Core's own small jobs (providers/background.ts). */
+  background: BackgroundChoice;
   /** rtk, for Tools › Shorter command output. */
   rtk?: Rtk;
   /** The owner's secrets: names and dates out, values in only. */
@@ -82,6 +127,12 @@ const TYPES: Record<string, string> = {
   ".woff2": "font/woff2",
 };
 
+/** Changes that need no page key: taking it, and telling of an error in a page, which only writes to the log. */
+const ANY_PAGE = new Set(["/api/session/page", "/api/client-errors"]);
+
+const WEB_OFF =
+  "The browser version of Workstation is off. In a terminal: workstation web on";
+
 function pathOf(req: IncomingMessage): string {
   return (req.url ?? "/").split("?")[0] ?? "/";
 }
@@ -90,13 +141,27 @@ export function createHandler(options: HttpOptions) {
   const { auth, log } = options;
   const hostAllowed = (host: string | undefined): boolean =>
     host !== undefined &&
-    options.origins().some((origin) => new URL(origin).host === host);
+    options.address.origins().some((origin) => new URL(origin).host === host);
 
-  const cookieName = () => options.sessionCookie?.() ?? SESSION_COOKIE;
+  const cookieName = (req: IncomingMessage) =>
+    cookieAt(
+      options.sessionCookie?.() ?? SESSION_COOKIE,
+      req.headers.host ?? "",
+      options.address.page,
+    );
+  const sessionOf = (req: IncomingMessage) =>
+    auth.session(readCookie(req.headers.cookie, cookieName(req)));
+  const streams = new Streams();
+  auth.isOpen = (id) => streams.has(id);
+  if (options.previews !== undefined)
+    options.previews.cut = (sessions) => {
+      for (const id of sessions) streams.close(id);
+    };
   const answerApi = apiRoutes(
     options,
-    new Streams(),
-    () => `${cookieName()}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`,
+    streams,
+    (req) =>
+      `${previewHost(req.headers.host) === undefined ? cookieName(req) : PREVIEW_COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`,
   );
 
   async function login(
@@ -123,13 +188,18 @@ export function createHandler(options: HttpOptions) {
     res.writeHead(303, {
       location: "/",
       "cache-control": "no-store",
-      "set-cookie": `${cookieName()}=${result.session}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}`,
+      "set-cookie": `${cookieName(req)}=${result.session}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}`,
     });
     res.end();
     log.info(`signed in browser session ${result.id}`);
   }
 
-  function loginLink(req: IncomingMessage, res: ServerResponse): void {
+  /** Whether a request may be answered: a browser's only while the browser version is on. */
+  const welcome = (req: IncomingMessage): boolean =>
+    webIsOn(options.machineHome) || sessionOf(req)?.kind !== undefined;
+
+  /** What only a program that can read the owner token may ask; false when it was refused. */
+  function fromOwner(req: IncomingMessage, res: ServerResponse): boolean {
     const header = req.headers.authorization ?? "";
     const token = header.startsWith("Bearer ")
       ? header.slice("Bearer ".length)
@@ -140,11 +210,22 @@ export function createHandler(options: HttpOptions) {
       } else {
         sendError(res, 429, "Too many sign-in attempts.");
       }
+      return false;
+    }
+    return true;
+  }
+
+  function loginLink(url: URL, res: ServerResponse): void {
+    const asked = url.searchParams.get("for");
+    const kind = OWN_CLIENTS.find((one) => one === asked);
+    if (asked !== null && kind === undefined) {
+      sendError(res, 400, `There is no sign-in for ${asked}.`);
       return;
     }
-    const { code, expiresAt } = auth.issueCode();
+    const { code, expiresAt } = auth.issueCode(kind);
+    const { page, lasting } = options.address;
     sendJson(res, 200, {
-      url: `${options.publicUrl()}/login?code=${code}`,
+      url: `${kind === undefined ? page : lasting}/login?code=${code}`,
       expiresAt,
     } satisfies LoginLink);
   }
@@ -155,20 +236,125 @@ export function createHandler(options: HttpOptions) {
     url: URL,
   ): Promise<void> {
     if (req.method === "POST" && url.pathname === "/api/login-links")
-      return loginLink(req, res);
-    const session = auth.session(readCookie(req.headers.cookie, cookieName()));
+      return fromOwner(req, res) ? loginLink(url, res) : undefined;
+    if (req.method === "POST" && url.pathname === "/api/web") {
+      if (!fromOwner(req, res)) return;
+      const on = webIsOn(options.machineHome);
+      sendJson(res, 200, { on });
+      // Once this is answered: it may close the line it came on.
+      return void setImmediate(() => void options.address.showPage(on));
+    }
+    if (!welcome(req)) return sendError(res, 403, WEB_OFF);
+    const media = /^\/api\/studio-media\/([\w-]+)\/([\w-]+)$/.exec(
+      url.pathname,
+    );
+    if (req.method === "GET" && media !== null)
+      return studioMedia(req, res, url, media[1] ?? "", media[2] ?? "");
+    const session = sessionOf(req);
     if (session === undefined)
       return sendError(res, 401, "Sign in with a login link first.");
-    const answer = await answerApi(new Call(req, res, url, session));
+    return answerSigned(req, res, url, session);
+  }
+
+  /** Answers someone who is signed in; a change only to the page that holds the sign-in's key. */
+  async function answerSigned(
+    req: IncomingMessage,
+    res: ServerResponse,
+    url: URL,
+    session: SessionInfo,
+  ): Promise<void> {
+    const key = req.headers[PAGE_KEY];
+    if (
+      req.method !== "GET" &&
+      !ANY_PAGE.has(url.pathname) &&
+      !auth.isPage(session, typeof key === "string" ? key : undefined)
+    )
+      return sendError(
+        res,
+        403,
+        "Only the page you signed in on may change things. Sign in again here with a new login link.",
+      );
+    const answer = await answerApi(
+      new Call(req, res, url, session, !auth.mayAnswer(session)),
+    );
     if (answer !== SENT) sendJson(res, answer.status, answer.body);
+  }
+
+  /** A preview: the page round it, or the page of a changed folder in its frame (preview-site.ts). */
+  async function preview(
+    req: IncomingMessage,
+    res: ServerResponse,
+    at: NonNullable<ReturnType<typeof previewHost>>,
+  ): Promise<void> {
+    const shown = options.previews?.shown(at.id, res);
+    if (shown === undefined || at.port !== options.previews?.port)
+      return sendError(res, 404, "This preview has ended.");
+    if (!at.page) return sendAround(req, res, { ...at, name: shown.name });
+    if (!holdPage(req, res, at)) return;
+    const url = new URL(req.url ?? "/", "http://core.invalid");
+    const session = auth.session(
+      readCookie(req.headers.cookie, PREVIEW_COOKIE),
+      at.id,
+    );
+    if (url.pathname === "/login" && req.method === "GET") {
+      if (session !== undefined) return sendPageIn(res, undefined);
+      if (!auth.signIn.take())
+        return sendError(res, 429, "Too many sign-in attempts.");
+      const result = await auth.redeem(
+        url.searchParams.get("code") ?? "",
+        "A preview",
+        at.id,
+      );
+      return result.ok
+        ? sendPageIn(res, result.session)
+        : sendError(res, 401, "Open the preview again from Workstation.");
+    }
+    if (session !== undefined && !webIsOn(options.machineHome) && !session.kind)
+      return sendError(res, 403, WEB_OFF);
+    if (!/^\/api(\/|$)/.test(url.pathname))
+      return staticFile(req, res, url, shown.files);
+    if (session === undefined)
+      return sendError(res, 401, "Open the preview again from Workstation.");
+    const origin = req.headers.origin;
+    if (
+      origin === undefined
+        ? req.method !== "GET" || wantsSocket(req)
+        : origin !== pageOrigin(at.id, at.port)
+    )
+      return sendError(res, 403, "Requests from other sites are refused.");
+    return answerSigned(req, res, url, session);
+  }
+
+  /** A file a studio's frame shows, from the folders of the studio's own project. The frame has a key and no session. */
+  async function studioMedia(
+    req: IncomingMessage,
+    res: ServerResponse,
+    url: URL,
+    id: string,
+    key: string,
+  ): Promise<void> {
+    const project = options.studios?.get(id).projectId;
+    if (!auth.isMediaKey(id, key) || project === undefined)
+      return sendError(res, 401, "This is not a key for that studio.");
+    // The frame's origin is its own, so a picture is readable there only with this.
+    res.setHeader("access-control-allow-origin", "*");
+    const { folders } = options.conversation;
+    await sendMedia(
+      req,
+      res,
+      await folders.projectFileRealPath(
+        { project },
+        url.searchParams.get("path") ?? "",
+      ),
+    );
   }
 
   async function staticFile(
     req: IncomingMessage,
     res: ServerResponse,
     url: URL,
+    dist = options.webDist,
   ): Promise<void> {
-    const dist = options.webDist;
     if (dist === undefined || (req.method !== "GET" && req.method !== "HEAD")) {
       res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
       res.end(
@@ -188,11 +374,27 @@ export function createHandler(options: HttpOptions) {
     const found = await stat(path).catch(() => undefined);
     // An unknown path is a page of the app: serve the app and let it decide.
     if (found === undefined || !found.isFile()) path = join(dist, "index.html");
+    if (
+      dist === options.webDist &&
+      path === join(dist, "index.html") &&
+      !welcome(req)
+    ) {
+      res.writeHead(403, { "content-type": "text/plain; charset=utf-8" });
+      return void res.end(`${WEB_OFF}\n`);
+    }
     const body = await readFile(path).catch(() => undefined);
     if (body === undefined) {
       res.writeHead(503, { "content-type": "text/plain; charset=utf-8" });
       res.end("The web app is not built. Run `mise run build`.\n");
       return;
+    }
+    // The built files are nobody's secret, and a studio's frame, which has an origin of its own, loads them too.
+    res.setHeader("access-control-allow-origin", "*");
+    if (path === join(dist, "studio-frame.html")) {
+      res.setHeader("x-frame-options", "SAMEORIGIN");
+      res.setHeader("content-security-policy", FRAME_POLICY);
+      res.setHeader("connection-allowlist", "(response-origin)");
+      res.setHeader("x-dns-prefetch-control", "off");
     }
     const immutable = path.includes(`${sep}assets${sep}`);
     res.writeHead(200, {
@@ -218,9 +420,11 @@ export function createHandler(options: HttpOptions) {
     res.setHeader("x-frame-options", "DENY");
     res.setHeader(
       "content-security-policy",
-      "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'",
+      "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; frame-ancestors 'none'",
     );
     try {
+      const at = previewHost(req.headers.host);
+      if (at !== undefined) return await preview(req, res, at);
       if (!hostAllowed(req.headers.host))
         return sendError(
           res,
@@ -229,10 +433,9 @@ export function createHandler(options: HttpOptions) {
         );
       const origin = req.headers.origin;
       if (
-        req.method !== "GET" &&
-        req.method !== "HEAD" &&
+        ((req.method !== "GET" && req.method !== "HEAD") || wantsSocket(req)) &&
         origin !== undefined &&
-        !options.origins().includes(origin)
+        !options.address.origins().includes(origin)
       ) {
         return sendError(res, 403, "Requests from other sites are refused.");
       }
@@ -243,6 +446,9 @@ export function createHandler(options: HttpOptions) {
         return await api(req, res, url);
       return await staticFile(req, res, url);
     } catch (error) {
+      // Too late for an answer: a line that was open already ends instead.
+      if (error instanceof RequestError && res.headersSent)
+        return void req.destroy();
       if (error instanceof PreferencesError && error.current !== undefined) {
         return sendJson(res, error.status, {
           error: error.message,
@@ -263,7 +469,7 @@ export function createHandler(options: HttpOptions) {
           500,
           `Core failed to answer this request (error ${errorId}). The details are in Core's log.`,
         );
-      else res.destroy();
+      else req.destroy();
     }
   };
 }

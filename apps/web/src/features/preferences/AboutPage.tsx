@@ -1,6 +1,7 @@
-// Preferences › About: which Workstation this is (the page's own version, and Core's with its commit), whether the
-// checkout's branch has newer commits upstream and Update now, credit to pi, what the app is built with, and the licence of every
-// package Core and the app run on.
+// Preferences › About: which Workstation this is (the page's own version, and Core's with its commit), whether there
+// is newer finished work and Update now, credit to pi, what the app is built with, and the licence of every package Core
+// and the app run on.
+
 import type { AboutInfo, Licence, UpdateCheck } from "@workstation/protocol";
 import {
   Button,
@@ -16,9 +17,13 @@ import {
 } from "lucide-react";
 import { version as reactVersion, useState } from "react";
 import { Logo } from "@/components/Logo.tsx";
+import { Fact } from "@/components/settings/DeclaredRows.tsx";
+import { read, request } from "@/lib/api.ts";
+import { here } from "@/lib/here.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { version as webVersion } from "../../../package.json";
-import { Fact } from "./rows.tsx";
+import { Previews } from "./Previews.tsx";
+import { useTrial } from "./use-trial.tsx";
 
 const PI_REPO = "https://github.com/earendil-works/pi";
 
@@ -50,10 +55,11 @@ export function AboutPage() {
           </p>
         </div>
       </header>
+      <Previews />
       <Section title="Version">
         <SettingsGroup>
           <Fact title="Web" action={<Mono>{webVersion}</Mono>}>
-            Running in this browser.
+            Running in {here}.
           </Fact>
           <Fact
             title="Core"
@@ -67,7 +73,19 @@ export function AboutPage() {
           >
             {about === undefined
               ? "Asking Core…"
-              : `On branch ${about.branch ?? "unknown"}, Node ${about.node}. To restart it gracefully, run mise run restart.`}
+              : `${about.app === undefined ? `From a folder of code, on branch ${about.branch ?? "unknown"}` : `From ${about.app}`}, Node ${about.node}.`}
+          </Fact>
+          <Fact
+            title="Fence"
+            action={
+              <Mono>
+                {about === undefined ? "…" : about.unfenced ? "Off" : "On"}
+              </Mono>
+            }
+          >
+            {about?.unfenced
+              ? `Agents could answer for you: ${about.unfenced}.`
+              : "Agents cannot reach your keys or answer for you."}
           </Fact>
           <Updates />
         </SettingsGroup>
@@ -159,9 +177,9 @@ function Mono({ children }: { children: string }) {
 }
 
 /**
- * Whether the checkout's branch is behind its remote (Core asks every few hours; Check asks now), and Update now: Core
- * snapshots the conversations, moves the checkout forward, installs, builds and restarts, and puts everything back if
- * it does not come back healthy. The page reconnects by itself after the restart.
+ * Whether there is newer finished work (Core looks every hour; Check looks now), and Update now: the app gets a
+ * new version, which is built and tried first, and goes back by itself if it does not run well. The page reconnects by
+ * itself after the restart.
  */
 function Updates() {
   const fetched = useFetched<UpdateCheck>("/api/about/updates", 5000);
@@ -173,29 +191,40 @@ function Updates() {
       : fetched.value;
   const ask = async (path: string) => {
     setBusy(true);
-    const response = await fetch(path, { method: "POST" }).catch(
-      () => undefined,
-    );
+    const answer = await request<UpdateCheck>("POST", path);
     setBusy(false);
-    if (response?.ok === true) setCheck((await response.json()) as UpdateCheck);
-    else
-      setCheck({
-        at: Date.now(),
-        status: "unknown",
-        message: "Core did not answer.",
-      });
+    setCheck(
+      answer.ok
+        ? answer.value
+        : { at: Date.now(), status: "unknown", message: answer.problem },
+    );
     fetched.reload();
   };
+  const trial = useTrial(shown, () => {
+    setCheck(undefined);
+    fetched.reload();
+  });
   const running = shown?.running === true;
+  if (shown?.trial !== undefined)
+    return (
+      <Fact title="Trial" action={trial.buttons}>
+        {running
+          ? "Going back. Workstation restarts."
+          : (trial.problem ??
+            `You are trying ${shown.trial.commit}: ${shown.trial.subject}`)}
+        {trial.dialog}
+      </Fact>
+    );
   const last = shown?.last;
   const text = running
-    ? "Updating: Core restarts when the new version is ready, and goes back if it is not healthy."
+    ? "Making and trying the new version. Then Workstation restarts."
     : shown === undefined || shown.at === 0
       ? "Not checked yet."
       : shown.status === "current"
-        ? `Up to date with ${shown.upstream ?? "its remote"}.`
+        ? (shown.message ??
+          `Up to date with ${shown.upstream ?? "its source"}.`)
         : shown.status === "behind"
-          ? `A newer version is on ${shown.upstream ?? "its remote"}${shown.latest === undefined ? "" : ` (${shown.latest})`}.`
+          ? `${shown.ahead ?? "New"} ${shown.ahead === 1 ? "change" : "changes"} on ${shown.upstream ?? "its source"}, up to ${shown.latest ?? "now"}.`
           : (shown.message ?? "Could not tell.");
   return (
     <Fact
@@ -240,12 +269,8 @@ function Licences() {
   const show = async () => {
     setOpen(true);
     if (list !== undefined) return;
-    const response = await fetch("/api/licences").catch(() => undefined);
-    setList(
-      response?.ok === true
-        ? ((await response.json()) as { licences: Licence[] }).licences
-        : "Core could not list them.",
-    );
+    const found = await read<{ licences: Licence[] }>("/api/licences");
+    setList(found?.licences ?? "Core could not list them.");
   };
   if (!open)
     return (

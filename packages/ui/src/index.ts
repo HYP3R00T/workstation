@@ -11,6 +11,7 @@ export * from "./components/Folders.tsx";
 export * from "./components/Hint.tsx";
 export * from "./components/IconButton.tsx";
 export * from "./components/InfoTip.tsx";
+export * from "./components/keyboard-focus.ts";
 export * from "./components/ListRow.tsx";
 export * from "./components/Onboarding.tsx";
 export * from "./components/PageHeader.tsx";

@@ -1,0 +1,93 @@
+// Preferences, models and provider sign-ins.
+
+import {
+  AddAccount,
+  AddProvider,
+  ExtraModelKind,
+  LoginAnswer,
+  ModelOptions,
+  ModelRef,
+  OwnModelChange,
+  PreferencesPatch,
+  StartLogin,
+  ThinkingChoice,
+} from "@workstation/protocol";
+import { signedInAs } from "../../auth/auth.ts";
+import { changed } from "../../conversation/host/recording.ts";
+import { prunePicker } from "../../providers/picker.ts";
+import { RequestError } from "../../shared/errors.ts";
+import type { Api } from "../router.ts";
+
+export function modelsRoutes({ on, options }: Api): void {
+  const { providers, preferences } = options;
+  on("GET", "/api/preferences", () => preferences.get());
+  on("PATCH", "/api/preferences", async (c) => {
+    const patch = await c.body(PreferencesPatch);
+    const done = await preferences.patch(patch);
+    for (const [key, value] of Object.entries(patch.set ?? {}))
+      changed(
+        options.conversation.env.record,
+        key,
+        value ?? "the usual",
+        signedInAs(c.session),
+      );
+    return done;
+  });
+  on("GET", "/api/providers", () => providers.state());
+  on("PUT", "/api/model", async (c) => {
+    await providers.chooseModel(await c.body(ModelRef));
+    return providers.state();
+  });
+  on("PUT", "/api/model-options", async (c) => {
+    await providers.chooseOptions(await c.body(ModelOptions));
+    return providers.state();
+  });
+  on("PUT", "/api/thinking", async (c) => {
+    await providers.chooseThinking((await c.body(ThinkingChoice)).level);
+    return providers.state();
+  });
+  on("GET", "/api/extra-models/:id", (_, kind) => {
+    const known = ExtraModelKind.safeParse(kind);
+    if (!known.success) throw new RequestError(404, "No such kind of model.");
+    return options.extras.list(known.data);
+  });
+  on("GET", "/api/background-model", () => options.background.info());
+  on("POST", "/api/providers", async (c) => ({
+    id: await providers.addOwn(await c.body(AddProvider)),
+  }));
+  on("DELETE", "/api/providers/:id", async (_, id) => {
+    await providers.removeOwn(id);
+    await prunePicker(preferences, providers);
+  });
+  on("POST", "/api/providers/:id/accounts", async (c, id) => ({
+    id: await providers.addAccount(id, (await c.body(AddAccount)).name),
+  }));
+  on("POST", "/api/providers/:id/refresh", async (_, id) => ({
+    added: await providers.refreshModels(id),
+  }));
+  on("PUT", "/api/providers/:id/models", async (c, id) =>
+    providers.setOwnModel(await c.body(OwnModelChange), id),
+  );
+  on("GET", "/api/providers/:id/models", async (_, id) => ({
+    models: await providers.catalogOf(id),
+  }));
+  on("POST", "/api/providers/:id/login", async (c, id) =>
+    providers.startLogin(id, (await c.body(StartLogin)).method),
+  );
+  on("DELETE", "/api/providers/:id/credential", async (_, id) => {
+    await providers.disconnect(id);
+    // The provider's models leave the model picker with it.
+    await prunePicker(preferences, providers);
+    return providers.state();
+  });
+  on("POST", "/api/logins/:id/answer", async (c, id) => {
+    const { promptId, value } = await c.body(LoginAnswer);
+    providers.logins.answer(id, promptId, value);
+  });
+  on("POST", "/api/logins/:id/cancel", (_, id) => {
+    providers.logins.cancel(id);
+  });
+  on("DELETE", "/api/logins/:id", (_, id) => {
+    providers.logins.dismiss(id);
+  });
+}

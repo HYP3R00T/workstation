@@ -1,0 +1,223 @@
+// Opens what the host runs on: the tools, Durable over its SQLite file, and the workspace record in it.
+
+import { CodemodeSandbox } from "../../engine/codemode-sandbox.ts";
+import {
+  createRegistry,
+  defineExtension,
+  Harness,
+  hook,
+  type Report,
+  ToolTask,
+} from "../../engine/durable.ts";
+import { durableVersion } from "../../engine/durable-info.ts";
+import { createNodePiImages } from "../../engine/durable-pi-images.ts";
+import { openNodeSqliteStorage } from "../../engine/durable-sqlite.ts";
+import type { ImageProcessor } from "../../engine/durable-tools.ts";
+import { FencedEnv } from "../../engine/fenced-env.ts";
+import { providerOptionsExtension } from "../../providers/provider-options.ts";
+import { createStubToolGroup } from "../../scripted/tools.ts";
+import type { SecretStore } from "../../secrets/store.ts";
+import { given } from "../../shared/given.ts";
+import { skillsExtension } from "../../skills/skills.ts";
+import { movedPaths } from "../../storage/layout.ts";
+import { createToolCatalog, type ToolCatalog } from "../../tools/catalog.ts";
+import { Commands } from "../../tools/command/process.ts";
+import { type ConversationOptions, DEFAULT_RUN } from "../options.ts";
+import {
+  fromStored,
+  store,
+  WorkspaceDoc,
+  type WorkspaceState,
+} from "../workspace.ts";
+import { changePoints } from "./changes.ts";
+import { habitPoints } from "./habits.ts";
+import { hookPoints } from "./hook-points.ts";
+import { context } from "./part.ts";
+import type { HostParts } from "./parts.ts";
+import { recordPoints } from "./recording.ts";
+import { spendingPoints } from "./spending.ts";
+import { withSummaryModel } from "./summaries.ts";
+import { SIDE_LACKS } from "./tool-switches.ts";
+
+/** The storage was written by a newer Pi Durable than this Core runs. Durable cannot read it, so Core stops. */
+export class StorageTooNew extends Error {
+  constructor(path: string, detail: string) {
+    super(
+      `${path} was written by a newer Pi Durable than this Core uses (${durableVersion}), so Core cannot open it ` +
+        `(${detail}). Upgrade Core's Durable, or move the file and its -wal and -shm files aside to start empty.`,
+    );
+    this.name = "StorageTooNew";
+  }
+}
+
+/**
+ * Durable over the store, with every tool registered. `host` is asked at each use: the tools work for conversations the
+ * host does not know until it is made from what this returns.
+ */
+export async function openEngine(
+  options: ConversationOptions,
+  host: () => HostParts | undefined,
+  onReport: (report: Report) => void,
+): Promise<{ harness: Harness; tools: ToolCatalog; images: ImageProcessor }> {
+  const registry = createRegistry();
+  // Images are prepared in a worker thread that starts on first use; code mode's sandbox loads QuickJS on first use.
+  const codemode = new CodemodeSandbox({
+    memoryLimitBytes: options.codemode?.memoryLimitBytes ?? 256 * 1024 * 1024,
+    ...given({ timeoutMs: options.codemode?.timeoutMs }),
+  });
+  const run = () => options.runDefaults?.() ?? DEFAULT_RUN;
+  const images = await createNodePiImages();
+  const tools = createToolCatalog(
+    [createStubToolGroup({ lineDelayMs: options.stubToolLineDelayMs })],
+    {
+      images,
+      codemode,
+      ...(options.secrets === undefined
+        ? {}
+        : {
+            secrets: {
+              values: (id: number) =>
+                (options.secrets as SecretStore).values(
+                  host()?.store.projectIdOf(id),
+                ),
+              all: () => (options.secrets as SecretStore).allValues(),
+            },
+          }),
+      ...(options.shorten === undefined ? {} : { shorten: options.shorten }),
+      commands: new Commands(options.commandsPath),
+      support: [
+        skillsExtension(
+          async (id) => host()?.skills.conversationSkills(id) ?? undefined,
+        ),
+        defineExtension({
+          name: "workstation-edit-turns",
+          hooks: [
+            hook(ToolTask, {
+              beforeTool: async (call, api) => {
+                if (!SIDE_LACKS.includes(call.name)) return undefined;
+                const block = await host()?.runs.refuseEdit(
+                  Number(api.conversationId),
+                  String(call.arguments.path ?? ""),
+                );
+                return block === undefined ? undefined : { block };
+              },
+            }),
+          ],
+        }),
+        hookPoints(() => host()?.hooks),
+        habitPoints(() => host()?.habits),
+        spendingPoints(host),
+        changePoints(host),
+        // Last, so that it writes down what the others made of a call.
+        recordPoints(host),
+        providerOptionsExtension(
+          (id) => host()?.models.providerOptionsOf(id) ?? undefined,
+        ),
+      ],
+    },
+  );
+  tools.install(registry);
+  const models = withSummaryModel(options.models, {
+    chosen: () => options.summaryModel?.() ?? "",
+    refused: async (model) => host()?.spending.refusal(model, undefined),
+    lost: async (usage) => host()?.background.record("summaries", usage),
+    warn: (why) => host()?.env.log.warn(why),
+  });
+  const storage = await openNodeSqliteStorage(options.storagePath);
+  const harness = await Harness.open(
+    storage,
+    {
+      models,
+      registry,
+      onReport,
+      // Read at every use, so a change in Preferences applies from the next request.
+      settings: () => {
+        const { autoCompaction, compaction, retries } = run();
+        const extra = options.harness?.() ?? {};
+        return {
+          ...extra,
+          compaction: { enabled: autoCompaction, ...compaction },
+          retry: {
+            ...extra.retry,
+            enabled: retries > 0,
+            maxRetries: retries,
+          },
+        };
+      },
+      // No attribution headers: Workstation does not say its requests come from pi.
+      identity: { attribution: null },
+      // Folder tools run in the conversation's folder; a conversation without one gets none (see run-config.ts).
+      env: async ({ conversationId, cwd }) => {
+        if (cwd === undefined) return undefined;
+        const conversation = Number(conversationId);
+        await host()?.places.know(conversation);
+        return new FencedEnv({ cwd, conversation });
+      },
+    },
+    context,
+  );
+  // Scripts still running when Core stops resume in the next process's sandbox.
+  void harness.closed.then(() => codemode.close());
+  return { harness, tools, images };
+}
+
+/** The workspace as stored; a new store starts with the coordinator, its root conversation. */
+export async function openWorkspace(
+  harness: Harness,
+  options: ConversationOptions,
+): Promise<WorkspaceState> {
+  const root = await harness.root(context, {
+    agent: { model: options.defaultModel },
+  });
+  const stored = await harness.snapshot(WorkspaceDoc, context);
+  const kept = fromStored(stored ?? WorkspaceDoc.definition.initial());
+  let state =
+    options.workstationFolder === undefined
+      ? kept
+      : movedPaths(kept, options.workstationFolder());
+  if (state !== kept) {
+    const now = state;
+    await harness.commit(async (tx) => {
+      store(await tx.doc(WorkspaceDoc), now);
+    }, context);
+  }
+  if (state.coordinator === undefined) {
+    const agent = await root.agent(context);
+    const now = Date.now();
+    state = {
+      ...state,
+      coordinator: root.id,
+      conversations: [
+        {
+          id: root.id,
+          title: "Coordinator",
+          titled: true,
+          createdAt: now,
+          updatedAt: now,
+        },
+        ...state.conversations,
+      ],
+      ...(agent.model === undefined
+        ? {}
+        : {
+            model: {
+              provider: agent.model.provider,
+              modelId: agent.model.modelId,
+            },
+          }),
+      thinkingLevel: agent.thinkingLevel,
+    };
+    const first = state;
+    await harness.commit(async (tx) => {
+      store(await tx.doc(WorkspaceDoc), first);
+    }, context);
+  }
+  return state;
+}
+
+/** A failure to open the store as the owner should read it. */
+export function openingError(error: unknown, path: string): unknown {
+  return error instanceof Error && /has newer version/.test(error.message)
+    ? new StorageTooNew(path, error.message)
+    : error;
+}

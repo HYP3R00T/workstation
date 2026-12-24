@@ -6,7 +6,11 @@
 //   on another signed-in subscription, until the limit resets. From `switchAt` percent used, only conversations not
 //   already running on it move. The conversation's chosen model is never changed, and a paid API key is never used instead.
 import { readFile } from "node:fs/promises";
-import type { SubscriptionUsage } from "@workstation/protocol";
+import {
+  baseProvider,
+  resetNote,
+  type SubscriptionUsage,
+} from "@workstation/protocol";
 import {
   type AssistantMessage,
   clampThinkingLevel,
@@ -15,6 +19,7 @@ import {
 } from "../engine/ai.ts";
 import type { Logger } from "../logging/logger.ts";
 import { writePrivateFile } from "../storage/home.ts";
+import type { PlanUse } from "./spending.ts";
 
 type Stream = MutableModels["streamSimple"];
 type Model = Parameters<Stream>[0];
@@ -22,7 +27,7 @@ type Options = NonNullable<Parameters<Stream>[2]>;
 type Response = { status: number; headers: Record<string, string> };
 
 /** A window the provider reported: its length, the share used and when it starts over. */
-export type PlanWindow = {
+type PlanWindow = {
   hours: number;
   usedPercent: number;
   resetsAt?: number;
@@ -144,7 +149,7 @@ export function limitReached(
     : { until: now + TRY_AGAIN, known: false };
 }
 
-export type SubscriptionsOptions = {
+type SubscriptionsOptions = {
   path: string;
   models: Pick<MutableModels, "streamSimple" | "getModel" | "getProvider">;
   /** The owner's model picker, as "provider/model". */
@@ -192,6 +197,34 @@ export class Subscriptions {
       if (await this.#options.isSubscription(provider))
         shown.push(this.#shown(provider));
     return shown;
+  }
+
+  /** How far the plan is used that a request to this model would go to now; undefined when its provider has not said. */
+  async planOf(asked: {
+    provider: string;
+    id: string;
+  }): Promise<PlanUse | undefined> {
+    const model = this.#options.models.getModel(asked.provider, asked.id);
+    const { out } = this.#record(asked.provider);
+    const other =
+      out === undefined || model === undefined
+        ? undefined
+        : await this.#other(model, new Set(), Number.POSITIVE_INFINITY);
+    const { name, windows } = this.#shown(other?.provider ?? asked.provider);
+    const [most] = windows
+      .filter((window) => window.usedPercent !== undefined)
+      .sort((a, b) => (b.usedPercent ?? 0) - (a.usedPercent ?? 0));
+    const provider = other?.provider ?? asked.provider;
+    if (out !== undefined && other === undefined)
+      return { provider, name, usedPercent: 100, resetsAt: out.until };
+    return most === undefined
+      ? undefined
+      : {
+          provider,
+          name,
+          usedPercent: most.usedPercent ?? 0,
+          ...(most.resetsAt === undefined ? {} : { resetsAt: most.resetsAt }),
+        };
   }
 
   /** A line for Athena on the subscriptions that are out or nearly so; undefined when there are none. */
@@ -346,7 +379,8 @@ export class Subscriptions {
       );
       if (
         other === undefined ||
-        provider === model.provider ||
+        // Another account at the same provider is for other work, not for getting round this one's limit.
+        baseProvider(provider) === baseProvider(model.provider) ||
         tried.has(provider) ||
         this.#record(provider).out !== undefined ||
         this.#used(provider) >= below ||
@@ -464,7 +498,8 @@ export class Subscriptions {
               if (!answering) break;
               // Part of the answer is out already: the usual retry asks again, and that request starts on the other.
               event.error.errorMessage = `${provider} reached its usage limit part-way; going on with ${next.provider}/${next.id}. Please retry your request.`;
-            }
+            } else
+              event.error.errorMessage = `${text}\nUsage limit reached.${limit.known ? ` ${resetNote(limit.until)}` : ""}`;
           }
         }
         // An opening event without content is left out: the request may still move to another model.

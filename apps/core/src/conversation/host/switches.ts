@@ -1,0 +1,82 @@
+// The three levels of switches (defaults, project, conversation) that tools, skills, agents and hooks share.
+import type { Project } from "@workstation/protocol";
+import { WorkspaceError } from "../../shared/workspace-error.ts";
+import { applySwitches } from "../../tools/catalog.ts";
+import { replaced } from "../edits.ts";
+import {
+  projectOf,
+  type StoredConversation,
+  type WorkspaceState,
+} from "../workspace.ts";
+import { HostPart } from "./part.ts";
+
+/** What can be switched on or off at the three levels. */
+export type SwitchKind = "tools" | "skills" | "agents" | "hooks";
+
+export class Switches extends HostPart {
+  /** Sets one level's switches; `null` removes a switch so the level below decides again. */
+  setDefaultSwitches(
+    kind: SwitchKind,
+    change: Readonly<Record<string, boolean | null>>,
+  ): Promise<void> {
+    return this.store.update(async (state) => ({
+      ...state,
+      [kind]: applySwitches(state[kind], change),
+    }));
+  }
+
+  setProjectSwitches(
+    id: string,
+    kind: SwitchKind,
+    change: Readonly<Record<string, boolean | null>>,
+  ): Promise<Project> {
+    return this.store.change(async (state) => {
+      const { [kind]: current, ...rest } = this.store.project(state, id);
+      const switches = applySwitches(current, change);
+      const project: Project =
+        switches === undefined ? rest : { ...rest, [kind]: switches };
+      return {
+        state: {
+          ...state,
+          projects: replaced(state.projects, id, project),
+        },
+        result: project,
+      };
+    });
+  }
+
+  setConversationSwitches(
+    id: number,
+    kind: SwitchKind,
+    change: Readonly<Record<string, boolean | null>>,
+  ): Promise<void> {
+    return this.store.update(async (state) => {
+      const { [kind]: current, ...rest } = this.store.stored(state, id);
+      const switches = applySwitches(current, change);
+      const conversation: StoredConversation =
+        switches === undefined ? rest : { ...rest, [kind]: switches };
+      return {
+        ...state,
+        conversations: replaced(state.conversations, id, conversation),
+      };
+    });
+  }
+
+  levels(
+    kind: SwitchKind,
+    state: WorkspaceState,
+    conversation: StoredConversation | undefined,
+  ) {
+    return {
+      defaults: state[kind],
+      project: projectOf(state, conversation).project?.[kind],
+      conversation: conversation?.[kind],
+    };
+  }
+
+  checkNames(what: string, switches: Readonly<Record<string, unknown>>): void {
+    for (const name of Object.keys(switches))
+      if (!/^[A-Za-z0-9._-]{1,64}$/.test(name))
+        throw new WorkspaceError(400, `"${name}" is not ${what} name.`);
+  }
+}

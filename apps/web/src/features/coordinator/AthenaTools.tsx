@@ -1,28 +1,21 @@
-// The global coordinator's tools, on its own Preferences page: every tool it can have, in the Tools page's groups, each
-// with a switch for this conversation alone. The whole list folds; a row is a tool's name and opens to what it does and
-// its arguments. The admin tools (the coordinator's own) are on by default, and the file and shell tools and notes
-// start off; the rest follow the machine's switches on the Tools page. Every one can be switched here. A tool that cannot run here, such as the file tools
-// in a conversation with no folder, says so on its row. A project's coordinator has the admin and delegation tools for
-// its project only, and other conversations can switch the admin tools on for themselves, off by default.
+// The global coordinator's folders and tools, on its own Preferences page. Every tool it can have is listed, each with a
+// switch for this conversation alone: the admin tools (the coordinator's own) are on by default, the file and shell
+// tools and notes start off, and the rest follow the machine's switches on the Tools page. A tool that cannot run here,
+// such as the file tools in a conversation with no folder, says so on its row.
 import type { ConversationSetup, ToolCatalog } from "@workstation/protocol";
-import {
-  Badge,
-  CodeBlock,
-  CodeBlockActions,
-  CodeBlockContent,
-  CodeBlockCopyButton,
-  ErrorLine,
-  Hint,
-  ListRow,
-  onePerPath,
-  Section,
-  SwitchGroup,
-} from "@workstation/ui";
+import { Badge, ErrorLine, Hint, onePerPath, Section } from "@workstation/ui";
 import { FolderXIcon } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { AppFolders } from "@/components/AppFolders.tsx";
-import { toolGroupIcon } from "@/features/setup/tool-icons.ts";
+import { toolItems } from "@/features/switches/groups.tsx";
+import { SwitchList } from "@/features/switches/SwitchList.tsx";
+import {
+  type SwitchChange,
+  setSwitches,
+} from "@/features/switches/switches.ts";
+import { ToolDetails } from "@/features/switches/ToolDetails.tsx";
 import { call } from "@/lib/api.ts";
+import { useFetched } from "@/lib/use-fetched.ts";
 
 export function AthenaTools({
   name,
@@ -32,78 +25,48 @@ export function AthenaTools({
   /** After a switch is saved, for whatever shows what she receives. */
   onChange?: () => void;
 }) {
-  const [catalog, setCatalog] = useState<ToolCatalog>();
-  const [coordinator, setCoordinator] = useState<number>();
-  const [setup, setSetup] = useState<ConversationSetup>();
   const [error, setError] = useState<string>();
-  const [folders, setFolders] = useState<{ path: string; exists: boolean }[]>(
-    [],
+  const folders = useFetched<{ folders: { path: string; exists: boolean }[] }>(
+    "/api/workspace-folders",
   );
+  const catalog = useFetched<ToolCatalog>("/api/tools").value;
+  const coordinator = useFetched<{ coordinator: number }>("/api/workspace")
+    .value?.coordinator;
+  const setup = useFetched<ConversationSetup>(
+    coordinator === undefined
+      ? undefined
+      : `/api/conversations/${coordinator}/setup`,
+  );
+  if (setup.value === undefined || coordinator === undefined) return null;
   const changeFolders = async (body: { add?: string; remove?: string }) => {
-    const response = await fetch("/api/workspace-folders", {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    }).catch(() => undefined);
-    if (response === undefined) return "Could not reach Core.";
-    const result = (await response.json().catch(() => ({}))) as {
-      folders?: { path: string; exists: boolean }[];
-      error?: string;
-    };
-    if (!response.ok) return result.error ?? "The folder was not changed.";
-    setFolders(result.folders ?? []);
-    if (coordinator !== undefined) void load(coordinator);
-    return undefined;
+    const problem = await call("PUT", "/api/workspace-folders", body);
+    folders.reload();
+    setup.reload();
+    return problem;
   };
-  const load = useCallback(async (id: number) => {
-    const response = await fetch(`/api/conversations/${id}/setup`).catch(
-      () => undefined,
-    );
-    if (response?.ok) setSetup((await response.json()) as ConversationSetup);
-  }, []);
-  useEffect(() => {
-    void fetch("/api/workspace-folders")
-      .then((response) => (response.ok ? response.json() : undefined))
-      .then((body: { folders: typeof folders } | undefined) =>
-        setFolders(body?.folders ?? []),
-      );
-    void fetch("/api/tools")
-      .then((response) => (response.ok ? response.json() : undefined))
-      .then((body: ToolCatalog | undefined) => setCatalog(body));
-    void fetch("/api/workspace")
-      .then((response) => (response.ok ? response.json() : undefined))
-      .then((body: { coordinator: number } | undefined) => {
-        if (body === undefined) return;
-        setCoordinator(body.coordinator);
-        void load(body.coordinator);
-      });
-  }, [load]);
-  if (setup === undefined || coordinator === undefined) return null;
-  const set = (tools: Record<string, boolean>) => {
-    setError(undefined);
-    void call("PUT", `/api/conversations/${coordinator}/tools`, {
+  const change = async (tools: SwitchChange) => {
+    const problem = await setSwitches(
+      { at: "conversation", id: coordinator },
+      "tools",
       tools,
-    }).then((failed) => {
-      if (failed !== undefined) setError(failed);
-      else {
-        void load(coordinator);
-        onChange?.();
-      }
-    });
+    );
+    setError(problem);
+    setup.reload();
+    if (problem === undefined) onChange?.();
   };
-  const all = setup.groups.flatMap((group) => group.tools);
-  const details = (toolName: string) =>
-    catalog?.groups
-      .flatMap((group) => group.tools)
-      .find((tool) => tool.name === toolName);
+  const { groups } = setup.value;
+  const all = groups.flatMap((group) => group.tools);
+  /** The tool with its arguments, which a conversation's setup leaves out. */
+  const details = new Map(
+    catalog?.groups.flatMap((group) =>
+      group.tools.map(({ origin: _origin, ...tool }) => [tool.name, tool]),
+    ),
+  );
   return (
     <>
       <Section foldId="athena-workspace" title="Workspace folders">
         <AppFolders
-          folders={folders.map((folder) => ({
-            path: folder.path,
-            exists: folder.exists,
-          }))}
+          folders={folders.value?.folders ?? []}
           onAdd={onePerPath((path) => changeFolders({ add: path }))}
           onRemove={(path) => void changeFolders({ remove: path })}
         />
@@ -115,83 +78,33 @@ export function AthenaTools({
         count={`${all.filter((tool) => tool.enabled).length}/${all.length}`}
         countLabel={`${name}'s tools that are switched on`}
       >
-        {setup.groups.map((group) => {
-          const Icon = toolGroupIcon(group.id);
-          return (
-            <SwitchGroup
-              key={group.id}
-              id={`athena-tools:${group.id}`}
-              title={group.name}
-              icon={<Icon />}
-              hint={group.description}
-              on={group.tools.filter((tool) => tool.enabled).length}
-              of={group.tools.length}
-              switchLabel={`All ${group.name} tools for ${name}`}
-              onToggle={(checked) =>
-                set(
-                  Object.fromEntries(
-                    group.tools.map((tool) => [tool.name, checked]),
-                  ),
-                )
-              }
-            >
-              {group.tools.map((tool) => {
-                const info = details(tool.name);
-                const schema = (
-                  <CodeBlock
-                    key="schema"
-                    size="sm"
-                    aria-label={`${tool.name} schema`}
+        <SwitchList
+          id="athena-tools"
+          noun="tools"
+          where={` for ${name}`}
+          groups={toolItems(groups, (tool) => ({
+            on: tool.enabled,
+            switchLabel: `${tool.label} for ${name}`,
+            row: {
+              titleClassName: "w-44 shrink-0",
+              label: `${tool.label} details`,
+              muted: !tool.enabled,
+              meta: tool.name,
+              status:
+                tool.unavailable === undefined ? undefined : (
+                  <Hint
+                    label={tool.unavailable}
+                    render={<Badge variant="secondary" />}
                   >
-                    <CodeBlockActions>
-                      <CodeBlockCopyButton
-                        value={JSON.stringify(info?.parameters ?? {}, null, 2)}
-                        aria-label={`Copy ${tool.name} schema`}
-                      />
-                    </CodeBlockActions>
-                    <CodeBlockContent wrap className="max-h-80 text-xs">
-                      {JSON.stringify(info?.parameters ?? {}, null, 2)}
-                    </CodeBlockContent>
-                  </CodeBlock>
-                );
-                const description = (
-                  <p key="description" className="text-xs text-foreground/80">
-                    {tool.description}
-                  </p>
-                );
-                return (
-                  <ListRow
-                    key={tool.name}
-                    indent={1}
-                    title={tool.label}
-                    titleClassName="w-44 shrink-0"
-                    label={`${tool.label} details`}
-                    muted={!tool.enabled}
-                    meta={tool.name}
-                    status={
-                      tool.unavailable === undefined ? undefined : (
-                        <Hint
-                          label={tool.unavailable}
-                          render={<Badge variant="secondary" />}
-                        >
-                          <FolderXIcon className="mr-1 size-3" />
-                          Cannot run here
-                        </Hint>
-                      )
-                    }
-                    switchProps={{
-                      checked: tool.enabled,
-                      onChange: (checked) => set({ [tool.name]: checked }),
-                      label: `${tool.label} for ${name}`,
-                    }}
-                  >
-                    {[description, schema]}
-                  </ListRow>
-                );
-              })}
-            </SwitchGroup>
-          );
-        })}
+                    <FolderXIcon className="mr-1 size-3" />
+                    Cannot run here
+                  </Hint>
+                ),
+              children: <ToolDetails tool={details.get(tool.name) ?? tool} />,
+            },
+          }))}
+          onChange={(values) => void change(values)}
+        />
         <ErrorLine className="px-2">{error}</ErrorLine>
       </Section>
     </>

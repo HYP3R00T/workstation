@@ -2,14 +2,19 @@
 
 import {
   type AssistantBlock,
+  CARD_TOOL,
+  type CardAnswer,
   type Item,
   type Live,
   type Provenance,
   provenance,
+  RunStep,
+  type StudioSelection,
   type Text,
   type Usage,
   type UsageSummary,
 } from "@workstation/protocol";
+import { unwrap } from "../provenance/envelope.ts";
 import type { Usage as PiUsage } from "./ai.ts";
 import type { JsonValue } from "./chord-json.ts";
 import type {
@@ -33,6 +38,12 @@ export type UserEntryData = {
   text: string;
   clientId?: string;
   from?: Provenance;
+  /** Where the files it carried are kept. */
+  files?: string[];
+  /** The card it answers. */
+  card?: CardAnswer;
+  /** What was selected in a studio. */
+  selection?: StudioSelection;
 };
 
 /** The entry a message is stored as, its data plain JSON (Durable keeps no `undefined`). */
@@ -44,13 +55,10 @@ export function userEntry(data: UserEntryData): {
 }
 
 /** A plain `pi.user` entry is never the owner's: Core places the owner's as `USER_ENTRY`. It reads as Core's. */
-export const UNTAGGED_INPUT: Provenance = provenance(
-  { kind: "system" },
-  "notice",
-);
+const UNTAGGED_INPUT: Provenance = provenance({ kind: "system" }, "notice");
 
 /** How much of a long text goes out with a page or an event; the rest comes from `GET /api/messages/:id`. */
-export const PREVIEW_CHARS = {
+const PREVIEW_CHARS = {
   output: 2_000,
   text: 20_000,
   arguments: 2_000,
@@ -90,6 +98,31 @@ const textOf = (content: Content): string =>
 
 type Limits = { output?: number; text?: number; arguments?: number };
 const NO_LIMITS: Limits = {};
+
+/** The steps in a call's details, when its tool is made of steps. */
+function stepsIn(details: unknown): RunStep[] | undefined {
+  const steps = (details as { steps?: unknown } | null | undefined)?.steps;
+  const parsed = RunStep.array().safeParse(steps);
+  return parsed.success ? parsed.data : undefined;
+}
+
+/** Those of a running call, with the conversation of the agent that works on one now. */
+function liveSteps(
+  { callId, details }: { callId: string; details?: unknown },
+  nested: LiveState["nestedTools"],
+): { steps?: RunStep[] } {
+  const steps = stepsIn(details)?.map((step) => {
+    const slot = nested?.find(
+      (item) => item.callId === `${callId}/${step.call}`,
+    );
+    const child = (slot?.details as { conversationId?: unknown } | undefined)
+      ?.conversationId;
+    return typeof child === "number"
+      ? { ...step, conversationId: child }
+      : step;
+  });
+  return steps === undefined ? {} : { steps };
+}
 
 /** Maps one entry, or returns undefined for entries clients do not show. `full` leaves long texts whole. */
 export function toItem(entry: EntryRecord, full = false): Item | undefined {
@@ -131,6 +164,9 @@ export function toItem(entry: EntryRecord, full = false): Item | undefined {
         ...(data?.clientId === undefined ? {} : { clientId: data.clientId }),
         ...imageCount(message?.content),
         ...(data?.from === undefined ? {} : { from: data.from }),
+        ...(data?.files === undefined ? {} : { files: data.files }),
+        ...(data?.card === undefined ? {} : { card: data.card }),
+        ...(data?.selection === undefined ? {} : { selection: data.selection }),
       };
     }
     case "pi.user":
@@ -138,7 +174,7 @@ export function toItem(entry: EntryRecord, full = false): Item | undefined {
         kind: "user",
         id: entry.id,
         text: clip(
-          message ? textOf(message.content as Content) : "",
+          message ? unwrap(textOf(message.content as Content)) : "",
           limits.text,
         ),
         from: UNTAGGED_INPUT,
@@ -161,7 +197,8 @@ export function toItem(entry: EntryRecord, full = false): Item | undefined {
             name: block.name,
             arguments: clip(
               JSON.stringify(block.arguments, null, 2),
-              limits.arguments,
+              // A card is drawn from its arguments, so they go out whole.
+              block.name === CARD_TOOL ? undefined : limits.arguments,
             ),
           });
         }
@@ -182,8 +219,12 @@ export function toItem(entry: EntryRecord, full = false): Item | undefined {
         entry.data as { diagnostics?: ToolDiagnostic[] } | undefined
       )?.diagnostics;
       const durationMs = (message as { durationMs?: number }).durationMs;
-      const child = (message as { details?: { conversationId?: unknown } })
-        .details?.conversationId;
+      const { details } = message as { details?: unknown };
+      const child = (details as { conversationId?: unknown } | undefined)
+        ?.conversationId;
+      const steps = stepsIn(details);
+      const data = (details as { studioData?: unknown } | undefined)
+        ?.studioData;
       let text = textOf(message.content as Content);
       // Durable ends the model's copy with the remarks rendered; they are shown apart.
       if (diagnostics !== undefined && diagnostics.length > 0)
@@ -200,6 +241,8 @@ export function toItem(entry: EntryRecord, full = false): Item | undefined {
           : { diagnostics }),
         ...(durationMs === undefined ? {} : { durationMs }),
         ...(typeof child === "number" ? { conversationId: child } : {}),
+        ...(steps === undefined ? {} : { steps }),
+        ...(data === undefined ? {} : { data }),
         ...imageCount(message.content),
       };
     }
@@ -214,9 +257,21 @@ export function toItem(entry: EntryRecord, full = false): Item | undefined {
     kind: "note",
     id: entry.id,
     entryKind: entry.kind,
-    text: noteText(entry.kind, said !== ""),
-    ...(said === "" ? {} : { detail: clip(said, limits.text) }),
+    text: isOwnNote(entry)
+      ? "The agent started afresh, from its own note."
+      : noteText(entry.kind, said !== ""),
+    ...(said === "" ? {} : { detail: clip(unwrap(said), limits.text) }),
   };
+}
+
+/** Whether an entry is the note an agent went on from with `start_afresh`, rather than the owner's reset. */
+export function isOwnNote(entry: EntryRecord): boolean {
+  const message = entry.model?.[0];
+  return (
+    entry.kind === "pi.reset" &&
+    message?.role === "user" &&
+    textOf(message.content as Content).startsWith('<message from="agent" ')
+  );
 }
 
 function noteText(kind: string, handoff = false): string {
@@ -360,6 +415,7 @@ export function toLive(
       ...(tool.output === undefined
         ? {}
         : { output: clip(tool.output, PREVIEW_CHARS.liveOutput, "tail") }),
+      ...liveSteps(tool, live?.nestedTools),
     })),
     queued,
     ...(live?.runFailure === undefined

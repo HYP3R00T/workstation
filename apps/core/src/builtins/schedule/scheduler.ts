@@ -3,7 +3,7 @@
 // The owner (the web app) and an agent (the `schedule` tool) use the same store.
 
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { copyFile, readFile } from "node:fs/promises";
 import type {
   CreateSchedule,
   Provenance,
@@ -11,9 +11,12 @@ import type {
 } from "@workstation/protocol";
 import { provenance, Schedule, type ScheduleWhen } from "@workstation/protocol";
 import { z } from "zod";
-import { RequestError } from "../../errors.ts";
 import type { Logger } from "../../logging/logger.ts";
+import { RequestError } from "../../shared/errors.ts";
+import { given } from "../../shared/given.ts";
 import { writePrivateFile } from "../../storage/home.ts";
+import { type EventWhen, isEvent, type Look, promptWith } from "./events.ts";
+import { type Found, Offline } from "./found.ts";
 import { checkWhen, nextDue } from "./next.ts";
 
 /** What a schedule needs of Core to run: kept small so tests can stand in for the host. */
@@ -33,8 +36,24 @@ export type ScheduleRunner = {
     text: string,
     title: string | undefined,
     from: Provenance,
-  ): Promise<void>;
+  ): Promise<{ conversationId: number }>;
+  /** Looks for what an event rule waits for. */
+  look: Look;
+  /** Tells the owner, once, that a schedule keeps failing. */
+  failing(item: Schedule): Promise<void>;
 };
+
+/** A schedule as it is kept: with what an event rule has seen. */
+const Stored = Schedule.extend({ seen: z.array(z.string()).optional() });
+
+type Stored = z.infer<typeof Stored>;
+
+/** What everyone else sees of it. */
+function shown({ seen: _seen, ...item }: Stored): Schedule {
+  // An event has no time of its own; the next look is Core's business.
+  if (isEvent(item.when)) delete item.nextAt;
+  return item;
+}
 
 /** A schedule's messages: Core's, on the owner's standing order, which wakes the agent and approves nothing new. */
 export function scheduleProvenance(item: {
@@ -74,10 +93,20 @@ const File = z.object({ schedules: z.array(z.unknown()) });
 /** Runs kept per schedule. */
 const RUNS_KEPT = 10;
 
+/** An event rule that ran this often within `STORM_MS` most likely starts itself, and is switched off. */
+const STORM = RUNS_KEPT;
+const STORM_MS = 30 * 60_000;
+
+/** Failures in a row before the owner hears of it. */
+const TELL_AFTER = 2;
+
+/** GitHub items remembered as seen. */
+const SEEN_KEPT = 300;
+
 /** setTimeout's longest delay; a later time is reached by waking and setting it again. */
 const LONGEST = 2 ** 31 - 1;
 
-export type SchedulerOptions = {
+type SchedulerOptions = {
   path: string;
   runner: ScheduleRunner;
   log: Logger;
@@ -89,7 +118,13 @@ export class Scheduler {
   readonly #runner: ScheduleRunner;
   readonly #log: Logger;
   readonly #now: () => number;
-  #items: Schedule[] = [];
+  #items: Stored[] = [];
+  /** Of a newer version: kept as they are, for when it is back. */
+  #unread: unknown[] = [];
+  /** Event rules that take what is there now as seen at their next look. */
+  readonly #afresh = new Set<string>();
+  /** The schedule whose run is going in a conversation. */
+  readonly #going = new Map<number, string>();
   #timer: NodeJS.Timeout | undefined;
   #chain: Promise<unknown> = Promise.resolve();
   #saving: Promise<void> = Promise.resolve();
@@ -118,13 +153,17 @@ export class Scheduler {
     }
     try {
       const file = File.parse(JSON.parse(text));
-      // A record that no longer reads is dropped, and logged, rather than stopping Core.
+      // A record that does not read here is left alone.
       for (const raw of file.schedules) {
-        const parsed = Schedule.safeParse(raw);
+        const parsed = Stored.safeParse(raw);
         if (parsed.success) this.#items.push(parsed.data);
-        else this.#log.warn("dropped a schedule that could not be read");
+        else {
+          this.#unread.push(raw);
+          this.#log.warn("left a schedule alone that could not be read");
+        }
       }
     } catch (error) {
+      await copyFile(this.#path, `${this.#path}.unread`);
       this.#log.warn("could not read the schedules file", {
         error: String(error),
       });
@@ -141,7 +180,7 @@ export class Scheduler {
       .then(() =>
         writePrivateFile(
           this.#path,
-          `${JSON.stringify({ schedules: this.#items }, null, 2)}\n`,
+          `${JSON.stringify({ schedules: [...this.#items, ...this.#unread] }, null, 2)}\n`,
         ),
       );
     this.#saving = write;
@@ -164,6 +203,11 @@ export class Scheduler {
         item.nextAt <= now,
     );
     for (const item of late) {
+      // Looking can take a while, on GitHub: the timer does it at once, and Core starts meanwhile.
+      if (isEvent(item.when)) {
+        if (item.missed === "skip") this.#afresh.add(item.id);
+        continue;
+      }
       if (item.when.kind === "once" || item.missed === "run")
         await this.#fire(item.id);
       else this.#advance(item, now);
@@ -173,19 +217,28 @@ export class Scheduler {
   }
 
   list(): Schedule[] {
-    return this.#items.map((item) => ({ ...item }));
+    return this.#items.map(shown);
   }
 
   get(id: string): Schedule | undefined {
     const found = this.#items.find((item) => item.id === id);
-    return found === undefined ? undefined : { ...found };
+    return found === undefined ? undefined : shown(found);
   }
 
-  async create(input: CreateSchedule): Promise<Schedule> {
+  /** `studio` marks one a studio brought. */
+  async create(
+    input: CreateSchedule,
+    studio?: Schedule["studio"],
+  ): Promise<Schedule> {
     const now = this.#now();
     this.#check(input.when, now);
     const enabled = input.enabled !== false;
-    const item: Schedule = {
+    // Nobody's mail is looked at for one that is off; switching it on looks first.
+    const seen =
+      enabled || input.when.kind !== "mail"
+        ? await this.#baseline(input.when)
+        : undefined;
+    const item: Stored = {
       id: randomUUID().slice(0, 8),
       ...(input.title === undefined || input.title === ""
         ? {}
@@ -196,18 +249,32 @@ export class Scheduler {
       missed: input.missed ?? "run",
       enabled,
       createdAt: now,
+      ...given({ seen, studio }),
     };
     this.#setNext(item, now);
     this.#items.push(item);
     await this.#save();
     this.#arm();
-    return { ...item };
+    return shown(item);
   }
 
-  async update(id: string, patch: UpdateSchedule): Promise<Schedule> {
+  async update(
+    id: string,
+    patch: UpdateSchedule,
+    studio?: Schedule["studio"],
+  ): Promise<Schedule> {
     const item = this.#find(id);
+    if (studio !== undefined) item.studio = studio;
     const now = this.#now();
     if (patch.when !== undefined) this.#check(patch.when, now);
+    // What came while it was off, or before the rule changed, is not news.
+    const seen =
+      patch.when !== undefined || (patch.enabled === true && !item.enabled)
+        ? await this.#baseline(patch.when ?? item.when)
+        : item.seen;
+    if (seen === undefined) delete item.seen;
+    else item.seen = seen;
+    if (patch.enabled === true) delete item.failures;
     if (patch.title !== undefined) {
       if (patch.title === "") delete item.title;
       else item.title = patch.title;
@@ -226,7 +293,7 @@ export class Scheduler {
     this.#setNext(item, now);
     await this.#save();
     this.#arm();
-    return { ...item };
+    return shown(item);
   }
 
   async remove(id: string): Promise<void> {
@@ -241,13 +308,17 @@ export class Scheduler {
     this.#find(id);
     await this.#fire(id, true);
     await this.#save();
-    return { ...this.#find(id) };
+    return shown(this.#find(id));
   }
 
   /** When a rule would next run, from now; throws the reason when the rule is not valid. For the form's preview. */
-  preview(when: ScheduleWhen): number | undefined {
+  async preview(when: ScheduleWhen): Promise<number | undefined> {
     const now = this.#now();
     this.#check(when, now);
+    if (isEvent(when)) {
+      await this.#baseline(when);
+      return undefined;
+    }
     return nextDue(when, now, now);
   }
 
@@ -258,7 +329,119 @@ export class Scheduler {
     await this.#chain;
   }
 
-  #find(id: string): Schedule {
+  /** A conversation's run ended: `error` when it failed. It counts for the schedule that started it. */
+  async ended(conversationId: number, error?: string): Promise<void> {
+    const item = this.#items.find(
+      (found) => found.id === this.#going.get(conversationId),
+    );
+    if (item === undefined) return;
+    this.#going.delete(conversationId);
+    if (error === undefined) delete item.failures;
+    else {
+      item.lastStatus = "failed";
+      item.lastError = error;
+      const [run] = item.runs ?? [];
+      if (run !== undefined) Object.assign(run, { status: "failed", error });
+      await this.#failed(item);
+    }
+    await this.#save();
+  }
+
+  /** Counts a failure, and tells the owner once per row of them. */
+  async #failed(item: Stored): Promise<void> {
+    item.failures = (item.failures ?? 0) + 1;
+    if (item.failures === TELL_AFTER) await this.#tell(item);
+  }
+
+  async #tell(item: Stored): Promise<void> {
+    await this.#runner
+      .failing(shown(item))
+      .catch((error: unknown) =>
+        this.#log.warn("could not tell that a schedule fails", { error }),
+      );
+  }
+
+  /** What an event rule finds now, as seen; throws the owner a reason when it cannot look. */
+  async #baseline(when: ScheduleWhen): Promise<string[] | undefined> {
+    if (!isEvent(when)) return undefined;
+    try {
+      return (await this.#runner.look(when)).map((found) => found.id);
+    } catch (error) {
+      throw new ScheduleError(
+        400,
+        error instanceof Error ? error.message : "Core cannot look there.",
+      );
+    }
+  }
+
+  /** What is new for an event rule since the last look, which is then seen. */
+  async #news(item: Stored, when: EventWhen): Promise<Found[]> {
+    const all = await this.#runner.look(when);
+    if (this.#afresh.delete(item.id) || item.seen === undefined) {
+      item.seen = all.map((found) => found.id);
+      return [];
+    }
+    const seen = new Set(item.seen);
+    const news = all.filter(
+      (found) =>
+        !seen.has(found.id) &&
+        found.unfinished !== true &&
+        (found.at ?? item.createdAt) >= item.createdAt,
+    );
+    item.seen =
+      when.kind === "file"
+        ? // What is there: a file that goes and comes back is new again.
+          all
+            .filter((found) => seen.has(found.id) || found.unfinished !== true)
+            .map((found) => found.id)
+        : [...news.map((found) => found.id), ...item.seen].slice(0, SEEN_KEPT);
+    return news;
+  }
+
+  /** Looks, and runs the schedule when something is new. Returns whether there is anything to save. */
+  async #watch(item: Stored, when: EventWhen): Promise<boolean> {
+    const before = JSON.stringify(item.seen);
+    try {
+      const news = await this.#news(item, when);
+      if (news.length > 0) {
+        await this.#fire(item.id, false, news);
+        const { runs = [] } = item;
+        const oldest = runs[STORM - 1]?.at;
+        if (
+          oldest !== undefined &&
+          this.#now() - oldest < STORM_MS &&
+          runs.every((run) => run.manual !== true)
+        ) {
+          item.enabled = false;
+          item.lastStatus = "failed";
+          item.lastError = `It ran ${STORM} times within half an hour, so it was switched off. Its own work may start it again.`;
+          await this.#tell(item);
+        }
+      } else if (
+        item.lastStatus === "failed" &&
+        item.runs?.[0]?.status !== "failed"
+      ) {
+        // It could not look before, and now it can.
+        delete item.lastStatus;
+        delete item.lastError;
+        delete item.failures;
+        this.#setNext(item, this.#now());
+        return true;
+      }
+    } catch (error) {
+      if (!(error instanceof Offline)) {
+        item.lastStatus = "failed";
+        item.lastError = error instanceof Error ? error.message : String(error);
+        await this.#failed(item);
+        this.#setNext(item, this.#now());
+        return true;
+      }
+    }
+    this.#setNext(item, this.#now());
+    return JSON.stringify(item.seen) !== before;
+  }
+
+  #find(id: string): Stored {
     const found = this.#items.find((item) => item.id === id);
     if (found === undefined) throw new ScheduleError(404, "No such schedule.");
     return found;
@@ -276,14 +459,14 @@ export class Scheduler {
   }
 
   /** Sets `nextAt` from the rule: none when the schedule is off or finished. */
-  #setNext(item: Schedule, from: number): void {
+  #setNext(item: Stored, from: number): void {
     delete item.nextAt;
     if (!item.enabled || item.done === true) return;
     const next = nextDue(item.when, from, item.createdAt);
     if (next !== undefined) item.nextAt = next;
   }
 
-  #advance(item: Schedule, from: number): void {
+  #advance(item: Stored, from: number): void {
     this.#setNext(item, from);
   }
 
@@ -311,15 +494,24 @@ export class Scheduler {
   async #tick(): Promise<void> {
     if (this.#closed) return;
     const now = this.#now();
+    let changed = false;
     for (const item of [...this.#items]) {
       if (
         item.enabled &&
         item.done !== true &&
         item.nextAt !== undefined &&
         item.nextAt <= now
-      )
-        await this.#fire(item.id);
+      ) {
+        if (isEvent(item.when))
+          changed = (await this.#watch(item, item.when)) || changed;
+        else {
+          await this.#fire(item.id);
+          changed = true;
+        }
+      }
     }
+    // A look that found nothing is not worth a write.
+    if (!changed) return this.#arm();
     await this.#save().catch((error) =>
       this.#log.warn("could not save the schedules", { error: String(error) }),
     );
@@ -327,33 +519,46 @@ export class Scheduler {
   }
 
   /** Runs one schedule now and works out its next time. A failure is recorded on it and never stops the rest. */
-  async #fire(id: string, manual = false): Promise<void> {
+  async #fire(
+    id: string,
+    manual = false,
+    news: readonly Found[] = [],
+  ): Promise<void> {
     const item = this.#items.find((found) => found.id === id);
     if (item === undefined) return;
     const now = this.#now();
     try {
       const from = scheduleProvenance(item);
+      // By hand, an event rule runs as if the newest thing there had just come.
+      const found =
+        manual && isEvent(item.when)
+          ? (await this.#runner.look(item.when)).slice(0, 1)
+          : news;
+      const prompt = promptWith(item.prompt, item.when, found);
       if (item.where.kind === "conversation") {
         const sent = await this.#runner.send(
           item.where.conversationId,
-          item.prompt,
+          prompt,
           from,
         );
         item.lastStatus = sent.queued ? "queued" : "started";
+        this.#going.set(item.where.conversationId, item.id);
       } else {
-        await this.#runner.start(
+        const { conversationId } = await this.#runner.start(
           item.where.sectionId,
-          item.prompt,
+          prompt,
           item.title,
           from,
         );
         item.lastStatus = "started";
+        this.#going.set(conversationId, item.id);
       }
       delete item.lastError;
     } catch (error) {
       item.lastStatus = "failed";
       item.lastError = error instanceof Error ? error.message : String(error);
       this.#log.warn(`schedule ${item.id} failed`, { error: item.lastError });
+      await this.#failed(item);
     }
     item.lastRunAt = now;
     item.runs = [

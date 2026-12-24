@@ -1,7 +1,7 @@
 // The workers of one conversation for its tray: the conversations it delegated to (as a coordinator, or with
 // `admin_delegate`), and its subagents, each with the state its chip shows.
 import type { SubagentInfo, Workspace } from "@workstation/protocol";
-import { type RunState, runState } from "../conversations/run-state.ts";
+import { type RunState, runState } from "@/state/run-state.ts";
 
 /** A chip's state: the sidebar's, with "done" in place of idle, and "stopped" for work stopped before it answered. */
 export type WorkerState =
@@ -85,9 +85,11 @@ export function workersOf(
         title: titleOf(agent.task, `Subagent ${agent.id}`),
         state: !agent.running
           ? { kind: "done" }
-          : waiting
-            ? { kind: "waiting" }
-            : { kind: "working", since: agent.startedAt },
+          : agent.queued === true
+            ? { kind: "queued" }
+            : waiting
+              ? { kind: "waiting" }
+              : { kind: "working", since: agent.startedAt },
       };
     });
   return [...conversations, ...agents];

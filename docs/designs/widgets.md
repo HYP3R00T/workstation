@@ -1,0 +1,44 @@
+# Widgets
+
+A widget is a card on Home or on a project's page. All are shown in the same way, whoever made them: `packages/protocol/src/widgets.ts` describes one, and `apps/web/src/features/widgets` keeps the list and draws the frame.
+
+- **Files** in the `widgets/` folder of the owner's. Workstation puts its own there too, such as Usage and Git activity, so an agent changes those as it changes one it wrote, without touching Workstation's code: see [One file](#one-file).
+- **A studio's** are named in its `studio.json` and drawn by its web part with `ctx.widgets.add(id, component)`.
+
+A widget has an id that says where it is from (`own/usage`, `reading/queue`), a title, a Lucide icon and a size: its width in twelfths of the page and its height in rows. It draws only its content; the frame with the title is drawn around it, and one that fails says so in its own card. A widget from a file may be idle, as Working now is while nothing works, and then takes no place; it goes on in the background, so that it can come back.
+
+A studio's widget reads the studio's own routes with `ctx.api`, or a few of Workstation's with `ctx.workstation.get`, which only reads (`frame-paths.ts` lists them).
+
+## Where they sit
+
+A page that holds widgets is a surface: `home`, or `project:` and a project's ID. Its layout is an ordered list of widgets, each with its size. They flow through a grid of twelve columns in that order, and a smaller one fills a gap it fits; a narrow page has one column. An order holds up where fixed places do not: when a widget comes, goes or is idle, or the page is another width, the rest close up.
+
+Core keeps the layouts of all surfaces in `settings/surfaces.json` in the owner's folder and tells every open page of a change on the app's stream, so they are the same in each browser and an agent can arrange them too. A surface nobody arranged is as `START_LAYOUTS` in the protocol says. Every widget there is can be put on any surface, once on each. One whose studio is off keeps its place for when it is back.
+
+**Customize** arranges them: drag a widget, pull its corner, take it off, or add one. The keys do the same on the one in focus: arrows move it, Shift and arrows resize it, Delete takes it off.
+
+## One file
+
+`widgets/disk.html` is the widget `own/disk`: fields between two `---` lines, then a piece of HTML with its own styles and scripts. `apps/core/src/widgets/own.ts` lists the fields. A studio is a program with a folder, a build and tools; most wishes for Home are one number or a short list, and those need no more than this file.
+
+- **Data** is apart from the page, in `widgets/disk.json`. Core follows the folder, so whatever writes the file changes what the widget shows: an agent with its tool, a scheduled one, a script. The page reads it with `widget.data` and `widget.onData(listener)`.
+- **A command** can make the data instead (`refresh`, and `every` in minutes). Core runs it while a page is open, and takes what it writes, JSON or text. It runs as the owner, so it waits for their yes in the widget, given to the command and the files it names exactly as they are; a change in any asks again. The yes is kept on this computer, not in the owner's folder, so a copied folder starts nothing.
+- **An answer** goes back with `widget.answer(value)`: a button, a tick, a field. Core sends it to the conversation the file names. It is marked as information from a studio, not as the owner's word, because the page's own code decides what it says; and the app takes one only while the owner is really pressing something there.
+- **Workstation's own data** is read with `widget.read(path, listener)`, which gives it now and again as it changes: the same few routes a studio may read (`frame-paths.ts` lists them), and only read. The app follows the workspace as it changes, and the rest once a minute while the page is seen.
+- **A link** opens with `widget.open(address)` on a press: a place in the app (`#/c/12`), or a web address that stands whole in what the widget was given. It cannot open one it put together, so what it reads cannot leave in an address.
+
+`widget.rows`, `widget.ago`, `widget.idle` and a few styles save each file from writing the same list again; `widgets/page.ts` has them all.
+
+The page runs apart, as HTML cards in the chat do: a frame with an origin of its own, no network, no session and no way into the app. It gets the theme's colours as CSS variables and simple styles for text, tables and controls. When its script fails, the error stands in its own card.
+
+### Workstation's own
+
+They are in `apps/core/src/widgets/shipped`, and Core copies them to the owner's folder when it starts. `widgets/.shipped` there holds the mark of each text it wrote. A file that still has that mark is brought up to date with a new Workstation; a changed one is kept. **Customize** then shows the way back to the original on that widget, in colour when a newer one has come, and the tool has it as the action `original`. The text that was there is kept beside it as `<name>.changed.html`. One the owner deleted stays away. Changes are not merged: a merge of two pages by lines is right too seldom, and an agent that is asked can read both.
+
+## In a project and in the chat
+
+A project's Overview ends with its own surface, and a widget there is told which project it is on (`widget.project`, `projectId` for a studio's), so the Git ones show that project's work. The `widgets` tool with the action `show` draws a widget in the conversation; it is the same widget, live, and not a copy of what it said then.
+
+## Agents
+
+One tool, `widgets`, does all of it: list, create, source, update, original, place, remove, delete, show and look. It is a rarely used tool, which `abilities` loads. A new widget goes on Home unless the agent says otherwise, because that is what people ask for. `look` opens the page in a browser of its own, as `studio_screen` does, and gives a picture of the widget alone. An agent cannot allow a widget's command.

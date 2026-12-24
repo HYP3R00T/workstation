@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { scriptedCore } from "../testing/scripted-core.ts";
 import {
   Auth,
   LOGIN_CODE_TTL_MS,
+  PAGE_KEY,
   RateLimit,
   readCookie,
   SESSION_COOKIE,
@@ -75,8 +77,8 @@ test("a revoked session stops working, also after a restart", async () => {
     const two = await auth.redeem(auth.issueCode().code, "two");
     assert.ok(one.ok && two.ok);
     if (!one.ok || !two.ok) return;
-    assert.equal(await auth.revoke(one.id), true);
-    assert.equal(await auth.revoke(one.id), false);
+    assert.deepEqual(await auth.revoke(one.id), [one.id]);
+    assert.deepEqual(await auth.revoke(one.id), []);
     assert.equal(auth.isSession(one.session), false);
     assert.equal(auth.isSession(two.session), true);
     const reopened = await Auth.open(paths);
@@ -101,4 +103,39 @@ test("each machine folder gets a session cookie name of its own", () => {
   const preview = sessionCookieName("/home/me/.workstation-preview", live);
   assert.match(preview, /^workstation_session_[0-9a-f]{12}$/);
   assert.notEqual(preview, sessionCookieName("/tmp/other", live));
+});
+
+test("a stolen cookie reads, and changes nothing", async () => {
+  const scripted = await scriptedCore();
+  try {
+    const { core, cookie, request } = scripted;
+    const key = "k".repeat(64);
+    const hold = (key: string) => request("POST", "/api/session/page", { key });
+    assert.ok((await hold(key)).status < 300);
+    // A page that went away before it heard the answer asks again.
+    assert.ok((await hold(key)).status < 300);
+    // What a server on another port gets when the person opens its page.
+    const change = (key?: string) =>
+      fetch(`${core.url}/api/sections`, {
+        method: "POST",
+        headers: {
+          cookie,
+          "content-type": "application/json",
+          ...(key === undefined ? {} : { [PAGE_KEY]: key }),
+        },
+        body: JSON.stringify({ name: "Made by a thief" }),
+      });
+    assert.equal((await change()).status, 403);
+    assert.equal((await change("guessed")).status, 403);
+    assert.equal((await hold("t".repeat(64))).status, 409);
+    assert.equal((await change("t".repeat(64))).status, 403);
+    assert.notEqual((await change(key)).status, 403);
+    assert.equal((await request("GET", "/api/session")).status, 200);
+    // The key is on disk only as a hash, and still holds after a restart.
+    const stored = await readFile(core.home.sessions, "utf8");
+    assert.equal(stored.includes(key), false);
+    assert.match(stored, /"page":/);
+  } finally {
+    await scripted.close();
+  }
 });

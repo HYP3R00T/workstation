@@ -4,6 +4,7 @@ import type { ProviderState } from "@workstation/protocol";
 import type { Logger } from "../logging/logger.ts";
 import type { PreferencesStore } from "../preferences/store.ts";
 import type { ProviderHost } from "./host.ts";
+import { newer, newestOf } from "./versions.ts";
 
 /** The refs ("provider/model") whose provider is connected, in their order. */
 export function connectedOnly(
@@ -57,31 +58,6 @@ const STARTERS: Record<string, readonly RegExp[]> = {
   "openai-codex": GPT,
 };
 
-/** The numbers in an id, for "newest": claude-opus-5-5 is [5, 5]. A dated snapshot's 8-digit date never wins. */
-function version(id: string): number[] {
-  return (id.match(/\d+/g) ?? []).map(Number).filter((part) => part < 1e7);
-}
-
-function newer(a: string, b: string): boolean {
-  const left = version(a);
-  const right = version(b);
-  for (let at = 0; at < Math.max(left.length, right.length); at++) {
-    const difference = (left[at] ?? -1) - (right[at] ?? -1);
-    if (difference !== 0) return difference > 0;
-  }
-  return a < b;
-}
-
-/** The newest of `ids` in a family. */
-function newestOf(family: RegExp, ids: readonly string[]): string | undefined {
-  return ids
-    .filter((id) => family.test(id))
-    .reduce<string | undefined>(
-      (best, id) => (best === undefined || newer(id, best) ? id : best),
-      undefined,
-    );
-}
-
 /** The starter models of `provider` among `ids`, as picker refs ("provider/model"), best first. */
 export function starterModels(
   provider: string,
@@ -97,7 +73,7 @@ export function starterModels(
  * Puts a newly connected provider's starter models at the end of the picker, unless the picker already holds one of
  * its models (a reconnect keeps the owner's own choice).
  */
-export async function seedPicker(
+async function seedPicker(
   preferences: PreferencesStore,
   providers: ProviderHost,
   provider: string,
@@ -186,7 +162,7 @@ export async function offerNewVersions(
 }
 
 /** How new conversations start after a provider's first sign-in: its model, the effort, and for OpenAI short answers. */
-export type StartingChoice = {
+type StartingChoice = {
   modelId: string;
   thinking: string;
   answerLength?: "low";

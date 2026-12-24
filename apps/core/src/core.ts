@@ -1,39 +1,51 @@
 // Starting and stopping Core: the lock, the conversation, the web address and the discovery file.
 
-import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { resolve } from "node:path";
+import { PROTOCOL_VERSION } from "@workstation/protocol";
 import {
   type AdminMode,
   DEFAULT_ADMIN_MODE,
 } from "@workstation/protocol/settings";
 import { Auth, sessionCookieName } from "./auth/auth.ts";
-import { admin } from "./builtins/admin/admin.ts";
+import { admin } from "./builtins/admin/ops.ts";
 import {
   extraModels,
-  Scheduler,
-  scheduleItem,
+  mediaTools,
+  type Scheduler,
   scheduling,
+  studioTools,
+  visitor,
+  widgetTools,
 } from "./builtins/kernel.ts";
 import { ActivityLog } from "./conversation/activity-log.ts";
+import { sweepArchives } from "./conversation/archive-sweep.ts";
 import { harnessSettingsFrom } from "./conversation/harness-settings.ts";
 import { ConversationHost } from "./conversation/host.ts";
-import type { Provider } from "./engine/ai.ts";
-import { findNativePicker, type NativePicker } from "./files/native-picker.ts";
-import { findPathOpener, type PathOpener } from "./files/open-path.ts";
+import type { CoreOptions, Discovery, RunningCore } from "./core-types.ts";
+import { openFence } from "./fence/fence.ts";
+import { guard } from "./fence/guard.ts";
+import { findNativePicker } from "./files/native-picker.ts";
+import { findPathOpener } from "./files/open-path.ts";
 import { Terminals } from "./files/terminals.ts";
 import { createHandler } from "./http/handler.ts";
+import { Address } from "./http/listen.ts";
 import {
   createLogger,
   type Logger,
   type LogLevel,
   silentLogger,
 } from "./logging/logger.ts";
-import { Updates } from "./machine/about.ts";
+import { Backups } from "./machine/backups.ts";
+import { LoadHistory } from "./machine/load.ts";
+import { ownLoginStart } from "./machine/login-start.ts";
+import { Updates } from "./machine/updates.ts";
+import { countsTo, Media } from "./media/media.ts";
 import { PreferencesStore } from "./preferences/store.ts";
+import { Previews } from "./previews/previews.ts";
+import { PromptShelf } from "./prompts/saved.ts";
+import { smallModelChoices } from "./providers/background.ts";
 import { createEchoProvider } from "./providers/echo.ts";
 import { ExtraModelChoice } from "./providers/extra-models.ts";
 import { ProviderHost } from "./providers/host.ts";
@@ -42,80 +54,34 @@ import {
   offerNewVersions,
   prunePicker,
 } from "./providers/picker.ts";
-import { createStubProvider } from "./providers/stub.ts";
+import { openScheduler } from "./scheduler.ts";
+import { createStubProvider } from "./scripted/provider.ts";
 import { SecretStore } from "./secrets/store.ts";
+import { DEFAULT_PORT, originAt } from "./shared/address.ts";
+import { COPY } from "./shared/copy.ts";
+import { UNUSED_MS } from "./shared/use.ts";
 import {
-  type DataFolder,
   dataUserHome,
-  type Home,
-  noteComputer,
-  prepareDataFolder,
+  emptyStaging,
+  guardedOf,
   prepareHome,
   removeFile,
   resolveDataFolder,
   resolveHome,
   writePrivateFile,
 } from "./storage/home.ts";
+import { openDataFolder } from "./storage/layout.ts";
 import { acquireLock } from "./storage/lock.ts";
-import { clearBuilds, StudioHost } from "./studios/host.ts";
+import { webIsOn } from "./storage/web-switch.ts";
+import { firstRoots } from "./studios/brings.ts";
+import { clearBuilds } from "./studios/builds.ts";
+import { StudioHost } from "./studios/host.ts";
 import { Rtk } from "./tools/rtk.ts";
 import { UsageDays } from "./usage/days.ts";
-import { Subscriptions } from "./usage/subscriptions.ts";
+import { openMeters } from "./usage/open.ts";
+import { WidgetHost } from "./widgets/host.ts";
 
-export const DEFAULT_PORT = 7431;
-/** Core listens on loopback only. */
-export const HOST = "127.0.0.1";
-
-export type CoreOptions = {
-  /** The machine folder: `~/.workstation` unless given (or `WORKSTATION_HOME`). */
-  home?: string;
-  /** The owner's folder, over `WORKSTATION_DATA` and the machine's setting. */
-  data?: string;
-  /** Reload a studio when its files change. On unless false. */
-  watchStudios?: boolean;
-  /** 0 picks a free port. */
-  port?: number;
-  /** The built web app to serve; leave out when the web dev server serves it. */
-  webDist?: string;
-  /** The web dev server's origin, which proxies to Core, such as `http://127.0.0.1:5173`. */
-  webOrigin?: string;
-  /** Start with the scripted stub model instead of the echo model: for tests and trying the interface. */
-  scripted?: boolean;
-  stubTokensPerSecond?: number;
-  stubToolLineDelayMs?: number;
-  /** More model providers, for tests. */
-  extraProviders?: readonly Provider[];
-  /** Where Core logs; by default ~/.workstation/logs/core.log and the terminal. */
-  log?: Logger;
-  /** With the default log, also print to the terminal. Default true. */
-  logToConsole?: boolean;
-  /** This computer's file picker; found on the machine unless given. `null` turns it off (tests). */
-  picker?: NativePicker | null;
-  /** Opens paths in the file manager; found on the machine unless given. `null` turns it off (tests). */
-  opener?: PathOpener | null;
-  /** The home folder skills are looked for in; the owner's own unless given (tests). */
-  userHome?: string;
-  /** Continue turns the last process left unfinished. On unless false (a preview on a copy of the data). */
-  resume?: boolean;
-};
-
-export type Discovery = {
-  pid: number;
-  url: string;
-  startedAt: string;
-  protocol: number;
-};
-
-export type RunningCore = {
-  readonly url: string;
-  readonly home: Home;
-  readonly data: DataFolder;
-  /** A fresh one-time login link. */
-  loginLink(): string;
-  /** Stops new turns and waits for running ones to end, at most `timeoutMs`; returns those still running. */
-  drain(timeoutMs: number): Promise<number[]>;
-  close(): Promise<void>;
-};
+export type { CoreOptions, Discovery, RunningCore } from "./core-types.ts";
 
 export async function startCore(
   options: CoreOptions = {},
@@ -131,23 +97,30 @@ export async function startCore(
     options.data ?? process.env.WORKSTATION_DATA,
   );
   const lock = acquireLock(home.lock);
+  // What a Core that was ended left there. Only one runs, and no agent does yet.
+  await emptyStaging(home);
   // One Core per owner's folder too: two machine folders may name the same one.
   let dataLock: ReturnType<typeof acquireLock> | undefined;
   let conversation: ConversationHost | undefined;
   let scheduler: Scheduler | undefined;
   let studioHost: StudioHost | undefined;
   let providers: ProviderHost | undefined;
-  let server: Server | undefined;
+  const address = new Address(
+    options.webOrigin ??
+      (options.pagePort === undefined ? undefined : originAt(options.pagePort)),
+  );
   let log: Logger = silentLogger;
   let unsubscribeLevel = () => {};
+  let unguard = () => {};
+  let unlimit = () => {};
   try {
     const auth = await Auth.open({
       tokenPath: home.token,
       sessionsPath: home.sessions,
     });
-    await prepareDataFolder(data);
-    dataLock = acquireLock(join(data.state, "core.lock"));
-    const newComputer = await noteComputer(home, data);
+    const opening = await openDataFolder(home, data);
+    dataLock = opening.lock;
+    unguard = guard(guardedOf(home, data));
     const preferences = await PreferencesStore.open(
       data.preferences,
       home.localPreferences,
@@ -164,9 +137,20 @@ export async function startCore(
       logger.setLevel(preferences.value("logging.level") as LogLevel),
     );
     logger.info("starting", { home: home.root, data: data.root });
+    if (opening.moved !== undefined)
+      logger.info("moved parts of your folder to their new names", {
+        ...opening.moved,
+      });
+    const fence = await openFence();
+    if (fence.on) logger.info("agents run inside the fence");
+    else
+      logger.warn("agents run without a fence, so they could answer for you", {
+        why: fence.why,
+      });
     providers = await ProviderHost.open({
       credentialsPath: home.credentials,
       deviceIdPath: home.deviceId,
+      ownPath: home.ownProviders,
       builtin: [
         options.scripted === true
           ? createStubProvider({
@@ -182,20 +166,11 @@ export async function startCore(
     // Before the conversations open: an unfinished turn may ask a model at once.
     const signIns = providers;
     const activity = await ActivityLog.open(home.activity, log);
-    const subscriptions = await Subscriptions.open({
-      path: home.subscriptions,
-      models: signIns.models,
-      picker: () => preferences.value("models.enabled"),
-      switchAt: () => Number(preferences.value("usage.switchAt")),
-      onSwitch: (from, to, why) =>
-        activity.add({
-          at: Date.now(),
-          kind: "switch",
-          title: from,
-          model: to,
-          text: why,
-        }),
-      isSubscription: (id) => signIns.isSubscription(id),
+    const { subscriptions, spending } = await openMeters({
+      home,
+      providers: signIns,
+      preferences,
+      activity,
       log,
     });
     const extras = new ExtraModelChoice(signIns.models, (kind) =>
@@ -205,16 +180,29 @@ export async function startCore(
         ),
       ),
     );
-    await extras.refresh();
-    extraModels.choice = extras;
-    extraModels.picker = () =>
+    const pickerModels = () =>
       preferences.value("models.enabled") as readonly string[];
+    const { background, learner } = smallModelChoices(
+      {
+        models: signIns.models,
+        picker: pickerModels,
+        isSubscription: (id) => signIns.isSubscription(id),
+        builtin: signIns.defaultModel.provider,
+      },
+      (key) => String(preferences.value(key) ?? ""),
+    );
+    const readChoices = () =>
+      Promise.all([extras, background, learner].map((item) => item.refresh()));
+    await readChoices();
+    extraModels.choice = extras;
+    extraModels.picker = pickerModels;
+    extraModels.background = () => background.chosen();
     const readCatalogs = () =>
       void signIns
         .refreshCatalogs()
-        .then(() => extras.refresh())
+        .then(readChoices)
         .catch((error: unknown) =>
-          logger.warn("could not list the image and decision models", {
+          logger.warn("could not list the accounts' models", {
             error,
           }),
         );
@@ -225,8 +213,14 @@ export async function startCore(
     };
     const secrets = await SecretStore.open(home.secrets, home.secretsKey);
     const rtk = new Rtk();
+    const studioRoots = await firstRoots(
+      [data.studioCode, home.studios],
+      data.studioConfig,
+      options.studios?.shipped,
+    );
     conversation = await ConversationHost.open({
       secrets,
+      studioRoots,
       workstationFolder: () => data.root,
       shorten: (command) =>
         preferences.value("tools.shortOutput") === false
@@ -234,17 +228,36 @@ export async function startCore(
           : rtk.rewrite(command),
       storagePath: data.durable,
       searchPath: home.search,
-      newComputer,
+      meaningPath: home.meaning,
+      hooksPath: home.hooks,
+      commandsPath: home.commands,
+      newComputer: opening.newComputer,
       models: providers.models,
       defaultModel: providers.defaultModel,
       subscriptions: () => subscriptions.line(),
+      spending,
       stubToolLineDelayMs: options.stubToolLineDelayMs ?? 15,
-      titleModel: () => preferences.value("chat.titleModel") as string,
+      background: () => background.chosen(),
+      decisions: extras,
       learning: () => preferences.value("coordinator.learning") !== false,
+      learner: () => learner.chosen(),
+      offers: () => preferences.value("learning.offers") !== false,
+      reviews: () =>
+        preferences.value("learning.review") as "off" | "daily" | "weekly",
+      habits: () => ({
+        promises: preferences.value("habits.promises") !== false,
+        corrections: preferences.value("habits.corrections") !== false,
+        failures: preferences.value("habits.failures") !== false,
+      }),
+      wholeHome: () => preferences.value("agents.wholeHome") === true,
+      undo: () => preferences.value("undo.keep") !== false,
+      versions: () => preferences.value("workstation.versions") === true,
       newConversation: () => ({
         model: String(preferences.value("models.defaultModel") ?? ""),
         thinking: String(preferences.value("models.defaultThinking") ?? "last"),
       }),
+      helperModel: () => String(preferences.value("models.helpers") ?? ""),
+      summaryModel: () => String(preferences.value("models.summaries") ?? ""),
       admin: {
         mode: () =>
           (preferences.value("coordinator.adminMode") as
@@ -275,6 +288,11 @@ export async function startCore(
           summarizeAt: Number(preferences.value("context.summarizeAt")) || 85,
         },
       }),
+      workerLimits: () => ({
+        atOnce: Number(preferences.value("agent.workersAtOnce")) || 0,
+        minutes: Number(preferences.value("agent.taskMinutes")) || 0,
+        tokens: Number(preferences.value("agent.taskTokens")) || 0,
+      }),
       harness: () => harnessSettingsFrom((key) => preferences.value(key)),
       codemode: {
         memoryLimitBytes:
@@ -292,52 +310,36 @@ export async function startCore(
       ...(options.resume === false ? { resume: false } : {}),
     });
     const opened = conversation;
+    extraModels.refusal = (conversation, model) =>
+      opened.spending.refusal(model, { conversation });
+    const media = await Media.open({
+      path: home.media,
+      refusal: (model, by) => opened.spending.refusal(model, by),
+      spent: countsTo(spending, opened.background),
+    });
+    mediaTools.media = media;
+    unlimit = preferences.subscribe(() => opened.spending.look());
     providers.attach({
-      get: () => opened.model(),
-      set: (model) => opened.setModel(model),
-      thinking: () => opened.thinkingLevel(),
-      setThinking: (level) => opened.setThinkingLevel(level),
-      options: () => opened.modelOptions(),
-      setOptions: (change) => opened.setModelOptions(change),
-      forget: (providerId) => opened.forgetProvider(providerId),
+      get: () => opened.models.model(),
+      set: (model) => opened.models.setModel(model),
+      thinking: () => opened.models.thinkingLevel(),
+      setThinking: (level) => opened.models.setThinkingLevel(level),
+      options: () => opened.models.modelOptions(),
+      setOptions: (change) => opened.models.setModelOptions(change),
+      forget: (providerId) => opened.models.forgetProvider(providerId),
     });
     await prunePicker(preferences, providers);
     await offerNewVersions(preferences, providers, log);
     await followConnections({
       preferences,
       providers,
-      leaveBuiltin: () => opened.leaveBuiltin(),
+      leaveBuiltin: () => opened.models.leaveBuiltin(),
       log,
     });
-    scheduler = await Scheduler.open({
-      path: data.schedules,
-      log,
-      runner: {
-        send: async (id, text, from) => {
-          const result = await opened.send(
-            id,
-            { clientId: randomUUID(), text, mode: "followUp" },
-            from,
-          );
-          await opened.addInbox(scheduleItem(id, text, from));
-          return { queued: result.status === "queued" };
-        },
-        start: async (sectionId, text, title, from) => {
-          const created = await opened.createConversation(
-            {
-              ...(sectionId === undefined ? {} : { sectionId }),
-              ...(title === undefined ? {} : { title }),
-              message: { clientId: randomUUID(), text },
-            },
-            from,
-          );
-          await opened.addInbox(scheduleItem(created.id, text, from));
-        },
-      },
-    });
+    scheduler = await openScheduler(data.schedules, opened, log);
+    opened.runs.onEnded = (id, error) => void scheduler?.ended(id, error);
     scheduling.scheduler = scheduler;
     scheduling.workspace = () => opened.workspace();
-    let url = "";
     const webDist =
       options.webDist !== undefined && existsSync(options.webDist)
         ? options.webDist
@@ -347,41 +349,97 @@ export async function startCore(
         `no web build at ${options.webDist}; run \`mise run build\` to serve the web app`,
       );
     }
-    const origins = () => {
-      const port = new URL(url).port;
-      const own = [`http://${HOST}:${port}`, `http://localhost:${port}`];
-      return options.webOrigin === undefined
-        ? own
-        : [...own, options.webOrigin];
-    };
-    const publicUrl = () => options.webOrigin ?? url;
-    await clearBuilds(data.studioData);
+    const publicUrl = () => address.page;
+    const sessionCookie = () =>
+      sessionCookieName(resolve(home.root), resolve(homedir(), ".workstation"));
+    await clearBuilds(home.sandboxes);
     const studios = await StudioHost.open({
-      home: home.studios,
+      roots: studioRoots,
+      scheduler,
+      providers,
+      secrets,
+      home: data.studioCode,
+      older: home.studios,
       data: data.studioData,
+      sandboxes: home.sandboxes,
+      saves: home.studioSaves,
+      yeses: opened.env.yeses,
       config: data.studioConfig,
       conversations: opened,
+      media,
       log,
-      ...(options.watchStudios === false ? { watch: false } : {}),
+      ...options.studios,
     });
     studioHost = studios;
+    studioTools.host = studios;
+    // A studio's screen opens in the web app, as someone signed in for that long only.
+    if (webDist !== undefined || options.webOrigin !== undefined)
+      studioTools.visit = visitor(
+        auth,
+        () => address.lasting,
+        sessionCookie,
+        publicUrl,
+      );
     const usageDays = await UsageDays.open(home.usageDays, async () => {
-      const { total, models } = await opened.usage();
+      const { total, models } = await opened.usage.usage();
       return { tokens: total.totalTokens, cost: total.cost, models };
     });
     // Athena's admin_usage reads the daily totals too.
     if (admin.ops !== undefined)
       admin.ops.usageDays = (count) => usageDays.list(count);
+    const widgets = await WidgetHost.open({
+      data,
+      yeses: home.widgets,
+      conversations: opened,
+      fromStudios: () =>
+        studios
+          .list()
+          .studios.flatMap(({ enabled, widgets }) =>
+            enabled ? (widgets ?? []) : [],
+          ),
+      log,
+      watch: options.studios?.watch !== false,
+    });
+    widgetTools.host = widgets;
     const terminals = new Terminals();
-    const updates = new Updates(home.core);
-    // Only the owner's own Core asks the remote on its own; tests and previews, with a machine folder of their own, never.
-    if (
-      options.home === undefined &&
-      process.env.WORKSTATION_HOME === undefined
-    )
-      updates.start();
+    const updates = new Updates(home);
+    const backups = new Backups(home, data.root, preferences);
+    // The owner's own Core; tests and previews have a machine folder of their own.
+    const own =
+      options.home === undefined && process.env.WORKSTATION_HOME === undefined;
+    const loginStart = ownLoginStart(own);
+    void loginStart
+      .refresh()
+      .catch((error: unknown) =>
+        log.warn("could not renew the login service", { error }),
+      );
+    const load = new LoadHistory();
+    load.start();
+    if (own) updates.start();
+    // A copy is for trying a change: it does nothing by itself, and has no previews of its own.
+    if (COPY === undefined) backups.start();
+    const previews =
+      COPY === undefined
+        ? new Previews({
+            home,
+            data: data.root,
+            projects: () =>
+              conversation?.store.state.projects.flatMap(
+                ({ folders }) => folders,
+              ) ?? [],
+            auth,
+            port: () => address.port,
+            log,
+          })
+        : undefined;
+    await previews?.open();
+    if (admin.ops !== undefined && previews !== undefined)
+      admin.ops.previews = { list: previews, page: publicUrl };
     const handler = createHandler({
+      load,
       updates,
+      backups,
+      loginStart,
       machineHome: home.root,
       folders: async () => ({
         folder: data.root,
@@ -395,9 +453,15 @@ export async function startCore(
       }),
       logs: home.logs,
       studios,
+      widgets,
+      prompts: new PromptShelf(data.prompts),
+      previews,
       usageDays,
       subscriptions,
+      spending,
       extras,
+      media,
+      background,
       terminals,
       secrets,
       rtk,
@@ -407,13 +471,8 @@ export async function startCore(
       preferences,
       scheduler,
       webDist,
-      origins,
-      publicUrl,
-      sessionCookie: () =>
-        sessionCookieName(
-          resolve(home.root),
-          resolve(homedir(), ".workstation"),
-        ),
+      address,
+      sessionCookie,
       log,
       picker:
         options.picker === undefined
@@ -424,39 +483,28 @@ export async function startCore(
           ? findPathOpener()
           : (options.opener ?? undefined),
     });
-    const http = createServer((req, res) => void handler(req, res));
-    server = http;
-    await new Promise<void>((resolve, reject) => {
-      http.once("error", reject);
-      http.listen(options.port ?? DEFAULT_PORT, HOST, () => resolve());
-    });
-    url = `http://${HOST}:${(http.address() as AddressInfo).port}`;
+    await address.listen(options.port ?? DEFAULT_PORT, handler);
+    await address.showPage(webIsOn(home.root), options.pagePort);
+    const { url } = address;
     const discovery: Discovery = {
       pid: process.pid,
       url,
       startedAt: new Date().toISOString(),
-      protocol: 1,
+      protocol: PROTOCOL_VERSION,
+      page: address.page,
     };
-    await writePrivateFile(
-      home.discovery,
-      `${JSON.stringify(discovery, null, 2)}\n`,
-    );
+    for (const path of [home.running, home.discovery])
+      await writePrivateFile(path, `${JSON.stringify(discovery, null, 2)}\n`);
     activity.add({ at: Date.now(), kind: "started", title: "Workstation" });
-    await scheduler.start();
-    // Archived conversations older than Preferences' days are deleted: once now, then every hour.
-    const sweepArchives = () =>
-      void opened
-        .deleteExpiredArchives(
-          Number(preferences.value("conversations.archiveDays")) || 0,
-        )
-        .catch((error: unknown) =>
-          log.warn("could not sweep archived conversations", {
-            error: String(error),
-          }),
-        );
-    sweepArchives();
-    const archiveSweep = setInterval(sweepArchives, 60 * 60 * 1000);
-    archiveSweep.unref();
+    if (COPY === undefined) await scheduler.start();
+    const endSweep =
+      COPY === undefined
+        ? sweepArchives(
+            opened,
+            () => Number(preferences.value("conversations.archiveDays")) || 0,
+            log,
+          )
+        : undefined;
     const providerHost = providers;
     const runningScheduler = scheduler;
     let closing: Promise<void> | undefined;
@@ -464,33 +512,44 @@ export async function startCore(
       url,
       home,
       data,
+      unused: () => address.use.unused(UNUSED_MS),
       loginLink: () => `${publicUrl()}/login?code=${auth.issueCode().code}`,
       drain: async (timeoutMs) => {
         // Scheduled messages wait for the next Core: none starts while this one drains.
         await runningScheduler.close();
         scheduling.scheduler = undefined;
-        return opened.drain(timeoutMs);
+        return opened.runs.drain(timeoutMs);
       },
       close: () => {
         closing ??= (async () => {
-          clearInterval(archiveSweep);
+          endSweep?.();
+          await previews?.close();
+          load.close();
+          widgets.close();
           updates.close();
+          backups.close();
           await terminals.closeAll();
           usageDays.close();
-          http.closeAllConnections();
-          await new Promise<void>((resolve) => http.close(() => resolve()));
+          await address.close();
           await runningScheduler.close();
           scheduling.scheduler = undefined;
+          studioTools.host = undefined;
+          widgetTools.host = undefined;
+          studioTools.visit = undefined;
           await studios.close();
           providerHost.close();
           await opened.close();
           await subscriptions.close();
+          await spending.close();
           await activity.close();
           await auth.flush();
           await removeFile(home.discovery);
+          await removeFile(home.running);
           dataLock?.release();
           lock.release();
           unsubscribeLevel();
+          unguard();
+          unlimit();
           logger.info("stopped");
           if (options.log === undefined) logger.close();
         })();
@@ -498,7 +557,7 @@ export async function startCore(
       },
     };
   } catch (error) {
-    server?.close();
+    await address.close();
     await studioHost?.close().catch(() => {});
     await scheduler?.close().catch(() => {});
     scheduling.scheduler = undefined;
@@ -507,6 +566,8 @@ export async function startCore(
     dataLock?.release();
     lock.release();
     unsubscribeLevel();
+    unguard();
+    unlimit();
     log.error("failed to start", { error });
     if (options.log === undefined) log.close();
     throw error;

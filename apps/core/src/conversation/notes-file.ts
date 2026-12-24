@@ -2,11 +2,12 @@
 // `notes.md` in the project's folder under the Workstation folder, where the owner can read and edit them like any
 // other file. The file is the truth: Core reads it before a conversation in the project answers, and keeps a copy in
 // the workspace so the notes have IDs and reach the screens. The coordinator writes it only through `admin_remember`
-// and `admin_forget`, so it needs no file tools. See docs/discovery/primitives.md.
+// and `admin_forget`, so it needs no file tools. See docs/designs/agents.md.
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { MemoryNote } from "@workstation/protocol";
+import { readOpen } from "../fence/guard.ts";
 import { folderName } from "./folders.ts";
 
 /** The most Athena's own notes may hold, in characters: they are in her prompt on every turn. */
@@ -65,7 +66,7 @@ export function parseNotes(text: string): string[] {
 /** The notes in the file at `path`; undefined when there is no such file. */
 export async function readNotes(path: string): Promise<string[] | undefined> {
   try {
-    return parseNotes(await readFile(path, "utf8"));
+    return parseNotes(await readOpen(path));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
     throw error;
@@ -105,6 +106,6 @@ export function notesFrom(
   return texts.map((text) => {
     const at = left.findIndex((note) => note.text === text);
     if (at >= 0) return left.splice(at, 1)[0] as MemoryNote;
-    return { id: newId(), scope, text, at: now };
+    return { id: newId(), scope, text, at: now, from: "file" };
   });
 }

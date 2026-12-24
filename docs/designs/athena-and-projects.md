@@ -1,0 +1,61 @@
+# Athena and projects
+
+Athena is the owner's coordinator above every project. Each project has a coordinator of its own, which starts workers; the owner reads it as the project's Lead everywhere, and "coordinator" stays in the code, the API and the profile files. The owner can talk to any of them. Their profiles are in `apps/core/src/profiles`; what they may do with Workstation itself is in the admin tools, `apps/core/src/builtins/admin`.
+
+## Who does what
+
+- **Athena** answers where things stand, makes small changes herself, and hands bigger work to a project's coordinator with `admin_delegate`.
+- **A coordinator** looks things up itself and gives every task that changes something to a worker. It reports with `admin_update_project`, which posts the update to Athena's chat without starting her turn.
+- **A worker** does one task and ends with a report.
+
+**Admin mode** (Preferences) is how far the admin tools may go: off, inspect, organize, settings or full. A call that needs more asks the owner on a card, and a yes raises the mode.
+
+## Who said what
+
+Every message carries who sent it, how far it is trusted and why it arrived, so another agent's request is never taken for the owner's approval (`packages/protocol/src/provenance.ts`, `apps/core/src/provenance/envelope.ts`).
+
+| Sent by                                        | Trust    |
+| ---------------------------------------------- | -------- |
+| The owner                                      | `owner`  |
+| Another agent: a delegation, a worker's report | `peer`   |
+| Core, a schedule, a studio                     | `system` |
+
+Core decides these; no client can set them. Only the owner's own words approve a step. When a coordinator passes work on with `forwardOwnerRequest`, Core attaches the owner's exact words, which approve what they say and nothing more.
+
+The model gets each message in an envelope with these facts. Anything in the text that looks like an envelope is escaped, so nobody can fake one.
+
+## What they know
+
+- **Briefing.** Before every answer Core adds a short summary of the state: projects, running work, questions waiting, the Inbox. It uses no model and is at most 2,000 characters.
+- **A project** has `notes.md`, which every conversation in it reads, and `lead.md`, how its coordinator runs it, in `projects/<name>/`.
+- **Search.** `search_conversations` finds what the owner and the agents said, never what tools printed, and with it the notes and text documents of a project (`search/pages.ts`). Every agent has it for its own project, Athena for everything. The palette and the thread list search the same index and open at the line; the palette also finds the notes and documents of every project, by name and by content, and shows them to read. Words that say nothing, such as in "that talk about caching", are left out, and what has all the words comes before what has some. Its index can be deleted at any time.
+- **Search by meaning** is off until the owner switches it on in Preferences, Memory. The switch gets one pinned file of 30 MB, potion-base-8M, and nothing is sent anywhere when searching. It is a table with a vector for each word piece, so it needs no package and no graphics card, and finds "keeping copies" for "caching". It reads English only and is weaker than a full model: published retrieval scores are 31 against 43 for all-MiniLM-L6-v2, which would need some 470 MB of packages. That is why it adds to the search by words and does not replace it (`search/vectors.ts`).
+- **Learning.** A small model reads each finished turn of a coordinator for things worth noting, and reviews of past work propose changes: [Learning](learning.md).
+
+Athena's files are in `coordinator/` in the owner's folder. The files are the truth, and Core reads them before each answer.
+
+| File           | What it holds                                                                             |
+| -------------- | ----------------------------------------------------------------------------------------- |
+| `persona.md`   | Her name, voice and focus                                                                 |
+| `operating.md` | How she works: a copy of `profiles/athena.md` that takes Workstation's updates by a merge. Where both changed the same lines both stay, and Athena is asked to tidy them |
+| `notes.md`     | One fact per line, at most 4,000 characters, always in her prompt                         |
+| `topics/*.md`  | Details, read when a task needs them                                                      |
+
+## The work ledger
+
+One row per piece of work: its project, who has it, its state, its result, and afterwards its model, tokens and how well it went (good, ok, redo, failed). Handing work out makes a row and the report settles it. Whether a row waits for the owner is read from the open questions, not stored. Athena moves rows with `admin_work`; the owner sees them in the Inbox. The last seven days by kind of work and model are on the Usage page and in the briefing.
+
+Core checks a worker's report against its tool calls: whether it was committed or pushed, and whether tests or checks passed. A claim that nothing shows sends the worker back once, and after that its parent reads what is missing. A decision model reads both where one is connected, else the background model does, in one call: most often about 4,000 tokens, and 12,000 for a long job. It is left out at a spending limit. Where the decision model is not sure, or neither answers, words and commands are matched, which misses claims in other words. `node scripts/measure-checks.ts` compares the two on examples (`conversation/grade.ts`).
+
+## Developing Workstation from inside it
+
+The rules for agents are in [AGENTS.md](../../AGENTS.md). The mechanism:
+
+- **Dev worktree.** A project with Dev worktree on has one worktree per repository beside its folder, `<folder>-dev` on the branch `dev`. Its workers take turns there and each turn first takes in the main branch's new commits. The folder the owner works in is not changed.
+- **Several at once.** Off by default, per project. A worker that finds the dev worktree taken gets one of its own, `<folder>-dev-<n>` on the branch `worker/<n>`, made from `dev`. When it reports, Core waits for the dev worktree, merges the branch into `dev` and removes the worktree. After a conflict nothing is merged, and the report names the files so the Lead can have the worker settle them. A worktree with uncommitted or unmerged work, or with files that `.gitignore` names and no build makes again, is never removed (`worktrees/worker-trees.ts`, `conversation/host/worker-places.ts`).
+- **`dev` in the owner's folder.** Then there is no dev worktree to share, and that folder is where work comes together: every worker gets a worktree of its own, one after the other or all at once by the same choice, and its commits are merged into the folder. Conflicts are found before the merge, so they never show there. What the owner has uncommitted stays; where a merge would touch it, git refuses and the report says so.
+- **Preview.** Athena tries a change with `admin_dev`, and sends the owner one link into their app, where the button is ([Previews](parts.md#previews)). A changed page runs on the owner's conversations; a changed Core on a copy of the data, which `scripts/preview.ts` starts from the first free port from 7531. The copy does nothing by itself: no unfinished turns, schedules, backups or studio timers. Projects' folders are the real ones, so an agent working in a preview changes real files. One that an agent starts has none of the sign-ins and secrets ([Safety](safety.md)).
+- **Merge.** `admin_merge` runs `scripts/merge-dev.ts`, and only on the owner's request. It merges in a temporary worktree, runs every check, puts the change through a pull request when the main branch has a remote, and moves the main branch here forward. What the owner runs does not change. Each run is written to `core/merges.jsonl`, from which Core settles the ledger row, also after a crash.
+- **Update.** What the owner runs is an [installed app](data-and-settings.md#the-installed-app) that agents can only read. `admin_dev` asks on a card to move it to a finished commit.
+
+`workstation chat` talks with Athena from a terminal. A card that comes up can be answered there once the owner allowed that terminal in the app ([Safety](safety.md#the-cards)); until then it is answered in the app.

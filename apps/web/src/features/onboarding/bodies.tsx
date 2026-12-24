@@ -23,25 +23,23 @@ import {
   FolderOpenIcon,
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
+import { AVATAR_SEEDS, Avatar } from "@/components/Avatar.tsx";
 import { FolderChooser } from "@/components/FolderChooser.tsx";
-import { workspaceApi } from "@/features/conversations/workspace.ts";
-import { AVATAR_SEEDS, Avatar } from "@/features/coordinator/Avatar.tsx";
 import { setHome, useHome } from "@/features/home/home.ts";
 import { useOwnPicture } from "@/features/home/own-picture.ts";
 import { SCENES } from "@/features/home/Scene.tsx";
-import {
-  LoginDialog,
-  ModelsPanel,
-  type Run,
-} from "@/features/models/ModelsPanel.tsx";
+import { LoginDialog } from "@/features/models/LoginDialog.tsx";
+import { ModelsPanel } from "@/features/models/ModelsPanel.tsx";
+import type { Run } from "@/features/models/model-lists.ts";
 import { ProviderLogo } from "@/features/models/ProviderLogo.tsx";
 import {
   STYLE_OPTIONS,
   savePersonalization,
 } from "@/features/personalization/PersonalizationPage.tsx";
-import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
+import { usePreferences } from "@/state/preferences.tsx";
+import { workspaceApi } from "@/state/workspace.ts";
 
 /** A labelled field, with an optional info button. */
 function Field({
@@ -145,7 +143,7 @@ export function FolderBody() {
             <span className="font-mono text-xs">{about?.nextFolder}</span>:
           </span>
           <code className="w-fit rounded bg-background px-2 py-1 text-xs select-all">
-            mise run restart
+            workstation restart
           </code>
           <span className="text-xs text-muted-foreground">
             This page carries on by itself once it is back.

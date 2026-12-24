@@ -1,0 +1,54 @@
+// How busy this machine is: its CPU, memory and disk now, the last minutes of them, and what uses the most.
+
+import { z } from "zod";
+
+/** `GET /api/machine`. */
+export const MachineLoad = z.object({
+  hostname: z.string(),
+  /** Logical CPUs. */
+  cores: z.number(),
+  /** Percent of all CPUs together, over the last few seconds. */
+  cpu: z.number(),
+  memoryUsed: z.number(),
+  memoryTotal: z.number(),
+  /** The disk that holds the home folder, when Core could read it. */
+  diskUsed: z.number().optional(),
+  diskTotal: z.number().optional(),
+});
+
+export type MachineLoad = z.infer<typeof MachineLoad>;
+
+export const LoadSample = z.object({
+  at: z.number(),
+  cpu: z.number(),
+  memory: z.number(),
+});
+
+export type LoadSample = z.infer<typeof LoadSample>;
+
+/** One program, all its processes together, by name only: command lines can hold secrets. */
+export const ProgramLoad = z.object({
+  name: z.string(),
+  /** Percent of all CPUs together. */
+  cpu: z.number(),
+  memory: z.number(),
+});
+
+export type ProgramLoad = z.infer<typeof ProgramLoad>;
+
+/** `GET /api/machine/detail`: read only while someone looks, because listing programs costs a little. */
+export const MachineDetail = z.object({
+  /** The last five minutes, oldest first. */
+  history: z.array(LoadSample),
+  /** The busiest programs, then `rest`; absent where this system does not say. */
+  programs: z
+    .object({
+      top: z.array(ProgramLoad),
+      /** Each studio that runs, with the programs it started. */
+      studios: z.array(ProgramLoad),
+      rest: ProgramLoad,
+    })
+    .optional(),
+});
+
+export type MachineDetail = z.infer<typeof MachineDetail>;

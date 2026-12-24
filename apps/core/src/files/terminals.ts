@@ -6,20 +6,16 @@ import { randomUUID } from "node:crypto";
 import { stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, isAbsolute } from "node:path";
-import type { TerminalInfo } from "@workstation/protocol";
+import type { TerminalEvent, TerminalInfo } from "@workstation/protocol";
 import { type IPty, spawn } from "node-pty";
-import { RequestError } from "../errors.ts";
+import { RequestError } from "../shared/errors.ts";
 
 /** How much of a shell's output is kept for a page that opens it later. */
 const KEEP_BYTES = 256 * 1024;
 /** At most this many shells at once. */
-export const MOST_TERMINALS = 16;
+const MOST_TERMINALS = 16;
 /** How long a shell has to end after the hang-up before it is killed outright. */
 const HANGUP_GRACE_MS = 1_000;
-
-export type TerminalEvent =
-  | { type: "output"; data: string }
-  | { type: "exit"; exitCode: number };
 
 type Shell = {
   info: TerminalInfo;

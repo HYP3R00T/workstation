@@ -1,0 +1,219 @@
+// What the pieces of the host share and never change: Durable, the models, the tool catalog and the preferences.
+import { dirname, join } from "node:path";
+import type { ModelRef } from "@workstation/protocol";
+import { AgentService } from "../../agents/service.ts";
+import { Computers } from "../../computers/computers.ts";
+import type { Models } from "../../engine/ai.ts";
+import type { Harness } from "../../engine/durable.ts";
+import type { ImageProcessor } from "../../engine/durable-tools.ts";
+import { HookService } from "../../hooks/service.ts";
+import type { Logger } from "../../logging/logger.ts";
+import type { BackgroundChoice } from "../../providers/background.ts";
+import type { ExtraModelChoice } from "../../providers/extra-models.ts";
+import type { SecretStore } from "../../secrets/store.ts";
+import { SkillService } from "../../skills/service.ts";
+import { resolveHome } from "../../storage/home.ts";
+import { RunRecord } from "../../storage/run-record.ts";
+import { Yeses } from "../../storage/yeses.ts";
+import type { ToolCatalog } from "../../tools/catalog.ts";
+import { MadeTools } from "../../tools/made/service.ts";
+import { McpServers } from "../../tools/server/service.ts";
+import type { Spending } from "../../usage/spending.ts";
+import {
+  type ConversationOptions,
+  DEFAULT_RUN,
+  type HabitSwitches,
+  NO_HABITS,
+  NO_WORKER_LIMITS,
+  type RunDefaults,
+  type WorkerLimits,
+} from "../options.ts";
+import type { SearchIndex } from "../search.ts";
+import type { WorkspaceState } from "../workspace.ts";
+import type { HostParts } from "./parts.ts";
+
+export type HostEnv = {
+  readonly harness: Harness;
+  readonly log: Logger;
+  readonly models: Models;
+  readonly defaultModel: ModelRef;
+  readonly background: BackgroundChoice["chosen"];
+  /** The decision models of the owner's accounts. */
+  readonly decisions: Pick<ExtraModelChoice, "chosen"> | undefined;
+  readonly subscriptions: () => string | undefined;
+  readonly spending: Spending | undefined;
+  readonly learning: () => boolean;
+  /** The model that learns from past work. */
+  /** What the owner chose for helpers; empty for the model of the agent that starts one. */
+  readonly helperModel: () => string;
+  readonly learner: BackgroundChoice["chosen"];
+  /** Whether work that repeats leads to an offer. */
+  readonly offers: () => boolean;
+  /** How often past work is reviewed. */
+  readonly reviews: () => "off" | "daily" | "weekly";
+  readonly habits: () => HabitSwitches;
+  /** Whether agents may change the owner's whole home folder. */
+  readonly wholeHome: () => boolean;
+  /** Whether what agents change in files can be undone. */
+  readonly undo: () => boolean;
+  /** Whether what agents change in the owner's folder is committed there. */
+  readonly versions: () => boolean;
+  readonly newConversation: () => { model: string; thinking: string };
+  readonly runDefaults: () => RunDefaults;
+  readonly workerLimits: () => WorkerLimits;
+  readonly tools: ToolCatalog;
+  readonly skills: SkillService;
+  readonly agents: AgentService;
+  readonly hooks: HookService;
+  readonly made: MadeTools;
+  readonly servers: McpServers;
+  /** What the owner agreed to on this computer. */
+  readonly yeses: Yeses;
+  /** Other computers of the owner's, where heavy work can run. */
+  readonly computers: Computers;
+  /** What ran, and what the owner agreed to. */
+  readonly record: RunRecord;
+  readonly secrets: SecretStore | undefined;
+  readonly workstationFolder: (() => string) | undefined;
+  /** The owner's folder was used on another computer, never on this one. */
+  readonly newComputer: boolean;
+  /** The index over past conversations, for the palette, the thread list and `search_conversations`; derived, and rebuilt when deleted. */
+  readonly search: SearchIndex;
+  /** Fits images sent in messages to the model. */
+  readonly images: ImageProcessor;
+};
+
+/** The owner's folder: the one given, or the one that holds the store. */
+export const ownerFolder = (options: ConversationOptions): string =>
+  options.workstationHome ?? dirname(dirname(options.storagePath));
+
+export const openRecord = (options: ConversationOptions): RunRecord =>
+  RunRecord.open(
+    options.machineHome === undefined
+      ? undefined
+      : resolveHome(options.machineHome).record,
+    options.log,
+  );
+
+export const openHooks = (
+  options: ConversationOptions,
+  record: RunRecord,
+): Promise<HookService> =>
+  HookService.open({
+    folder: join(ownerFolder(options), "hooks"),
+    file: options.hooksPath,
+    userHome: options.userHome,
+    studios: options.studioRoots,
+    log: options.log,
+    record,
+  });
+
+/** The tools and MCP servers kept as files; `host` is asked at each use. */
+export async function openMade(
+  options: ConversationOptions,
+  catalog: ToolCatalog,
+  host: () => HostParts | undefined,
+  record: RunRecord,
+): Promise<Pick<HostEnv, "made" | "servers" | "yeses" | "computers">> {
+  const home =
+    options.machineHome === undefined
+      ? undefined
+      : resolveHome(options.machineHome);
+  const secrets = (project?: string) => options.secrets?.values(project) ?? {};
+  const projectOf = (id: number) => host()?.store.projectIdOf(id);
+  const yeses = await Yeses.open(home?.yeses, record);
+  const shared = {
+    owner: ownerFolder(options),
+    userHome: options.userHome,
+    studios: options.studioRoots,
+    yeses,
+    catalog,
+    folderOf: (id: number) => {
+      const parts = host();
+      const stored = parts?.store.find(id);
+      return parts === undefined || stored === undefined
+        ? undefined
+        : parts.folders.folderOf(parts.store.state, stored);
+    },
+  };
+  return {
+    yeses,
+    computers: await Computers.open(home?.computers),
+    made: new MadeTools({ ...shared, secrets: (id) => secrets(projectOf(id)) }),
+    servers: await McpServers.open({
+      ...shared,
+      files:
+        home === undefined
+          ? undefined
+          : { servers: home.servers, signIns: home.serverSignIns },
+      secrets: (of) =>
+        secrets("project" in of ? of.project : projectOf(of.conversation)),
+      log: options.log,
+    }),
+  };
+}
+
+export function hostEnv(
+  options: ConversationOptions,
+  opened: Pick<
+    HostEnv,
+    | "harness"
+    | "tools"
+    | "search"
+    | "images"
+    | "hooks"
+    | "made"
+    | "servers"
+    | "yeses"
+    | "computers"
+    | "record"
+  >,
+  state: () => WorkspaceState,
+): HostEnv {
+  const userHome =
+    options.userHome === undefined ? {} : { userHome: options.userHome };
+  return {
+    ...opened,
+    log: options.log,
+    models: options.models,
+    defaultModel: options.defaultModel,
+    background:
+      options.background ??
+      (() => ({ missing: "There is no background model" })),
+    decisions: options.decisions,
+    subscriptions: options.subscriptions ?? (() => undefined),
+    spending: options.spending,
+    learning: options.learning ?? (() => false),
+    helperModel: options.helperModel ?? (() => ""),
+    learner:
+      options.learner ?? (() => ({ missing: "There is no learning model" })),
+    offers: options.offers ?? (() => false),
+    reviews: options.reviews ?? (() => "off"),
+    habits: options.habits ?? (() => NO_HABITS),
+    wholeHome: options.wholeHome ?? (() => false),
+    undo: options.undo ?? (() => true),
+    versions: options.versions ?? (() => false),
+    newConversation:
+      options.newConversation ?? (() => ({ model: "", thinking: "last" })),
+    runDefaults: options.runDefaults ?? (() => DEFAULT_RUN),
+    workerLimits: options.workerLimits ?? (() => NO_WORKER_LIMITS),
+    skills: new SkillService({
+      ...userHome,
+      workstationHome: ownerFolder(options),
+      studios: options.studioRoots,
+    }),
+    agents: new AgentService({
+      ...userHome,
+      owner: ownerFolder(options),
+      studios: options.studioRoots,
+      folders: () => ({
+        custom: state().customAgentRoots ?? [],
+        hidden: state().hiddenAgentRoots ?? [],
+        removed: state().removedAgentRoots ?? [],
+      }),
+    }),
+    secrets: options.secrets,
+    workstationFolder: options.workstationFolder,
+    newComputer: options.newComputer === true,
+  };
+}

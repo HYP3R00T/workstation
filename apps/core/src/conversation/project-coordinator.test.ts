@@ -17,6 +17,7 @@ import { after, before, describe, test } from "node:test";
 import { promisify } from "node:util";
 import type {
   ConversationInfo,
+  ConversationSetup,
   Item,
   Project,
   Workspace,
@@ -40,12 +41,16 @@ describe("project coordinator", () => {
   const run = promisify(execFile);
 
   const request = client(() => ({ url: core.url, cookie }));
-  const lastAnswer = (id: number, match: RegExp) =>
+  const answers = async (id: number) =>
+    (await allItems(core.url, cookie, 100, id)).filter(
+      (item) => item.kind === "assistant",
+    );
+  /** The last answer once it matches and there are more than `past`. */
+  const lastAnswer = (id: number, match: RegExp, past = 0) =>
     until(
       async () => {
-        const last = (await allItems(core.url, cookie, 100, id))
-          .filter((item) => item.kind === "assistant")
-          .at(-1);
+        const all = await answers(id);
+        const last = all.length > past ? all.at(-1) : undefined;
         const text = last === undefined ? "" : assistantText(last);
         return match.test(text) ? text : undefined;
       },
@@ -92,7 +97,7 @@ describe("project coordinator", () => {
     );
     assert.equal(first.status, 200);
     assert.equal(first.body.coordinatorOf, project.id);
-    assert.equal(first.body.title, "Coordinator");
+    assert.equal(first.body.title, "Lead");
     const second = await request<ConversationInfo>(
       "POST",
       `/api/projects/${project.id}/coordinator`,
@@ -136,11 +141,12 @@ describe("project coordinator", () => {
       (await request<Workspace>("GET", "/api/workspace")).body as Workspace
     ).coordinator;
     const names = async () => {
+      const past = (await answers(id)).length;
       await request("POST", `/api/conversations/${id}/messages`, {
         clientId: randomUUID(),
         text: "list your tools",
       });
-      const tools = await lastAnswer(id, /^agent:|^admin_list:/m);
+      const tools = await lastAnswer(id, /^agent:|^admin_list:/m, past);
       return tools
         .split("\n")
         .filter((line) => /^[a-z_]+: /.test(line))
@@ -181,6 +187,17 @@ describe("project coordinator", () => {
     assert.ok(names.includes("ask_human"));
     assert.ok(names.includes("read"));
     assert.ok(names.includes("write") && names.includes("bash"));
+    // What acts on all of Workstation is Athena's alone, and is not sent here.
+    assert.ok(names.includes("admin_list"));
+    for (const name of ["admin_delegate", "admin_questions"])
+      assert.ok(!names.includes(name), name);
+    const { groups } = (
+      await request<ConversationSetup>("GET", `/api/conversations/${id}/setup`)
+    ).body;
+    const delegate = groups
+      .flatMap((group) => group.tools)
+      .find((tool) => tool.name === "admin_delegate");
+    assert.equal(delegate?.unavailable, "Only for Athena");
     await request("POST", `/api/conversations/${id}/messages`, {
       clientId: randomUUID(),
       text: "show the system prompt",

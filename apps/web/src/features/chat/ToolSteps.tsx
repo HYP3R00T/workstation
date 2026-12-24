@@ -1,6 +1,6 @@
 // The agent's tool calls as compact lines: each call and its output share one line that opens to both, and a run of
 // calls in a row folds into one "N steps" line, so tool work takes little room in the transcript.
-import type { Text } from "@workstation/protocol";
+import type { RunStep, Text } from "@workstation/protocol";
 import {
   CodeBlock,
   CodeBlockContent,
@@ -22,13 +22,14 @@ import {
   WrenchIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { kindOf } from "@/features/files/kinds.ts";
 import { FileCard } from "@/features/files/viewer.tsx";
 import { studioCard, useStudios } from "@/features/studios/runtime.ts";
-import { StudioToolCard } from "@/features/studios/StudioToolCard.tsx";
+import { duration } from "@/lib/duration.ts";
+import { kindOf } from "@/lib/file-kinds.ts";
 import { ADMIN_STEPS, AdminCard } from "./AdminCard.tsx";
 import { DelegateCard } from "./DelegateCard.tsx";
 import { isHandoffCall } from "./delegate-args.ts";
+import { StudioToolCard } from "./StudioToolCard.tsx";
 
 /** One tool call with what came back, when it has. */
 export type ToolStep = {
@@ -39,6 +40,8 @@ export type ToolStep = {
   result?: {
     isError: boolean;
     output: Text;
+    /** The same as data, from a studio's tool. */
+    data?: unknown;
     /** Durable's remarks about the call, such as a cut output. */
     diagnostics?: readonly {
       severity: "info" | "warn" | "error";
@@ -48,6 +51,8 @@ export type ToolStep = {
     /** The child conversation a subagent call ran in. */
     conversationId?: number;
   };
+  /** How the steps of a tool made of steps stand. */
+  steps?: readonly RunStep[];
   /** Runs now; its output so far is `result.output`. */
   running?: boolean;
   /** Shows the rest of a cut output. */
@@ -283,19 +288,19 @@ export function summarize(json: string | undefined): string | undefined {
     "question",
   ]) {
     const value = record[key];
-    if (typeof value === "string" && value.trim() !== "") return oneLine(value);
+    if (typeof value === "string" && value.trim() !== "")
+      // `run_there` says where.
+      return oneLine(
+        key === "command" && typeof record.computer === "string"
+          ? `${record.computer}: ${value}`
+          : value,
+      );
   }
   const first = Object.values(record).find(
     (value): value is string =>
       typeof value === "string" && value.trim() !== "",
   );
   return first === undefined ? undefined : oneLine(first);
-}
-
-function duration(ms: number): string {
-  if (ms < 1000) return `${Math.round(ms)} ms`;
-  if (ms < 60_000) return `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)} s`;
-  return `${Math.floor(ms / 60_000)} min ${Math.round((ms % 60_000) / 1000)} s`;
 }
 
 function oneLine(text: string): string {

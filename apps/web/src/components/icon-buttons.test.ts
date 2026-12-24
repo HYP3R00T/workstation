@@ -1,4 +1,4 @@
-// Icon-first (docs/discovery/ui-conventions.md): a button that shows only an icon must say what it does, with an
+// Icon-first (docs/designs/ui-conventions.md): a button that shows only an icon must say what it does, with an
 // aria-label (IconButton and the message box's BoxButton take a required label and add the tooltip). This scan
 // fails on an icon-sized button whose opening tag has no aria-label.
 import assert from "node:assert/strict";

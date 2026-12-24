@@ -1,21 +1,25 @@
 // Finds skills on the machine: folders with a `SKILL.md`, in the Agent Skills format Claude Code, Codex and Pi share.
-// Roots are read in precedence order, nearest first: the project's `.agents/skills` and `.claude/skills` from its folder
-// up to the repository's root, then the owner's own folders, then vendor folders the owner added. The same folder
+// Roots are read in precedence order, nearest first (shared/places.ts), with the `.claude/skills` folders beside, then
+// what studios bring, the owner's added folders, Workstation's own and vendor folders that are switched on. The same folder
 // reached twice (by links) counts once; a later skill with a name already taken is listed as shadowed. Only
-// `SKILL.md` files are read. The design note is docs/discovery/advanced-controls-skills-workflows.md, section 4.
-import { readdir, readFile, realpath, stat } from "node:fs/promises";
+// `SKILL.md` files are read. The design note is docs/designs/agents.md
+import { readdir, realpath, stat } from "node:fs/promises";
 import { basename, dirname, extname, isAbsolute, join, sep } from "node:path";
 import type {
+  AbilityCard,
   SkillFileContent,
   SkillGroup,
   SkillInfo,
   SkillRoot,
   SkillScope,
 } from "@workstation/protocol";
+import { readBytes, readOpen } from "../fence/guard.ts";
+import { given } from "../shared/given.ts";
+import { ownerPlaces, projectPlaces } from "../shared/places.ts";
 import { parseFrontmatter, truthy } from "./frontmatter.ts";
 
 /** A root to look in. */
-export type RootSpec = {
+type RootSpec = {
   path: string;
   scope: SkillScope;
   label: string;
@@ -28,7 +32,7 @@ export type RootSpec = {
 /** Which group a root's skills are listed under. */
 export function groupOf(root: Pick<RootSpec, "label" | "scope">): SkillGroup {
   if (root.scope === "project") return "project";
-  if (root.scope === "custom") return "custom";
+  if (root.scope === "custom" || root.scope === "studio") return root.scope;
   if (root.label.startsWith("Claude")) return "claude";
   const byLabel: Record<string, SkillGroup> = {
     Workstation: "agnostic",
@@ -56,7 +60,7 @@ const NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
 const tokens = (chars: number) => Math.ceil(chars / 4);
 
 /** A skill's description in the list is cut to this length: the list is in every prompt, the file holds the rest. */
-export const LISTING_MAX = 200;
+const LISTING_MAX = 200;
 
 /** `text` on one line, cut to `max` characters. */
 export function oneLine(text: string, max = LISTING_MAX): string {
@@ -80,25 +84,6 @@ export function listingLine(
 export const listingRoot = (skill: Pick<SkillInfo, "path">): string =>
   dirname(dirname(skill.path));
 
-/** The folders a project folder's skills come from: the folder and each parent up to the repository's root. */
-export async function projectDirs(
-  folder: string,
-  userHome: string,
-): Promise<string[]> {
-  const dirs: string[] = [];
-  let current = folder;
-  for (;;) {
-    if (current === userHome) break;
-    dirs.push(current);
-    if (await exists(join(current, ".git"))) return dirs;
-    const parent = dirname(current);
-    if (parent === current) break;
-    current = parent;
-  }
-  // Outside a repository only the folder itself counts.
-  return dirs.slice(0, 1);
-}
-
 /** The owner's choices about roots: vendor roots switched on, roots hidden, and folders added by path. */
 export type RootChoices = {
   added: readonly string[];
@@ -106,6 +91,8 @@ export type RootChoices = {
   custom?: readonly string[] | undefined;
   /** Folders the owner took out of the list. */
   removed?: readonly string[] | undefined;
+  /** The folders of the studios that are on. */
+  studios?: readonly { path: string; label: string }[] | undefined;
 };
 
 /** Every root, nearest first. `added` are the vendor roots the owner switched on; `hidden` roots are only counted. */
@@ -121,33 +108,29 @@ export async function skillRoots(
   const { userHome } = options;
   const roots: RootSpec[] = [];
   if (options.folder !== undefined)
-    for (const dir of await projectDirs(options.folder, userHome)) {
-      roots.push({
-        path: join(dir, ".agents", "skills"),
-        scope: "project",
-        label: "Project .agents",
-        active: true,
-      });
-      roots.push({
-        path: join(dir, ".claude", "skills"),
-        scope: "project",
-        label: "Project .claude",
-        active: true,
-      });
+    for (const { path, base, label } of await projectPlaces(
+      "skills",
+      options.folder,
+      userHome,
+    )) {
+      roots.push({ path, scope: "project", label, active: true });
+      if (label === "Project .agents")
+        roots.push({
+          path: join(base, ".claude", "skills"),
+          scope: "project",
+          label: "Project .claude",
+          active: true,
+        });
     }
   roots.push(
-    {
-      path: join(options.workstationHome, "skills"),
-      scope: "user",
-      label: "Workstation",
-      active: true,
-    },
-    {
-      path: join(userHome, ".agents", "skills"),
-      scope: "user",
-      label: "Agents",
-      active: true,
-    },
+    ...ownerPlaces("skills", options.workstationHome, userHome).map(
+      ({ path, label }) => ({
+        path,
+        scope: "user" as const,
+        label,
+        active: true,
+      }),
+    ),
     {
       path: join(userHome, ".claude", "skills"),
       scope: "user",
@@ -162,6 +145,10 @@ export async function skillRoots(
       active: true,
     },
   );
+  for (const root of options.studios ?? [])
+    roots.push({ ...root, scope: "studio", active: true });
+  for (const path of options.custom ?? [])
+    roots.push({ path, scope: "custom", label: basename(path), active: true });
   if (options.builtIn !== undefined)
     roots.push({
       path: options.builtIn,
@@ -169,8 +156,6 @@ export async function skillRoots(
       label: "Built in",
       active: true,
     });
-  for (const path of options.custom ?? [])
-    roots.push({ path, scope: "custom", label: basename(path), active: true });
   const hidden = new Set(options.hidden ?? []);
   for (const root of roots) if (hidden.has(root.path)) root.active = false;
   for (const [path, label] of [
@@ -231,7 +216,7 @@ export async function viewFile(
   const type = IMAGES[extname(real).toLowerCase()];
   if (type !== undefined) {
     if (size > MAX_IMAGE_BYTES) return { file, bytes: size, kind: "large" };
-    const data = await readFile(real);
+    const data = await readBytes(real);
     return {
       file,
       bytes: size,
@@ -240,7 +225,7 @@ export async function viewFile(
     };
   }
   if (size > MAX_VIEW_BYTES) return { file, bytes: size, kind: "large" };
-  const data = await readFile(real);
+  const data = await readBytes(real);
   if (data.includes(0)) return { file, bytes: size, kind: "binary" };
   return { file, bytes: size, kind: "text", text: data.toString("utf8") };
 }
@@ -274,6 +259,24 @@ async function skillDirs(root: RootSpec): Promise<string[]> {
   return found;
 }
 
+/** What its frontmatter says about when to use it; undefined when it says nothing. */
+function cardOf(fields: Record<string, string>): AbilityCard | undefined {
+  const line = (key: string) =>
+    fields[key] === undefined
+      ? undefined
+      : oneLine(fields[key], 300) || undefined;
+  const names = (fields["goes-with"] ?? "")
+    .split(/[\s,]+/)
+    .filter((name) => name !== "" && name.length <= 80)
+    .slice(0, 10);
+  const card = given({
+    use: line("when-to-use") ?? line("when_to_use"),
+    avoid: line("when-not-to-use"),
+    with: names.length === 0 ? undefined : names,
+  });
+  return Object.keys(card).length === 0 ? undefined : card;
+}
+
 /** Reads one skill's `SKILL.md`; a skill that cannot be used comes back with a problem. */
 async function readSkill(dir: string, root: RootSpec): Promise<FoundSkill> {
   const path = join(dir, "SKILL.md");
@@ -285,6 +288,7 @@ async function readSkill(dir: string, root: RootSpec): Promise<FoundSkill> {
     root: root.path,
     scope: root.scope,
     group: groupOf(root),
+    ...(root.scope === "studio" ? { studio: root.label } : {}),
     bytes: 0,
     listingTokens: 0,
     modelInvocable: true,
@@ -300,7 +304,7 @@ async function readSkill(dir: string, root: RootSpec): Promise<FoundSkill> {
       status: "problem",
       problem: "SKILL.md is larger than 256 KB.",
     };
-  const text = await readFile(path, "utf8").catch(() => undefined);
+  const text = await readOpen(path).catch(() => undefined);
   if (text === undefined)
     return {
       ...base,
@@ -320,6 +324,7 @@ async function readSkill(dir: string, root: RootSpec): Promise<FoundSkill> {
     description,
     modelInvocable: !truthy(parsed.fields["disable-model-invocation"]),
     ...(parsed.fields.context?.trim() === "fork" ? { fork: true } : {}),
+    ...given({ card: cardOf(parsed.fields) }),
     ...(parsed.fields.agent?.trim()
       ? { agent: parsed.fields.agent.trim() }
       : {}),

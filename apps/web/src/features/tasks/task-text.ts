@@ -1,27 +1,104 @@
-// What a live task is and how it stands, in words.
+// What a live task is doing, in the owner's words: never the engine's names for its kinds, phases and states.
 import type { TaskInfo } from "@workstation/protocol";
+import { friendlyTime } from "@/features/schedules/form.ts";
+import { elapsed } from "@/state/run-state.ts";
 
-const KIND: Record<string, string> = {
-  "pi.generation": "Answer",
-  "pi.tool": "Tool call",
-  "pi.compaction": "Summary",
-  "workstation.reminder": "Reminder",
-  "workstation.repeating-reminder": "Repeating reminder",
-  "workstation.agent": "Background agent",
-  "workstation.agent-message": "Message to an agent",
-};
-
-export function label(task: TaskInfo): string {
-  if (task.conversations.length > 0) return "Subagent";
-  if (task.signals?.includes("workstation.ask-answer"))
-    return "Question for you";
-  return KIND[task.kind] ?? task.kind;
+/** Whether it sleeps until the owner answers its question. */
+export function asksOwner(task: TaskInfo): boolean {
+  return task.signals?.includes("workstation.ask-answer") === true;
 }
 
-export function state(task: TaskInfo): string {
-  if (task.stopping) return "stopping";
-  if (task.signals?.includes("pi.submission-settled")) return "waiting";
-  if (task.status === "sleeping" && task.until !== undefined)
-    return `until ${new Date(task.until).toLocaleTimeString()}`;
-  return task.status;
+/** What it is, for its Stop button. */
+export function label(task: TaskInfo): string {
+  if (task.conversations.length > 0) return "subagent";
+  switch (task.kind) {
+    case "pi.generation":
+      return "answer";
+    case "pi.tool":
+      return asksOwner(task) ? "question" : "tool";
+    case "pi.compaction":
+      return "summary";
+    case "workstation.reminder":
+    case "workstation.repeating-reminder":
+      return "reminder";
+    case "workstation.agent":
+      return "background agent";
+    case "workstation.agent-message":
+      return "message to an agent";
+    case "workstation.command":
+      return "command";
+    default:
+      return "background work";
+  }
+}
+
+/** Whether it sleeps until something happens, such as a command's end or a file's change. */
+const sleeps = (task: TaskInfo): boolean =>
+  task.signals?.includes("workstation.wake") === true;
+
+function doing(task: TaskInfo): string {
+  if (task.stopping) return "Stopping";
+  if (asksOwner(task)) return "Waiting on your answer";
+  if (sleeps(task)) return "Waiting";
+  if (task.conversations.length > 0) return "Subagent working";
+  switch (task.kind) {
+    case "pi.generation":
+      if (task.phase === "tools") return "Using tools";
+      return task.phase === "retry" ? "Trying again" : "Writing";
+    case "pi.tool":
+      return "Using a tool";
+    case "pi.compaction":
+      return "Summarizing the conversation";
+    case "workstation.reminder":
+    case "workstation.repeating-reminder":
+      return "Reminder";
+    case "workstation.agent":
+      return "Background agent working";
+    case "workstation.agent-message":
+      return "Waiting for another agent's answer";
+    case "workstation.command":
+      return task.about ?? "Running a command";
+    default:
+      return "Working in the background";
+  }
+}
+
+/** How it stands: "Waiting on your answer, 3m", or "Reminder, today at 8:40 PM" for one set for later. */
+export function stands(task: TaskInfo, now: number): string {
+  if (task.until !== undefined && !task.stopping)
+    return `${doing(task)}, ${friendlyTime(task.until, now)}`;
+  return task.since === undefined
+    ? doing(task)
+    : `${doing(task)}, ${elapsed(now - task.since)}`;
+}
+
+/**
+ * The rows for a thread's tasks. An answer's tool calls are part of the answer, so they get no row of their own; a
+ * question one of them asks is what the answer waits on, so the answer's row says that. A subagent keeps its row.
+ */
+export function taskRows(
+  tasks: readonly TaskInfo[],
+): { task: TaskInfo; says: TaskInfo }[] {
+  const ids = new Set(tasks.map((task) => task.id));
+  const partOf = (task: TaskInfo) =>
+    task.kind === "pi.tool" &&
+    task.conversations.length === 0 &&
+    task.owner !== undefined &&
+    ids.has(task.owner);
+  // The row a call belongs to: a call can make calls of its own, as a tool made of steps does.
+  const rowOf = (task: TaskInfo): number => {
+    const owner = partOf(task) && tasks.find(({ id }) => id === task.owner);
+    return owner ? rowOf(owner) : task.id;
+  };
+  return tasks
+    .filter((task) => !partOf(task))
+    .map((task) => {
+      const within = tasks.filter(
+        (item) => item !== task && rowOf(item) === task.id,
+      );
+      return {
+        task,
+        says: within.find(asksOwner) ?? within.find(sleeps) ?? task,
+      };
+    });
 }

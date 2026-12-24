@@ -20,7 +20,7 @@ import {
   ChevronUpIcon,
 } from "lucide-react";
 import { useId, useState } from "react";
-import { usePreferences } from "@/features/preferences/use-preferences.tsx";
+import { usePreferences } from "@/state/preferences.tsx";
 import { type Choice, pickerChoices } from "./ModelPicker.tsx";
 import { useModelNames, useProviderModels } from "./model-names.ts";
 import { ModelLogo, ProviderLogo } from "./ProviderLogo.tsx";

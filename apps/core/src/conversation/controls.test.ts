@@ -283,7 +283,7 @@ describe("Durable's conversation controls", () => {
     );
   });
 
-  test("Durable's tool search and code mode are offered, and code mode can be switched off", async () => {
+  test("Durable's tools and code mode are offered, and code mode can be switched off", async () => {
     const catalog = (
       await request<{ groups: { id: string; tools: { name: string }[] }[] }>(
         "GET",
@@ -298,7 +298,7 @@ describe("Durable's conversation controls", () => {
       "write",
       "edit",
       "bash",
-      "tool_search",
+      "abilities",
       "codemode",
     ])
       assert.ok(names.includes(name), name);

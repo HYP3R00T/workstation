@@ -22,7 +22,7 @@ const LAST_RESORT = /:(batch|free)$/;
 
 const NEEDS: Record<ExtraModelKind, string> = {
   image:
-    "Needs an account with image models, such as OpenRouter or Radius: connect one in Preferences, Models & providers",
+    "Needs an account with image models, such as OpenAI Codex (a ChatGPT sign-in), OpenRouter or Radius: connect one in Preferences, Models & providers",
   decision:
     "Needs an account with decision models, such as OpenRouter or OpenAI decisions (an OpenAI API key; a ChatGPT sign-in does not reach them): connect one in Preferences, Models & providers",
 };

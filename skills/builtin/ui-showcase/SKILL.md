@@ -1,11 +1,10 @@
 ---
-
 name: ui-showcase
 description: 'A Hello World for the interface: walks through every kind of thing a conversation can show, one step at a time, so a cosmetic change can be judged on one page. Use only when the person asks to see how the interface looks, for a visual check, or calls $ui-showcase. Not for real work.'
 disable-model-invocation: true
 enable-tool-groups: stub
 metadata:
-version: "1.0.0"
+  version: "1.0.1"
 ---
 
 # UI showcase

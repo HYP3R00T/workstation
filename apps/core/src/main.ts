@@ -1,35 +1,48 @@
 // Runs Core. With `--dev`, the web dev server (Vite) serves the web app and proxies to Core, and login links point
-// there; without it, Core serves the built web app itself.
+// there; without it, Core serves the built web app itself, with `--page` at the page's own port too.
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { StorageTooNew } from "./conversation/host.ts";
-import { DEFAULT_PORT, startCore } from "./core.ts";
+import { StorageTooNew } from "./conversation/host/open.ts";
+import { startCore } from "./core.ts";
+import { finishRestore } from "./lifecycle/restore.ts";
+import { DEFAULT_PORT, originAt, PAGE_PORT } from "./shared/address.ts";
+import { COPY } from "./shared/copy.ts";
+import { forgetLittleMemory } from "./shared/little-memory.ts";
+import { APP } from "./storage/app.ts";
+import { resolveHome } from "./storage/home.ts";
 import { CoreAlreadyRunning } from "./storage/lock.ts";
+import { SHIPPED_STUDIOS } from "./studios/manifest.ts";
+
+forgetLittleMemory();
 
 const { values } = parseArgs({
   options: {
     port: { type: "string" },
     dev: { type: "boolean", default: false },
+    page: { type: "boolean", default: false },
   },
 });
 
 const port = Number(
   values.port ?? process.env.WORKSTATION_CORE_PORT ?? DEFAULT_PORT,
 );
-const webOrigin = values.dev
-  ? `http://127.0.0.1:${process.env.WORKSTATION_WEB_PORT ?? 5173}`
-  : undefined;
+const pagePort = Number(process.env.WORKSTATION_WEB_PORT ?? PAGE_PORT);
+const webOrigin = values.dev ? originAt(pagePort) : undefined;
 
 // WORKSTATION_SCRIPTED=1 starts with the scripted stub model (`$ui-showcase`, trigger phrases) instead of the echo model.
 const scripted = process.env.WORKSTATION_SCRIPTED === "1";
 const tokensPerSecond = Number(process.env.WORKSTATION_STUB_TPS ?? 60);
 
 try {
+  // Before anything makes an empty folder where the owner's was.
+  await finishRestore(resolveHome());
   const core = await startCore({
     port,
     scripted,
     stubTokensPerSecond: tokensPerSecond,
     // A preview (scripts/preview.ts) runs on a copy of the owner's data: it leaves interrupted turns alone.
+    studios: { shipped: SHIPPED_STUDIOS },
+    ...(values.page ? { pagePort } : {}),
     resume: process.env.WORKSTATION_NO_RESUME !== "1",
     ...(webOrigin === undefined
       ? { webDist: fileURLToPath(new URL("../../web/dist", import.meta.url)) }
@@ -41,7 +54,9 @@ try {
   console.log(
     `core: open this one-time login link within 5 minutes: ${core.loginLink()}`,
   );
-  console.log("core: for another link, run `mise run login`");
+  console.log(
+    `core: for another link, run \`${APP === undefined ? "node apps/core/src/cli/workstation.ts login" : "workstation login"}\``,
+  );
   const stop = (signal: string) => {
     console.log(`core: ${signal}, stopping`);
     void core.close().then(() => process.exit(0));
@@ -63,6 +78,11 @@ try {
       stop(signal);
     });
   };
+  // The Workstation that made the copy takes it away then (previews/copy.ts).
+  if (COPY !== undefined)
+    setInterval(() => {
+      if (core.unused()) stop("nobody uses it");
+    }, 60_000).unref();
   process.once("SIGINT", () => stop("SIGINT"));
   process.on("SIGTERM", () => drain("SIGTERM"));
   process.on("SIGUSR2", () => drain("SIGUSR2"));

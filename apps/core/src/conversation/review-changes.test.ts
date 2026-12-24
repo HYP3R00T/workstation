@@ -7,14 +7,17 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { checksOf } from "../files/git-home.ts";
 import {
+  controlsFor,
+  withProviderOptions,
+} from "../providers/provider-options.ts";
+import {
   folderName,
   makeConversationFolder,
   makeProjectFolder,
   removeConversationFolder,
   workstationRoot,
 } from "./folders.ts";
-import { reserveFor } from "./host.ts";
-import { controlsFor, withProviderOptions } from "./provider-options.ts";
+import { reserveFor } from "./host/run-config.ts";
 
 test("Fast asks OpenAI for priority, answer length sets Codex verbosity, others are left alone", () => {
   const openai = { provider: "openai", api: "openai-responses" };
@@ -58,10 +61,15 @@ test("Fast asks OpenAI for priority, answer length sets Codex verbosity, others 
     undefined,
   );
   assert.equal(withProviderOptions(openai, {}, {}), undefined);
-  assert.deepEqual(controlsFor(codex), { fast: true, answerLength: true });
+  assert.deepEqual(controlsFor({ ...codex, input: ["text"] }), {
+    fast: true,
+    answerLength: true,
+    images: false,
+  });
   assert.deepEqual(controlsFor(undefined), {
     fast: false,
     answerLength: false,
+    images: true,
   });
 });
 

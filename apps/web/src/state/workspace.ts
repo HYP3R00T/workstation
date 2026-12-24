@@ -1,0 +1,117 @@
+// Reading the workspace (projects, sections, conversations) and changing it through Core.
+import type {
+  AskAnswer,
+  ConversationInfo,
+  CreateProject,
+  Project,
+  Section,
+  UpdateCoordinator,
+  UpdateProject,
+  Workspace,
+} from "@workstation/protocol";
+import { call, create } from "@/lib/api.ts";
+
+const SELECTED_KEY = "workstation.conversation";
+
+/** The conversation this browser last opened. */
+export function storedSelection(): number | undefined {
+  const value = Number(localStorage.getItem(SELECTED_KEY) ?? "");
+  return Number.isInteger(value) && value > 0 ? value : undefined;
+}
+
+export function storeSelection(id: number | undefined): void {
+  if (id === undefined) localStorage.removeItem(SELECTED_KEY);
+  else localStorage.setItem(SELECTED_KEY, String(id));
+}
+
+/** Where a conversation is filed. */
+export function placeOf(
+  workspace: Workspace | undefined,
+  id: number | undefined,
+): {
+  conversation: ConversationInfo | undefined;
+  section: Section | undefined;
+  project: Project | undefined;
+} {
+  const conversation = workspace?.conversations.find((item) => item.id === id);
+  const section = workspace?.sections.find(
+    (item) => item.id === conversation?.sectionId,
+  );
+  const project = workspace?.projects.find(
+    (item) => item.id === section?.projectId,
+  );
+  return { conversation, section, project };
+}
+
+/** Every call resolves to a problem to show, or undefined when it worked. */
+export const workspaceApi = {
+  createProject: (input: CreateProject) => call("POST", "/api/projects", input),
+  updateProject: (id: string, patch: UpdateProject) =>
+    call("PATCH", `/api/projects/${id}`, patch),
+  /** The project's coordinator conversation (made the first time): its ID, or the problem to show. */
+  openProjectCoordinator: async (
+    projectId: string,
+  ): Promise<{ id: number } | { problem: string }> => {
+    const made = await create(`/api/projects/${projectId}/coordinator`, {});
+    return "id" in made ? made : { problem: made.error };
+  },
+  clearProjectCoordinator: (projectId: string) =>
+    call("POST", `/api/projects/${projectId}/coordinator/clear`, {}),
+  clearCoordinator: () => call("POST", "/api/coordinator/clear"),
+  updateCoordinator: (patch: UpdateCoordinator) =>
+    call("PATCH", "/api/coordinator", patch),
+  deleteProject: (id: string) => call("DELETE", `/api/projects/${id}`),
+  createSection: (projectId: string, name: string) =>
+    call("POST", `/api/projects/${projectId}/sections`, { name }),
+  updateSection: (
+    id: string,
+    patch: { name?: string; instructions?: string },
+  ) => call("PATCH", `/api/sections/${id}`, patch),
+  deleteSection: (id: string) => call("DELETE", `/api/sections/${id}`),
+  updateConversation: (
+    id: number,
+    patch: {
+      title?: string;
+      sectionId?: string | null;
+      pinned?: boolean;
+      archived?: boolean;
+    },
+  ) => call("PATCH", `/api/conversations/${id}`, patch),
+  /** Sets one waiting question aside for later (true), or reopens it (false); nothing reaches the waiting work. */
+  saveQuestion: (conversationId: number, callId: string, saved: boolean) =>
+    call(
+      "POST",
+      `/api/conversations/${conversationId}/asks/${encodeURIComponent(callId)}/save`,
+      { saved },
+    ),
+  /** Answers one question, from any view that shows it: the answer goes to the call that asked it, once. */
+  answerQuestion: (conversationId: number, callId: string, answer: AskAnswer) =>
+    call("POST", `/api/conversations/${conversationId}/answer`, {
+      callId,
+      answer,
+    }),
+  /** Takes back the owner's yes to a file or folder. */
+  takeBack: (id: number, path: string) =>
+    call(
+      "DELETE",
+      `/api/conversations/${id}/places?${new URLSearchParams({ path })}`,
+    ),
+  /** With `files`, its own folder under the Workstation folder goes too. */
+  deleteConversation: (id: number, files = false) =>
+    call("DELETE", `/api/conversations/${id}${files ? "?files=1" : ""}`),
+  /** Its own turn limit (0: none) and automatic summaries; `null` follows Preferences again. */
+  setRun: (
+    id: number,
+    run: { maxTurns?: number | null; autoCompaction?: boolean | null },
+  ) => call("PUT", `/api/conversations/${id}/run`, run),
+};
+
+/** Makes a conversation in a section, or on its own; resolves to its ID, or a problem to show. */
+export async function createConversation(
+  sectionId: string | undefined,
+): Promise<{ id: number } | { error: string }> {
+  return create(
+    "/api/conversations",
+    sectionId === undefined ? {} : { sectionId },
+  );
+}

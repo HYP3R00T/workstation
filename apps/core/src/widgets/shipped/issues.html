@@ -1,0 +1,28 @@
+---
+title: Issues
+icon: circle-dot
+width: 4
+height: 3
+---
+<!-- The open issues assigned to you, or on a project's page all of that project. -->
+<div id="list"></div>
+<script>
+  const SHOWN = 5;
+  widget.read(
+    () => (widget.project === undefined ? "/api/github/issues" : `/api/projects/${widget.project}/github`),
+    ({ items, problem }) =>
+      widget.rows(
+        list,
+        items
+          .filter((item) => item.kind === undefined || item.kind === "issue")
+          .slice(0, SHOWN)
+          .map(({ title, url, number, repository, updatedAt, draft }) => ({
+            dot: draft ? "" : "success",
+            text: title,
+            more: [repository?.split("/").at(-1), `#${number}`, "·", widget.ago(updatedAt)].filter(Boolean).join(" "),
+            open: url,
+          })),
+        problem ?? (widget.project === undefined ? "No open issues assigned to you." : "No open issues."),
+      ),
+  );
+</script>
