@@ -1,6 +1,6 @@
 // scripts/pi.ts, which the pi upgrade routine (docs/pi-upgrades.md) runs: which versions it reports, and the pins.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { part, repin, versionsBetween } from "../../../../scripts/pi.ts";
 
 const LOG = `# Changelog

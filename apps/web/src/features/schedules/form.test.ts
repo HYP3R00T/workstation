@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import type { CreateSchedule, Schedule } from "@workstation/protocol";
+import { test } from "vitest";
 import {
   emptyForm,
   formOf,

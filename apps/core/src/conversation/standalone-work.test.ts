@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { until } from "../testing/helpers.ts";
 import { scriptedCore } from "../testing/scripted-core.ts";
 

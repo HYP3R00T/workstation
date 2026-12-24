@@ -8,7 +8,6 @@ import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
 import type {
   ConversationInfo,
   Item,
@@ -16,6 +15,7 @@ import type {
   QuestionInfo,
   Workspace,
 } from "@workstation/protocol";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
 import { allItems, client, signIn, until } from "../testing/helpers.ts";
@@ -70,7 +70,7 @@ describe("shared questions", () => {
         (item.from === undefined || item.from.trust === "owner"),
     );
 
-  before(async () => {
+  beforeAll(async () => {
     base = await mkdtemp(join(tmpdir(), "ws-questions-"));
     await mkdir(join(base, "demo"));
     await start();
@@ -88,7 +88,7 @@ describe("shared questions", () => {
       )
     ).body;
   });
-  after(async () => {
+  afterAll(async () => {
     await core.close();
     await rm(base, { recursive: true, force: true });
   });

@@ -10,7 +10,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { test } from "vitest";
 import { type Checkout, type Dev, devWorktree, git } from "./checkouts.ts";
 import { bringIn, closeTree, openTree, ownTree } from "./worker-trees.ts";
 

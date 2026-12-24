@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
 import type {
   ConversationInfo,
   Item,
@@ -11,6 +10,7 @@ import type {
   RunStep,
   ToolCatalog,
 } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import { allItems, until } from "../../testing/helpers.ts";
 import {
   type ScriptedCore,
@@ -103,10 +103,10 @@ const answer = (
 const short = (steps: RunStep[] | undefined) =>
   steps?.map(({ name, state, tries }) => `${name} ${state} ${tries}`);
 
-before(async () => {
+beforeAll(async () => {
   s = await scriptedCore();
 });
-after(() => s.close());
+afterAll(() => s.close());
 
 test("data goes from step to step, and a check sends work back", async () => {
   await allowed(

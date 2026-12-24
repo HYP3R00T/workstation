@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { after, test } from "node:test";
+import { afterAll, test } from "vitest";
 import { scriptedCore } from "../testing/scripted-core.ts";
 import { removeHome, home as userHome } from "../testing/throwaway-home.ts";
 import { RunRecord } from "./run-record.ts";
 
-after(removeHome);
+afterAll(removeHome);
 
 const ran = (who: string, text: string, conversationId = 1) =>
   ({ kind: "ran", who, text, tool: "bash", conversationId }) as const;

@@ -16,8 +16,8 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { after, before, test } from "node:test";
 import type { AddOnLook, StudioInfo, StudioList } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import { until } from "../testing/helpers.ts";
 import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";
 import { sourceOf } from "./link.ts";
@@ -85,12 +85,12 @@ const refused = async (link: string, why: RegExp) => {
   assert.match(body.error ?? "", why);
 };
 
-before(async () => {
+beforeAll(async () => {
   base = await mkdtemp(join(tmpdir(), "workstation-links-"));
   marker = join(base, "ran");
   s = await scriptedCore({ studios: { watch: false, localLinks: true } });
 });
-after(async () => {
+afterAll(async () => {
   await s.close();
   await rm(base, { recursive: true, force: true });
 });

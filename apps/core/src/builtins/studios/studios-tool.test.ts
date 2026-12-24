@@ -13,7 +13,6 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type {
   ConversationInfo,
@@ -22,6 +21,7 @@ import type {
   StudioInfo,
   Workspace,
 } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import { type RunningCore, startCore } from "../../core.ts";
 import { silentLogger } from "../../logging/logger.ts";
 import { studioId } from "../../studios/create.ts";
@@ -85,7 +85,7 @@ const studios = async (
   };
 };
 
-before(async () => {
+beforeAll(async () => {
   base = await mkdtemp(join(tmpdir(), "ws-studios-tool-"));
   await cp(
     fileURLToPath(new URL("../../studios/fixtures/hello", import.meta.url)),
@@ -95,7 +95,7 @@ before(async () => {
   await start();
 });
 
-after(async () => {
+afterAll(async () => {
   await core.close();
   await rm(base, { recursive: true, force: true });
 });

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { onTestFinished, test } from "vitest";
 import { PreferencesStore } from "../preferences/store.ts";
 import {
   dataUserHome,
@@ -46,9 +46,9 @@ test("the owner's folder is WORKSTATION_DATA, else the machine's setting, else ~
   }
 });
 
-test("naming the default machine home still resolves owner data under the user's home", async (t) => {
+test("naming the default machine home still resolves owner data under the user's home", async () => {
   const user = await mkdtemp(join(tmpdir(), "ws-preview-home-"));
-  t.after(() => rm(user, { recursive: true, force: true }));
+  onTestFinished(() => rm(user, { recursive: true, force: true }));
   const machine = resolveHome(`${user}/.workstation/`);
   const separate = resolveHome(join(user, "test-machine"));
   const locate = async (home: typeof machine, override = "") =>

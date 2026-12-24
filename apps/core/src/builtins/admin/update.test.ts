@@ -1,8 +1,8 @@
 // An agent asks for an update of the Workstation the owner runs; only a yes on its card starts one, for the commit shown.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { after, before, beforeEach, test } from "node:test";
 import type { QuestionInfo, Workspace } from "@workstation/protocol";
+import { afterAll, beforeAll, beforeEach, test } from "vitest";
 import { allItems, until } from "../../testing/helpers.ts";
 import {
   type ScriptedCore,
@@ -18,7 +18,7 @@ const merged: { update?: string; work?: string }[] = [];
 /** The call that is asked for, and the tool whose results count. */
 let call = 'admin_dev {"action":"update","changed":"Names wrap."}';
 
-before(async () => {
+beforeAll(async () => {
   // Even in Full: an update is never what a mode lets through.
   s = await scriptedCore({ adminMode: "full" });
   athena = (await s.workspace()).coordinator;
@@ -27,7 +27,7 @@ beforeEach(() => {
   started.length = 0;
   newest = "a".repeat(40);
 });
-after(() => s.close());
+afterAll(() => s.close());
 
 const results = async () =>
   (await allItems(s.core.url, s.cookie, 100, athena)).flatMap((item) =>

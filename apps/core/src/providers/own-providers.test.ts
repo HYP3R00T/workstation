@@ -7,13 +7,13 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
 import type {
   ConversationInfo,
   LoginState,
   ModelInfo,
   ProviderState,
 } from "@workstation/protocol";
+import { test } from "vitest";
 import { startCore } from "../core.ts";
 import { type AnyModel, createProvider, fauxProvider } from "../engine/ai.ts";
 import { silentLogger } from "../logging/logger.ts";

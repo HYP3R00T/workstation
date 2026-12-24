@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { clock, rulerStep, snapped } from "./clock.ts";
 
 test("times are written as players write them", () => {

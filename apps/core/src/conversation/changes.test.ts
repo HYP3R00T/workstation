@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
 import type { ChangedFiles, TurnChanges } from "@workstation/protocol";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import { until } from "../testing/helpers.ts";
 import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";
 import { type ChangeRecord, mergeChanges, settleShared } from "./changes.ts";
@@ -58,10 +58,10 @@ describe("putting a turn's calls together", () => {
 
 describe("undoing a turn", () => {
   let s: ScriptedCore;
-  before(async () => {
+  beforeAll(async () => {
     s = await scriptedCore();
   });
-  after(() => s.close());
+  afterAll(() => s.close());
 
   const chat = async () => {
     const { id, folder = "" } = (

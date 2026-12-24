@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { hashOf, type Place, placeOf } from "./places.ts";
 
 test("every place survives the trip to an address and back", () => {

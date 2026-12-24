@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { previewOfLink } from "./previews.ts";
 
 test("a link to a preview of this Workstation is known at either of its addresses", () => {

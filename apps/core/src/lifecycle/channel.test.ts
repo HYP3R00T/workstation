@@ -4,19 +4,19 @@ import { execFile } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { after, before, test } from "node:test";
 import { promisify } from "node:util";
 import type { Preferences } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import { resolveHome } from "../storage/home.ts";
 import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";
 import { channelOf, keepChannel } from "./releases.ts";
 
 const run = promisify(execFile);
 let s: ScriptedCore;
-before(async () => {
+beforeAll(async () => {
   s = await scriptedCore();
 });
-after(() => s.close());
+afterAll(() => s.close());
 
 const command = (home: string, ...args: string[]) =>
   run(

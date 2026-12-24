@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import { BUILTIN_THEMES } from "@workstation/protocol/themes";
+import { test } from "vitest";
 import { customId, duplicate, importThemes } from "./themes.ts";
 
 test("custom IDs come from the name and never repeat", () => {

@@ -6,8 +6,8 @@ import { readdir, readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
 import type { PageEvent } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import { NoBrowser, withPage } from "../../machine/chromium.ts";
 import { Pages } from "../../machine/pages.ts";
 import { until } from "../../testing/helpers.ts";
@@ -16,9 +16,9 @@ import { browserGroup } from "./tool.ts";
 
 const skip = await withPage(
   { width: 100, height: 100, timeoutMs: 20_000 },
-  async () => false as const,
+  async () => false,
 ).catch((error: unknown) => {
-  if (error instanceof NoBrowser) return error.message;
+  if (error instanceof NoBrowser) return true;
   throw error;
 });
 
@@ -58,11 +58,11 @@ const server = createServer((req, res) => {
   res.end(PAGES[req.url ?? ""] ?? "");
 });
 let url: string;
-before(async () => {
+beforeAll(async () => {
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
-after(async () => {
+afterAll(async () => {
   await pages.closeAll();
   server.close();
 });
@@ -217,9 +217,8 @@ test("the person watches the page, points at a part of it, and the agent shows i
 test("the browser stays within its memory limit", {
   skip:
     skip ||
-    (existsSync(join(process.env.XDG_RUNTIME_DIR ?? "/", "systemd", "private"))
-      ? false
-      : "There is no systemd to hold it."),
+    // There is no systemd to hold it.
+    !existsSync(join(process.env.XDG_RUNTIME_DIR ?? "/", "systemd", "private")),
 }, async () => {
   await run(browser, { url }, 5);
   // Chromium moves itself to a group of its own when it can.

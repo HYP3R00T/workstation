@@ -4,9 +4,9 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
-import { test } from "node:test";
+import { test } from "vitest";
 
-const ROOT = join(import.meta.dirname, "../..");
+const ROOT = import.meta.dirname;
 const MAX_LINES = 600;
 /** Long because they are one list or drawing, or come from shadcn as they are. */
 const LONG = new Set([

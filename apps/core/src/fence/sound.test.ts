@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { connect, createServer, type Socket } from "node:net";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
+import { afterAll, beforeAll, test } from "vitest";
 import { openSound, SOUND } from "./sound.ts";
 import type { Sound } from "./sound-filter.ts";
 
@@ -33,13 +33,13 @@ const REFUSED = command(0, ANSWER, 1);
 let folder: string;
 const server = createServer();
 
-before(async () => {
+beforeAll(async () => {
   folder = await mkdtemp("/tmp/ws-sound-");
   await mkdir(join(folder, "pulse"));
   server.listen(join(folder, SOUND));
   await openSound(folder, folder);
 });
-after(async () => {
+afterAll(async () => {
   server.close();
   await rm(folder, { recursive: true });
 });

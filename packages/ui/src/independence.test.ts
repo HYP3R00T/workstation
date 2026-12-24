@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import test from "node:test";
+import { test } from "vitest";
 
 const root = new URL(".", import.meta.url).pathname;
 const manifest = JSON.parse(
@@ -52,6 +52,7 @@ test("its source imports only relative files, Node, and its own dependencies and
       const specifier = match[1] ?? match[2] ?? "";
       if (specifier.startsWith(".") || specifier.startsWith("node:")) continue;
       if (allowed.has(packageOf(specifier))) continue;
+      if (specifier === "vitest" && file.endsWith(".test.ts")) continue;
       bad.push(`${file.slice(root.length)} imports ${specifier}`);
     }
   }

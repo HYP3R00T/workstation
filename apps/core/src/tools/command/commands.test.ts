@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
 import type { Item, Page, Project, Workspace } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import { until } from "../../testing/helpers.ts";
 import {
   type ScriptedCore,
@@ -12,11 +12,11 @@ import {
 
 let s: ScriptedCore;
 let id: number;
-before(async () => {
+beforeAll(async () => {
   s = await scriptedCore();
   id = await chat(s);
 });
-after(() => s.close());
+afterAll(() => s.close());
 
 /** A conversation in a project, so it has a folder to run commands in. */
 async function chat(core: ScriptedCore) {

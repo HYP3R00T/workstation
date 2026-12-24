@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { test } from "vitest";
 import { copyForPreview } from "./preview-copy.ts";
 
 test("a copy gets the sign-ins to models only when it is the owner's own, and no other key", async () => {

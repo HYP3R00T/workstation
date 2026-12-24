@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
 import type { ServerEvent } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
 import { signIn, until } from "../testing/helpers.ts";
@@ -15,13 +15,13 @@ let cookie: string;
 const start = () =>
   startCore({ scripted: true, home, port: 0, log: silentLogger });
 
-before(async () => {
+beforeAll(async () => {
   home = await mkdtemp(join(tmpdir(), "ws-socket-test-"));
   core = await start();
   cookie = await signIn(core.url, core.home.token);
 });
 
-after(async () => {
+afterAll(async () => {
   await core.close();
   await rm(home, { recursive: true, force: true });
 });

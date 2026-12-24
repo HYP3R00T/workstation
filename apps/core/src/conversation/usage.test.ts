@@ -4,13 +4,13 @@ import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
 import type {
   ConversationInfo,
   Project,
   UsageBreakdown,
   Workspace,
 } from "@workstation/protocol";
+import { test } from "vitest";
 import { startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
 import { signIn, until } from "../testing/helpers.ts";

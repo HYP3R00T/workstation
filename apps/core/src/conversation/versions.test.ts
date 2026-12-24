@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import { rootOf } from "../files/snapshots.ts";
 import { allItems, until } from "../testing/helpers.ts";
 import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";
@@ -43,13 +43,13 @@ describe("versions of the owner's folder", () => {
     return said;
   };
 
-  before(async () => {
+  beforeAll(async () => {
     s = await scriptedCore();
     root = s.core.data.root;
     id = (await s.request<{ id: number }>("POST", "/api/conversations", {}))
       .body.id;
   });
-  after(() => s.close());
+  afterAll(() => s.close());
 
   test("nothing is a repository until the owner wants it", async () => {
     await bash(`mkdir -p ${root}/mcp; echo {} > ${root}/mcp/one.json`);

@@ -4,8 +4,8 @@ import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
 import type { Item, SpendingState } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import {
   fauxAssistantMessage,
   fauxToolCall,
@@ -131,7 +131,7 @@ let s: ScriptedCore;
 let base: string;
 let athena: number;
 
-before(async () => {
+beforeAll(async () => {
   base = await mkdtemp(join(tmpdir(), "ws-spending-core-"));
   const home = join(base, "data");
   await mkdir(join(home, "core"), { recursive: true });
@@ -143,7 +143,7 @@ before(async () => {
   });
   athena = (await s.workspace()).coordinator;
 });
-after(async () => {
+afterAll(async () => {
   await s.close();
   await rm(base, { recursive: true, force: true });
 });

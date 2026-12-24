@@ -1,8 +1,8 @@
 // Cards and forms: what an agent sent is checked before it is shown, and what the person chose comes back as data.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { after, before, test } from "node:test";
 import type { ConversationInfo } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import { allItems, signIn, until } from "../../testing/helpers.ts";
 import {
   type ScriptedCore,
@@ -12,7 +12,7 @@ import { checkAnswer, parseQuestion } from "../../tools/ask-check.ts";
 
 let s: ScriptedCore;
 let id: number;
-before(async () => {
+beforeAll(async () => {
   s = await scriptedCore();
   id = (
     await s.request<ConversationInfo>("POST", "/api/conversations", {
@@ -20,7 +20,7 @@ before(async () => {
     })
   ).body.id;
 });
-after(() => s.close());
+afterAll(() => s.close());
 
 const items = () => allItems(s.core.url, s.cookie, 100, id);
 

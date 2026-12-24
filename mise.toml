@@ -42,6 +42,6 @@ description = "Check everything: every prek hook, types, tests and the build"
 run = [
   "prek run --all-files",
   "pnpm -r typecheck",
-  "pnpm test",
+  "pnpm exec vitest run",
   "pnpm --filter @workstation/web build",
 ]

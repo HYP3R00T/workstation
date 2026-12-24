@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import {
   SETTINGS,
   type SettingDefinition,
 } from "@workstation/protocol/settings";
+import { test } from "vitest";
 import { search, searchEntries } from "./search.ts";
 
 const entries = searchEntries([

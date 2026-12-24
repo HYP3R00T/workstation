@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
 import type { Preferences } from "@workstation/protocol";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
 import { EventStream, signIn } from "../testing/helpers.ts";
@@ -31,7 +31,7 @@ describe("Preferences", () => {
     };
   };
 
-  before(async () => {
+  beforeAll(async () => {
     home = await mkdtemp(join(tmpdir(), "workstation-preferences-test-"));
     core = await startCore({
       scripted: true,
@@ -42,7 +42,7 @@ describe("Preferences", () => {
     cookie = await signIn(core.url, core.home.token);
   });
 
-  after(async () => {
+  afterAll(async () => {
     await core.close();
     await rm(home, { recursive: true, force: true });
   });

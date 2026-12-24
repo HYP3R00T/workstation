@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { mkdir, readFile, rm } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { join } from "node:path";
-import { after, before, describe, type TestContext, test } from "node:test";
 import type { Project, Workspace } from "@workstation/protocol";
+import { afterAll, beforeAll, describe, type TestContext, test } from "vitest";
 import type { ScriptedCore } from "../testing/scripted-core.ts";
 import type { ServerFile } from "../tools/server/file.ts";
 
@@ -28,7 +28,7 @@ let port: number;
 const reached: string[] = [];
 const folder = join(home, "site");
 
-before(async () => {
+beforeAll(async () => {
   await mkdir(folder);
   outside = createServer((ask, reply) => {
     reached.push(ask.url ?? "");
@@ -55,7 +55,7 @@ before(async () => {
     })
   ).body.id;
 });
-after(async () => {
+afterAll(async () => {
   outside.close();
   await s.close();
   removeHome();
@@ -90,7 +90,7 @@ test("a site is itself, and with *. those below it", () => {
     assert.equal(named(sites, host), false, host);
 });
 
-describe("a limited network", { skip: state.on ? false : state.why }, () => {
+describe("a limited network", { skip: !state.on }, () => {
   test("open: reaches a server on this computer", async () => {
     await limit(null);
     assert.match(
@@ -142,13 +142,11 @@ describe("a limited network", { skip: state.on ? false : state.why }, () => {
     /OUTSIDE/.test((await s.tool(id, "browser", args)).text);
   const chromium = async (t: TestContext) => {
     const { text } = await s.tool(id, "browser", { url: "about:nothing" });
-    if (!/Chromium nor Chrome/.test(text)) return true;
-    t.diagnostic(text);
-    return false;
+    t.skip(/Chromium nor Chrome/.test(text), text);
   };
 
   test("off: a page the person opened is held to it, for them and the agent", async (t) => {
-    if (!(await chromium(t))) return;
+    await chromium(t);
     // Chromium wants a short path for what it keeps there.
     const temp = process.env.TMPDIR;
     process.env.TMPDIR = "/tmp";
@@ -166,7 +164,7 @@ describe("a limited network", { skip: state.on ? false : state.why }, () => {
   });
 
   test("switched off while a page is open: the agent has that page no more", async (t) => {
-    if (!(await chromium(t))) return;
+    await chromium(t);
     await limit(null);
     const url = `http://localhost:${port}/before`;
     assert.equal(await seen({ url }), true);
@@ -276,7 +274,7 @@ describe("a limited network", { skip: state.on ? false : state.why }, () => {
       );
       assert.match(words, /served/);
     } catch (error) {
-      if (error instanceof NoBrowser) t.diagnostic(error.message);
+      if (error instanceof NoBrowser) await t.annotate(error.message);
       else throw error;
     } finally {
       await pages.closeAll();

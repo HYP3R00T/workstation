@@ -13,7 +13,6 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { after, before, mock, test } from "node:test";
 import type {
   ConversationSetup,
   Project,
@@ -21,6 +20,7 @@ import type {
   RecordEntry,
   Workspace,
 } from "@workstation/protocol";
+import { afterAll, beforeAll, test, vi } from "vitest";
 import { fenced } from "../../fence/fence.ts";
 import { allItems, until } from "../../testing/helpers.ts";
 import {
@@ -41,12 +41,12 @@ const chat = async (sectionId?: string) =>
     })
   ).body.id;
 
-before(async () => {
+beforeAll(async () => {
   writeFileSync(bashrc, "alias a=b\n");
   s = await scriptedCore();
   id = await chat();
 });
-after(async () => {
+afterAll(async () => {
   await s.close();
   removeHome();
 });
@@ -174,12 +174,14 @@ test("a yes is shown with the conversation, and can be taken back or ends after 
 
   await ask({ path: papers, why: "To sort." }, () => true, at);
   const now = Date.now();
-  const clock = mock.method(Date, "now", () => now + 25 * 60 * 60 * 1000);
+  const clock = vi
+    .spyOn(Date, "now")
+    .mockImplementation(() => now + 25 * 60 * 60 * 1000);
   try {
     assert.deepEqual(await places(), []);
     assert.equal(await writes("next-day"), false);
   } finally {
-    clock.mock.restore();
+    clock.mockRestore();
   }
 });
 

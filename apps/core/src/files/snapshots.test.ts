@@ -16,7 +16,7 @@ import {
 } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, beforeEach, describe, test } from "node:test";
+import { afterAll, beforeAll, beforeEach, describe, test } from "vitest";
 import { FolderLeftOut, rootOf, Snapshots } from "./snapshots.ts";
 
 describe("snapshots of a folder", () => {
@@ -31,12 +31,12 @@ describe("snapshots of a folder", () => {
       { encoding: "utf8" },
     );
 
-  before(async () => {
+  beforeAll(async () => {
     base = await realpath(
       await mkdtemp(join(tmpdir(), "workstation-snapshots-")),
     );
   });
-  after(() => rm(base, { recursive: true, force: true }));
+  afterAll(() => rm(base, { recursive: true, force: true }));
   beforeEach(async () => {
     root = await mkdtemp(join(base, "project-"));
     snapshots = new Snapshots(join(base, "restore"));

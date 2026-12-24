@@ -2,12 +2,12 @@
 import assert from "node:assert/strict";
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
 import type {
   ConversationInfo,
   MediaInfo,
   Project,
 } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import {
   type ScriptedCore,
   scriptedCore,
@@ -18,7 +18,7 @@ let s: ScriptedCore;
 let id: number;
 let folder: string;
 
-before(async () => {
+beforeAll(async () => {
   s = await scriptedCore();
   folder = join(s.base, "calls");
   await mkdir(folder);
@@ -35,7 +35,7 @@ before(async () => {
     })
   ).body.id;
 });
-after(() => s.close());
+afterAll(() => s.close());
 
 test("a recording becomes a text file beside it, once there is an engine", async () => {
   await writeFile(join(folder, "call.mp3"), "not really sound");

@@ -4,12 +4,12 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { test } from "node:test";
 import type {
   ConversationInfo,
   Project,
   StoppedAll,
 } from "@workstation/protocol";
+import { test } from "vitest";
 import { until } from "../testing/helpers.ts";
 import { scriptedCore } from "../testing/scripted-core.ts";
 

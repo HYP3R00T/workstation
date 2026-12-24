@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { onTestFinished, test } from "vitest";
 import { LoginStart, unitText } from "./login-start.ts";
 
 test("the unit file says what to run and how to stop it", async () => {
@@ -26,9 +26,9 @@ test("the unit file says what to run and how to stop it", async () => {
     assert.ok(text.split("\n").includes(line), line);
 });
 
-test("switched on and off, and kept up to date", async (t) => {
+test("switched on and off, and kept up to date", async () => {
   const base = await mkdtemp(join(tmpdir(), "workstation-login-"));
-  t.after(() => rm(base, { recursive: true, force: true }));
+  onTestFinished(() => rm(base, { recursive: true, force: true }));
   const units = join(base, "units");
   const asked: string[] = [];
   let fails = false;
@@ -89,7 +89,7 @@ test("systemd reads the file without complaint", async (t) => {
     return t.skip("no systemd-analyze");
   }
   const base = await mkdtemp(join(tmpdir(), "workstation login-"));
-  t.after(() => rm(base, { recursive: true, force: true }));
+  onTestFinished(() => rm(base, { recursive: true, force: true }));
   const file = join(base, "workstation.service");
   await writeFile(
     file,

@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
 import type {
   ConversationInfo,
   Project,
@@ -13,6 +12,7 @@ import type {
   ToolCatalog,
   Workspace,
 } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import { allItems, until } from "../../testing/helpers.ts";
 import {
   type ScriptedCore,
@@ -31,7 +31,7 @@ const chat = async (sectionId?: string) =>
     })
   ).body.id;
 
-before(async () => {
+beforeAll(async () => {
   s = await scriptedCore();
   id = await chat();
   const folder = join(s.base, "garden");
@@ -47,7 +47,7 @@ before(async () => {
     sections.find((item) => item.projectId === garden.id)?.id,
   );
 });
-after(() => s.close());
+afterAll(() => s.close());
 
 /** Calls a tool that may stop to ask; `asked` meets the question and returns the answer. */
 async function call(

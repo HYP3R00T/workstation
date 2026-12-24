@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
 import type { StudioInfo } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import type { ScriptedCore } from "../testing/scripted-core.ts";
 
 const { home, removeHome } = await import("../testing/throwaway-home.ts");
@@ -64,7 +64,7 @@ const heard = async () =>
   (await s.request<{ heard: string[] }>("GET", "/api/studios/days/api/heard"))
     .body.heard.length;
 
-before(async () => {
+beforeAll(async () => {
   await studio(
     "board",
     BOARD,
@@ -81,7 +81,7 @@ before(async () => {
   });
   await put("board", { enabled: true });
 });
-after(async () => {
+afterAll(async () => {
   await s.close();
   removeHome();
 });

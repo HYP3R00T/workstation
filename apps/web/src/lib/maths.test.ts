@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { withMaths } from "./maths.ts";
 
 test("maths is found however a model writes it", () => {

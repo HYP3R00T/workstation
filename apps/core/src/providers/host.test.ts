@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
 import type {
   ConversationInfo,
   LoginState,
@@ -12,6 +11,7 @@ import type {
   ProviderState,
   Workspace,
 } from "@workstation/protocol";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
 import {
@@ -57,7 +57,7 @@ describe("Model providers", () => {
   const providers = async () =>
     (await call("GET", "/api/providers")).body as ProviderState;
 
-  before(async () => {
+  beforeAll(async () => {
     home = await mkdtemp(join(tmpdir(), "workstation-providers-test-"));
     core = await startCore({
       scripted: true,
@@ -71,7 +71,7 @@ describe("Model providers", () => {
     cookie = await signIn(core.url, core.home.token);
   });
 
-  after(async () => {
+  afterAll(async () => {
     await core.close();
     await rm(home, { recursive: true, force: true });
   });

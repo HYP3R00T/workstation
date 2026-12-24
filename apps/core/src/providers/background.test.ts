@@ -1,6 +1,6 @@
 // Which model Core uses for its own small jobs.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { BackgroundChoice, smallModels } from "./background.ts";
 
 const ALL = [

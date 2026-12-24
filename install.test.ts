@@ -14,13 +14,11 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, beforeEach, test } from "node:test";
 import { pathToFileURL } from "node:url";
+import { afterAll, beforeEach, test } from "vitest";
 
-const skip =
-  process.platform === "linux" && process.arch === "x64"
-    ? false
-    : "it is for Linux on x86-64";
+/** It is for Linux on x86-64. */
+const skip = process.platform !== "linux" || process.arch !== "x64";
 const base = mkdtempSync(join(tmpdir(), "ws-install-"));
 const home = join(base, "home");
 const from = join(base, "release");
@@ -43,7 +41,7 @@ const sums = execFileSync("sha256sum", [`${name}.tar.gz`], {
   encoding: "utf8",
 });
 
-after(() => rmSync(base, { recursive: true, force: true }));
+afterAll(() => rmSync(base, { recursive: true, force: true }));
 beforeEach(() => {
   for (const path of [home, calls])
     rmSync(path, { recursive: true, force: true });
@@ -54,7 +52,7 @@ beforeEach(() => {
 /** As `curl … | sh -s -- <args>` does. */
 const install = (...args: string[]) => {
   const { status, stdout, stderr } = spawnSync("sh", ["-s", "--", ...args], {
-    input: readFileSync(new URL("../../install.sh", import.meta.url)),
+    input: readFileSync(new URL("install.sh", import.meta.url)),
     encoding: "utf8",
     env: {
       ...{ HOME: home, PATH: `${bin}:${process.env.PATH}` },

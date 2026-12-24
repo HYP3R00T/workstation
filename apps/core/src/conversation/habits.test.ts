@@ -2,8 +2,8 @@
 // keeps failing.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { after, before, test } from "node:test";
 import type { Workspace } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import { allItems, signIn, until } from "../testing/helpers.ts";
 import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";
 import { isCorrection, likeness, promiseIn, sameFailures } from "./habits.ts";
@@ -70,11 +70,11 @@ test("only failures of the same call count, since it last worked", () => {
 
 let s: ScriptedCore;
 let cookie: string;
-before(async () => {
+beforeAll(async () => {
   s = await scriptedCore({ adminMode: "full" });
   cookie = await signIn(s.core.url, s.core.home.token);
 });
-after(() => s.close());
+afterAll(() => s.close());
 
 const chat = async () =>
   (await s.request<{ id: number }>("POST", "/api/conversations", {})).body.id;

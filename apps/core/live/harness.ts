@@ -1,5 +1,5 @@
 // The behaviour tests' harness: a Core of its own in a throwaway home, answering with a real model, driven as the web
-// app drives it. Run with `pnpm --filter @workstation/core test:live` (run.ts), which shows the cost and asks first; never part of `pnpm test`.
+// app drives it. Run with `pnpm --filter @workstation/core test:live` (run.ts), which shows the cost and asks first; never part of an ordinary test run.
 //
 // The model is WORKSTATION_LIVE_MODEL, `provider/model` (default `opencode/hy4-flash-free`), split at the first slash:
 // a model whose ID has its own slash keeps it, as in `nvidia/nvidia/nemotron-3-ultra-550b-a55b`. Its provider's credential

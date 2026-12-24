@@ -9,8 +9,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { after, before, describe, test } from "node:test";
 import type { Project } from "@workstation/protocol";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import type { ScriptedCore } from "../testing/scripted-core.ts";
 
 const { home, removeHome } = await import("../testing/throwaway-home.ts");
@@ -67,7 +67,7 @@ const state = fenceState();
 
 let s: ScriptedCore;
 let id: number;
-before(async () => {
+beforeAll(async () => {
   s = await scriptedCore({ studios: { watch: false } });
   id = (
     await s.request<{ id: number }>("POST", "/api/conversations", {
@@ -75,7 +75,7 @@ before(async () => {
     })
   ).body.id;
 });
-after(async () => {
+afterAll(async () => {
   await s.close();
   removeHome();
 });
@@ -87,7 +87,7 @@ const unchanged = () => {
 };
 
 describe("the home folder", {
-  skip: state.on ? false : state.why,
+  skip: !state.on,
 }, () => {
   test("cannot be written, replaced, moved or removed", async () => {
     const said = await bash(

@@ -9,8 +9,8 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
 import type { Session, UpdateCheck } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import { trialOf } from "../lifecycle/left.ts";
 import { appAt } from "../storage/app.ts";
 import { client, EventStream, signIn } from "../testing/helpers.ts";
@@ -27,7 +27,7 @@ const ENDS = [
 let installed: ScriptedCore;
 let copy: ScriptedCore;
 
-before(async () => {
+beforeAll(async () => {
   installed = await scriptedCore();
   const app = appAt(installed.core.home.app);
   for (const commit of ["a".repeat(40), TRIAL]) {
@@ -55,7 +55,7 @@ before(async () => {
   await copyForPreview({ live: installed.core.home.root, to, keys: true });
   copy = await scriptedCore({ home: to });
 });
-after(async () => {
+afterAll(async () => {
   await copy?.close();
   await installed?.close();
 });

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import type { TaskInfo } from "@workstation/protocol";
+import { test } from "vitest";
 import { stands, taskRows } from "./task-text.ts";
 
 const now = new Date("2026-12-22T18:00:00").getTime();

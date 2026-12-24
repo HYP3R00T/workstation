@@ -5,13 +5,13 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
 import type {
   AskAnswer,
   ConversationInfo,
   Item,
   Workspace,
 } from "@workstation/protocol";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
 import {
@@ -75,12 +75,12 @@ describe("ask_human", () => {
       "the answer as a tool result",
     );
 
-  before(async () => {
+  beforeAll(async () => {
     home = await mkdtemp(join(tmpdir(), "workstation-ask-test-"));
     await start();
   });
 
-  after(async () => {
+  afterAll(async () => {
     await core.close();
     await rm(home, { recursive: true, force: true });
   });

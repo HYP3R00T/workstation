@@ -8,8 +8,8 @@ import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import type { ServerResponse } from "node:http";
 import { request as httpRequest, type IncomingHttpHeaders } from "node:http";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
 import type { Item, Preview, WidgetState } from "@workstation/protocol";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import { Auth } from "../auth/auth.ts";
 import { FOR_PREVIEWS, FRAMES_IN_PREVIEWS } from "../http/preview-site.ts";
 import { silentLogger } from "../logging/logger.ts";
@@ -114,7 +114,7 @@ describe("a preview of a changed page", () => {
     return answer.headers["set-cookie"]?.[0]?.split(";")[0] ?? "";
   };
 
-  before(async () => {
+  beforeAll(async () => {
     s = await scriptedCore({ adminMode: "full" });
     port = new URL(s.core.url).port;
     source = join(s.base, "source");
@@ -141,7 +141,7 @@ describe("a preview of a changed page", () => {
     id = made.id;
     cookie = await enter();
   });
-  after(() => s.close());
+  afterAll(() => s.close());
 
   test("is shown in a frame of Core's page, which carries the mark", async () => {
     const around = await ask(`${id}.localhost`, "/");
@@ -276,21 +276,23 @@ describe("a preview of a changed page", () => {
       join(widgets, "asks.html"),
       page("Asks", "refresh: private-command\nconversation: 1\n"),
     );
-    const told = await until(async () => {
-      const { text } = await ask(inside(), "/api/events", {
+    // Core lists a widget a moment before it has read what the widget holds.
+    const { told, withheld } = await until(async () => {
+      const { text: told } = await ask(inside(), "/api/events", {
         headers: { cookie },
       });
-      return text.includes("Asks") && text.includes("Mail") ? text : undefined;
+      const { state } = JSON.parse(
+        /data: (\{"type":"widgets".*\})/.exec(told)?.[1] ?? "{}",
+      ) as { state?: WidgetState };
+      const withheld = Object.fromEntries(
+        (state?.own ?? []).map((one) => [one.id, one.withheld !== undefined]),
+      );
+      return "own/asks" in withheld && withheld["own/mail"]
+        ? { told, withheld }
+        : undefined;
     });
     assert.doesNotMatch(told, /private|"type":"widget"/);
-    const { state } = JSON.parse(
-      /data: (\{"type":"widgets".*\})/.exec(told)?.[1] ?? "{}",
-    ) as { state: WidgetState };
-    const withheld = Object.fromEntries(
-      state.own.map((one) => [one.id, one.withheld !== undefined]),
-    );
     assert.equal(withheld["own/plain"], false);
-    assert.equal(withheld["own/mail"], true);
     assert.equal(withheld["own/asks"], true);
     const path = "/api/widgets/plain/page";
     assert.equal((await fromPage("GET", path)).status, 403);

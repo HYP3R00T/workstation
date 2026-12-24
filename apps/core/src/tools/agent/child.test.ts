@@ -1,7 +1,7 @@
 // What a child's run reports to the agent that started it.
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import type { Provenance } from "@workstation/protocol";
+import { test } from "vitest";
 import type { EntryRecord } from "../../engine/durable.ts";
 import { PROJECT_UPDATE_ENTRY, USER_ENTRY } from "../../engine/mapping.ts";
 import { agentInput, hasOpenQuestions, reportOf } from "./child.ts";

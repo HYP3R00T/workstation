@@ -6,8 +6,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "typecheck": "tsc",
-    "test": "node --test --test-force-exit"
+    "typecheck": "tsc"
   },
   "devDependencies": {
     "@electron/fuses": "^2.0.0",

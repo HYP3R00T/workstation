@@ -31,15 +31,28 @@ The Bash shell-entry hook also registers missing Git hooks when mise is activate
 | `mise run dev:stop`    | Stops all of Workstation Dev, and nothing of the installed one                                        |
 | `mise run check`       | Runs every prek hook, the type check, the tests and the build, one after another                      |
 
-These five are all there is in [`mise.toml`](../mise.toml). To run one step of the check: `prek run --all-files`, `pnpm -r typecheck`, `pnpm test` or `pnpm --filter @workstation/web build`. The check keeps its temporary files in `/tmp`, which is small and has a limit for each user: when several checkouts are tested at once, set `TMPDIR` to a short folder on the disk, as a merge does. A test file ends with its last test, also when something in it is still open.
+These five are all there is in [`mise.toml`](../mise.toml). To run one step of the check: `prek run --all-files`, `pnpm -r typecheck`, `pnpm exec vitest run` or `pnpm --filter @workstation/web build`. The check keeps its temporary files in `/tmp`, which is small and has a limit for each user: when several checkouts are tested at once, set `TMPDIR` to a short folder on the disk, as a merge does.
 
-Needed less often:
+### Tests
+
+[Vitest](https://vitest.dev/) runs every test. [`vitest.config.ts`](../vitest.config.ts) has one project for each app and package, and `repository` for `scripts/` and the root folder. A test lies beside the code it checks, as `name.test.ts`.
+
+| Command                                    | What it runs                                                     |
+| ------------------------------------------ | ---------------------------------------------------------------- |
+| `pnpm exec vitest run`                     | Every test, once                                                 |
+| `pnpm exec vitest run --project web`       | One app or package                                               |
+| `pnpm exec vitest run merge`               | The test files with `merge` in their path                        |
+| `pnpm exec vitest --project web`           | The same, and again whenever a file is saved                     |
+
+Half as many test files run at once as the computer has processors, because Core's start programs of their own. `--maxWorkers=2` lowers it.
+
+### Needed less often
 
 - `node scripts/dev.ts reset` deletes all that Workstation Dev keeps and starts again what ran of it. `node scripts/dev.ts status` says what runs, and from which folder.
 - `node apps/core/src/cli/workstation.ts install` installs Workstation from the newest commit on `main`, or one you name. From then on it has a command of its own, `workstation`, and nothing here runs it. See [The app and its parts](designs/parts.md).
 - `workstation help dev` lists what the command has only on a computer where Workstation was installed from its source.
 - `workstation try <branch>` runs a branch as the installed app until you keep it or go back. See [Trying a version](designs/data-and-settings.md#trying-a-version).
-- `apps/desktop` holds the desktop app. How its file is made is in [The app and its parts](designs/parts.md#a-desktop-app). Try it only with a Workstation in a scratch `WORKSTATION_HOME`. Its safety tests (`src/fence.test.ts`, `src/preview.test.ts`) need the packed app and an invisible desktop, so `pnpm test` leaves them out and says so: `pnpm test --desktop` packs it and runs them.
+- `apps/desktop` holds the desktop app. How its file is made is in [The app and its parts](designs/parts.md#a-desktop-app). Try it only with a Workstation in a scratch `WORKSTATION_HOME`. Its safety tests (`src/fence.test.ts`, `src/preview.test.ts`) need the packed app and an invisible desktop, so a test run skips them. `pnpm exec vitest run --config apps/desktop/vitest.packed.config.ts` packs the app and runs them.
 - `node scripts/pi.ts news` lists what is new in pi since the version Workstation runs. See [Upgrading pi](pi-upgrades.md).
 - `pnpm --filter @workstation/core test:live` checks how agents behave with a real model: the right ability for a request, a card for a choice, a look at a changed screen, and three longer jobs judged by what is there afterwards: a studio that works, work handed to a project, a fact still known later. It shows an estimate of the most it costs and starts only on a yes typed in the terminal. `WORKSTATION_LIVE_MODEL=provider/model` names another model. The same requests are checked without a model in every test run (`apps/core/src/testing/requests.ts`), and the checks of the longer jobs with a scripted agent that does them and one that only says so (`apps/core/live/work.test.ts`).
 
@@ -85,7 +98,7 @@ This requires Chromium or Chrome on `PATH`. It opens only the managed preview fo
 
 A single pnpm workspace holds `apps/*` and `packages/*`. Mise pins Node and pnpm. Versions shared by more than one package go in the `catalog` of [`pnpm-workspace.yaml`](../pnpm-workspace.yaml). Node packages extend [`tsconfig.base.json`](../tsconfig.base.json) and run their TypeScript directly with Node's type stripping.
 
-Where each kind of code goes, and the limits that `pnpm test` checks on file size and imports, are in the [code map](designs/code-map.md).
+Where each kind of code goes, and the limits that the tests check on file size and imports, are in the [code map](designs/code-map.md).
 
 ## Web UI
 

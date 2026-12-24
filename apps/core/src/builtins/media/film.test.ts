@@ -2,13 +2,13 @@
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { after, before, beforeEach, test } from "node:test";
 import type {
   ConversationInfo,
   MediaInfo,
   Project,
   SpendingState,
 } from "@workstation/protocol";
+import { afterAll, beforeAll, beforeEach, test } from "vitest";
 import type { Engine, Film, Filming } from "../../media/engine.ts";
 import { EventStream, until } from "../../testing/helpers.ts";
 import {
@@ -48,7 +48,7 @@ const standIn: Engine = {
   },
 };
 
-before(async () => {
+beforeAll(async () => {
   filmPace.ms = 20;
   s = await scriptedCore();
   folder = join(s.base, "films");
@@ -66,7 +66,7 @@ before(async () => {
     })
   ).body.id;
 });
-after(() => s.close());
+afterAll(() => s.close());
 beforeEach(() => {
   films = [];
   stopped = [];

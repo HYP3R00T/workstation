@@ -1,7 +1,7 @@
 // A project's own compaction choices sit between the machine's and a conversation's own: the most specific wins,
 // field by field.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { compactionFor } from "./workspace.ts";
 
 test("nothing set: the machine's settings stand", () => {

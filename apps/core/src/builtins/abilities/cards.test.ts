@@ -5,7 +5,6 @@ import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
 import type {
   AskAnswer,
   ConversationInfo,
@@ -13,6 +12,7 @@ import type {
   QuestionInfo,
   Workspace,
 } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import { createLogger } from "../../logging/logger.ts";
 import { until } from "../../testing/helpers.ts";
 import {
@@ -27,7 +27,7 @@ let project: Project;
 let data: string;
 let section: string | undefined;
 
-before(async () => {
+beforeAll(async () => {
   data = await mkdtemp(join(tmpdir(), "ws-cards-"));
   const folder = join(data, "repo", ".agents", "skills", "brew");
   await mkdir(folder, { recursive: true });
@@ -50,7 +50,7 @@ before(async () => {
     (item) => item.projectId === project.id,
   )?.id;
 });
-after(() => s.close());
+afterAll(() => s.close());
 
 const chat = async (sectionId?: string) =>
   (

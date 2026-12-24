@@ -6,8 +6,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
 import type { Project, Workspace } from "@workstation/protocol";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import type { ScriptedCore } from "../testing/scripted-core.ts";
 
 const { home, removeHome } = await import("../testing/throwaway-home.ts");
@@ -37,7 +37,7 @@ const git = (cwd: string, ...args: string[]) =>
     { encoding: "utf8" },
   );
 
-before(async () => {
+beforeAll(async () => {
   await mkdir(folder, { recursive: true });
   await mkdir(other);
   for (const at of [other, papers])
@@ -62,15 +62,15 @@ before(async () => {
     })
   ).body.id;
 });
-after(async () => {
+afterAll(async () => {
   await s.close();
   removeHome();
 });
 
 const bash = (command: string) => s.tool(id, "bash", { command });
 
-describe("a project's sandbox", { skip: state.on ? false : state.why }, () => {
-  before(async () => {
+describe("a project's sandbox", { skip: !state.on }, () => {
+  beforeAll(async () => {
     assert.match(
       (await bash(`cat ${other}/private.txt`)).text,
       /PRIVATE/,

@@ -1,8 +1,8 @@
 // A run's steps, over HTTP and through the `trace` tool, and who may look at whose.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { after, before, test } from "node:test";
 import type { RunTrace, Workspace } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import { until } from "../../testing/helpers.ts";
 import {
   type ScriptedCore,
@@ -10,10 +10,10 @@ import {
 } from "../../testing/scripted-core.ts";
 
 let s: ScriptedCore;
-before(async () => {
+beforeAll(async () => {
   s = await scriptedCore();
 });
-after(() => s.close());
+afterAll(() => s.close());
 
 const chat = async () =>
   (await s.request<{ id: number }>("POST", "/api/conversations", {})).body.id;

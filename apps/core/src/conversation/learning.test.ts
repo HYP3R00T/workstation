@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { test } from "node:test";
 import type {
   ConversationInfo,
   Learning,
   Proposal,
 } from "@workstation/protocol";
+import { test } from "vitest";
 import { admin } from "../builtins/admin/ops.ts";
 import { allItems, until } from "../testing/helpers.ts";
 import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";

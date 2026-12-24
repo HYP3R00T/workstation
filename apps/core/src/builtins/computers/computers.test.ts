@@ -14,13 +14,13 @@ import {
 import { createServer } from "node:net";
 import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
 import type {
   Computer,
   ComputerCheck,
   ConversationInfo,
   Project,
 } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import { until } from "../../testing/helpers.ts";
 import {
   type ScriptedCore,
@@ -48,7 +48,7 @@ const freePort = () =>
     });
   });
 
-before(async () => {
+beforeAll(async () => {
   if (skip) return;
   base = await mkdtemp(join(tmpdir(), "ws-there-"));
   const at = (name: string) => join(base, name);
@@ -107,7 +107,7 @@ before(async () => {
     })
   ).body.id;
 });
-after(async () => {
+afterAll(async () => {
   if (skip) return;
   process.env.PATH = PATH;
   await s?.close();

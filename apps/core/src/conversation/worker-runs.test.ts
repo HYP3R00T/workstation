@@ -1,7 +1,7 @@
 // How children share the machine: only so many run at once, a limit stops one with its reason, and effort is the child's own.
 import assert from "node:assert/strict";
-import { after, before, describe, test } from "node:test";
 import type { ConversationInfo, SubagentList } from "@workstation/protocol";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import { until } from "../testing/helpers.ts";
 import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";
 
@@ -33,13 +33,13 @@ describe("workers sharing the machine", () => {
   const start = (id: number, task: string, more = {}) =>
     s.tool(id, "agent", { task, background: true, ...more });
 
-  before(async () => {
+  beforeAll(async () => {
     s = await scriptedCore({
       stubTokensPerSecond: 40,
       stubToolLineDelayMs: 500,
     });
   });
-  after(() => s.close());
+  afterAll(() => s.close());
 
   test("one over the limit waits its turn, and stopping it there ends it", async () => {
     await set({ "agent.workersAtOnce": "1" });

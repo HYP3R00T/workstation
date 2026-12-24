@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { failureOf, failureWords, resetNote } from "./failures.ts";
 
 test("providers' errors, by what a person can do about them", () => {

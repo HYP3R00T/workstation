@@ -1,12 +1,12 @@
 // Two workers of one agent: one tells the other something while it works, and both conversations show it.
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import type {
   ConversationInfo,
   Item,
   Page,
   SubagentList,
 } from "@workstation/protocol";
+import { test } from "vitest";
 import { until } from "../../testing/helpers.ts";
 import { scriptedCore } from "../../testing/scripted-core.ts";
 

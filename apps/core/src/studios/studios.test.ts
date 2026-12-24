@@ -5,7 +5,6 @@ import { randomUUID } from "node:crypto";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type {
   ConversationInfo,
@@ -19,6 +18,7 @@ import type {
   ToolCatalog,
   Workspace,
 } from "@workstation/protocol";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
 import { allItems, signIn, until } from "../testing/helpers.ts";
@@ -50,7 +50,7 @@ describe("studios in a running Core", () => {
     };
   };
 
-  before(async () => {
+  beforeAll(async () => {
     base = await mkdtemp(join(tmpdir(), "ws-studios-"));
     folder = join(base, "mine", "hello");
     await cp(FIXTURE, folder, { recursive: true });
@@ -71,7 +71,7 @@ describe("studios in a running Core", () => {
     cookie = await signIn(core.url, core.home.token);
   });
 
-  after(async () => {
+  afterAll(async () => {
     await core.close();
     await rm(base, { recursive: true, force: true });
   });

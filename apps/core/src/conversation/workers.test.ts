@@ -4,12 +4,12 @@ import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
 import type {
   ConversationInfo,
   Project,
   Workspace,
 } from "@workstation/protocol";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
 import { client, signIn, until } from "../testing/helpers.ts";
@@ -32,7 +32,7 @@ describe("worker conversations", () => {
   const workersOf = async (id: number) =>
     (await workspace()).conversations.filter((item) => item.workerOf === id);
 
-  before(async () => {
+  beforeAll(async () => {
     base = await mkdtemp(join(tmpdir(), "ws-workers-"));
     await mkdir(join(base, "site"));
     core = await startCore({
@@ -58,7 +58,7 @@ describe("worker conversations", () => {
       )
     ).body;
   });
-  after(async () => {
+  afterAll(async () => {
     await core.close();
     await rm(base, { recursive: true, force: true });
   });

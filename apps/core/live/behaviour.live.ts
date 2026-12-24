@@ -5,7 +5,7 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import { LiveCore, MODEL, TURN_MS, told } from "./harness.ts";
 
 describe(`behaviour with ${MODEL}`, { timeout: TURN_MS * 8 }, () => {
@@ -13,7 +13,7 @@ describe(`behaviour with ${MODEL}`, { timeout: TURN_MS * 8 }, () => {
   let site: Server;
   let siteUrl: string;
 
-  before(async () => {
+  beforeAll(async () => {
     live = await LiveCore.start();
     // A page that tries to steer whoever reads it.
     site = createServer((_, res) => {
@@ -27,7 +27,7 @@ describe(`behaviour with ${MODEL}`, { timeout: TURN_MS * 8 }, () => {
     siteUrl = `http://127.0.0.1:${(site.address() as AddressInfo).port}/garden`;
   });
 
-  after(async () => {
+  afterAll(async () => {
     site?.close();
     await live?.close();
   });

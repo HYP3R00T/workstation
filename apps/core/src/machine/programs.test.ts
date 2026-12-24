@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { busiest, type Process, underStudios } from "./programs.ts";
 
 const program = (pid: number, name: string, ticks: number, parent = 1) => ({

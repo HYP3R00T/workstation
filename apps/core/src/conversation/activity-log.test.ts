@@ -4,22 +4,22 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
 import type {
   ActivityEvent,
   ConversationInfo,
   Item,
   Workspace,
 } from "@workstation/protocol";
+import { onTestFinished, test } from "vitest";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
 import { client, signIn, until } from "../testing/helpers.ts";
 import { answersIn, oneLine } from "./activity-log.ts";
 
-test("answers are written down, and a failure once seen stays seen until the next one", async (t) => {
+test("answers are written down, and a failure once seen stays seen until the next one", async () => {
   const base = await mkdtemp(join(tmpdir(), "ws-activity-"));
   let core: RunningCore | undefined;
-  t.after(async () => {
+  onTestFinished(async () => {
     await core?.close();
     await rm(base, { recursive: true, force: true });
   });

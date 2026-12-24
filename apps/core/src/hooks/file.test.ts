@@ -1,6 +1,6 @@
 // The hook format, and what a command's output means.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { parseHook } from "./file.ts";
 import { readOutput, runHook } from "./run.ts";
 

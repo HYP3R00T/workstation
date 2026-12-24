@@ -18,8 +18,8 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
-import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import { makeBackup } from "../lifecycle/backup.ts";
 import { isService } from "../lifecycle/service.ts";
 import { fenceFor, inFence, git as inside } from "../lifecycle/swap.ts";
@@ -66,11 +66,11 @@ const outside = () => [
 
 await openFence();
 const state = fenceState();
-const skip = state.on ? false : state.why;
+const skip = !state.on;
 let s: ScriptedCore;
 let id: number;
 
-before(async () => {
+beforeAll(async () => {
   s = await scriptedCore({ adminMode: "full", studios: { watch: false } });
   id = (
     await s.request<{ id: number }>("POST", "/api/conversations", {
@@ -78,7 +78,7 @@ before(async () => {
     })
   ).body.id;
 });
-after(async () => {
+afterAll(async () => {
   await s.close();
   rmSync(base, { recursive: true, force: true });
 });

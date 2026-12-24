@@ -1,6 +1,6 @@
 // The checks of longer jobs (work.ts) tell an agent that does the job from one that only says so, without a real model.
 import assert from "node:assert/strict";
-import { after, describe, test } from "node:test";
+import { afterAll, describe, test } from "vitest";
 import {
   type FauxResponseFactory,
   fauxAssistantMessage,
@@ -111,7 +111,7 @@ const jobs = {
 
 describe("the checks of longer jobs", () => {
   const open: LiveCore[] = [];
-  after(() => Promise.all(open.map((live) => live.close())));
+  afterAll(() => Promise.all(open.map((live) => live.close())));
   const core = async (next: FauxResponseFactory) => {
     const provider = paidProvider("live", 0);
     provider.next = next;

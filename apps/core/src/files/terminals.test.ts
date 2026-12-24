@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { test } from "vitest";
 import { TerminalError, Terminals } from "./terminals.ts";
 
 test("a shell runs in its folder, answers what is typed, and keeps its output", async () => {

@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { StudioInfo, StudioList } from "@workstation/protocol";
 import { STUDIO_API } from "@workstation/studio-api";
+import { afterAll, beforeAll, test } from "vitest";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
 import { client, EventStream, signIn, until } from "../testing/helpers.ts";
@@ -23,7 +23,7 @@ const list = async () =>
 const hello = async () =>
   (await list()).studios.find((item) => item.id === "hello");
 
-before(async () => {
+beforeAll(async () => {
   base = await mkdtemp(join(tmpdir(), "ws-find-studios-"));
   await mkdir(join(base, "mine"));
   core = await startCore({
@@ -37,7 +37,7 @@ before(async () => {
   cookie = await signIn(core.url, core.home.token);
 });
 
-after(async () => {
+afterAll(async () => {
   await core.close();
   await rm(base, { recursive: true, force: true });
 });

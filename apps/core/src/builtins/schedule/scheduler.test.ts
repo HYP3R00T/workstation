@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
 import type { Provenance } from "@workstation/protocol";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import { silentLogger } from "../../logging/logger.ts";
 import { until } from "../../testing/helpers.ts";
 import { type Found, Offline } from "./found.ts";
@@ -60,10 +60,10 @@ describe("scheduler", () => {
     });
   const T0 = Date.parse("2026-12-14T10:00:00Z");
 
-  before(async () => {
+  beforeAll(async () => {
     dir = await mkdtemp(join(tmpdir(), "ws-schedule-"));
   });
-  after(() => rm(dir, { recursive: true, force: true }));
+  afterAll(() => rm(dir, { recursive: true, force: true }));
   const reset = async (name: string) => {
     clock = T0;
     sent = [];

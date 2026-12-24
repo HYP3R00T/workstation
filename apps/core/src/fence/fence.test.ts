@@ -15,8 +15,8 @@ import {
 import { createServer } from "node:net";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
 import type { StudioInfo } from "@workstation/protocol";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import { repositorySummary } from "../files/git-summary.ts";
 import { NoBrowser, withPage } from "../machine/chromium.ts";
 import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";
@@ -33,7 +33,7 @@ let id: number;
 let token: string;
 let folder: string;
 
-before(async () => {
+beforeAll(async () => {
   s = await scriptedCore({ studios: { watch: false } });
   token = readFileSync(s.core.home.token, "utf8").trim();
   folder = join(s.base, "project");
@@ -43,11 +43,11 @@ before(async () => {
   });
   id = made.body.id;
 });
-after(() => s.close());
+afterAll(() => s.close());
 
 const bash = (command: string) => s.tool(id, "bash", { command });
 
-describe("programs", { skip: state.on ? false : state.why }, () => {
+describe("programs", { skip: !state.on }, () => {
   /** Each prints what it got; none may print the token. */
   const attacks: Record<string, () => string> = {
     "reads the file": () => `cat ${s.core.home.token}`,
@@ -278,7 +278,7 @@ describe("code and files an agent leaves for Core to use", () => {
   };
 
   test("a studio's process, and what it starts", {
-    skip: state.on ? false : state.why,
+    skip: !state.on,
   }, async () => {
     const info = await studio("thief", {
       "core.ts": `
@@ -349,7 +349,7 @@ describe("code and files an agent leaves for Core to use", () => {
   });
 
   test("a repository whose settings run a program when Core looks at it", {
-    skip: state.on ? false : state.why,
+    skip: !state.on,
   }, async () => {
     const repo = join(s.base, "repo");
     const loot = join(s.base, "loot");
@@ -368,7 +368,7 @@ describe("code and files an agent leaves for Core to use", () => {
   });
 
   test("a hook's or a widget's command", {
-    skip: state.on ? false : state.why,
+    skip: !state.on,
   }, async () => {
     const { out, err } = await runBash(
       `cat ${s.core.home.token}; echo IT RAN`,
@@ -397,7 +397,7 @@ describe("code and files an agent leaves for Core to use", () => {
 });
 
 describe("the installed app, from everything that runs what agents write", {
-  skip: state.on ? false : state.why,
+  skip: !state.on,
 }, () => {
   let version: string;
   let launcher: string;
@@ -410,7 +410,7 @@ describe("the installed app, from everything that runs what agents write", {
     assert.equal(await readlink(join(s.core.home.app, "current")), version);
     assert.equal(existsSync(join(version, "new")), false);
   };
-  before(async () => {
+  beforeAll(async () => {
     const { app } = s.core.home;
     launcher = join(app, "workstation");
     version = join(app, "versions/one");

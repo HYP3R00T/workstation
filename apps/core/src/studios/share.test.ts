@@ -4,8 +4,8 @@ import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
 import type { ShareLook } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";
 import { copyTemplate } from "./create.ts";
 
@@ -17,7 +17,7 @@ const look = async () =>
 const placesOf = (found: ShareLook, words: RegExp) =>
   found.notes.find((note) => words.test(note.words))?.places;
 
-before(async () => {
+beforeAll(async () => {
   base = await mkdtemp(join(tmpdir(), "workstation-share-test-"));
   s = await scriptedCore({ studios: { watch: false } });
   await copyTemplate(at(""), {
@@ -28,7 +28,7 @@ before(async () => {
   await writeFile(at("LICENSE"), "MIT");
   await s.request("PUT", "/api/studio-folders", { folders: [base] });
 });
-after(async () => {
+afterAll(async () => {
   await s.close();
   await rm(base, { recursive: true, force: true });
 });

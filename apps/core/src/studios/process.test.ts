@@ -13,7 +13,6 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type {
   ActivityEvent,
@@ -21,6 +20,7 @@ import type {
   StudioProblems,
   Workspace,
 } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
 import { client, signIn, until } from "../testing/helpers.ts";
@@ -61,7 +61,7 @@ const gone = (pids: string[], data?: string) =>
     `the end of ${pids.join(", ")}`,
   );
 
-before(async () => {
+beforeAll(async () => {
   base = await mkdtemp(join(tmpdir(), "ws-studio-process-"));
   const studios = join(base, "data", "studios");
   await mkdir(studios, { recursive: true });
@@ -84,7 +84,7 @@ before(async () => {
   }
 });
 
-after(async () => {
+afterAll(async () => {
   await core.close();
   await rm(base, { recursive: true, force: true });
 });

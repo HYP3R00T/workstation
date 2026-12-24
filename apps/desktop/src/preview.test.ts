@@ -1,8 +1,6 @@
 // What the page of a preview could do in the packed app: agents wrote it, and it shows the owner's conversations. A
 // stand-in for Core serves the owner's page, which opens a preview, and in that testing/hostile.js, which tries to get
-// out. It runs as fence.test.ts does:
-//
-//   WORKSTATION_DESKTOP_APP=<folder>/workstation-desktop-x64 node --test apps/desktop/src/preview.test.ts
+// out. It runs as fence.test.ts does.
 import assert from "node:assert/strict";
 import type { ChildProcess } from "node:child_process";
 import { execFileSync, spawn } from "node:child_process";
@@ -21,12 +19,12 @@ import { createServer, type Server } from "node:http";
 import { type AddressInfo, createServer as createTcp } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
-import { noDesk, openDesk } from "./testing/desk.ts";
+import { afterAll, beforeAll, describe, inject, test } from "vitest";
+import { openDesk } from "./testing/desk.ts";
 
-const APP = process.env.WORKSTATION_DESKTOP_APP;
-const skip = APP === undefined ? "no packed app was given" : (noDesk ?? false);
+const APP = inject("app");
+const skip = APP === undefined;
 const HOSTILE = readFileSync(
   new URL("testing/hostile.js", import.meta.url),
   "utf8",
@@ -96,7 +94,7 @@ window.open("http://${ENDING}:${core}/?code=x");
 </script>`);
 
 describe("the page of a preview", { skip }, () => {
-  before(async () => {
+  beforeAll(async () => {
     const udp = createSocket("udp4");
     udp.on("message", () => reached.push(`a call in ${said.size}`));
     await new Promise<void>((done) => udp.bind(0, "127.0.0.1", done));
@@ -198,7 +196,7 @@ describe("the page of a preview", { skip }, () => {
     // The last thing it tries comes after it told.
     await delay(4000);
   });
-  after(async () => {
+  afterAll(async () => {
     app?.kill("SIGKILL");
     desk?.kill();
     for (const end of ends) end();
@@ -237,7 +235,7 @@ describe("the page of a preview", { skip }, () => {
         assert.doesNotMatch(rest[`app ${name}`] ?? "did", /^did/, name);
     });
 
-  const keys = existsSync("/usr/bin/wtype") ? false : "it needs wtype";
+  const keys = !existsSync("/usr/bin/wtype");
   test("it does not see what is typed in the find bar", {
     skip: keys,
   }, async () => {

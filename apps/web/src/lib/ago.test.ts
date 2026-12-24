@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { ago, agoPhrase } from "./ago.ts";
 
 test("a moment ago is just now, never now ago", () => {

@@ -5,7 +5,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, test } from "node:test";
+import { afterAll, test } from "vitest";
 import { silentLogger } from "../../logging/logger.ts";
 import type { StudioRoots } from "../../shared/studio-roots.ts";
 import { Yeses } from "../../storage/yeses.ts";
@@ -38,7 +38,7 @@ const open = async (studios?: StudioRoots) => {
     secrets: () => ({}),
     log: silentLogger,
   });
-  after(() => servers.close());
+  afterAll(() => servers.close());
   const allow = async (key: string, on = true) =>
     servers.allow(key, on, servers.get(key).hash);
   const names = (projectId?: string) =>
@@ -167,7 +167,7 @@ async function guardedServer(onlyCalls = false): Promise<{
     });
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-  after(() => server.close());
+  afterAll(() => server.close());
   const { port } = server.address() as AddressInfo;
   return { url: `http://127.0.0.1:${port}/mcp`, server, asked };
 }

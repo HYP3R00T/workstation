@@ -1,8 +1,8 @@
 // A dev version becomes the stable one only on the person's yes, as the version they pick on its card.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { after, before, test } from "node:test";
 import type { QuestionInfo, Workspace } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import { allItems, until } from "../../testing/helpers.ts";
 import {
   type ScriptedCore,
@@ -15,7 +15,7 @@ let athena: number;
 let newest = "0.2.0-dev.4";
 const released: string[] = [];
 
-before(async () => {
+beforeAll(async () => {
   s = await scriptedCore({ adminMode: "full" });
   athena = (await s.workspace()).coordinator;
   Object.assign(admin.ops ?? {}, {
@@ -32,7 +32,7 @@ before(async () => {
     },
   });
 });
-after(() => s.close());
+afterAll(() => s.close());
 
 const results = async () =>
   (await allItems(s.core.url, s.cookie, 100, athena)).flatMap((item) =>

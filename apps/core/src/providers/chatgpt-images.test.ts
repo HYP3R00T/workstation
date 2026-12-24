@@ -1,6 +1,6 @@
 // Pictures with a ChatGPT sign-in, against a stand-in for ChatGPT: no account is used.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { builtinModels } from "../engine/ai-providers.ts";
 import { accountOf } from "./accounts.ts";
 import { CHATGPT_IMAGES, pixels, withChatgptImages } from "./chatgpt-images.ts";

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import { START_LAYOUTS } from "@workstation/protocol";
+import { test } from "vitest";
 import { layoutOf, movedTo, resized, sized } from "./layout.ts";
 
 const layout = ["a", "b", "c"].map((widget) => ({

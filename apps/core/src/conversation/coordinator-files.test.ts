@@ -12,12 +12,12 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
 import type {
   ConversationInfo,
   ConversationSetup,
   Project,
 } from "@workstation/protocol";
+import { onTestFinished, test } from "vitest";
 import { setOperating } from "../profiles/profiles.ts";
 import { scriptedCore } from "../testing/scripted-core.ts";
 import {
@@ -327,9 +327,9 @@ test("she reads her files before each answer, edits them herself, and a Lead rea
   }
 });
 
-test("parallel writes and edits of one file all land", async (t) => {
+test("parallel writes and edits of one file all land", async () => {
   const dir = await mkdtemp(join(tmpdir(), "ws-coordinator-write-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const path = join(dir, "operating.md");
   // Whole writes at once: each through its own temporary file, so none finds another's renamed away.
   await Promise.all(["a", "b", "c"].map((text) => writeText(path, text)));

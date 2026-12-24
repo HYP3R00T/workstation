@@ -6,12 +6,12 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, test } from "node:test";
 import { promisify } from "node:util";
-import { linkIn } from "../dev/window.ts";
+import { afterAll, test } from "vitest";
+import { linkIn } from "./window.ts";
 
 const home = mkdtempSync(join(tmpdir(), "ws-dev-window-"));
-after(() => rmSync(home, { recursive: true, force: true }));
+afterAll(() => rmSync(home, { recursive: true, force: true }));
 
 test("only web and mail addresses are opened", () => {
   assert.equal(linkIn("https://a.example/x?y=1"), "https://a.example/x?y=1");
@@ -23,7 +23,7 @@ test("only web and mail addresses are opened", () => {
 const ask = async (command: string) => {
   const { stdout } = await promisify(execFile)(
     process.execPath,
-    [join(import.meta.dirname, "../dev/command.ts"), command, "--json"],
+    [join(import.meta.dirname, "command.ts"), command, "--json"],
     { env: { ...process.env, WORKSTATION_HOME: home } },
   );
   return JSON.parse(stdout);

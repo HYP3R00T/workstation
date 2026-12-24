@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { leadsOut, readable, studioPath } from "./frame-paths.ts";
 
 test("a studio's frame reaches its own routes and nothing beside them", () => {

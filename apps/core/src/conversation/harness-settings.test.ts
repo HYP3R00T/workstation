@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { harnessSettingsFrom } from "./harness-settings.ts";
 
 test("defaults leave Durable's own settings; chosen queue modes become harness settings", () => {

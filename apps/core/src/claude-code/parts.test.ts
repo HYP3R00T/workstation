@@ -1,6 +1,6 @@
 // The parts of running on Claude Code that need no Core: names of steps, what a session is told, what a transcript says.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import type { Message } from "../engine/ai.ts";
 import { Mode } from "./mode.ts";
 import { limitHeaders } from "./models.ts";

@@ -14,9 +14,9 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { after, before, beforeEach, test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { afterAll, beforeAll, beforeEach, test } from "vitest";
 import { dataFolderAt, resolveHome } from "../storage/home.ts";
 import { acquireLock } from "../storage/lock.ts";
 import { type Cut, changesOf, cutAt, everyCut } from "../testing/cut-off.ts";
@@ -65,13 +65,13 @@ const fresh = async () => {
   writeFileSync(join(data.root, "later"), "later");
 };
 
-before(async () => {
+beforeAll(async () => {
   mkdirSync(home.core, { recursive: true });
   put("then");
   file = await makeBackup({ home, data, into: join(base, "backups") });
 });
 beforeEach(fresh);
-after(() => rmSync(base, { recursive: true, force: true }));
+afterAll(() => rmSync(base, { recursive: true, force: true }));
 
 /** What is there after a restore that ended by itself or was finished later. */
 function isWhole(where: string): "then" | "now" {

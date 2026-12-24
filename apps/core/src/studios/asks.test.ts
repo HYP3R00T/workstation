@@ -12,9 +12,9 @@ import {
 } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { StudioInfo, StudioProblems } from "@workstation/protocol";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import type { ScriptedCore } from "../testing/scripted-core.ts";
 
 const { home, removeHome } = await import("../testing/throwaway-home.ts");
@@ -67,7 +67,7 @@ const call = async (path: string, body: object) =>
   ).body;
 const run = async (command: string) => (await call("run", { command })).said;
 
-before(async () => {
+beforeAll(async () => {
   await cp(FIXTURE, folder, { recursive: true });
   await mkdir(join(home, ".config/painter"), { recursive: true });
   await writeFile(join(home, ".config/painter/key"), "PAINTER");
@@ -83,13 +83,13 @@ before(async () => {
     folders: [join(home, "studios")],
   });
 });
-after(async () => {
+afterAll(async () => {
   outside.close();
   await s.close();
   removeHome();
 });
 
-describe("a studio's limits", { skip: state.on ? false : state.why }, () => {
+describe("a studio's limits", { skip: !state.on }, () => {
   test("one that asks for nothing runs without a yes, and gets nothing else", async () => {
     const { body } = await on();
     assert.equal(body.asks, undefined);

@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
 import type { FoundPage, Project } from "@workstation/protocol";
+import { test } from "vitest";
 import { scriptedCore } from "../testing/scripted-core.ts";
 
 test("the search box finds notes and documents by name and by content, and reads only those", async () => {

@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import { listProjectPaths } from "./project-paths.ts";
 
 describe("paths offered after @", () => {
   let root: string;
   let outside: string;
-  before(async () => {
+  beforeAll(async () => {
     outside = await mkdtemp(join(tmpdir(), "ws-outside-"));
     root = await mkdtemp(join(tmpdir(), "ws-paths-"));
     await mkdir(join(root, "src", "components"), { recursive: true });
@@ -21,7 +21,7 @@ describe("paths offered after @", () => {
     await writeFile(join(outside, "secret.txt"), "");
     await symlink(outside, join(root, "escape"));
   });
-  after(async () => {
+  afterAll(async () => {
     await rm(root, { recursive: true, force: true });
     await rm(outside, { recursive: true, force: true });
   });

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { frameOf, pageAt, placeFrom, placeOf, previewIn } from "./arguments.ts";
 
 test("takes what the command passes on", () => {

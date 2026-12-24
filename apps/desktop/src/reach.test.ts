@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { isOutside, mayLoad } from "./reach.ts";
 
 const CORE = "http://127.0.0.1:7431";

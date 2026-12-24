@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { PROFILES, renderProfile, replaceProfiles } from "./profiles.ts";
 
 test("a line under {if name} is kept only when that is set, indented or not", () => {

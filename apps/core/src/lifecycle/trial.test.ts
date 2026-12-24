@@ -11,8 +11,8 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { after, before, describe, test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import { fenced, openFence } from "../fence/fence.ts";
 import { versionAt } from "../storage/app.ts";
 import { downloadOf } from "../storage/download.ts";
@@ -35,7 +35,7 @@ import {
 import { goBack, tryVersion, update } from "./update.ts";
 
 const state = await openFence();
-const skip = state.on ? false : state.why;
+const skip = !state.on;
 const s = standIn("ws-try-");
 const { home, app, data, notes, current, commit, git, repo } = s;
 const read = () => readFileSync(notes, "utf8");
@@ -109,7 +109,7 @@ describe("a trial", { skip }, () => {
     assert.equal(back.ok, true, back.detail);
   };
 
-  before(async () => {
+  beforeAll(async () => {
     await s.begin();
     zero = commit("zero");
     assert.equal((await update(home, undefined, repo)).ok, true);
@@ -129,7 +129,7 @@ describe("a trial", { skip }, () => {
     usual = ways();
     assert.equal(usual[2], zero);
   });
-  after(s.end);
+  afterAll(s.end);
 
   test("says first what it newly allows, as an update's card does, and all of it", async () => {
     git("checkout", "-q", "-B", "allowing", one);

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { labelEvery, ticksFor } from "./scale.ts";
 
 test("an axis has round steps that hold every value", () => {

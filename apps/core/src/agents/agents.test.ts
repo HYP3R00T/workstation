@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
 import type {
   ActiveAgent,
   AgentDefCatalog,
@@ -11,6 +10,7 @@ import type {
   Item,
   Workspace,
 } from "@workstation/protocol";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import { startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
 import { listOf } from "../skills/lists.ts";
@@ -40,10 +40,10 @@ const notBuiltin = (agent: { scope: string }) => agent.scope !== "builtin";
 
 describe("agent definitions", () => {
   let dir: string;
-  before(async () => {
+  beforeAll(async () => {
     dir = await mkdtemp(join(tmpdir(), "ws-agents-"));
   });
-  after(() => rm(dir, { recursive: true, force: true }));
+  afterAll(() => rm(dir, { recursive: true, force: true }));
 
   test("lists read comma lists and YAML lines", () => {
     assert.deepEqual(listOf("Read, Grep,Glob"), ["Read", "Grep", "Glob"]);

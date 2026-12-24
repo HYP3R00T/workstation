@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
 import type {
   ConversationInfo,
   QuestionInfo,
   RecordPage,
   Session,
 } from "@workstation/protocol";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import { FOR_PROGRAMS } from "../http/owner-only.ts";
 import { type Api, type Call, routeList } from "../http/router.ts";
 import { machineRoutes } from "../http/routes/machine.ts";
@@ -57,10 +57,10 @@ test("the Update button is a yes: it needs one who may, and is written down with
 
 describe("the owner's yes", () => {
   let s: ScriptedCore;
-  before(async () => {
+  beforeAll(async () => {
     s = await scriptedCore();
   });
-  after(() => s.close());
+  afterAll(() => s.close());
 
   const signedIn = async (kind?: OwnClient) => {
     const cookie = await signIn(s.core.url, s.core.home.token, kind);

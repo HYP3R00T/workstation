@@ -1,7 +1,7 @@
 // Whatever takes the owner's yes asks the one check for it (`ownersYes`), by itself and before anything else: here with
 // a sign-in that has none, past the list that holds previews.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { RunRecord } from "../storage/run-record.ts";
 import { type Api, type Call, routeList } from "./router.ts";
 import { conversationsRoutes } from "./routes/conversations.ts";

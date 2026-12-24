@@ -9,6 +9,9 @@
     "node": ">=26"
   },
   "scripts": {
-    "test": "node scripts/test.ts"
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
   }
 }

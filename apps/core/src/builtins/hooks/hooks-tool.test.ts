@@ -4,13 +4,13 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
 import type {
   ConversationInfo,
   HookList,
   QuestionInfo,
   Workspace,
 } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import { type allItems, until } from "../../testing/helpers.ts";
 import {
   type ScriptedCore,
@@ -19,12 +19,12 @@ import {
 
 let s: ScriptedCore;
 let id: number;
-before(async () => {
+beforeAll(async () => {
   s = await scriptedCore();
   id = (await s.request<ConversationInfo>("POST", "/api/conversations", {}))
     .body.id;
 });
-after(() => s.close());
+afterAll(() => s.close());
 
 /** Has the scripted model call the tool; `asked` meets the question it waits on, and returns the answer. */
 async function hooks(

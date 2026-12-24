@@ -14,7 +14,6 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
 import type {
   ClaudeCodeStatus,
   Preferences,
@@ -22,6 +21,7 @@ import type {
   SubscriptionUsage,
   Workspace,
 } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import type { RunningCore } from "../core.ts";
 import { startCore } from "../core.ts";
 import { CODE } from "../storage/app.ts";
@@ -106,7 +106,7 @@ const starts = () =>
     .split("\n")
     .map((line) => JSON.parse(line) as string[]);
 
-before(async () => {
+beforeAll(async () => {
   mkdirSync(account);
   // Another plan the owner is signed in to, for pi.
   mkdirSync(join(folder, "machine", "core"), { recursive: true, mode: 0o700 });
@@ -133,7 +133,7 @@ before(async () => {
     ),
   });
 });
-after(async () => {
+afterAll(async () => {
   await core.close();
   rmSync(folder, { recursive: true, force: true });
 });

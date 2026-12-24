@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { spoken } from "./spoken.ts";
 
 test("an answer is read without its marks, code and addresses", () => {

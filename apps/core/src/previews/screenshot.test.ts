@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { onTestFinished, test } from "vitest";
 import { pageAt, screenshot } from "./screenshot.ts";
 
 const token = async () => "preview token";
@@ -36,15 +36,15 @@ test("screenshot routes are / or app hash routes, not URLs or server endpoints",
     assert.throws(() => pageAt(origin, route), /hash route/);
 });
 
-test("sign-in sends the preview's own token and refuses a login link on another origin", async (t) => {
+test("sign-in sends the preview's own token and refuses a login link on another origin", async () => {
   const home = await mkdtemp(join(tmpdir(), "ws-preview-auth-"));
-  t.after(() => rm(home, { recursive: true, force: true }));
+  onTestFinished(() => rm(home, { recursive: true, force: true }));
   const seen: (string | undefined)[] = [];
   const server = createServer((req, res) => {
     seen.push(req.headers.authorization);
     res.end(JSON.stringify({ url: "http://127.0.0.1:7431/login?code=x" }));
   });
-  t.after(() => server.close());
+  onTestFinished(() => void server.close());
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const port = (server.address() as AddressInfo).port;
   await assert.rejects(

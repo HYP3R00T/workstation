@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
 import type { ToolCatalog, ToolSourceFile } from "@workstation/protocol";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
 import { signIn } from "../testing/helpers.ts";
@@ -17,7 +17,7 @@ describe("tool details for Preferences", () => {
     return { status: response.status, body: (await response.json()) as T };
   };
 
-  before(async () => {
+  beforeAll(async () => {
     base = await mkdtemp(join(tmpdir(), "workstation-tool-details-"));
     core = await startCore({
       scripted: true,
@@ -31,7 +31,7 @@ describe("tool details for Preferences", () => {
     cookie = await signIn(core.url, core.home.token);
   });
 
-  after(async () => {
+  afterAll(async () => {
     await core.close();
     await rm(base, { recursive: true, force: true });
   });

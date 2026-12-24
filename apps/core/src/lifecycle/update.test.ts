@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import { fenced, openFence } from "../fence/fence.ts";
 import { readJson, versionAt } from "../storage/app.ts";
 import { downloadOf } from "../storage/download.ts";
@@ -17,7 +17,7 @@ import { alive, runningCore } from "./swap.ts";
 import { goBack, update } from "./update.ts";
 
 const state = await openFence();
-const skip = state.on ? false : state.why;
+const skip = !state.on;
 
 const {
   base,
@@ -35,11 +35,11 @@ const {
 let one = "";
 
 describe("the app", { skip }, () => {
-  before(async () => {
+  beforeAll(async () => {
     await begin();
     one = commit("one");
   });
-  after(end);
+  afterAll(end);
 
   test("is made ready without a running Core, and starts", async () => {
     const made = await update(home, undefined, repo);

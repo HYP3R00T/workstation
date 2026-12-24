@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { around, type Edit, startOfLines } from "./marks.ts";
 
 const done = (text: string, { change, select }: Edit) => {

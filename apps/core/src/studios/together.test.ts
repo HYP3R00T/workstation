@@ -5,7 +5,6 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { cp, readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
 import type {
   ConversationInfo,
   Item,
@@ -13,6 +12,7 @@ import type {
   StudioInfo,
 } from "@workstation/protocol";
 import { PAGE_STUDIO, WIDGET_STUDIO } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import { selectionNotice } from "../provenance/envelope.ts";
 import {
   allItems,
@@ -26,7 +26,7 @@ import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";
 let s: ScriptedCore;
 let id: number;
 let cookie: string;
-before(async () => {
+beforeAll(async () => {
   s = await scriptedCore({ studios: { watch: false } });
   cookie = await signIn(s.core.url, s.core.home.token);
   await cp(
@@ -42,7 +42,7 @@ before(async () => {
   id = (await s.request<ConversationInfo>("POST", "/api/conversations", {}))
     .body.id;
 });
-after(() => s.close());
+afterAll(() => s.close());
 
 const act = async (name: string, args = {}) =>
   s.request<StudioActionResult>("POST", `/api/studios/hello/actions/${name}`, {
