@@ -47,7 +47,7 @@ function Step({ step, run }: { step: TraceStep; run: RunTrace }) {
   const width = Math.min(100 - left, ((step.ms ?? 0) / whole) * 100);
   const child = step.conversationId;
   return (
-    <li className="grid grid-cols-[1rem_minmax(0,1fr)_8rem_9rem_4.5rem] items-center gap-x-3 rounded-md px-2 py-1.5 hover:bg-muted/50">
+    <li className="col-span-full grid grid-cols-subgrid items-center rounded-md px-2 py-1.5 hover:bg-muted/50">
       <Icon
         className={cn(
           "size-4",
@@ -131,7 +131,7 @@ export function TraceDialog() {
   const { previous } = run ?? {};
   return (
     <Dialog open onOpenChange={(open) => !open && askedTrace.set(undefined)}>
-      <DialogContent size="xl" className="gap-0 p-0">
+      <DialogContent size="xl" className="grid-cols-[minmax(0,1fr)] gap-0 p-0">
         <DialogHeader className="px-5 pt-5 pb-3">
           <DialogTitle className="truncate pr-8">
             {run?.text || "Trace"}
@@ -166,7 +166,7 @@ export function TraceDialog() {
             </div>
           )}
         </DialogHeader>
-        <div className="max-h-[70dvh] min-h-24 overflow-y-auto px-3 pb-4">
+        <div className="@container max-h-[70dvh] min-h-24 overflow-y-auto px-3 pb-4">
           {failed ? (
             <ErrorLine className="px-2 text-sm">
               Its steps could not be read.
@@ -174,7 +174,7 @@ export function TraceDialog() {
           ) : run === undefined ? (
             <Spinner className="mx-auto my-6" />
           ) : (
-            <ol className="flex flex-col">
+            <ol className="grid grid-cols-[1.5rem_minmax(0,1fr)_3rem_auto_auto] gap-x-3 @lg:grid-cols-[1.5rem_minmax(0,1fr)_8rem_9rem_5rem]">
               {run.steps.map((step, index) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: steps of a read run never move
                 <Step key={index} step={step} run={run} />
