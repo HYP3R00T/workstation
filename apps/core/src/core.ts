@@ -188,11 +188,16 @@ export async function startCore(
     // Before the conversations open: an unfinished turn may ask a model at once.
     const signIns = providers;
     const activity = await ActivityLog.open(home.activity, log);
+    const pickerModels = () =>
+      mode.claude
+        ? mode.picker
+        : (preferences.value("models.enabled") as readonly string[]);
     const { subscriptions, spending } = await openMeters({
       home,
       providers: signIns,
       preferences,
       activity,
+      picker: pickerModels,
       log,
     });
     const extras = new ExtraModelChoice(signIns.models, (kind) =>
@@ -202,10 +207,6 @@ export async function startCore(
         ),
       ),
     );
-    const pickerModels = () =>
-      mode.claude
-        ? mode.picker
-        : (preferences.value("models.enabled") as readonly string[]);
     const { background, learner } = smallModelChoices(
       {
         models: signIns.models,

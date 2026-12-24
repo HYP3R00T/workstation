@@ -10,6 +10,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,10 +19,16 @@ import type {
   ClaudeCodeStatus,
   Preferences,
   ProviderState,
+  SubscriptionUsage,
   Workspace,
 } from "@workstation/protocol";
 import type { RunningCore } from "../core.ts";
 import { startCore } from "../core.ts";
+import {
+  createFakeProvider,
+  FAKE_MODEL,
+  FAKE_PROVIDER,
+} from "../testing/fake-provider.ts";
 import {
   allItems,
   assistantText,
@@ -47,6 +54,7 @@ async function start(): Promise<void> {
     opener: null,
     logToConsole: false,
     claudeEnv: { CLAUDE_CONFIG_DIR: account },
+    extraProviders: [createFakeProvider()],
   });
   cookie = await signIn(core.url, core.home.token);
 }
@@ -99,6 +107,22 @@ const starts = () =>
 
 before(async () => {
   mkdirSync(account);
+  // Another plan the owner is signed in to, for pi.
+  mkdirSync(join(folder, "machine", "core"), { recursive: true, mode: 0o700 });
+  writeFileSync(
+    join(folder, "machine", "core", "credentials.json"),
+    JSON.stringify({
+      version: 1,
+      credentials: {
+        [FAKE_PROVIDER]: {
+          type: "oauth",
+          access: "a",
+          refresh: "r",
+          expires: Date.now() + 3_600_000,
+        },
+      },
+    }),
+  );
   await start();
   await set({
     "agents.runsOn": "claude-code",
@@ -149,7 +173,9 @@ test("its steps are shown as Workstation's own, with their results and changes",
     'NAT Bash {"command":"echo one; exit 3"}\nNAT Write {"file_path":"a.txt","content":"two"}',
   );
   assert.match(answer, /^Got: Exit code 3\none \| File written\./);
-  assert.deepEqual(await results(id), [
+  // Both ran at once, so either may have ended first.
+  const both = (await results(id)).sort((a, b) => a.name.localeCompare(b.name));
+  assert.deepEqual(both, [
     { name: "bash", said: "Exit code 3\none", failed: true },
     { name: "write", said: "File written.", failed: false },
   ]);
@@ -245,4 +271,24 @@ test("a conversation goes on when the program is changed, and hears what was sai
   assert.match(answer, /Another agent answered[\s\S]*on the other one/);
   // The new message stands on its own, not in what is over.
   assert.match(answer, /<\/earlier-conversation>[\s\S]*back again/);
+});
+
+test("what is left of the plan is shown, and near its limit work stays on Claude Code", async () => {
+  await set({ "models.enabled": [`${FAKE_PROVIDER}/${FAKE_MODEL}`] });
+  await tell(await make(), "PLAN 0.97");
+  const used = async () =>
+    (
+      await request<{ subscriptions: SubscriptionUsage[] }>(
+        "GET",
+        "/api/usage/subscriptions",
+      )
+    ).body.subscriptions
+      .find(({ provider }) => provider === "claude-code")
+      ?.windows.map(({ hours, usedPercent }) => [hours, usedPercent]);
+  assert.deepEqual(await until(used), [
+    [5, 97],
+    [168, 40],
+  ]);
+  const id = await make();
+  assert.match(await tell(id, "still you?"), /^Heard: [\s\S]*still you\?/);
 });

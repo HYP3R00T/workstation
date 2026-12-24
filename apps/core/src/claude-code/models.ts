@@ -33,29 +33,39 @@ export const effortOf = (
   return model.thinkingLevelMap?.[level] ?? level;
 };
 
+const WINDOWS = { five_hour: "5h", seven_day: "7d" } as const;
+
 /** The plan's use, told the way Claude's own answers tell it (usage/subscriptions.ts). */
+export function limitHeaders(
+  info: Record<string, unknown>,
+): Record<string, string> {
+  const windows = (info.unifiedWindows ?? {}) as Record<
+    string,
+    { utilization?: unknown; resetsAt?: unknown } | null | undefined
+  >;
+  return Object.fromEntries(
+    Object.entries(WINDOWS).flatMap(([name, key]) => {
+      // Both windows come together. The one a warning is about is also told by itself, by older versions only there.
+      const window =
+        windows[name] ?? (info.rateLimitType === name ? info : undefined);
+      if (typeof window?.utilization !== "number") return [];
+      const header = `anthropic-ratelimit-unified-${key}`;
+      return [
+        [`${header}-utilization`, String(window.utilization)],
+        ...(typeof window.resetsAt === "number"
+          ? [[`${header}-reset`, String(window.resetsAt)]]
+          : []),
+      ];
+    }),
+  );
+}
+
 export async function tellLimits(
   info: Record<string, unknown>,
   model: Model<Api>,
   options: SimpleStreamOptions | undefined,
 ): Promise<void> {
-  const window =
-    info.rateLimitType === "five_hour"
-      ? "5h"
-      : info.rateLimitType === "seven_day"
-        ? "7d"
-        : undefined;
-  if (window === undefined || typeof info.utilization !== "number") return;
-  await options?.onResponse?.(
-    {
-      status: 200,
-      headers: {
-        [`anthropic-ratelimit-unified-${window}-utilization`]: String(
-          info.utilization,
-        ),
-        [`anthropic-ratelimit-unified-${window}-reset`]: String(info.resetsAt),
-      },
-    },
-    model,
-  );
+  const headers = limitHeaders(info);
+  if (Object.keys(headers).length > 0)
+    await options?.onResponse?.({ status: 200, headers }, model);
 }

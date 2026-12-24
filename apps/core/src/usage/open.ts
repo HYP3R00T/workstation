@@ -12,15 +12,17 @@ export async function openMeters(options: {
   providers: ProviderHost;
   preferences: PreferencesStore;
   activity: ActivityLog;
+  /** The models the owner may move to: none of a program that agents do not run on now. */
+  picker: () => readonly string[];
   log: Logger;
 }): Promise<{ subscriptions: Subscriptions; spending: Spending }> {
-  const { home, providers, preferences, activity, log } = options;
+  const { home, providers, preferences, activity, picker, log } = options;
   const { models } = providers;
   const isSubscription = (id: string) => providers.isSubscription(id);
   const subscriptions = await Subscriptions.open({
     path: home.subscriptions,
     models,
-    picker: () => preferences.value("models.enabled"),
+    picker,
     switchAt: () => Number(preferences.value("usage.switchAt")),
     onSwitch: (from, to, why) =>
       activity.add({

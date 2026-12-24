@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Message } from "../engine/ai.ts";
 import { Mode } from "./mode.ts";
+import { limitHeaders } from "./models.ts";
 import { inputFrom, shownAs, toolsFor } from "./names.ts";
 import { serversIn } from "./program.ts";
 import {
@@ -180,4 +181,29 @@ test("the list of MCP servers is read as Claude Code prints it", () => {
       { name: "notes", state: "Failed to connect" },
     ],
   );
+});
+
+test("both windows of the plan are read, also where only the one it warns about is told", () => {
+  const key = "anthropic-ratelimit-unified";
+  assert.deepEqual(
+    limitHeaders({
+      rateLimitType: "five_hour",
+      resetsAt: 10,
+      unifiedWindows: {
+        five_hour: { utilization: 0.03, resetsAt: 10 },
+        seven_day: { utilization: 0.21, resetsAt: 20 },
+      },
+    }),
+    {
+      [`${key}-5h-utilization`]: "0.03",
+      [`${key}-5h-reset`]: "10",
+      [`${key}-7d-utilization`]: "0.21",
+      [`${key}-7d-reset`]: "20",
+    },
+  );
+  assert.deepEqual(
+    limitHeaders({ rateLimitType: "seven_day", utilization: 0.8, resetsAt: 5 }),
+    { [`${key}-7d-utilization`]: "0.8", [`${key}-7d-reset`]: "5" },
+  );
+  assert.deepEqual(limitHeaders({ rateLimitType: "five_hour" }), {});
 });

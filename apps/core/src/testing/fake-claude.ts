@@ -237,6 +237,21 @@ async function answer(content: unknown): Promise<void> {
     last = `Got: ${results.map(({ content }) => words(content)).join(" | ")}${additionalContext === "" ? "" : ` and ${additionalContext}`}`;
   }
   say([{ type: "text", text: last }], "end_turn");
+  // The plan's use comes with an answer, as Claude Code tells it: "PLAN 0.97" in a message sets the share.
+  const used = Number(/PLAN ([\d.]+)/.exec(last)?.[1] ?? 0.21);
+  const resetsAt = Math.floor(Date.now() / 1000) + 3600;
+  print({
+    type: "rate_limit_event",
+    rate_limit_info: {
+      status: "allowed",
+      rateLimitType: "five_hour",
+      resetsAt,
+      unifiedWindows: {
+        five_hour: { utilization: used, resetsAt },
+        seven_day: { utilization: 0.4, resetsAt },
+      },
+    },
+  });
   print({ type: "result", is_error: false, result: last, usage: {} });
 }
 
