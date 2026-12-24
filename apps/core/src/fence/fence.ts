@@ -224,6 +224,17 @@ const without = (path: string, empty = false): string[] =>
     : ["--ro-bind", "/dev/null", path];
 
 /**
+ * The same for a socket whose program may end before the fence is made, and take the folder it is in along: a mount
+ * there would then fail, and what was to run with it. The way to `/dev/null` leads through that folder, so bubblewrap
+ * passes over it when the folder is gone, and there is nothing left to close.
+ */
+const withoutSocket = (path: string): string[] => {
+  const folder = dirname(path);
+  const up = "/..".repeat(folder.split("/").filter(Boolean).length);
+  return ["--ro-bind-try", `${folder}${up}/dev/null`, path];
+};
+
+/**
  * Sockets on which a program outside does what it is told: tmux, Docker and its like, Herdr, the ssh server systemd keeps
  * for this computer itself, and the one on which a browser that is started again tells the first what to open.
  */
@@ -313,8 +324,14 @@ function mounts(
   // From here on things are taken out. That comes last: a folder mounted above would show again what is in it.
   args.push(...box.out);
   for (const path of tellers())
-    if (box.shows(path) && !box.apart(path))
-      args.push(...without(realSync(path)));
+    if (box.shows(path) && !box.apart(path)) {
+      const real = realSync(path);
+      args.push(
+        ...(path.endsWith("/SingletonSocket")
+          ? withoutSocket(real)
+          : without(real)),
+      );
+    }
   for (const path of hidden) args.push(...without(path));
   // A browser started inside finds an empty profile there, which it can use.
   for (const path of shown(signIns())) args.push(...without(path, true));
