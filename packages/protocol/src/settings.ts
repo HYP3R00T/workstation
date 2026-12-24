@@ -102,7 +102,13 @@ export type SettingPlace = "client" | "machine";
  * rules declared at a wider level that apply at that moment, not stores of their own.
  */
 export type SettingScope =
-  "storage" | "backend" | "project" | "conversation" | "run" | "turn" | "call";
+  | "storage"
+  | "backend"
+  | "project"
+  | "conversation"
+  | "run"
+  | "turn"
+  | "call";
 export const SCOPE_TITLES: Record<SettingScope, string> = {
   storage: "Storage",
   backend: "Machine",
