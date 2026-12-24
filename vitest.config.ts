@@ -36,7 +36,7 @@ export default defineConfig({
         test: {
           name: "repository",
           root: at("."),
-          include: ["*.test.ts", "scripts/**/*.test.ts"],
+          include: ["*.test.ts"],
         },
       },
     ],

@@ -1,6 +1,6 @@
 # Makes a release: a dev version after every merge into main that changes the app, and a stable version when it is started
-# by hand, which makes the newest dev version stable. scripts/release.ts works out the version and the notes and makes the
-# files. How it all goes together: docs/designs/releases.md.
+# by hand, which makes the newest dev version stable. The version and the notes come from the commits, by git-cliff and
+# cliff.toml. How it all goes together: docs/designs/releases.md.
 #
 # It publishes only while the repository variable PUBLISH_RELEASES is `true`. Otherwise it builds and checks the same
 # files and keeps none: what a run keeps, everyone with a GitHub account can download from a public repository.
@@ -24,7 +24,7 @@ on:
     branches: [main]
     paths:
       - .github/workflows/release.yml
-      - scripts/release.ts
+      - cliff.toml
       - install.sh
       - apps/core/src/pack/**
       - apps/desktop/scripts/**
@@ -46,8 +46,15 @@ jobs:
       contents: read
     outputs:
       # Empty when nothing in the app changed.
-      version: ${{ steps.make.outputs.version }}
-      commit: ${{ steps.make.outputs.commit }}
+      version: ${{ steps.plan.outputs.version }}
+      commit: ${{ steps.plan.outputs.commit }}
+    defaults:
+      run:
+        # Unlike the usual one, it stops when a part of a pipe fails.
+        shell: bash
+    env:
+      # Tags of stable versions alone, for git-cliff and sed.
+      STABLE: ^v[0-9]+\.[0-9]+\.[0-9]+$
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -58,18 +65,129 @@ jobs:
       - name: Set up tools
         uses: jdx/mise-action@v5
         with:
-          install_args: node pnpm
-      - name: Install packages
-        run: pnpm install --frozen-lockfile
-      - name: Make the release
-        id: make
+          install_args: node pnpm git-cliff
+      - name: Work out the version and the notes
+        id: plan
         env:
           LEVEL: ${{ inputs.level }}
           DEV: ${{ inputs.dev }}
-        run: node scripts/release.ts make "$RUNNER_TEMP/release" --level="$LEVEL" --dev="$DEV"
+        run: |
+          out="$RUNNER_TEMP/release"
+          mkdir -p "$out/files"
+          # In the order of versions, a dev version comes before what it leads to.
+          git config versionsort.suffix -dev
+          tags() { git tag --list "$@" --sort=-version:refname; }
+          # 0.1.0 came before there were releases, so it has no tag. This one stays here.
+          newest_stable() { tags | sed -nE "/$STABLE/p" | sed -n 1p; }
+          [ -n "$(newest_stable)" ] || git tag v0.1.0 6d12025
+          stable=$(newest_stable)
+
+          if [ -z "$LEVEL" ]; then
+            # A dev version, when the app changed since the last release of any kind.
+            changed=$(git cliff --unreleased --context |
+              jq '[.[].commits[] | select(.breaking or .group != "outside")] | length')
+            if [ "$changed" = 0 ]; then
+              echo "Nothing in the app changed since the last release."
+              exit 0
+            fi
+            next=$(git cliff --bumped-version --tag-pattern "$STABLE")
+            last=$(tags "$next-dev.*" | sed -n '1s/.*\.//p')
+            version="${next#v}-dev.$((${last:-0} + 1))"
+            commit=$(git rev-parse HEAD)
+            git cliff --unreleased --output "$out/notes.md"
+          else
+            # The newest dev version becomes stable: the same commit, built again. It holds all that came before it.
+            dev=$(tags 'v*-dev.*' | sed -n 1p)
+            if [ -z "$dev" ]; then
+              echo "::error::There is no dev version yet."
+              exit 1
+            elif [ -n "$DEV" ] && [ "v${DEV#v}" != "$dev" ]; then
+              echo "::error::That is not the newest dev version, ${dev#v} is."
+              exit 1
+            elif [ "$(tags | sed -n 1p)" != "$dev" ]; then
+              echo "::error::${stable#v} is stable already."
+              exit 1
+            fi
+            next=${dev%-dev.*}
+            if [ "$LEVEL" != suggested ]; then
+              lowest=$next
+              next=$(git cliff --bumped-version --bump "$LEVEL" --tag-pattern "$STABLE")
+              # Who has the dev version would never be offered a lower one.
+              if [ "$(printf '%s\n' "$lowest" "$next" | sort -V | sed -n 1p)" != "$lowest" ]; then
+                echo "::error::${next#v} would be lower than ${dev#v}, which is out already."
+                exit 1
+              fi
+            fi
+            version=${next#v}
+            commit=$(git rev-parse "$dev^{commit}")
+            git cliff "$stable..$dev" --tag-pattern "$STABLE" --output "$out/notes.md"
+            git checkout --quiet --detach "$commit"
+          fi
+
+          [ -s "$out/notes.md" ] || echo "Changes inside only." > "$out/notes.md"
+          printf 'version=%s\ncommit=%s\n' "$version" "$commit" | tee -a "$GITHUB_OUTPUT"
+          cat "$out/notes.md"
+      - name: Check types
+        if: steps.plan.outputs.version
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm -r typecheck
+      - name: Make the files
+        if: steps.plan.outputs.version
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+          COMMIT: ${{ steps.plan.outputs.commit }}
+        run: |
+          out="$RUNNER_TEMP/release"
+          at="https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION"
+          name() { echo "$1-$VERSION-linux-x64.tar.gz"; }
+          # Every package has the same version. What is built then says it by itself.
+          for folder in . apps/* packages/*; do
+            (cd "$folder" && npm pkg set "version=$VERSION")
+          done
+          pnpm --filter @workstation/web build
+
+          # The app first, then Core's package, which names the app's checksum, then the download for a new computer,
+          # which names Core's.
+          node apps/desktop/scripts/pack.ts --to "$out/desktop"
+          mv "$out"/desktop/*.tar.gz "$out/files/$(name workstation-desktop)"
+          node apps/core/src/cli/pack.ts --to "$out/core/workstation" --file --release --commit "$COMMIT" \
+            --subject="$(git log -1 --format=%s "$COMMIT")" \
+            --desktop "$out/files/$(name workstation-desktop)" --desktop-url "$at/$(name workstation-desktop)"
+          mv "$out"/core/*.tar.gz "$out/files/$(name workstation)"
+          node apps/desktop/scripts/pack.ts --to "$out/installer" \
+            --core "$out/files/$(name workstation)" --core-url "$at/$(name workstation)"
+          mv "$out"/installer/*.tar.gz "$out/files/$(name workstation-installer)"
+
+          # The commits it holds, so that an app built from one of these knows that this is for it.
+          git rev-list --max-count=5000 "$COMMIT" | cut -c1-12 |
+            jq --raw-input --null-input --compact-output --arg version "$VERSION" --arg commit "$COMMIT" \
+              '{$version, $commit, commits: [inputs]}' > "$out/files/release.json"
+          (cd "$out/files" && sha256sum -- * > ../SHA256SUMS && mv ../SHA256SUMS .)
+      - name: Start what was made, on an empty home
+        if: steps.plan.outputs.version
+        run: |
+          home=$(mktemp -d)
+          env --ignore-environment PATH="$PATH" HOME="$home" LANG=C.UTF-8 WORKSTATION_HOME="$home/machine" \
+            WORKSTATION_WEB_PORT=17432 WORKSTATION_SCRIPTED=1 \
+            "$RUNNER_TEMP/release/core/workstation/bin/workstation" run --port 17431 &
+          trap 'kill -KILL %1' EXIT
+          page=http://127.0.0.1:17431
+          curl --silent --show-error --fail --retry 60 --retry-delay 1 --retry-connrefused "$page" --output "$home/page"
+          # Each file the page names is there, and is not the page again.
+          grep -oE '(src|href)="/[^"]+"' "$home/page" | cut -d'"' -f2 > "$home/names"
+          grep -q '\.js$' "$home/names"
+          while read -r name; do
+            type=$(curl --silent --show-error --fail --output "$home/file" --write-out '%{content_type}' "$page$name")
+            if [[ $type == *html* ]]; then
+              echo "::error::The page's $name did not come."
+              exit 1
+            fi
+          done < "$home/names"
+          echo "It runs."
       - name: Keep the files
         if: >-
-          steps.make.outputs.version && vars.PUBLISH_RELEASES == 'true' &&
+          steps.plan.outputs.version && vars.PUBLISH_RELEASES == 'true' &&
           github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v7
         with:

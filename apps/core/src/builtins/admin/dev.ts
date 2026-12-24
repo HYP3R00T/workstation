@@ -1,4 +1,4 @@
-// Workstation's own development: its preview copy, and merging finished work.
+// Workstation's own development: Workstation Dev, and merging finished work.
 
 import { DEFAULT_ADMIN_MODE } from "@workstation/protocol/settings";
 import { bool, obj, oneOf, opt, str } from "../../engine/schema.ts";
