@@ -37,6 +37,8 @@ const PAGE_WORDS: Record<PreferenceTab, string> = {
     "assistant profile avatar athena instructions sections name face own",
   memory:
     "memory notes remember forget learn learned knows about me review past work corrections undo search meaning",
+  runson:
+    "claude code pi engine backend program mode both plan account mcp plugins",
   providers:
     "models provider api key sign in login openai anthropic default thinking fast answer length verbosity conversation titles naming retries accounts",
   agentdefs:

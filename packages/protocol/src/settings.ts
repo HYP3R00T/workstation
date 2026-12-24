@@ -194,7 +194,7 @@ export const SETTINGS = [
   {
     key: "claudeCode.model",
     tab: "runson",
-    title: "Model on Claude Code",
+    title: "Model for new conversations",
     description:
       "What a new conversation starts with on Claude Code. Each conversation can have another.",
     place: "machine",

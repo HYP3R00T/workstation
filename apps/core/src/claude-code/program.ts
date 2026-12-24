@@ -180,10 +180,10 @@ export class ClaudeProgram {
         method: auth.authMethod,
       }),
       servers: list.code === 0 ? serversIn(list.out) : [],
-      plugins: known.plugins.map(({ id, enabled }) => ({
-        name: id,
-        on: enabled !== false,
-      })),
+      // Those that are part of Claude Code itself are not the owner's.
+      plugins: known.plugins
+        .filter(({ id }) => !id.endsWith("@builtin"))
+        .map(({ id, enabled }) => ({ name: id, on: enabled !== false })),
     };
   }
 }
@@ -217,7 +217,10 @@ export const serversIn = (text: string): ClaudeCodeStatus["servers"] =>
       : [
           {
             name: found[1] as string,
-            state: (found[2] as string).replace(/^[^\p{L}]+/u, ""),
+            // Without the sign before it and the advice after it, which is for a terminal.
+            state: (found[2] as string)
+              .replace(/^[^\p{L}]+/u, "")
+              .replace(/ \(.*\)$/, ""),
           },
         ];
   });

@@ -33,6 +33,7 @@ import { usePreferenceMachine } from "@/features/machines/preference-machine.ts"
 import { MemoryPage } from "@/features/memory/MemoryPage.tsx";
 import { PersonalizationPage } from "@/features/personalization/PersonalizationPage.tsx";
 import type { Status } from "@/state/connection.ts";
+import { tabNow, useOnClaudeCode } from "@/state/mode.ts";
 import { usePreferences } from "@/state/preferences.tsx";
 import { AboutPage } from "./AboutPage.tsx";
 import { AgentsPage } from "./AgentsPage.tsx";
@@ -46,6 +47,7 @@ import { KeyboardTab } from "./KeyboardTab.tsx";
 import { McpPage } from "./McpPage.tsx";
 import { ModelsPage } from "./ModelsPage.tsx";
 import { NAV_TITLES } from "./PreferencesNav.tsx";
+import { RunsOnPage } from "./RunsOnPage.tsx";
 import { SecretsPage } from "./SecretsPage.tsx";
 import { SkillsPage } from "./SkillsPage.tsx";
 import { SoundPage } from "./SoundPage.tsx";
@@ -54,7 +56,7 @@ import { ToolsPage } from "./ToolsPage.tsx";
 import { WidgetsPage } from "./WidgetsPage.tsx";
 
 export function PreferencesPage({
-  tab,
+  tab: asked,
   onTab,
   providers,
   status,
@@ -69,6 +71,7 @@ export function PreferencesPage({
   workspace?: Workspace | undefined;
 }) {
   const preferences = usePreferences();
+  const tab = tabNow(asked, useOnClaudeCode());
   const [confirm, setConfirm] = useState<ConfirmSpec>();
   const [machine, setMachine] = usePreferenceMachine();
   const settings = (SETTINGS as readonly SettingDefinition[]).filter(
@@ -198,6 +201,8 @@ function pageFor(
           onTab={onTab}
         />
       );
+    case "runson":
+      return <RunsOnPage />;
     case "providers":
       return <ModelsPage state={providers} />;
     case "agentdefs":

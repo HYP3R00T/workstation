@@ -2,6 +2,7 @@
 // on Continue through useOnboardingStep, so the app behind is already as it will be.
 import type {
   AboutInfo,
+  ClaudeCodeStatus,
   CoordinatorProfile,
   PersonalStyle,
   ProviderState,
@@ -14,6 +15,7 @@ import {
   Input,
   Label,
   Segmented,
+  Switch,
   useOnboardingStep,
 } from "@workstation/ui";
 import {
@@ -38,6 +40,7 @@ import {
 } from "@/features/personalization/PersonalizationPage.tsx";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
+import { useOnClaudeCode } from "@/state/mode.ts";
 import { usePreferences } from "@/state/preferences.tsx";
 import { workspaceApi } from "@/state/workspace.ts";
 
@@ -167,15 +170,12 @@ export function FolderBody() {
   );
 }
 
-/** The sign-ins offered up front, by subscription: Anthropic, and OpenAI's Sign in with ChatGPT. The rest is in More options. */
-const MAIN_SIGN_INS = [
-  { provider: "anthropic", name: "Anthropic" },
-  { provider: "openai", name: "OpenAI" },
-];
+/** What is offered up front besides Claude Code. The rest, such as an Anthropic API key, is in More options. */
+const MAIN_SIGN_INS = [{ provider: "openai", name: "OpenAI" }];
 
 /**
- * Subscription sign-ins in the column, and More options for the whole providers and models page, which widens over
- * the picture until it is closed. A first Anthropic or OpenAI sign-in puts their newest models in the picker.
+ * The installed Claude Code and subscription sign-ins in the column, and More options for the whole providers and models
+ * page, which widens over the picture until it is closed. A first sign-in puts the newest models in the picker.
  */
 export function ModelsBody({ state }: { state: ProviderState | undefined }) {
   const [more, setMore] = useState(false);
@@ -184,7 +184,8 @@ export function ModelsBody({ state }: { state: ProviderState | undefined }) {
   const connected = all.some(
     (provider) => !provider.builtin && provider.connected !== undefined,
   );
-  useOnboardingStep({ ready: connected, wide: more });
+  const onClaudeCode = useOnClaudeCode();
+  useOnboardingStep({ ready: connected || onClaudeCode, wide: more });
   const run: Run = async (method, path, body) => {
     setError(undefined);
     const problem = await call(method, path, body);
@@ -225,6 +226,7 @@ export function ModelsBody({ state }: { state: ProviderState | undefined }) {
         aria-label="Sign in"
         className="flex animate-in flex-col gap-1 fade-in duration-500"
       >
+        <ClaudeCodeRow on={onClaudeCode} />
         {main.map(({ provider, name, info }) => (
           <li
             key={provider}
@@ -256,17 +258,48 @@ export function ModelsBody({ state }: { state: ProviderState | undefined }) {
         ))}
       </ul>
       <ErrorLine>{error}</ErrorLine>
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        className="self-start"
-        onClick={() => setMore(true)}
-      >
-        More options
-        <ChevronRightIcon />
-      </Button>
+      {onClaudeCode ? null : (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="self-start"
+          onClick={() => setMore(true)}
+        >
+          More options
+          <ChevronRightIcon />
+        </Button>
+      )}
     </>
+  );
+}
+
+/** Has agents run on the Claude Code installed here, with the sign-in it has. */
+function ClaudeCodeRow({ on }: { on: boolean }) {
+  const preferences = usePreferences();
+  const { value: found } = useFetched<ClaudeCodeStatus>("/api/claude-code");
+  return (
+    <li className="flex min-h-12 items-center gap-3 rounded-lg bg-muted/50 px-3">
+      <ProviderLogo provider="claude-code" name="Claude Code" />
+      <span className="min-w-0 flex-1 truncate text-sm">
+        Claude Code
+        {found === undefined || (found.installed && found.signedIn) ? null : (
+          <span className="block truncate text-xs text-muted-foreground">
+            {found.installed
+              ? "Run `claude` in a terminal to sign in"
+              : "Not installed on this computer"}
+          </span>
+        )}
+      </span>
+      <Switch
+        aria-label="Run on Claude Code"
+        checked={on}
+        disabled={!on && found?.installed !== true}
+        onCheckedChange={(next) =>
+          void preferences.set("agents.runsOn", next ? "claude-code" : "pi")
+        }
+      />
+    </li>
   );
 }
 

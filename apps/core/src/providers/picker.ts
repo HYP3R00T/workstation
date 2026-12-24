@@ -246,7 +246,7 @@ export async function followConnections(options: {
   let before: Set<string> | undefined;
   await providers.subscribe((state) => {
     // It shows none of the providers, so nothing was connected or left.
-    if (state.claudeCode === true) return;
+    if (state.picker !== undefined) return;
     const now = real(state);
     const added =
       before === undefined ? [] : [...now].filter((id) => !before?.has(id));

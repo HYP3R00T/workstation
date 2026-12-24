@@ -204,8 +204,8 @@ export const ProviderState = z.object({
   /** Which of those the model new conversations start with has. */
   controls: ModelControls.optional(),
   login: LoginState.optional(),
-  /** Everything runs on the installed Claude Code, so its models are the only ones. */
-  claudeCode: z.boolean().optional(),
+  /** The models to choose from as provider/model, where the owner's own list does not count: on Claude Code. */
+  picker: z.array(z.string()).optional(),
 });
 
 export type ProviderState = z.infer<typeof ProviderState>;

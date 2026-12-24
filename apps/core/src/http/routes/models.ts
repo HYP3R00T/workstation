@@ -34,6 +34,9 @@ export function modelsRoutes({ on, options }: Api): void {
     return done;
   });
   on("GET", "/api/providers", () => providers.state());
+  on("GET", "/api/claude-code", (c) =>
+    options.claudeCode.status(c.query("again") !== undefined),
+  );
   on("PUT", "/api/model", async (c) => {
     await providers.chooseModel(await c.body(ModelRef));
     return providers.state();

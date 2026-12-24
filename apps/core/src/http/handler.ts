@@ -16,6 +16,7 @@ import {
   type SessionInfo,
 } from "../auth/auth.ts";
 import type { Scheduler } from "../builtins/kernel.ts";
+import type { ClaudeProgram } from "../claude-code/program.ts";
 import type { ConversationHost } from "../conversation/host.ts";
 import type { NativePicker } from "../files/native-picker.ts";
 import type { PathOpener } from "../files/open-path.ts";
@@ -108,6 +109,8 @@ export type HttpOptions = {
   extras: ExtraModelChoice;
   /** The engines for sound (media/media.ts). */
   media: Media;
+  /** The Claude Code installed here, for Preferences. */
+  claudeCode: Pick<ClaudeProgram, "status">;
   /** The model for Core's own small jobs (providers/background.ts). */
   background: BackgroundChoice;
   /** rtk, for Tools › Shorter command output. */

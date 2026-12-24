@@ -269,7 +269,9 @@ export class ProviderHost {
         this.models.getModel(model.provider, model.modelId),
       ),
       ...(login === undefined ? {} : { login: structuredClone(login) }),
-      ...(this.onClaudeCode ? { claudeCode: true } : {}),
+      ...(this.#claude?.mode.claude === true
+        ? { picker: this.#claude.mode.picker }
+        : {}),
     };
   }
 
