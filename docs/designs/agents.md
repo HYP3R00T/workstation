@@ -44,7 +44,7 @@ Output is kept in `~/.workstation/core/commands` for a week, the newest 5 to 10 
 
 ## Waiting
 
-`wait` sleeps until a background command ends, a file or folder changes, or a time comes, and no model runs meanwhile. The first one ends it, and so does any message to the conversation. The call is parked in Durable, so it goes on over a restart: when Core starts, each waiting call wakes once, compares what it waits for with what it saw, and sleeps again if nothing happened. A turn that only waits does not hold up a graceful restart.
+`wait` sleeps until a background command ends, a file or folder changes, or a time comes, and no model runs meanwhile. The first one ends it, and so does any message to the conversation. The result then says whether the message comes next or, as with most, once the turn ends. The call is parked in Durable, so it goes on over a restart: when Core starts, each waiting call wakes once, compares what it waits for with what it saw, and sleeps again if nothing happened. A turn that only waits does not hold up a graceful restart.
 
 A folder counts with everything in it, but hidden files, `node_modules` and `__pycache__`.
 

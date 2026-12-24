@@ -41,10 +41,16 @@ async function chat(core: ScriptedCore) {
   ).body.id;
 }
 
-const send = (core: ScriptedCore, id: number, text: string) =>
+const send = (
+  core: ScriptedCore,
+  id: number,
+  text: string,
+  mode?: "steer" | "followUp",
+) =>
   core.request("POST", `/api/conversations/${id}/messages`, {
     clientId: randomUUID(),
     text,
+    mode,
   });
 
 const waiting = (core: ScriptedCore, id: number) =>
@@ -97,11 +103,17 @@ test("the time and a message end it too", async () => {
   const started = Date.now();
   assert.equal(await wait(await chat(s), { seconds: 1 }), "The time came.");
   assert.ok(Date.now() - started >= 1000);
-  const id = await chat(s);
-  const text = await wait(id, { path: "in", seconds: 60 }, () =>
-    send(s, id, "reply with: hello"),
-  );
-  assert.match(text, /^A message arrived/);
+  // It says when the message is there to read: one that is not sent into the turn waits for its end.
+  for (const [mode, when] of [
+    ["steer", /^A message arrived\. You see it next/],
+    ["followUp", /^A message arrived\. You see it once your turn ends/],
+  ] as const) {
+    const id = await chat(s);
+    const text = await wait(id, { path: "in", seconds: 60 }, () =>
+      send(s, id, "reply with: hello", mode),
+    );
+    assert.match(text, when);
+  }
 });
 
 test("a command that ends wakes the waiting agent, without a message of its own", async () => {
