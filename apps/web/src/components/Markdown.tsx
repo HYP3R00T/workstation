@@ -17,8 +17,6 @@ import remarkGfm from "remark-gfm";
 import { looksLikeFile, pathOfLink } from "@/lib/file-kinds.ts";
 import { withMaths } from "@/lib/maths.ts";
 import { useHighlightedCode } from "@/lib/use-highlighted-code.ts";
-import { notify } from "@/state/notice.ts";
-import { openPreview, previewOfLink } from "@/state/previews.ts";
 import { useOpenFile } from "@/state/viewed-file.ts";
 import { Diagram } from "./Diagram.tsx";
 
@@ -77,23 +75,6 @@ function Link({
       <button
         type="button"
         onClick={() => open(pathOfLink(href))}
-        className={`${cls} cursor-pointer`}
-      >
-        {children}
-      </button>
-    );
-  // At either of Workstation's addresses, so the app does not take it for a link to a browser.
-  const preview = href === undefined ? undefined : previewOfLink(href);
-  if (preview !== undefined)
-    return (
-      <button
-        type="button"
-        onClick={() =>
-          void openPreview(preview).then(({ problem, link }) => {
-            if (problem !== undefined) notify({ text: problem, isError: true });
-            else if (link !== undefined) window.location.assign(link);
-          })
-        }
         className={`${cls} cursor-pointer`}
       >
         {children}

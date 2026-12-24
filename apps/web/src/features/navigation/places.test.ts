@@ -21,7 +21,6 @@ test("every place survives the trip to an address and back", () => {
     { kind: "project", projectId: "p1", tab: "board" },
     { kind: "conversation", id: 42 },
     { kind: "athena" },
-    { kind: "preview", id: "p4e867efdbd81" },
     { kind: "new" },
     { kind: "new", sectionId: "s1" },
   ];

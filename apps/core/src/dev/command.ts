@@ -2,9 +2,9 @@
 // signs it in. The real command looks at Core's process, which it cannot from inside the fence, and would start the
 // installed app's.
 import { readFileSync } from "node:fs";
-import { readJson } from "../../apps/core/src/storage/app.ts";
-import { resolveHome } from "../../apps/core/src/storage/home.ts";
-import { PROTOCOL_VERSION } from "../../packages/protocol/src/index.ts";
+import { PROTOCOL_VERSION } from "@workstation/protocol";
+import { readJson } from "../storage/app.ts";
+import { resolveHome } from "../storage/home.ts";
 
 /** How long Core may take to start again after a change. */
 const WAIT_MS = 5000;

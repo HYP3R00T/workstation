@@ -4,11 +4,12 @@
 import { resolveAgents, switchedOn } from "../../agents/switches.ts";
 import { agentDefs, workers } from "../../agents/use.ts";
 import { admin } from "../../builtins/kernel.ts";
+import { DEV_PAGE, devRuns, startDev, stopDev } from "../../dev/programs.ts";
 import { releaseStable, stableCandidate } from "../../lifecycle/stable.ts";
 import { lastUpdate, nextVersion, startUpdate } from "../../machine/updates.ts";
 import { resolveHome } from "../../storage/home.ts";
 import { workerDecisions } from "../../tools/ask.ts";
-import { devAction, mergeAction } from "../../worktrees/dev.ts";
+import { devAction, devFolder, mergeAction } from "../../worktrees/dev.ts";
 import type { ConversationHost } from "../host.ts";
 import type { ConversationOptions } from "../options.ts";
 import {
@@ -53,12 +54,20 @@ export function connectTools(
     checkNewFolder: (path) => void host.folders.newFolder(path),
     proposals: () => host.store.state.proposals ?? [],
     dev: async (action) => {
+      if (action === "start") return startDev(await devFolder());
+      if (action === "stop") return stopDev(await devFolder());
       const said = await devAction(action);
       if (action !== "status") return said;
       const last = await lastUpdate(resolveHome(machineHome));
-      return last === undefined
-        ? said
-        : `${said}\nLast update of what the owner runs, ${last.at}: ${last.ok ? "" : "failed. "}${last.detail}`;
+      return [
+        said,
+        `Workstation Dev ${(await devRuns()) ? `runs at ${DEV_PAGE}` : "is not running"}.`,
+        ...(last === undefined
+          ? []
+          : [
+              `Last update of what the owner runs, ${last.at}: ${last.ok ? "" : "failed. "}${last.detail}`,
+            ]),
+      ].join("\n");
     },
     next: nextVersion,
     update: (commit, work) =>

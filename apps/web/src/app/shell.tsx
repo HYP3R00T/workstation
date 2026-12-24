@@ -45,7 +45,7 @@ import {
   ShellContext,
   type SidebarId,
 } from "@/state/shell.ts";
-import { CopyMark } from "./CopyMark.tsx";
+import { DevMark } from "./DevMark.tsx";
 import {
   ACTIVITY_KEY,
   LAYOUT_ID,
@@ -125,7 +125,7 @@ export function ShellLayout(props: Props) {
   }, []);
   return (
     <div className="relative flex h-svh flex-col bg-sidebar text-foreground">
-      <CopyMark />
+      <DevMark />
       <SidebarProvider
         open={expanded}
         onOpenChange={(open) => {

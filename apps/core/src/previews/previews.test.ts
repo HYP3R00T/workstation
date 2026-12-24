@@ -221,7 +221,7 @@ describe("a preview of a changed page", () => {
     assert.equal((await fromPage("GET", "/api/workspace")).status, 200);
     assert.match(
       (await fromPage("GET", "/api/session")).text,
-      /"preview":"page"/,
+      /"client":"A preview"/,
     );
     const { coordinator } = await s.workspace();
     const refused: [string, string, unknown?][] = [
@@ -455,7 +455,6 @@ describe("a preview of a changed page", () => {
     await mkdir(home.core, { recursive: true });
     const previews = new Previews({
       home,
-      data: join(s.base, "unused-data"),
       auth: await Auth.open({
         tokenPath: home.token,
         sessionsPath: home.sessions,
@@ -466,7 +465,7 @@ describe("a preview of a changed page", () => {
     });
     await previews.open();
     try {
-      const { id } = await previews.start(source, "page", true);
+      const { id } = await previews.start(source);
       assert.equal((await previews.made(id)).state, "ready");
       const page = new EventEmitter();
       const files = previews.shown(id, page as ServerResponse)?.files ?? "";

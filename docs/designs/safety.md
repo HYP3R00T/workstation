@@ -57,8 +57,6 @@ What runs without a conversation has the first list of places and nothing more, 
 
 `fence/reach.test.ts` tries each way in, in a home folder made for the test.
 
-A preview an agent starts (`admin_dev`, or `scripts/preview.ts` in its shell) runs code the agent wrote, and so does the script itself. Core makes it a copy of the data without sign-ins, secrets and yeses, in `~/.cache/workstation-try`, from a list of what a copy gets (`worktrees/preview-copy.ts`), and everything else happens inside the fence. The owner's own (`workstation preview --core`, the button in Preferences › About, or the script) runs inside the fence too, and says before it starts what it gets: their sign-ins to models, which its Core, also written by agents, could read. No other sign-in, secret, service key or yes goes along. The sign-ins come without what renews them: a provider ends the old one at each renewal, so a copy that renews would sign the real Workstation out.
-
 The page of a preview (`workstation preview`) is an agent's code on the owner's real conversations, so Core treats it as a stranger's:
 
 - It has a host of its own on Core's port, `page.<id>.localhost`, and no other sign-in of Workstation's is sent there. Its own works nowhere else, ends with the sign-in that opened it, and is not kept over a restart.
@@ -87,7 +85,7 @@ The desktop app holds a sign-in as a browser does, and it is a program that can 
 - **It is started with three arguments and no others.** Anything else ends it before it opens a window or a port. What would make Node of it, or open its inspector by a signal or a variable, is taken out of the program (Electron's fuses).
 - **The page is a page:** in Chromium's sandbox, without Node, and with the few calls of `src/bridge.ts`, which the app answers only to the top frame of the owner's own Workstation.
 - **It loads from Core's address alone.** Links to other sites open in the owner's browser, and every other request is refused, another port of this computer included. Chromium itself asks Google for one thing, a dictionary, and only when the owner turned on Spell check.
-- **A preview has a window of its own,** with storage in memory, no answer from the bridge, and a bar that says Preview. The bar is the app's: agents wrote the page, and it could paint over anything in it. The page is given nothing it asks for, and opens no address outside ([Its window](parts.md#its-window)). A page that agents changed is held to Core's address with that. A whole copy's own Core is not: agents wrote that too, and it has the network as any program of theirs.
+- **A preview has a window of its own,** with storage in memory, no answer from the bridge, and a bar that says Preview. The bar is the app's: agents wrote the page, and it could paint over anything in it. The page is given nothing it asks for, and opens no address outside ([Its window](parts.md#its-window)). A page that agents changed is held to Core's address with that.
 
 An agent can start the app, but inside the fence it finds no sign-in and does not reach the window that is open. `apps/desktop/src/fence.test.ts` tries these on the packed app, `preview.test.ts` a preview whose page tries every way out, and `reach.test.ts` and `arguments.test.ts` the rules.
 
@@ -95,12 +93,14 @@ An agent can start the app, but inside the fence it finds no sign-in and does no
 
 [Workstation Dev](../development.md#workstation-dev) runs code that agents wrote and nobody has checked yet, so its programs are inside the fence. There they can write to `~/.workstation-dev`, and not to the code, the installed Workstation or the owner's folder, and Core's keys of the installed one are not there. Without a fence it does not start.
 
+The process manager that starts them (`pitchfork.toml`) is in there with them. Whoever reaches its socket can have it start any program, so outside the fence it would be a way out for every agent. The socket is in `~/.workstation-dev/logs`, which no agent sees. `dev/places.ts` makes this fence, for the tasks in `mise.toml` and for `admin_dev` alike, and `dev/places.test.ts` tries it.
+
 Its page signs in whoever opens it, so every program on this computer can use it: read what is in it, spend from a provider that is connected in it, answer its cards, switch on what its agents may change, and have commands run through it. That gets a program no further than Dev itself, because the fence is round Dev as a whole and no setting in it moves that. There `~/.workstation-dev` is all that can be changed. The caches and `/tmp` that other commands in the fence may change are folders of its own in there, so an agent in a project's sandbox does not get to them through Dev either. What Dev can read is what an agent outside a sandbox can read, which is more than a sandbox shows. So nothing that matters belongs in Dev, and it is stopped when work in a sandbox must not see the rest of the home folder. Other computers do not reach it. A website that is open in the same browser can neither read the data in it nor change anything, since Core refuses other sites there as everywhere. It can read the code of the page, which Vite gives to any studio's frame. A key in the shell's environment is not used: Dev has only the providers connected in it, and none after a reset.
 
-Its desktop app (`scripts/dev/window.ts`) is code in development too, so it runs in the fence, with two ways out:
+Its desktop app (`dev/window.ts`) is code in development too, so it runs in the fence, with two ways out:
 
 - **The screen.** A program that reaches it could type a yes of the owner's in another window. So Dev's Core and page server, through which any program can run commands, can only read the app and the command it runs, cannot see what it keeps, and have no way to the screen themselves. The code of the app has it: opening Dev's app trusts that code as far as typing and looking go.
-- **Links,** for signing in to a provider. The app writes an address in a pipe that those two cannot see, and a script outside the fence opens it in the owner's browser: web and mail addresses, and nothing else.
+- **Links,** for signing in to a provider. The app writes an address in a pipe that those two cannot see, and a program outside the fence opens it in the owner's browser: web and mail addresses, and nothing else.
 
 It has a name of its own, `dev.localhost`, because a browser would send the installed one's cookie to every port of `127.0.0.1`. Its switch, `--dev`, is refused in the installed app and on the usual machine folder, `~/.workstation`.
 
@@ -218,7 +218,7 @@ What this leaves open: without bubblewrap the fence is not there, and an agent's
   - Workstation's development folder, for whoever runs its scripts there by hand or starts Core from it, as `mise run dev:core` does. What that starts runs inside the fence, but the script that starts it does not. `workstation` starts nothing from there.
   - **What a project's folder holds that the owner runs or links to,** such as start files kept in a repository, a theme for the desktop, or its scripts and git hooks.
   - **Caches.** A tool that keeps programs in its cache, such as `npx`, `uv` or prek, runs them for the owner too. What mise notes is open as well, so an agent could mark a project's mise settings as trusted.
-- **A command that is still running from before** the owner starts a preview of their own, or before the owner's folder is first made: it does not have those behind the fence yet.
+- **A command that is still running from before** Workstation Dev starts for the first time, or before the owner's folder is first made: it does not have those behind the fence yet.
 - **Other sign-ins of the owner's.** Agents can use git, gh and the keyring, which is what makes them useful.
 - **What the graphics card and the bus still give.** A program on the graphics card shares it with the desktop, and rests on the driver to keep the two apart. The keyring gives any program in the fence every password in it, and notifications can be shown that look like another program's.
 - **Harm that needs no yes,** such as deleting a project's files or stopping Core.

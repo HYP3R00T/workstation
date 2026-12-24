@@ -44,24 +44,20 @@ test("a route is a place after the # and never a path of Core's", () => {
   );
 });
 
-test("a preview is known by its name, and only a changed page has a frame", () => {
+test("a preview is known by its name, and its page is in a frame", () => {
   const page = "http://p0123456789ab.localhost:7431";
   assert.deepEqual(previewIn(`${page}/?code=x`), {
     address: page,
     entry: "/?code=x",
   });
   assert.equal(frameOf(page), "http://page.p0123456789ab.localhost:7431");
-  const copy = "http://preview.localhost:7531";
-  assert.deepEqual(previewIn(`${copy}/login?code=x`), {
-    address: copy,
-    entry: "/login?code=x",
-  });
-  assert.equal(frameOf(copy), undefined);
+  assert.equal(frameOf("http://dev.localhost:5174"), undefined);
   for (const url of [
     "http://127.0.0.1:7431/",
     "http://page.p0123456789ab.localhost:7431/",
-    "https://preview.localhost/",
-    "http://preview.localhost.evil.example/",
+    "http://dev.localhost:5174/",
+    "https://p0123456789ab.localhost/",
+    "http://p0123456789ab.localhost.evil.example/",
   ])
     assert.equal(previewIn(url), undefined, url);
   assert.equal("entry" in placeOf({ entry: "/x" }), false);

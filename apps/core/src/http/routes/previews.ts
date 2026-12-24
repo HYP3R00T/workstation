@@ -22,8 +22,8 @@ export function previewsRoutes({ on, options }: Api): void {
     "POST",
     "/api/previews",
     async (c) => {
-      const { folder, kind } = await c.body(StartPreview);
-      return previews().start(folder, kind, true);
+      const { folder } = await c.body(StartPreview);
+      return previews().start(folder);
     },
     202,
   );

@@ -89,7 +89,7 @@ const ASKS: Record<string, string[]> = {
   admin_cleanup: ["clean up old conversations", "tidy conversations"],
   admin_usage: ["token usage", "how much did we spend"],
   admin_review: ["review my notes", "notes proposed for approval"],
-  admin_dev: ["run the dev preview", "try a change to Workstation"],
+  admin_dev: ["start Workstation Dev", "try a change to Workstation"],
   admin_merge: ["merge dev into main", "pull request for committed work"],
   admin_release: [
     "release the dev version as stable",

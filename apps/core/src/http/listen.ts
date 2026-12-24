@@ -7,14 +7,9 @@ import {
 } from "node:http";
 import type { AddressInfo } from "node:net";
 import { HOST, NAMES, originAt } from "../shared/address.ts";
-import { COPY, COPY_NAME } from "../shared/copy.ts";
-import { Use } from "../shared/use.ts";
 import { serveSockets } from "./web-socket.ts";
 
 type Handler = (req: IncomingMessage, res: ServerResponse) => Promise<void>;
-
-/** What Core answers to by name. */
-const ANSWERS = COPY === undefined ? NAMES : [...NAMES, COPY_NAME];
 
 type Listening = { http: Server; closeSockets: () => void };
 
@@ -24,7 +19,6 @@ export class Address {
   #pagePort: number | undefined;
   readonly #page: string | undefined;
   #ports: number[] = [];
-  readonly use = new Use();
 
   /** `page` is where the page is when it is not at Core's first port. */
   constructor(page?: string) {
@@ -54,7 +48,7 @@ export class Address {
   /** The addresses a request may name as its host and come from. */
   origins(): string[] {
     const own = this.#ports.flatMap((port) =>
-      ANSWERS.map((name) => `http://${name}:${port}`),
+      NAMES.map((name) => `http://${name}:${port}`),
     );
     return this.#page === undefined || own.includes(this.#page)
       ? own
@@ -83,10 +77,7 @@ export class Address {
   async #open(port: number): Promise<void> {
     const handler = this.#handler;
     if (handler === undefined) throw new Error("Core does not listen yet.");
-    const http = createServer((req, res) => {
-      this.use.asked(res);
-      void handler(req, res);
-    });
+    const http = createServer((req, res) => void handler(req, res));
     const { closeAll } = serveSockets(http, handler);
     await new Promise<void>((resolve, reject) => {
       http.once("error", (error: NodeJS.ErrnoException) =>

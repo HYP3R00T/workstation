@@ -33,10 +33,7 @@ const signedIn = async <T>(work: (core: CoreClient) => Promise<T>) => {
 };
 
 /** Makes a preview of `folder`, or of where Workstation is developed, and gives the link that opens it once. */
-export const makePreview = (
-  folder: string | undefined,
-  kind: Preview["kind"],
-): Promise<string> =>
+export const makePreview = (folder: string | undefined): Promise<string> =>
   signedIn(async (core) => {
     const from =
       folder === undefined
@@ -46,7 +43,6 @@ export const makePreview = (
       throw new Error("Say which folder: workstation preview <folder>");
     let made = await asked<Preview>(core, "POST", "/api/previews", {
       folder: from,
-      kind,
     } satisfies StartPreview);
     while (made.state === "making") {
       await new Promise((done) => setTimeout(done, 500));

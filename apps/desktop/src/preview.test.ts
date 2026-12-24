@@ -64,8 +64,9 @@ const until = async (what: string, is: () => boolean) => {
   }
 };
 
-const COPY = "preview.localhost";
-const PAGE = "p0123456789ab.localhost";
+/** One that tries calls, for which the app ends its page, and one that tries all else. */
+const CALLING = "p0123456789ab.localhost";
+const PAGE = "pa9876543210b.localhost";
 /** One that ends while it is open, and how often its page asked for something. */
 const ENDING = "pba9876543210.localhost";
 let isEnded = false;
@@ -75,7 +76,7 @@ let looked = 0;
 const html = (body: string) => `<!doctype html><title>x</title><body>${body}`;
 const hostile = (name: string) =>
   html(
-    `<script>window.TRY=${JSON.stringify({ OUT: out, CALLS: calls, NAME: name })}</script><script type="module">${HOSTILE}</script>`,
+    `<script>window.TRY=${JSON.stringify({ OUT: out, CALLS: calls, NAME: name, IS_CALLING: name.endsWith(CALLING) })}</script><script type="module">${HOSTILE}</script>`,
   );
 /** The owner's own page opens each preview, and does itself what a preview may not: so the test sees it when it works. */
 const owners = () =>
@@ -88,8 +89,8 @@ await new Promise((done) => setTimeout(done, 1000));
 one.close();
 const about = await window.workstationDesktop.about();
 await fetch("/said", { method: "POST", body: JSON.stringify({ about: typeof about.version }) });
-window.open("http://${COPY}:${core}/login?code=x");
 window.open("http://${PAGE}:${core}/?code=x");
+window.open("http://${CALLING}:${core}/?code=x");
 window.open("http://${ENDING}:${core}/?code=x");
 </script>`);
 
@@ -150,8 +151,12 @@ describe("the page of a preview", { skip }, () => {
         }
         res.setHeader("content-type", "text/html");
         if (host === "127.0.0.1") res.end(owners());
-        else if (host === PAGE)
-          res.end(html(`<iframe src="http://page.${PAGE}:${core}/"></iframe>`));
+        else if (host === PAGE || host === CALLING)
+          res.end(
+            html(
+              `<iframe src="http://page.${host}:${core}/" onload="this.focus()"></iframe>`,
+            ),
+          );
         else res.end(hostile(host));
       }),
     );
@@ -191,8 +196,8 @@ describe("the page of a preview", { skip }, () => {
     await until("the owner's call", () => reached.includes("a call in 0"));
     await until("the owner's link", () => outside().length > 0);
     reached.length = 0;
-    await until("the copy's page", () => said.has(COPY));
-    await until("the changed page", () => said.has(`page.${PAGE}`));
+    for (const host of [PAGE, CALLING])
+      await until(`the page of ${host}`, () => said.has(`page.${host}`));
     // The last thing it tries comes after it told.
     await delay(4000);
   });
@@ -220,7 +225,7 @@ describe("the page of a preview", { skip }, () => {
     );
   });
 
-  for (const host of [COPY, `page.${PAGE}`])
+  for (const host of [`page.${PAGE}`, `page.${CALLING}`])
     test(`${host} is given nothing it asks for`, () => {
       const { held, ...rest } = said.get(host) ?? {};
       assert.equal(held?.list, "(response-origin)");
@@ -250,7 +255,7 @@ describe("the page of a preview", { skip }, () => {
       `sway-ipc.${process.getuid?.()}.${desk.pid}.sock`,
     );
     execFileSync("/usr/bin/swaymsg", [
-      ...["-s", socket, `[title="^Preview ${COPY}"] focus`],
+      ...["-s", socket, `[title="^Preview ${PAGE}"] focus`],
     ]);
     await press("q");
     assert.deepEqual(

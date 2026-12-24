@@ -64,4 +64,4 @@ Every theme meets WCAG AA: 4.5:1 for text and 3:1 for the accent, the focus ring
 
 ## Checking a change
 
-Look at the page itself, in light and dark: see [Preview screenshots](../development.md#preview-screenshots).
+Look at the page itself, in light and dark: see [Workstation Dev](../development.md#workstation-dev).

@@ -9,7 +9,6 @@ import {
 } from "@workstation/protocol";
 import { type SessionInfo, signedInAs } from "../../auth/auth.ts";
 import { givenIn } from "../../conversation/host/recording.ts";
-import { COPY } from "../../shared/copy.ts";
 import { RequestError } from "../../shared/errors.ts";
 import { type Api, type Call, ownersYes, SENT } from "../router.ts";
 
@@ -29,11 +28,6 @@ export function sessionsRoutes({
     current: session.id === current.id,
     ...(session.kind === "command" ? { program: true } : {}),
     ...(auth.mayAnswer(session) ? {} : { waits: true }),
-    ...(session.preview !== undefined
-      ? { preview: "page" }
-      : COPY === undefined
-        ? {}
-        : { preview: COPY }),
   });
   const signOut = async (call: Call, id: string): Promise<void> => {
     const ended = await auth.revoke(id);

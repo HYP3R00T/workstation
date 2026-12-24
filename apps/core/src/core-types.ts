@@ -39,7 +39,7 @@ export type CoreOptions = {
   opener?: PathOpener | null;
   /** The home folder skills are looked for in; the owner's own unless given (tests). */
   userHome?: string;
-  /** Continue turns the last process left unfinished. On unless false (a preview on a copy of the data). */
+  /** Continue turns the last process left unfinished. On unless false (tests). */
   resume?: boolean;
 };
 
@@ -55,8 +55,6 @@ export type RunningCore = {
   readonly url: string;
   readonly home: Home;
   readonly data: DataFolder;
-  /** Whether nobody has used it for a while. */
-  unused(): boolean;
   /** A fresh one-time login link. */
   loginLink(): string;
   /** Stops new turns and waits for running ones to end, at most `timeoutMs`; returns those still running. */

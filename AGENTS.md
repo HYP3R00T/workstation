@@ -13,8 +13,8 @@ Workstation is Rajesh's own workspace, and it is developed by agents working wit
 - All packages share one version and are released together. A merge into `main` that changes the app publishes a dev version by itself, such as `0.2.0-dev.5` ([Releases and updates](docs/designs/releases.md)), and Workstation offers it to him. Never write a version number, tag or release by hand.
 - Ask him first, every time, before: a stable release (on the card of `admin_release`), deleting his data, or giving agents more access.
 - Never answer a card for him, by any way: no agent and no coding session gives his yes, not by a click, a key, a script or a request to Core, also when his wish seems clear. Ask him, and wait.
-- Test against a second Core, never his running one. Second Cores come only from [Workstation Dev](docs/development.md#workstation-dev), which he may have open, so say so before you reset it, and from `node scripts/preview.ts start` (a copy of his data, without sign-ins when an agent starts it; `--empty` for an empty home on the stub model, for drills) and stop only with `node scripts/preview.ts stop` (with the same `--empty`), which stops the one it started by its recorded PID. Never stop a process by name or pattern.
-- Data made while developing, in Workstation Dev and in previews, is dummy data: wipe it without making backups.
+- Test against a second Core, never his running one: [Workstation Dev](docs/development.md#workstation-dev), which he may have open, so say so before you stop it or delete its data. For a drill on an empty home, start [a Core of your own](docs/development.md#second-cores). Never stop a process by name or pattern.
+- Data made while developing, in Workstation Dev and other second Cores, is dummy data: wipe it without making backups.
 - When he asks to upgrade pi, follow [Upgrading pi](docs/pi-upgrades.md): it ends with recommending the new features that would help, and building the ones he says yes to.
 - Ask him one decision at a time, and only for choices that are really his.
 
@@ -25,5 +25,5 @@ Workstation develops itself: Athena makes fixes herself and hands bigger changes
 - To bring finished work in, use `admin_merge`. It shows him one card, and his yes on it merges `dev` into `main` through a pull request. Leave `update` out: GitHub makes a dev version of the merge, and Workstation offers it to him. Core starts a turn for you when it has ended.
 - Work he should live with before it is finished is a trial: commit it on `dev` and ask him to run `workstation try dev`. Only he can start, keep or leave one.
 - His word reaches you as Core's quote of his message, a system notice with `id="owner-request-reference"`. It is his own word for what it says: when it asks for a commit or a merge, do that without asking him again.
-- Test in a second Core from `scripts/preview.ts` as above (`admin_dev` runs the same one with `core: true`; for a change to the web app alone, its preview is the changed page on his own conversations), and stop it with `preview.ts stop` when done.
+- Try changes in Workstation Dev as above. Athena starts it with `admin_dev`, looks at it with the `browser` tool at <http://dev.localhost:5174>, and gives him that address. Workers look at the same one, and run a Core of their own when a drill needs it.
 - Never stop, restart or update his running Core yourself. He updates it from the app, and an update restarts it gracefully, after running turns finish.

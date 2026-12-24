@@ -7,7 +7,7 @@ import { accessSync, constants, existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
-import { COPY_GETS, PROTOCOL_VERSION } from "@workstation/protocol";
+import { PROTOCOL_VERSION } from "@workstation/protocol";
 import { shownVersion } from "@workstation/protocol/names";
 import { systemProgram } from "../fence/system-programs.ts";
 import { isApp, pageOf, startApp } from "../lifecycle/app.ts";
@@ -61,7 +61,7 @@ const DEV_HELP = `workstation try [branch]     try a version, with a way back; w
 workstation keep             keep the version you try
 workstation back             leave it
 workstation update <commit>  move to one commit or branch
-workstation preview [folder] try a change to its page beside it; --core for a whole copy
+workstation preview [folder] try a change to its page on your own conversations
 workstation preview stop`;
 
 const args = process.argv.slice(2);
@@ -85,7 +85,6 @@ const option = (name: string): string | undefined => {
 const chats = args[0] === "chat";
 const json = !chats && flag("json");
 const yes = !chats && flag("yes");
-const whole = !chats && flag("core");
 /** For opening: the page in the app, which Workstation, and for `login` who signs in. */
 const [route, address, kind] = chats
   ? []
@@ -474,11 +473,10 @@ async function run(): Promise<void> {
         const ended = await endPreviews();
         return say(ended === 0 ? "No preview is open." : "Ended.", { ended });
       }
-      if (!whole && !webIsOn(home.root))
+      if (!webIsOn(home.root))
         return fail("The browser version is off: workstation web on");
-      if (whole && !(await ask(`${COPY_GETS} Start it?`))) return;
       if (!json) say("Making it. The first time takes some minutes.");
-      const link = await makePreview(rest[0], whole ? "core" : "page");
+      const link = await makePreview(rest[0]);
       if (!json && show(link)) return say("Opened.");
       return say(`Open this once, within 5 minutes:\n${link}`, { url: link });
     }

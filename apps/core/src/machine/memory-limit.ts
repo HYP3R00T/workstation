@@ -1,13 +1,17 @@
-// Keeps a browser an agent opens from filling the memory.
+// Runs a program in a systemd scope of its own, where there is a systemd to ask: it does not end with what started it,
+// and can be kept from filling the memory.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { systemProgram } from "../fence/system-programs.ts";
 
-/** What the browser and all its pages may use together. */
+/** What a browser an agent opens and all its pages may use together. */
 const MOST_MEMORY = "1500M";
 
-/** Runs the browser in a systemd scope with a memory limit, where there is a systemd to ask. */
-export function limited(command: string): [string, string[]] {
+/** The command, with what comes before its arguments. `most`: the memory it may use, with all it starts. */
+export function scoped(
+  command: string,
+  most: string | undefined,
+): [string, string[]] {
   const runtime = process.env.XDG_RUNTIME_DIR;
   const scope = systemProgram("systemd-run");
   if (
@@ -23,9 +27,14 @@ export function limited(command: string): [string, string[]] {
       "--scope",
       "--quiet",
       "--collect",
-      `--property=MemoryMax=${MOST_MEMORY}`,
-      "--property=MemorySwapMax=0",
+      ...(most === undefined
+        ? []
+        : [`--property=MemoryMax=${most}`, "--property=MemorySwapMax=0"]),
       command,
     ],
   ];
 }
+
+/** Runs the browser with a memory limit. */
+export const limited = (command: string): [string, string[]] =>
+  scoped(command, MOST_MEMORY);

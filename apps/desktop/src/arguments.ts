@@ -36,9 +36,8 @@ const isHere = (address: string): boolean => {
   );
 };
 
-/** A changed page on the owner's own Core has this name; a whole copy of Workstation the other. */
+/** The name of a changed page on the owner's own Core. */
 const PAGE = /^p[a-z0-9]{12}\.localhost$/;
-const COPY = "preview.localhost";
 
 /** Where a page's own code is, when the address shows it in a frame. */
 export function frameOf(address: string): string | undefined {
@@ -50,7 +49,7 @@ export function frameOf(address: string): string | undefined {
 export function previewIn(url: string): Place | undefined {
   if (!isHere(url)) return undefined;
   const { hostname, origin, pathname, search } = new URL(url);
-  return PAGE.test(hostname) || hostname === COPY
+  return PAGE.test(hostname)
     ? { address: origin, entry: `${pathname}${search}` }
     : undefined;
 }

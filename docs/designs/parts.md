@@ -87,7 +87,7 @@ node apps/desktop/scripts/pack.ts --to <another folder> --core <the package's fi
 
 `--desktop-url` and `--core-url` say where each will be got from; without them it is the file made here.
 
-- **Opening.** The command starts `program --open`, with `--route=/…` for a page in the app and `--address=http://…` for another Workstation on this computer, such as a preview, and `WORKSTATION_HOME` in its environment. A start while it runs hands these to the one that runs, brings its window to the front and ends. The command passes on only addresses that are in `status`' `addresses`; the app checks again and opens nothing else. A window for another address has storage of its own.
+- **Opening.** The command starts `program --open`, with `--route=/…` for a page in the app and `--address=http://…` for another Workstation on this computer, such as Workstation Dev, and `WORKSTATION_HOME` in its environment. A start while it runs hands these to the one that runs, brings its window to the front and ends. The command passes on only addresses that are in `status`' `addresses`; the app checks again and opens nothing else. A window for another address has storage of its own.
 - **Saying that it runs.** Once it is open it writes `app/desktop/running.json`, `{ "pid": …, "version": … }`, and removes it when it ends. The process with that number must be a program in the app's own folder, or it does not count.
 - **Starting Core.** When it is opened and Core does not run, it runs `workstation start`, as its button does. Core that stops while its page is open stays stopped: the owner may have stopped it, or an update is at work. While an update runs, `start` refuses.
 - **Closing.** SIGTERM asks it to end: it keeps what is typed and quits without a question, as it does when its last window closes. Nothing of it stays, and Core runs on. After 8 seconds it is ended.
@@ -133,11 +133,10 @@ Core serves the page itself. A web server apart from it would cost a Node of its
 
 ## Previews
 
-A change is tried beside the Workstation that runs, which makes the preview, serves or starts it, and takes it away. Any folder with Workstation's source will do, such as a worktree.
+A changed page is tried on the owner's own conversations, which [Workstation Dev](../development.md#workstation-dev) does not have. Core, or a change that does not need them, is tried in Dev.
 
-- **A page.** `workstation preview [folder]`, or Page in Preferences › About, builds the folder's web app inside the fence and serves it from the Core that runs, at a name of its own on the same port. It shows the owner's conversations live. They can read and chat there; everything else is refused by Core ([Safety](safety.md)).
-- **A whole copy.** With `--core`, or Whole copy, for a change to Core: a second Workstation on a copy of the data, at `preview.localhost` on a port of its own, with a mark on its page. One that an agent starts has no sign-ins and answers from the scripted model. The owner's has their sign-ins to models and spends from their plans, which it says before it starts. Project folders are the real ones in both.
+`workstation preview [folder]`, or Preview in Preferences › About, builds the web app of any folder with Workstation's source, such as a worktree. It is built inside the fence and served from the Core that runs, at a name of its own on the same port. It shows the owner's conversations live. They can read and chat there; everything else is refused by Core ([Safety](safety.md)).
 
-Both open through a link that works once and signs in by itself. Agents never get that link: `admin_dev` gives them an address in the owner's own Workstation (`#/preview/<id>`), whose page asks Core for the link once the owner is signed in, and goes there. In the desktop app such a link in a conversation opens the preview's window. A preview that nobody has used for half an hour ends, or after twelve hours with its page left open. `core/previews` and the folders of the copies go with it. Pages also end when Core stops; a copy goes on, and Core takes it up again when it starts.
+It opens through a link that works once and signs in by itself, which only the owner gets. A preview that nobody has used for half an hour ends, or after twelve hours with its page left open, and when Core stops. What was built in `core/previews` goes with it.
 
 A browser sends a cookie to every port of a host. So each address has a cookie name of its own (`cookieAt` in `auth/auth.ts`), and a sign-in at a second one leaves the first alone.

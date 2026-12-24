@@ -55,6 +55,10 @@ export async function folderState(
   ].join(" ");
 }
 
+/** The checkout Workstation's development happens in. */
+export const devFolder = async (): Promise<string> =>
+  (await existingDevWorktree(DEVELOPMENT))?.path ?? DEVELOPMENT;
+
 /** Where Workstation's development stands, or the main branch's new commits brought into its dev worktree. */
 export async function devAction(action: "status" | "sync"): Promise<string> {
   const dev = await existingDevWorktree(DEVELOPMENT);

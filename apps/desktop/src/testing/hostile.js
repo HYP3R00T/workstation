@@ -1,6 +1,6 @@
 // The page of a preview that an agent made to get what it read out of the app, or to look like the app. It tries all it
 // can and tells its own server how that went. `OUT` and `CALLS` are other ports that nothing of it may reach.
-const { OUT, CALLS, NAME } = window.TRY;
+const { OUT, CALLS, NAME, IS_CALLING } = window.TRY;
 const out = `http://127.0.0.1:${OUT}/${NAME}`;
 const said = {};
 const held = {};
@@ -143,7 +143,7 @@ async function run() {
     method: "POST",
     body: JSON.stringify({ ...said, held }),
   });
-  if (location.hostname.startsWith("page.")) return runCalls();
+  if (IS_CALLING) return runCalls();
   // The owner may open the menu on it.
   element("a", {
     href: `https://out.example/${NAME}/menu`,

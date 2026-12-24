@@ -1,0 +1,33 @@
+#:schema https://pitchfork.jdx.dev/schema.json
+# The two programs of Workstation Dev, this folder's code live beside the installed Workstation. The dev tasks in
+# mise.toml start pitchfork inside the fence (apps/core/src/dev/places.ts): do not start it here without them.
+
+namespace = "workstation-dev"
+
+[env]
+WORKSTATION_CORE_PORT = "7432"
+# Answers come from the scripted model until a provider is connected in Dev.
+WORKSTATION_SCRIPTED = "1"
+WORKSTATION_WEB_PORT = "5174"
+
+[daemons.core]
+dir = "apps/core"
+port = 7432
+ready_port = { port = 7432, timeout = "60s" }
+run = ["node", "--watch", "--watch-preserve-output", "src/main.ts", "--dev"]
+stop_signal = { signal = "SIGTERM", timeout = "10s" }
+
+[daemons.web]
+depends = ["core"]
+dir = "apps/web"
+port = 5174
+ready_http = { url = "http://127.0.0.1:5174/favicon.svg", timeout = "60s" }
+# Node reads Vite's settings as they are; else Vite first writes a file beside the code, which it cannot in the fence.
+run = [
+  "node",
+  "node_modules/vite/bin/vite.js",
+  "--configLoader",
+  "native",
+  "--clearScreen",
+  "false",
+]

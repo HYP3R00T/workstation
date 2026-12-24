@@ -1,6 +1,5 @@
 // A page in a headless Chromium with a throwaway profile, driven over the DevTools pipe: for a studio's screen that an
-// agent looks at, and for screenshots of a preview (previews/screenshot.ts). It never touches the owner's own
-// browser, and it is closed when the work ends, fails or runs out of time.
+// agent looks at. It never touches the owner's own browser, and it is closed when the work ends, fails or runs out of time.
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";

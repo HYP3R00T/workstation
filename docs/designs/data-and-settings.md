@@ -36,7 +36,7 @@ With Keep versions on (Preferences, General), what agents change here is committ
 
 `workstation.json` records the layout. When a newer Workstation has other names for the folders, Core moves an older folder to them once, when it starts and before anything in it is open (`storage/layout.ts`): it first copies the folders that move and the settings to `~/.workstation/backups/layout-<number>-<time>/`, never writes over what is at the new place, and changes the paths kept in the settings and the conversation store. Layout 2 made `studio-code/` into `studio/` and `studios/` into `data/`. A Workstation from before then doesn't know the new names, so going back to one means moving the two folders back too.
 
-The owner's folder is `WORKSTATION_DATA` when set, else the one chosen in Preferences, else `~/Workstation`. A change applies when Core restarts. A Core with another machine folder (`WORKSTATION_HOME`), such as a preview, keeps its owner's folder inside it.
+The owner's folder is `WORKSTATION_DATA` when set, else the one chosen in Preferences, else `~/Workstation`. A change applies when Core restarts. A Core with another machine folder (`WORKSTATION_HOME`), such as Workstation Dev, keeps its owner's folder inside it.
 
 Projects, sections and Athena's profile live in the conversation store, with files for the parts the owner edits.
 

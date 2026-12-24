@@ -19,7 +19,6 @@ const PROGRAMS: Readonly<Record<string, string>> = {
   watchdog: "apps/core/src/studios/watchdog.ts",
   documents: "apps/core/src/files/documents/worker.ts",
   sound: "apps/core/src/fence/sound-filter.ts",
-  preview: "scripts/preview.ts",
   merge: "apps/core/src/cli/merge-dev.ts",
 };
 

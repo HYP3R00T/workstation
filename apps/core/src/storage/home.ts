@@ -107,15 +107,6 @@ const defaultMachineHome = (userHome: string) => join(userHome, ".workstation");
 export const isUsual = (home: Pick<Home, "root">): boolean =>
   resolve(home.root) === defaultMachineHome(homedir());
 
-/**
- * Where a second Workstation has its data that an agent starts: what agents may make in the home folder is only among the
- * caches (fence/reach.ts).
- */
-export const agentCopyOf = (live: string, kind: "try" | "empty"): string =>
-  isUsual({ root: live })
-    ? join(homedir(), ".cache", `workstation-${kind}`)
-    : `${live}-${kind}`;
-
 export function resolveHome(
   root = process.env.WORKSTATION_HOME ?? defaultMachineHome(homedir()),
 ): Home {
@@ -234,7 +225,7 @@ export function dataUserHome(home: Home, userHome = homedir()): string {
   return root === defaultMachineHome(userHome) ? userHome : join(root, "user");
 }
 
-/** The owner's own, a preview of it (scripts/preview.ts), and Workstation Dev (scripts/dev.ts). */
+/** The owner's own, the copy of it that earlier versions made to try a change, and Workstation Dev (dev/). */
 export const COPIES = ["", "-preview", "-dev"] as const;
 
 /**

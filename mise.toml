@@ -1,6 +1,8 @@
 [tools]
 biome = "latest"
+git-cliff = "latest"
 node = "lts"
+pitchfork = "latest"
 pnpm = "latest"
 prek = "latest"
 rumdl = "latest"
@@ -20,22 +22,34 @@ enter = { run = "bash ./scripts/enter_project.sh" }
 [env]
 _.file = ".env"  # Local environment overrides.
 
-# Workstation Dev: this folder's code, live, beside the installed Workstation (scripts/dev.ts).
+# Workstation Dev: this folder's code, live, beside the installed Workstation. pitchfork.toml says what runs, and in-dev.ts
+# keeps it, and pitchfork itself, inside the fence (docs/development.md).
 [tasks."dev:core"]
 description = "Start Core of Workstation Dev"
-run = "node scripts/dev.ts core"
+run = [
+  "pnpm install --frozen-lockfile --prefer-offline --silent",
+  "node apps/core/src/cli/in-dev.ts pitchfork start core",
+]
 
 [tasks."dev:web"]
 description = "Start the page of Workstation Dev, at http://dev.localhost:5174, and Core if it does not run"
-run = "node scripts/dev.ts web"
+run = [
+  "pnpm install --frozen-lockfile --prefer-offline --silent",
+  "node apps/core/src/cli/in-dev.ts pitchfork start web",
+  "echo Workstation Dev: http://dev.localhost:5174",
+]
 
 [tasks."dev:desktop"]
 description = "Open the desktop app of Workstation Dev, and start Core and the page if they do not run"
-run = "node scripts/dev.ts desktop"
+depends = ["dev:web"]
+run = "node apps/core/src/cli/dev-desktop.ts"
 
 [tasks."dev:stop"]
 description = "Stop all of Workstation Dev"
-run = "node scripts/dev.ts stop"
+run = [
+  "node apps/core/src/cli/dev-desktop.ts close",
+  "node apps/core/src/cli/in-dev.ts pitchfork supervisor stop",
+]
 
 [tasks.check]
 description = "Check everything: every prek hook, types, tests and the build"

@@ -1,11 +1,6 @@
-// Preferences › About, trying a change to Workstation before it is in the one that runs: what is made now, opening it,
-// and making one from a folder of source. Core makes them (apps/core/src/previews).
-import {
-  COPY_GETS,
-  type Preview,
-  type PreviewList,
-  type StartPreview,
-} from "@workstation/protocol";
+// Preferences › About, trying a change to Workstation's page before it is in the one that runs: what is made now, opening
+// it, and making one from a folder of source. Core makes them (apps/core/src/previews).
+import type { Preview, PreviewList, StartPreview } from "@workstation/protocol";
 import {
   Button,
   IconButton,
@@ -13,9 +8,8 @@ import {
   SettingsGroup,
   Spinner,
 } from "@workstation/ui";
-import { EyeIcon, ServerIcon, XIcon } from "lucide-react";
+import { EyeIcon, XIcon } from "lucide-react";
 import { useState } from "react";
-import { ConfirmDialog, type ConfirmSpec } from "@/components/dialogs.tsx";
 import { Fact } from "@/components/settings/DeclaredRows.tsx";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
@@ -23,22 +17,17 @@ import { openPreview } from "@/state/previews.ts";
 
 const nameOf = (folder: string) => folder.split(/[\\/]/).at(-1) ?? folder;
 
-const saidOf = ({ kind, signedIn, state, problem }: Preview): string =>
+const saidOf = ({ state, problem }: Preview): string =>
   state === "making"
     ? "Being made. The first time takes some minutes."
     : state === "failed"
       ? (problem ?? "It could not be made.")
-      : kind === "page"
-        ? "Your conversations, in the changed page. It reads and chats, no more."
-        : signedIn
-          ? "A copy of your data. It spends from your plans, and project folders are the real ones."
-          : "A copy of your data, without your models. Project folders are the real ones.";
+      : "Your conversations, in the changed page. It reads and chats, no more.";
 
 export function Previews() {
   const { value, reload } = useFetched<PreviewList>("/api/previews", 2000);
   const [problem, setProblem] = useState<string>();
   const [link, setLink] = useState<string>();
-  const [asking, setAsking] = useState<ConfirmSpec>();
   if (value === undefined) return null;
   const { previews, folders } = value;
   if (previews.length === 0 && folders.length === 0) return null;
@@ -46,8 +35,8 @@ export function Previews() {
     setProblem(await work);
     reload();
   };
-  const start = (body: StartPreview): undefined =>
-    void act(call("POST", "/api/previews", body));
+  const start = (body: StartPreview) =>
+    act(call("POST", "/api/previews", body));
   const open = async (id: string) => {
     const { problem, link } = await openPreview(id);
     setProblem(problem);
@@ -56,13 +45,13 @@ export function Previews() {
   return (
     <Section
       title="Previews"
-      info="Try a change before you update. They end by themselves when unused."
+      info="Try a changed page before you update. They end by themselves when unused."
     >
       <SettingsGroup>
         {previews.map((preview) => (
           <Fact
             key={preview.id}
-            title={`${preview.kind === "page" ? "Page" : "Workstation"} from ${nameOf(preview.folder)}${preview.branch === undefined ? "" : `, ${preview.branch}`}`}
+            title={`Page from ${nameOf(preview.folder)}${preview.branch === undefined ? "" : `, ${preview.branch}`}`}
             action={
               <span className="inline-flex items-center gap-1">
                 {preview.state === "making" ? <Spinner /> : null}
@@ -91,38 +80,20 @@ export function Previews() {
             key={folder}
             title={nameOf(folder)}
             action={
-              <span className="inline-flex items-center gap-1">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => start({ folder, kind: "page" })}
-                >
-                  <EyeIcon />
-                  Page
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() =>
-                    setAsking({
-                      title: `Start a copy from ${nameOf(folder)}?`,
-                      description: COPY_GETS,
-                      confirm: "Start",
-                      run: async () => start({ folder, kind: "core" }),
-                    })
-                  }
-                >
-                  <ServerIcon />
-                  Whole copy
-                </Button>
-              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void start({ folder })}
+              >
+                <EyeIcon />
+                Preview
+              </Button>
             }
           >
             {folder}
           </Fact>
         ))}
       </SettingsGroup>
-      <ConfirmDialog spec={asking} onClose={() => setAsking(undefined)} />
       {problem === undefined ? null : (
         <p className="text-sm text-destructive">{problem}</p>
       )}
