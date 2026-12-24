@@ -76,7 +76,7 @@ This requires Chromium or Chrome on `PATH`. It opens only the managed preview fo
 
 ## Workspace
 
-A single pnpm workspace holds `apps/*`, `packages/*` and `studios/*`. Mise pins Node and pnpm. Versions shared by more than one package go in the `catalog` of [`pnpm-workspace.yaml`](../pnpm-workspace.yaml). Node packages extend [`tsconfig.base.json`](../tsconfig.base.json) and run their TypeScript directly with Node's type stripping.
+A single pnpm workspace holds `apps/*` and `packages/*`. Mise pins Node and pnpm. Versions shared by more than one package go in the `catalog` of [`pnpm-workspace.yaml`](../pnpm-workspace.yaml). Node packages extend [`tsconfig.base.json`](../tsconfig.base.json) and run their TypeScript directly with Node's type stripping.
 
 Where each kind of code goes, and the limits that `mise run test` checks on file size and imports, are in the [code map](designs/code-map.md).
 

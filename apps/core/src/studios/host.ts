@@ -135,7 +135,7 @@ export class StudioHost {
   #lookLater(): void {
     if (this.#closed) return;
     this.#looking = setTimeout(async () => {
-      const found = await findStudios(this.#parents(), this.#options.shipped);
+      const found = await findStudios(this.#parents());
       if (
         JSON.stringify(found) !== JSON.stringify(this.#found) &&
         !this.#closed
@@ -160,7 +160,7 @@ export class StudioHost {
   /** Finds the studios in every folder, starts those switched on, and stops those gone or switched off. */
   scan(): Promise<void> {
     const scan = this.#scans.then(async () => {
-      this.#found = await findStudios(this.#parents(), this.#options.shipped);
+      this.#found = await findStudios(this.#parents());
       await this.#take(this.#found);
       await this.#bring();
     });

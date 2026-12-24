@@ -1,19 +1,14 @@
-// How the owner's data is stored, as a few marks: the layout of their folder, and the shape of the conversation store and
-// of the databases of the studios that come with Workstation. A trial (trial.ts) takes them before it begins. When they
-// are the same later, the version from before can read everything the trial wrote.
+// How the owner's data is stored, as a few marks: the layout of their folder, and the shape of the conversation store.
+// A trial (trial.ts) takes them before it begins. When they are the same later, the version from before can read
+// everything the trial wrote.
 //
 // What is new beside the rest, such as another table, changes nothing for an older version, which does not look at it.
 // Settings and schedules are no mark either: an older version leaves in place what it does not know. The record of what
 // ran is none, because a restore never replaces it.
-import { existsSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { CODE, readJson } from "../storage/app.ts";
-import { STUDIO_DATABASE } from "../storage/database-copy.ts";
+import { readJson } from "../storage/app.ts";
 import type { DataFolder } from "../storage/home.ts";
-
-/** The studios that come with Workstation, one folder each. */
-const SHIPPED = join(CODE, "studios");
 
 /** By name, such as `store/table entries`. A later version may add names, never use one for something else. */
 export type Marks = Record<string, string | number>;
@@ -65,11 +60,6 @@ export function marksOf(data: DataFolder): Marks {
     for (const { kind, version } of kinds.all())
       marks[`store/document ${kind}`] = Number(version);
   });
-  for (const id of existsSync(SHIPPED) ? readdirSync(SHIPPED) : [])
-    Object.assign(
-      marks,
-      shapeOf(`studio ${id}`, join(data.studioData, id, STUDIO_DATABASE)),
-    );
   return marks;
 }
 
@@ -80,10 +70,6 @@ export const changed = (then: Marks, now: Marks): boolean =>
     // Documents come and go; only a newer way to write one counts.
     if (name.startsWith("store/document "))
       return Number(later ?? 0) > Number(mark);
-    // A studio whose data the owner removed left nothing to read.
-    const studio = /^studio [^/]+\//.exec(name)?.[0];
-    if (studio !== undefined && now[`${studio}version`] === undefined)
-      return false;
     return later !== mark;
   });
 

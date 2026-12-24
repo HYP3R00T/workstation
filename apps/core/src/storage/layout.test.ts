@@ -157,7 +157,7 @@ test("a studio from before runs on after the move: on, in its project, with its 
       ...{ scripted: true, port: 0, log: silentLogger, home: home.root },
       ...{
         data: data.root,
-        studios: { shipped: join(base, "none"), watch: false },
+        studios: { watch: false },
       },
     });
   await cp(HELLO, join(data.studioCode, "hello"), { recursive: true });

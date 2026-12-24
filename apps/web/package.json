@@ -9,7 +9,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc -b && tsc -p ../../studios",
+    "typecheck": "tsc -b",
     "test": "node --import ./node-alias.ts --test --test-force-exit"
   },
   "dependencies": {

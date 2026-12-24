@@ -13,7 +13,6 @@ Where things are and where new code goes. The aim is that a person or an agent f
 | `packages/ui`         | Components any project could use. Imports nothing else of this workspace                         |
 | `packages/parts`      | Large parts for studios' screens: board, calendar, timeline and more, each loaded where used     |
 | `packages/studio-api` | The types a studio is written against                                                            |
-| `studios/`            | The studios that come with Workstation: Git (the widgets on Home) and Video                       |
 
 ## Rules
 

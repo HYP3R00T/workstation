@@ -86,10 +86,9 @@ function rootsFrom(on: readonly On[]): StudioRoots["list"] {
 export async function firstRoots(
   parents: readonly string[],
   configPath: string,
-  shipped?: string,
 ): Promise<StudioRoots> {
   const config = await StudioConfig.open(configPath);
-  const found = await findStudios([...parents, ...config.folders], shipped);
+  const found = await findStudios([...parents, ...config.folders]);
   return {
     list: rootsFrom(
       found.flatMap(({ manifest, folder }) =>

@@ -165,7 +165,7 @@ test("Core's folders depend on each other one way", () => {
 test("the pages that code and docs point to exist", () => {
   const pages = execFileSync(
     "git",
-    ["grep", "-ohE", "docs/[a-z/-]+\\.md", "--", "apps", "packages", "studios"],
+    ["grep", "-ohE", "docs/[a-z/-]+\\.md", "--", "apps", "packages"],
     { cwd: ROOT, encoding: "utf8" },
   );
   const missing = [...new Set(pages.split("\n"))].filter(

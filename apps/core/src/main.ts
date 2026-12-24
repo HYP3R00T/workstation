@@ -11,7 +11,6 @@ import { forgetLittleMemory } from "./shared/little-memory.ts";
 import { APP } from "./storage/app.ts";
 import { isUsual, resolveHome } from "./storage/home.ts";
 import { CoreAlreadyRunning } from "./storage/lock.ts";
-import { SHIPPED_STUDIOS } from "./studios/manifest.ts";
 
 forgetLittleMemory();
 
@@ -48,7 +47,6 @@ try {
     scripted,
     stubTokensPerSecond: tokensPerSecond,
     // A preview (scripts/preview.ts) runs on a copy of the owner's data: it leaves interrupted turns alone.
-    studios: { shipped: SHIPPED_STUDIOS },
     ...(values.page ? { pagePort } : {}),
     resume: process.env.WORKSTATION_NO_RESUME !== "1",
     ...(webOrigin === undefined

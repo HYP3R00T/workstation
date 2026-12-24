@@ -6,7 +6,7 @@
 //   bin/node              the Node it runs on
 //   core/                 Core and the programs apart from it, as JavaScript (bundle.ts)
 //   apps/web/dist/        the page, which Core serves
-//   apps/core, packages, skills, studios
+//   apps/core, packages, skills
 //                         the source: what Core reads from it, what studios are built with, and for the owner to look at
 //   node_modules/         the packages with compiled parts
 //   licences.json         the packages it is made of
@@ -126,7 +126,7 @@ export async function pack(
   const read = await bundle(source, join(into, BUNDLES));
   for (const folder of [
     ...["apps/core/src", "apps/core/package.json"],
-    ...["packages", "studios", "skills/builtin"],
+    ...["packages", "skills/builtin"],
   ])
     copy(join(source, folder), join(into, folder), LEFT_OUT);
   copy(page, join(into, "apps/web/dist"), LEFT_OUT);

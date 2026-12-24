@@ -77,7 +77,7 @@ The work is `lifecycle/update.ts`, apart from Core. A release's package is fetch
 - **`workstation keep`** makes it the installed version, without a restart. `workstation back` still leads to the one from before.
 - **`workstation back`** first says what it costs. When the trial stores data as before, only the version changes and nothing is lost. When it stores data in another way, the backup comes back and everything written since is set aside in `<folder>-before-restore-<time>`; it says how many messages that is. `--data` does this also when it is not needed. While Workstation runs from another folder, a trial cannot be left: stop it there first.
 
-What tells these apart are marks taken before the trial (`lifecycle/marks.ts`): the layout of the owner's folder, and the shape of the conversation store and of the databases of the studios that come with Workstation. If the marks are the same and the older version still does not run, the trial goes on, and it says to use `--data`.
+What tells these apart are marks taken before the trial (`lifecycle/marks.ts`): the layout of the owner's folder, and the shape of the conversation store. If the marks are the same and the older version still does not run, the trial goes on, and it says to use `--data`.
 
 The trial is written down with the way back (`left.json`, `lifecycle/left.ts`), so one that is cut off anywhere can be left with `workstation back`, also when Core is down. Afterwards the ways back are what they were before it. While it runs, the version to return to, the one before that, their backups and the desktop app are never tidied away, and no update or second trial starts.
 

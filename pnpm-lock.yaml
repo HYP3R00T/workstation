@@ -358,33 +358,6 @@ importers:
         specifier: ^8.4.0
         version: 8.4.2(@types/node@26.6.11)(jiti@2.7.0)
 
-  studios/video:
-    devDependencies:
-      '@types/node':
-        specifier: 'catalog:'
-        version: 26.6.11
-      '@types/react':
-        specifier: ^19.3.0
-        version: 19.3.3
-      '@workstation/parts':
-        specifier: workspace:*
-        version: link:../../packages/parts
-      '@workstation/studio-api':
-        specifier: workspace:*
-        version: link:../../packages/studio-api
-      '@workstation/ui':
-        specifier: workspace:*
-        version: link:../../packages/ui
-      lucide-react:
-        specifier: ^1.89.0
-        version: 1.89.0(@types/react@19.3.3)(react@19.3.1)
-      react:
-        specifier: ^19.3.1
-        version: 19.3.1
-      typescript:
-        specifier: 'catalog:'
-        version: 7.0.2
-
 packages:
 
   '@anthropic-ai/sdk@0.129.0':
