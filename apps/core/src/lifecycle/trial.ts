@@ -71,7 +71,7 @@ export async function planTrial(home: Home, want?: string): Promise<Plan> {
     git(source, ["cat-file", "-e", `${found.commit}:${ITSELF}`]);
   } catch {
     throw new Error(
-      `${short(found.commit)} is from before versions could be tried, so it could not bring you back. Merge ${short(now.commit)} into it and try that, or look at it beside this one: workstation preview --core <folder>`,
+      `${short(found.commit)} is from before versions could be tried, so it could not bring you back. Merge ${short(now.commit)} into it and try that.`,
     );
   }
   return {

@@ -172,7 +172,7 @@ describe("a trial", { skip }, () => {
     git("commit", "-q", "-m", "old");
     writeFileSync(join(repo, "loose"), "");
     // What is checked out, without a name for it.
-    await assert.rejects(planTrial(home), /Merge .* into it.*preview --core/);
+    await assert.rejects(planTrial(home), /Merge .* into it and try that/);
     rmSync(join(repo, "loose"));
     git("checkout", "-q", "main");
     isOver();
