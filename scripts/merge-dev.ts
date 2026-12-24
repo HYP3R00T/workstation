@@ -70,8 +70,30 @@ function mainFolder(): string {
   );
 }
 
-/** The checks, in the temporary worktree; the first failure is returned with its output's tail. */
+/**
+ * The checks, in the temporary worktree, with their temporary files on the disk: /tmp is small, and shared with whatever
+ * else runs. The first failure is returned with its output's tail.
+ */
 function check(tree: string): string | undefined {
+  // Short, as sockets lie in it.
+  const temporary = mkdtempSync(join(dirname(tree), "ws-m-"));
+  try {
+    return checkWith(tree, { ...process.env, TMPDIR: temporary });
+  } finally {
+    rmSync(temporary, { recursive: true, force: true });
+  }
+}
+
+/** The names of the tests that failed: the end of the output has only where. */
+function failedTests(error: unknown): string[] {
+  const { stdout } = error as { stdout?: unknown };
+  const names = String(stdout ?? "").match(/✖ .*/g) ?? [];
+  return [...new Set(names.map((name) => name.replace(/ \([\d.]+ms\)$/, "")))]
+    .filter((name) => !name.includes("failing tests"))
+    .slice(0, 10);
+}
+
+function checkWith(tree: string, env: NodeJS.ProcessEnv): string | undefined {
   const steps: [string, string[]][] = [
     ["install", ["install", "--frozen-lockfile", "--prefer-offline"]],
     ["typecheck", ["-r", "typecheck"]],
@@ -80,9 +102,9 @@ function check(tree: string): string | undefined {
   ];
   for (const [name, args] of steps) {
     try {
-      inFence("pnpm", args, { cwd: tree, timeout: 30 * 60 * 1000 });
+      inFence("pnpm", args, { cwd: tree, env, timeout: 30 * 60 * 1000 });
     } catch (error) {
-      return `${name} failed:\n${tail(error)}`;
+      return [`${name} failed:`, ...failedTests(error), tail(error)].join("\n");
     }
   }
   return undefined;
