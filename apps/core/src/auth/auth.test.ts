@@ -3,14 +3,13 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { PAGE_KEY, SESSION_COOKIE } from "@workstation/protocol/names";
 import { scriptedCore } from "../testing/scripted-core.ts";
 import {
   Auth,
   LOGIN_CODE_TTL_MS,
-  PAGE_KEY,
   RateLimit,
   readCookie,
-  SESSION_COOKIE,
   sessionCookieName,
 } from "./auth.ts";
 

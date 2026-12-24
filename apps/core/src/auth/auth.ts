@@ -9,6 +9,8 @@
 //   address, and sends it with every change.
 // - A new sign-in gives no yes while a window that may is open: it waits for that window to allow it. One that a program
 //   made with the owner token (`command`) waits always.
+// - A browser without a sign-in can ask for one, and the owner allows it in a window that may (asks.ts).
+// - A sign-in lasts 30 days from the last day it changed something.
 // - Sign-in attempts are rate limited.
 import {
   createHash,
@@ -18,9 +20,9 @@ import {
 } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type { AnsweredBy } from "@workstation/protocol";
+import { SESSION_COOKIE } from "@workstation/protocol/names";
 import { writePrivateFile } from "../storage/home.ts";
-
-export const SESSION_COOKIE = "workstation_session";
+import { SignInAsks } from "./asks.ts";
 
 /**
  * The session cookie's name for a Core whose machine folder is `home`. Browsers keep cookies per host, not per port,
@@ -44,6 +46,8 @@ export const cookieAt = (name: string, host: string, page: string): string => {
 
 export const LOGIN_CODE_TTL_MS = 5 * 60 * 1000;
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+/** How much of that has to be over before it starts anew. */
+const RENEW_AFTER_MS = 24 * 60 * 60 * 1000;
 
 const secret = (): string => randomBytes(32).toString("base64url");
 const hash = (value: string): string =>
@@ -133,9 +137,6 @@ export const signedInAs = ({
   signedInAt: createdAt,
 });
 
-/** The header a page sends its key in. */
-export const PAGE_KEY = "x-workstation-page";
-
 /** Why a login code did not sign in. */
 export type LoginFailure = "invalid" | "expired" | "used";
 
@@ -144,6 +145,8 @@ type StoredCode = {
   used: boolean;
   kind: OwnClient | undefined;
   preview: Pass | undefined;
+  /** The owner said yes to it, so its sign-in does not wait. */
+  allowed: boolean;
 };
 
 /** How often a session's "last seen" time is written to disk at most. */
@@ -159,6 +162,9 @@ export class Auth {
   #saveTimer: ReturnType<typeof setTimeout> | undefined;
   #saving: Promise<void> = Promise.resolve();
   readonly signIn: RateLimit;
+  /** Apart from sign-ins, so that a program that asks all the time locks nobody out. */
+  readonly asking: RateLimit;
+  readonly asks: SignInAsks;
   /** Whether a sign-in has a window open now. Set by what keeps their lines. */
   isOpen: (id: string) => boolean = () => false;
   readonly #watchers = new Set<() => void>();
@@ -168,6 +174,8 @@ export class Auth {
     this.#sessionsPath = sessionsPath;
     this.#now = now;
     this.signIn = new RateLimit(10, 60_000, now);
+    this.asking = new RateLimit(10, 60_000, now);
+    this.asks = new SignInAsks(now, () => this.changed());
   }
 
   static async open(options: {
@@ -206,6 +214,7 @@ export class Auth {
   issueCode(
     kind?: OwnClient,
     preview?: Pass,
+    allowed = false,
   ): { code: string; expiresAt: number } {
     const now = this.#now();
     for (const [key, stored] of this.#codes) {
@@ -213,7 +222,13 @@ export class Auth {
     }
     const code = secret();
     const expiresAt = now + LOGIN_CODE_TTL_MS;
-    this.#codes.set(hash(code), { expiresAt, used: false, kind, preview });
+    this.#codes.set(hash(code), {
+      expiresAt,
+      used: false,
+      kind,
+      preview,
+      allowed,
+    });
     return { code, expiresAt };
   }
 
@@ -244,7 +259,8 @@ export class Auth {
       ...(stored.kind === undefined ? {} : { kind: stored.kind }),
       ...(stored.preview === undefined ? {} : { preview: stored.preview }),
       // The first there is has nobody to ask.
-      ...(stored.kind === "command" || this.list().some((one) => !one.waits)
+      ...(stored.kind === "command" ||
+      (!stored.allowed && this.list().some((one) => !one.waits))
         ? { waits: true }
         : {}),
     };
@@ -270,6 +286,22 @@ export class Auth {
     stored.lastSeenAt = this.#now();
     this.#saveSoon();
     return stored;
+  }
+
+  /** Starts the 30 days of a sign-in anew, once a day at most: when it ends then, or undefined when nothing changed. */
+  async renew({ id }: SessionInfo): Promise<number | undefined> {
+    const stored = this.#find(id);
+    const until = this.#now() + SESSION_TTL_MS;
+    if (
+      stored === undefined ||
+      stored.preview !== undefined ||
+      stored.kind === "command" ||
+      stored.expiresAt + RENEW_AFTER_MS > until
+    )
+      return undefined;
+    stored.expiresAt = until;
+    await this.#saveSessions();
+    return until;
   }
 
   isSession(secret: string | undefined): boolean {
@@ -299,8 +331,13 @@ export class Auth {
   mayAnswer({ id, kind, waits }: SessionInfo): boolean {
     if (waits !== true) return true;
     if (kind === "command") return false;
-    return !this.list().some(
-      (one) => one.id !== id && one.waits !== true && this.isOpen(one.id),
+    return !this.isAnyoneThere(id);
+  }
+
+  /** Whether a window that may give the owner's yes is open, other than `except`. */
+  isAnyoneThere(except?: string): boolean {
+    return this.list().some(
+      (one) => one.id !== except && one.waits !== true && this.isOpen(one.id),
     );
   }
 

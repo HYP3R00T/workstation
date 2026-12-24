@@ -214,7 +214,12 @@ export class ProviderHost {
             subscription: false,
           });
         }
-        const connected = stored.get(provider.id);
+        const kept = stored.get(provider.id);
+        // Signed in where that was offered: here it does nothing.
+        const connected =
+          kept === "oauth" && !builtin && oauth === undefined
+            ? undefined
+            : kept;
         const address = this.#own.address(provider.id);
         const models = this.models.getAllModels(provider.id);
         const count = (test: (model: AnyModel) => boolean) =>

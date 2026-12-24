@@ -9,6 +9,7 @@ import { HookQuestion } from "@/components/HookQuestion.tsx";
 import { NoticeLine } from "@/components/NoticeLine.tsx";
 import { StopEverythingDialog } from "@/components/StopEverything.tsx";
 import { SignedOut } from "@/features/account/SignedOut.tsx";
+import { SignInAsks } from "@/features/account/SignInAsks.tsx";
 import { ActivityPage } from "@/features/activity/ActivityPage.tsx";
 import { ThemePicker } from "@/features/appearance/ThemePicker.tsx";
 import { BranchDialog } from "@/features/chat/BranchDialog.tsx";
@@ -468,6 +469,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
               <WindowCommands conversation={conversation} />
               <DesktopNews />
               <NoticeLine />
+              <SignInAsks />
               <HookQuestion />
               <TraceDialog />
               <ChangesDialog />

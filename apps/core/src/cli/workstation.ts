@@ -1,9 +1,11 @@
 // The command `workstation` (storage/app.ts): the one way in to everything Workstation is made of. It is part of the
 // package Core is in, and needs no running Core for what starts, stops, tells or goes back. Its words are what the
 // owner reads: few, and what to do next. With `--json` each line is an object, for a program: docs/designs/parts.md.
+
 import { spawn } from "node:child_process";
-import { accessSync, constants } from "node:fs";
+import { accessSync, constants, existsSync } from "node:fs";
 import { homedir } from "node:os";
+import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { COPY_GETS, PROTOCOL_VERSION } from "@workstation/protocol";
 import { systemProgram } from "../fence/system-programs.ts";
@@ -21,9 +23,18 @@ import {
   runningDesktop,
 } from "../lifecycle/desktop.ts";
 import { trialOf } from "../lifecycle/left.ts";
+import { lockHeld } from "../lifecycle/lock.ts";
 import { memoryOf } from "../lifecycle/memory.ts";
+import { type Channel, channelOf, keepChannel } from "../lifecycle/releases.ts";
 import { type Running, runningCore, stopCore } from "../lifecycle/swap.ts";
-import { appAt, CODE, packageIn, versionAt } from "../storage/app.ts";
+import {
+  type AppAbout,
+  appAt,
+  CODE,
+  packageIn,
+  readJson,
+  versionAt,
+} from "../storage/app.ts";
 import { resolveHome } from "../storage/home.ts";
 import { keepWeb, webIsOn } from "../storage/web-switch.ts";
 
@@ -35,16 +46,22 @@ workstation open             open it in the browser, signed in
 workstation login            print a link to sign in with
 workstation web on | off     the browser version; Workstation works on without it
 workstation desktop open | close | install | remove
-workstation preview [folder] try a change to its page beside it; --core for a whole copy
-workstation preview stop
 workstation chat ["message"] talk with Athena here
-workstation update [commit]
+workstation update           bring all that is installed to the newest version
+workstation channel [stable | beta]    which versions you get
 workstation back [--data]    the version from before, and the data from then
-workstation try [branch]     try a version, with a way back; without one, what is checked out
-workstation keep             keep the version you try
 workstation backup
 workstation restore <file>
 workstation uninstall        your data stays`;
+
+/** Only where Workstation was installed from its source: nobody else has versions to switch between. */
+const DEV_HELP = `workstation try [branch]     try a version, with a way back; without one, what is checked out
+workstation keep             keep the version you try
+workstation back             leave it
+workstation channel source   get updates from the code, built here, not as releases
+workstation update <commit>  move to one commit or branch
+workstation preview [folder] try a change to its page beside it; --core for a whole copy
+workstation preview stop`;
 
 const args = process.argv.slice(2);
 /** Whether `--name` is there; takes it out. */
@@ -75,6 +92,7 @@ const [route, address, kind] = chats
 const [command = "status", ...rest] = args;
 const home = resolveHome();
 const app = appAt(home.app);
+const fromSource = readJson<AppAbout>(app.about) !== undefined;
 const core = runningCore(home);
 
 /** Says how it went: the text for the owner, or what a program needs. */
@@ -124,6 +142,11 @@ async function start(env = process.env): Promise<boolean> {
   const running = runningCore(home);
   if (elsewhere(running)) return false;
   if (running !== undefined) return true;
+  // It stopped Core and starts it again itself: in between, this would start the version it leaves.
+  if (lockHeld(join(home.core, "update.lock"))) {
+    fail("An update is running. Start Workstation when it is done.");
+    return false;
+  }
   if (versionAt(app, "current") === undefined) {
     fail("Workstation is not installed.");
     return false;
@@ -230,7 +253,8 @@ function status(): void {
             ? "not installed"
             : "closed",
         windowMemory,
-        desktop?.version,
+        // What follows a + tells builds of one version apart.
+        desktop?.version.replace(/\+.*/, ""),
       ),
       ...(before === undefined ? [] : [`\nBefore: ${label(before)}`]),
       ...(trial ? ["On trial: workstation keep, or workstation back"] : []),
@@ -274,17 +298,48 @@ async function askToGoBack(withData: boolean): Promise<boolean> {
   );
 }
 
+/** What the installer may choose besides Core. None of it changes what is there when Workstation was here before. */
 async function install(): Promise<void> {
+  const web = flag("web");
+  const beta = flag("beta");
+  const withDesktop = flag("desktop");
+  const later = flag("no-start");
+  const wanted = rest.find((arg) => !arg.startsWith("--"));
+  const isNew = !existsSync(home.core);
   const { installPackage, update } = await import("../lifecycle/update.ts");
   const outcome =
     packageIn(CODE) === undefined
-      ? await update(home, rest[0], CODE, report)
+      ? await update(home, wanted, CODE, report)
       : await installPackage(home, CODE, report);
   if (!outcome.ok) return fail(outcome.detail);
+  // One who gets it as a package has a desktop app; whoever builds it here uses the browser too.
+  if (packageIn(CODE) !== undefined && (isNew || web)) keepWeb(home.root, web);
+  if (beta) await keepChannel(home, "beta");
   const running = runningCore(home);
   if (running !== undefined && !isApp(running, home))
     return say(outcome.detail, { detail: outcome.detail });
+  if (withDesktop && !(await getDesktop())) return;
+  if (later)
+    return say("Workstation is installed. Start it: workstation start");
   if (await start()) started();
+}
+
+const CHANNELS: Record<Channel, string> = {
+  stable: "Stable: you get the versions that proved themselves.",
+  beta: "Beta: you get every change once it is in, often several a day.",
+  source:
+    "From the code: every change once it is in the main branch, built on this computer.",
+};
+
+async function channel(to: string | undefined): Promise<void> {
+  if (to !== undefined) {
+    if (to !== "stable" && to !== "beta" && !(to === "source" && fromSource))
+      return fail(`Say stable${fromSource ? ", beta or source" : " or beta"}.`);
+    if (!mayMove()) return;
+    await keepChannel(home, to);
+  }
+  const now = channelOf(home);
+  say(CHANNELS[now], { channel: now });
 }
 
 /** Asks before the desktop app is fetched; false also when there is none. */
@@ -360,7 +415,18 @@ async function desktop(what = "open"): Promise<void> {
   }
 }
 
+/** A command, or a way to use one, that is for developing Workstation. */
+const forDevelopment = (): boolean =>
+  ["try", "keep", "preview"].includes(command) ||
+  (command === "update" && rest[0] !== undefined && !rest[0].startsWith("-"));
+
 async function run(): Promise<void> {
+  if (!fromSource && forDevelopment())
+    return fail(
+      command === "update"
+        ? "Say only: workstation update"
+        : `There is no ${command}.\n${HELP}`,
+    );
   switch (command) {
     case "status":
       return status();
@@ -423,6 +489,8 @@ async function run(): Promise<void> {
     }
     case "install":
       return install();
+    case "channel":
+      return channel(rest[0]);
     case "try": {
       if (!mayMove() || elsewhere(core)) return;
       const commit = await askToTry(rest[0]);
@@ -464,8 +532,10 @@ async function run(): Promise<void> {
       );
     }
     case "help":
-    case "--help":
-      return say(HELP, { help: HELP });
+    case "--help": {
+      const help = fromSource && rest[0] === "dev" ? DEV_HELP : HELP;
+      return say(help, { help });
+    }
     default:
       return fail(`There is no ${command}.\n${HELP}`);
   }

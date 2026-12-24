@@ -162,6 +162,8 @@ export async function makeVersion(
   app: App,
   commit: string,
   report: Report,
+  /** What it is called (source-version.ts); without one, what its source says. */
+  version?: string,
 ): Promise<string> {
   const folder = join(app.versions, commit.slice(0, 12));
   if (packageIn(folder)?.commit === commit) return folder;
@@ -179,6 +181,10 @@ export async function makeVersion(
     ] as [string, ...string[]][])
       inBuild(app, [program, ...args], [folder, app.build, app.store], {
         cwd: source,
+        // Not as arguments: a version from before this knows none.
+        ...(version !== undefined && {
+          env: { WORKSTATION_VERSION: version, VITE_VERSION: version },
+        }),
       });
     report("try");
     const problem = await tryOut(app, folder);

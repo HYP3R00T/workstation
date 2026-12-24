@@ -1,5 +1,5 @@
-// Updates as Core sees them: whether the app's source has newer finished work, and starting an update. The work
-// itself is cli/update.ts, apart from Core.
+// Updates as Core sees them: whether there is a newer release, or, before there are any, newer finished work in the app's
+// source, and starting an update. The work itself is cli/update.ts, apart from Core.
 import { spawn } from "node:child_process";
 import { openSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
@@ -13,6 +13,15 @@ import type {
 import { lastLine } from "../lifecycle/backup.ts";
 import { trialOf } from "../lifecycle/left.ts";
 import { lockHeld, oneAtATime } from "../lifecycle/lock.ts";
+import {
+  CHANNEL,
+  type Channel,
+  channelOf,
+  isFromSource,
+  noNewer,
+  offered,
+} from "../lifecycle/releases.ts";
+import { sourceNotes, sourceVersion } from "../lifecycle/source-version.ts";
 import type { Outcome } from "../lifecycle/swap.ts";
 import {
   asideText,
@@ -20,6 +29,7 @@ import {
   keepTrial,
   wayBack,
 } from "../lifecycle/trial.ts";
+import type { PreferencesStore } from "../preferences/store.ts";
 import { RequestError } from "../shared/errors.ts";
 import {
   APP,
@@ -78,6 +88,8 @@ export async function startUpdate(
   home: Home,
   commit?: string,
   work?: string,
+  /** A published version, in place of a commit. */
+  release?: string,
 ): Promise<void> {
   if (APP === undefined) throw new RequestError(409, NO_APP);
   const held = heldByTrial(APP);
@@ -86,6 +98,7 @@ export async function startUpdate(
     fileURLToPath(new URL("../cli/update.ts", import.meta.url)),
     ...(commit === undefined ? [] : [commit]),
     ...["--home", home.root],
+    ...(release === undefined ? [] : ["--release", release]),
     ...(work === undefined ? [] : ["--work", work]),
   ]);
 }
@@ -119,11 +132,39 @@ export class Updates {
     clearInterval(this.#timer);
   }
 
+  /** Looks again when the owner chooses other versions. Until they do, the setting shows what they get. */
+  follow(preferences: PreferencesStore): void {
+    let channel = channelOf(this.#home);
+    if (preferences.value(CHANNEL) !== channel)
+      void preferences
+        .patch({
+          revision: preferences.get().revision,
+          set: { [CHANNEL]: channel },
+        })
+        .catch(() => {});
+    preferences.subscribe(() => {
+      const next = preferences.value(CHANNEL) as Channel;
+      if (next === channel) return;
+      channel = next;
+      void this.check();
+    });
+  }
+
   async check(): Promise<UpdateCheck> {
     const at = Date.now();
     try {
+      const released = await this.#released(at);
+      if (released !== undefined) {
+        this.#last = released;
+        return this.state();
+      }
       const next = await nextVersion();
-      const { commit, branch, subjects, newer, lacks } = next;
+      const about = await this.#built(next);
+      const { commit, branch, subjects, lacks } = next;
+      const now = packageIn(CODE);
+      // From a release back to the source: the same commit, built here (lifecycle/update.ts).
+      const newer =
+        next.newer || (now?.release === true && now.commit === commit);
       this.#last = !newer
         ? {
             ...{ at, status: "current", upstream: branch },
@@ -133,6 +174,7 @@ export class Updates {
             ...{ at, status: "behind", upstream: branch },
             latest: commit.slice(0, 7),
             ahead: subjects.length,
+            ...about,
           };
     } catch (error) {
       this.#last = {
@@ -141,6 +183,45 @@ export class Updates {
       };
     }
     return this.state();
+  }
+
+  /** What a newer version from the source is called, and what is new in it. */
+  async #built({
+    commit,
+    newer,
+  }: Finished): Promise<Pick<UpdateCheck, "version" | "notes">> {
+    const source = APP && readJson<AppAbout>(APP.about)?.source;
+    const now = packageIn(CODE)?.commit;
+    if (!newer || source === undefined || now === undefined) return {};
+    const [version, notes] = await Promise.all([
+      sourceVersion(source, commit),
+      sourceNotes(source, now, commit),
+    ]);
+    return {
+      ...(version !== undefined && { version }),
+      ...(notes !== undefined && { notes }),
+    };
+  }
+
+  /** What the releases say; undefined while the owner's channel has none, and the app's source is asked. */
+  async #released(at: number): Promise<UpdateCheck | undefined> {
+    const now = packageIn(CODE);
+    if (APP === undefined || now === undefined) return undefined;
+    const held = heldByTrial(APP);
+    if (held !== undefined) throw new RequestError(409, held);
+    const offer = await offered(channelOf(this.#home), now);
+    if (offer === undefined)
+      return readJson<AppAbout>(APP.about) === undefined
+        ? { at, status: "current", message: "There is no release yet." }
+        : undefined;
+    const { version, url, at: published } = offer.release;
+    return offer.newer
+      ? {
+          ...{ at, status: "behind", latest: version },
+          notes: offer.notes,
+          release: { url, at: published },
+        }
+      : { at, status: "current", message: noNewer(offer, now) };
   }
 
   /** The last look with what is happening now. */
@@ -154,6 +235,7 @@ export class Updates {
         message: "Not checked yet.",
       }),
       running: updateRuns(this.#home),
+      ...(isFromSource(this.#home) && { fromSource: true }),
       ...(last === undefined ? {} : { last }),
       ...(trial && {
         trial: {
@@ -166,7 +248,14 @@ export class Updates {
 
   /** Update now: the owner's click. */
   async run(): Promise<UpdateCheck> {
-    await startUpdate(this.#home);
+    const { release, latest } = this.#last ?? {};
+    // The one they were shown, also when another came since.
+    await startUpdate(
+      this.#home,
+      undefined,
+      undefined,
+      release === undefined ? undefined : latest,
+    );
     return { ...(await this.state()), running: true };
   }
 

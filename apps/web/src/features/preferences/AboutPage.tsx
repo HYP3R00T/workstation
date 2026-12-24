@@ -1,5 +1,5 @@
 // Preferences › About: which Workstation this is (the page's own version, and Core's with its commit), whether there
-// is newer finished work and Update now, credit to pi, what the app is built with, and the licence of every package Core
+// is a newer version and Update, credit to pi, what the app is built with, and the licence of every package Core
 // and the app run on.
 
 import type { AboutInfo, Licence, UpdateCheck } from "@workstation/protocol";
@@ -10,20 +10,21 @@ import {
   SettingsGroup,
   SettingsRow,
 } from "@workstation/ui";
-import {
-  ArrowUpCircleIcon,
-  ExternalLinkIcon,
-  RefreshCwIcon,
-} from "lucide-react";
+import { ExternalLinkIcon, RefreshCwIcon } from "lucide-react";
 import { version as reactVersion, useState } from "react";
 import { Logo } from "@/components/Logo.tsx";
-import { Fact } from "@/components/settings/DeclaredRows.tsx";
+import { DeclaredRows, Fact } from "@/components/settings/DeclaredRows.tsx";
 import { read, request } from "@/lib/api.ts";
 import { here } from "@/lib/here.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { version as webVersion } from "../../../package.json";
+import { usePreferences } from "@/state/preferences.tsx";
+import { version as ownVersion } from "../../../package.json";
 import { Previews } from "./Previews.tsx";
 import { useTrial } from "./use-trial.tsx";
+import { newerText, useUpdate } from "./use-update.tsx";
+
+/** An update from the source gives the page the version it counted. */
+const webVersion: string = import.meta.env.VITE_VERSION ?? ownVersion;
 
 const PI_REPO = "https://github.com/earendil-works/pi";
 
@@ -177,8 +178,8 @@ function Mono({ children }: { children: string }) {
 }
 
 /**
- * Whether there is newer finished work (Core looks every hour; Check looks now), and Update now: the app gets a
- * new version, which is built and tried first, and goes back by itself if it does not run well. The page reconnects by
+ * Whether there is a newer version (Core looks every hour; Check looks now), and Update: the app gets a
+ * new version, which is tried first, and goes back by itself if it does not run well. The page reconnects by
  * itself after the restart.
  */
 function Updates() {
@@ -200,64 +201,76 @@ function Updates() {
     );
     fetched.reload();
   };
-  const trial = useTrial(shown, () => {
+  const reload = () => {
     setCheck(undefined);
     fetched.reload();
-  });
+  };
+  const trial = useTrial(shown, reload);
+  const update = useUpdate(shown, reload);
   const running = shown?.running === true;
+  const isFromCode = usePreferences().value("updates.channel") === "source";
+  const channel = (
+    <DeclaredRows
+      keys={["updates.channel"]}
+      // Only what was installed from its source can be built from it.
+      without={shown?.fromSource === true ? [] : ["source"]}
+    />
+  );
   if (shown?.trial !== undefined)
     return (
-      <Fact title="Trial" action={trial.buttons}>
-        {running
-          ? "Going back. Workstation restarts."
-          : (trial.problem ??
-            `You are trying ${shown.trial.commit}: ${shown.trial.subject}`)}
-        {trial.dialog}
-      </Fact>
+      <>
+        {channel}
+        <Fact title="Trial" action={trial.buttons}>
+          {running
+            ? "Going back. Workstation restarts."
+            : (trial.problem ??
+              `You are trying ${shown.trial.commit}: ${shown.trial.subject}`)}
+          {trial.dialog}
+        </Fact>
+      </>
     );
   const last = shown?.last;
   const text = running
-    ? "Making and trying the new version. Then Workstation restarts."
+    ? "Getting the new version ready and trying it. Then Workstation restarts."
     : shown === undefined || shown.at === 0
       ? "Not checked yet."
       : shown.status === "current"
         ? (shown.message ??
           `Up to date with ${shown.upstream ?? "its source"}.`)
         : shown.status === "behind"
-          ? `${shown.ahead ?? "New"} ${shown.ahead === 1 ? "change" : "changes"} on ${shown.upstream ?? "its source"}, up to ${shown.latest ?? "now"}.`
+          ? newerText(shown)
           : (shown.message ?? "Could not tell.");
   return (
-    <Fact
-      title="Updates"
-      action={
-        <span className="inline-flex items-center gap-1">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={busy || running}
-            onClick={() => void ask("/api/about/updates")}
-          >
-            <RefreshCwIcon className={busy ? "animate-spin" : undefined} />
-            Check
-          </Button>
-          {shown?.status === "behind" || running ? (
+    <>
+      {channel}
+      <Fact
+        title="Updates"
+        wide
+        action={
+          <span className="inline-flex items-center gap-1">
             <Button
+              variant="outline"
               size="sm"
               disabled={busy || running}
-              onClick={() => void ask("/api/about/update")}
+              onClick={() => void ask("/api/about/updates")}
             >
-              <ArrowUpCircleIcon />
-              {running ? "Updating" : "Update now"}
+              <RefreshCwIcon className={busy ? "animate-spin" : undefined} />
+              Check
             </Button>
-          ) : null}
-        </span>
-      }
-    >
-      {text}
-      {last === undefined || running
-        ? null
-        : ` Last update ${new Date(last.at).toLocaleString()}: ${last.ok ? "" : "failed. "}${last.detail}`}
-    </Fact>
+            {update.buttons}
+          </span>
+        }
+      >
+        {update.problem ?? text}
+        {shown?.upstream === undefined || running || isFromCode
+          ? null
+          : ` Nothing is published for your choice yet, so updates come from ${shown.upstream}.`}
+        {update.dialog}
+        {last === undefined || running
+          ? null
+          : ` Last update ${new Date(last.at).toLocaleString()}: ${last.ok ? "" : "failed. "}${last.detail}`}
+      </Fact>
+    </>
   );
 }
 

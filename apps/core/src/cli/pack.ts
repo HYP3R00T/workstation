@@ -1,6 +1,6 @@
 // Makes the package of a folder of source (pack/pack.ts), whose packages are installed and whose page is built:
 //
-//   node apps/core/src/cli/pack.ts --to <folder> [--commit <commit>] [--subject <text>] [--file]
+//   node apps/core/src/cli/pack.ts --to <folder> [--commit <commit>] [--subject <text>] [--release] [--file]
 //     [--desktop <workstation-desktop-….tar.gz> [--desktop-url <address>]]
 import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -13,6 +13,8 @@ const { values } = parseArgs({
     to: { type: "string" },
     commit: { type: "string", default: "" },
     subject: { type: "string", default: "" },
+    /** It is published with the version its package.json says (scripts/release.ts). */
+    release: { type: "boolean", default: false },
     /** Also as one file beside it. */
     file: { type: "boolean", default: false },
     /** The desktop app that belongs with it (apps/desktop/scripts/pack.ts), and where that will be got from. */
@@ -25,6 +27,7 @@ const folder = resolve(values.to);
 await pack(resolve(CODE), folder, {
   commit: values.commit,
   subject: values.subject,
+  ...(values.release ? { release: true } : {}),
   ...(values.desktop === undefined
     ? {}
     : { desktop: downloadOf(resolve(values.desktop), values["desktop-url"]) }),

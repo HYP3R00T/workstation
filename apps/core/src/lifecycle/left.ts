@@ -3,7 +3,7 @@
 // way back.
 import { rmSync } from "node:fs";
 import { join } from "node:path";
-import { type App, packageIn, readJson, versionAt } from "../storage/app.ts";
+import { type App, readJson, versionAt, versionOf } from "../storage/app.ts";
 import { flush } from "../storage/flush.ts";
 import { writePrivateFile } from "../storage/home.ts";
 import { finishPoint, point } from "./app.ts";
@@ -53,9 +53,6 @@ export const allLeft = (left: Left | undefined): Left[] =>
     ? []
     : [left, ...allLeft(left.former), ...allLeft(left.trial?.former)];
 
-const folderOf = (app: App, commit: string) =>
-  join(app.versions, commit.slice(0, 12));
-
 /** The trial that runs. */
 export function trialOf(app: App): Trial | undefined {
   const trial = leftOf(app)?.trial;
@@ -72,12 +69,7 @@ export async function forgetTrial(app: App): Promise<void> {
   const trial = leftOf(app)?.trial;
   const now = versionAt(app, "current");
   if (trial === undefined || now === undefined) return;
-  const before = trial.before && folderOf(app, trial.before);
-  await point(
-    app,
-    now.folder,
-    before && packageIn(before) !== undefined ? before : undefined,
-  );
+  await point(app, now.folder, trial.before && versionOf(app, trial.before));
   await keepLeft(app, trial.former);
 }
 

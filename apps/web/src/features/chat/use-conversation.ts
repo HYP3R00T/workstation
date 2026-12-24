@@ -195,7 +195,7 @@ export function useConversation(
             case "widget":
               return showWidgetData(event.id, event.data);
             case "sign-ins":
-              return showSignIns(event.waiting);
+              return showSignIns(event.waiting, event.asks);
           }
         };
         const ofConversation = (event: ServerEvent) => {

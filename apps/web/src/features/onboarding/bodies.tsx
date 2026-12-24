@@ -212,7 +212,10 @@ export function ModelsBody({ state }: { state: ProviderState | undefined }) {
     );
   const main = MAIN_SIGN_INS.flatMap((item) => {
     const provider = all.find((candidate) => candidate.id === item.provider);
-    return provider === undefined ? [] : [{ ...item, info: provider }];
+    // One that takes a key only is in More options.
+    return provider?.methods.some(({ type }) => type === "oauth")
+      ? [{ ...item, info: provider }]
+      : [];
   });
   const signingIn = state?.login?.status === "running";
   return (

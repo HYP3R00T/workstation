@@ -6,6 +6,42 @@ export const LoginLink = z.object({ url: z.string(), expiresAt: z.number() });
 
 export type LoginLink = z.infer<typeof LoginLink>;
 
+/** A browser that asks to be signed in, for the owner's window. The browser shows the same `code`. */
+export const SignInAsk = z.object({
+  id: z.string(),
+  code: z.string(),
+  /** What it called itself (its user agent), which anything can claim. */
+  client: z.string(),
+  askedAt: z.number(),
+  expiresAt: z.number(),
+});
+
+export type SignInAsk = z.infer<typeof SignInAsk>;
+
+/** `POST /api/sign-in-asks`, without a sign-in. `seen`: a window that may allow it is open. */
+export const AskedSignIn = z.object({
+  secret: z.string(),
+  code: z.string(),
+  expiresAt: z.number(),
+  seen: z.boolean(),
+});
+
+export type AskedSignIn = z.infer<typeof AskedSignIn>;
+
+/** `POST /api/sign-in-asks/claim`, without a sign-in: how the request with this secret stands. */
+export const ClaimSignIn = z.object({ secret: z.string().max(200) });
+
+export type ClaimSignIn = z.infer<typeof ClaimSignIn>;
+
+/** `login` is the code for `/login?code=…`, given once. `ended`: refused, too old or not known. */
+export const ClaimedSignIn = z.discriminatedUnion("state", [
+  z.object({ state: z.literal("waiting"), seen: z.boolean() }),
+  z.object({ state: z.literal("allowed"), login: z.string() }),
+  z.object({ state: z.literal("ended") }),
+]);
+
+export type ClaimedSignIn = z.infer<typeof ClaimedSignIn>;
+
 /** A signed-in browser. `client` is what the browser called itself (its user agent). */
 export const Session = z.object({
   id: z.string(),

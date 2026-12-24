@@ -392,7 +392,10 @@ export async function startCore(
       () => previews?.close(),
     );
     load.start();
-    if (own) updates.start();
+    if (own) {
+      updates.start();
+      updates.follow(preferences);
+    }
     // A copy is for trying a change: it does nothing by itself, and has no previews of its own.
     if (COPY === undefined) backups.start();
     const previews =

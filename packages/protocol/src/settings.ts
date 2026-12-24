@@ -1221,6 +1221,26 @@ export const SETTINGS = [
     type: "boolean",
     default: true,
   },
+  {
+    key: "updates.channel",
+    tab: "about",
+    title: "Updates you get",
+    description:
+      "Stable: versions that proved themselves. Beta: every change once it is in the main branch, often several a day. Workstation asks GitHub every hour. From a beta, Stable begins with the next stable version. Published versions have no sign-in with a Claude plan; an API key works.",
+    place: "machine",
+    local: true,
+    ownerOnly: true,
+    scopes: ["backend"],
+    applies: "live",
+    type: "enum",
+    default: "stable",
+    options: [
+      { value: "stable", label: "Stable" },
+      { value: "beta", label: "Beta" },
+      { value: "source", label: "From the code" },
+    ],
+    custom: true,
+  },
 ] as const satisfies readonly SettingDefinition[];
 
 export type SettingKey = (typeof SETTINGS)[number]["key"];

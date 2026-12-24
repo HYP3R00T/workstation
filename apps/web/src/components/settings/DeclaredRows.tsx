@@ -18,9 +18,11 @@ import { SettingRow } from "./SettingRow.tsx";
 export function DeclaredRows({
   tab,
   keys,
+  without,
 }: {
   tab?: PreferenceTab;
   keys?: readonly SettingKey[];
+  without?: readonly string[];
 }) {
   const all = SETTINGS as readonly SettingDefinition[];
   const settings =
@@ -31,7 +33,11 @@ export function DeclaredRows({
           return found === undefined ? [] : [found];
         });
   return settings.map((setting) => (
-    <SettingRow key={setting.key} setting={setting} />
+    <SettingRow
+      key={setting.key}
+      setting={setting}
+      {...(without === undefined ? {} : { without })}
+    />
   ));
 }
 
@@ -40,13 +46,16 @@ export function Fact({
   title,
   children,
   action,
+  wide,
 }: {
   title: string;
   children: ReactNode;
   action?: ReactNode;
+  /** Several buttons: they take the row's right half. */
+  wide?: boolean;
 }) {
   return (
-    <SettingsRow label={title} hint={children}>
+    <SettingsRow label={title} hint={children} wide={wide === true}>
       {action}
     </SettingsRow>
   );
