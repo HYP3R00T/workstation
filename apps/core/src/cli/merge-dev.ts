@@ -86,11 +86,9 @@ function check(tree: string): string | undefined {
 
 /** The names of the tests that failed: the end of the output has only where. */
 function failedTests(error: unknown): string[] {
-  const { stdout } = error as { stdout?: unknown };
-  const names = String(stdout ?? "").match(/✖ .*/g) ?? [];
-  return [...new Set(names.map((name) => name.replace(/ \([\d.]+ms\)$/, "")))]
-    .filter((name) => !name.includes("failing tests"))
-    .slice(0, 10);
+  const { stdout, stderr } = error as { stdout?: unknown; stderr?: unknown };
+  const names = `${stdout ?? ""}\n${stderr ?? ""}`.match(/^ *FAIL .*/gm) ?? [];
+  return [...new Set(names.map((name) => name.trim()))].slice(0, 10);
 }
 
 function checkWith(tree: string, env: NodeJS.ProcessEnv): string | undefined {
