@@ -17,10 +17,13 @@ import { DeclaredRows, Fact } from "@/components/settings/DeclaredRows.tsx";
 import { read, request } from "@/lib/api.ts";
 import { here } from "@/lib/here.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { version as webVersion } from "../../../package.json";
+import { version as ownVersion } from "../../../package.json";
 import { Previews } from "./Previews.tsx";
 import { useTrial } from "./use-trial.tsx";
 import { newerText, useUpdate } from "./use-update.tsx";
+
+/** An update from the source gives the page the version it counted. */
+const webVersion: string = import.meta.env.VITE_VERSION ?? ownVersion;
 
 const PI_REPO = "https://github.com/earendil-works/pi";
 
@@ -229,6 +232,7 @@ function Updates() {
   return (
     <Fact
       title="Updates"
+      wide
       action={
         <span className="inline-flex items-center gap-1">
           <Button
@@ -245,6 +249,9 @@ function Updates() {
       }
     >
       {update.problem ?? text}
+      {shown?.upstream === undefined || running
+        ? null
+        : ` Nothing is published for your choice yet, so updates come from ${shown.upstream}.`}
       {update.dialog}
       {last === undefined || running
         ? null

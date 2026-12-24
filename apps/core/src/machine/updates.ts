@@ -14,6 +14,7 @@ import { lastLine } from "../lifecycle/backup.ts";
 import { trialOf } from "../lifecycle/left.ts";
 import { lockHeld, oneAtATime } from "../lifecycle/lock.ts";
 import { channelOf, noNewer, offered } from "../lifecycle/releases.ts";
+import { sourceNotes, sourceVersion } from "../lifecycle/source-version.ts";
 import type { Outcome } from "../lifecycle/swap.ts";
 import {
   asideText,
@@ -132,6 +133,7 @@ export class Updates {
         return this.state();
       }
       const next = await nextVersion();
+      const about = await this.#built(next);
       const { commit, branch, subjects, newer, lacks } = next;
       this.#last = !newer
         ? {
@@ -142,6 +144,7 @@ export class Updates {
             ...{ at, status: "behind", upstream: branch },
             latest: commit.slice(0, 7),
             ahead: subjects.length,
+            ...about,
           };
     } catch (error) {
       this.#last = {
@@ -150,6 +153,24 @@ export class Updates {
       };
     }
     return this.state();
+  }
+
+  /** What a newer version from the source is called, and what is new in it. */
+  async #built({
+    commit,
+    newer,
+  }: Finished): Promise<Pick<UpdateCheck, "version" | "notes">> {
+    const source = APP && readJson<AppAbout>(APP.about)?.source;
+    const now = packageIn(CODE)?.commit;
+    if (!newer || source === undefined || now === undefined) return {};
+    const [version, notes] = await Promise.all([
+      sourceVersion(source, commit),
+      sourceNotes(source, now, commit),
+    ]);
+    return {
+      ...(version !== undefined && { version }),
+      ...(notes !== undefined && { notes }),
+    };
   }
 
   /** What the releases say; undefined while the owner's channel has none, and the app's source is asked. */
@@ -167,7 +188,8 @@ export class Updates {
     return offer.newer
       ? {
           ...{ at, status: "behind", latest: version },
-          release: { notes: offer.notes, url, at: published },
+          notes: offer.notes,
+          release: { url, at: published },
         }
       : { at, status: "current", message: noNewer(offer, now) };
   }

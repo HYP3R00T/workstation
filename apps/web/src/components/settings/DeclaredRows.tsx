@@ -40,13 +40,16 @@ export function Fact({
   title,
   children,
   action,
+  wide,
 }: {
   title: string;
   children: ReactNode;
   action?: ReactNode;
+  /** Several buttons: they take the row's right half. */
+  wide?: boolean;
 }) {
   return (
-    <SettingsRow label={title} hint={children}>
+    <SettingsRow label={title} hint={children} wide={wide === true}>
       {action}
     </SettingsRow>
   );

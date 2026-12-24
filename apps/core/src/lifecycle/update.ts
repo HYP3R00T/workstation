@@ -48,6 +48,7 @@ import {
 } from "./left.ts";
 import { flushVersion, makeVersion, prepareApp, tryOut } from "./make.ts";
 import { finishRestore, prepareRestore, type Restored } from "./restore.ts";
+import { sourceVersion } from "./source-version.ts";
 import {
   dataFolderOf,
   fenceFor,
@@ -467,7 +468,8 @@ async function updateCore(
   let folder: string;
   try {
     report("build");
-    folder = await makeVersion(app, to, report);
+    const version = await sourceVersion(about.source, to);
+    folder = await makeVersion(app, to, report, version);
   } catch (error) {
     return {
       ...{ ok: false, step: "build", ...(now && { from: now }), to },

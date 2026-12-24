@@ -1173,7 +1173,7 @@ export const SETTINGS = [
     tab: "about",
     title: "Updates you get",
     description:
-      "Stable: versions that proved themselves. Beta: every change once it is in the main branch, often several a day. Workstation asks GitHub every hour. From a beta, Stable begins with the next stable version.",
+      "Stable: versions that proved themselves. Beta: every change once it is in the main branch, often several a day. Workstation asks GitHub every hour. From a beta, Stable begins with the next stable version. While nothing is published for your choice, it changes nothing: updates come from the main branch and are built on this computer.",
     place: "machine",
     local: true,
     ownerOnly: true,

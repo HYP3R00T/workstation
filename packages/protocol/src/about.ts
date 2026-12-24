@@ -32,11 +32,13 @@ export const UpdateCheck = z.object({
   latest: z.string().optional(),
   /** How many commits that brings. */
   ahead: z.number().optional(),
+  /** What one from the source is called; no release has it. */
+  version: z.string().optional(),
+  /** What the newer version brings, in Markdown. */
+  notes: z.string().optional(),
   /** The newer version is a release; `latest` is its version then. */
   release: z
     .object({
-      /** What it brings, in Markdown. */
-      notes: z.string(),
       /** Its page on GitHub. */
       url: z.string(),
       at: z.string(),
