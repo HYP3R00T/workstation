@@ -41,6 +41,43 @@ const FENCED =
 const WHY =
   "[Workstation keeps Docker, sudo, systemd, the desktop and most devices out of agents' reach, because each could be used to answer for the person or to watch them. If you need one, ask the person to run the command.]";
 
+type Where = { folder: string; conversation: number | undefined };
+
+/** The program that runs a shell command inside the fence, with what it leaves running ended when it ends. */
+export const fencedCommand = (command: string, where: Where): string[] => [
+  "bash",
+  "-c",
+  TIDY,
+  "bash",
+  ...fenced("bash", ["-c", command], where).flat(),
+];
+
+/** What the fence had to do with how a command ended, from the end of what it printed. */
+export const whyStopped = (
+  command: string,
+  end: string,
+  since: number,
+  { folder, conversation }: Where,
+): string | undefined =>
+  whyBoxed(folder, command, end, since, conversation) ??
+  (fenceState().on
+    ? (whyReadOnly(end) ?? (FENCED.test(end) ? WHY : undefined))
+    : undefined);
+
+/** Where a path an agent there gave leads, and what it may do with it. */
+export function pathFor(path: string, { folder, conversation }: Where) {
+  const plain = path.startsWith("file://")
+    ? fileURLToPath(path)
+    : path === "~" || path.startsWith("~/")
+      ? homedir() + path.slice(1)
+      : path;
+  const at = isAbsolute(plain) ? resolve(plain) : resolve(folder, plain);
+  const sandbox = sandboxOf(folder, conversation);
+  return sandbox === undefined
+    ? { at, rule: reachRule(conversation) }
+    : { at: fromInside(sandbox, at), rule: ruleOf(sandbox) };
+}
+
 export class FencedEnv extends NodeExecutionEnv {
   /** Whose yeses count (fence/reach.ts). */
   readonly #conversation: number | undefined;
@@ -59,22 +96,12 @@ export class FencedEnv extends NodeExecutionEnv {
   }
 
   #at(path: string): string {
-    const plain = path.startsWith("file://")
-      ? fileURLToPath(path)
-      : path === "~" || path.startsWith("~/")
-        ? homedir() + path.slice(1)
-        : path;
-    const at = isAbsolute(plain) ? resolve(plain) : resolve(this.cwd, plain);
-    const sandbox = this.#sandbox;
-    return sandbox === undefined ? at : fromInside(sandbox, at);
+    return pathFor(path, this.#where).at;
   }
 
   /** What may be changed here, and in a project's sandbox also what may be read. */
   get #rule() {
-    const sandbox = this.#sandbox;
-    return sandbox === undefined
-      ? reachRule(this.#conversation)
-      : ruleOf(sandbox);
+    return pathFor(".", this.#where).rule;
   }
 
   /** Does the work, and says what is wrong in terms of the path that was asked for. */
@@ -127,13 +154,7 @@ export class FencedEnv extends NodeExecutionEnv {
       const since = Date.now();
       const tell = options?.onOutput;
       const result = await super.exec(
-        [
-          "bash",
-          "-c",
-          TIDY,
-          "bash",
-          ...fenced("bash", ["-c", command], this.#where).flat(),
-        ],
+        fencedCommand(command, this.#where),
         tell === undefined
           ? options
           : {
@@ -145,11 +166,7 @@ export class FencedEnv extends NodeExecutionEnv {
             },
         context,
       );
-      const why =
-        whyBoxed(this.cwd, command, end, since, this.#conversation) ??
-        (fenceState().on
-          ? (whyReadOnly(end) ?? (FENCED.test(end) ? WHY : undefined))
-          : undefined);
+      const why = whyStopped(command, end, since, this.#where);
       if (why !== undefined)
         tell?.(`${end.endsWith("\n") ? "" : "\n"}${why}\n`, context, {
           stream: "stderr",

@@ -67,9 +67,20 @@ export const within = (path: string, folder: string): boolean =>
 export type Rule = (real: string, change: boolean) => void;
 
 /** Where the owner's own keys and sign-ins are. Tools use them, so they are there to read; no yes opens them to change. */
-const KEYS = [".ssh", ".gnupg", ".local/share/keyrings", ".config/gh"];
+const KEYS = [
+  ".ssh",
+  ".gnupg",
+  ".local/share/keyrings",
+  ".config/gh",
+  // What stands in Claude Code's own settings runs outside the fence.
+  ".claude",
+  ".claude.json",
+];
+const more = new Set<string>();
+/** Another place of that kind, such as the folder of a second Claude Code account. */
+export const keepKeysIn = (path: string): void => void more.add(path);
 export const keyPlaces = (): string[] =>
-  KEYS.map((name) => realSync(join(homedir(), name)));
+  [...KEYS.map((name) => join(homedir(), name)), ...more].map(realSync);
 
 export class NotForAgents extends Error {
   readonly code = "EACCES";
