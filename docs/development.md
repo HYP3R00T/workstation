@@ -28,6 +28,7 @@ Mise tasks are the front door. Run `mise tasks` to list them.
 - `mise run install` installs the pnpm workspace dependencies.
 - `mise run dev` starts [Workstation Dev](#workstation-dev) from this folder, `mise run dev:stop` stops it, `mise run dev:reset` deletes all it keeps, and `mise run dev:status` says whether it runs and from where.
 - `mise run app:install` installs Workstation from the newest commit on `main`, or one you name. From then on it has a command of its own, `workstation`, and nothing here runs it. See [The app and its parts](designs/parts.md).
+- `workstation help dev` lists what the command has only on a computer where Workstation was installed from its source.
 - `workstation try <branch>` runs a branch as the installed app until you keep it or go back. See [Trying a version](designs/data-and-settings.md#trying-a-version).
 - `apps/desktop` holds the desktop app. How its file is made is in [The app and its parts](designs/parts.md#a-desktop-app). Try it only with a Workstation in a scratch `WORKSTATION_HOME`. Its safety tests (`src/fence.test.ts`, `src/preview.test.ts`) need the packed app and an invisible desktop, so `pnpm test` leaves them out and says so: `pnpm test --desktop` packs it and runs them.
 - `mise run pi:news` lists what is new in pi since the version Workstation runs. See [Upgrading pi](pi-upgrades.md).

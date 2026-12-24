@@ -45,6 +45,8 @@ export const UpdateCheck = z.object({
     })
     .optional(),
   message: z.string().optional(),
+  /** It was installed from its source, so updates can come from there too. */
+  fromSource: z.boolean().optional(),
   /** An update is running now (Update now, or `workstation update`). */
   running: z.boolean().optional(),
   /** The version that runs is on trial: no update comes until the owner keeps it or goes back. */

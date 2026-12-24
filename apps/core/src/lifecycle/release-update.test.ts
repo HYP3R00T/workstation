@@ -95,6 +95,8 @@ describe("releases", { skip }, () => {
   after(s.end);
 
   test("without one, an app that was built here follows its source", async () => {
+    assert.equal(channelOf(home), "source");
+    choose("stable");
     assert.equal(channelOf(home), "stable");
     two = commit("two");
     const moved = await updateNewest(home);
@@ -150,6 +152,23 @@ describe("releases", { skip }, () => {
     assert.equal(versionAt(app, "current")?.version, "0.2.0");
     const back = await goBack(home);
     assert.match(back.detail, /^Back to 0\.2\.0-beta\.2\./);
+  });
+
+  test("back on the source, the commit of a release is built here", async () => {
+    choose("beta");
+    assert.equal((await updateToRelease(home, "0.2.0")).ok, true);
+    assert.equal(versionAt(app, "current")?.release, true);
+    assert.match((await updateNewest(home)).detail, /^Up to date\./);
+    choose("source");
+    assert.equal(channelOf(home), "source");
+    const moved = await updateNewest(home);
+    assert.equal(moved.ok, true, moved.detail);
+    assert.equal(current(), two);
+    assert.equal(versionAt(app, "current")?.release, undefined);
+    assert.match((await updateNewest(home)).detail, /^Already up to date\./);
+    // Without its source there is nothing to build from.
+    rmSync(app.about);
+    assert.equal(channelOf(home), "stable");
   });
 
   test("a file that is not the one published changes nothing", async () => {

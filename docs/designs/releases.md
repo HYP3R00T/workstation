@@ -1,13 +1,13 @@
 # Releases and updates
 
-Every merge into `main` that changes the app becomes a beta. A beta that proved itself becomes the stable version. Workstation looks for new versions every hour, and the owner clicks Update. The one who develops Workstation gets it in the same way as everyone else, on the Beta channel.
+Every merge into `main` that changes the app becomes a beta. A beta that proved itself becomes the stable version. Workstation looks for new versions every hour, and the owner clicks Update. The one who develops Workstation gets it in the same way as everyone else, on the Beta channel, or stays with versions built from the code. [Installing and updating](installing.md) has the whole way at a glance.
 
 ## From a commit to an update
 
 1. Work happens on a branch, in a worktree of its own when several go side by side. It can be looked at in a [preview](parts.md#previews), or lived with as a [trial](data-and-settings.md#trying-a-version), before it is on `main`.
 2. A merge into `main` starts `.github/workflows/release.yml`. It works out the version and the notes from the commits, builds the files, starts what it built once, and publishes a pre-release.
 3. Workstation on the Beta channel says that there is an update. Its notes are under What's new. Update fetches the package, checks and tries it, makes a backup, and restarts into it once running answers have ended. A version that does not run well is left again by itself.
-4. When a beta has proved itself, Release is started by hand on GitHub (Actions, Release, Run workflow, or `gh workflow run release.yml`), with that beta's version or none for the newest. The same commit is built again as the stable version, and every channel gets it.
+4. When a beta has proved itself, the owner tells Athena, who asks on a card (`admin_release`, `lifecycle/stable.ts`). Their yes starts Release on GitHub for the beta that the card named. It can be started by hand there too (Actions, Release, Run workflow), with that beta's version or none for the newest. The same commit is built again as the stable version, and every channel gets it.
 
 Nobody writes a version number or a changelog by hand, and `main` gets no commits from releases. Tags hold the versions; `package.json` in the repository keeps `0.1.0`, and the build writes the real one into every package before it begins (`scripts/release.ts stamp`). All packages have the same version. They are parts of one app and are not published to npm.
 
@@ -40,11 +40,15 @@ It is published as a draft first, so nobody is offered one that has only some of
 
 Nothing is published while the repository variable `PUBLISH_RELEASES` is not `true`. The files are then built and checked all the same, and stay with the run for three days. A pull request that changes how releases are made does that too.
 
+## What a release leaves out
+
+Core offers the sign-ins that pi's library has. Anthropic lets no other product offer the sign-in with a Claude plan, open source or not, and whatever library is underneath. So a release has none (`NOT_PUBLISHED` in `providers/host.ts`): Claude works there with an API key, and a plan that was signed in to before is not used. A version that is built from the source keeps it. The Google AI Ultra plan is in neither, since pi's library leaves it out: Google approves each app's own client.
+
 ## In the app
 
-- **Preferences › About › Updates you get** is Stable or Beta. It belongs to this computer, and only the owner changes it. `workstation update` in a terminal goes by it too.
+- **Preferences › About › Updates you get** is Stable or Beta, and From the code where Workstation was installed from its source, which begins with that. It belongs to this computer, and only the owner changes it: there, or with `workstation channel`, which writes the file of settings that no agent can write and has a running Core read it again. `workstation update` in a terminal goes by it too.
 - The code is `lifecycle/releases.ts` (what GitHub lists) and `lifecycle/release-update.ts` (moving to one). A file that does not have the checksum GitHub gives for it is not used. The checksum comes from the same place as the file, so it finds a damaged download, not a stranger with the rights to this repository.
 - Asking GitHub sends nothing about the owner. It needs no sign-in.
 - A version that was built here from source has a commit and no version of its own. It is behind a release when that holds its commit and more. So a merge that also updates the app (`admin_merge` with `update: true`) is up to date when the beta of the same merge comes, and gets the next one.
-- While a channel has no release, an app that was built here follows the branch of its source, `main`, and Update builds the new version on this computer. Stable or Beta changes nothing then, and About says so. Such a version is counted from the commits (`lifecycle/source-version.ts`): `0.2.0-dev.352` is the 352nd commit since the last stable version, on the way to 0.2.0. What's new has the same notes that a release would have. `workstation update <branch or commit>` builds from the source at any time.
+- With From the code, and while the chosen channel has no release, an app that was built here follows the branch of its source, `main`, and Update builds the new version on this computer. For a channel without a release About says so. Going back from a release to From the code builds that commit here, also when it is the same one. Such a version is counted from the commits (`lifecycle/source-version.ts`): `0.2.0-dev.352` is the 352nd commit since the last stable version, on the way to 0.2.0. What's new has the same notes that a release would have. `workstation update <branch or commit>` builds from the source at any time.
 - Changing from Beta to Stable never goes to an older version, which might not read the data. The next stable version ends the betas.

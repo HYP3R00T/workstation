@@ -439,9 +439,12 @@ async function updateCore(
   const [app, about] = await prepareApp(home, source);
   const held = await noTrial(app);
   if (held !== undefined) return held;
-  const now = versionAt(app, "current")?.commit;
+  const current = versionAt(app, "current");
+  const now = current?.commit;
   const target = await finished(about.source, want ?? about.branch, now);
-  if (want === undefined && !target.newer)
+  // A release is not what its commit makes here (providers/host.ts), so that is built also when nothing is newer.
+  const again = current?.release === true && target.commit === now;
+  if (want === undefined && !target.newer && !again)
     return { ok: true, step: "start", detail: noUpdate(target) };
   try {
     inRepository(app, [
@@ -463,7 +466,7 @@ async function updateCore(
       detail: `${about.source} has no finished commit ${target.commit}.`,
     };
   }
-  if (to === now)
+  if (to === now && !again)
     return { ok: true, step: "start", detail: "Already up to date." };
   let folder: string;
   try {

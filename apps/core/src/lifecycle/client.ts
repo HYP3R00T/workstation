@@ -61,6 +61,11 @@ export const tellWeb = async (home: Home): Promise<void> => {
   await asOwner(home, "/api/web");
 };
 
+/** Has a running Core read again which versions the owner gets (releases.ts). */
+export const tellChannel = async (home: Home): Promise<void> => {
+  await asOwner(home, "/api/channel");
+};
+
 /** Signs in to the Core running on `root` (the data home; `WORKSTATION_HOME` or `~/.workstation` unless given). */
 export async function connect(root?: string): Promise<CoreClient> {
   const home = resolveHome(root);

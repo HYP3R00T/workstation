@@ -1,6 +1,7 @@
 // The releases of Workstation, as GitHub publishes them (.github/workflows/release.yml), and which of them the app that
 // is installed can move to. The owner's setting says which ones they are offered: the stable ones, or betas too. Moving
 // is release-update.ts. See docs/designs/releases.md.
+import { mkdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,17 +11,25 @@ import {
   validSettingValue,
 } from "@workstation/protocol/settings";
 import { compareVersions, readVersion } from "../shared/version.ts";
-import { type Package, readJson } from "../storage/app.ts";
-import type { Home } from "../storage/home.ts";
+import {
+  type AppAbout,
+  appAt,
+  type Package,
+  readJson,
+} from "../storage/app.ts";
+import { type Home, writePrivateFile } from "../storage/home.ts";
+import { tellChannel } from "./client.ts";
+import { runningCore } from "./swap.ts";
 
-const REPOSITORY = "HYP3R00T/workstation";
+export const REPOSITORY = "HYP3R00T/workstation";
 /** Tests and rehearsals read a list of their own. */
 const listAddress = (): string =>
   process.env.WORKSTATION_RELEASES ??
   `https://api.github.com/repos/${REPOSITORY}/releases?per_page=100`;
 const PATIENCE_MS = 20_000;
 
-export type Channel = "stable" | "beta";
+/** `source` is no release: each finished commit, built here. Only an app that was installed from its source has it. */
+export type Channel = "stable" | "beta" | "source";
 
 type File = { url: string; sha256: string };
 
@@ -46,17 +55,41 @@ export type Offer = {
   notes: string;
 };
 
-const CHANNEL: SettingKey = "updates.channel";
+export const CHANNEL: SettingKey = "updates.channel";
 
-/** Which releases the owner wants. Read from the file: the command asks too, without Core. */
+export const isFromSource = (home: Home): boolean =>
+  readJson<AppAbout>(appAt(home.app).about) !== undefined;
+
+/**
+ * Which versions the owner wants. Read from the file: the command asks too, without Core. Who installed from the source
+ * goes on with it until they choose a release, which has not all that theirs has (providers/host.ts).
+ */
 export function channelOf(home: Home): Channel {
   const setting = settingDefinition(CHANNEL);
   const kept = readJson<{ values?: Record<string, unknown> }>(
     join(home.core, "preferences.json"),
   )?.values?.[CHANNEL];
-  return setting !== undefined && validSettingValue(setting, kept)
-    ? (kept as Channel)
-    : "stable";
+  const chosen =
+    setting !== undefined && validSettingValue(setting, kept)
+      ? (kept as Channel)
+      : undefined;
+  if (isFromSource(home)) return chosen ?? "source";
+  return chosen === "beta" ? "beta" : "stable";
+}
+
+/**
+ * Changes that, from a terminal: only who may write the file does. A running Core reads it again, as it does with the
+ * switch of the page; a program that signs in may change no setting (http/owner-only.ts).
+ */
+export async function keepChannel(home: Home, to: Channel): Promise<void> {
+  const file = home.localPreferences;
+  const kept = readJson<{ values?: Record<string, unknown> }>(file) ?? {};
+  mkdirSync(home.core, { recursive: true, mode: 0o700 });
+  await writePrivateFile(
+    file,
+    `${JSON.stringify({ ...kept, values: { ...kept.values, [CHANNEL]: to } }, null, 2)}\n`,
+  );
+  if (runningCore(home) !== undefined) await tellChannel(home);
 }
 
 async function read(url: string): Promise<unknown> {
@@ -120,7 +153,9 @@ const order = (a: string, b: string): number => {
 };
 
 /** The releases of a channel, newest first. */
-export async function listReleases(channel: Channel): Promise<Release[]> {
+export async function listReleases(
+  channel: Exclude<Channel, "source">,
+): Promise<Release[]> {
   const listed = await read(listAddress());
   if (!Array.isArray(listed))
     throw new Error("GitHub's list of releases could not be read.");
@@ -142,11 +177,12 @@ async function holds(release: Release, commit: string): Promise<boolean> {
   );
 }
 
-/** The newest release of the channel, against what runs; undefined while the channel has none. */
+/** The newest release of the channel, against what runs; undefined while the channel has none, as the source never has. */
 export async function offered(
   channel: Channel,
   now: Pick<Package, "version" | "commit" | "release">,
 ): Promise<Offer | undefined> {
+  if (channel === "source") return undefined;
   const releases = await listReleases(channel);
   const [release] = releases;
   if (release === undefined) return undefined;

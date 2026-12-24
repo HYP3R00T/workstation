@@ -17,6 +17,7 @@ import { DeclaredRows, Fact } from "@/components/settings/DeclaredRows.tsx";
 import { read, request } from "@/lib/api.ts";
 import { here } from "@/lib/here.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
+import { usePreferences } from "@/state/preferences.tsx";
 import { version as ownVersion } from "../../../package.json";
 import { Previews } from "./Previews.tsx";
 import { useTrial } from "./use-trial.tsx";
@@ -87,7 +88,6 @@ export function AboutPage() {
               ? `Agents could answer for you: ${about.unfenced}.`
               : "Agents cannot reach your keys or answer for you."}
           </Fact>
-          <DeclaredRows keys={["updates.channel"]} />
           <Updates />
         </SettingsGroup>
       </Section>
@@ -208,15 +208,26 @@ function Updates() {
   const trial = useTrial(shown, reload);
   const update = useUpdate(shown, reload);
   const running = shown?.running === true;
+  const isFromCode = usePreferences().value("updates.channel") === "source";
+  const channel = (
+    <DeclaredRows
+      keys={["updates.channel"]}
+      // Only what was installed from its source can be built from it.
+      without={shown?.fromSource === true ? [] : ["source"]}
+    />
+  );
   if (shown?.trial !== undefined)
     return (
-      <Fact title="Trial" action={trial.buttons}>
-        {running
-          ? "Going back. Workstation restarts."
-          : (trial.problem ??
-            `You are trying ${shown.trial.commit}: ${shown.trial.subject}`)}
-        {trial.dialog}
-      </Fact>
+      <>
+        {channel}
+        <Fact title="Trial" action={trial.buttons}>
+          {running
+            ? "Going back. Workstation restarts."
+            : (trial.problem ??
+              `You are trying ${shown.trial.commit}: ${shown.trial.subject}`)}
+          {trial.dialog}
+        </Fact>
+      </>
     );
   const last = shown?.last;
   const text = running
@@ -230,33 +241,36 @@ function Updates() {
           ? newerText(shown)
           : (shown.message ?? "Could not tell.");
   return (
-    <Fact
-      title="Updates"
-      wide
-      action={
-        <span className="inline-flex items-center gap-1">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={busy || running}
-            onClick={() => void ask("/api/about/updates")}
-          >
-            <RefreshCwIcon className={busy ? "animate-spin" : undefined} />
-            Check
-          </Button>
-          {update.buttons}
-        </span>
-      }
-    >
-      {update.problem ?? text}
-      {shown?.upstream === undefined || running
-        ? null
-        : ` Nothing is published for your choice yet, so updates come from ${shown.upstream}.`}
-      {update.dialog}
-      {last === undefined || running
-        ? null
-        : ` Last update ${new Date(last.at).toLocaleString()}: ${last.ok ? "" : "failed. "}${last.detail}`}
-    </Fact>
+    <>
+      {channel}
+      <Fact
+        title="Updates"
+        wide
+        action={
+          <span className="inline-flex items-center gap-1">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy || running}
+              onClick={() => void ask("/api/about/updates")}
+            >
+              <RefreshCwIcon className={busy ? "animate-spin" : undefined} />
+              Check
+            </Button>
+            {update.buttons}
+          </span>
+        }
+      >
+        {update.problem ?? text}
+        {shown?.upstream === undefined || running || isFromCode
+          ? null
+          : ` Nothing is published for your choice yet, so updates come from ${shown.upstream}.`}
+        {update.dialog}
+        {last === undefined || running
+          ? null
+          : ` Last update ${new Date(last.at).toLocaleString()}: ${last.ok ? "" : "failed. "}${last.detail}`}
+      </Fact>
+    </>
   );
 }
 

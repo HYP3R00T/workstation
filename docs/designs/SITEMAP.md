@@ -11,6 +11,7 @@ How Workstation works and why it is that way. Each page describes what is there 
 | [Learning](learning.md)                       | Reviews of past work, proposals, undoing, whether a change helped, its model                            |
 | [Safety](safety.md)                           | What no agent can reach or do, how that is held, and what it does not stop                              |
 | [Data and settings](data-and-settings.md)     | The owner's folder and the machine folder, a new computer, backups, updates, how settings are kept      |
+| [Installing and updating](installing.md)      | The whole way at a glance: installing, running, updating, from a change to a version for everyone       |
 | [Releases and updates](releases.md)           | How a merge becomes a beta and a beta a stable version, versions, the changelog, how the app updates    |
 | [The app and its parts](parts.md)             | The package, the command, and what a desktop app or an installer goes by                                |
 | [Hooks](hooks.md)                             | Files that act at a moment of a conversation: the format, the owner's yes, what happens when one breaks |

@@ -244,6 +244,11 @@ export function createHandler(options: HttpOptions) {
       // Once this is answered: it may close the line it came on.
       return void setImmediate(() => void options.address.showPage(on));
     }
+    if (req.method === "POST" && url.pathname === "/api/channel") {
+      if (!fromOwner(req, res)) return;
+      await options.preferences.reread("updates.channel");
+      return sendJson(res, 200, {});
+    }
     if (!welcome(req)) return sendError(res, 403, WEB_OFF);
     const media = /^\/api\/studio-media\/([\w-]+)\/([\w-]+)$/.exec(
       url.pathname,

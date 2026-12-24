@@ -22,7 +22,14 @@ import {
 import { usePreferences } from "@/state/preferences.tsx";
 import { scopeLines } from "./ScopeBadges.tsx";
 
-export function SettingRow({ setting }: { setting: SettingDefinition }) {
+export function SettingRow({
+  setting,
+  without = [],
+}: {
+  setting: SettingDefinition;
+  /** Choices that are not there on this computer. */
+  without?: readonly string[];
+}) {
   const preferences = usePreferences();
   const key = setting.key as SettingKey;
   const value = preferences.value(key);
@@ -82,6 +89,7 @@ export function SettingRow({ setting }: { setting: SettingDefinition }) {
         <ChoiceSetting
           id={id}
           setting={setting}
+          without={without}
           value={String(value)}
           onChange={(next) => void preferences.set(key, next)}
         />
@@ -104,17 +112,21 @@ const OWN = "own-number";
 function ChoiceSetting({
   id,
   setting,
+  without,
   value,
   onChange,
 }: {
   id?: string;
   setting: Extract<SettingDefinition, { type: "enum" }>;
+  without: readonly string[];
   value: string;
   onChange: (value: string) => void;
 }) {
   const [typing, setTyping] = useState(false);
   const { range } = setting;
-  const choices = choicesWith(setting, value);
+  const choices = choicesWith(setting, value).filter(
+    (choice) => !without.includes(choice.value),
+  );
   if (range === undefined || !typing)
     return (
       <SettingSelect

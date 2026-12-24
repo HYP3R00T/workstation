@@ -13,7 +13,14 @@ import type {
 import { lastLine } from "../lifecycle/backup.ts";
 import { trialOf } from "../lifecycle/left.ts";
 import { lockHeld, oneAtATime } from "../lifecycle/lock.ts";
-import { channelOf, noNewer, offered } from "../lifecycle/releases.ts";
+import {
+  CHANNEL,
+  type Channel,
+  channelOf,
+  isFromSource,
+  noNewer,
+  offered,
+} from "../lifecycle/releases.ts";
 import { sourceNotes, sourceVersion } from "../lifecycle/source-version.ts";
 import type { Outcome } from "../lifecycle/swap.ts";
 import {
@@ -22,6 +29,7 @@ import {
   keepTrial,
   wayBack,
 } from "../lifecycle/trial.ts";
+import type { PreferencesStore } from "../preferences/store.ts";
 import { RequestError } from "../shared/errors.ts";
 import {
   APP,
@@ -124,6 +132,24 @@ export class Updates {
     clearInterval(this.#timer);
   }
 
+  /** Looks again when the owner chooses other versions. Until they do, the setting shows what they get. */
+  follow(preferences: PreferencesStore): void {
+    let channel = channelOf(this.#home);
+    if (preferences.value(CHANNEL) !== channel)
+      void preferences
+        .patch({
+          revision: preferences.get().revision,
+          set: { [CHANNEL]: channel },
+        })
+        .catch(() => {});
+    preferences.subscribe(() => {
+      const next = preferences.value(CHANNEL) as Channel;
+      if (next === channel) return;
+      channel = next;
+      void this.check();
+    });
+  }
+
   async check(): Promise<UpdateCheck> {
     const at = Date.now();
     try {
@@ -134,7 +160,11 @@ export class Updates {
       }
       const next = await nextVersion();
       const about = await this.#built(next);
-      const { commit, branch, subjects, newer, lacks } = next;
+      const { commit, branch, subjects, lacks } = next;
+      const now = packageIn(CODE);
+      // From a release back to the source: the same commit, built here (lifecycle/update.ts).
+      const newer =
+        next.newer || (now?.release === true && now.commit === commit);
       this.#last = !newer
         ? {
             ...{ at, status: "current", upstream: branch },
@@ -205,6 +235,7 @@ export class Updates {
         message: "Not checked yet.",
       }),
       running: updateRuns(this.#home),
+      ...(isFromSource(this.#home) && { fromSource: true }),
       ...(last === undefined ? {} : { last }),
       ...(trial && {
         trial: {

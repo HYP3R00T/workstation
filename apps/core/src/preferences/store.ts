@@ -155,6 +155,28 @@ export class PreferencesStore {
     return run;
   }
 
+  /** Takes one `local` setting from its file, where the command changed it. */
+  reread(key: string): Promise<void> {
+    const run = this.#queue.then(async () => {
+      const text =
+        this.#localPath === undefined || !isLocal(key)
+          ? undefined
+          : await readIfThere(this.#localPath);
+      if (text === undefined) return;
+      const { values } = JSON.parse(text) as { values?: unknown };
+      const read = machineValues(values, {});
+      if (!(key in read)) return;
+      this.#stored = {
+        ...this.#stored,
+        values: { ...this.#stored.values, [key]: read[key] },
+      };
+      const current = this.get();
+      for (const listener of this.#listeners) listener(current);
+    });
+    this.#queue = run.catch(() => {});
+    return run;
+  }
+
   async #apply(patch: PreferencesPatch): Promise<Preferences> {
     if (patch.revision !== revisionOf(this.#stored)) {
       throw new PreferencesError(
