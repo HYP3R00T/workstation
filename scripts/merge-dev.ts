@@ -17,9 +17,11 @@
 // Every run appends one JSON line to `<home>/core/merges.jsonl` and prints it. Core replays managed outcomes
 // to notify and settle the ledger row given with --work. Only one merge runs at a time.
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { realSync } from "../apps/core/src/fence/guard.ts";
+import { holdReach } from "../apps/core/src/fence/reach.ts";
 import { oneAtATime } from "../apps/core/src/lifecycle/lock.ts";
 import {
   fenceFor,
@@ -226,6 +228,9 @@ async function merge(): Promise<Outcome> {
   // The checks run what is on dev, which agents wrote, and git runs the checkout's hooks.
   await fenceFor(resolveHome(home));
   const top = mainFolder();
+  // In the fence the repository is there to read only, unless a program says it is to change. Core says so for the
+  // projects of its agents; this one runs apart from Core.
+  holdReach(() => ({ home: false, folders: [realSync(top)], given: () => [] }));
   const here = git(top, ["rev-parse", "--abbrev-ref", "HEAD"]);
   // The development folder may have dev itself checked out.
   const main = here === DEV_BRANCH || here === "HEAD" ? "main" : here;
@@ -286,8 +291,11 @@ async function merge(): Promise<Outcome> {
       to: from,
     };
 
-  // 1. Merge in a temporary worktree.
-  const tree = mkdtempSync(join(tmpdir(), "workstation-merge-"));
+  // 1. Merge in a temporary worktree. Not in /tmp, which is another folder inside a sandbox: the tests of those make
+  // their home folder in the worktree.
+  const caches = join(homedir(), ".cache");
+  mkdirSync(caches, { recursive: true });
+  const tree = mkdtempSync(join(caches, "workstation-merge-"));
   rmSync(tree, { recursive: true, force: true });
   git(top, ["worktree", "add", "--detach", tree, base]);
   try {
