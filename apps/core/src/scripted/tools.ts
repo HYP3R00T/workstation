@@ -1,6 +1,6 @@
 // The tools the scripted model calls, for tests and drills.
 import { defineExtension, defineTool } from "../engine/durable.ts";
-import { num, obj, str } from "../engine/schema.ts";
+import { num, obj } from "../engine/schema.ts";
 import type { ToolGroupEntry } from "../tools/catalog.ts";
 
 /** A tool that prints numbered lines slowly: a long output, for previews and for crashes in the middle of a tool. */
@@ -25,20 +25,10 @@ function createStubTools(options: { lineDelayMs: number }) {
       return {};
     },
   });
-  const fail = defineTool({
-    name: "stub_fail",
-    description:
-      "Always fails with the given reason, for trying a failed tool card.",
-    parameters: obj({ reason: str() }),
-    replay: "safe",
-    execute: async (args) => {
-      throw new Error(args.reason);
-    },
-  });
-  return defineExtension({ name: "workstation-stub", tools: [report, fail] });
+  return defineExtension({ name: "workstation-stub", tools: [report] });
 }
 
-/** The stub tools as a tool group, off by default: they are for trying the interface. `$ui-showcase` switches them on. */
+/** The stub tools as a tool group, off by default: they are for trying the interface. */
 export function createStubToolGroup(options: {
   lineDelayMs: number;
 }): ToolGroupEntry {
@@ -48,12 +38,12 @@ export function createStubToolGroup(options: {
     id: "stub",
     name: "Test tools",
     description:
-      "A slow report and a failing call, for trying how tool cards look without a real model.",
+      "A slow report, for trying how tool cards look without a real model.",
     kind: "builtin",
     needsFolder: false,
     tools: registrations.map((tool) => ({
       name: tool.name,
-      label: tool.name === "stub_fail" ? "Failing call" : "Report",
+      label: "Report",
       description: tool.description,
       enabledByDefault: false,
     })),

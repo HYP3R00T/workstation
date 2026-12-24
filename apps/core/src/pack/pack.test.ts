@@ -9,6 +9,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -124,6 +125,13 @@ before(async () => {
 after(async () => {
   if (existsSync(join(home, "app"))) await command("stop").catch(() => {});
   rmSync(base, { recursive: true, force: true });
+});
+
+test("it has every skill that ships with Workstation", { skip }, () => {
+  const skills = readdirSync(join(CODE, "skills"));
+  assert.ok(skills.includes("workstation"));
+  for (const name of skills)
+    assert.ok(existsSync(join(made, "skills", name, "SKILL.md")), name);
 });
 
 test("it installs from its own files alone and runs", { skip }, async () => {

@@ -12,7 +12,7 @@ test("every built-in skill is usable, and its line in the prompt is not cut", as
   });
   const { skills } = await service.scan(undefined, { added: [] });
   // The base of every prompt names these.
-  for (const name of ["build-studio", "make-things", "workstation"])
+  for (const name of ["build-studio", "workstation"])
     assert.ok(
       BASE.includes(`skill \`${name}\``) &&
         skills.some((skill) => skill.name === name),

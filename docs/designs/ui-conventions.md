@@ -64,4 +64,4 @@ Every theme meets WCAG AA: 4.5:1 for text and 3:1 for the accent, the focus ring
 
 ## Checking a change
 
-`$ui-showcase` in a conversation walks through everything a conversation can show: each kind of tool card, question, error, table and code block. The scripted model plays it the same way each time, so screenshots can be compared. For a single page, see [Preview screenshots](../development.md#preview-screenshots). Check light and dark.
+Look at the page itself, in light and dark: see [Preview screenshots](../development.md#preview-screenshots).

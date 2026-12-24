@@ -35,7 +35,7 @@ if (values.dev && (APP !== undefined || isUsual(resolveHome()))) {
 }
 const webOrigin = values.dev ? `http://${DEV_NAME}:${pagePort}` : undefined;
 
-// WORKSTATION_SCRIPTED=1 starts with the scripted stub model (`$ui-showcase`, trigger phrases) instead of the echo model.
+// WORKSTATION_SCRIPTED=1 starts with the scripted stub model (trigger phrases) instead of the echo model.
 const scripted = process.env.WORKSTATION_SCRIPTED === "1";
 const tokensPerSecond = Number(process.env.WORKSTATION_STUB_TPS ?? 60);
 

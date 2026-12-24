@@ -1,10 +1,3 @@
----
-name: hooks
-description: 'Write a hook, and tell whether a hook, a note or a skill fits. Read when something must happen every time, or must never happen.'
-metadata:
-  version: "1.1.0"
----
-
 # Hooks
 
 A hook is a small file that acts at a set moment of a conversation. It runs whether or not an agent thinks of it.

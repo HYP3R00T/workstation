@@ -126,7 +126,7 @@ export async function pack(
   const read = await bundle(source, join(into, BUNDLES));
   for (const folder of [
     ...["apps/core/src", "apps/core/package.json"],
-    ...["packages", "skills/builtin"],
+    ...["packages", "skills"],
   ])
     copy(join(source, folder), join(into, folder), LEFT_OUT);
   copy(page, join(into, "apps/web/dist"), LEFT_OUT);

@@ -88,11 +88,6 @@ export const SkillInfo = z.object({
   /** `when-to-use`, `when-not-to-use` and `goes-with` in its frontmatter. */
   card: AbilityCard.optional(),
   agent: z.string().optional(),
-  /**
-   * `enable-tool-groups` in its frontmatter: ids of tool groups it needs. Using the skill by `$name` or `/skill:name` in
-   * a message switches them on for that conversation.
-   */
-  enableToolGroups: z.array(z.string()).optional(),
   /** The `SKILL.md` of the skill that wins its name. */
   shadowedBy: z.string().optional(),
   /** Other paths that lead to the same folder, such as links in other roots. */

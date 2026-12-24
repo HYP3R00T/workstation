@@ -161,7 +161,7 @@ A file in `tools/` is a tool: a few fields, its inputs and a script in bash, nod
 - **It can do what an agent's shell can**: it runs inside the same fence, in the conversation's folder, with the project's secrets by name. Its results are masked and cut as any tool's.
 - **A project's own tools are only in that project.** One with the name of the owner's takes its place there, once agreed to. A name of Workstation's own cannot be taken.
 
-The `make` tool writes, tests, moves and deletes skills, personas and tools (`host/making.ts`). A skill or persona is words and counts at once. The built-in skill `make-things` tells an agent which kind fits a wish.
+The `make` tool writes, tests, moves and deletes skills, personas and tools (`host/making.ts`). A skill or persona is words and counts at once. The built-in skill `workstation` tells an agent which kind fits a wish.
 
 ### Tools of several steps
 
@@ -187,7 +187,7 @@ A file `mcp/<name>.json` is one entry of the `mcpServers` shape other programs s
 
 **Ready services** (`tools/server/services.ts`, asked for on 2026-12-22): Gmail, Google Calendar and Drive, GitHub, Slack, Notion, Linear, and Jira with Confluence, each with its maker's own server. Connecting one writes its file with the rights for only reading, unless Rajesh allows changes, and his click is the yes. The rights are fixed in the code because a server offers every one it has when asked. Google and Slack take only apps they know, so he registers one of his own there; its secret is kept with his secrets. A server that is set up with an app is signed in to before it is used, since Google's lets anyone connect and refuses only the calls.
 
-`find_mcp_servers` names a ready service first, then searches the official registry; how to look into one is in the skill `make-things`.
+`find_mcp_servers` names a ready service first, then searches the official registry; how to look into one is in `mcp.md` of the skill `workstation`.
 
 ## Be and ask
 

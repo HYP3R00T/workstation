@@ -31,16 +31,14 @@ type SkillServiceOptions = {
   userHome?: string;
   /** Workstation's data folder; its `skills` folder is a root. */
   workstationHome: string;
-  /** The folder of skills that ship with Workstation; the repository's `skills/builtin` unless given. */
+  /** The folder of skills that ship with Workstation; the repository's `skills` unless given. */
   builtIn?: string | undefined;
   /** What the studios that are on bring. */
   studios?: StudioRoots | undefined;
 };
 
 /** The skills that ship with Workstation, found from this file in the repository. */
-const SHIPPED = fileURLToPath(
-  new URL("../../../../skills/builtin", import.meta.url),
-);
+const SHIPPED = fileURLToPath(new URL("../../../../skills", import.meta.url));
 
 export class SkillService {
   readonly userHome: string;

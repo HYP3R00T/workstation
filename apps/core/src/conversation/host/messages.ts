@@ -60,14 +60,6 @@ export class Messages extends HostPart {
         : `My answer on your card ${JSON.stringify(card.title)}: ${JSON.stringify({ chosen: card.chosen })}`;
     const modelText =
       hash.ask === undefined ? plain : askMessage(hash.ask, plain ?? hash.text);
-    // A skill that names tool groups it needs switches them on for this conversation.
-    const wanted = this.env.tools.groups
-      .filter((group) => expanded?.enable?.includes(group.id))
-      .flatMap((group) => group.tools.map((tool) => tool.name));
-    if (wanted.length > 0 && from.source.via === undefined)
-      await this.host.tools.setConversationTools(id, {
-        tools: Object.fromEntries(wanted.map((name) => [name, true])),
-      });
     await this.host.workerPlaces.ready(id);
     await this.host.config.prepare(channel.conversation);
     const files = await this.host.folders.keepFiles(id, message.files ?? []);

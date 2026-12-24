@@ -24,6 +24,7 @@ import type {
 } from "@workstation/protocol";
 import type { RunningCore } from "../core.ts";
 import { startCore } from "../core.ts";
+import { CODE } from "../storage/app.ts";
 import {
   createFakeProvider,
   FAKE_MODEL,
@@ -185,6 +186,19 @@ test("its steps are shown as Workstation's own, with their results and changes",
   assert.equal(existsSync(join(place, "a.txt")), false);
   // One process and one saved session answered both messages.
   assert.equal(readdirSync(join(account, "sessions")).length, 1);
+});
+
+test("it is told of the skills that ship with Workstation, with nothing set up in Claude Code", async () => {
+  await tell(await make(), "hello");
+  const started = starts().at(-1) ?? [];
+  const told = readFileSync(
+    started[started.indexOf("--append-system-prompt-file") + 1] ?? "",
+    "utf8",
+  );
+  const shipped = join(CODE, "skills");
+  assert.ok(told.includes(`In ${shipped}:\n`));
+  for (const name of readdirSync(shipped))
+    assert.ok(told.includes(`\n- ${name}: `), name);
 });
 
 test("a file outside the folders agents may change is refused, and stays as it was", async () => {

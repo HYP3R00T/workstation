@@ -88,7 +88,7 @@ export function askResults(messages: readonly Message[]): number {
   return count;
 }
 
-/** The tool results since the last user message: how many showcase steps have run. */
+/** The tool results since the last user message: how many steps have run. */
 export function resultsSinceUser(messages: readonly Message[]): number {
   let count = 0;
   for (let index = messages.length - 1; index >= 0; index--) {
