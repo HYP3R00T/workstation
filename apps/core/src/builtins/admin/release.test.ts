@@ -1,4 +1,4 @@
-// A beta becomes the stable version only on the person's yes, and it is the one their card showed.
+// A dev version becomes the stable one only on the person's yes, as the version they pick on its card.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
@@ -12,18 +12,22 @@ import { admin } from "./ops.ts";
 
 let s: ScriptedCore;
 let athena: number;
-let newest = "0.2.0-beta.4";
+let newest = "0.2.0-dev.4";
 const released: string[] = [];
 
 before(async () => {
   s = await scriptedCore({ adminMode: "full" });
   athena = (await s.workspace()).coordinator;
   Object.assign(admin.ops ?? {}, {
-    beta: async () => ({
-      ...{ version: newest, stable: "0.2.0", notes: "- Names wrap." },
+    stable: async () => ({
+      ...{ version: newest, notes: "- Names wrap." },
+      choices: [
+        { level: "minor", version: "0.2.0", suggested: true },
+        { level: "major", version: "1.0.0", suggested: false },
+      ],
     }),
-    releaseStable: async (beta: string) => {
-      released.push(beta);
+    releaseStable: async (dev: string, level: string) => {
+      released.push(`${dev} ${level}`);
       return "GitHub is making it.";
     },
   });
@@ -35,7 +39,7 @@ const results = async () =>
     item.kind === "toolResult" && item.name === "admin_release" ? [item] : [],
   );
 
-async function ask(value: boolean, shown?: (question: QuestionInfo) => void) {
+async function ask(value: string, shown?: (question: QuestionInfo) => void) {
   const count = (await results()).length;
   await s.request("POST", `/api/conversations/${athena}/messages`, {
     clientId: randomUUID(),
@@ -55,21 +59,23 @@ async function ask(value: boolean, shown?: (question: QuestionInfo) => void) {
 }
 
 test("a no releases nothing", async () => {
-  assert.match(await ask(false), /did not agree/);
+  assert.match(await ask("no"), /did not agree/);
   assert.deepEqual(released, []);
 });
 
-test("a yes releases the beta on the card", async () => {
-  const said = await ask(true, ({ question }) => {
-    assert.equal(
-      question.title,
-      "Release 0.2.0-beta.4 as the stable version 0.2.0?",
-    );
+test("the version they pick on the card is released, of the dev version it named", async () => {
+  const said = await ask("major", ({ question }) => {
+    assert.equal(question.title, "Release 0.2.0-dev.4 as the stable version?");
     assert.match(question.message ?? "", /for everyone[\s\S]*Names wrap/);
+    assert.deepEqual(
+      question.options?.map(({ label }) => label),
+      ["Release as 0.2.0", "Release as 1.0.0", "Not now"],
+    );
+    assert.match(question.options?.[0]?.reason ?? "", /call for this one/);
     assert.equal(question.cardOnly, true);
     assert.deepEqual(released, []);
-    newest = "0.2.0-beta.5";
+    newest = "0.2.0-dev.5";
   });
-  assert.equal(said, "The owner said yes. GitHub is making it.");
-  assert.deepEqual(released, ["0.2.0-beta.4"]);
+  assert.equal(said, "The owner chose 1.0.0. GitHub is making it.");
+  assert.deepEqual(released, ["0.2.0-dev.4 major"]);
 });

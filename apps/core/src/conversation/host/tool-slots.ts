@@ -4,7 +4,7 @@
 import { resolveAgents, switchedOn } from "../../agents/switches.ts";
 import { agentDefs, workers } from "../../agents/use.ts";
 import { admin } from "../../builtins/kernel.ts";
-import { betaToRelease, releaseStable } from "../../lifecycle/stable.ts";
+import { releaseStable, stableCandidate } from "../../lifecycle/stable.ts";
 import { lastUpdate, nextVersion, startUpdate } from "../../machine/updates.ts";
 import { resolveHome } from "../../storage/home.ts";
 import { workerDecisions } from "../../tools/ask.ts";
@@ -64,7 +64,7 @@ export function connectTools(
     update: (commit, work) =>
       startUpdate(resolveHome(machineHome), commit, work),
     merge: (request) => mergeAction(request, machineHome),
-    beta: betaToRelease,
+    stable: stableCandidate,
     releaseStable,
   };
   workers.register = (parentId, childId, task, checkout, cast) =>

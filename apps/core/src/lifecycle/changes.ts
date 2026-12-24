@@ -1,6 +1,6 @@
 // What commits say of a version, by the Conventional Commits rules: which number it raises, and its notes. A release is
-// made by them (scripts/release.ts), and so is what an update from the source says (source-version.ts).
-import type { Version } from "../shared/version.ts";
+// made by them (scripts/release.ts).
+import { raise, type Version } from "../shared/version.ts";
 
 /** 0.1.0 came before there were releases, so it has no tag. */
 export const FIRST = { version: "0.1.0", commit: "6d12025" };
@@ -33,16 +33,13 @@ export const changesApp = (commit: Commit): boolean => {
 
 /** The version after `stable` that these commits, all since it, call for. Before 1.0 nothing raises the first number. */
 export function after(stable: Version, commits: readonly Commit[]): Version {
-  const [major, minor, patch] = stable.core;
   const kinds = commits.map(kindOf);
-  const core = kinds.some(({ breaking }) => breaking)
-    ? major === 0
-      ? ([0, minor + 1, 0] as const)
-      : ([major + 1, 0, 0] as const)
-    : kinds.some(({ type }) => type === "feat")
-      ? ([major, minor + 1, 0] as const)
-      : ([major, minor, patch + 1] as const);
-  return { core, beta: undefined };
+  if (kinds.some(({ breaking }) => breaking))
+    return raise(stable, stable.core[0] === 0 ? "minor" : "major");
+  return raise(
+    stable,
+    kinds.some(({ type }) => type === "feat") ? "minor" : "patch",
+  );
 }
 
 /** What commits newly let agents, studios or programs do, as their `Allows:` lines say it. */

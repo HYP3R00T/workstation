@@ -8,6 +8,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { COPY_GETS, PROTOCOL_VERSION } from "@workstation/protocol";
+import { shownVersion } from "@workstation/protocol/names";
 import { systemProgram } from "../fence/system-programs.ts";
 import { isApp, pageOf, startApp } from "../lifecycle/app.ts";
 import { loginLink, tellWeb } from "../lifecycle/client.ts";
@@ -31,6 +32,7 @@ import {
   type AppAbout,
   appAt,
   CODE,
+  nameOf,
   packageIn,
   readJson,
   versionAt,
@@ -48,7 +50,7 @@ workstation web on | off     the browser version; Workstation works on without i
 workstation desktop open | close | install | remove
 workstation chat ["message"] talk with Athena here
 workstation update           bring all that is installed to the newest version
-workstation channel [stable | beta]    which versions you get
+workstation channel [stable | dev]     which versions you get
 workstation back [--data]    the version from before, and the data from then
 workstation backup
 workstation restore <file>
@@ -58,7 +60,6 @@ workstation uninstall        your data stays`;
 const DEV_HELP = `workstation try [branch]     try a version, with a way back; without one, what is checked out
 workstation keep             keep the version you try
 workstation back             leave it
-workstation channel source   get updates from the code, built here, not as releases
 workstation update <commit>  move to one commit or branch
 workstation preview [folder] try a change to its page beside it; --core for a whole copy
 workstation preview stop`;
@@ -205,7 +206,7 @@ function status(): void {
   const seen = {
     protocol: PROTOCOL_VERSION,
     core: {
-      installed: now?.version,
+      installed: now && nameOf(now),
       commit: now?.commit,
       trial,
       running: core !== undefined,
@@ -224,7 +225,9 @@ function status(): void {
   const row = (name: string, state: string, used?: number, note = "") =>
     `${name.padEnd(9)}${state.padEnd(15)}${(used === undefined ? "" : `${used} MB`).padEnd(9)}${note}`.trimEnd();
   const label = (version: NonNullable<typeof now>) =>
-    `${version.version} ${version.commit.slice(0, 7)}`;
+    [version.release && version.version, version.commit.slice(0, 7)]
+      .filter(Boolean)
+      .join(" ");
   say(
     [
       row(
@@ -253,8 +256,7 @@ function status(): void {
             ? "not installed"
             : "closed",
         windowMemory,
-        // What follows a + tells builds of one version apart.
-        desktop?.version.replace(/\+.*/, ""),
+        desktop && shownVersion(desktop.version),
       ),
       ...(before === undefined ? [] : [`\nBefore: ${label(before)}`]),
       ...(trial ? ["On trial: workstation keep, or workstation back"] : []),
@@ -301,7 +303,7 @@ async function askToGoBack(withData: boolean): Promise<boolean> {
 /** What the installer may choose besides Core. None of it changes what is there when Workstation was here before. */
 async function install(): Promise<void> {
   const web = flag("web");
-  const beta = flag("beta");
+  const dev = flag("dev");
   const withDesktop = flag("desktop");
   const later = flag("no-start");
   const wanted = rest.find((arg) => !arg.startsWith("--"));
@@ -314,7 +316,7 @@ async function install(): Promise<void> {
   if (!outcome.ok) return fail(outcome.detail);
   // One who gets it as a package has a desktop app; whoever builds it here uses the browser too.
   if (packageIn(CODE) !== undefined && (isNew || web)) keepWeb(home.root, web);
-  if (beta) await keepChannel(home, "beta");
+  if (dev) await keepChannel(home, "dev");
   const running = runningCore(home);
   if (running !== undefined && !isApp(running, home))
     return say(outcome.detail, { detail: outcome.detail });
@@ -326,15 +328,12 @@ async function install(): Promise<void> {
 
 const CHANNELS: Record<Channel, string> = {
   stable: "Stable: you get the versions that proved themselves.",
-  beta: "Beta: you get every change once it is in, often several a day.",
-  source:
-    "From the code: every change once it is in the main branch, built on this computer.",
+  dev: "Dev: you get every change once it is in, often several a day.",
 };
 
 async function channel(to: string | undefined): Promise<void> {
   if (to !== undefined) {
-    if (to !== "stable" && to !== "beta" && !(to === "source" && fromSource))
-      return fail(`Say stable${fromSource ? ", beta or source" : " or beta"}.`);
+    if (to !== "stable" && to !== "dev") return fail("Say stable or dev.");
     if (!mayMove()) return;
     await keepChannel(home, to);
   }
@@ -371,9 +370,7 @@ async function getDesktop(): Promise<boolean> {
     return false;
   }
   const part = await installDesktop(home, from, report);
-  say(`The desktop app ${part.version} is installed.`, {
-    version: part.version,
-  });
+  say("The desktop app is installed.", { version: part.version });
   return true;
 }
 
@@ -398,9 +395,7 @@ async function desktop(what = "open"): Promise<void> {
     case "install": {
       const here = installedDesktop(home);
       if (here !== undefined && here.version === desktopDownload(home)?.version)
-        return say(`The desktop app ${here.version} is installed.`, {
-          version: here.version,
-        });
+        return say("The desktop app is installed.", { version: here.version });
       if (await askForDesktop()) await getDesktop();
       return;
     }

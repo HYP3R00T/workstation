@@ -1,10 +1,9 @@
 // Preferences › About: which Workstation this is.
 import { execFile } from "node:child_process";
-import { join } from "node:path";
 import type { AboutInfo } from "@workstation/protocol";
 import { durableVersion } from "../engine/durable-info.ts";
 import { fenced } from "../fence/fence.ts";
-import { APP, CODE, packageIn, readJson } from "../storage/app.ts";
+import { APP, CODE, packageIn } from "../storage/app.ts";
 
 function run(
   program: string,
@@ -31,9 +30,7 @@ export async function aboutInfo(): Promise<AboutInfo> {
         ])
       : [made.commit.slice(0, 7)];
   return {
-    version:
-      readJson<{ version: string }>(join(CODE, "package.json"))?.version ??
-      "0.0.0",
+    ...(made?.release === true && { version: made.version }),
     ...(commit === undefined ? {} : { commit }),
     ...(branch === undefined || branch === "HEAD" ? {} : { branch }),
     ...(APP === undefined ? {} : { app: APP.root }),

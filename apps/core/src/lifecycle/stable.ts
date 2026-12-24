@@ -1,9 +1,15 @@
-// Making a beta that proved itself the stable version, on GitHub (.github/workflows/release.yml). Everyone who has
+// Making the newest dev version the stable one, on GitHub (.github/workflows/release.yml). Everyone who has
 // Workstation gets that one, so it is begun only after the owner's yes on a card (builtins/admin/release.ts).
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { needSystemProgram } from "../fence/system-programs.ts";
-import { compareVersions, readVersion } from "../shared/version.ts";
+import {
+  type Level,
+  readVersion,
+  type StableChoice,
+  stableChoices,
+} from "../shared/version.ts";
+import { FIRST } from "./changes.ts";
 import { listReleases, REPOSITORY } from "./releases.ts";
 
 const run = promisify(execFile);
@@ -14,36 +20,32 @@ const gh = async (...args: string[]): Promise<string> =>
     })
   ).stdout.trim();
 
-export type Beta = {
+export type Candidate = {
+  /** The newest dev version. */
   version: string;
-  /** What it will be called. */
-  stable: string;
+  /** What it can be called as the stable version. */
+  choices: StableChoice[];
   notes: string;
 };
 
-/** The beta to release: the one that is named, or the newest. Throws when there is none that is newer than the stable. */
-export async function betaToRelease(want?: string): Promise<Beta> {
-  const name = want?.trim().replace(/^v/, "");
-  const all = await listReleases("beta");
-  const beta = all.find(
-    (one) => one.beta && (name === undefined || one.version === name),
-  );
-  if (beta === undefined)
-    throw new Error(
-      name === undefined
-        ? "There is no beta yet."
-        : `There is no beta ${name}.`,
-    );
-  const stable = beta.version.replace(/-.*$/, "");
-  const last = all.find((one) => !one.beta)?.version;
-  const [next, before] = [readVersion(stable), readVersion(last ?? "")];
-  if (next && before && compareVersions(next, before) <= 0)
-    throw new Error(`${last} is stable already.`);
-  return { version: beta.version, stable, notes: beta.notes };
+/** What could become the stable version. Throws when nothing came after the last one. */
+export async function stableCandidate(): Promise<Candidate> {
+  const all = await listReleases("dev");
+  const newest = all.find((one) => one.dev);
+  const last = all.find((one) => !one.dev)?.version ?? FIRST.version;
+  const [from, to] = [readVersion(last), readVersion(newest?.version ?? "")];
+  if (newest === undefined || from === undefined || to === undefined)
+    throw new Error("There is no dev version yet.");
+  const choices = stableChoices(from, to);
+  if (choices.length === 0) throw new Error(`${last} is stable already.`);
+  return { version: newest.version, choices, notes: newest.notes };
 }
 
-/** Has GitHub build the same commit again as the stable version, and publish it. */
-export async function releaseStable(beta: string): Promise<string> {
+/** Has GitHub build the commit of that dev version again as the stable version, and publish it. */
+export async function releaseStable(
+  dev: string,
+  level: Level,
+): Promise<string> {
   const isOn = await gh("variable", "get", "PUBLISH_RELEASES").catch(() => "");
   if (isOn !== "true")
     throw new Error(
@@ -51,7 +53,7 @@ export async function releaseStable(beta: string): Promise<string> {
     );
   await gh(
     ...["workflow", "run", "release.yml", "--ref", "main"],
-    ...["--raw-field", `beta=${beta}`],
+    ...["--raw-field", `level=${level}`, "--raw-field", `dev=${dev}`],
   );
   return "GitHub is making it, for some minutes. See how it went in a later turn with `gh run list --workflow release.yml`, and tell the owner.";
 }

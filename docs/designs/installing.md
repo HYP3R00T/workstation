@@ -22,7 +22,7 @@ curl -fsSL https://raw.githubusercontent.com/HYP3R00T/workstation/main/install.s
 
 It gets the newest stable version, checks it, installs the command, Core and the desktop app, and starts Core. It asks nothing and needs no password. Where Workstation is installed already it changes nothing and names `workstation update`. After `| sh -s --` it takes:
 
-- `--beta` for the newest version of all, and betas from then on.
+- `--dev` for the newest dev version, and each new one from then on.
 - `--web` to turn the browser version on.
 - `--no-desktop` to leave the desktop app out.
 - `--no-start` to install only.
@@ -40,21 +40,21 @@ There is one way, `workstation update`. It brings every part that is installed t
 
 A new version is tried first, and a backup is made. When it does not run well, the one from before comes back by itself. `workstation back` does it by hand.
 
-`workstation channel stable` or `beta`, or Updates you get in Preferences › About, says which versions count:
+`workstation channel stable` or `dev`, or Updates you get in Preferences › About, says which versions count:
 
 - **Stable**: the ones that proved themselves.
-- **Beta**: every change once it is merged.
+- **Dev**: every change once it is merged.
 
-An app that was installed from its source has a third choice, From the code (`source`), and has it until the owner chooses another: each change once it is merged, built on that computer.
+Both come from GitHub. An app that was installed from its source goes over to them with its first update ([Releases](releases.md#in-the-app)).
 
 ## From a change to a stable version
 
 1. A change is made and tried in [Workstation Dev](../development.md#workstation-dev), which is apart from the Workstation in use: a data folder, Core, page and desktop window of its own.
 2. When the owner is content they tell Athena, who asks for the merge into `main` on one card.
-3. The merge has GitHub make a beta: every part, with one version and its notes.
-4. Whoever chose Beta gets the notice, updates, and uses it with their real work.
-5. When it proves itself, the owner tells Athena, who asks on a card to release it as stable (`admin_release`). GitHub then makes the stable version from the same commit, and everyone gets it.
+3. The merge has GitHub make a dev version: every part, with one version and its notes.
+4. Whoever chose Dev gets the notice, updates, and uses it with their real work.
+5. When it proves itself, the owner tells Athena, who asks on a card whether it is a patch, a minor or a major version (`admin_release`). GitHub then makes the stable version from the same commit, and everyone gets it.
 
 ## What only a developer has
 
-`workstation try`, `keep` and `preview`, `workstation channel source` and `workstation update <commit>` work on a computer where Workstation was installed from its source. `workstation help dev` lists them there. Elsewhere they do not exist, and the help does not name them.
+`workstation try`, `keep` and `preview`, and `workstation update <commit>`, work on a computer where Workstation was installed from its source. `workstation help dev` lists them there. Elsewhere they do not exist, and the help does not name them.

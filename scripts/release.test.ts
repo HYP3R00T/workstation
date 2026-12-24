@@ -10,23 +10,24 @@ import {
 import {
   compareVersions,
   readVersion,
+  stableChoices,
   type Version,
   versionText,
 } from "../apps/core/src/shared/version.ts";
-import { nextBeta } from "./release.ts";
+import { nextDev } from "./release.ts";
 
 const commit = (subject: string, body = ""): Commit => ({
   ...{ hash: "0123456789abcdef", subject, body },
 });
 const version = (text: string) => readVersion(text) as Version;
 
-test("versions are read and put in order, a beta before what it leads to", () => {
-  const order = ["0.2.0-beta.2", "0.2.0-beta.10", "0.2.0", "0.2.1-beta.1"];
+test("versions are read and put in order, a dev version before what it leads to", () => {
+  const order = ["0.2.0-dev.2", "0.2.0-dev.10", "0.2.0", "0.2.1-dev.1"];
   assert.deepEqual(
     [...order].reverse().map(version).sort(compareVersions).map(versionText),
     order,
   );
-  for (const not of ["", "v1.0.0", "1.0", "1.0.0-rc.1", "1.0.0/../x"])
+  for (const not of ["", "v1.0.0", "1.0", "1.0.0-beta.1", "1.0.0/../x"])
     assert.equal(readVersion(not), undefined);
 });
 
@@ -51,18 +52,37 @@ test("the commits decide which number goes up", () => {
   );
 });
 
-test("betas count up, and begin again when the version they lead to changes", () => {
+test("dev versions count up, and begin again when the version they lead to changes", () => {
   const next = (subjects: string[], ...released: string[]) =>
     versionText(
-      nextBeta(
+      nextDev(
         version("0.1.0"),
         subjects.map((one) => commit(one)),
         released.map(version),
       ),
     );
-  assert.equal(next(["fix: a"]), "0.1.1-beta.1");
-  assert.equal(next(["fix: a"], "0.1.1-beta.1"), "0.1.1-beta.2");
-  assert.equal(next(["feat: b", "fix: a"], "0.1.1-beta.2"), "0.2.0-beta.1");
+  assert.equal(next(["fix: a"]), "0.1.1-dev.1");
+  assert.equal(next(["fix: a"], "0.1.1-dev.1"), "0.1.1-dev.2");
+  assert.equal(next(["feat: b", "fix: a"], "0.1.1-dev.2"), "0.2.0-dev.1");
+});
+
+test("a stable version is never lower than a dev version that is out", () => {
+  const choices = (last: string, newest: string) =>
+    stableChoices(version(last), version(newest)).map(
+      ({ level, version, suggested }) =>
+        `${level} ${version}${suggested ? " suggested" : ""}`,
+    );
+  assert.deepEqual(choices("0.1.0", "0.1.1-dev.2"), [
+    "patch 0.1.1 suggested",
+    "minor 0.2.0",
+    "major 1.0.0",
+  ]);
+  assert.deepEqual(choices("0.1.0", "0.2.0-dev.9"), [
+    "minor 0.2.0 suggested",
+    "major 1.0.0",
+  ]);
+  assert.deepEqual(choices("0.2.0", "0.2.0-dev.9"), []);
+  assert.deepEqual(choices("1.0.0", "0.2.0-dev.9"), []);
 });
 
 test("what is not in the app makes no release", () => {

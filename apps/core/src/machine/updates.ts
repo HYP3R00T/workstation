@@ -1,5 +1,5 @@
-// Updates as Core sees them: whether there is a newer release, or, before there are any, newer finished work in the app's
-// source, and starting an update. The work itself is cli/update.ts, apart from Core.
+// Updates as Core sees them: whether there is a newer release, and starting an update, to that or, where the app was
+// installed from its source, to a finished commit. The work itself is cli/update.ts, apart from Core.
 import { spawn } from "node:child_process";
 import { openSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
@@ -17,11 +17,10 @@ import {
   CHANNEL,
   type Channel,
   channelOf,
-  isFromSource,
   noNewer,
+  noneYet,
   offered,
 } from "../lifecycle/releases.ts";
-import { sourceNotes, sourceVersion } from "../lifecycle/source-version.ts";
 import type { Outcome } from "../lifecycle/swap.ts";
 import {
   asideText,
@@ -39,10 +38,13 @@ import {
   readJson,
 } from "../storage/app.ts";
 import type { Home } from "../storage/home.ts";
-import { type Finished, finished, noUpdate } from "../worktrees/finished.ts";
+import { type Finished, finished } from "../worktrees/finished.ts";
 
 const NO_APP =
   "This Workstation runs from a folder of code, which does not update itself.";
+
+const FROM_GITHUB =
+  "The Workstation that runs came from GitHub, and gets new versions from there. Merge without `update`: GitHub makes a dev version of the merge, in some minutes, and Workstation offers it to the owner by itself.";
 
 /** How often Core looks on its own: the status bar shows when there is an update. */
 const CHECK_EVERY_MS = 60 * 60 * 1000;
@@ -61,15 +63,19 @@ export const lastUpdate = async (
   return last && { at: last.endedAt, ok: last.ok, detail: last.detail };
 };
 
-/** What the app could move to: `want`, or the newest. */
+/**
+ * What an agent may ask the owner to move the app to: `want`, or the newest finished work. Not once it runs a release:
+ * from then on new versions come from GitHub alone.
+ */
 export async function nextVersion(want?: string): Promise<Finished> {
   const about = APP && readJson<AppAbout>(APP.about);
-  const now = packageIn(CODE)?.commit;
+  const now = packageIn(CODE);
   if (about === undefined || now === undefined)
     throw new RequestError(409, NO_APP);
+  if (now.release === true) throw new RequestError(409, FROM_GITHUB);
   const held = APP && heldByTrial(APP);
   if (held !== undefined) throw new RequestError(409, held);
-  return finished(about.source, want ?? about.branch, now);
+  return finished(about.source, want ?? about.branch, now.commit);
 }
 
 /** Runs a program that moves the app, apart from Core, which it restarts; its output goes to the logs. */
@@ -153,29 +159,7 @@ export class Updates {
   async check(): Promise<UpdateCheck> {
     const at = Date.now();
     try {
-      const released = await this.#released(at);
-      if (released !== undefined) {
-        this.#last = released;
-        return this.state();
-      }
-      const next = await nextVersion();
-      const about = await this.#built(next);
-      const { commit, branch, subjects, lacks } = next;
-      const now = packageIn(CODE);
-      // From a release back to the source: the same commit, built here (lifecycle/update.ts).
-      const newer =
-        next.newer || (now?.release === true && now.commit === commit);
-      this.#last = !newer
-        ? {
-            ...{ at, status: "current", upstream: branch },
-            ...(lacks > 0 && { message: noUpdate(next) }),
-          }
-        : {
-            ...{ at, status: "behind", upstream: branch },
-            latest: commit.slice(0, 7),
-            ahead: subjects.length,
-            ...about,
-          };
+      this.#last = await this.#look(at);
     } catch (error) {
       this.#last = {
         ...{ at, status: "unknown" },
@@ -185,35 +169,16 @@ export class Updates {
     return this.state();
   }
 
-  /** What a newer version from the source is called, and what is new in it. */
-  async #built({
-    commit,
-    newer,
-  }: Finished): Promise<Pick<UpdateCheck, "version" | "notes">> {
-    const source = APP && readJson<AppAbout>(APP.about)?.source;
-    const now = packageIn(CODE)?.commit;
-    if (!newer || source === undefined || now === undefined) return {};
-    const [version, notes] = await Promise.all([
-      sourceVersion(source, commit),
-      sourceNotes(source, now, commit),
-    ]);
-    return {
-      ...(version !== undefined && { version }),
-      ...(notes !== undefined && { notes }),
-    };
-  }
-
-  /** What the releases say; undefined while the owner's channel has none, and the app's source is asked. */
-  async #released(at: number): Promise<UpdateCheck | undefined> {
+  async #look(at: number): Promise<UpdateCheck> {
     const now = packageIn(CODE);
-    if (APP === undefined || now === undefined) return undefined;
+    if (APP === undefined || now === undefined)
+      throw new RequestError(409, NO_APP);
     const held = heldByTrial(APP);
     if (held !== undefined) throw new RequestError(409, held);
-    const offer = await offered(channelOf(this.#home), now);
+    const channel = channelOf(this.#home);
+    const offer = await offered(channel, now);
     if (offer === undefined)
-      return readJson<AppAbout>(APP.about) === undefined
-        ? { at, status: "current", message: "There is no release yet." }
-        : undefined;
+      return { at, status: "current", message: noneYet(channel) };
     const { version, url, at: published } = offer.release;
     return offer.newer
       ? {
@@ -235,7 +200,6 @@ export class Updates {
         message: "Not checked yet.",
       }),
       running: updateRuns(this.#home),
-      ...(isFromSource(this.#home) && { fromSource: true }),
       ...(last === undefined ? {} : { last }),
       ...(trial && {
         trial: {
@@ -248,14 +212,8 @@ export class Updates {
 
   /** Update now: the owner's click. */
   async run(): Promise<UpdateCheck> {
-    const { release, latest } = this.#last ?? {};
     // The one they were shown, also when another came since.
-    await startUpdate(
-      this.#home,
-      undefined,
-      undefined,
-      release === undefined ? undefined : latest,
-    );
+    await startUpdate(this.#home, undefined, undefined, this.#last?.latest);
     return { ...(await this.state()), running: true };
   }
 

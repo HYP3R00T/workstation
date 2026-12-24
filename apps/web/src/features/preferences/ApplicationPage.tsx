@@ -1,12 +1,11 @@
 // Preferences › Application, the app itself in this browser: what reaches you (Notifications), the screen while agents
-// work, and a way into About, which names the version of the page and of Core.
+// work, and a way into About, with the version.
 import type { AboutInfo } from "@workstation/protocol";
 import type { PreferenceTab } from "@workstation/protocol/settings";
 import { IconButton, Section, SettingsGroup } from "@workstation/ui";
 import { ChevronRightIcon } from "lucide-react";
 import { DeclaredRows, Fact } from "@/components/settings/DeclaredRows.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { version as webVersion } from "../../../package.json";
 import { DesktopSection } from "./DesktopSection.tsx";
 
 export function ApplicationPage({
@@ -15,10 +14,6 @@ export function ApplicationPage({
   onTab: (tab: PreferenceTab) => void;
 }) {
   const about = useFetched<AboutInfo>("/api/about").value;
-  const core =
-    about === undefined
-      ? "…"
-      : [about.version, about.commit].filter(Boolean).join(" · ");
   return (
     <div className="flex flex-col gap-10 py-2">
       <Section title="Notifications">
@@ -44,7 +39,7 @@ export function ApplicationPage({
               </IconButton>
             }
           >
-            {`Web ${webVersion}, Core ${core}. Updates, credits and licences.`}
+            {`${about?.version === undefined ? "" : `Version ${about.version}. `}Updates, credits and licences.`}
           </Fact>
         </SettingsGroup>
       </Section>

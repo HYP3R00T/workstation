@@ -21,12 +21,12 @@ export const WAITING = {
 
 export type Said =
   | { kind: "wait" }
-  /** They agreed to this question, as it was shown. */
-  | { kind: "yes"; question: AskQuestion }
+  /** They agreed to this question, as it was shown; `picked` is the option they chose, by its id. */
+  | { kind: "yes"; question: AskQuestion; picked?: string }
   | { kind: "no"; why: string };
 
 /**
- * Asks once per call. `elsewhere` is where the person can do it themselves, for a helper, or an agent without
+ * Asks once per call. A question with options is agreed to by one whose effect is `approve`. `elsewhere` is where the person can do it themselves, for a helper, or an agent without
  * `ask_human`, to put in its report.
  */
 export async function askPerson(
@@ -63,9 +63,16 @@ export async function askPerson(
       kind: "no",
       why: "The person wrote in the chat instead of answering: end your turn and read it.",
     };
-  return state.kind === "value" &&
-    state.value.outcome === "answered" &&
-    state.value.value === true
+  const said =
+    state.kind === "value" && state.value.outcome === "answered"
+      ? state.value.value
+      : undefined;
+  if (question.kind === "single") {
+    const picked = question.options?.find(({ id }) => id === said);
+    if (picked?.effect === "approve")
+      return { kind: "yes", question, picked: picked.id };
+  }
+  return question.kind !== "single" && said === true
     ? { kind: "yes", question }
     : {
         kind: "no",

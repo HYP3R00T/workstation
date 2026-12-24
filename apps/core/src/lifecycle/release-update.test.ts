@@ -94,14 +94,20 @@ describe("releases", { skip }, () => {
   });
   after(s.end);
 
-  test("without one, an app that was built here follows its source", async () => {
-    assert.equal(channelOf(home), "source");
-    choose("stable");
-    assert.equal(channelOf(home), "stable");
+  test("an app that was built here gets the dev versions, and nothing from its source", async () => {
+    assert.equal(channelOf(home), "dev");
+    // What an app from before this could keep, and is no choice any more.
+    choose("source");
+    assert.equal(channelOf(home), "dev");
     two = commit("two");
-    const moved = await updateNewest(home);
+    const none = await updateNewest(home);
+    assert.deepEqual(
+      [none.ok, none.detail],
+      [true, "There is no dev version yet."],
+    );
+    assert.equal(current(), one);
+    const moved = await update(home, "main");
     assert.equal(moved.ok, true, moved.detail);
-    assert.equal(current(), two);
     // Kept apart: the app tidies old versions away.
     made = join(base, "made");
     cpSync(versionAt(app, "current")?.folder ?? "", made, {
@@ -111,62 +117,63 @@ describe("releases", { skip }, () => {
     assert.equal(current(), one);
   });
 
-  test("a beta is offered only to who chose betas, and moves the app", async () => {
-    publish("0.2.0-beta.1", made, [two, one]);
+  test("a dev version is offered only to who chose them, and moves the app", async () => {
+    publish("0.2.0-dev.1", made, [two, one]);
+    choose("stable");
     assert.deepEqual(await listReleases("stable"), []);
-    choose("beta");
+    assert.equal(
+      (await updateNewest(home)).detail,
+      "There is no stable version yet.",
+    );
+    choose("dev");
     const moved = await updateNewest(home);
     assert.equal(moved.ok, true, moved.detail);
-    assert.match(moved.detail, /^Updated to 0\.2\.0-beta\.1\./);
+    assert.match(moved.detail, /^Updated to 0\.2\.0-dev\.1\./);
     const now = versionAt(app, "current");
-    assert.equal(basename(now?.folder ?? ""), "0.2.0-beta.1");
+    assert.equal(basename(now?.folder ?? ""), "0.2.0-dev.1");
     assert.equal(existsSync(join(app.root, "download")), false);
     assert.match((await updateNewest(home)).detail, /^Up to date\./);
     assert.equal((await goBack(home)).ok, true);
     assert.equal(current(), one);
   });
 
-  test("one that was built here is behind only a release that holds it and more", async () => {
+  test("one that was built here is behind a release that holds it, also when that is the same commit", async () => {
     const at = (commit: string) =>
-      offered("beta", { version: "0.1.0", commit }).then((is) => is?.newer);
+      offered("dev", { version: "0.0.0", commit }).then((is) => is?.newer);
     assert.equal(await at(one), true);
-    assert.equal(await at(two), false);
+    assert.equal(await at(two), true);
     assert.equal(await at("f".repeat(40)), false);
   });
 
-  test("the notes of every beta that was missed are shown", async () => {
-    publish("0.2.0-beta.2", made, [two, one]);
-    const offer = await offered("beta", {
+  test("the notes of every dev version that was missed are shown", async () => {
+    publish("0.2.0-dev.2", made, [two, one]);
+    const offer = await offered("dev", {
       ...{ version: "0.1.9", commit: one, release: true },
     });
-    assert.equal(offer?.release.version, "0.2.0-beta.2");
-    assert.match(offer?.notes ?? "", /beta\.2\n\nNotes.*beta\.1\n\nNotes/s);
+    assert.equal(offer?.release.version, "0.2.0-dev.2");
+    assert.match(offer?.notes ?? "", /dev\.2\n\nNotes.*dev\.1\n\nNotes/s);
   });
 
-  test("a stable version follows the beta it was made of, though both are one commit", async () => {
-    assert.equal((await updateToRelease(home, "0.2.0-beta.2")).ok, true);
+  test("a stable version follows the dev version it was made of, though both are one commit", async () => {
+    assert.equal((await updateToRelease(home, "0.2.0-dev.2")).ok, true);
     publish("0.2.0", made, [two, one]);
     choose("stable");
     const moved = await updateNewest(home);
     assert.equal(moved.ok, true, moved.detail);
     assert.equal(versionAt(app, "current")?.version, "0.2.0");
     const back = await goBack(home);
-    assert.match(back.detail, /^Back to 0\.2\.0-beta\.2\./);
+    assert.match(back.detail, /^Back to 0\.2\.0-dev\.2\./);
   });
 
-  test("back on the source, the commit of a release is built here", async () => {
-    choose("beta");
+  test("a commit can still be built here by name, also the one of the release", async () => {
+    choose("dev");
     assert.equal((await updateToRelease(home, "0.2.0")).ok, true);
-    assert.equal(versionAt(app, "current")?.release, true);
-    assert.match((await updateNewest(home)).detail, /^Up to date\./);
-    choose("source");
-    assert.equal(channelOf(home), "source");
-    const moved = await updateNewest(home);
+    const moved = await update(home, two);
     assert.equal(moved.ok, true, moved.detail);
-    assert.equal(current(), two);
     assert.equal(versionAt(app, "current")?.release, undefined);
-    assert.match((await updateNewest(home)).detail, /^Already up to date\./);
-    // Without its source there is nothing to build from.
+    // And from there to GitHub's again.
+    assert.match((await updateNewest(home)).detail, /^Updated to 0\.2\.0\./);
+    writeFileSync(join(home.core, "preferences.json"), "{}");
     rmSync(app.about);
     assert.equal(channelOf(home), "stable");
   });

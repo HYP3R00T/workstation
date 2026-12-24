@@ -153,8 +153,7 @@ export async function pack(
   for (const path of [node, command]) chmodSync(path, 0o755);
   const made: Package = {
     name: "workstation",
-    // An update from the source counts its own (lifecycle/source-version.ts).
-    version: process.env.WORKSTATION_VERSION ?? aboutOf(core).version,
+    version: aboutOf(core).version,
     type: "module",
     private: true,
     format: PACKAGE_FORMAT,

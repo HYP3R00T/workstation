@@ -4,8 +4,9 @@
 import type { MessageSource, Proposal, UsageDay } from "@workstation/protocol";
 import type { AdminMode } from "@workstation/protocol/settings";
 import type { HostParts } from "../../conversation/host/parts.ts";
-import type { Beta } from "../../lifecycle/stable.ts";
+import type { Candidate } from "../../lifecycle/stable.ts";
 import type { Previews } from "../../previews/previews.ts";
+import type { Level } from "../../shared/version.ts";
 import type { Finished } from "../../worktrees/finished.ts";
 
 /** Who is calling: the global coordinator, a project's coordinator, or something that may not use admin tools. */
@@ -48,9 +49,9 @@ export type AdminOps = {
     /** Only this commit of dev, which the owner said yes to, and then the app moves to the merge. */
     update?: string | undefined;
   }): Promise<string>;
-  /** The beta that could become the stable version, and releasing it, which only the owner's yes may start (lifecycle/stable.ts). */
-  beta(want?: string): Promise<Beta>;
-  releaseStable(beta: string): Promise<string>;
+  /** The dev version that could become the stable one, and releasing it, which only the owner's yes may start (lifecycle/stable.ts). */
+  stable(): Promise<Candidate>;
+  releaseStable(dev: string, level: Level): Promise<string>;
   /** Makes a folder, only inside a folder the owner gave the global coordinator; returns its full path. */
   makeFolder(path: string): Promise<string>;
   /** Throws where it may not make one. */
