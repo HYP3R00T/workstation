@@ -39,6 +39,7 @@ import {
   notOpened,
   previewEnded,
   screenOf,
+  stopped,
 } from "./screens.ts";
 
 /** The app's own files: beside this one once it is bundled. */
@@ -161,6 +162,7 @@ export class CoreWindow {
       if (this.#onScreen && !this.#busy) void this.look();
     });
     if (isOwners) this.window.on("close", () => this.#keepPlace());
+    this.#startsCore = isOwners;
     void this.look();
   }
 
@@ -244,6 +246,11 @@ export class CoreWindow {
   readonly #linked: boolean;
   /** Whether the first screen shows, or is on its way. */
   #onScreen = false;
+  /**
+   * Whether it starts Core when that does not run: the owner just opened the app. Not once its page was there: then
+   * they stopped Core, and it stays so.
+   */
+  #startsCore = false;
   /** When the page was last opened. */
   #openedAt = 0;
 
@@ -287,7 +294,15 @@ export class CoreWindow {
 
   /** Looks how Workstation is and shows its page, or what is the matter. */
   async look(problem?: unknown): Promise<void> {
-    if (this.#busy) return;
+    if (!(await this.#mustStart(problem))) return;
+    this.#startsCore = false;
+    this.#show(during(stopped, { step: "start" }));
+    await this.do("start");
+  }
+
+  /** Does that; whether Core is to be started first. */
+  async #mustStart(problem: unknown): Promise<boolean> {
+    if (this.#busy) return false;
     this.#busy = true;
     const size = corePackage()?.size;
     try {
@@ -296,14 +311,20 @@ export class CoreWindow {
         const entry = this.#entry;
         this.#entry = undefined;
         const there = entry !== undefined || (await this.#page.lives());
-        if (!there) return this.#show(previewEnded(this.address));
-        if (entry === undefined && !this.#onScreen) return;
+        if (!there) {
+          this.#show(previewEnded(this.address));
+          return false;
+        }
+        if (entry === undefined && !this.#onScreen) return false;
         this.#onScreen = false;
         this.#openedAt = Date.now();
         this.#page.enter(this.address, entry ?? "/");
-        return;
+        return false;
       }
-      if (!isInstalled()) return this.#show(missing(size));
+      if (!isInstalled()) {
+        this.#show(missing(size));
+        return false;
+      }
       const now = await status();
       const screen =
         this.address === undefined
@@ -311,7 +332,12 @@ export class CoreWindow {
           : now.addresses.includes(this.address)
             ? undefined
             : previewEnded(this.address);
-      if (screen !== undefined) return this.#show(screen);
+      if (screen !== undefined) {
+        if (screen === stopped && this.#startsCore) return true;
+        this.#show(screen);
+        return false;
+      }
+      this.#startsCore = false;
       const origin = this.address ?? now.core.url;
       if (origin === undefined) throw new Error("Workstation has no address.");
       const route = this.#route;
@@ -324,6 +350,7 @@ export class CoreWindow {
     } finally {
       this.#busy = false;
     }
+    return false;
   }
 
   /** What the button of the first screen does. */
@@ -359,6 +386,9 @@ export class CoreWindow {
   come(route?: string, entry?: string): void {
     if (entry !== undefined) {
       this.#entry = entry;
+      void this.look();
+    } else if (this.address === undefined && this.#onScreen && !this.#busy) {
+      this.#startsCore = true;
       void this.look();
     }
     if (this.window.isMinimized()) this.window.restore();
