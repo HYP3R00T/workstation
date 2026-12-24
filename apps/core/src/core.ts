@@ -113,6 +113,8 @@ export async function startCore(
   let unsubscribeLevel = () => {};
   let unguard = () => {};
   let unlimit = () => {};
+  /** What ends what was begun when Core fails to start: a watcher or a timer left keeps its process alive. */
+  const begun: (() => unknown)[] = [];
   try {
     const auth = await Auth.open({
       tokenPath: home.token,
@@ -384,6 +386,7 @@ export async function startCore(
       const { total, models } = await opened.usage.usage();
       return { tokens: total.totalTokens, cost: total.cost, models };
     });
+    begun.push(() => usageDays.close());
     // Athena's admin_usage reads the daily totals too.
     if (admin.ops !== undefined)
       admin.ops.usageDays = (count) => usageDays.list(count);
@@ -400,6 +403,7 @@ export async function startCore(
       log,
       watch: options.studios?.watch !== false,
     });
+    begun.push(() => widgets.close());
     widgetTools.host = widgets;
     const terminals = new Terminals();
     const updates = new Updates(home);
@@ -414,6 +418,12 @@ export async function startCore(
         log.warn("could not renew the login service", { error }),
       );
     const load = new LoadHistory();
+    begun.push(
+      () => load.close(),
+      () => updates.close(),
+      () => backups.close(),
+      () => previews?.close(),
+    );
     load.start();
     if (own) updates.start();
     // A copy is for trying a change: it does nothing by itself, and has no previews of its own.
@@ -557,6 +567,12 @@ export async function startCore(
       },
     };
   } catch (error) {
+    for (const end of begun)
+      try {
+        await end();
+      } catch {
+        // The others end all the same, and `error` is what went wrong.
+      }
     await address.close();
     await studioHost?.close().catch(() => {});
     await scheduler?.close().catch(() => {});

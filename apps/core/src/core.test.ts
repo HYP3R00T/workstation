@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, rm, stat } from "node:fs/promises";
 import { get } from "node:http";
@@ -72,6 +73,28 @@ describe("Core", () => {
       startCore({ scripted: true, home, port: 0, log: silentLogger }),
       CoreAlreadyRunning,
     );
+  });
+
+  test("ends by itself when it cannot start, with nothing left that keeps it", async () => {
+    const other = await mkdtemp(join(tmpdir(), "workstation-core-test-"));
+    try {
+      const { port } = new URL(core.url);
+      const run = spawnSync(
+        process.execPath,
+        [
+          "--input-type=module-typescript",
+          "-e",
+          `import { startCore } from ${JSON.stringify(new URL("./core.ts", import.meta.url).href)};
+           import { silentLogger as log } from ${JSON.stringify(new URL("./logging/logger.ts", import.meta.url).href)};
+           await startCore({ scripted: true, home: ${JSON.stringify(other)}, port: ${port}, log }).catch(() => console.log("failed"));`,
+        ],
+        { encoding: "utf8", timeout: 30_000 },
+      );
+      assert.equal(run.stdout.trim(), "failed", run.stderr);
+      assert.equal(run.status, 0, `${run.signal}`);
+    } finally {
+      await rm(other, { recursive: true, force: true });
+    }
   });
 
   test("refuses callers without a session, other hosts and other sites", async () => {
