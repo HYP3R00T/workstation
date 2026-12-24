@@ -3,6 +3,7 @@
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
+  app,
   BaseWindow,
   BrowserWindow,
   dialog,
@@ -100,7 +101,7 @@ export class CoreWindow {
     if (isOwners) {
       const window = new BrowserWindow({
         ...{ ...placeBefore(), ...looks, webPreferences },
-        title: "Workstation",
+        title: app.getName(),
       });
       this.window = window;
       this.contents = window.webContents;

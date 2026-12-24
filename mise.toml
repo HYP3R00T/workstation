@@ -55,6 +55,10 @@ depends = ["lint", "typecheck", "test", "build"]
 description = "Start Workstation Dev from this folder, at http://dev.localhost:5174"
 run = "node scripts/dev.ts start"
 
+[tasks."dev:desktop"]
+description = "Open the desktop app of Workstation Dev, made from its code; starts Workstation Dev if it does not run"
+run = "node scripts/dev.ts desktop"
+
 [tasks."dev:stop"]
 description = "Stop Workstation Dev"
 run = "node scripts/dev.ts stop"

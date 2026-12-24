@@ -9,7 +9,7 @@ import { DEFAULT_PORT, DEV_NAME, PAGE_PORT } from "./shared/address.ts";
 import { COPY } from "./shared/copy.ts";
 import { forgetLittleMemory } from "./shared/little-memory.ts";
 import { APP } from "./storage/app.ts";
-import { resolveHome } from "./storage/home.ts";
+import { isUsual, resolveHome } from "./storage/home.ts";
 import { CoreAlreadyRunning } from "./storage/lock.ts";
 import { SHIPPED_STUDIOS } from "./studios/manifest.ts";
 
@@ -27,6 +27,13 @@ const port = Number(
   values.port ?? process.env.WORKSTATION_CORE_PORT ?? DEFAULT_PORT,
 );
 const pagePort = Number(process.env.WORKSTATION_WEB_PORT ?? PAGE_PORT);
+// Dev signs in every browser by itself, so it never runs on the owner's data, nor from the installed app.
+if (values.dev && (APP !== undefined || isUsual(resolveHome()))) {
+  console.error(
+    "core: --dev needs data of its own. Start it with: mise run dev",
+  );
+  process.exit(1);
+}
 const webOrigin = values.dev ? `http://${DEV_NAME}:${pagePort}` : undefined;
 
 // WORKSTATION_SCRIPTED=1 starts with the scripted stub model (`$ui-showcase`, trigger phrases) instead of the echo model.

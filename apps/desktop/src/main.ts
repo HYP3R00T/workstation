@@ -10,9 +10,10 @@
 //   spelling.ts   checks spelling, when the owner wants it
 //   guard.ts      holds a page to what it may reach (reach.ts)
 import { watch } from "node:fs";
+import type { AboutApp } from "@workstation/protocol";
 import { app, ipcMain, Menu } from "electron";
 import { type Place, placeFrom, placeOf, ROUTE } from "./arguments.ts";
-import { type AboutApp, CHANNELS, type ScreenDeed } from "./bridge.ts";
+import { CHANNELS, type ScreenDeed } from "./bridge.ts";
 import { run, status } from "./command.ts";
 import {
   COMMAND,

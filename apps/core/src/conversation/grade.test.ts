@@ -243,6 +243,13 @@ test("where a decision model is connected it reads the report, and words no long
       promptId: login.prompt?.id,
       value: "a-test-key",
     });
+    await until(
+      async () =>
+        (await s.request<ProviderState>("GET", "/api/providers")).body.login
+          ?.status !== "running" || undefined,
+      5_000,
+      "the sign-in to end",
+    );
     const athena = (await s.workspace()).coordinator;
     await s.request("PUT", `/api/conversations/${athena}/tools`, {
       tools: { agent: true },
