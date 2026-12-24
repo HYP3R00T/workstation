@@ -271,6 +271,15 @@ export class Session implements Visitor {
     call: { tool: string; input: Record<string, unknown>; own: boolean },
   ): void {
     if (this.#round.size === 0) {
+      // Only now: Workstation can be done with a call before Claude Code gets to it.
+      for (const over of [
+        this.#results,
+        this.#decided,
+        this.#asking,
+        this.#arrived,
+        this.#answers,
+      ])
+        over.clear();
       this.saved.calls = {};
       this.#note = undefined;
     }
@@ -298,14 +307,6 @@ export class Session implements Visitor {
     const note = [...this.#remarks, said].filter((text) => text !== "");
     this.#remarks = [];
     this.#round = new Set();
-    for (const over of [
-      this.#results,
-      this.#decided,
-      this.#asking,
-      this.#arrived,
-      this.#answers,
-    ])
-      over.clear();
     this.#note = { text: note.join("\n\n") };
     this.#release();
   }

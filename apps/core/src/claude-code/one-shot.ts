@@ -11,7 +11,7 @@ import type {
 } from "../engine/ai.ts";
 import { emptyAnswer, finish, sayWhole, whyFailed } from "./answer.ts";
 import { effortOf } from "./models.ts";
-import { type Request, wordsOf } from "./request.ts";
+import { type Block, blocksOf, type Request, wordsOf } from "./request.ts";
 
 export type OneShot = {
   command: string;
@@ -20,7 +20,7 @@ export type OneShot = {
   model: string;
   effort: string | undefined;
   system: string;
-  text: string;
+  content: Block[];
   signal: AbortSignal | undefined;
 };
 export type Reply = {
@@ -88,7 +88,7 @@ export function askOnce(asked: OneShot): Promise<Reply> {
         reject(new Error(errors.trim() || "Claude Code ended with no answer."));
     });
     child.stdin.write(
-      `${JSON.stringify({ type: "user", message: { role: "user", content: asked.text }, parent_tool_use_id: null })}\n`,
+      `${JSON.stringify({ type: "user", message: { role: "user", content: asked.content }, parent_tool_use_id: null })}\n`,
     );
   });
 }
@@ -109,10 +109,13 @@ export async function answerOnce(
     model: model.id,
     effort: effortOf(model, options),
     system: request.instructions,
-    text: request.messages
-      .filter(({ role }) => role !== "system")
-      .map(({ content }) => wordsOf(content as string))
-      .join("\n\n"),
+    content: request.messages.flatMap((message): Block[] =>
+      message.role === "system"
+        ? []
+        : message.role === "assistant"
+          ? [{ type: "text", text: wordsOf(message.content) }]
+          : blocksOf(message),
+    ),
     signal: options?.signal,
   });
   const answer = emptyAnswer(model);
