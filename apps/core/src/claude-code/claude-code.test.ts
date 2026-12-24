@@ -189,7 +189,7 @@ test("its steps are shown as Workstation's own, with their results and changes",
 
 test("a file outside the folders agents may change is refused, and stays as it was", async () => {
   const id = await make();
-  const path = join(folder, "home", "..", "..", "..", "etc", "ws-not-there");
+  const path = "/etc/ws-not-there";
   const answer = await tell(
     id,
     `NAT Write ${JSON.stringify({ file_path: path, content: "x" })}`,
