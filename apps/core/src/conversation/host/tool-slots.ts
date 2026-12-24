@@ -1,8 +1,10 @@
 // Gives the tools what they need from the host. Tools are registered before a host exists and know nothing of it, so
 // each offers a slot (admin.ops, workers, agentDefs, workerDecisions) that is filled here.
+
 import { resolveAgents, switchedOn } from "../../agents/switches.ts";
 import { agentDefs, workers } from "../../agents/use.ts";
 import { admin } from "../../builtins/kernel.ts";
+import { betaToRelease, releaseStable } from "../../lifecycle/stable.ts";
 import { lastUpdate, nextVersion, startUpdate } from "../../machine/updates.ts";
 import { resolveHome } from "../../storage/home.ts";
 import { workerDecisions } from "../../tools/ask.ts";
@@ -62,6 +64,8 @@ export function connectTools(
     update: (commit, work) =>
       startUpdate(resolveHome(machineHome), commit, work),
     merge: (request) => mergeAction(request, machineHome),
+    beta: betaToRelease,
+    releaseStable,
   };
   workers.register = (parentId, childId, task, checkout, cast) =>
     host.coordinators.registerWorker(parentId, childId, task, checkout, cast);

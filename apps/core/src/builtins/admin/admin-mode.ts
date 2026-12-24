@@ -32,6 +32,8 @@ const NEEDS = {
   admin_review: looksWith("list"),
   admin_dev: looksWith("status"),
   admin_merge: looksWith("list"),
+  // It asks on a card of its own, whatever the mode.
+  admin_release: "read",
   admin_set_setting: "settings",
   admin_update_coordinator: (args) =>
     args.clear === true ? "full" : "settings",
