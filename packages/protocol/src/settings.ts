@@ -32,6 +32,8 @@ export const PREFERENCE_TABS = [
   },
   /** What is remembered and learned, and how. */
   { id: "memory", title: "Memory", place: "machine", group: "agents" },
+  /** Which program answers, and the installed Claude Code. */
+  { id: "runson", title: "Runs on", place: "machine", group: "agents" },
   {
     id: "providers",
     title: "Models & providers",
@@ -100,13 +102,7 @@ export type SettingPlace = "client" | "machine";
  * rules declared at a wider level that apply at that moment, not stores of their own.
  */
 export type SettingScope =
-  | "storage"
-  | "backend"
-  | "project"
-  | "conversation"
-  | "run"
-  | "turn"
-  | "call";
+  "storage" | "backend" | "project" | "conversation" | "run" | "turn" | "call";
 export const SCOPE_TITLES: Record<SettingScope, string> = {
   storage: "Storage",
   backend: "Machine",
@@ -177,6 +173,57 @@ export type SettingDefinition =
 export const BACKGROUND_OFF = "off";
 
 export const SETTINGS = [
+  {
+    key: "agents.runsOn",
+    tab: "runson",
+    title: "Agents run on",
+    description:
+      "Claude Code: the one installed on this computer, with its own sign-in, MCP servers and plugins. pi: Workstation's own engine, with the providers you connect. Conversations go on in either.",
+    place: "machine",
+    applies: "next-request",
+    ownerOnly: true,
+    local: true,
+    type: "enum",
+    default: "pi",
+    options: [
+      { value: "claude-code", label: "Claude Code" },
+      { value: "pi", label: "pi" },
+    ],
+    custom: true,
+  },
+  {
+    key: "claudeCode.model",
+    tab: "runson",
+    title: "Model on Claude Code",
+    description:
+      "What a new conversation starts with on Claude Code. Each conversation can have another.",
+    place: "machine",
+    applies: "creation",
+    type: "enum",
+    default: "claude-sonnet-5-6",
+    options: [
+      { value: "claude-sonnet-5-6", label: "Sonnet 5.6" },
+      { value: "claude-opus-5-6", label: "Opus 5.6" },
+      { value: "claude-haiku-5-5", label: "Haiku 5.5" },
+      { value: "claude-fable-5-2", label: "Fable 5.2" },
+    ],
+    custom: true,
+  },
+  {
+    key: "claudeCode.command",
+    tab: "runson",
+    title: "Claude Code's program",
+    description:
+      "The path of the `claude` command. Empty: the one your terminal starts.",
+    place: "machine",
+    applies: "next-request",
+    ownerOnly: true,
+    local: true,
+    type: "string",
+    default: "",
+    maxLength: 1000,
+    custom: true,
+  },
   {
     key: "notifications.desktop",
     tab: "application",
