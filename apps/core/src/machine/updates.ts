@@ -45,6 +45,8 @@ export const lastUpdate = async (
 ): Promise<UpdateOutcome | undefined> => {
   const last = await lastLine<{ endedAt: string; ok: boolean; detail: string }>(
     join(home.core, "updates.jsonl"),
+    // Not the note that one began.
+    (line) => line.includes('"endedAt":'),
   );
   return last && { at: last.endedAt, ok: last.ok, detail: last.detail };
 };
@@ -71,7 +73,12 @@ async function apart(home: Home, program: string, args: string[]) {
   }).unref();
 }
 
-export async function startUpdate(home: Home, commit?: string): Promise<void> {
+/** `work` is the ledger's row of the agent that asked, which is told how it went. */
+export async function startUpdate(
+  home: Home,
+  commit?: string,
+  work?: string,
+): Promise<void> {
   if (APP === undefined) throw new RequestError(409, NO_APP);
   const held = heldByTrial(APP);
   if (held !== undefined) throw new RequestError(409, held);
@@ -79,6 +86,7 @@ export async function startUpdate(home: Home, commit?: string): Promise<void> {
     fileURLToPath(new URL("../cli/update.ts", import.meta.url)),
     ...(commit === undefined ? [] : [commit]),
     ...["--home", home.root],
+    ...(work === undefined ? [] : ["--work", work]),
   ]);
 }
 

@@ -104,6 +104,11 @@ describe("a trial", { skip }, () => {
     return outcome.detail;
   };
 
+  const goneBack = async () => {
+    const back = await goBack(home);
+    assert.equal(back.ok, true, back.detail);
+  };
+
   before(async () => {
     await s.begin();
     zero = commit("zero");
@@ -194,11 +199,11 @@ describe("a trial", { skip }, () => {
 
   test("going back twice moves to the version before, as it did without a trial", async () => {
     await tried("next");
-    assert.equal((await goBack(home)).ok, true);
+    await goneBack();
     isOver();
-    assert.equal((await goBack(home)).ok, true);
+    await goneBack();
     assert.equal(current(), zero);
-    assert.equal((await goBack(home)).ok, true);
+    await goneBack();
     assert.equal(current(), one);
     usual = ways();
   });
@@ -238,7 +243,7 @@ describe("a trial", { skip }, () => {
   test("goes back while Core is down", async () => {
     await tried("next");
     process.kill(runningCore(home)?.pid ?? 0, "SIGKILL");
-    assert.equal((await goBack(home)).ok, true);
+    await goneBack();
     assert.notEqual(runningCore(home), undefined);
     isOver();
   });
@@ -260,7 +265,7 @@ describe("a trial", { skip }, () => {
     assert.equal(read(), `${was}migrates\n`);
     await s.stop();
     git("checkout", "-q", "main");
-    assert.equal((await goBack(home)).ok, true);
+    await goneBack();
     isOver();
   });
 
@@ -268,7 +273,7 @@ describe("a trial", { skip }, () => {
     await s.stop();
     await tried("next");
     assert.notEqual(runningCore(home), undefined);
-    assert.equal((await goBack(home)).ok, true);
+    await goneBack();
     isOver();
   });
 
@@ -288,7 +293,7 @@ describe("a trial", { skip }, () => {
     }
     assert.equal(runningCore(home)?.pid, pid);
     assert.notEqual(trialOf(app), undefined);
-    assert.equal((await goBack(home)).ok, true);
+    await goneBack();
     isOver();
     git("reset", "-q", "--hard", one);
   });
@@ -305,7 +310,7 @@ describe("a trial", { skip }, () => {
         execFileSync(...fenced("sh", ["-c", command]), { stdio: "ignore" }),
       );
     assert.equal(readFileSync(join(app.root, "left.json"), "utf8"), was);
-    assert.equal((await goBack(home)).ok, true);
+    await goneBack();
     isOver();
   });
 
@@ -392,7 +397,7 @@ describe("a trial", { skip }, () => {
     git("merge", "-q", "-X", "ours", "-m", "merge", "next");
     assert.equal((await update(home)).ok, true);
     assert.equal(current(), git("rev-parse", "main"));
-    assert.equal((await goBack(home)).ok, true);
+    await goneBack();
     assert.equal(current(), git("rev-parse", "next"));
   });
 

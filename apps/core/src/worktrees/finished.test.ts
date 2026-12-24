@@ -33,7 +33,7 @@ test("an update says what it newly allows, and which change of what holds agents
     );
     await commit(
       "apps/core/src/auth/auth.ts",
-      "fix: keys\n\nAllows: nothing new",
+      "fix: keys\n\nAllows: nothing new\n\nCo-Authored-By: T <t@example.invalid>",
     );
     await commit("apps/core/src/fence/fence.ts", "fix: open the fence");
     const next = await finished(repo, "dev", now);

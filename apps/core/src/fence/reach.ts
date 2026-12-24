@@ -50,7 +50,7 @@ const CACHES = [
   ".local/state/pnpm",
   "go/pkg",
 ];
-const NOTES = [".local/state/mise"];
+export const NOTES = [".local/state/mise"];
 /** Where ssh writes down each computer it meets. The folder around it is closed. */
 export const knownHosts = (): string => join(homeNow(), ".ssh/known_hosts");
 

@@ -26,8 +26,9 @@ export class Waits {
   readonly #armed = new Map<number, Armed>();
   /** Wakes a parked call. */
   wake: (taskId: number, key: string) => void = () => {};
-  /** Whether a message to the conversation has not been read yet. */
-  hasMessage: (conversationId: number) => Promise<boolean> = async () => false;
+  /** Whether a message to the conversation has not been read yet, and comes next or only once the turn ends. */
+  message: (conversationId: number) => Promise<"next" | "after" | undefined> =
+    async () => undefined;
 
   /** Waits for a call; `changed` is asked again once the watcher is on, so nothing falls in between. */
   async arm(

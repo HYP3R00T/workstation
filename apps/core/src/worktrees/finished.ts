@@ -50,6 +50,15 @@ async function ahead(repo: string, branch: string) {
   }
 }
 
+/**
+ * What a commit message says it newly allows, one line for each. Git's own trailers are the last paragraph alone: a blank
+ * line before another trailer would hide it.
+ */
+const allowsOf = (body: string): string =>
+  [...body.matchAll(/^Allows:[ \t]*(.*(?:\n[ \t]+\S.*)*)/gim)]
+    .map(([, said = ""]) => said.replace(/\s+/g, " ").trim())
+    .join("\n");
+
 /** `want`, a branch or a commit, and what it brings to a version made from `now`. */
 export async function finished(
   repo: string,
@@ -70,17 +79,14 @@ export async function finished(
   const range = async (which: string[], paths: string[] = []) =>
     (
       await git(repo, [
-        ...[
-          "log",
-          "--format=%s%x1f%(trailers:key=Allows,valueonly,unfold)%x1e",
-        ],
+        ...["log", "--format=%s%x1f%B%x1e"],
         ...[...which, "--", ...paths],
       ])
     )
       .split("\x1e")
       .flatMap((one) => {
-        const [subject = "", allows = ""] = one.trim().split("\x1f");
-        return subject === "" ? [] : [{ subject, allows: allows.trim() }];
+        const [subject = "", body = ""] = one.trim().split("\x1f");
+        return subject === "" ? [] : [{ subject, allows: allowsOf(body) }];
       });
   let which = [`${now}..${commit}`];
   const log =

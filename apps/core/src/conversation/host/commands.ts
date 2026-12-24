@@ -17,13 +17,15 @@ export class BackgroundCommands extends HostPart {
   async start(): Promise<void> {
     const { commands, waits } = this.env.tools;
     waits.wake = (id, key) => void this.#signal(id, WakeUp, key, {});
-    waits.hasMessage = async (id) => {
+    waits.message = async (id) => {
       const inbox = await this.env.harness.snapshot(
         InboxDoc,
         id as ConversationId,
         context,
       );
-      return inbox?.items.some((item) => item.mode !== "write") === true;
+      const modes = inbox?.items.map((item) => item.mode) ?? [];
+      if (modes.includes("steer")) return "next";
+      return modes.includes("followUp") ? "after" : undefined;
     };
     commands.isAwaited = waits.isAwaited;
     commands.onEnd = (record) => {

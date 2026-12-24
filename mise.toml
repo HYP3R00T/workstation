@@ -50,18 +50,22 @@ run = "pnpm --filter @workstation/web build"
 description = "Lint, type-check, test and build"
 depends = ["lint", "typecheck", "test", "build"]
 
-# Development: this folder's code. Once Workstation is installed, on data and ports of its own (scripts/server.sh).
-[tasks."server:core"]
-description = "Run Core for development, restarting on file changes"
-run = "bash scripts/server.sh core"
+# Workstation Dev: this folder's code, live, beside the installed Workstation (scripts/dev.ts).
+[tasks.dev]
+description = "Start Workstation Dev from this folder, at http://dev.localhost:5174"
+run = "node scripts/dev.ts start"
 
-[tasks."server:web"]
-description = "Run the web UI dev server"
-run = "bash scripts/server.sh web"
+[tasks."dev:stop"]
+description = "Stop Workstation Dev"
+run = "node scripts/dev.ts stop"
 
-[tasks.server]
-description = "Run Core and the web UI from this folder"
-depends = ["server:core", "server:web"]
+[tasks."dev:reset"]
+description = "Delete all that Workstation Dev keeps (~/.workstation-dev) and start it afresh if it ran"
+run = "node scripts/dev.ts reset"
+
+[tasks."dev:status"]
+description = "Say whether Workstation Dev runs, and from which folder"
+run = "node scripts/dev.ts status"
 
 [tasks."pi:news"]
 description = "List what is new in pi since the version Workstation runs (docs/pi-upgrades.md)"

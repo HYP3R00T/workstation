@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { needSystemProgram, systemProgram } from "../fence/system-programs.ts";
 import { quote } from "../shared/shell.ts";
-import { APP, CODE, DEVELOPMENT } from "../storage/app.ts";
+import { APP, CODE, DEVELOPMENT, packageIn } from "../storage/app.ts";
 import {
   DEV_BRANCH,
   devState,
@@ -26,11 +26,39 @@ const run = promisify(execFile);
 const system = async (program: string, args: string[]) =>
   run(needSystemProgram(program), args);
 
+const commits = (count: string) =>
+  `${count} ${count === "1" ? "commit" : "commits"}`;
+
+/** Where a development folder without a dev worktree stands, against the main branch and the version that runs. */
+export async function folderState(
+  folder: string,
+  runs = packageIn(CODE)?.commit,
+): Promise<string> {
+  const said = `No dev worktree: development happens in ${folder}`;
+  if ((await mainTree(folder)) === undefined) return `${said}.`;
+  const branch = await git(folder, ["rev-parse", "--abbrev-ref", "HEAD"]);
+  const missing = (from: string) =>
+    git(folder, ["rev-list", "--count", `${from}..HEAD`]).catch(
+      () => undefined,
+    );
+  const unmerged = branch === "main" ? undefined : await missing("main");
+  const notRun = runs === undefined ? undefined : await missing(runs);
+  const changed = await git(folder, ["status", "--porcelain"]);
+  const files = changed === "" ? 0 : changed.split("\n").length;
+  return [
+    `${said}, on the branch ${branch}, at ${await git(folder, ["log", "-1", "--format=%h %s"])}.`,
+    ...(unmerged === undefined ? [] : [`${commits(unmerged)} not in main.`]),
+    ...(notRun === undefined
+      ? []
+      : [`${commits(notRun)} not in what the owner runs.`]),
+    `${files} uncommitted ${files === 1 ? "file" : "files"}, which may be somebody else's work.`,
+  ].join(" ");
+}
+
 /** Where Workstation's development stands, or the main branch's new commits brought into its dev worktree. */
 export async function devAction(action: "status" | "sync"): Promise<string> {
   const dev = await existingDevWorktree(DEVELOPMENT);
-  if (dev === undefined)
-    return `No dev worktree: development happens in ${DEVELOPMENT}${(await mainTree(DEVELOPMENT)) === undefined ? "" : `, on its checked-out branch`}.`;
+  if (dev === undefined) return folderState(DEVELOPMENT);
   if (action === "sync") return syncDev(dev);
   const state = await devState(dev);
   if (state === undefined) return `Dev worktree ${dev.path} on ${dev.branch}.`;
@@ -59,31 +87,37 @@ const MERGE = fileURLToPath(
 const MERGE_UNIT = "workstation-merge";
 
 /** The merge script's command line, for this Core's home and a ledger row. */
-function mergeCommand(home: string, work: string | undefined): string[] {
+function mergeCommand(
+  home: string,
+  work: string | undefined,
+  update?: string | undefined,
+): string[] {
   return [
     process.execPath,
     // Through the link, so that a merge set for later finds the version that runs then.
     APP === undefined ? MERGE : join(APP.current, relative(CODE, MERGE)),
     ...["--home", home, "--repo", DEVELOPMENT],
     ...(work === undefined ? [] : ["--work", work]),
+    ...(update === undefined ? [] : ["--commit", update, "--update"]),
   ];
 }
 
-/** Starts the merge script now, apart from Core: it outlives the restart it causes. Its output goes to the logs. */
+/** Starts the merge script now, apart from Core: it outlives a restart. Its output goes to the logs. */
 async function mergeNow(
   home: string,
   work: string | undefined,
+  update: string | undefined,
 ): Promise<string> {
   const logs = join(home, "logs");
   await mkdir(logs, { recursive: true });
   const log = openSync(join(logs, "merge.log"), "a", 0o600);
-  const [command, ...args] = mergeCommand(home, work);
+  const [command, ...args] = mergeCommand(home, work, update);
   spawn(command ?? process.execPath, args, {
     cwd: DEVELOPMENT,
     detached: true,
     stdio: ["ignore", log, log],
   }).unref();
-  return `The merge started. It merges in a temporary worktree, runs the checks (several minutes) and changes the main branch only if they pass. Nothing restarts. The outcome goes to the work ledger and ${join(home, "core", "merges.jsonl")}.`;
+  return `The merge started. It merges in a temporary worktree, runs the checks (several minutes) and changes the main branch only if they pass. ${update === undefined ? "Nothing restarts." : "Then the update to it is built and tried, and Workstation restarts."} End your turn now, and do not wait or look for it: Core starts a turn for you here when it has ended, and says how it went.`;
 }
 
 /**
@@ -191,6 +225,7 @@ type MergeRequest = {
   at?: string | undefined;
   unit?: string | undefined;
   work?: string | undefined;
+  update?: string | undefined;
 };
 
 /** One admin_merge action. */
@@ -205,7 +240,8 @@ export async function mergeAction(
     if (!(await hasDevBranch(DEVELOPMENT)))
       return `There is no ${DEV_BRANCH} branch to merge: development happens directly in ${DEVELOPMENT}.`;
   }
-  if (request.action === "now") return mergeNow(home, request.work);
+  if (request.action === "now")
+    return mergeNow(home, request.work, request.update);
   if (request.action === "schedule")
     return scheduleMerge(home, request.at ?? "", request.work);
   if (request.action === "cancel") return cancelMerge(request.unit ?? "");

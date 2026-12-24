@@ -15,12 +15,15 @@ export function mergeRecovery(
 ): MergeRecovery {
   const machineHome = options.machineHome ?? ownerFolder(options);
   return new MergeRecovery(
-    join(machineHome, "core", "merges.jsonl"),
+    {
+      merge: join(machineHome, "core", "merges.jsonl"),
+      update: join(machineHome, "core", "updates.jsonl"),
+    },
     {
       work: () => host.store.state.work ?? [],
       stopping: () => host.runs.draining,
       exists: (id) => host.store.resolve(id) !== undefined,
-      tell: async (id, requestId, text) => {
+      tell: async (id, requestId, text, updated) => {
         const { conversation } = await host.channels.channel(id);
         await conversation.commit(async (tx) => {
           await conversation.admit(tx, {
@@ -29,7 +32,7 @@ export function mergeRecovery(
             whenBusy: "followUp",
             onAbort: "keep",
             entry: { kind: QUESTION_ANSWER_ENTRY, data: { text } },
-            content: mergeOutcomeMessage(text),
+            content: mergeOutcomeMessage(text, updated),
           });
         }, context);
       },

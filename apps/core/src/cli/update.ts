@@ -2,9 +2,10 @@
 // Core, and so does an agent's request once the owner said yes. By hand it is `workstation update`, or
 // `workstation back`; from the folder of source it installs the app (mise run app:install).
 //
-//   node apps/core/src/cli/update.ts [commit | branch | back | keep | try <commit>] [--data] [--json] [--home <machine folder>]
+//   node apps/core/src/cli/update.ts [commit | branch | back | keep | try <commit>] [--data] [--json] [--home <machine folder>] [--work <ledger row>]
 //
-// Each run appends one JSON line to `<home>/core/updates.jsonl` and prints it. One update runs at a time.
+// Each run appends one JSON line to `<home>/core/updates.jsonl` and prints it. One update runs at a time. With --work it
+// also notes there that it began: Core tells the agent that asked how it ended (conversation/merge-recovery.ts).
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
@@ -19,6 +20,7 @@ const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     home: { type: "string" },
+    work: { type: "string" },
     /** Going back with the data from then. */
     data: { type: "boolean", default: false },
     /** One JSON line for each step, and for how it went. */
@@ -28,7 +30,16 @@ const { values, positionals } = parseArgs({
 const home = resolveHome(values.home);
 const startedAt = new Date().toISOString();
 
+const journal = join(home.core, "updates.jsonl");
+const { work } = values;
+
 mkdirSync(home.core, { recursive: true });
+if (work !== undefined)
+  appendFileSync(
+    journal,
+    `${JSON.stringify({ event: "started", work, pid: process.pid, startedAt })}\n`,
+    { mode: 0o600 },
+  );
 const outcome = await oneAtATime<Outcome>(
   join(home.core, "update.lock"),
   { ok: false, step: "start", detail: "An update is running." },
@@ -48,9 +59,10 @@ const outcome = await oneAtATime<Outcome>(
 );
 const line = JSON.stringify({
   startedAt,
+  ...(work === undefined ? {} : { work }),
   endedAt: new Date().toISOString(),
   ...outcome,
 });
-appendFileSync(join(home.core, "updates.jsonl"), `${line}\n`, { mode: 0o600 });
+appendFileSync(journal, `${line}\n`, { mode: 0o600 });
 console.log(process.stdout.isTTY && !values.json ? outcome.detail : line);
 process.exitCode = outcome.ok ? 0 : 1;

@@ -170,6 +170,8 @@ export class Subscriptions {
   readonly #send: Stream;
   #records: Record<string, Record_>;
   #saving: Promise<void> | undefined;
+  /** Whether a write is due that will have what changes now. */
+  #due = false;
 
   private constructor(
     options: SubscriptionsOptions,
@@ -317,12 +319,15 @@ export class Subscriptions {
   }
 
   #save(): void {
-    if (this.#saving !== undefined) return;
+    if (this.#due) return;
+    this.#due = true;
+    const before = this.#saving;
     // A moment later, so the writes of one answer (its headers, then its tokens) become one.
     this.#saving = new Promise<void>((done) => setTimeout(done, 200))
-      .then(() => {
-        this.#saving = undefined;
-        return writePrivateFile(
+      .then(async () => {
+        await before;
+        this.#due = false;
+        await writePrivateFile(
           this.#options.path,
           `${JSON.stringify(this.#records)}\n`,
         );

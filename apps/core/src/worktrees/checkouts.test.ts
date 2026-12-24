@@ -6,7 +6,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { promisify } from "node:util";
-import { DEV_BRANCH, devState, devWorktree, syncDev } from "./checkouts.ts";
+import {
+  DEV_BRANCH,
+  devState,
+  devWorktree,
+  existingDevWorktree,
+  syncDev,
+} from "./checkouts.ts";
+import { folderState } from "./dev.ts";
 
 const run = promisify(execFile);
 const git = (cwd: string, ...args: string[]) =>
@@ -46,6 +53,30 @@ test("the dev worktree is made once beside the repository, synced when clean, an
     await writeFile(join(base, "repo-dev", "wip.txt"), "wip\n");
     assert.match(await syncDev(dev), /Not synced: 1 uncommitted change/);
     assert.ok(await exists(dev.path));
+  } finally {
+    await rm(base, { recursive: true, force: true });
+  }
+});
+
+test("with dev in the main tree, a dev worktree left from before does not count", async () => {
+  const base = await mkdtemp(join(tmpdir(), "workstation-dev-test-"));
+  try {
+    const repo = join(base, "repo");
+    await run("git", ["init", "-q", "-b", "main", repo]);
+    await git(repo, "commit", "-q", "--allow-empty", "-m", "first");
+    await devWorktree(repo);
+    assert.ok(await existingDevWorktree(repo));
+    await git(join(base, "repo-dev"), "switch", "-q", "--detach");
+    await git(repo, "switch", "-q", DEV_BRANCH);
+    assert.equal(await existingDevWorktree(repo), undefined);
+
+    const runs = (await git(repo, "rev-parse", "HEAD")).stdout.trim();
+    await git(repo, "commit", "-q", "--allow-empty", "-m", "second");
+    await writeFile(join(repo, "a.txt"), "a\n");
+    assert.match(
+      await folderState(repo, runs),
+      /on the branch dev, at \w+ second\. 1 commit not in main\. 1 commit not in what the owner runs\. 1 uncommitted file,/,
+    );
   } finally {
     await rm(base, { recursive: true, force: true });
   }

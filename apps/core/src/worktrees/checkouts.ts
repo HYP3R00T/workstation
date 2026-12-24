@@ -66,12 +66,16 @@ export function devPath(top: string): string {
   return join(dirname(top), `${basename(top)}-dev`);
 }
 
-/** The dev worktree of the repository `folder` is in, only when it is already there: this never makes one. */
+/**
+ * The dev worktree of the repository `folder` is in, only when it is already there: this never makes one. With the dev
+ * branch in the main tree there is none: a folder left from before then is not where work goes.
+ */
 export async function existingDevWorktree(
   folder: string,
 ): Promise<Checkout | undefined> {
   const top = await mainTree(folder);
-  if (top === undefined) return undefined;
+  if (top === undefined || (await checkedOut(top, DEV_BRANCH)) === top)
+    return undefined;
   const path = devPath(top);
   return (await exists(join(path, ".git")))
     ? { path, branch: DEV_BRANCH }

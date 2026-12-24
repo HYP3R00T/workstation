@@ -108,8 +108,11 @@ export function waitGroup(waits: Waits, commands: Commands): ToolGroupEntry {
             : `${path} changed:\n${files.slice(0, 20).join("\n")}${files.length > 20 ? `\nand ${files.length - 20} more` : ""}`;
         }
         if (until !== undefined && api.now() >= until) return "The time came.";
-        if (await waits.hasMessage(id))
+        const message = await waits.message(id);
+        if (message === "next")
           return "A message arrived. You see it next: read it before you go on.";
+        if (message === "after")
+          return "A message arrived. You see it once your turn ends, so end it now and say in a line what is still open. Until then, every wait ends at once.";
         return undefined;
       };
       const what = await happened();

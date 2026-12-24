@@ -366,6 +366,8 @@ async function cutBetween(): Promise<void> {
 
 /** Core on this data, until it runs or has ended. */
 async function startsCore(): Promise<boolean> {
+  // One that was stopped as soon as it wrote this may not have taken it away.
+  rmSync(home.running, { force: true });
   const core = spawn(
     process.execPath,
     [fileURLToPath(new URL("../main.ts", import.meta.url)), "--port", "0"],

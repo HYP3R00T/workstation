@@ -129,6 +129,13 @@ function defaultTree(): string {
   ).trim();
   const top = dirname(common);
   // The dev worktree when there is one, otherwise the checkout itself.
+  const branch = execFileSync(
+    "git",
+    ["-C", top, "rev-parse", "--abbrev-ref", "HEAD"],
+    { encoding: "utf8" },
+  ).trim();
+  // With dev in the folder itself, one beside it is left from before.
+  if (branch === "dev") return top;
   const dev = join(dirname(top), `${basename(top)}-dev`);
   return existsSync(join(dev, ".git")) ? dev : top;
 }
