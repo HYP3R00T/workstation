@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import type { Item } from "@workstation/protocol";
+import { test } from "vitest";
 import { during, spanOf, withSeen } from "./outputs.ts";
 
 const answer = (id: number, workStartedAt?: number): Item => ({

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import {
   SETTINGS,
   type SettingDefinition,
 } from "@workstation/protocol/settings";
+import { test } from "vitest";
 import { inApp, worded } from "./here.ts";
 
 test("a browser keeps the words as they are written", () => {

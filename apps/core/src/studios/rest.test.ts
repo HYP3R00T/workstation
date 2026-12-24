@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { mkdir, readdir, readlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
 import type { StudioInfo } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import { until } from "../testing/helpers.ts";
 import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";
 
@@ -43,7 +43,7 @@ const notes = async () =>
   (await s.request<string[]>("GET", `${at}/api/notes`)).body;
 const info = async () => (await s.request<StudioInfo>("GET", at)).body;
 
-before(async () => {
+beforeAll(async () => {
   s = await scriptedCore({
     studios: {
       watch: false,
@@ -65,7 +65,7 @@ before(async () => {
   const on = await s.request<StudioInfo>("PUT", at, { enabled: true });
   assert.equal(on.body.error, undefined);
 });
-after(() => s.close());
+afterAll(() => s.close());
 
 test("it rests when nothing needs it, and a call starts it again", async () => {
   await asleep();

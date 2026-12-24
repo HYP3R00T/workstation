@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
 import type {
   ConversationInfo,
   ConversationSetup,
@@ -13,6 +12,7 @@ import type {
   SkillFileContent,
   Workspace,
 } from "@workstation/protocol";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
 import {
@@ -70,7 +70,7 @@ describe("finding skills", () => {
   let repo: string;
   let folder: string;
 
-  before(async () => {
+  beforeAll(async () => {
     base = await mkdtemp(join(tmpdir(), "workstation-skills-scan-"));
     userHome = join(base, "home");
     repo = join(base, "repo");
@@ -114,7 +114,7 @@ describe("finding skills", () => {
     await write(join(folder, "CLAUDE.md"), "App rules.\n");
   });
 
-  after(async () => {
+  afterAll(async () => {
     await rm(base, { recursive: true, force: true });
   });
 
@@ -238,7 +238,7 @@ describe("skills in a conversation", () => {
     );
   };
 
-  before(async () => {
+  beforeAll(async () => {
     base = await mkdtemp(join(tmpdir(), "workstation-skills-core-"));
     const userHome = join(base, "home");
     folder = join(base, "site");
@@ -287,7 +287,7 @@ describe("skills in a conversation", () => {
     });
   });
 
-  after(async () => {
+  afterAll(async () => {
     await core.close();
     await rm(base, { recursive: true, force: true });
   });

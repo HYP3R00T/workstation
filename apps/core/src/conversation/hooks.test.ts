@@ -4,7 +4,6 @@ import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
 import type {
   ConversationInfo,
   HookInfo,
@@ -16,15 +15,16 @@ import type {
   Project,
   RecordPage,
 } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import { until } from "../testing/helpers.ts";
 import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";
 
 let s: ScriptedCore;
-before(async () => {
+beforeAll(async () => {
   s = await scriptedCore();
   await mkdir(s.core.data.hooks, { recursive: true });
 });
-after(() => s.close());
+afterAll(() => s.close());
 
 const list = async () =>
   (await s.request<HookList>("GET", "/api/hooks")).body.hooks;

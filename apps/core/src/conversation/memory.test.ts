@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { test } from "node:test";
 import type {
   ConversationInfo,
   FoundLine,
@@ -12,6 +11,7 @@ import type {
   Project,
   Proposal,
 } from "@workstation/protocol";
+import { test } from "vitest";
 import { queries } from "../shared/search-words.ts";
 import { allItems, signIn, until } from "../testing/helpers.ts";
 import { scriptedCore } from "../testing/scripted-core.ts";

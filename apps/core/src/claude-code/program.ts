@@ -162,13 +162,17 @@ export class ClaudeProgram {
     return auth?.loggedIn === true && auth.subscriptionType !== undefined;
   }
 
-  /** For Preferences. `servers` starts each MCP server to see whether it answers, so only the page asks for it. */
-  async status(again = false): Promise<ClaudeCodeStatus> {
+  /** For the page. `servers` starts each MCP server to see whether it answers, so only what shows them asks for it. */
+  async status({
+    again = false,
+    servers = false,
+  } = {}): Promise<ClaudeCodeStatus> {
     const known = await this.known(again);
-    if (known === undefined)
-      return { installed: false, servers: [], plugins: [] };
+    if (known === undefined) return { installed: false, plugins: [] };
     const { auth } = known;
-    const list = await this.#run(known.command, ["mcp", "list"]);
+    const list = servers
+      ? await this.#run(known.command, ["mcp", "list"])
+      : undefined;
     return {
       installed: true,
       command: known.command,
@@ -178,8 +182,8 @@ export class ClaudeProgram {
         account: auth.email,
         plan: auth.subscriptionType,
         method: auth.authMethod,
+        servers: list && (list.code === 0 ? serversIn(list.out) : []),
       }),
-      servers: list.code === 0 ? serversIn(list.out) : [],
       // Those that are part of Claude Code itself are not the owner's.
       plugins: known.plugins
         .filter(({ id }) => !id.endsWith("@builtin"))

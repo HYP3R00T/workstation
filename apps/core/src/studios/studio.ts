@@ -45,8 +45,6 @@ export type StudioTiming = {
   stuckMs?: number;
   /** When one that nothing needs ends its process. */
   rest?: RestTimes;
-  /** The folder of the studios that come with Workstation, whose code is not the person's to change; without it there are none. */
-  shipped?: string;
   /** For tests: an add-on's link may be a repository on this computer. */
   localLinks?: boolean;
 };
@@ -303,11 +301,6 @@ export class Studio {
     });
   }
 
-  get #ships(): boolean {
-    const { shipped } = this.#options;
-    return shipped !== undefined && this.folder.startsWith(`${shipped}/`);
-  }
-
   saved(): Promise<StudioSave[]> {
     return this.turn(() => this.#saves.list(this.folder));
   }
@@ -392,8 +385,7 @@ export class Studio {
     if (
       (this.core.error ??
         web.error ??
-        this.#options.unreadable(this.folder)) === undefined &&
-      !this.#ships
+        this.#options.unreadable(this.folder)) === undefined
     )
       await this.#saves
         .save(this.folder, {

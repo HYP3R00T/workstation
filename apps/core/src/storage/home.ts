@@ -107,15 +107,6 @@ const defaultMachineHome = (userHome: string) => join(userHome, ".workstation");
 export const isUsual = (home: Pick<Home, "root">): boolean =>
   resolve(home.root) === defaultMachineHome(homedir());
 
-/**
- * Where a second Workstation has its data that an agent starts: what agents may make in the home folder is only among the
- * caches (fence/reach.ts).
- */
-export const agentCopyOf = (live: string, kind: "try" | "empty"): string =>
-  isUsual({ root: live })
-    ? join(homedir(), ".cache", `workstation-${kind}`)
-    : `${live}-${kind}`;
-
 export function resolveHome(
   root = process.env.WORKSTATION_HOME ?? defaultMachineHome(homedir()),
 ): Home {
@@ -234,8 +225,8 @@ export function dataUserHome(home: Home, userHome = homedir()): string {
   return root === defaultMachineHome(userHome) ? userHome : join(root, "user");
 }
 
-/** The owner's own, a preview of it (scripts/preview.ts), and Workstation Dev (scripts/dev.ts). */
-export const COPIES = ["", "-preview", "-dev"] as const;
+/** The owner's own, and Workstation Dev (dev/). */
+export const COPIES = ["", "-dev"] as const;
 
 /**
  * What no agent may reach, or may only read: this computer's keys and records with the conversation store, and the
@@ -251,7 +242,6 @@ export function guardedOf(home: Home, data: DataFolder): Guarded {
           ["core", "logs", "backups"].map((name) => join(one, name)),
         ),
       ),
-      join(`${home.root}-preview`, "user", "Workstation", "state"),
       data.state,
     ],
     readOnly: [

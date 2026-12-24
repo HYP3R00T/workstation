@@ -3,12 +3,12 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
 import type {
   ConversationInfo,
   LoginState,
   ProviderState,
 } from "@workstation/protocol";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
 import { createFakeProvider, FAKE_PROVIDER } from "../testing/fake-provider.ts";
@@ -35,7 +35,7 @@ describe("The echo model", () => {
   const state = async () =>
     (await call("GET", "/api/providers")).body as ProviderState;
 
-  before(async () => {
+  beforeAll(async () => {
     home = await mkdtemp(join(tmpdir(), "workstation-echo-test-"));
     core = await startCore({
       home,
@@ -46,7 +46,7 @@ describe("The echo model", () => {
     cookie = await signIn(core.url, core.home.token);
   });
 
-  after(async () => {
+  afterAll(async () => {
     await core.close();
     await rm(home, { recursive: true, force: true });
   });

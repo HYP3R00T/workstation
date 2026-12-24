@@ -3,12 +3,12 @@
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { test } from "node:test";
 import type {
   ConversationSetup,
   Project,
   PromptPreview,
 } from "@workstation/protocol";
+import { test } from "vitest";
 import { scriptedCore } from "../testing/scripted-core.ts";
 
 const INSTRUCTION_LEVELS = new Set([

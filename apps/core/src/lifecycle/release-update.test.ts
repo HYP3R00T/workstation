@@ -12,8 +12,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { basename, join } from "node:path";
-import { after, before, describe, test } from "node:test";
 import { pathToFileURL } from "node:url";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import { openFence } from "../fence/fence.ts";
 import { packageIn, versionAt } from "../storage/app.ts";
 import { checksum } from "../storage/download.ts";
@@ -23,7 +23,7 @@ import { channelOf, listReleases, offered } from "./releases.ts";
 import { goBack, update } from "./update.ts";
 
 const state = await openFence();
-const skip = state.on ? false : state.why;
+const skip = !state.on;
 const s = standIn("ws-release-");
 const { base, home, app, current, commit } = s;
 
@@ -85,14 +85,14 @@ describe("releases", { skip }, () => {
   let one = "";
   let two = "";
   let made = "";
-  before(async () => {
+  beforeAll(async () => {
     await s.begin();
     process.env.WORKSTATION_RELEASES = pathToFileURL(list).href;
     keepList();
     one = commit("one");
     assert.equal((await update(home, undefined, s.repo)).ok, true);
   });
-  after(s.end);
+  afterAll(s.end);
 
   test("an app that was built here gets the dev versions, and nothing from its source", async () => {
     assert.equal(channelOf(home), "dev");

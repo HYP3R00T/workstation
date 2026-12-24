@@ -7,7 +7,6 @@ import {
   openStudio,
   useStudios,
 } from "@/features/studios/runtime.ts";
-import { followPreview } from "@/state/previews.ts";
 import {
   closeProjectPage,
   openProjectPage,
@@ -86,16 +85,6 @@ export function HistoryHost({
       case "preferences":
         if (place.project !== undefined) openProjectSettings(place.project);
         else shell.openPreferences(place.tab);
-        break;
-      case "preview":
-        shell.openPreferences("about");
-        // First, or going back from the preview would open it again.
-        history.replaceState(
-          null,
-          "",
-          hashOf({ kind: "preferences", tab: "about" }),
-        );
-        void followPreview(place.id);
         break;
       case "studios":
         if (place.view === undefined) closeStudio();

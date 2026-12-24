@@ -13,7 +13,7 @@ const { values } = parseArgs({
     to: { type: "string" },
     commit: { type: "string", default: "" },
     subject: { type: "string", default: "" },
-    /** It is published with the version its package.json says (scripts/release.ts). */
+    /** It is published with the version its package.json says (.github/workflows/release.yml). */
     release: { type: "boolean", default: false },
     /** Also as one file beside it. */
     file: { type: "boolean", default: false },

@@ -16,8 +16,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { after, before, test } from "node:test";
 import type { SecretInfo, Workspace } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
 import { client, signIn } from "../testing/helpers.ts";
@@ -51,12 +51,12 @@ const secrets = async () =>
   ).body.secrets.map((item) => item.name);
 const root = () => core.data.root;
 
-before(async () => {
+beforeAll(async () => {
   base = await mkdtemp(join(tmpdir(), "workstation-backup-"));
   into = join(base, "backups");
   await start();
 });
-after(async () => {
+afterAll(async () => {
   await core.close();
   await rm(base, { recursive: true, force: true });
 });

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import type { Workspace } from "@workstation/protocol";
+import { test } from "vitest";
 import { BRIEFING_LIMIT, briefing } from "./briefing.ts";
 
 const now = 1_000_000_000_000;

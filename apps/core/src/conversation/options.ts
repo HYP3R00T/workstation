@@ -125,7 +125,7 @@ export type ConversationOptions = {
   undo?: () => boolean;
   /** Whether what agents change in the owner's folder is committed there; off unless given. */
   versions?: () => boolean;
-  /** Continue turns the last process left unfinished; on unless false (a preview on a copy of the data). */
+  /** Continue turns the last process left unfinished; on unless false (tests). */
   resume?: boolean;
   /**
    * What a new conversation starts with when Preferences set it: a provider/model and a thinking level ("last": the
@@ -141,8 +141,8 @@ export type ConversationOptions = {
   /** The owner's folder, whose `skills` folder holds the owner's Workstation skills. */
   workstationHome?: string;
   /**
-   * This computer's own folder (`~/.workstation`): its discovery file, logs and sign-ins. The preview copies it and an
-   * update restarts the Core it names, so it must never be the owner's folder.
+   * This computer's own folder (`~/.workstation`): its discovery file, logs and sign-ins. An update
+   * restarts the Core it names, so it must never be the owner's folder.
    */
   machineHome?: string;
   /** The owner's home folder, where skills are looked for; the real one unless given (tests). */

@@ -51,8 +51,6 @@ export const Session = z.object({
   expiresAt: z.number(),
   /** True for the browser asking. */
   current: z.boolean(),
-  /** The page is a preview's: a page on the owner's conversations, or a copy that they or an agent started. */
-  preview: z.enum(["page", "mine", "agent"]).optional(),
   /** `workstation chat`, or another program of the owner's. */
   program: z.boolean().optional(),
   /** It reads and chats, and gives no yes until a window that may gives it one (`POST /api/sessions/:id/allow`). */

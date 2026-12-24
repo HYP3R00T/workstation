@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
+import { afterAll, beforeAll, test } from "vitest";
 import { REQUESTS } from "../../testing/requests.ts";
 import {
   type ScriptedCore,
@@ -11,10 +11,10 @@ import {
 } from "../../testing/scripted-core.ts";
 
 let s: ScriptedCore;
-before(async () => {
+beforeAll(async () => {
   s = await scriptedCore({ adminMode: "full" });
 });
-after(() => s.close());
+afterAll(() => s.close());
 
 test("the owner's own words find the right ability", async () => {
   const { body } = await s.request<{ id: number }>(

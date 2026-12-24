@@ -44,7 +44,7 @@ A program that finds no command there installs it like this:
 
 `install.sh` does this from a terminal ([Installing and updating](installing.md#installing)). The desktop app does it on its first screen when it was made as an installer: `core.json` beside its program holds the package's `url`, `sha256` and `size`. That is a file apart from the desktop app itself, because the package names the app's checksum and the installer the package's, and two files cannot each hold the other's. Once Workstation runs, the installer puts the desktop app that belongs to it in its place, and goes over to that one.
 
-Both files are in every [release](releases.md). From the source it is `mise run app:install`, which brings no desktop app; `workstation desktop install` then builds that of the same commit.
+Both files are in every [release](releases.md). From the source it is `node apps/core/src/cli/workstation.ts install`, which brings no desktop app; `workstation desktop install` then builds that of the same commit.
 
 ## The command, for a program
 
@@ -52,18 +52,17 @@ With `--json` each line it prints is an object. Steps are `{"step":"download","d
 
 | Command                                              | What it gives                                                                          |
 | ---------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `workstation status --json`                          | `protocol`; `core`, `web` and `desktop`: installed, running, process, memory in MB; `addresses` |
+| `workstation status --json`                          | `protocol`; `core`, `web` and `desktop`: installed, running, process, memory in MB |
 | `workstation start --json`                           | `core`, Core's address, once it answers; also when it ran already                      |
 | `workstation login --for desktop --json`             | `url`, a link that signs the desktop app in, once and within 5 minutes                 |
 | `workstation web on` or `off`                        | The browser version                                                                    |
 | `workstation desktop open [route]`, `close`, `install`, `remove` | The desktop app                                                            |
 | `workstation update --json`, `back --json`           | Moves every part to the newest version, or the one from before                         |
 | `workstation channel [stable or dev] --json`          | `channel`, which versions the owner gets; with a name it changes that                 |
-| `workstation try [branch] --yes --json`, `keep --json` | Moves every part to a version on trial, and keeps it. `back` then needs `--yes` too  |
 
-`try`, `keep`, `preview` and `update <commit>` are only there where the app was installed from its source.
+`update <commit>` is only there where the app was installed from its source.
 
-`start`, `stop`, `status`, `update`, `channel`, `try`, `keep`, `back` and `desktop` need no running Core. `back` runs the version from before, so that it works when the newest is broken.
+`start`, `stop`, `status`, `update`, `channel`, `back` and `desktop` need no running Core. `back` runs the version from before, so that it works when the newest is broken.
 
 Core takes 7431 for every program, and 5173 as well for the browser version. Ask `status` or `start` for the address, and do not write it down.
 
@@ -87,7 +86,7 @@ node apps/desktop/scripts/pack.ts --to <another folder> --core <the package's fi
 
 `--desktop-url` and `--core-url` say where each will be got from; without them it is the file made here.
 
-- **Opening.** The command starts `program --open`, with `--route=/…` for a page in the app and `--address=http://…` for another Workstation on this computer, such as a preview, and `WORKSTATION_HOME` in its environment. A start while it runs hands these to the one that runs, brings its window to the front and ends. The command passes on only addresses that are in `status`' `addresses`; the app checks again and opens nothing else. A window for another address has storage of its own.
+- **Opening.** The command starts `program --open`, with `--route=/…` for a page in the app, and `WORKSTATION_HOME` in its environment. A start while it runs hands these to the one that runs, brings its window to the front and ends. The app takes no other argument.
 - **Saying that it runs.** Once it is open it writes `app/desktop/running.json`, `{ "pid": …, "version": … }`, and removes it when it ends. The process with that number must be a program in the app's own folder, or it does not count.
 - **Starting Core.** When it is opened and Core does not run, it runs `workstation start`, as its button does. Core that stops while its page is open stays stopped: the owner may have stopped it, or an update is at work. While an update runs, `start` refuses.
 - **Closing.** SIGTERM asks it to end: it keeps what is typed and quits without a question, as it does when its last window closes. Nothing of it stays, and Core runs on. After 8 seconds it is ended.
@@ -104,11 +103,10 @@ A release's package says where its desktop app is, which `workstation update` fe
 
 - **Before there is a page** it shows its own first screen: Install when there is no Workstation, Start when it is stopped, and what is wrong with what to do. When Core goes away while the page is open the same screen comes after 15 seconds, and the page comes back by itself with Core.
 - **Keys** a browser would keep for itself reach the page, as commands like any other (`app/window-commands.ts` in the page): a new conversation, the next and the one before, closing what is in front. They exist only in the desktop app.
-- **The page knows the app** through `window.workstationDesktop` (`src/bridge.ts`), which tells the app's version and has three switches: use the graphics card, check spelling, and start again. A preview's page gets no answer from it.
+- **The page knows the app** through `window.workstationDesktop` (`src/bridge.ts`), which tells the app's version and has three switches: use the graphics card, check spelling, and start again.
 - **Finding text** with Ctrl+F is Chromium's own search, with a bar of the app over the page in the page's colours. The bar is a page of its own, or the search would find what is typed in it, and exists only while it is open.
 - **Spelling** is checked when the owner turns on Preferences › Appearance › Spell check. Suggestions are in the menu of the right mouse button. The dictionary, half a megabyte for a language, comes from Google's servers the first time (`redirector.gvt1.com`), and stays in `core/desktop`. Until then Chromium is given an address where nothing answers, because it gets a dictionary with its first page whatever its switch says. Checking showed no more memory than not checking.
 - **Files that were not sent** are lost with the page, so closing or reloading asks first. `workstation desktop close` does not ask: nobody may be there.
-- **A preview** opens in a window of its own with a bar that says so, from Open preview in Preferences, by its link that signs in once. Agents wrote that page, so it may ask for nothing: no microphone, notifications, full screen, downloads or second window. Links there open nothing, because an address in the owner's browser can carry away what the page read, and its session can connect to the preview's own address alone: calls between browsers are not requests, and neither is a name that is looked up, so the session's rules do not see them. The app adds Chromium's `Connection-Allowlist` to every answer there and allows no service worker, which could answer without it. What it stores is in memory and goes with the window. When the preview ends, its window says so. A changed page that tries such a call ends, which shows as "The page stopped".
 - **The graphics card is off** unless the owner turns it on in Preferences: it costs about 100 MB.
 
 ## Memory
@@ -131,13 +129,6 @@ Studios that nothing needs have no process: [Studios](studios.md#resting). With 
 
 Core serves the page itself. A web server apart from it would cost a Node of its own, about 50 MB, to save nothing: files are read when they are asked for.
 
-## Previews
-
-A change is tried beside the Workstation that runs, which makes the preview, serves or starts it, and takes it away. Any folder with Workstation's source will do, such as a worktree.
-
-- **A page.** `workstation preview [folder]`, or Page in Preferences › About, builds the folder's web app inside the fence and serves it from the Core that runs, at a name of its own on the same port. It shows the owner's conversations live. They can read and chat there; everything else is refused by Core ([Safety](safety.md)).
-- **A whole copy.** With `--core`, or Whole copy, for a change to Core: a second Workstation on a copy of the data, at `preview.localhost` on a port of its own, with a mark on its page. One that an agent starts has no sign-ins and answers from the scripted model. The owner's has their sign-ins to models and spends from their plans, which it says before it starts. Project folders are the real ones in both.
-
-Both open through a link that works once and signs in by itself. Agents never get that link: `admin_dev` gives them an address in the owner's own Workstation (`#/preview/<id>`), whose page asks Core for the link once the owner is signed in, and goes there. In the desktop app such a link in a conversation opens the preview's window. A preview that nobody has used for half an hour ends, or after twelve hours with its page left open. `core/previews` and the folders of the copies go with it. Pages also end when Core stops; a copy goes on, and Core takes it up again when it starts.
+## Cookies and ports
 
 A browser sends a cookie to every port of a host. So each address has a cookie name of its own (`cookieAt` in `auth/auth.ts`), and a sign-in at a second one leaves the first alone.

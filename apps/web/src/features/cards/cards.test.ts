@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import type { Item } from "@workstation/protocol";
+import { test } from "vitest";
 import { cardAnswers, cardFrom } from "./card.ts";
 import { isNumeric, numberIn, sorted } from "./sort.ts";
 

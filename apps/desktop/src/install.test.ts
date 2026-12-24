@@ -13,13 +13,13 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, test } from "node:test";
 import { pathToFileURL } from "node:url";
+import { afterAll, test } from "vitest";
 import { run, type Step } from "./command.ts";
 import { type CorePackage, install } from "./install.ts";
 
 const base = mkdtempSync(join(tmpdir(), "ws-desktop-"));
-after(() => rmSync(base, { recursive: true, force: true }));
+afterAll(() => rmSync(base, { recursive: true, force: true }));
 const work = join(base, "work");
 
 function packageThat(name: string, says: string): CorePackage {

@@ -1,12 +1,12 @@
 // When a conversation gets Claude's one-hour cache, and that the request really asks for it.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { test } from "node:test";
 import type {
   ConversationInfo,
   LoginState,
   ProviderState,
 } from "@workstation/protocol";
+import { test } from "vitest";
 import { allItems, assistantText, until } from "../testing/helpers.ts";
 import { scriptedCore } from "../testing/scripted-core.ts";
 import {

@@ -5,7 +5,6 @@ import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
 import type {
   ConversationInfo,
   Item,
@@ -13,6 +12,7 @@ import type {
   Workspace,
 } from "@workstation/protocol";
 import { settingValue } from "@workstation/protocol/settings";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import { type RunningCore, startCore } from "../../core.ts";
 import { silentLogger } from "../../logging/logger.ts";
 import {
@@ -94,7 +94,7 @@ describe("admin tools", () => {
   };
   const callsFor = new Map<string, number>();
 
-  before(async () => {
+  beforeAll(async () => {
     base = await mkdtemp(join(tmpdir(), "ws-admin-"));
     for (const name of ["alpha", "beta", "gamma"])
       await mkdir(join(base, name));
@@ -140,7 +140,7 @@ describe("admin tools", () => {
       )
     ).body;
   });
-  after(async () => {
+  afterAll(async () => {
     await core.close();
     await rm(base, { recursive: true, force: true });
   });

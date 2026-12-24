@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { test } from "vitest";
 import { dayOf, gitActivity, parseLog, parseSearch } from "./git-home.ts";
 
 test("parseLog reads each commit and its shortstat", () => {

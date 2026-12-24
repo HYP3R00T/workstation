@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { kindOf, looksLikeFile, pathOfLink } from "./file-kinds.ts";
 
 test("kinds follow the extension", () => {

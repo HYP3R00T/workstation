@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
 import type { StudioInfo, WidgetState } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
 import { client, EventStream, signIn } from "../testing/helpers.ts";
@@ -31,12 +31,12 @@ const surfaces = async () =>
 const arrange = (surface: string, layout?: unknown) =>
   request("PUT", "/api/surfaces", { surface, layout });
 
-before(async () => {
+beforeAll(async () => {
   base = await mkdtemp(join(tmpdir(), "ws-widgets-"));
   await start();
 });
 
-after(async () => {
+afterAll(async () => {
   await core.close();
   await rm(base, { recursive: true, force: true });
 });

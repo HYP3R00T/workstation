@@ -11,20 +11,18 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { afterAll, test } from "vitest";
 import { openFence } from "../fence/fence.ts";
 import { home, removeHome } from "../testing/throwaway-home.ts";
 
 const state = await openFence();
-after(removeHome);
+afterAll(removeHome);
 
-const script = fileURLToPath(
-  new URL("../../../../scripts/merge-dev.ts", import.meta.url),
-);
+const script = fileURLToPath(new URL("../cli/merge-dev.ts", import.meta.url));
 
 test("a merge changes the repository it is for, and nothing else in the home folder", {
-  skip: state.on ? false : state.why,
+  skip: !state.on,
 }, () => {
   const repo = join(home, "Projects/app");
   // Stands for GitHub, which is not on this disk: the fence leaves temporary folders open.

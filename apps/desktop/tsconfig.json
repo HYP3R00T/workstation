@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "lib": ["esnext", "dom"] },
-  "include": ["src", "scripts"]
+  "include": ["src", "scripts", "vitest.packed.config.ts"]
 }

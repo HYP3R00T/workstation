@@ -5,8 +5,8 @@ import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
 import type { ConversationInfo } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import { type RunningCore, startCore } from "../../core.ts";
 import { silentLogger } from "../../logging/logger.ts";
 import { NoBrowser, withPage } from "../../machine/chromium.ts";
@@ -14,9 +14,9 @@ import { allItems, client, signIn, until } from "../../testing/helpers.ts";
 
 const skip = await withPage(
   { width: 100, height: 100, timeoutMs: 20_000 },
-  async () => false as const,
+  async () => false,
 ).catch((error: unknown) => {
-  if (error instanceof NoBrowser) return error.message;
+  if (error instanceof NoBrowser) return true;
   throw error;
 });
 
@@ -77,7 +77,7 @@ const call = async (tool: string, args: Record<string, unknown>) => {
   );
 };
 
-before(async () => {
+beforeAll(async () => {
   base = await mkdtemp(join(tmpdir(), "ws-studio-screen-"));
   const web = join(base, "web");
   await mkdir(web);
@@ -105,7 +105,7 @@ before(async () => {
   await call("studios", { action: "create", name: "Notes" });
 });
 
-after(async () => {
+afterAll(async () => {
   await core.close();
   await rm(base, { recursive: true, force: true });
 });

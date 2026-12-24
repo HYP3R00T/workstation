@@ -11,6 +11,7 @@ Text stays in menus, in the button that commits a dialog, in answers to an agent
 ## Wayfinding
 
 - One icon per area, the same in its navigation entry, its page header and its search results (`TAB_ICONS` in `PreferencesNav.tsx`, `tool-icons.ts` in `features/switches`).
+- Preferences opens on About: what agents run on, which releases this computer gets, and the version. The pages stand from what is set first to what is set seldom.
 - Every setting is found by its title in the Preferences search and the command palette.
 - Agents, skills, tools, MCP servers, hooks, widgets and studios have one Preferences page each, under Abilities. A thing made from a file shows where the file is and opens it in the editor (`PlaceLine` in `components/OpenIn.tsx`).
 - A tooltip names an icon that has no word, gives a shortcut, or adds a fact that is not on screen; it never repeats the text it sits on. A text that may be cut short shows whole on hover only while it does not fit (`whenCut` on `Hint`).
@@ -64,4 +65,4 @@ Every theme meets WCAG AA: 4.5:1 for text and 3:1 for the accent, the focus ring
 
 ## Checking a change
 
-`$ui-showcase` in a conversation walks through everything a conversation can show: each kind of tool card, question, error, table and code block. The scripted model plays it the same way each time, so screenshots can be compared. For a single page, see [Preview screenshots](../development.md#preview-screenshots). Check light and dark.
+Look at the page itself, in light and dark: see [Workstation Dev](../development.md#workstation-dev).

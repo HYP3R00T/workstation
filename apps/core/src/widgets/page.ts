@@ -22,15 +22,15 @@ progress{appearance:none;display:block;height:4px;margin:2px 0 6px;border:0;bord
 .row{display:flex;align-items:center;gap:8px}progress{width:100%}
 `;
 
-/** `taught`: whether the page round it may add what lets the person point at things in it, which is code. */
-const bridge = (taught: boolean) => `
+/** The page round it may add what lets the person point at things in it, which is code. */
+const BRIDGE = `
 const widget=(()=>{let data,project,greeted=false;const heard=[],reads=[];
 const tell=(message)=>parent.postMessage(message,"*");
 const ask=(read)=>{read.path=typeof read.from==="function"?read.from():read.from;tell({read:read.path})};
 addEventListener("message",(event)=>{if(event.source!==parent)return;const said=event.data;
 for(const [name,value] of Object.entries(said.colors??{}))document.documentElement.style.setProperty(name,value);
 if(said.colors&&!greeted){greeted=true;project=said.project;reads.forEach(ask)}
-if("pick" in said){if(${taught}&&said.code){const script=document.createElement("script");script.textContent=said.code;document.head.append(script)}
+if("pick" in said){if(said.code){const script=document.createElement("script");script.textContent=said.code;document.head.append(script)}
 globalThis.workstationPick?.(said.pick?(part)=>tell({part:part??null}):undefined)}
 if("data" in said){data=said.data;for(const listener of heard)listener(data)}
 if(said.read)for(const {path,listener} of reads)if(path===said.read.path)listener(said.read.value)});
@@ -49,9 +49,5 @@ if(dot!==undefined){const mark=make("i","dot");mark.style.background=dot?"var(--
 if(open)row.onclick=()=>widget.open(open);return row}),...(items.length||!none?[]:[make("p","muted",none)]))}}})();
 `;
 
-export const widgetPage = (
-  html: string,
-  dark: boolean,
-  taught: boolean,
-): string =>
-  `<!doctype html><meta charset="utf-8"><style>:root{color-scheme:${dark ? "dark" : "light"}}${STYLE}</style><script>${bridge(taught)}</script>${html}`;
+export const widgetPage = (html: string, dark: boolean): string =>
+  `<!doctype html><meta charset="utf-8"><style>:root{color-scheme:${dark ? "dark" : "light"}}${STYLE}</style><script>${BRIDGE}</script>${html}`;

@@ -47,7 +47,7 @@ An agent cannot give the yes itself ([Safety](safety.md)). A hook that is on can
 
 Preferences, Hooks lists every hook with its file, its switch and its last runs, and tries one on a message or tool call from before; a try does nothing but show what the hook would say. A hook the owner edits there stays on, because what they save is what they agreed to.
 
-Agents have the `hooks` tool: list, write, test, and ask for one to be switched on or off. The question shows the whole file, and the yes covers that version only. A helper cannot ask, so it says so in its report. An agent may test a command that is off only when it has a shell anyway. The built-in skill `hooks` tells it when a hook fits better than a note.
+Agents have the `hooks` tool: list, write, test, and ask for one to be switched on or off. The question shows the whole file, and the yes covers that version only. A helper cannot ask, so it says so in its report. An agent may test a command that is off only when it has a shell anyway. `hooks.md` in the built-in skill `workstation` tells it when a hook fits better than a note.
 
 A hook can be on in one project only, or in all but one, with the switches tools and skills have ([Agents](agents.md)). They only narrow a yes or say where it counts: a hook agreed to for one project stays off everywhere else.
 

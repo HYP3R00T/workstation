@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
 import type {
   AskedSignIn,
   ClaimedSignIn,
@@ -11,6 +10,7 @@ import type {
   Session,
 } from "@workstation/protocol";
 import { PAGE_KEY } from "@workstation/protocol/names";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import { client, EventStream, signIn } from "../testing/helpers.ts";
 import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";
 import { ASK_TTL_MS, SignInAsks } from "./asks.ts";
@@ -76,10 +76,10 @@ test("a sign-in that is used starts its 30 days anew, once a day", async () => {
 
 describe("asking Core", () => {
   let s: ScriptedCore;
-  before(async () => {
+  beforeAll(async () => {
     s = await scriptedCore();
   });
-  after(() => s.close());
+  afterAll(() => s.close());
 
   const nobody = client(() => ({ url: s.core.url, cookie: "" }));
   const ask = async () =>

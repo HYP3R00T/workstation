@@ -106,7 +106,7 @@ const hooksTool = defineTool({
   name: NAME,
   deferred: true,
   description:
-    'Hooks are small files that act at a set moment, such as before a tool runs: they always happen, where a note may be forgotten. Read the skill `hooks` before you write one. "list": every hook here, its state and last run. "create": write one, off. "test": run one on `input`, or on the latest thing it would have seen; nothing it says is done. "on" and "off" ask the person, who sees the file; `where` says for which place, everywhere without it.',
+    'Hooks are small files that act at a set moment, such as before a tool runs: they always happen, where a note may be forgotten. Read `hooks.md` of the skill `workstation` before you write one. "list": every hook here, its state and last run. "create": write one, off. "test": run one on `input`, or on the latest thing it would have seen; nothing it says is done. "on" and "off" ask the person, who sees the file; `where` says for which place, everywhere without it.',
   parameters: obj({
     action: oneOf(["list", "create", "test", "on", "off"]),
     key: opt(str({ description: "test, on, off: its key from list." })),
@@ -195,7 +195,7 @@ export function hooksGroup(): ToolGroupEntry {
         card: {
           use: "Something must happen every time, or must never happen.",
           avoid: "A preference that leaves room to judge: a note or a skill.",
-          with: ["hooks"],
+          with: ["workstation"],
         },
       },
     ],

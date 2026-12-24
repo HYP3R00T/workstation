@@ -19,4 +19,4 @@ How Workstation works and why it is that way. Each page describes what is there 
 | [Widgets](widgets.md)                         | Where widgets come from and who draws them                                                              |
 | [Sound](media.md)                             | Engines for speech to text and back, dictation, video, their cost                                       |
 | [Studios](studios.md)                         | What a studio is, its two parts, what it may reach, reloading, what is not built                        |
-| [UI conventions](ui-conventions.md)           | Icons, wayfinding, sizes, text levels, contrast, the showcase                                           |
+| [UI conventions](ui-conventions.md)           | Icons, wayfinding, sizes, text levels, contrast                                                         |

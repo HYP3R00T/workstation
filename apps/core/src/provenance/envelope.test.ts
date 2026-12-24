@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import { OWNER_MESSAGE, provenance } from "@workstation/protocol";
+import { test } from "vitest";
 import { scheduleProvenance } from "../builtins/schedule/scheduler.ts";
 import { MESSAGES_RULE } from "../conversation/instruction-text.ts";
 import type { EntryRecord } from "../engine/durable.ts";

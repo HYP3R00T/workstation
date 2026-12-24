@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type {
   AgentDefCatalog,
@@ -15,6 +14,7 @@ import type {
   StudioInfo,
   StudioList,
 } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
 import { client, signIn } from "../testing/helpers.ts";
@@ -50,7 +50,7 @@ const edit = async (change: (manifest: Record<string, unknown>) => void) => {
 const switched = (enabled: boolean) =>
   request<StudioInfo>("PUT", "/api/studios/addon", { enabled });
 
-before(async () => {
+beforeAll(async () => {
   base = await mkdtemp(join(tmpdir(), "ws-brings-"));
   folder = join(base, "mine", "addon");
   await cp(FIXTURE, folder, { recursive: true });
@@ -60,7 +60,7 @@ before(async () => {
   });
 });
 
-after(async () => {
+afterAll(async () => {
   await core.close();
   await rm(base, { recursive: true, force: true });
 });

@@ -1,4 +1,4 @@
-// What makes the page of Workstation Dev (scripts/dev.ts) its own: its name, its icon, a line that says which code it
+// What makes the page of Workstation Dev (pitchfork.toml) its own: its name, its icon, a line that says which code it
 // shows, and no sign-in to do by hand. It is part of the web dev server alone, never of the page that is built.
 import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";

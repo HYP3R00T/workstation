@@ -1,21 +1,15 @@
 // The status bar, on every screen: facts about the machine, left to right, and each opens the screen that explains it.
-// How many agents are running; how many things need you; the open studio; tokens spent; the machine's load. The machine
+// What agents run on, with the menu that changes it; how many agents are running; how many things need you; the open studio; tokens spent; the machine's load. The machine
 // is named only while it does not answer. Nothing here belongs to one conversation: its model and context sit by its
 // message box. A count shows only while there is something to count. No view toggles: the panes are opened from where
 // they belong (the toolbox from the thread's bar, the terminal from the toolbox).
 import type { UpdateCheck, Workspace } from "@workstation/protocol";
 import { cn, ErrorLine, Hint, StatusDot, StatusIcon } from "@workstation/ui";
-import {
-  ArrowUpCircleIcon,
-  FlaskConicalIcon,
-  KeyRoundIcon,
-  LayoutGridIcon,
-} from "lucide-react";
+import { ArrowUpCircleIcon, KeyRoundIcon, LayoutGridIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { STATUS as CONNECTION } from "@/components/status.ts";
 import { shortClient } from "@/features/account/format.ts";
 import { useNeedsYou } from "@/features/inbox/inbox-entries.ts";
-import { useTrial } from "@/features/preferences/use-trial.tsx";
 import { newerText, useUpdate } from "@/features/preferences/use-update.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
 import type { Status } from "@/state/connection.ts";
@@ -29,10 +23,11 @@ import {
   useSwitchAt,
   useUsageDays,
 } from "@/state/machine.ts";
-import { elapsed, runState } from "@/state/run-state.ts";
+import { runState } from "@/state/run-state.ts";
 import { useShell } from "@/state/shell.ts";
 import { useSignIns } from "@/state/sign-ins.ts";
 import { MachinePopup } from "./MachinePopup.tsx";
+import { ModeMenu } from "./ModeMenu.tsx";
 import { PopupHeader, Readout, SEGMENT } from "./Readout.tsx";
 import { TokensPopup } from "./TokensPopup.tsx";
 import { NeedsYouPopup, RunningPopup } from "./WorkPopups.tsx";
@@ -75,7 +70,6 @@ export function StatusBar({
     status,
   );
   const update = updates.value;
-  const trial = useTrial(update, updates.reload);
   const newer = useUpdate(update, updates.reload);
   return (
     <footer
@@ -96,6 +90,7 @@ export function StatusBar({
           {CONNECTION[status].label}
         </span>
       )}
+      <ModeMenu />
       {running.length === 0 ? null : (
         <Readout
           title="Running"
@@ -165,38 +160,8 @@ export function StatusBar({
         </Segment>
       )}
       <div className="flex-1" />
-      {trial.dialog}
       {newer.dialog}
-      {update?.trial !== undefined ? (
-        <Readout
-          title="Trial"
-          align="end"
-          className="text-foreground"
-          onClick={() => shell.openPreferences("about")}
-          popup={() => (
-            <div className="flex flex-col gap-2">
-              <PopupHeader
-                title={`Trying ${update.trial?.commit}`}
-                aside={elapsed(
-                  Date.now() - Date.parse(update.trial?.startedAt ?? ""),
-                )}
-              />
-              <p className="line-clamp-2 text-muted-foreground">
-                {update.trial?.subject}
-              </p>
-              {trial.problem === undefined ? null : (
-                <ErrorLine>{trial.problem}</ErrorLine>
-              )}
-              <div className="flex justify-end">{trial.buttons}</div>
-            </div>
-          )}
-        >
-          <FlaskConicalIcon
-            className={cn("size-3", update.running === true && "animate-pulse")}
-          />
-          {update.running === true ? "Going back" : "Trial"}
-        </Readout>
-      ) : update?.status === "behind" || update?.running === true ? (
+      {update?.status === "behind" || update?.running === true ? (
         <Readout
           title="Update"
           align="end"

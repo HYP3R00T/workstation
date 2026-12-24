@@ -10,7 +10,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
+import { afterAll, beforeAll, test } from "vitest";
 import { Saves } from "./saves.ts";
 
 const MINUTE = 60_000;
@@ -23,13 +23,13 @@ const works = (at: number) =>
 const ats = async () =>
   (await saves.list(folder)).map(({ at }) => at / MINUTE).reverse();
 
-before(async () => {
+beforeAll(async () => {
   base = await mkdtemp(join(tmpdir(), "ws-saves-"));
   folder = join(base, "mine");
   await mkdir(folder);
   saves = new Saves(join(base, "saves"), "mine");
 });
-after(() => rm(base, { recursive: true, force: true }));
+afterAll(() => rm(base, { recursive: true, force: true }));
 
 test("work in one go is one point, and how it was before the work stays", async () => {
   await put("a.ts", "0");

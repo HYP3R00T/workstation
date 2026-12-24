@@ -39,7 +39,6 @@ import {
   PreferencesError,
   type PreferencesStore,
 } from "../preferences/store.ts";
-import type { Previews } from "../previews/previews.ts";
 import type { PromptShelf } from "../prompts/saved.ts";
 import type { BackgroundChoice } from "../providers/background.ts";
 import type { ExtraModelChoice } from "../providers/extra-models.ts";
@@ -55,14 +54,6 @@ import type { Subscriptions } from "../usage/subscriptions.ts";
 import type { WidgetHost } from "../widgets/host.ts";
 import { FRAME_POLICY } from "./apart.ts";
 import type { Address } from "./listen.ts";
-import {
-  holdPage,
-  PREVIEW_COOKIE,
-  pageOrigin,
-  previewHost,
-  sendAround,
-  sendPageIn,
-} from "./preview-site.ts";
 import { Call, SENT } from "./router.ts";
 import { sendMedia } from "./routes/files.ts";
 import { apiRoutes } from "./routes.ts";
@@ -90,8 +81,6 @@ export type HttpOptions = {
   webDist: string | undefined;
   /** The session cookie's name at the page's address: its own per machine folder (auth/auth.ts). */
   sessionCookie?: () => string;
-  /** The previews of changes to Workstation. */
-  previews?: Previews | undefined;
   /** Which origins may call Core, and where login links lead. */
   address: Pick<Address, "origins" | "page" | "lasting" | "showPage">;
   log: Logger;
@@ -164,15 +153,11 @@ export function createHandler(options: HttpOptions) {
     auth.session(readCookie(req.headers.cookie, cookieName(req)));
   const streams = new Streams();
   auth.isOpen = (id) => streams.has(id);
-  if (options.previews !== undefined)
-    options.previews.cut = (sessions) => {
-      for (const id of sessions) streams.close(id);
-    };
   const answerApi = apiRoutes(
     options,
     streams,
     (req) =>
-      `${previewHost(req.headers.host) === undefined ? cookieName(req) : PREVIEW_COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`,
+      `${cookieName(req)}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`,
   );
 
   const cookieFor = (
@@ -273,7 +258,7 @@ export function createHandler(options: HttpOptions) {
     const state = auth.asks.claim(secret);
     const answer: ClaimedSignIn =
       state === "allowed"
-        ? { state, login: auth.issueCode(undefined, undefined, true).code }
+        ? { state, login: auth.issueCode(undefined, true).code }
         : state === "waiting"
           ? { state, seen }
           : { state };
@@ -347,51 +332,6 @@ export function createHandler(options: HttpOptions) {
     if (answer !== SENT) sendJson(res, answer.status, answer.body);
   }
 
-  /** A preview: the page round it, or the page of a changed folder in its frame (preview-site.ts). */
-  async function preview(
-    req: IncomingMessage,
-    res: ServerResponse,
-    at: NonNullable<ReturnType<typeof previewHost>>,
-  ): Promise<void> {
-    const shown = options.previews?.shown(at.id, res);
-    if (shown === undefined || at.port !== options.previews?.port)
-      return sendError(res, 404, "This preview has ended.");
-    if (!at.page) return sendAround(req, res, { ...at, name: shown.name });
-    if (!holdPage(req, res, at)) return;
-    const url = new URL(req.url ?? "/", "http://core.invalid");
-    const session = auth.session(
-      readCookie(req.headers.cookie, PREVIEW_COOKIE),
-      at.id,
-    );
-    if (url.pathname === "/login" && req.method === "GET") {
-      if (session !== undefined) return sendPageIn(res, undefined);
-      if (!auth.signIn.take())
-        return sendError(res, 429, "Too many sign-in attempts.");
-      const result = await auth.redeem(
-        url.searchParams.get("code") ?? "",
-        "A preview",
-        at.id,
-      );
-      return result.ok
-        ? sendPageIn(res, result.session)
-        : sendError(res, 401, "Open the preview again from Workstation.");
-    }
-    if (session !== undefined && !webIsOn(options.machineHome) && !session.kind)
-      return sendError(res, 403, WEB_OFF);
-    if (!/^\/api(\/|$)/.test(url.pathname))
-      return staticFile(req, res, url, shown.files);
-    if (session === undefined)
-      return sendError(res, 401, "Open the preview again from Workstation.");
-    const origin = req.headers.origin;
-    if (
-      origin === undefined
-        ? req.method !== "GET" || wantsSocket(req)
-        : origin !== pageOrigin(at.id, at.port)
-    )
-      return sendError(res, 403, "Requests from other sites are refused.");
-    return answerSigned(req, res, url, session);
-  }
-
   /** A file a studio's frame shows, from the folders of the studio's own project. The frame has a key and no session. */
   async function studioMedia(
     req: IncomingMessage,
@@ -420,8 +360,8 @@ export function createHandler(options: HttpOptions) {
     req: IncomingMessage,
     res: ServerResponse,
     url: URL,
-    dist = options.webDist,
   ): Promise<void> {
+    const dist = options.webDist;
     if (dist === undefined || (req.method !== "GET" && req.method !== "HEAD")) {
       res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
       res.end(
@@ -441,18 +381,16 @@ export function createHandler(options: HttpOptions) {
     const found = await stat(path).catch(() => undefined);
     // An unknown path is a page of the app: serve the app and let it decide.
     if (found === undefined || !found.isFile()) path = join(dist, "index.html");
-    if (
-      dist === options.webDist &&
-      path === join(dist, "index.html") &&
-      !welcome(req)
-    ) {
+    if (path === join(dist, "index.html") && !welcome(req)) {
       res.writeHead(403, { "content-type": "text/plain; charset=utf-8" });
       return void res.end(`${WEB_OFF}\n`);
     }
     const body = await readFile(path).catch(() => undefined);
     if (body === undefined) {
       res.writeHead(503, { "content-type": "text/plain; charset=utf-8" });
-      res.end("The web app is not built. Run `mise run build`.\n");
+      res.end(
+        "The web app is not built. Run `pnpm --filter @workstation/web build`.\n",
+      );
       return;
     }
     // The built files are nobody's secret, and a studio's frame, which has an origin of its own, loads them too.
@@ -490,8 +428,6 @@ export function createHandler(options: HttpOptions) {
       "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; frame-ancestors 'none'",
     );
     try {
-      const at = previewHost(req.headers.host);
-      if (at !== undefined) return await preview(req, res, at);
       if (!hostAllowed(req.headers.host))
         return sendError(
           res,

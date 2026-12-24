@@ -1,26 +1,20 @@
-// A window on one Workstation: the owner's, or another on this computer, such as a preview. It shows Core's page, or the
-// first screen while there is none to show.
+// The window on the owner's Workstation. It shows Core's page, or the first screen while there is none to show.
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
   app,
-  BaseWindow,
   BrowserWindow,
   dialog,
-  ImageView,
   screen as monitors,
-  nativeImage,
   nativeTheme,
-  View,
   type WebContents,
-  WebContentsView,
 } from "electron";
 import type { Place } from "./arguments.ts";
 import { CHANNELS, type Screen, type ScreenDeed } from "./bridge.ts";
 import { isInstalled, type Step, start, status } from "./command.ts";
 import { CorePage } from "./core-page.ts";
 import { FindBar } from "./find-bar.ts";
-import { guardPage, guardPreview, guardSession, pinSession } from "./guard.ts";
+import { guardPage, guardSession } from "./guard.ts";
 import { type CorePackage, install } from "./install.ts";
 import { bringKeys } from "./keys.ts";
 import {
@@ -38,7 +32,6 @@ import {
   looking,
   missing,
   notOpened,
-  previewEnded,
   screenOf,
   stopped,
 } from "./screens.ts";
@@ -46,7 +39,6 @@ import {
 /** The app's own files: beside this one once it is bundled. */
 const OWN = pathToFileURL(`${__dirname}/`).href;
 const SCREEN = `${OWN}screen.html`;
-const LABEL = { width: 72, height: 22 };
 
 const corePackage = () => readJson<CorePackage>(join(FOLDER, "core.json"));
 
@@ -65,28 +57,15 @@ function placeBefore(): Electron.Rectangle | { width: number; height: number } {
 }
 
 export class CoreWindow {
-  readonly window: BaseWindow;
+  readonly window: BrowserWindow;
   readonly contents: WebContents;
-  /** Undefined for the owner's own Workstation. */
-  readonly address: string | undefined;
   readonly #page: CorePage;
   #screen: Screen = looking;
   #busy = false;
   #route: string | undefined;
-  /** The path that signs in, once: for a preview that the owner's page opened. */
-  #entry: string | undefined;
-  /** A preview opens only once it can reach nothing else. */
-  #pinned: Promise<void> = Promise.resolve();
 
-  constructor(
-    { route, address, entry }: Place,
-    onPreview: (place: Place) => void,
-  ) {
-    this.#entry = entry;
-    this.#linked = entry !== undefined;
-    this.address = address;
+  constructor({ route }: Place) {
     this.#route = route;
-    const isOwners = address === undefined;
     const looks = {
       ...{ minWidth: 380, minHeight: 360 },
       icon: join(__dirname, "icon.png"),
@@ -95,40 +74,22 @@ export class CoreWindow {
     const webPreferences: Electron.WebPreferences = {
       preload: join(__dirname, "preload.js"),
       ...{ sandbox: true, contextIsolation: true, nodeIntegration: false },
-      ...{ webviewTag: false, devTools: false, spellcheck: isOwners },
+      ...{ webviewTag: false, devTools: false, spellcheck: true },
       autoplayPolicy: "document-user-activation-required",
     };
-    if (isOwners) {
-      const window = new BrowserWindow({
-        ...{ ...placeBefore(), ...looks, webPreferences },
-        title: app.getName(),
-      });
-      this.window = window;
-      this.contents = window.webContents;
-    } else {
-      this.window = new BaseWindow({
-        ...{ width: 1180, height: 800, ...looks },
-        title: "Preview",
-      });
-      this.contents = this.#preview(address, webPreferences);
-    }
-    const page = this.contents;
-    this.#page = new CorePage(
-      page,
-      address,
-      (problem) => void this.#lost(problem),
-    );
-    const origin = () => this.#page.origin;
-    guardSession(page.session, origin, OWN, !isOwners);
-    if (isOwners) guardPage(page, origin, onPreview);
-    else guardPreview(page, origin);
-    if (address !== undefined) this.#pinned = pinSession(page.session, address);
-    const top = isOwners ? 0 : LABEL.height;
-    const find = new FindBar(this.window, page, top, OWN);
-    this.window.on("focus", () => {
-      if (!find.focus() && !isOwners) page.focus();
+    this.window = new BrowserWindow({
+      ...{ ...placeBefore(), ...looks, webPreferences },
+      title: app.getName(),
     });
-    bringKeys(this.window, page, isOwners, top, {
+    this.contents = this.window.webContents;
+    const page = this.contents;
+    this.#page = new CorePage(page, (problem) => void this.#lost(problem));
+    const origin = () => this.#page.origin;
+    guardSession(page.session, origin, OWN);
+    guardPage(page, origin);
+    const find = new FindBar(this.window, page, OWN);
+    this.window.on("focus", () => find.focus());
+    bringKeys(this.window, page, {
       find: () => {
         if (!this.#onScreen) find.open();
       },
@@ -146,24 +107,21 @@ export class CoreWindow {
       this.#onScreen = false;
       this.#show(crashed);
     });
-    // The page asks to stay when files wait that were not sent. The owner decides, where it is they who leave; a
-    // preview's page has no say.
+    // The page asks to stay when files wait that were not sent. The owner decides, where it is they who leave.
     page.on("will-prevent-unload", (event) => {
       const how = this.#leaving;
       this.#leaving = undefined;
-      if (how !== undefined && isOwners && !CoreWindow.mustEnd)
-        void this.#askToLeave(how);
+      if (how !== undefined && !CoreWindow.mustEnd) void this.#askToLeave(how);
       else event.preventDefault();
     });
     this.window.on("close", () => {
       if (!this.#isAnswered) this.#leaving = "close";
     });
-    if (isOwners && settings().window?.maximized) this.window.maximize();
+    if (settings().window?.maximized) this.window.maximize();
     this.window.on("focus", () => {
       if (this.#onScreen && !this.#busy) void this.look();
     });
-    if (isOwners) this.window.on("close", () => this.#keepPlace());
-    this.#startsCore = isOwners;
+    this.window.on("close", () => this.#keepPlace());
     void this.look();
   }
 
@@ -204,54 +162,13 @@ export class CoreWindow {
     });
   }
 
-  /**
-   * The page of a preview, under a bar that says so. The bar is the app's and not the page's, so that no page can take
-   * it away: in a preview, agents wrote the page.
-   */
-  #preview(
-    address: string,
-    webPreferences: Electron.WebPreferences,
-  ): WebContents {
-    const { host } = new URL(address);
-    const view = new WebContentsView({
-      // Storage of its own, in memory alone: what it knows of the owner's conversations goes with its window.
-      webPreferences: { ...webPreferences, partition: `preview:${host}` },
-    });
-    const bar = new View();
-    bar.setBackgroundColor("#b45309");
-    const label = new ImageView();
-    label.setImage(nativeImage.createFromPath(join(__dirname, "preview.png")));
-    for (const part of [view, bar, label])
-      this.window.contentView.addChildView(part);
-    const place = () => {
-      const [width = 0, height = 0] = this.window.getContentSize();
-      const top = LABEL.height;
-      bar.setBounds({ x: 0, y: 0, width, height: top });
-      label.setBounds({
-        ...{ x: Math.round((width - LABEL.width) / 2), y: 0 },
-        ...LABEL,
-      });
-      view.setBounds({ x: 0, y: top, width, height: height - top });
-    };
-    place();
-    this.window.on("resize", place);
-    const page = view.webContents;
-    this.window.once("closed", () => page.close());
-    page.on("page-title-updated", (_event, title) =>
-      this.window.setTitle(`Preview ${host}: ${title}`),
-    );
-    return page;
-  }
-
-  /** Whether it came by a link that signs in once, so that the command knows no way in. */
-  readonly #linked: boolean;
   /** Whether the first screen shows, or is on its way. */
   #onScreen = false;
   /**
    * Whether it starts Core when that does not run: the owner just opened the app. Not once its page was there: then
    * they stopped Core, and it stays so.
    */
-  #startsCore = false;
+  #startsCore = true;
   /** When the page was last opened. */
   #openedAt = 0;
 
@@ -307,39 +224,19 @@ export class CoreWindow {
     this.#busy = true;
     const size = corePackage()?.size;
     try {
-      await this.#pinned;
-      if (this.#linked && this.address !== undefined) {
-        const entry = this.#entry;
-        this.#entry = undefined;
-        const there = entry !== undefined || (await this.#page.lives());
-        if (!there) {
-          this.#show(previewEnded(this.address));
-          return false;
-        }
-        if (entry === undefined && !this.#onScreen) return false;
-        this.#onScreen = false;
-        this.#openedAt = Date.now();
-        this.#page.enter(this.address, entry ?? "/");
-        return false;
-      }
       if (!isInstalled()) {
         this.#show(missing(size));
         return false;
       }
       const now = await status();
-      const screen =
-        this.address === undefined
-          ? screenOf(now, partIn(FOLDER)?.protocol ?? 0, size)
-          : now.addresses.includes(this.address)
-            ? undefined
-            : previewEnded(this.address);
+      const screen = screenOf(now, partIn(FOLDER)?.protocol ?? 0, size);
       if (screen !== undefined) {
         if (screen === stopped && this.#startsCore) return true;
         this.#show(screen);
         return false;
       }
       this.#startsCore = false;
-      const origin = this.address ?? now.core.url;
+      const origin = now.core.url;
       if (origin === undefined) throw new Error("Workstation has no address.");
       const route = this.#route;
       this.#route = undefined;
@@ -384,11 +281,8 @@ export class CoreWindow {
   onInstalled: () => void = () => {};
 
   /** Another start of the app, or a command, asked for this window. */
-  come(route?: string, entry?: string): void {
-    if (entry !== undefined) {
-      this.#entry = entry;
-      void this.look();
-    } else if (this.address === undefined && this.#onScreen && !this.#busy) {
+  come(route?: string): void {
+    if (this.#onScreen && !this.#busy) {
       this.#startsCore = true;
       void this.look();
     }

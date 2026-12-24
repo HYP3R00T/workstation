@@ -2,15 +2,16 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
-import { test } from "node:test";
 import type { QuestionInfo, SessionList } from "@workstation/protocol";
+import { test } from "vitest";
 import { until } from "../testing/helpers.ts";
 import { scriptedCore } from "../testing/scripted-core.ts";
 
+/** There is no `script` to make a terminal. */
 const noTerminal = spawnSync("script", ["--version"]).error !== undefined;
 
 test("a card in the terminal waits for the owner's Allow, then takes the next line", {
-  skip: noTerminal && "there is no `script` to make a terminal",
+  skip: noTerminal,
 }, async () => {
   const s = await scriptedCore();
   const chat = spawn(

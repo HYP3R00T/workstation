@@ -4,7 +4,7 @@ import react from "@vitejs/plugin-react";
 import { defaultAllowedOrigins, defineConfig } from "vite";
 import { workstationDev } from "./dev.ts";
 
-// In development (scripts/dev.ts) Vite serves the app and passes the API and the login link to Core, so the browser sees
+// In development (pitchfork.toml) Vite serves the app and passes the API and the login link to Core, so the browser sees
 // one origin. Both listen on loopback only.
 const corePort = process.env.WORKSTATION_CORE_PORT ?? "7431";
 const core = `http://127.0.0.1:${corePort}`;

@@ -8,7 +8,8 @@ import { AnsweredBy } from "./sign-in.ts";
 /**
  * Who sent a message: the owner, another agent (a coordinator, a parent, a worker), Core itself, a schedule, or a
  * studio. A studio's code may have been written by an agent, so its messages are information, never the owner's word.
- * So is the page of a preview, a change to Workstation that is tried: what comes from there is no word of theirs either.
+ * `preview` was a changed page that was tried on real conversations. There are none any more, but what was written in one
+ * is still there, and is no word of the owner's either.
  */
 export const MessageSource = z.object({
   kind: z.enum(["owner", "agent", "system", "schedule", "studio", "preview"]),
@@ -50,7 +51,7 @@ export const WakeReason = z.enum([
   "notice",
   /** A studio sent it something: the owner's gesture there, or the studio's own event. */
   "studio_event",
-  /** Written in a preview of a change to Workstation. */
+  /** Written in a preview, when there were any. */
   "preview_message",
 ]);
 export type WakeReason = z.infer<typeof WakeReason>;
@@ -114,10 +115,4 @@ export const OWNER_MESSAGE: Provenance = provenance(
 export const PROGRAM_MESSAGE: Provenance = provenance(
   { kind: "owner", via: "program" },
   "owner_message",
-);
-
-/** Written in a preview: most likely by the owner, but its page is code that an agent wrote. */
-export const PREVIEW_MESSAGE: Provenance = provenance(
-  { kind: "preview" },
-  "preview_message",
 );

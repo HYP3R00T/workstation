@@ -1,4 +1,4 @@
-// Runs Core. With `--dev` it is Workstation Dev's (scripts/dev.ts): the web dev server (Vite) serves the web app and
+// Runs Core. With `--dev` it is Workstation Dev's (dev/): the web dev server (Vite) serves the web app and
 // proxies to Core, and login links point there; without it, Core serves the built web app itself, with `--page` at the page's own port too.
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -6,12 +6,10 @@ import { StorageTooNew } from "./conversation/host/open.ts";
 import { startCore } from "./core.ts";
 import { finishRestore } from "./lifecycle/restore.ts";
 import { DEFAULT_PORT, DEV_NAME, PAGE_PORT } from "./shared/address.ts";
-import { COPY } from "./shared/copy.ts";
 import { forgetLittleMemory } from "./shared/little-memory.ts";
 import { APP } from "./storage/app.ts";
 import { isUsual, resolveHome } from "./storage/home.ts";
 import { CoreAlreadyRunning } from "./storage/lock.ts";
-import { SHIPPED_STUDIOS } from "./studios/manifest.ts";
 
 forgetLittleMemory();
 
@@ -30,13 +28,13 @@ const pagePort = Number(process.env.WORKSTATION_WEB_PORT ?? PAGE_PORT);
 // Dev signs in every browser by itself, so it never runs on the owner's data, nor from the installed app.
 if (values.dev && (APP !== undefined || isUsual(resolveHome()))) {
   console.error(
-    "core: --dev needs data of its own. Start it with: mise run dev",
+    "core: --dev needs data of its own. Start it with: mise run dev:core",
   );
   process.exit(1);
 }
 const webOrigin = values.dev ? `http://${DEV_NAME}:${pagePort}` : undefined;
 
-// WORKSTATION_SCRIPTED=1 starts with the scripted stub model (`$ui-showcase`, trigger phrases) instead of the echo model.
+// WORKSTATION_SCRIPTED=1 starts with the scripted stub model (trigger phrases) instead of the echo model.
 const scripted = process.env.WORKSTATION_SCRIPTED === "1";
 const tokensPerSecond = Number(process.env.WORKSTATION_STUB_TPS ?? 60);
 
@@ -47,10 +45,7 @@ try {
     port,
     scripted,
     stubTokensPerSecond: tokensPerSecond,
-    // A preview (scripts/preview.ts) runs on a copy of the owner's data: it leaves interrupted turns alone.
-    studios: { shipped: SHIPPED_STUDIOS },
     ...(values.page ? { pagePort } : {}),
-    resume: process.env.WORKSTATION_NO_RESUME !== "1",
     ...(webOrigin === undefined
       ? { webDist: fileURLToPath(new URL("../../web/dist", import.meta.url)) }
       : { webOrigin }),
@@ -68,7 +63,7 @@ try {
     console.log(`core: ${signal}, stopping`);
     void core.close().then(() => process.exit(0));
   };
-  // SIGTERM (node --watch, systemd, scripts/merge-dev.ts) and SIGUSR2 stop gracefully: no new turns, running ones get
+  // SIGTERM (node --watch, systemd, cli/merge-dev.ts) and SIGUSR2 stop gracefully: no new turns, running ones get
   // up to WORKSTATION_DRAIN_SECONDS (90) to end; one still running then continues when Core starts again. A second
   // signal, or Ctrl-C, stops at once.
   const drainMs = Number(process.env.WORKSTATION_DRAIN_SECONDS ?? 90) * 1000;
@@ -85,11 +80,6 @@ try {
       stop(signal);
     });
   };
-  // The Workstation that made the copy takes it away then (previews/copy.ts).
-  if (COPY !== undefined)
-    setInterval(() => {
-      if (core.unused()) stop("nobody uses it");
-    }, 60_000).unref();
   process.once("SIGINT", () => stop("SIGINT"));
   process.on("SIGTERM", () => drain("SIGTERM"));
   process.on("SIGUSR2", () => drain("SIGUSR2"));

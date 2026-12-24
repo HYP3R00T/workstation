@@ -1,6 +1,6 @@
 # Running on Claude Code
 
-One setting, Preferences › Runs on, says which program all agents run on: pi, with the providers the owner connects, or the Claude Code installed on the computer. A third choice, both at once, is shown as coming soon and does nothing. The setting is for everything: Athena, projects, studios, schedules, titles.
+One setting says which program all agents run on: pi, with the providers the owner connects, or the Claude Code installed on the computer. A third choice, both at once, is shown as coming soon and does nothing. The setting is for everything: Athena, projects, studios, schedules, titles. It has a switch at the top of Preferences › About, where the state of the installed Claude Code is too, and a menu at the start of the status bar. A running answer ends on the program it began on; the next message goes to the other.
 
 Whatever Claude Code does itself is left to it: its tools for files, commands and the web, its helpers, its summaries, its MCP servers and plugins. Workstation adds what it lacks: Athena, memory, personas, schedules, studios, cards, the fence, and work that goes on after a crash. Its memory, personas, skills and conversations are the same on either program, so the setting can be changed back and forth.
 

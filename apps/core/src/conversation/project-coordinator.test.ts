@@ -13,7 +13,6 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
 import { promisify } from "node:util";
 import type {
   ConversationInfo,
@@ -22,6 +21,7 @@ import type {
   Project,
   Workspace,
 } from "@workstation/protocol";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
 import {
@@ -58,7 +58,7 @@ describe("project coordinator", () => {
       "the answer",
     );
 
-  before(async () => {
+  beforeAll(async () => {
     base = await mkdtemp(join(tmpdir(), "ws-coordinator-"));
     folder = join(base, "site");
     await mkdir(folder, { recursive: true });
@@ -84,7 +84,7 @@ describe("project coordinator", () => {
       instructions: "Always say heron.",
     });
   });
-  after(async () => {
+  afterAll(async () => {
     await core.close();
     await rm(base, { recursive: true, force: true });
   });

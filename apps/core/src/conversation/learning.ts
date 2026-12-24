@@ -68,10 +68,11 @@ const maybeSame = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => {
 function grouped(said: readonly Moment[], same: typeof sameRequest): Group[] {
   const groups: Group[] = [];
   for (const moment of said) {
-    // One that names a skill has something made for it already; an offer that was taken up is no request.
+    // One that names a skill has something made for it already; an offer that was taken up is no request
+    // (those from before name the skill make-things).
     if (
       isCorrection(moment.text) ||
-      /(^|\s)\$[a-z]|\bskill make-things\b/.test(moment.text)
+      /(^|\s)\$[a-z]|\bskill (workstation|make-things)\b/.test(moment.text)
     )
       continue;
     const words = subjectOf(moment.text);

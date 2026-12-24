@@ -16,14 +16,7 @@ export function widgetsRoutes({ on, options }: Api): void {
     await widgets.arrange(surface, layout);
   });
   on("GET", "/api/widgets/:name/page", (c, name) =>
-    c.sendApart(
-      widgetPage(
-        widgets.own.get(name).file.html,
-        c.flag("dark"),
-        // A preview's page could read it by code of its own.
-        c.session.preview === undefined,
-      ),
-    ),
+    c.sendApart(widgetPage(widgets.own.get(name).file.html, c.flag("dark"))),
   );
   on("POST", "/api/widgets/:name/answer", async (c, name) =>
     widgets.answer(name, (await c.body(WidgetAnswer)).value),

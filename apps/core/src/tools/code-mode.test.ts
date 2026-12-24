@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { test } from "node:test";
 import type { Project, Workspace } from "@workstation/protocol";
+import { test } from "vitest";
 import { allItems, until } from "../testing/helpers.ts";
 import { scriptedCore } from "../testing/scripted-core.ts";
 

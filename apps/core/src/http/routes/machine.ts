@@ -9,7 +9,6 @@ import {
   type MachineLoad,
   OpenIn,
   SetLoginStart,
-  type UpdateCheck,
 } from "@workstation/protocol";
 import { signedInAs } from "../../auth/auth.ts";
 import { givenIn } from "../../conversation/host/recording.ts";
@@ -20,7 +19,7 @@ import { licences } from "../../machine/licences.ts";
 import { findOpenInApps, openIn } from "../../machine/open-in.ts";
 import { Programs } from "../../machine/programs.ts";
 import { RequestError } from "../../shared/errors.ts";
-import { type Api, type Call, ownersYes } from "../router.ts";
+import { type Api, ownersYes } from "../router.ts";
 
 const unfenced = () => {
   const fence = fenceState();
@@ -52,33 +51,6 @@ export function machineRoutes({ on, options }: Api): void {
       });
       return started;
     },
-    202,
-  );
-  // A trial: what going back would cost, and the owner's Keep and Go back.
-  on("GET", "/api/trial/back", () => updates.wayBack());
-  /** What the owner does with the version on trial, written down once it was done. */
-  const endTrial = async (
-    c: Call,
-    what: string,
-    end: () => Promise<UpdateCheck>,
-  ) => {
-    const by = signedInAs(ownersYes(c));
-    const { trial } = await updates.state();
-    const now = await end();
-    conversation.env.record.add({
-      kind: "yes",
-      who: "You",
-      text: `${what} ${trial?.commit}, the version on trial\n${givenIn(by)}`,
-    });
-    return now;
-  };
-  on("POST", "/api/trial/keep", (c) =>
-    endTrial(c, "Keep", () => updates.keep()),
-  );
-  on(
-    "POST",
-    "/api/trial/back",
-    (c) => endTrial(c, "Go back from", () => updates.back()),
     202,
   );
   // Backups: made and restored apart from Core. A restore restarts it.

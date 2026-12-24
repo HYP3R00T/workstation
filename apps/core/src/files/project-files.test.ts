@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import {
   projectFilePath,
   readProjectFile,
@@ -14,7 +14,7 @@ describe("project files", () => {
   let folder: string;
   let outside: string;
 
-  before(async () => {
+  beforeAll(async () => {
     home = await mkdtemp(join(tmpdir(), "files-"));
     folder = join(home, "site");
     outside = join(home, "secret.txt");
@@ -24,7 +24,7 @@ describe("project files", () => {
     await writeFile(outside, "do not read");
     await symlink(outside, join(folder, "link.txt"));
   });
-  after(() => rm(home, { recursive: true, force: true }));
+  afterAll(() => rm(home, { recursive: true, force: true }));
 
   test("relative and absolute paths inside the folder resolve; others do not", () => {
     assert.equal(relativeTo(folder, "out/brief.html"), "out/brief.html");

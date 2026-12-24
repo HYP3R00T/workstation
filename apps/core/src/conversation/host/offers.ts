@@ -76,7 +76,7 @@ export class Offers extends HostPart {
     const { conversations, ...because } = asked.signal;
     return this.host.proposals.propose({
       target: "",
-      offer: `I have asked for this in ${conversations} conversations lately, last as: "${because.text}"\n\nMake something of it, so that I need not explain it again. Read the skill make-things, look at how it was done before, and tell me first what you would make and for where.`,
+      offer: `I have asked for this in ${conversations} conversations lately, last as: "${because.text}"\n\nMake something of it, so that I need not explain it again. Read the skill workstation, look at how it was done before, and tell me first what you would make and for where.`,
       because,
       reason: `You asked for this in ${conversations} conversations.`,
       conversationId: asked.last.conversation,

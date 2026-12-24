@@ -1,7 +1,7 @@
 // What an agent's program could try on the desktop app, on the app as it is packed. It needs that and an invisible
-// desktop to run on, so it is skipped unless it is given the folder scripts/pack.ts made:
+// desktop to run on, so an ordinary run skips it. testing/packed.ts packs the app and gives it to the tests:
 //
-//   WORKSTATION_DESKTOP_APP=<folder>/workstation-desktop-x64 node --test apps/desktop/src/fence.test.ts
+//   pnpm exec vitest run --config apps/desktop/vitest.packed.config.ts
 import assert from "node:assert/strict";
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import {
@@ -17,8 +17,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
+import { afterAll, beforeAll, describe, inject, test } from "vitest";
 import { fenced, openFence } from "../../core/src/fence/fence.ts";
 import { guard } from "../../core/src/fence/guard.ts";
 import {
@@ -26,15 +26,12 @@ import {
   guardedOf,
   resolveHome,
 } from "../../core/src/storage/home.ts";
-import { noDesk, openDesk } from "./testing/desk.ts";
+import { openDesk } from "./testing/desk.ts";
 
-const APP = process.env.WORKSTATION_DESKTOP_APP;
+const APP = inject("app");
 const SECRET = "the-sign-in";
 const fence = await openFence();
-const skip =
-  APP === undefined
-    ? "no packed app was given"
-    : (noDesk ?? (fence.on ? false : fence.why));
+const skip = APP === undefined || !fence.on;
 
 const base = mkdtempSync(join(tmpdir(), "wsd-"));
 const root = join(base, "home");
@@ -94,7 +91,7 @@ const start = (...args: string[]) =>
   spawn(program, args, { env, stdio: "ignore" });
 
 describe("an agent's program and the desktop app", { skip }, () => {
-  before(async () => {
+  beforeAll(async () => {
     mkdirSync(root);
     guard(guardedOf(resolveHome(root), dataFolderAt(join(base, "data"))));
     ({ desk, env } = await openDesk(base));
@@ -108,7 +105,7 @@ describe("an agent's program and the desktop app", { skip }, () => {
     // No Core runs here to sign in to, so this stands for the sign-in the app would keep.
     writeFileSync(join(kept, "sign-in"), SECRET);
   });
-  after(async () => {
+  afterAll(async () => {
     app?.kill();
     await delay(1500);
     app?.kill("SIGKILL");

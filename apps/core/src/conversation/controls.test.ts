@@ -4,13 +4,13 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
 import type {
   ConversationInfo,
   Item,
   UsageSummary,
   Workspace,
 } from "@workstation/protocol";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
 import {
@@ -52,7 +52,7 @@ describe("Durable's conversation controls", () => {
       `${count} answers`,
     );
 
-  before(async () => {
+  beforeAll(async () => {
     home = await mkdtemp(join(tmpdir(), "workstation-controls-test-"));
     core = await startCore({
       scripted: true,
@@ -75,7 +75,7 @@ describe("Durable's conversation controls", () => {
     });
   });
 
-  after(async () => {
+  afterAll(async () => {
     await core.close();
     await rm(home, { recursive: true, force: true });
   });
@@ -417,7 +417,7 @@ describe("compaction", () => {
   let core: RunningCore;
   let cookie: string;
 
-  before(async () => {
+  beforeAll(async () => {
     home = await mkdtemp(join(tmpdir(), "workstation-compact-test-"));
     core = await startCore({
       scripted: true,
@@ -430,7 +430,7 @@ describe("compaction", () => {
     cookie = await signIn(core.url, core.home.token);
   });
 
-  after(async () => {
+  afterAll(async () => {
     await core.close();
     await rm(home, { recursive: true, force: true });
   });

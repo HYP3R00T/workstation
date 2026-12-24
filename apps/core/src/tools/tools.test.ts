@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
 import type {
   ConversationInfo,
   ConversationSetup,
@@ -12,6 +11,7 @@ import type {
   ToolCatalog,
   Workspace,
 } from "@workstation/protocol";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
 import {
@@ -68,7 +68,7 @@ describe("tools and a conversation's setup", () => {
   let project: Project;
   let conversation: ConversationInfo;
 
-  before(async () => {
+  beforeAll(async () => {
     home = await mkdtemp(join(tmpdir(), "workstation-tools-test-"));
     folder = join(home, "site");
     await mkdir(folder);
@@ -100,7 +100,7 @@ describe("tools and a conversation's setup", () => {
     ).body;
   });
 
-  after(async () => {
+  afterAll(async () => {
     await core.close();
     await rm(home, { recursive: true, force: true });
   });

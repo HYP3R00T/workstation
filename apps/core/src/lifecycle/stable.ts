@@ -9,8 +9,10 @@ import {
   type StableChoice,
   stableChoices,
 } from "../shared/version.ts";
-import { FIRST } from "./changes.ts";
 import { listReleases, REPOSITORY } from "./releases.ts";
+
+/** Came before there were releases, so GitHub lists none of it. */
+const FIRST = "0.1.0";
 
 const run = promisify(execFile);
 const gh = async (...args: string[]): Promise<string> =>
@@ -32,7 +34,7 @@ export type Candidate = {
 export async function stableCandidate(): Promise<Candidate> {
   const all = await listReleases("dev");
   const newest = all.find((one) => one.dev);
-  const last = all.find((one) => !one.dev)?.version ?? FIRST.version;
+  const last = all.find((one) => !one.dev)?.version ?? FIRST;
   const [from, to] = [readVersion(last), readVersion(newest?.version ?? "")];
   if (newest === undefined || from === undefined || to === undefined)
     throw new Error("There is no dev version yet.");

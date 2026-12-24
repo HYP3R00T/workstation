@@ -6,13 +6,13 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
 import type {
   AddOnChoice,
   AddOnList,
   AddOnLook,
   StudioInfo,
 } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";
 
 let s: ScriptedCore;
@@ -95,7 +95,7 @@ const signedInAs = (password: string) =>
     `[credential]\n\thelper = "!f() { test $1 = get && echo username=me && echo password=${password}; }; f"\n`,
   );
 
-before(async () => {
+beforeAll(async () => {
   base = await mkdtemp(join(tmpdir(), "workstation-private-"));
   process.env.GIT_CONFIG_GLOBAL = join(base, "config");
   await writeFile(join(base, "config"), "");
@@ -104,7 +104,7 @@ before(async () => {
   site = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   s = await scriptedCore({ studios: { watch: false, localLinks: true } });
 });
-after(async () => {
+afterAll(async () => {
   await s.close();
   server.close();
   if (usualConfig === undefined) delete process.env.GIT_CONFIG_GLOBAL;

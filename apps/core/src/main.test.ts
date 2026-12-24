@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { test } from "vitest";
 
 test("Workstation Dev, which signs every browser in, does not start on the owner's data", () => {
   const user = mkdtempSync(join(tmpdir(), "ws-main-"));

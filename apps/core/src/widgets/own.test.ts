@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
 import type { OwnWidget, WidgetState } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
 import {
@@ -28,7 +28,7 @@ const page = (fields: string, html = "<p>Hello</p>") =>
 const find = (id: string, is: (widget: OwnWidget) => boolean) =>
   until(async () => (await own()).find((item) => item.id === id && is(item)));
 
-before(async () => {
+beforeAll(async () => {
   base = await mkdtemp(join(tmpdir(), "ws-own-widgets-"));
   core = await startCore({
     scripted: true,
@@ -41,7 +41,7 @@ before(async () => {
   cookie = await signIn(core.url, core.home.token);
 });
 
-after(async () => {
+afterAll(async () => {
   await core.close();
   await rm(base, { recursive: true, force: true });
 });

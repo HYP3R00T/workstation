@@ -187,7 +187,7 @@ const makeTool = defineTool({
   name: NAME,
   deferred: true,
   description:
-    'Make and change skills, personas (agent profiles), custom tools (a script, or a workflow of steps) and connections to MCP servers, which are files. Read the skill `make-things` first: it says which kind fits a wish and how each file looks. "list": those here. "read": one whole. "create" and "update": write the whole file; a skill or persona counts at once, a tool or server waits for the person\'s yes. "test": check the file, run a tool on `input`, or start a server. "allow": ask the person to let agents use a tool or server; they see its file. "move": to another level. "delete": asks first. Levels: "everywhere", every project; "project", this one only; "studio", the studio this conversation is about. Choose from the wish and say which you chose.',
+    'Make and change skills, personas (agent profiles), custom tools (a script, or a workflow of steps) and connections to MCP servers, which are files. Read the skill `workstation` first: it says which kind fits a wish, and the files beside it how each looks. "list": those here. "read": one whole. "create" and "update": write the whole file; a skill or persona counts at once, a tool or server waits for the person\'s yes. "test": check the file, run a tool on `input`, or start a server. "allow": ask the person to let agents use a tool or server; they see its file. "move": to another level. "delete": asks first. Levels: "everywhere", every project; "project", this one only; "studio", the studio this conversation is about. Choose from the wish and say which you chose.',
   parameters: obj({
     action: oneOf([
       "list",
@@ -309,7 +309,7 @@ export function makeGroup(): ToolGroupEntry {
         card: {
           use: "A way of working, a role or a script that will be needed again.",
           avoid: "Something for this one time.",
-          with: ["make-things"],
+          with: ["workstation"],
         },
       },
       {

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, beforeEach, test } from "node:test";
+import { afterAll, beforeAll, beforeEach, test } from "vitest";
 import { studioDatabase } from "./database.ts";
 import { type Back, Steps } from "./steps.ts";
 
@@ -13,10 +13,10 @@ let steps: Steps;
 let told = 0;
 let db: ReturnType<typeof studioDatabase>;
 let n = 0;
-before(async () => {
+beforeAll(async () => {
   folder = await mkdtemp(join(tmpdir(), "ws-db-"));
 });
-after(() => rm(folder, { recursive: true, force: true }));
+afterAll(() => rm(folder, { recursive: true, force: true }));
 
 const TABLES = [
   `CREATE TABLE lists(id INTEGER PRIMARY KEY, "the name" TEXT);

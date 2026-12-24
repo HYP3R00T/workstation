@@ -1,50 +1,53 @@
 import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
-import { test } from "node:test";
 import type { StudioInfo, StudioList } from "@workstation/protocol";
+import { test, vi } from "vitest";
+import {
+  retryStudio,
+  screensToCome,
+  showStudios,
+  studioSaid,
+} from "./runtime.ts";
 
 // The frame and Core, stood in for: what is counted is how often each is asked.
-type Fake = { runs: string[]; reads: number; fail: boolean };
-const fake: Fake = { runs: [], reads: 0, fail: false };
-Object.assign(globalThis, { fake });
-const stand = (code: string) =>
-  `data:text/javascript,${encodeURIComponent(code)}`;
-const STANDS: Record<string, string> = {
-  "./frame.ts": stand(`
-    export const FRAME = { src: "", sandbox: "" };
-    export const lookNow = () => ({});
-    export const connect = (frame, start, hear) => {
-      const { studio } = start();
-      fake.runs.push(studio.id + " " + studio.webVersion);
-      setTimeout(() => hear(fake.fail
-        ? { say: "failed", problem: "broken" }
-        : { say: "added", screens: [{ id: "main", title: "Main" }], cards: [], widgets: [] }), 5);
-      return { end() {} };
-    };`),
-  "@/lib/api.ts": stand(`
-    export const read = async () => undefined;
-    export const request = async (method) => {
-      if (method === "GET") fake.reads++;
-      await new Promise((done) => setTimeout(done, 5));
-      return { ok: true, value: { code: "", css: "", media: "" } };
-    };`),
-};
-const hooks = registerHooks({
-  resolve: (specifier, context, next) =>
-    STANDS[specifier] === undefined
-      ? next(specifier, context)
-      : { url: STANDS[specifier], shortCircuit: true },
-});
-Object.assign(globalThis, {
-  document: {
-    createElement: () => ({ setAttribute() {}, remove() {} }),
-    body: { append() {} },
+const fake = vi.hoisted(() => ({
+  runs: [] as string[],
+  reads: 0,
+  fail: false,
+}));
+type Start = () => { studio: { id: string; webVersion: number } };
+vi.mock("./frame.ts", () => ({
+  FRAME: { src: "", sandbox: "" },
+  lookNow: () => ({}),
+  connect: (_frame: unknown, start: Start, hear: (said: object) => void) => {
+    const { studio } = start();
+    fake.runs.push(`${studio.id} ${studio.webVersion}`);
+    setTimeout(
+      () =>
+        hear(
+          fake.fail
+            ? { say: "failed", problem: "broken" }
+            : {
+                ...{ say: "added", screens: [{ id: "main", title: "Main" }] },
+                ...{ cards: [], widgets: [] },
+              },
+        ),
+      5,
+    );
+    return { end() {} };
   },
+}));
+vi.mock("@/lib/api.ts", () => ({
+  read: async () => undefined,
+  request: async (method: string) => {
+    if (method === "GET") fake.reads++;
+    await new Promise((done) => setTimeout(done, 5));
+    return { ok: true, value: { code: "", css: "", media: "" } };
+  },
+}));
+vi.stubGlobal("document", {
+  createElement: () => ({ setAttribute() {}, remove() {} }),
+  body: { append() {} },
 });
-const { retryStudio, screensToCome, showStudios, studioSaid } = await import(
-  "./runtime.ts"
-);
-hooks.deregister();
 
 const studio = (webVersion: number, enabled = true) =>
   ({

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { PageQuery, SendMessage, ServerEvent } from "./index.ts";
 
 test("SendMessage needs a UUID client ID and some text", () => {

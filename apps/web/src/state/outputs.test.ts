@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import type { Item } from "@workstation/protocol";
+import { test } from "vitest";
 import { outputsOf } from "./outputs.ts";
 
 const text = (value: string) => ({

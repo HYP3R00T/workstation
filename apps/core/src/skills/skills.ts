@@ -137,9 +137,7 @@ export async function skillText(skill: FoundSkill): Promise<string> {
 export async function expandSkillCommand(
   text: string,
   skills: readonly FoundSkill[],
-): Promise<
-  { text: string; enable?: string[] } | { missing: string } | undefined
-> {
+): Promise<{ text: string } | { missing: string } | undefined> {
   const match = /^\/skill:([A-Za-z0-9._-]+)(?:\s+([\s\S]*))?$/.exec(
     text.trim(),
   );
@@ -154,9 +152,6 @@ export async function expandSkillCommand(
     text: [await skillText(skill), ...(rest === "" ? [] : ["", rest])].join(
       "\n",
     ),
-    ...(skill.enableToolGroups === undefined
-      ? {}
-      : { enable: skill.enableToolGroups }),
   };
 }
 
@@ -167,7 +162,7 @@ export async function expandSkillCommand(
 export async function expandSkillMentions(
   text: string,
   skills: readonly FoundSkill[],
-): Promise<{ text: string; enable?: string[] } | undefined> {
+): Promise<{ text: string } | undefined> {
   const names = [
     ...new Set(
       [...text.matchAll(/(?<![\w$])\$([A-Za-z0-9][A-Za-z0-9._-]*)/g)].map(
@@ -182,12 +177,8 @@ export async function expandSkillMentions(
     .filter((skill): skill is FoundSkill => skill !== undefined);
   if (used.length === 0) return undefined;
   const loaded = await Promise.all(used.map((skill) => skillText(skill)));
-  const enable = [
-    ...new Set(used.flatMap((skill) => skill.enableToolGroups ?? [])),
-  ];
   return {
     text: [...loaded, "", text.trim()].join("\n"),
-    ...(enable.length === 0 ? {} : { enable }),
   };
 }
 

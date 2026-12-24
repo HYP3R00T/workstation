@@ -5,13 +5,13 @@ import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { after, before, test } from "node:test";
 import type {
   AgentDefCatalog,
   HookList,
   Project,
   SkillCatalog,
 } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import { until } from "../testing/helpers.ts";
 import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";
 
@@ -19,13 +19,13 @@ let home: string;
 let s: ScriptedCore;
 let one: { project: Project; folder: string };
 let two: { project: Project; folder: string };
-before(async () => {
+beforeAll(async () => {
   home = await mkdtemp(join(tmpdir(), "ws-levels-"));
   s = await scriptedCore({ userHome: home });
   one = await project("One");
   two = await project("Two");
 });
-after(async () => {
+afterAll(async () => {
   await s.close();
   await rm(home, { recursive: true, force: true });
 });

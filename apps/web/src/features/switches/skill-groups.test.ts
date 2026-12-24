@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { groupSkills, tally } from "./skill-groups.ts";
 
 const skill = (name: string, group: "claude" | "agnostic" | "project") => ({

@@ -1,11 +1,10 @@
-// `mise run behaviour`: starts the tests with a real model, after showing what they may cost and a yes typed here. It
+// `pnpm --filter @workstation/core test:live`: starts the tests with a real model, after showing what they may cost and a yes typed here. It
 // needs a terminal, so nothing starts them by itself.
 import { spawnSync } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
-import { fileURLToPath } from "node:url";
 import { silentLogger } from "../src/logging/logger.ts";
 import { createEchoProvider } from "../src/providers/echo.ts";
 import { ProviderHost } from "../src/providers/host.ts";
@@ -58,17 +57,11 @@ const terminal = createInterface({
 const answer = await terminal.question("Start? (y/N) ");
 terminal.close();
 if (!/^y(es)?$/i.test(answer.trim())) process.exit(0);
-const here = fileURLToPath(new URL(".", import.meta.url));
 const { status } = spawnSync(
-  process.execPath,
-  [
-    "--test",
-    "--test-concurrency=1",
-    join(here, "behaviour.live.ts"),
-    join(here, "requests.live.ts"),
-    join(here, "work.live.ts"),
-  ],
+  "pnpm",
+  ["exec", "vitest", "run", "--config", "live/vitest.config.ts"],
   {
+    cwd: join(import.meta.dirname, ".."),
     stdio: "inherit",
     env: {
       ...process.env,

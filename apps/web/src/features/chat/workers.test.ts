@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import type { ConversationInfo, Workspace } from "@workstation/protocol";
+import { test } from "vitest";
 import { titleOf, workersOf } from "./workers.ts";
 
 const conversation = (change: Partial<ConversationInfo>): ConversationInfo => ({

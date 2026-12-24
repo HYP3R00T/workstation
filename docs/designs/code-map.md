@@ -13,11 +13,10 @@ Where things are and where new code goes. The aim is that a person or an agent f
 | `packages/ui`         | Components any project could use. Imports nothing else of this workspace                         |
 | `packages/parts`      | Large parts for studios' screens: board, calendar, timeline and more, each loaded where used     |
 | `packages/studio-api` | The types a studio is written against                                                            |
-| `studios/`            | The studios that come with Workstation: Git (the widgets on Home) and Video                       |
 
 ## Rules
 
-`scripts/structure.test.ts` checks these on every `mise run test`:
+`structure.test.ts`, in the root folder, checks these in every test run:
 
 - A source file stays under 600 lines. The few long ones are named in the test: lists, drawings and a shadcn file.
 - No files import each other in a circle.
@@ -51,6 +50,7 @@ Name a file for the one thing it holds, and begin it with a comment that says wh
 | `files/`                               | Folders and files: pickers, git summaries, terminals, documents as text, copies for undo                          |
 | `pack/`, `lifecycle/`, `cli/`          | Making the package; installing, moving and going back; the command `workstation` ([Parts](parts.md))              |
 | `worktrees/`                           | Dev worktrees and finished work                                                                                   |
+| `dev/`                                 | Workstation Dev: its fence, its desktop window, and starting it for Athena ([Development](../development.md#workstation-dev)) |
 | `fence/`                               | What keeps agents' programs and Core's own file reads away from Core's keys ([Safety](safety.md))                 |
 | `shared/`                              | Small things several folders need                                                                                 |
 

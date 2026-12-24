@@ -4,8 +4,8 @@ import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
 import type { Item } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import { allItems, until } from "../../testing/helpers.ts";
 import {
   type ScriptedCore,
@@ -17,7 +17,7 @@ import { findAbilities } from "./tool.ts";
 
 let s: ScriptedCore;
 let home: string;
-before(async () => {
+beforeAll(async () => {
   home = await mkdtemp(join(tmpdir(), "ws-abilities-"));
   const folder = join(home, "skills", "invoices");
   await mkdir(folder, { recursive: true });
@@ -27,7 +27,7 @@ before(async () => {
   );
   s = await scriptedCore({ adminMode: "full", data: home });
 });
-after(async () => {
+afterAll(async () => {
   await s.close();
   await rm(home, { recursive: true, force: true });
 });
@@ -89,7 +89,7 @@ const ASKS: Record<string, string[]> = {
   admin_cleanup: ["clean up old conversations", "tidy conversations"],
   admin_usage: ["token usage", "how much did we spend"],
   admin_review: ["review my notes", "notes proposed for approval"],
-  admin_dev: ["run the dev preview", "try a change to Workstation"],
+  admin_dev: ["start Workstation Dev", "try a change to Workstation"],
   admin_merge: ["merge dev into main", "pull request for committed work"],
   admin_release: [
     "release the dev version as stable",

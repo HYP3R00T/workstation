@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
 import type { PromptList, ToolCatalog } from "@workstation/protocol";
+import { onTestFinished, test } from "vitest";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
 import { client, signIn } from "../testing/helpers.ts";
 
-test("cleared instructions and switches stay cleared after a restart", async (t) => {
+test("cleared instructions and switches stay cleared after a restart", async () => {
   const home = await mkdtemp(join(tmpdir(), "workstation-cleared-test-"));
   const open = async () => {
     const core = await startCore({
@@ -25,7 +25,7 @@ test("cleared instructions and switches stay cleared after a restart", async (t)
   };
 
   const cores: RunningCore[] = [];
-  t.after(async () => {
+  onTestFinished(async () => {
     for (const core of cores) await core.close();
     await rm(home, { recursive: true, force: true });
   });

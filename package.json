@@ -8,8 +8,7 @@
   "engines": {
     "node": ">=26"
   },
-  "scripts": {
-    "typecheck": "pnpm -r typecheck",
-    "test": "node scripts/test.ts"
+  "devDependencies": {
+    "vitest": "^5.1.2"
   }
 }

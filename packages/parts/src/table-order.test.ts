@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { inOrder, turned, typed } from "./table-order.ts";
 
 test("rows are sorted by what a column holds, empty cells last both ways", () => {

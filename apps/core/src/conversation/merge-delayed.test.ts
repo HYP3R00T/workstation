@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Workspace } from "@workstation/protocol";
+import { test } from "vitest";
 import { allItems, signIn, until } from "../testing/helpers.ts";
 import { scriptedCore } from "../testing/scripted-core.ts";
 
@@ -52,9 +52,7 @@ syncBuiltinESMExports();
     child = spawn(
       process.execPath,
       [
-        fileURLToPath(
-          new URL("../../../../scripts/merge-dev.ts", import.meta.url),
-        ),
+        fileURLToPath(new URL("../cli/merge-dev.ts", import.meta.url)),
         "--repo",
         s.base,
         "--home",

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { commentsMessage, numbered } from "./line-comments.ts";
 
 test("each line has its number in the file, a removed one in the old file", () => {

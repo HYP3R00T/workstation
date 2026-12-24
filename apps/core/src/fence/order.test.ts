@@ -12,8 +12,8 @@ import {
 import { createServer } from "node:net";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { after, test } from "node:test";
 import { promisify } from "node:util";
+import { afterAll, test } from "vitest";
 
 // A home of its own, as in testing/throwaway-home.ts. The path of a socket has a longest length, so this one is short.
 const cache = join(homedir(), ".cache");
@@ -24,7 +24,7 @@ const { fenced, fenceState, openFence } = await import("./fence.ts");
 const { guard } = await import("./guard.ts");
 await openFence();
 const state = fenceState();
-after(() => rmSync(home, { recursive: true, force: true }));
+afterAll(() => rmSync(home, { recursive: true, force: true }));
 
 const own = join(home, "own");
 const scratch = join(own, "sandbox/a");
@@ -43,7 +43,7 @@ for (const [name, sandbox] of Object.entries({
     ...{ scratch, read: [], write: [home] },
   },
 }))
-  test(name, { skip: state.on ? false : state.why }, async () => {
+  test(name, { skip: !state.on }, async () => {
     // A place of its own: a fence that another program makes just as this one closes leaves an empty file there.
     const folder = sandbox === undefined ? "S" : "T";
     mkdirSync(join(own, folder));
@@ -69,7 +69,7 @@ for (const [name, sandbox] of Object.entries({
   },
 }))
   test(`a browser that closes while a command starts does not stop it, ${name}`, {
-    skip: state.on ? false : state.why,
+    skip: !state.on,
   }, async () => {
     const browser = mkdtempSync(join(own, "B"));
     const socket = join(browser, "SingletonSocket");

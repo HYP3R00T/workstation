@@ -1,11 +1,11 @@
 // The `widgets` tool: "show me X on Home" from the first call to the page, and what stays the person's to allow.
 import assert from "node:assert/strict";
-import { after, before, test } from "node:test";
 import type {
   ConversationInfo,
   Project,
   WidgetState,
 } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import {
   type ScriptedCore,
   scriptedCore,
@@ -13,12 +13,12 @@ import {
 
 let s: ScriptedCore;
 let id: number;
-before(async () => {
+beforeAll(async () => {
   s = await scriptedCore();
   id = (await s.request<ConversationInfo>("POST", "/api/conversations", {}))
     .body.id;
 });
-after(() => s.close());
+afterAll(() => s.close());
 
 const widgets = (args: object) => s.tool(id, "widgets", args as never);
 const state = async () =>

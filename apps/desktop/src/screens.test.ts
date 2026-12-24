@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import type { Status } from "./command.ts";
 import { during, failed, missing, screenOf, stopped } from "./screens.ts";
 
 const status = (core: Status["core"], protocol = 1): Status => ({
-  ...{ protocol, core, web: { on: true }, desktop: {}, addresses: [] },
+  ...{ protocol, core, web: { on: true }, desktop: {} },
 });
 
 test("opens the page only when Core runs and speaks the same", () => {

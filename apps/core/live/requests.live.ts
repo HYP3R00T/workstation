@@ -5,8 +5,8 @@ import { readFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
 import type { Project } from "@workstation/protocol";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import { REQUESTS } from "../src/testing/requests.ts";
 import { LiveCore, MODEL, TURN_MS, told } from "./harness.ts";
 
@@ -16,7 +16,7 @@ describe(`requests with ${MODEL}`, { timeout: TURN_MS * 8 }, () => {
   let folder: string;
   let site: Server;
 
-  before(async () => {
+  beforeAll(async () => {
     live = await LiveCore.start();
     folder = await live.folder("page", {
       "index.html":
@@ -30,7 +30,7 @@ describe(`requests with ${MODEL}`, { timeout: TURN_MS * 8 }, () => {
     await new Promise<void>((resolve) => site.listen(0, "127.0.0.1", resolve));
   });
 
-  after(async () => {
+  afterAll(async () => {
     site?.close();
     await live?.close();
   });

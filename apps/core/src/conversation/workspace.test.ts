@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
 import type {
   ConversationInfo,
   FolderListing,
@@ -13,6 +12,7 @@ import type {
   UsageBreakdown,
   Workspace,
 } from "@workstation/protocol";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
 import {
@@ -37,7 +37,7 @@ describe("projects, sections and conversations", () => {
   const workspace = async () =>
     (await request<Workspace>("GET", "/api/workspace")).body;
 
-  before(async () => {
+  beforeAll(async () => {
     home = await mkdtemp(join(tmpdir(), "workstation-workspace-test-"));
     folder = join(home, "site");
     await mkdir(folder);
@@ -54,7 +54,7 @@ describe("projects, sections and conversations", () => {
     cookie = await signIn(core.url, core.home.token);
   });
 
-  after(async () => {
+  afterAll(async () => {
     await core.close();
     await rm(home, { recursive: true, force: true });
   });

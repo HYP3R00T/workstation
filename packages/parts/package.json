@@ -11,8 +11,7 @@
     "./*": "./src/*.tsx"
   },
   "scripts": {
-    "typecheck": "tsc",
-    "test": "node --test --test-force-exit"
+    "typecheck": "tsc"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.2",

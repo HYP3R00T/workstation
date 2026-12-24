@@ -10,7 +10,6 @@ import {
   ModelRef,
   OWNER_MESSAGE,
   PageQuery,
-  PREVIEW_MESSAGE,
   PROGRAM_MESSAGE,
   type Provenance,
   ResetRequest,
@@ -43,7 +42,7 @@ const TraceQuery = z.object({
 /** Messages may carry images. */
 const MAX_MESSAGE_BYTES = 64 * 1024 * 1024;
 
-/** What a preview or a program may say: an answer on a card, a studio's selection and a yes are the owner's. */
+/** What a program may say: an answer on a card, a studio's selection and a yes are the owner's. */
 const wordsOf = ({ clientId, text, images, files }: SendMessage) => ({
   clientId,
   text,
@@ -64,13 +63,7 @@ export function conversationsRoutes({ on, options }: Api): void {
     "/api/conversations",
     async (c) => {
       const asked = await c.body(CreateConversation, MAX_MESSAGE_BYTES);
-      const { message } = asked;
-      return c.session.preview === undefined
-        ? conversation.conversations.createConversation(asked, ownerWith(c))
-        : conversation.conversations.createConversation(
-            { ...asked, message: message && wordsOf(message) },
-            PREVIEW_MESSAGE,
-          );
+      return conversation.conversations.createConversation(asked, ownerWith(c));
     },
     created,
   );
@@ -92,17 +85,13 @@ export function conversationsRoutes({ on, options }: Api): void {
   });
   on("POST", "/api/conversations/:n/messages", async (c, id) => {
     const message = await c.body(SendMessage, MAX_MESSAGE_BYTES);
-    const preview = c.session.preview !== undefined;
     // An answer on a card is one, however it comes.
-    if (!preview && message.card !== undefined) ownersYes(c);
-    if (!preview && !c.waits)
-      return conversation.messages.send(id, message, ownerWith(c));
+    if (message.card !== undefined) ownersYes(c);
+    if (!c.waits) return conversation.messages.send(id, message, ownerWith(c));
     return conversation.messages.send(
       id,
       { ...wordsOf(message), mode: message.mode },
-      preview
-        ? PREVIEW_MESSAGE
-        : { ...PROGRAM_MESSAGE, by: signedInAs(c.session) },
+      { ...PROGRAM_MESSAGE, by: signedInAs(c.session) },
     );
   });
   on("GET", "/api/conversations/:n/messages/:n", async (_, id, entry) => {

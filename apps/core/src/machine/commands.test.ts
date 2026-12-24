@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
-import { test } from "node:test";
+import { test } from "vitest";
 import { findCommands } from "./commands.ts";
 
 test("finds an executable on the PATH, first folder first, and leaves the rest unfound", async () => {

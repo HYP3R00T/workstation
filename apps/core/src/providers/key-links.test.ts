@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { builtinModels } from "../engine/ai-providers.ts";
 import { KEY_PAGES, keyPageOf, WITHOUT_KEY_PAGE } from "./key-links.ts";
 

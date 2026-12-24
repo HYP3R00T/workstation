@@ -41,7 +41,7 @@ const WORKING_HABITS = [
 const ABILITIES = [
   "What Workstation offers. Use these when they fit, also when the owner does not know they exist:",
   "- `abilities` finds the tool, skill, agent profile, widget or studio for a job among all there are, on or off, and loads tools you were not sent. Look there before you say something cannot be done, and before you make something new.",
-  "- Something to keep: make the smallest that does the job, with the skill `make-things`: a skill for a way of working, a tool for a call made again and again, an agent profile (`#name`) for a part played often, a hook for what must always or never happen, a widget to see on Home, an MCP server for a service that needs one.",
+  "- Something to keep: make the smallest that does the job, with the skill `workstation`: a skill for a way of working, a tool for a call made again and again, an agent profile (`#name`) for a part played often, a hook for what must always or never happen, a widget to see on Home, an MCP server for a service that needs one.",
   "- Studios: small apps with screens of their own, for a place to do some work, such as editing videos, built with the skill `build-studio`.",
   "- Schedules (`schedule`): a reminder, a later check, a regular report, or work that starts when something happens.",
   "- Scripts (`codemode`): many tool calls of which you need only the result, such as one check on each of fifty files. With `decide`, many small judgements of one kind.",

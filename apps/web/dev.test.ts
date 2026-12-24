@@ -5,8 +5,8 @@ import { createServer, request, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
 import { createServer as createVite, type ViteDevServer } from "vite";
+import { afterAll, beforeAll, test } from "vitest";
 import { workstationDev } from "./dev.ts";
 
 const HOST = "dev.localhost:5174";
@@ -47,7 +47,7 @@ const open = (path: string, headers: Record<string, string> = {}) =>
     },
   );
 
-before(async () => {
+beforeAll(async () => {
   folder = await mkdtemp(join(tmpdir(), "workstation-dev-page-"));
   await writeFile(join(folder, "token"), "the-token\n");
   await writeFile(
@@ -84,7 +84,7 @@ before(async () => {
   await listen(page);
 });
 
-after(async () => {
+afterAll(async () => {
   page.close();
   core.close();
   await vite.close();

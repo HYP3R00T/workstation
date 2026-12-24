@@ -28,12 +28,6 @@ export const stopped: Screen = {
   button: { label: "Start", deed: "start" },
 };
 
-export const previewEnded = (address: string): Screen => ({
-  title: "This preview has ended",
-  text: `No Workstation answers at ${address}.`,
-  button: { label: "Look again", deed: "look" },
-});
-
 export const notOpened: Screen = {
   title: "Workstation did not open",
   text: "Look again in a moment.",

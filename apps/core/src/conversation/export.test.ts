@@ -1,13 +1,13 @@
 // A conversation taken out as a document: what was said and shown is there, secrets and tool output are not.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { test } from "node:test";
 import type {
   ConversationInfo,
   ExportedConversation,
   Item,
   Page,
 } from "@workstation/protocol";
+import { test } from "vitest";
 import { redactKeys } from "../logging/redact.ts";
 import { until } from "../testing/helpers.ts";
 import { scriptedCore } from "../testing/scripted-core.ts";

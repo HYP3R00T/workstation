@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import { type RunningCore, startCore } from "../core.ts";
 import { signIn } from "../testing/helpers.ts";
 import { createLogger } from "./logger.ts";
@@ -16,10 +16,10 @@ const lines = async (dir: string) =>
 
 describe("Logging", () => {
   let dir: string;
-  before(async () => {
+  beforeAll(async () => {
     dir = await mkdtemp(join(tmpdir(), "workstation-log-test-"));
   });
-  after(async () => {
+  afterAll(async () => {
     await rm(dir, { recursive: true, force: true });
   });
 
@@ -94,7 +94,7 @@ describe("Logging", () => {
   describe("in Core", () => {
     let home: string;
     let core: RunningCore;
-    before(async () => {
+    beforeAll(async () => {
       home = await mkdtemp(join(tmpdir(), "workstation-log-core-test-"));
       core = await startCore({
         scripted: true,
@@ -103,7 +103,7 @@ describe("Logging", () => {
         logToConsole: false,
       });
     });
-    after(async () => {
+    afterAll(async () => {
       await core.close();
       await rm(home, { recursive: true, force: true });
     });

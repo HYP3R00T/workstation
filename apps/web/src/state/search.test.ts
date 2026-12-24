@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { snippetRuns } from "./search.ts";
 
 test("a snippet is cut close to its first match, and its matches stand apart", () => {

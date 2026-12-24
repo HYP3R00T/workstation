@@ -19,5 +19,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["vite.config.ts", "dev.ts", "dev.test.ts", "node-alias.ts"]
+  "include": ["vite.config.ts", "dev.ts", "dev.test.ts"]
 }

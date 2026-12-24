@@ -2,8 +2,6 @@
 //
 // It answers from what the conversation's last user message says, the same way every time, so a retry after a crash
 // writes the same answer again:
-// - "ui showcase" (what `$ui-showcase` sends) walks every kind of thing the conversation draws, one step per turn: see
-//   showcase.ts; it fails twice with a rate limit before its long answer, so grouped errors show;
 // - "read the file <path>" makes it call the `read` tool, then answer with what the tool returned;
 // - "ask me text", "ask me single", "ask me multi" or "ask me confirm" makes it ask that kind of question with `ask_human`;
 // - "script ask me text" does the same from a `codemode` script, as a model that batches its calls does;
@@ -55,7 +53,6 @@ import {
   textOf,
   toolsOffered,
 } from "./read.ts";
-import { isShowcase, showcaseTurns, turnBlocks } from "./showcase.ts";
 
 const PARAGRAPH =
   "This is the stub model writing a long answer, so that streaming, paging and recovery can be seen and tested " +
@@ -76,9 +73,6 @@ const SAME_CONFIRM = {
 
 /** Tool results the "ask me then fail" route already failed after, so the retry goes on. */
 const failedOnce = new Set<string>();
-
-/** How many times the showcase has failed after each tool result, so each fails twice and then goes on. */
-const showcaseFailures = new Map<string, number>();
 
 /** The start of the id of a call that only looks for a tool. */
 export const FINDS = "find-";
@@ -128,26 +122,6 @@ export const answer: FauxResponseFactory = async (context, ...rest) => {
 
 const chosen: FauxResponseFactory = (context) => {
   const last = lastPrompt(context.messages);
-  if (isShowcase(lastUserText(context.messages)) && last !== undefined) {
-    const steps = showcaseTurns(new Set(toolsOffered(context.messages).keys()));
-    const index = resultsSinceUser(context.messages);
-    const step = steps[Math.min(index, steps.length - 1)];
-    if (step !== undefined) {
-      // Two rate limits before the long answer, so grouped errors show; the run is retried after each.
-      const key = `${last.role === "toolResult" ? last.toolCallId : ""}:${last.timestamp}`;
-      const failed = showcaseFailures.get(key) ?? 0;
-      if (step.ids.includes("long") && failed < 2) {
-        showcaseFailures.set(key, failed + 1);
-        return fauxAssistantMessage("", {
-          stopReason: "error",
-          errorMessage: `429: ${JSON.stringify({ error: { code: 429, message: "Resource has been exhausted (e.g. check quota).", status: "RESOURCE_EXHAUSTED", request_id: `req_${failed}showcase` } })}`,
-        });
-      }
-      return fauxAssistantMessage(turnBlocks(step, `showcase-${index}`), {
-        stopReason: step.call === undefined ? "stop" : "toolUse",
-      });
-    }
-  }
   const quiet = /\binvestigate quietly (\S+)/i.exec(
     lastUserText(context.messages),
   );

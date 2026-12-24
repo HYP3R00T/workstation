@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { hashOf, type Place, placeOf } from "./places.ts";
 
 test("every place survives the trip to an address and back", () => {
@@ -21,11 +21,21 @@ test("every place survives the trip to an address and back", () => {
     { kind: "project", projectId: "p1", tab: "board" },
     { kind: "conversation", id: 42 },
     { kind: "athena" },
-    { kind: "preview", id: "p4e867efdbd81" },
     { kind: "new" },
     { kind: "new", sectionId: "s1" },
   ];
   for (const place of places) assert.deepEqual(placeOf(hashOf(place)), place);
+});
+
+test("a link to a page that became part of another lands there", () => {
+  for (const [old, tab] of [
+    ["notifications", "application"],
+    ["runson", "about"],
+  ])
+    assert.deepEqual(placeOf(`#/preferences/${old}`), {
+      kind: "preferences",
+      tab,
+    });
 });
 
 test("an address that names no place gives nothing", () => {

@@ -14,7 +14,6 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
 import type {
   ClaudeCodeStatus,
   Preferences,
@@ -22,8 +21,10 @@ import type {
   SubscriptionUsage,
   Workspace,
 } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import type { RunningCore } from "../core.ts";
 import { startCore } from "../core.ts";
+import { CODE } from "../storage/app.ts";
 import {
   createFakeProvider,
   FAKE_MODEL,
@@ -105,7 +106,7 @@ const starts = () =>
     .split("\n")
     .map((line) => JSON.parse(line) as string[]);
 
-before(async () => {
+beforeAll(async () => {
   mkdirSync(account);
   // Another plan the owner is signed in to, for pi.
   mkdirSync(join(folder, "machine", "core"), { recursive: true, mode: 0o700 });
@@ -132,13 +133,16 @@ before(async () => {
     ),
   });
 });
-after(async () => {
+afterAll(async () => {
   await core.close();
   rmSync(folder, { recursive: true, force: true });
 });
 
 test("Preferences shows the installed program, its account and what it brings", async () => {
-  const { body } = await request<ClaudeCodeStatus>("GET", "/api/claude-code");
+  const { body } = await request<ClaudeCodeStatus>(
+    "GET",
+    "/api/claude-code?servers",
+  );
   assert.deepEqual(
     { ...body, command: undefined },
     {
@@ -185,6 +189,19 @@ test("its steps are shown as Workstation's own, with their results and changes",
   assert.equal(existsSync(join(place, "a.txt")), false);
   // One process and one saved session answered both messages.
   assert.equal(readdirSync(join(account, "sessions")).length, 1);
+});
+
+test("it is told of the skills that ship with Workstation, with nothing set up in Claude Code", async () => {
+  await tell(await make(), "hello");
+  const started = starts().at(-1) ?? [];
+  const told = readFileSync(
+    started[started.indexOf("--append-system-prompt-file") + 1] ?? "",
+    "utf8",
+  );
+  const shipped = join(CODE, "skills");
+  assert.ok(told.includes(`In ${shipped}:\n`));
+  for (const name of readdirSync(shipped))
+    assert.ok(told.includes(`\n- ${name}: `), name);
 });
 
 test("a file outside the folders agents may change is refused, and stays as it was", async () => {
@@ -271,6 +288,31 @@ test("a conversation goes on when the program is changed, and hears what was sai
   assert.match(answer, /Another agent answered[\s\S]*on the other one/);
   // The new message stands on its own, not in what is over.
   assert.match(answer, /<\/earlier-conversation>[\s\S]*back again/);
+});
+
+test("an answer that runs while the program is changed ends where it began", async () => {
+  const id = await make();
+  /** Sends it, and changes the program once its first step is there. */
+  const during = async (text: string, runsOn: string) => {
+    const had = (await allItems(core.url, cookie, 100, id)).length;
+    const answer = tell(id, text);
+    await until(async () =>
+      (await allItems(core.url, cookie, 100, id))
+        .slice(had)
+        .some((item) => item.kind === "assistant"),
+    );
+    await set({ "agents.runsOn": runsOn });
+    return answer;
+  };
+  assert.match(
+    await during('NAT Bash {"command":"sleep 1; echo finished"}', "pi"),
+    /^Got: finished/,
+  );
+  const before = starts().length;
+  await during("run the command: sleep 1; echo on pi", "claude-code");
+  assert.match((await results(id)).at(-1)?.said ?? "", /on pi/);
+  assert.equal(starts().length, before);
+  assert.match(await tell(id, "back again"), /back again/);
 });
 
 test("what is left of the plan is shown, and near its limit work stays on Claude Code", async () => {

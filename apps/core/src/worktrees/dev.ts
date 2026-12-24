@@ -1,6 +1,6 @@
 // Workstation's own development, as Athena works on it with admin_dev: where it stands, bringing the main branch's new
 // commits into a dev worktree, and merging dev into the main
-// branch with admin_merge (scripts/merge-dev.ts), now or at a set time. Nothing here makes a dev worktree: only a
+// branch with admin_merge (cli/merge-dev.ts), now or at a set time. Nothing here makes a dev worktree: only a
 // project with Dev worktree on does, for its workers. The scripts are those of the installed app, never of the
 // development folder.
 
@@ -55,6 +55,10 @@ export async function folderState(
   ].join(" ");
 }
 
+/** The checkout Workstation's development happens in. */
+export const devFolder = async (): Promise<string> =>
+  (await existingDevWorktree(DEVELOPMENT))?.path ?? DEVELOPMENT;
+
 /** Where Workstation's development stands, or the main branch's new commits brought into its dev worktree. */
 export async function devAction(action: "status" | "sync"): Promise<string> {
   const dev = await existingDevWorktree(DEVELOPMENT);
@@ -81,9 +85,7 @@ async function hasDevBranch(repo: string): Promise<boolean> {
   );
 }
 
-const MERGE = fileURLToPath(
-  new URL("../../../../scripts/merge-dev.ts", import.meta.url),
-);
+const MERGE = fileURLToPath(new URL("../cli/merge-dev.ts", import.meta.url));
 const MERGE_UNIT = "workstation-merge";
 
 /** The merge script's command line, for this Core's home and a ledger row. */

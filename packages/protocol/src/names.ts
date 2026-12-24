@@ -10,8 +10,8 @@ export const PAGE_KEY = "x-workstation-page";
 /** Where a page gives Core its key (`PageKey` in sign-in.ts). 409: another page has this sign-in. */
 export const PAGE_KEY_PATH = "/api/session/page";
 
-/** What every package of the repository says. Only a release gets a version (scripts/release.ts stamp). */
-export const UNRELEASED = "0.0.0";
+/** What every package of the repository says. Only a release gets a version (.github/workflows/release.yml). */
+const UNRELEASED = "0.0.0";
 
 /** A version to show: undefined for code that no release has. What follows a `+` tells builds of one version apart. */
 export function shownVersion(version: string): string | undefined {

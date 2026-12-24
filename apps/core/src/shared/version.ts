@@ -31,10 +31,10 @@ export function compareVersions(a: Version, b: Version): number {
   return a.dev - b.dev;
 }
 
-export const LEVELS = ["patch", "minor", "major"] as const;
+const LEVELS = ["patch", "minor", "major"] as const;
 export type Level = (typeof LEVELS)[number];
 
-export function raise({ core: [major, minor, patch] }: Version, level: Level) {
+function raise({ core: [major, minor, patch] }: Version, level: Level) {
   const core = {
     patch: [major, minor, patch + 1],
     minor: [major, minor + 1, 0],

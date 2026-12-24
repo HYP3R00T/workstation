@@ -116,7 +116,7 @@ export const fenceState = (): FenceState =>
 /** ssh refuses system files that seem to belong to nobody, as root's do inside. */
 function copySshConfig(to: string): void {
   // Inside a fence they are the user's already. Nothing could be put there either once what made that fence has ended,
-  // as the script that starts a preview has.
+  // as the command that starts Workstation Dev has.
   if (statSync(SSH, { throwIfNoEntry: false })?.uid !== 0) return;
   mkdirSync(join(to, "ssh"));
   for (const name of readdirSync(SSH))

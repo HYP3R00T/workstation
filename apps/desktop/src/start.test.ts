@@ -1,7 +1,5 @@
 // The packed app and a Core that does not run: opening the app starts it, and one the owner stops while the app is open
-// stays stopped. A stand-in for the command notes what it is asked. It runs as fence.test.ts does:
-//
-//   WORKSTATION_DESKTOP_APP=<folder>/workstation-desktop-x64 node --test apps/desktop/src/start.test.ts
+// stays stopped. A stand-in for the command notes what it is asked. It runs as fence.test.ts does.
 import assert from "node:assert/strict";
 import { type ChildProcess, spawn } from "node:child_process";
 import {
@@ -17,12 +15,12 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
-import { noDesk, openDesk } from "./testing/desk.ts";
+import { afterAll, beforeAll, inject, test } from "vitest";
+import { openDesk } from "./testing/desk.ts";
 
-const APP = process.env.WORKSTATION_DESKTOP_APP;
-const skip = APP === undefined ? "no packed app was given" : (noDesk ?? false);
+const APP = inject("app");
+const skip = APP === undefined;
 const base = mkdtempSync(join(tmpdir(), "wsd-"));
 const home = join(base, "home");
 const running = join(base, "running");
@@ -50,8 +48,8 @@ const open = () =>
     stdio: "ignore",
   });
 
-before(async () => {
-  if (skip !== false) return;
+beforeAll(async () => {
+  if (skip) return;
   core = createServer((_req, res) => {
     pages += 1;
     res.setHeader("content-type", "text/html");
@@ -67,7 +65,7 @@ before(async () => {
   );
   const status = (is: boolean) =>
     JSON.stringify({
-      ...{ ok: true, protocol, addresses: is ? [url] : [] },
+      ...{ ok: true, protocol },
       core: { installed: "x", running: is, ...(is && { url }) },
       ...{ web: { on: false }, desktop: {} },
     });
@@ -87,7 +85,7 @@ esac
   chmodSync(join(bin, "workstation"), 0o755);
   ({ desk, env } = await openDesk(base));
 });
-after(async () => {
+afterAll(async () => {
   app?.kill("SIGKILL");
   desk?.kill();
   core?.close();

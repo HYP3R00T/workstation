@@ -1,8 +1,8 @@
 // Grading a worker's report against its tool calls, and the one retry a failed grade earns.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { test } from "node:test";
 import type { ConversationInfo, ProviderState } from "@workstation/protocol";
+import { test } from "vitest";
 import { createFakeExtras, FAKE_EXTRAS } from "../testing/fake-extra-models.ts";
 import { until } from "../testing/helpers.ts";
 import { scriptedCore } from "../testing/scripted-core.ts";

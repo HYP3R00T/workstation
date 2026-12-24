@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { wavOf } from "./wav.ts";
 
 test("speech becomes a WAV of 16-bit samples, held within their range", async () => {

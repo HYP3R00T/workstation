@@ -328,13 +328,6 @@ async function readSkill(dir: string, root: RootSpec): Promise<FoundSkill> {
     ...(parsed.fields.agent?.trim()
       ? { agent: parsed.fields.agent.trim() }
       : {}),
-    ...(parsed.fields["enable-tool-groups"]?.trim()
-      ? {
-          enableToolGroups: parsed.fields["enable-tool-groups"]
-            .split(/[\s,]+/)
-            .filter((id) => id !== ""),
-        }
-      : {}),
   };
   if (!NAME.test(name))
     return {

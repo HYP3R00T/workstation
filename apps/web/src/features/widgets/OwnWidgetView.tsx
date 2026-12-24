@@ -79,8 +79,6 @@ export function OwnWidgetView({
   const info = useWidgetState()?.own.find((item) => item.id === id);
   const theme = useTheme();
   if (info === undefined) return null;
-  if (info.withheld !== undefined)
-    return <p className="text-xs text-muted-foreground">{info.withheld}</p>;
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
       {info.problem === undefined ? null : (

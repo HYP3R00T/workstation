@@ -1,5 +1,5 @@
-// The Preferences page, shown in the main area; its categories are in the secondary sidebar (PreferencesNav), in four
-// groups: This browser, Agents, Abilities and Machine. Most tabs have a page of their own made of the shared settings parts; a
+// The Preferences page, shown in the main area; its categories are in the secondary sidebar (PreferencesNav): About, then
+// four groups, This browser, Agents, Abilities and Machine. Most tabs have a page of their own made of the shared settings parts; a
 // tab without one lists the settings declared for it. The Reset button resets the declared settings the page draws.
 import type {
   CoordinatorProfile,
@@ -11,7 +11,6 @@ import {
   type PreferenceTab,
   SETTINGS,
   type SettingDefinition,
-  SUB_PAGES,
 } from "@workstation/protocol/settings";
 import {
   ErrorLine,
@@ -47,7 +46,6 @@ import { KeyboardTab } from "./KeyboardTab.tsx";
 import { McpPage } from "./McpPage.tsx";
 import { ModelsPage } from "./ModelsPage.tsx";
 import { NAV_TITLES } from "./PreferencesNav.tsx";
-import { RunsOnPage } from "./RunsOnPage.tsx";
 import { SecretsPage } from "./SecretsPage.tsx";
 import { SkillsPage } from "./SkillsPage.tsx";
 import { SoundPage } from "./SoundPage.tsx";
@@ -79,8 +77,6 @@ export function PreferencesPage({
   );
   const body = pageFor(tab, { onTab, providers, coordinator, workspace });
   const current = PREFERENCE_TABS.find((item) => item.id === tab);
-  // A sub-page, such as About, names the page it opens from, which leads back.
-  const parent = SUB_PAGES[tab];
   return (
     <section aria-label="Preferences" className="flex h-full min-h-0 flex-col">
       <div className="flex h-11 shrink-0 items-center gap-2 pr-2 pl-4">
@@ -91,20 +87,6 @@ export function PreferencesPage({
         <span className="text-sm text-muted-foreground/60 max-[900px]:hidden">
           /
         </span>
-        {parent === undefined ? null : (
-          <>
-            <button
-              type="button"
-              onClick={() => onTab(parent)}
-              className="text-sm text-muted-foreground hover:text-foreground max-[900px]:hidden"
-            >
-              {NAV_TITLES[parent]}
-            </button>
-            <span className="text-sm text-muted-foreground/60 max-[900px]:hidden">
-              /
-            </span>
-          </>
-        )}
         <h1 className="truncate text-sm font-medium">
           {tab === "coordinator"
             ? (coordinator?.name ?? current?.title)
@@ -186,7 +168,7 @@ function pageFor(
         />
       );
     case "application":
-      return <ApplicationPage onTab={onTab} />;
+      return <ApplicationPage />;
     case "keyboard":
       return <KeyboardTab />;
     case "personalization":
@@ -201,8 +183,6 @@ function pageFor(
           onTab={onTab}
         />
       );
-    case "runson":
-      return <RunsOnPage />;
     case "providers":
       return <ModelsPage state={providers} />;
     case "agentdefs":

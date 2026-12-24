@@ -4,12 +4,12 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, renameSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
 import type {
   AskQuestion,
   FolderListing,
   Workspace,
 } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import { allItems, until } from "../../testing/helpers.ts";
 import {
   type ScriptedCore,
@@ -25,11 +25,11 @@ const at = (name: string) => {
 };
 const projects = async () => (await s.workspace()).projects;
 
-before(async () => {
+beforeAll(async () => {
   s = await scriptedCore({ adminMode: "full" });
   athena = (await s.workspace()).coordinator;
 });
-after(async () => {
+afterAll(async () => {
   await s.close();
   removeHome();
 });

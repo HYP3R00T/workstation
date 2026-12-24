@@ -3,7 +3,7 @@
 //
 //   node apps/desktop/scripts/pack.ts --to <folder> [--core <package.tar.gz> [--core-url <address>]]
 //
-// With `--dev` it is the app of Workstation Dev (scripts/dev/window.ts), with a name and an icon of its own, and only its
+// With `--dev` it is the app of Workstation Dev (apps/core/src/dev/window.ts), with a name and an icon of its own, and only its
 // folder is made.
 //
 // With `--core` it is the download for a computer without Workstation: the same app, with the address and the checksum

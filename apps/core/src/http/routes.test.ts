@@ -1,6 +1,6 @@
 // The route table's own rules, over HTTP: a stream answers live and ends at sign-out, and a wrong address says so.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { signIn } from "../testing/helpers.ts";
 import { scriptedCore } from "../testing/scripted-core.ts";
 

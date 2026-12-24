@@ -9,15 +9,16 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { PROTOCOL_VERSION } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import { openFence } from "../fence/fence.ts";
 import { CODE, type Download } from "../storage/app.ts";
 import { downloadOf } from "../storage/download.ts";
@@ -31,7 +32,7 @@ const base = mkdtempSync(join(tmpdir(), "ws-pack-"));
 const made = join(base, "made");
 const home = join(base, "home");
 const fence = await openFence();
-const skip = fence.on ? false : fence.why;
+const skip = !fence.on;
 
 let env: Record<string, string>;
 let page: string;
@@ -97,7 +98,7 @@ function another(commit: string, code = ""): string {
   return join(folder, "bin/workstation");
 }
 
-before(async () => {
+beforeAll(async () => {
   if (skip) return;
   const web = join(base, "page");
   mkdirSync(join(web, "assets"), { recursive: true });
@@ -121,9 +122,16 @@ before(async () => {
   };
   mkdirSync(env.HOME ?? "");
 });
-after(async () => {
+afterAll(async () => {
   if (existsSync(join(home, "app"))) await command("stop").catch(() => {});
   rmSync(base, { recursive: true, force: true });
+});
+
+test("it has every skill that ships with Workstation", { skip }, () => {
+  const skills = readdirSync(join(CODE, "skills"));
+  assert.ok(skills.includes("workstation"));
+  for (const name of skills)
+    assert.ok(existsSync(join(made, "skills", name, "SKILL.md")), name);
 });
 
 test("it installs from its own files alone and runs", { skip }, async () => {

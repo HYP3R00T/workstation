@@ -16,10 +16,6 @@ export const FOR_PROGRAMS: ReadonlySet<string> = new Set([
   "POST /api/conversations/:n/messages",
   "POST /api/conversations/:n/stop",
   "DELETE /api/conversations/:n/queued/:n",
-  // `workstation preview`.
-  "POST /api/previews",
-  "POST /api/previews/:id/open",
-  "DELETE /api/previews/:id",
   // Trying a studio's screen: what is in it runs in the studio's sandbox, with what the owner agreed to.
   "POST /api/studios/:id/open",
   "POST /api/studios/:id/actions/:name",

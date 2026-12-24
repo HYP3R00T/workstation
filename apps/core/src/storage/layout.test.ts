@@ -12,9 +12,9 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { afterEach, beforeEach, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Project, StudioList, Workspace } from "@workstation/protocol";
+import { afterEach, beforeEach, test } from "vitest";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
 import { client, signIn } from "../testing/helpers.ts";
@@ -157,7 +157,7 @@ test("a studio from before runs on after the move: on, in its project, with its 
       ...{ scripted: true, port: 0, log: silentLogger, home: home.root },
       ...{
         data: data.root,
-        studios: { shipped: join(base, "none"), watch: false },
+        studios: { watch: false },
       },
     });
   await cp(HELLO, join(data.studioCode, "hello"), { recursive: true });

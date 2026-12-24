@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
 import type { Item, Page, Project, Workspace } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import { until } from "../../testing/helpers.ts";
 import {
   type ScriptedCore,
@@ -13,12 +13,12 @@ import {
 
 let s: ScriptedCore;
 let folder: string;
-before(async () => {
+beforeAll(async () => {
   s = await scriptedCore();
   folder = join(s.base, "project");
   await mkdir(join(folder, "in"), { recursive: true });
 });
-after(() => s.close());
+afterAll(() => s.close());
 
 /** A new conversation in the project's folder. */
 async function chat(core: ScriptedCore) {

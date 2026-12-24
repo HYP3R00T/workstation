@@ -1,7 +1,6 @@
 packages:
   - apps/*
   - packages/*
-  - studios/*
 allowBuilds:
   node-pty: true
   protobufjs: false

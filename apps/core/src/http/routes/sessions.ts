@@ -9,7 +9,6 @@ import {
 } from "@workstation/protocol";
 import { type SessionInfo, signedInAs } from "../../auth/auth.ts";
 import { givenIn } from "../../conversation/host/recording.ts";
-import { COPY } from "../../shared/copy.ts";
 import { RequestError } from "../../shared/errors.ts";
 import { type Api, type Call, ownersYes, SENT } from "../router.ts";
 
@@ -29,11 +28,6 @@ export function sessionsRoutes({
     current: session.id === current.id,
     ...(session.kind === "command" ? { program: true } : {}),
     ...(auth.mayAnswer(session) ? {} : { waits: true }),
-    ...(session.preview !== undefined
-      ? { preview: "page" }
-      : COPY === undefined
-        ? {}
-        : { preview: COPY }),
   });
   const signOut = async (call: Call, id: string): Promise<void> => {
     const ended = await auth.revoke(id);
@@ -89,7 +83,6 @@ export function sessionsRoutes({
     });
   });
   on("GET", "/api/events", async (c) => {
-    const preview = c.session.preview !== undefined;
     // No `conversation`: the coordinator. "none", or one that does not exist: no conversation, only the rest.
     const named = c.query("conversation");
     const asked = Number(named ?? "");
@@ -116,7 +109,7 @@ export function sessionsRoutes({
         send({
           type: "providers",
           // A sign-in to a provider that goes on now holds its codes.
-          state: preview || login === undefined ? state : { ...state, login },
+          state: login === undefined ? state : { ...state, login },
         }),
       ),
     );
@@ -126,10 +119,6 @@ export function sessionsRoutes({
         send({ type: "preferences", preferences: current }),
       ),
     );
-    if (preview) {
-      stream.onClose(options.widgets.subscribePreview(send));
-      return SENT;
-    }
     stream.onClose(options.widgets.subscribe(send));
     const signIns = () => {
       const may = auth.mayAnswer(c.session);

@@ -19,8 +19,6 @@ export type Place =
   | { kind: "project"; projectId: string; tab: ProjectTab }
   | { kind: "conversation"; id: number }
   | { kind: "athena" }
-  /** What Athena sends for a preview: it opens from Preferences, About. */
-  | { kind: "preview"; id: string }
   | { kind: "new"; sectionId?: string };
 
 const AREAS = [
@@ -52,8 +50,6 @@ export function hashOf(place: Place): string {
       return `#/c/${place.id}`;
     case "athena":
       return "#/athena";
-    case "preview":
-      return `#/preview/${enc(place.id)}`;
     case "new":
       return place.sectionId === undefined
         ? "#/new"
@@ -72,15 +68,16 @@ export function placeOf(hash: string): Place | undefined {
   if (first === undefined) return undefined;
   if ((AREAS as readonly string[]).includes(first) && second === undefined)
     return { kind: "area", area: first as (typeof AREAS)[number] };
-  if (first === "preview")
-    return second === undefined
-      ? { kind: "preferences", tab: "about" }
-      : { kind: "preview", id: second };
   if (first === "preferences") {
     if (second === "project" && third !== undefined)
       return { kind: "preferences", tab: "appearance", project: third };
-    // Notifications became Application; older links still land there.
-    const name = second === "notifications" ? "application" : second;
+    // Older links still land: these pages became part of others.
+    const name =
+      second === "notifications"
+        ? "application"
+        : second === "runson"
+          ? "about"
+          : second;
     const tab = PREFERENCE_TABS.find((item) => item.id === name)?.id;
     return tab === undefined ? undefined : { kind: "preferences", tab };
   }

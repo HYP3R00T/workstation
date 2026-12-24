@@ -4,8 +4,8 @@ import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
 import type { ConversationInfo } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import {
   type FauxResponseFactory,
   fauxAssistantMessage,
@@ -23,7 +23,7 @@ const summaries = (of: typeof own) =>
 
 let base: string;
 let s: ScriptedCore;
-before(async () => {
+beforeAll(async () => {
   base = await mkdtemp(join(tmpdir(), "ws-models-"));
   const home = join(base, "data");
   await mkdir(join(home, "core"), { recursive: true });
@@ -32,7 +32,7 @@ before(async () => {
   await s.request("PUT", "/api/model", { provider: "own", modelId: "own-1" });
   await set({ "agent.compactionKeepRecent": "1000" });
 });
-after(async () => {
+afterAll(async () => {
   await s.close();
   await rm(base, { recursive: true, force: true });
 });

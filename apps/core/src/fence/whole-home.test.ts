@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { after, before, describe, test } from "node:test";
 import type { Preferences, RecordPage } from "@workstation/protocol";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";
 import { home, removeHome } from "../testing/throwaway-home.ts";
 import { runBash } from "./bash.ts";
@@ -29,7 +29,7 @@ const writes = async (path: string) => {
   return existsSync(at) && readFileSync(at, "utf8") === "agent\n";
 };
 
-before(async () => {
+beforeAll(async () => {
   for (const name of [".ssh", ".gnupg", ".config/gh", ".workstation/core"])
     mkdirSync(join(home, name), { recursive: true });
   writeFileSync(join(home, ".bashrc"), "mine\n");
@@ -41,13 +41,13 @@ before(async () => {
   id = (await s.request<{ id: number }>("POST", "/api/conversations", {})).body
     .id;
 });
-after(async () => {
+afterAll(async () => {
   await s.close();
   removeHome();
 });
 
 describe("the whole home folder", {
-  skip: state.on ? false : state.why,
+  skip: !state.on,
 }, () => {
   test("is off at first, and only the owner's sign-in turns it", async () => {
     assert.equal(await writes("Documents/a"), false);

@@ -1,4 +1,4 @@
-// Preferences' categories, shown in the secondary sidebar, in four groups by what the person is doing: This browser
+// Preferences' categories, shown in the secondary sidebar: About, then four groups by what the person is doing: This browser
 // (kept here only), Agents (shaping how the agents work), Abilities (what they have to work with, a page for each kind)
 // and Machine (running this machine's Core), then each project's
 // own page. Each group folds away and remembers it.
@@ -8,7 +8,6 @@ import {
   PREFERENCE_GROUPS,
   PREFERENCE_TABS,
   type PreferenceTab,
-  SUB_PAGES,
 } from "@workstation/protocol/settings";
 import {
   Button,
@@ -25,7 +24,6 @@ import {
   BotIcon,
   BrainIcon,
   ChevronRightIcon,
-  CpuIcon,
   FolderIcon,
   GaugeIcon,
   HammerIcon,
@@ -68,7 +66,6 @@ const TAB_ICONS: Record<PreferenceTab, typeof PaletteIcon> = {
   personalization: UserRoundPenIcon,
   coordinator: SparklesIcon,
   memory: BrainIcon,
-  runson: CpuIcon,
   providers: BotIcon,
   agentdefs: UsersIcon,
   instructions: ScrollTextIcon,
@@ -94,7 +91,6 @@ export const NAV_TITLES: Record<PreferenceTab, string> = {
   personalization: "Personalization",
   coordinator: "Athena",
   memory: "Memory",
-  runson: "Runs on",
   providers: "Models & providers",
   agentdefs: "Agents",
   instructions: "Instructions",
@@ -221,11 +217,7 @@ export function PreferencesNav({
     return (
       <button
         type="button"
-        aria-current={
-          tab === id || (tab !== undefined && SUB_PAGES[tab] === id)
-            ? "page"
-            : undefined
-        }
+        aria-current={tab === id ? "page" : undefined}
         onClick={() => onTab(id)}
         className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left outline-none hover:bg-sidebar-accent/60 focus-visible:ring-2 focus-visible:ring-sidebar-ring aria-[current=page]:bg-sidebar-accent"
       >
@@ -311,12 +303,12 @@ export function PreferencesNav({
           aria-label="Preference categories"
           className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-1.5 pb-3"
         >
+          {button("about")}
           {PREFERENCE_GROUPS.map((group) => (
             <Group key={group.id} place={group.id} title={worded(group.title)}>
               {PREFERENCE_TABS.filter(
                 (item) =>
                   item.group === group.id &&
-                  SUB_PAGES[item.id] === undefined &&
                   tabNow(item.id, onClaudeCode) === item.id,
               ).map((item) => (
                 <li key={item.id}>{button(item.id)}</li>

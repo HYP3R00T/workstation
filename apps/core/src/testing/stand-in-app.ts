@@ -108,7 +108,6 @@ export function standIn(prefix: string) {
     );
     put("apps/core/src/main.ts", CORE(name));
     put("apps/core/src/cli/pack.ts", PACK);
-    put("apps/core/src/lifecycle/trial.ts", "");
     put(
       "apps/web/package.json",
       JSON.stringify({ name: "@workstation/web", scripts: { build } }),

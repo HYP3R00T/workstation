@@ -40,7 +40,6 @@ import { ownLoginStart } from "./machine/login-start.ts";
 import { Updates } from "./machine/updates.ts";
 import { countsTo, Media } from "./media/media.ts";
 import { PreferencesStore } from "./preferences/store.ts";
-import { Previews } from "./previews/previews.ts";
 import { PromptShelf } from "./prompts/saved.ts";
 import { smallModelChoices } from "./providers/background.ts";
 import { createEchoProvider } from "./providers/echo.ts";
@@ -55,8 +54,6 @@ import { openScheduler } from "./scheduler.ts";
 import { createStubProvider } from "./scripted/provider.ts";
 import { SecretStore } from "./secrets/store.ts";
 import { DEFAULT_PORT, originAt } from "./shared/address.ts";
-import { COPY } from "./shared/copy.ts";
-import { UNUSED_MS } from "./shared/use.ts";
 import {
   dataUserHome,
   emptyStaging,
@@ -241,7 +238,6 @@ export async function startCore(
     const studioRoots = await firstRoots(
       [data.studioCode, home.studios],
       data.studioConfig,
-      options.studios?.shipped,
     );
     conversation = await ConversationHost.open({
       secrets,
@@ -315,7 +311,7 @@ export async function startCore(
         : undefined;
     if (options.webDist !== undefined && webDist === undefined) {
       log.warn(
-        `no web build at ${options.webDist}; run \`mise run build\` to serve the web app`,
+        `no web build at ${options.webDist}; run \`pnpm --filter @workstation/web build\` to serve the web app`,
       );
     }
     const publicUrl = () => address.page;
@@ -375,7 +371,7 @@ export async function startCore(
     const terminals = new Terminals();
     const updates = new Updates(home);
     const backups = new Backups(home, data.root, preferences);
-    // The owner's own Core; tests and previews have a machine folder of their own.
+    // The owner's own Core; tests and Workstation Dev have a machine folder of their own.
     const own =
       options.home === undefined && process.env.WORKSTATION_HOME === undefined;
     const loginStart = ownLoginStart(own);
@@ -389,32 +385,13 @@ export async function startCore(
       () => load.close(),
       () => updates.close(),
       () => backups.close(),
-      () => previews?.close(),
     );
     load.start();
     if (own) {
       updates.start();
       updates.follow(preferences);
     }
-    // A copy is for trying a change: it does nothing by itself, and has no previews of its own.
-    if (COPY === undefined) backups.start();
-    const previews =
-      COPY === undefined
-        ? new Previews({
-            home,
-            data: data.root,
-            projects: () =>
-              conversation?.store.state.projects.flatMap(
-                ({ folders }) => folders,
-              ) ?? [],
-            auth,
-            port: () => address.port,
-            log,
-          })
-        : undefined;
-    await previews?.open();
-    if (admin.ops !== undefined && previews !== undefined)
-      admin.ops.previews = { list: previews, page: publicUrl };
+    backups.start();
     const handler = createHandler({
       load,
       updates,
@@ -435,7 +412,6 @@ export async function startCore(
       studios,
       widgets,
       prompts: new PromptShelf(data.prompts),
-      previews,
       usageDays,
       subscriptions,
       spending,
@@ -477,15 +453,12 @@ export async function startCore(
     for (const path of [home.running, home.discovery])
       await writePrivateFile(path, `${JSON.stringify(discovery, null, 2)}\n`);
     activity.add({ at: Date.now(), kind: "started", title: "Workstation" });
-    if (COPY === undefined) await scheduler.start();
-    const endSweep =
-      COPY === undefined
-        ? sweepArchives(
-            opened,
-            () => Number(preferences.value("conversations.archiveDays")) || 0,
-            log,
-          )
-        : undefined;
+    await scheduler.start();
+    const endSweep = sweepArchives(
+      opened,
+      () => Number(preferences.value("conversations.archiveDays")) || 0,
+      log,
+    );
     const providerHost = providers;
     const runningScheduler = scheduler;
     let closing: Promise<void> | undefined;
@@ -493,7 +466,6 @@ export async function startCore(
       url,
       home,
       data,
-      unused: () => address.use.unused(UNUSED_MS),
       loginLink: () => `${publicUrl()}/login?code=${auth.issueCode().code}`,
       drain: async (timeoutMs) => {
         // Scheduled messages wait for the next Core: none starts while this one drains.
@@ -503,8 +475,7 @@ export async function startCore(
       },
       close: () => {
         closing ??= (async () => {
-          endSweep?.();
-          await previews?.close();
+          endSweep();
           load.close();
           widgets.close();
           updates.close();

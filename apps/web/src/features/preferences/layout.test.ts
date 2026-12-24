@@ -3,8 +3,8 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { test } from "node:test";
 import { PREFERENCE_TABS } from "@workstation/protocol/settings";
+import { test } from "vitest";
 
 const here = import.meta.dirname;
 const FILES = [

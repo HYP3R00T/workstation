@@ -1,0 +1,59 @@
+# What the commits say of a release: which number goes up, whether the app changed, and the notes (https://git-cliff.org).
+# .github/workflows/release.yml goes by it. `git cliff --unreleased` shows the notes of the next dev version.
+[changelog]
+# On GitHub `@name` calls that person, and `<` begins HTML.
+body = '''
+{%- macro plain(text) -%}
+{{ text | split(pat="
+") | first | trim | replace(from="@", to="@​") | replace(from="<", to="&lt;") }}
+{%- endmacro -%}
+{%- macro part(title, commits) -%}
+{%- if commits %}
+### {{ title }}
+
+{% for commit in commits -%}
+- {% if commit.scope %}**{{ self::plain(text=commit.scope) }}:** {% endif %}{{ self::plain(text=commit.message) }} ({{ commit.id | truncate(length=7, end="") }})
+{% endfor -%}
+{%- endif -%}
+{%- endmacro -%}
+{%- set_global allows = [] -%}
+{%- for commit in commits -%}
+{%- for footer in commit.footers | default(value=[]) -%}
+{%- if footer.token == "Allows" and footer.value is not matching("^(?i)nothing\b") -%}
+{%- set_global allows = allows | concat(with=footer.value) -%}
+{%- endif -%}
+{%- endfor -%}
+{%- endfor -%}
+{%- if allows %}
+### What it newly allows
+
+{% for text in allows -%}
+- {{ self::plain(text=text) }}
+{% endfor -%}
+{%- endif -%}
+{{ self::part(title="Breaking changes", commits=commits | filter(attribute="breaking", value=true)) }}
+{%- set usual = commits | filter(attribute="breaking", value=false) -%}
+{{ self::part(title="Added", commits=usual | filter(attribute="group", value="feat")) }}
+{{- self::part(title="Fixed", commits=usual | filter(attribute="group", value="fix")) }}
+{{- self::part(title="Faster", commits=usual | filter(attribute="group", value="perf")) }}
+'''
+trim = true
+
+[git]
+conventional_commits = true
+filter_unconventional = false
+sort_commits = "newest"
+tag_pattern = '^v\d+\.\d+\.\d+(-dev\.\d+)?$'
+commit_parsers = [
+  { message = "^Merge ", skip = true },
+  { message = "^feat", group = "feat" },
+  { message = "^fix", group = "fix" },
+  { message = "^perf", group = "perf" },
+  # These change nothing in the app, so they make no release by themselves.
+  { message = "^(docs|test|ci|chore|style)\\b", group = "outside" },
+  { message = ".*", group = "inside" },
+]
+
+[bump]
+# Before 1.0 a breaking change raises the middle number. A feature raises it always, all else the last one.
+breaking_always_bump_major = false

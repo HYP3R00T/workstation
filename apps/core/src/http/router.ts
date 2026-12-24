@@ -12,7 +12,6 @@ import { RequestError } from "../shared/errors.ts";
 import { apartHeaders } from "./apart.ts";
 import type { HttpOptions } from "./handler.ts";
 import { FOR_PROGRAMS } from "./owner-only.ts";
-import { previewOrigin, refuseInPreview } from "./preview-site.ts";
 import { parse, readBytes, readJson, type Streams } from "./wire.ts";
 
 /** The handler wrote the response itself. */
@@ -97,16 +96,7 @@ export class Call {
 
   /** Sends a page that Workstation did not write, for a frame of the app. */
   sendApart(page: string | Buffer, scripts = true): typeof SENT {
-    const { preview } = this.session;
-    const port = this.req.headers.host?.split(":").at(-1) ?? "";
-    return this.send(
-      "text/html; charset=utf-8",
-      page,
-      apartHeaders(
-        scripts,
-        preview === undefined ? undefined : previewOrigin(preview.id, port),
-      ),
-    );
+    return this.send("text/html; charset=utf-8", page, apartHeaders(scripts));
   }
 
   send(type: string, body: string | Buffer, headers = {}): typeof SENT {
@@ -123,11 +113,9 @@ export class Call {
 
 /**
  * The sign-in the owner's yes comes from. Every change that may be one asks this first, and what counts as the owner's
- * yes is said here alone: not a preview's page, and not a sign-in that waits to be allowed.
+ * yes is said here alone: not a sign-in that waits to be allowed.
  */
 export function ownersYes({ session, waits }: Call): SessionInfo {
-  if (session.preview !== undefined)
-    throw new RequestError(403, "Only the owner can say yes to this.");
   if (waits)
     throw new RequestError(
       403,
@@ -215,9 +203,7 @@ export async function answer(
     if (route.method !== call.req.method) continue;
     const match = route.path.exec(path);
     if (match === null) continue;
-    if (call.session.preview !== undefined)
-      refuseInPreview(call.req, route.name);
-    else if (route.method !== "GET" && !FOR_PROGRAMS.has(route.name))
+    if (route.method !== "GET" && !FOR_PROGRAMS.has(route.name))
       ownersYes(call);
     const values = route.numbers.map((number, index) =>
       number ? Number(match[index + 1]) : match[index + 1],

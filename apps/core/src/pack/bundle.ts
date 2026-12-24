@@ -19,8 +19,7 @@ const PROGRAMS: Readonly<Record<string, string>> = {
   watchdog: "apps/core/src/studios/watchdog.ts",
   documents: "apps/core/src/files/documents/worker.ts",
   sound: "apps/core/src/fence/sound-filter.ts",
-  preview: "scripts/preview.ts",
-  merge: "scripts/merge-dev.ts",
+  merge: "apps/core/src/cli/merge-dev.ts",
 };
 
 /** The packages that stay as they are, because they have compiled parts or look for files of their own. */

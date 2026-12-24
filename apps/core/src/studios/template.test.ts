@@ -1,16 +1,18 @@
 // The studio every new one starts from works as it is: it builds, keeps its list, and its tool adds to it.
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { cp, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import type {
   ConversationInfo,
   StudioInfo,
   Workspace,
 } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
 import { allItems, client, signIn, until } from "../testing/helpers.ts";
@@ -20,7 +22,7 @@ let core: RunningCore;
 let cookie: string;
 const request = client(() => ({ url: core.url, cookie }));
 
-before(async () => {
+beforeAll(async () => {
   base = await mkdtemp(join(tmpdir(), "ws-template-"));
   const home = join(base, "data");
   await cp(
@@ -40,7 +42,7 @@ before(async () => {
   cookie = await signIn(core.url, core.home.token);
 });
 
-after(async () => {
+afterAll(async () => {
   await core.close();
   await rm(base, { recursive: true, force: true });
 });
@@ -95,4 +97,11 @@ test("the template builds, and its screens and an agent share one list", async (
     { id: 1, text: "From the screen", done: false },
     { id: 2, text: "Later", done: false },
   ]);
+});
+
+test("the tests it comes with pass", async () => {
+  const { stdout } = await promisify(execFile)(process.execPath, ["--test"], {
+    cwd: fileURLToPath(new URL("./template", import.meta.url)),
+  });
+  assert.match(stdout, /pass [1-9]/);
 });

@@ -3,8 +3,8 @@
 import assert from "node:assert/strict";
 import { cp } from "node:fs/promises";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
 import type { MediaInfo, StudioInfo } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import { mediaTools } from "../builtins/media/lend.ts";
 import { fenceState } from "../fence/fence.ts";
 import type { Media } from "../media/media.ts";
@@ -18,7 +18,7 @@ const pick = (job: string, engine: string) =>
 const speak = async (text: string) =>
   Buffer.from((await media.speak(text, { by: undefined })).data).toString();
 
-before(async () => {
+beforeAll(async () => {
   s = await scriptedCore({ studios: { watch: false } });
   assert.ok(mediaTools.media);
   media = mediaTools.media;
@@ -29,7 +29,7 @@ before(async () => {
   );
   await s.request("PUT", "/api/studio-folders", { folders: [] });
 });
-after(() => s.close());
+afterAll(() => s.close());
 
 test("an add-on's models are there once it is on, and used once they are picked", async () => {
   assert.deepEqual((await info()).engines, []);

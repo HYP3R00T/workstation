@@ -3,11 +3,10 @@
 // way back.
 import { rmSync } from "node:fs";
 import { join } from "node:path";
-import { type App, readJson, versionAt, versionOf } from "../storage/app.ts";
+import { type App, readJson, versionAt } from "../storage/app.ts";
 import { flush } from "../storage/flush.ts";
 import { writePrivateFile } from "../storage/home.ts";
-import { finishPoint, point } from "./app.ts";
-import type { Marks } from "./marks.ts";
+import { finishPoint } from "./app.ts";
 
 export type Left = {
   /** The version that was left. */
@@ -16,21 +15,6 @@ export type Left = {
   desktop?: string | undefined;
   /** The one from before this, until the new version runs: a switch that fails goes back to that. */
   former?: Left | undefined;
-  /** The version that runs is on trial (trial.ts). */
-  trial?: Trial | undefined;
-};
-
-/** What a trial knows of the time before it. */
-export type Trial = {
-  /** The version that is tried. */
-  commit: string;
-  startedAt: string;
-  /** How the data was stored, and the newest entry in the conversation store. */
-  marks: Marks;
-  newest: number;
-  /** What going back leads to: what was left before, and the version from before then. */
-  former?: Left | undefined;
-  before?: string | undefined;
 };
 
 const fileOf = (app: App) => join(app.root, "left.json");
@@ -49,41 +33,17 @@ export async function keepLeft(
 
 /** What was left, newest first. */
 export const allLeft = (left: Left | undefined): Left[] =>
-  left === undefined
-    ? []
-    : [left, ...allLeft(left.former), ...allLeft(left.trial?.former)];
-
-/** The trial that runs. */
-export function trialOf(app: App): Trial | undefined {
-  const trial = leftOf(app)?.trial;
-  return trial?.commit === versionAt(app, "current")?.commit
-    ? trial
-    : undefined;
-}
-
-/**
- * What a trial that is over wrote down goes, and the ways back are what they were before it. The links first: cut off in
- * between, the rest is done by what comes next.
- */
-export async function forgetTrial(app: App): Promise<void> {
-  const trial = leftOf(app)?.trial;
-  const now = versionAt(app, "current");
-  if (trial === undefined || now === undefined) return;
-  await point(app, now.folder, trial.before && versionOf(app, trial.before));
-  await keepLeft(app, trial.former);
-}
+  left === undefined ? [] : [left, ...allLeft(left.former)];
 
 /**
  * After a switch that was cut off, before anything else moves the app: the links lead where they were meant to
- * (`finishPoint`), and when the version that was to be left is still the one that runs, nothing was left. A trial that
- * is over is forgotten by itself (`forgetTrial`).
+ * (`finishPoint`), and when the version that was to be left is still the one that runs, nothing was left.
  */
 export async function finishSwitch(app: App, again = false): Promise<void> {
   await finishPoint(app, again);
   const left = leftOf(app);
   if (
     left?.former !== undefined &&
-    left.trial === undefined &&
     left.commit === versionAt(app, "current")?.commit
   )
     await keepLeft(app, left.former);

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { notesFrom, parseNotes, renderNotes } from "./notes-file.ts";
 
 test("a notes file round-trips, with a note's later lines indented", () => {

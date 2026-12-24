@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, beforeEach, test } from "node:test";
+import { afterAll, beforeAll, beforeEach, test } from "vitest";
 import { ShippedWidgets } from "./shipped.ts";
 
 let base: string;
@@ -16,7 +16,7 @@ const now = (name: string) =>
   readFile(mine(name), "utf8").catch(() => undefined);
 const settle = () => ShippedWidgets.settle(folder, from);
 
-before(async () => {
+beforeAll(async () => {
   base = await mkdtemp(join(tmpdir(), "ws-shipped-"));
 });
 beforeEach(async () => {
@@ -28,7 +28,7 @@ beforeEach(async () => {
   await ship("usage", "one");
   await settle();
 });
-after(() => rm(base, { recursive: true, force: true }));
+afterAll(() => rm(base, { recursive: true, force: true }));
 
 test("one nobody changed follows Workstation, and a new one is added", async () => {
   await ship("usage", "two");

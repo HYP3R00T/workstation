@@ -7,8 +7,8 @@ import { get } from "node:http";
 import { type AddressInfo, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
 import type { SessionList } from "@workstation/protocol";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import { type RunningCore, startCore } from "./core.ts";
 import { silentLogger } from "./logging/logger.ts";
 import { longAnswer } from "./scripted/answers.ts";
@@ -29,7 +29,7 @@ describe("Core", () => {
   let core: RunningCore;
   let cookie: string;
 
-  before(async () => {
+  beforeAll(async () => {
     home = await mkdtemp(join(tmpdir(), "workstation-core-test-"));
     core = await startCore({
       scripted: true,
@@ -52,7 +52,7 @@ describe("Core", () => {
     });
   });
 
-  after(async () => {
+  afterAll(async () => {
     await core.close();
     await rm(home, { recursive: true, force: true });
   });

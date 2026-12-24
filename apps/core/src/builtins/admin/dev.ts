@@ -1,4 +1,4 @@
-// Workstation's own development: its preview copy, and merging finished work.
+// Workstation's own development: Workstation Dev, and merging finished work.
 
 import { DEFAULT_ADMIN_MODE } from "@workstation/protocol/settings";
 import { bool, obj, oneOf, opt, str } from "../../engine/schema.ts";
@@ -96,33 +96,19 @@ async function askUpdate(
   );
 }
 
-const shown = ({ previews }: AdminOps): string[] =>
-  previews === undefined
-    ? []
-    : previews.list
-        .list()
-        .map(
-          ({ id, kind, folder, state }) =>
-            `Preview ${previews.page()}/#/preview/${id}: ${kind === "core" ? "a second Workstation" : "the page"} from ${folder}, ${state}.`,
-        );
-
 export const adminDev = adminTool({
   name: "admin_dev",
   deferred: true,
   globalOnly: true,
-  label: "Dev worktree",
+  label: "Workstation Dev",
   summary:
-    "Workstation's own development: where it stands, start or stop a preview, and ask you to update the Workstation you run.",
+    "Workstation's own development: where it stands, start or stop Workstation Dev, and ask you to update the Workstation you run.",
   description:
-    "Workstation's development: status says whether there is a dev worktree (a checkout beside Workstation's folder on dev, made only by a project with Dev worktree on) and where it stands; without one, development happens in Workstation's development folder. The Workstation the owner runs is a copy apart from both, which agents can only read. sync brings the main branch's new commits into the dev worktree (only when nothing is uncommitted). preview lets the owner try a change before it is in what they run, from `folder`, or the dev worktree, or else the development folder. For a change to the web app alone it is the changed page on their own conversations, where they can read and chat. With core: true, for any change to Core, it is a second Workstation on a copy of their data, on the built-in model, that does nothing by itself; project folders are the real ones. Both take minutes the first time, replace the preview from before, and end by themselves when unused. It returns one link to send the owner, which opens in their app. stop_preview ends the ones of that folder. update asks the owner, on a card, to move the Workstation they run to finished, committed and checked work: the newest on the main branch, or `commit`, such as dev. To merge dev as well, use admin_merge with update: true. This tool never makes a dev worktree.",
+    "Workstation's development: status says whether there is a dev worktree (a checkout beside Workstation's folder on dev, made only by a project with Dev worktree on) and where it stands; without one, development happens in Workstation's development folder. The Workstation the owner runs is a copy apart from both, which agents can only read. sync brings the main branch's new commits into the dev worktree (only when nothing is uncommitted). start runs Workstation Dev, a second Workstation beside theirs, live from the dev worktree or else the development folder, at http://dev.localhost:5174: a saved file counts at once, also in Core. Use it to look at a change yourself, with the browser tool, and to let the owner try one before it is in what they run. Its data is its own and made up, and it answers from the built-in model; it takes some minutes the first time, and one that runs already goes on. stop ends it, for the owner too: they start it themselves as well, so stop only one that you started. update asks the owner, on a card, to move the Workstation they run to finished, committed and checked work: the newest on the main branch, or `commit`, such as dev. To merge dev as well, use admin_merge with update: true. This tool never makes a dev worktree.",
   parameters: obj({
     action: oneOf([
-      ...(["status", "sync", "preview", "stop_preview", "update"] as const),
+      ...(["status", "sync", "start", "stop", "update"] as const),
     ]),
-    core: opt(bool({ description: "preview: the change is in Core too." })),
-    folder: opt(
-      str({ description: "preview: the checkout, such as a worktree." }),
-    ),
     commit: opt(str({ description: "update: a commit or branch." })),
     changed: opt(str({ description: `update: ${CHANGED}` })),
   }),
@@ -133,38 +119,7 @@ export const adminDev = adminTool({
       : undefined,
   act: async (args, _w, ops) => {
     if (args.action === "update") throw new Error("It was asked already.");
-    if (args.action === "status")
-      return [await ops.dev("status"), ...shown(ops)].join("\n");
-    if (args.action === "sync") return ops.dev("sync");
-    if (ops.previews === undefined)
-      return "There are no previews here: this is one.";
-    const { list, page } = ops.previews;
-    const folder = args.folder ?? (await list.folders())[0] ?? "";
-    if (args.action === "stop_preview") {
-      const ended = list
-        .list()
-        .filter(
-          (one) =>
-            one.signedIn !== true &&
-            (args.folder === undefined || one.folder === args.folder),
-        );
-      for (const { id } of ended) await list.stop(id);
-      return ended.length === 0 ? "No preview was open." : "Ended.";
-    }
-    const { id } = await list.start(
-      folder,
-      args.core === true ? "core" : "page",
-      false,
-    );
-    const made = await list.made(id);
-    if (made.state === "failed")
-      return `The preview could not be made: ${made.problem}`;
-    return [
-      `The preview of ${made.folder} is ready. Send the owner this link, and nothing else to open: ${page()}/#/preview/${id}`,
-      args.core === true
-        ? "It has none of their sign-ins. To look at it yourself: `node scripts/preview.ts status`."
-        : "What they write there reaches you marked as from a preview, and approves nothing.",
-    ].join("\n");
+    return ops.dev(args.action);
   },
 });
 

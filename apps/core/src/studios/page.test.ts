@@ -4,13 +4,13 @@ import assert from "node:assert/strict";
 import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type {
   Preferences,
   StudioInfo,
   StudioProblems,
 } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
 import { client, signIn } from "../testing/helpers.ts";
@@ -25,7 +25,7 @@ const request = client(() => ({ url: core.url, cookie }));
 const site = <T>(method: string, path: string, body?: unknown) =>
   request<T>(method, `/api/studios/site/api${path}`, body);
 
-before(async () => {
+beforeAll(async () => {
   base = await mkdtemp(join(tmpdir(), "ws-page-"));
   const home = join(base, "data");
   await cp(SITE, join(home, "studios", "site"), { recursive: true });
@@ -46,7 +46,7 @@ before(async () => {
   assert.equal(body.webVersion, 1);
 });
 
-after(async () => {
+afterAll(async () => {
   await core.close();
   await rm(base, { recursive: true, force: true });
 });

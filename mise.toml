@@ -1,6 +1,8 @@
 [tools]
 biome = "latest"
+git-cliff = "latest"
 node = "lts"
+pitchfork = "latest"
 pnpm = "latest"
 prek = "latest"
 rumdl = "latest"
@@ -20,62 +22,40 @@ enter = { run = "bash ./scripts/enter_project.sh" }
 [env]
 _.file = ".env"  # Local environment overrides.
 
-# Tasks are the front door: `mise run <task>`.
-[tasks.install]
-description = "Install workspace dependencies"
-run = "pnpm install"
+# Workstation Dev: this folder's code, live, beside the installed Workstation. pitchfork.toml says what runs, and in-dev.ts
+# keeps it, and pitchfork itself, inside the fence (docs/development.md).
+[tasks."dev:core"]
+description = "Start Core of Workstation Dev"
+run = [
+  "pnpm install --frozen-lockfile --prefer-offline --silent",
+  "node apps/core/src/cli/in-dev.ts pitchfork start core",
+]
 
-[tasks.lint]
-description = "Run every prek hook on all files"
-run = "prek run --all-files"
-
-[tasks.typecheck]
-description = "Type-check every package"
-run = "pnpm -r typecheck"
-
-[tasks.test]
-description = "Check the code's structure and run every package's tests"
-run = "pnpm test"
-
-[tasks.behaviour]
-description = "Check how agents behave with a real model: shows the cost and asks first"
-raw = true
-run = "node apps/core/live/run.ts"
-
-[tasks.build]
-description = "Build the web UI"
-run = "pnpm --filter @workstation/web build"
-
-[tasks.check]
-description = "Lint, type-check, test and build"
-depends = ["lint", "typecheck", "test", "build"]
-
-# Workstation Dev: this folder's code, live, beside the installed Workstation (scripts/dev.ts).
-[tasks.dev]
-description = "Start Workstation Dev from this folder, at http://dev.localhost:5174"
-run = "node scripts/dev.ts start"
+[tasks."dev:web"]
+description = "Start the page of Workstation Dev, at http://dev.localhost:5174, and Core if it does not run"
+run = [
+  "pnpm install --frozen-lockfile --prefer-offline --silent",
+  "node apps/core/src/cli/in-dev.ts pitchfork start web",
+  "echo Workstation Dev: http://dev.localhost:5174",
+]
 
 [tasks."dev:desktop"]
-description = "Open the desktop app of Workstation Dev, made from its code; starts Workstation Dev if it does not run"
-run = "node scripts/dev.ts desktop"
+description = "Open the desktop app of Workstation Dev, and start Core and the page if they do not run"
+depends = ["dev:web"]
+run = "node apps/core/src/cli/dev-desktop.ts"
 
 [tasks."dev:stop"]
-description = "Stop Workstation Dev"
-run = "node scripts/dev.ts stop"
+description = "Stop all of Workstation Dev"
+run = [
+  "node apps/core/src/cli/dev-desktop.ts close",
+  "node apps/core/src/cli/in-dev.ts pitchfork supervisor stop",
+]
 
-[tasks."dev:reset"]
-description = "Delete all that Workstation Dev keeps (~/.workstation-dev) and start it afresh if it ran"
-run = "node scripts/dev.ts reset"
-
-[tasks."dev:status"]
-description = "Say whether Workstation Dev runs, and from which folder"
-run = "node scripts/dev.ts status"
-
-[tasks."pi:news"]
-description = "List what is new in pi since the version Workstation runs (docs/pi-upgrades.md)"
-run = "node scripts/pi.ts news"
-
-# The Workstation you use is an installed app, with the command `workstation`: `workstation help`.
-[tasks."app:install"]
-description = "Install Workstation from a finished commit of this repository: the newest on main, or one you name"
-run = "node apps/core/src/cli/workstation.ts install"
+[tasks.check]
+description = "Check everything: every prek hook, types, tests and the build"
+run = [
+  "prek run --all-files",
+  "pnpm -r typecheck",
+  "pnpm exec vitest run",
+  "pnpm --filter @workstation/web build",
+]

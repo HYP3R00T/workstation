@@ -4,13 +4,13 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
 import type {
   ConversationInfo,
   Item,
   Schedule,
   ScheduleList,
 } from "@workstation/protocol";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import { type RunningCore, startCore } from "../../core.ts";
 import { silentLogger } from "../../logging/logger.ts";
 import { allItems, client, signIn, until } from "../../testing/helpers.ts";
@@ -46,7 +46,7 @@ describe("schedules through Core", () => {
     };
   };
 
-  before(async () => {
+  beforeAll(async () => {
     home = await mkdtemp(join(tmpdir(), "ws-schedule-core-"));
     core = await startCore({
       scripted: true,
@@ -60,7 +60,7 @@ describe("schedules through Core", () => {
     chat = (await request<ConversationInfo>("POST", "/api/conversations", {}))
       .body;
   });
-  after(async () => {
+  afterAll(async () => {
     await core.close();
     await rm(home, { recursive: true, force: true });
   });

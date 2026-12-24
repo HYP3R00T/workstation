@@ -1,14 +1,14 @@
 // The longer jobs with a real model. See work.ts for what is asked and how it is judged.
-import { after, before, describe, test } from "node:test";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import { LiveCore, MODEL, TURN_MS } from "./harness.ts";
 import { buildsStudio, handsOver, learns } from "./work.ts";
 
 describe(`work with ${MODEL}`, { timeout: TURN_MS * 20 }, () => {
   let live: LiveCore;
-  before(async () => {
+  beforeAll(async () => {
     live = await LiveCore.start();
   });
-  after(() => live?.close());
+  afterAll(() => live?.close());
 
   test("builds a studio that runs, and that another agent can use", () =>
     buildsStudio(live));

@@ -3,19 +3,19 @@ import assert from "node:assert/strict";
 import { chmod, mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
+import { afterAll, beforeAll, test } from "vitest";
 import { createLook, promptWith } from "./events.ts";
 import { Offline } from "./found.ts";
 
 let folder: string;
 const path = process.env.PATH;
-before(async () => {
+beforeAll(async () => {
   folder = await mkdtemp(join(tmpdir(), "ws-events-"));
   await mkdir(join(folder, "bin"));
   await mkdir(join(folder, "in"));
   process.env.PATH = `${join(folder, "bin")}:${path}`;
 });
-after(async () => {
+afterAll(async () => {
   process.env.PATH = path;
   await rm(folder, { recursive: true, force: true });
 });

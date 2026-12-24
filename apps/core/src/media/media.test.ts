@@ -5,7 +5,7 @@ import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, test } from "node:test";
+import { afterAll, test } from "vitest";
 import { elevenLabsHears, elevenLabsSpeaks, turnsOf } from "./elevenlabs.ts";
 import {
   inParts,
@@ -53,7 +53,7 @@ async function service(answer: object | Uint8Array, status = 200) {
     );
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-  after(() => server.close());
+  afterAll(() => server.close());
   const { port } = server.address() as AddressInfo;
   return { address: `http://127.0.0.1:${port}`, got };
 }

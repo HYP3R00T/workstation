@@ -6,8 +6,8 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { afterAll, test } from "vitest";
 import { longAnswer } from "./scripted/answers.ts";
 import { resolveHome } from "./storage/home.ts";
 import {
@@ -22,7 +22,7 @@ import {
 const main = fileURLToPath(new URL("./main.ts", import.meta.url));
 const children = new Set<ChildProcess>();
 
-after(() => {
+afterAll(() => {
   for (const child of children) child.kill("SIGKILL");
 });
 

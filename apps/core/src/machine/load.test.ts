@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import type { MachineDetail, MachineLoad } from "@workstation/protocol";
+import { test } from "vitest";
 import { scriptedCore } from "../testing/scripted-core.ts";
 import { cpuBetween, LoadHistory } from "./load.ts";
 import { busiest, parseStat, programName, type Reading } from "./programs.ts";

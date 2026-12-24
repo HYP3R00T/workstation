@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
+import { afterAll, beforeAll, test } from "vitest";
 import { silentLogger } from "../../logging/logger.ts";
 import { Yeses } from "../../storage/yeses.ts";
 import { until } from "../../testing/helpers.ts";
@@ -39,7 +39,7 @@ const inbox = (threads: unknown[]) =>
   writeFile(join(base, "mail.json"), JSON.stringify({ threads }));
 const asked = () => readFile(join(base, "asked.jsonl"), "utf8").catch(() => "");
 
-before(async () => {
+beforeAll(async () => {
   base = await mkdtemp(join(tmpdir(), "ws-mail-"));
   await mkdir(join(base, "mcp"));
   await writeFile(
@@ -56,7 +56,7 @@ before(async () => {
     log: silentLogger,
   });
 });
-after(async () => {
+afterAll(async () => {
   await servers.close();
   await rm(base, { recursive: true, force: true });
 });

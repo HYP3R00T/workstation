@@ -5,7 +5,6 @@ import type { MessageSource, Proposal, UsageDay } from "@workstation/protocol";
 import type { AdminMode } from "@workstation/protocol/settings";
 import type { HostParts } from "../../conversation/host/parts.ts";
 import type { Candidate } from "../../lifecycle/stable.ts";
-import type { Previews } from "../../previews/previews.ts";
 import type { Level } from "../../shared/version.ts";
 import type { Finished } from "../../worktrees/finished.ts";
 
@@ -33,10 +32,8 @@ export type AdminOps = {
   proposals(): readonly Proposal[];
   /** Set once Core counts days. */
   usageDays?: (count: number) => Promise<UsageDay[]>;
-  /** One action on Workstation's own dev worktree (worktrees/dev.ts). */
-  dev(action: "status" | "sync"): Promise<string>;
-  /** Set once Core serves them. `page` is where the owner's app is. */
-  previews?: { list: Previews; page: () => string };
+  /** One action on Workstation's own development (worktrees/dev.ts). */
+  dev(action: "status" | "sync" | "start" | "stop"): Promise<string>;
   /** What the app could move to, and moving it there, which only the owner's yes may start. */
   next(want?: string): Promise<Finished>;
   update(commit: string, work?: string): Promise<void>;

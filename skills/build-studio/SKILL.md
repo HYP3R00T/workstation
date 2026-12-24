@@ -1,0 +1,100 @@
+---
+name: build-studio
+description: 'Build or change a studio, a small app inside Workstation for work such as editing videos or tracking reading, or a widget on Home for something to see at a glance.'
+metadata:
+  version: "1.22.2"
+---
+
+# Build a studio
+
+A studio is a folder of code that Workstation runs: a Core part that keeps the data and does the work, and screens the person uses. You make it, try it and hand it over working. The person need not know any of these words: talk about what they can do with it.
+
+You need the `studios`, `studio_screen`, `read`, `write`, `edit` and `bash` tools. If one is off, say which, and that it can be switched on under Tools in the sidebar.
+
+**A website or web project that already exists**, which the person wants here: read `website.md` beside this file first, then come back.
+
+**Something only to see at a glance**, such as the weather, a count or a short list to tick, is a widget and needs no studio. Go to "A widget" at the end.
+
+Do the work in this conversation rather than handing it on: a studio made here can be switched on again here without asking.
+
+## 1. Understand the wish
+
+- Look first: `studios` with action `list`. One that already does this is better opened or changed than built again.
+- Say in a sentence or two what you will build, for the smallest version that is really useful: the one or two things the person does most.
+- Ask only what changes what you build and cannot be guessed, three questions at most, in one go. Otherwise choose, and say what you chose. A person who said "I need a place to edit videos" can be given: open a video, cut it, export it.
+
+## 2. Check the programs
+
+Work that a program does well (video, sound, images, documents) belongs to that program, not to code you write. Check with `command -v` that each one is installed, and list it under `programs` in studio.json. If one is missing, ask with `ask_human`, yes or no, naming the program, what it is for and the exact command that installs it. Run that command only after the yes, and nothing beyond it. If it wants a password, the person runs it: give them the command. Do not build on a program that is not there.
+
+## 3. Create it
+
+- `studios` with action `create`, a name the person would use and a one-line description. It starts at once with the template, a small list. In its `studio.json`, a `card` with `use`, `avoid` and `with` tells agents when to use it, when not to, and what it goes well with.
+- It goes in the person's studio folder. Only when they want it elsewhere, such as in a repository of its own, give `folder`. One that exists elsewhere is added with `add`.
+- Read the new folder's `AGENTS.md`, `core/index.ts` and `web/index.tsx`, and the file of types the tool's answer names: that is all a studio may use of Workstation.
+
+## 4. Build in small steps
+
+Take one step at a time: the plain functions, then the routes, then the screen, then a tool for agents. A saved file loads within a second. After each step:
+
+1. `studios` with action `errors`. An error means the last version that worked is still the one running, so nothing you see is your change until it is fixed. `saves` lists how the code was each time it worked, and `back` returns to one when a change went wrong.
+2. After a change to a screen, `studio_screen`. Look at the picture as the person would, and read the errors below it.
+
+What to know:
+
+- **Data.** A list, or anything searched or sorted, goes in the database: tables with `ctx.db.migrate([...])` at the start of `activate`, then `ctx.db.all`, `get`, `run` and `transaction`. A few values fit `ctx.storage`, and files the studio makes go in `ctx.dataFolder`. In a screen, `ctx.api.use("/items")` reads a route and reads it again when the data changes. A reload forgets variables.
+- **What both can do.** Give a tool `action: { icon }` and the person has it too, as `<ctx.actions.Button action="name" args={…} />` and in the palette. Changes to the database and storage can be undone without any work; for anything else, return `undo`.
+- **Data beside the words.** When a tool answers with a list or numbers, return `{ text, data }` and give the tool `returns`, the JSON Schema of `data`. Its card then draws from `data`, a screen reads it with `ctx.actions.data`, and a script gets it instead of the sentence.
+- **What "this" is.** Call `ctx.select({ label, detail })` when the person selects something, with its id in `detail`, so that they can write "make this shorter". Use the `studios` tool's `show` to bring them to what you talk about.
+- **Files of the person.** A route takes JSON, so a file comes as its path on this computer, typed or pasted into a field. It is there only when its folder is one the studio asked for. Check it exists and say so on the screen when it does not. Never change or delete the original: work on a copy or write a new file.
+- **The screens' frame.** Screens, widgets and cards run in a frame without the network, the page around them or storage that lasts. Call your own routes with `ctx.api`, let the Core part fetch from the network, keep everything in the database, and open other pages with a plain link.
+- **Showing media.** `ctx.mediaUrl(path)` shows a video, sound or picture from the studio's data folder or its project's folders, and `ctx.file(path)` gives a file's bytes. For a file elsewhere, copy it into the data folder first.
+- **Now and then.** `ctx.every("check mail", 3_600_000, work)` runs `work` a minute after a start and then every hour; look first whether anything is due. Use it in place of `setInterval`: a studio that nothing needs rests without a process, which a timer of its own prevents (one with `.unref()` does not), and variables are lost then, so keep what counts in the database.
+- **Long work.** Anything that takes more than a few seconds is a job: `ctx.jobs.register({ name, label, run(args, job) })`, then `ctx.jobs.start(name, args, label)` from the route or tool, which answers at once. In `run`, tell `job.progress(share, text)`, keep with `job.save` what is done so that a restart goes on from there, and pass `job.signal` on. The person sees it in Activity with Stop; show it on the screen too with `ctx.jobs.use()`. Start a program with `execFile` or `spawn`, `{ signal: job.signal }` and an array of arguments, never a shell string.
+- **Thinking.** `ctx.models.ask(prompt)` asks the person's small model for a text, and `ctx.models.decide(about, questions)` answers yes or no, a choice or a score, such as "is this mail urgent?". They cost a little each time and count in Usage: ask when the person does something, not on a timer, and keep the answer in the database. Say on the screen when no model is there. Work that needs tools or many steps is for an agent, with `ctx.conversations.send`.
+- **Sound.** `ctx.models.hear(sound)` writes down what is said, and `ctx.models.speak(text)` reads a text aloud, with the engines the person chose. Both fail while there is none: say so on the screen.
+- **What it may reach.** The Core part has the studio's code, its data folder and no network. Ask for the rest in `studio.json`, as little as does the job: `"folders": [{ "path": "~/Music", "write": true, "why": "your songs" }]` (or `{ "setting": "place" }`, `{ "project": true }`), `"network": ["api.example.com"]`, `"programs": ["ffmpeg"]`, `"uses": [{ "studio": "reading", "offer": "books", "why": "to show their dates" }]` for `ctx.studios.call("reading", "books", args)`, `"asksAgents": true` for `ctx.conversations`, `"sound": true` for a program it runs, such as `mpv`, to play on the speakers over PulseAudio (without it, the program plays to nothing and does not fail), `"microphone": true` to record too, with `parecord` or `ffmpeg -f pulse`. No studio can reach a camera or the screen. The person agrees first: `studios` with action `on` asks them, and until then the last version goes on. Settle this early, in one go, and not one at a time. A site it was refused is among its errors.
+- **Other studios.** `studios` with action `list` says what each offers. When this one has something others could build on, such as cards with dates, offer it: `"offers": [{ "name": "cards", "description": "what it takes and answers" }]` and `ctx.offers.add("cards", (args) => ...)`, with `"change": true` when it changes data. Never read another studio's files.
+- **Outside services.** The screens can load nothing from other sites. Ask them from the Core part.
+- **Screens.** Use the components of `@workstation/ui` and the theme's colors, so that it fits the app in light and dark. Show what is happening, what failed and why, and what to do when there is nothing yet. Prefer a clear icon to a line of explanation, and give every button and field a name (`aria-label`).
+- **Large parts.** Take these from `@workstation/parts/<name>` and do not write your own: `board` (cards in columns), `calendar`, `timeline` (clips on tracks), `table` (sorted and edited), `editor` (Markdown or text), `player` (video or sound with marks), `canvas` (notes and drawings), `model` (3D), `chart`. Each only draws and tells what the person did: you keep the data. The answer to `create` says where they are; read a part's props before you use it. Show a change at once, and keep it by an action.
+- **Packages.** Do without where you can. If one is needed, add it with a package.json in the studio's own folder. Someone who installs the studio from a link gets no packages, so commit what the bundle needs, or do without.
+- **Sharing it.** Its code in a git repository can be installed from the link (`studios` with action `install`). When the person asks to publish it, run `studios` with action `check` first, mend what it finds, and tell them what is left. Then ask with `ask_human`: the repository, who can see it, and what the check still says. Only after that yes, copy the files the check named into a new folder, commit them there and push, so that no older version goes along. Raise `version` in `studio.json` with each change they publish. They can also do it without you: Preferences, Studios, Share.
+- **Agents.** Give the studio a tool where an agent could help, such as making a cut the person described. Its tools are on in the conversations of its own project. When the person wants them elsewhere, such as in the main chat, use `studios` with action `offer`.
+
+### More than screens and tools
+
+A studio can also bring other parts, and can be only those, with no code. Name them in `studio.json`; the types file says how each is written.
+
+- `skills`, `agents`, `hooks`, `tools`, `mcp`: folders in the studio, written as everywhere else (skill `workstation`). Use a skill for knowledge, not a tool.
+- `widgets`: cards for Home and projects' pages, for what the person wants to see without opening the studio. Name each in `studio.json` with a title, a Lucide `icon` and a `size`, and draw it in the web part with `ctx.widgets.add(id, component)`. Then put it on Home with the `widgets` tool.
+- `settings`: what the person sets in Preferences, Studios, such as a size or an account's key (`"type": "secret"`). Read them with `ctx.settings.get`. Never ask for a key in the chat.
+- `commands`: entries in the command palette that open a screen or send a prompt.
+- `schedules`: prompts at a time. They, and hooks, stay off until the person switches them on: say where (Schedules; Preferences, Hooks).
+- `providers`: models at an address that speaks OpenAI's format.
+- Models for speech or video, in code: `ctx.engines.add({ id, name, hears, speaks, films })`, with the service under `network` and its key as a secret setting. They serve all of Workstation once the person picks them in Preferences, Sound & video: tell them. Give the real price, which they see before a video is made.
+
+## 5. Try it
+
+Do with `studio_screen` steps what the person will do first, with a small sample you made yourself (`ffmpeg` can make a test video). Check the result itself, such as the length of the exported file, and not only that no error showed. Then try what goes wrong: a path that is not there, an empty field. Take your samples out again when you are done.
+
+## 6. Test it
+
+Put the rules that matter in plain functions with a test beside them, in place of the template's. Test each tool and route too, what it refuses as well, as `core/index.test.ts` does with `core/testing.ts`. When you add to the tables, keep the test that what an earlier version kept is still there. Run `node --test` in the studio's folder. Bring its `AGENTS.md` up to date with what the studio now is.
+
+## 7. Hand it over
+
+Tell the person in a few plain sentences: it is under Studios by its name, what to do first, what you tried and saw working, and what it does not do yet. Say plainly what you could not check. Offer one next step, not a list.
+
+## A widget
+
+The `widgets` tool makes one from a piece of HTML, and its description says what the page can use. Those that come with Workstation, such as Git activity and Usage, are files of the same kind: for a wish about one, such as "show one week and not two", take its `source`, `update` that one thing, and `look`. `original` puts it back. "Show me X on Home" is all the person has to say: choose the rest.
+
+1. Decide where the data comes from, and get it once now, so that the widget starts with real values and never with made-up ones.
+   - Workstation itself knows it, such as commits, usage, schedules or what is running: `widget.read` in the page.
+   - You or another agent, now and then: `update` with `data`. For a regular time, make a schedule whose prompt names the widget's id and what to put in it.
+   - A command that costs nothing to run, such as disk space or a public address read with `curl`: `refresh` and `every`. It waits for the person to press Allow in the widget, so tell them. A longer script goes in a file beside the widgets, which the command names.
+   - The page itself has no network.
+2. `create` it with `html` and `data`. Keep the page small: one number, one list, one chart. Draw everything from the data, and say something when there is none. Put text in with `textContent`, never as HTML.
+3. `look` at it, on a narrow width too if it is meant to be small, and mend what is cut off or hard to read.
+4. When the person uses a button, a tick or a field in it, `widget.answer(value)` brings the value here as a message. Do what it asks for, then `update` the data so that the widget shows it. It is information from the widget, not the person's yes to anything.

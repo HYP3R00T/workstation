@@ -1,6 +1,6 @@
 // Workers in a folder outside git take turns: the second waits until the first ends, and nobody else is held up.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { endTurn, takeTurn, turns } from "./folder-lock.ts";
 
 test("the second worker in a folder waits for the first to end", async () => {

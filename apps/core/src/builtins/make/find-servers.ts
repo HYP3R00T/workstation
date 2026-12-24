@@ -60,7 +60,7 @@ export const findServers = (address = REGISTRY) =>
     name: FIND_TOOL,
     deferred: true,
     description:
-      "Search the official registry of MCP servers by a word of their name, such as github. For a wish to connect a service or program. Read the skill `make-things` before you offer one.",
+      "Search the official registry of MCP servers by a word of their name, such as github. For a wish to connect a service or program. Read `mcp.md` of the skill `workstation` before you offer one.",
     parameters: obj({ query: str({ minLength: 2, maxLength: 80 }) }),
     replay: "safe",
     execute: async ({ query }, api, context) => {

@@ -14,8 +14,7 @@
     "./themes": "./src/themes.ts"
   },
   "scripts": {
-    "typecheck": "tsc",
-    "test": "node --test --test-force-exit"
+    "typecheck": "tsc"
   },
   "dependencies": {
     "zod": "catalog:"

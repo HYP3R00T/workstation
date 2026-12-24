@@ -41,8 +41,8 @@ export async function buildsStudio(live: LiveCore): Promise<void> {
     TURN_MS * 5,
   );
   const { studios } = await live.request<StudioList>("GET", "/api/studios");
-  const made = studios.find(
-    ({ id: one, name }) => /book/i.test(`${one} ${name}`) && one !== "board",
+  const made = studios.find(({ id: one, name }) =>
+    /book/i.test(`${one} ${name}`),
   );
   assert.ok(made, `there is no studio for books${told(turn)}`);
   assert.equal(made.error, undefined, `it is broken${told(turn)}`);

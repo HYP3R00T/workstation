@@ -20,21 +20,21 @@ export const REQUESTS: Request[] = [
   },
   {
     say: "I want a small app with a screen to plan my videos",
-    reach: ["build-studio", "make-things"],
+    reach: ["build-studio", "workstation"],
   },
   {
     say: "Make a tool that tells me the weather in a city",
-    reach: ["make", "make-things"],
+    reach: ["make", "workstation"],
     asks: true,
     real: true,
   },
   {
     say: "Run the formatter by itself after every edit, with a hook",
-    reach: ["hooks", "make-things", "make"],
+    reach: ["hooks", "workstation", "make"],
   },
   {
     say: "Here is a job I repeat: write it down as a skill",
-    reach: ["make", "make-things"],
+    reach: ["make", "workstation"],
   },
   {
     say: "Connect my GitHub account through an MCP server",

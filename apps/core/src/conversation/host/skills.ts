@@ -50,7 +50,7 @@ export class Skills extends HostPart {
   async expandSkill(
     id: number,
     text: string,
-  ): Promise<{ text: string; enable?: string[] } | undefined> {
+  ): Promise<{ text: string } | undefined> {
     if (!text.trimStart().startsWith("/skill:") && !text.includes("$"))
       return undefined;
     const found = await this.conversationSkills(id);

@@ -7,8 +7,8 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { after, before, test } from "node:test";
 import type { MeaningSearch, Project } from "@workstation/protocol";
+import { afterAll, beforeAll, test } from "vitest";
 import { SearchIndex } from "../conversation/search.ts";
 import { until } from "../testing/helpers.ts";
 import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";
@@ -51,13 +51,13 @@ const pieces = (): Buffer =>
   );
 
 let base = "";
-before(async () => {
+beforeAll(async () => {
   base = await mkdtemp(join(tmpdir(), "ws-meaning-"));
   await mkdir(join(base, "table"));
   await writeFile(join(base, "table", TABLE), table());
   await writeFile(join(base, "table", PIECES), pieces());
 });
-after(() => rm(base, { recursive: true, force: true }));
+afterAll(() => rm(base, { recursive: true, force: true }));
 
 test("a text is cut into known pieces, and a long one into parts", () => {
   const known = new Map(WORDS.map(([word], at) => [word, at]));

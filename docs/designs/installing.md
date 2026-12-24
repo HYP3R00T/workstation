@@ -40,7 +40,7 @@ There is one way, `workstation update`. It brings every part that is installed t
 
 A new version is tried first, and a backup is made. When it does not run well, the one from before comes back by itself. `workstation back` does it by hand.
 
-`workstation channel stable` or `dev`, or Updates you get in Preferences › About, says which versions count:
+`workstation channel stable` or `dev`, or the switch at the top of Preferences › About, says which versions count:
 
 - **Stable**: the ones that proved themselves.
 - **Dev**: every change once it is merged.
@@ -57,4 +57,4 @@ Both come from GitHub. An app that was installed from its source goes over to th
 
 ## What only a developer has
 
-`workstation try`, `keep` and `preview`, and `workstation update <commit>`, work on a computer where Workstation was installed from its source. `workstation help dev` lists them there. Elsewhere they do not exist, and the help does not name them.
+`workstation update <commit>` works on a computer where Workstation was installed from its source. `workstation help dev` says so there. Elsewhere it does not exist, and the help does not name it.

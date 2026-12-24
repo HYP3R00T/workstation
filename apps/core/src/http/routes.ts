@@ -3,7 +3,6 @@
 // a path, `:n` is a number and any other name is text.
 import { RequestError } from "../shared/errors.ts";
 import type { HttpOptions } from "./handler.ts";
-import { refuseInPreview } from "./preview-site.ts";
 import { type Api, answer, type Call, routeList, type SENT } from "./router.ts";
 import { computersRoutes } from "./routes/computers.ts";
 import { conversationsRoutes } from "./routes/conversations.ts";
@@ -13,7 +12,6 @@ import { machineRoutes } from "./routes/machine.ts";
 import { mediaRoutes } from "./routes/media.ts";
 import { modelsRoutes } from "./routes/models.ts";
 import { pagesRoutes } from "./routes/pages.ts";
-import { previewsRoutes } from "./routes/previews.ts";
 import { projectsRoutes } from "./routes/projects.ts";
 import { repositoriesRoutes } from "./routes/repositories.ts";
 import { schedulesRoutes } from "./routes/schedules.ts";
@@ -51,7 +49,6 @@ export function apiRoutes(
     schedulesRoutes,
     switchesRoutes,
     hooksRoutes,
-    previewsRoutes,
     projectsRoutes,
     repositoriesRoutes,
     conversationsRoutes,
@@ -75,7 +72,6 @@ export function apiRoutes(
       call.url.pathname,
     );
     if (studio !== null) {
-      if (call.session.preview !== undefined) refuseInPreview(call.req);
       return studioCall(
         options,
         call,
