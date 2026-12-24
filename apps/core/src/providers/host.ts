@@ -36,6 +36,7 @@ import { builtinModels } from "../engine/ai-providers.ts";
 import { isFreeModel } from "../engine/free-models.ts";
 import type { Logger } from "../logging/logger.ts";
 import { given } from "../shared/given.ts";
+import { CODE, packageIn } from "../storage/app.ts";
 import { withChatgptImages } from "./chatgpt-images.ts";
 import { FileCredentialStore } from "./credentials.ts";
 import { keyPageOf } from "./key-links.ts";
@@ -46,6 +47,13 @@ import { controlsFor } from "./provider-options.ts";
 
 /** Providers whose auth comes only from other tools' files (AWS profiles, gcloud application default credentials). */
 const LEFT_OUT = new Set(["amazon-bedrock", "google-vertex"]);
+
+/**
+ * Accounts that a published Workstation does not offer. Anthropic lets no other product offer its Claude plan sign-in,
+ * whatever library is underneath; an API key works. One that is built from the source keeps it.
+ * See docs/designs/releases.md.
+ */
+const NOT_PUBLISHED = new Set(["anthropic"]);
 
 /** Resolve auth only from Core's own credentials: no environment variables, no files. */
 const SEALED_AUTH_CONTEXT: AuthContext = {
@@ -76,6 +84,8 @@ type ProviderHostOptions = {
   builtin: readonly Provider[];
   /** More providers, for tests. */
   extra?: readonly Provider[];
+  /** Whether this is a release; tests say. */
+  published?: boolean;
   log: Logger;
 };
 
@@ -126,6 +136,13 @@ export class ProviderHost {
       authContext: SEALED_AUTH_CONTEXT,
     });
     for (const id of LEFT_OUT) models.deleteProvider(id);
+    if (options.published ?? packageIn(CODE)?.release === true)
+      for (const id of NOT_PUBLISHED) {
+        const provider = models.getProvider(id);
+        if (provider === undefined) continue;
+        const { oauth: _, ...auth } = provider.auth;
+        models.setProvider({ ...provider, auth });
+      }
     const openai = models.getProvider("openai");
     const codex = models.getProvider("openai-codex");
     for (const provider of [
@@ -187,7 +204,12 @@ export class ProviderHost {
             subscription: false,
           });
         }
-        const connected = stored.get(provider.id);
+        const kept = stored.get(provider.id);
+        // Signed in where that was offered: here it does nothing.
+        const connected =
+          kept === "oauth" && !builtin && oauth === undefined
+            ? undefined
+            : kept;
         const address = this.#own.address(provider.id);
         const models = this.models.getAllModels(provider.id);
         const count = (test: (model: AnyModel) => boolean) =>

@@ -27,6 +27,8 @@ import {
   signIn,
   until,
 } from "../testing/helpers.ts";
+import { FileCredentialStore } from "./credentials.ts";
+import { ProviderHost } from "./host.ts";
 
 describe("Model providers", () => {
   let home: string;
@@ -92,6 +94,35 @@ describe("Model providers", () => {
     assert.ok(!state.providers.some((p) => p.id === "google-vertex"));
     const models = await modelsOf("openai");
     assert.ok(models.length > 0);
+  });
+
+  test("a release offers no sign-in with a Claude plan, and one from before is not used", async () => {
+    const folder = await mkdtemp(join(tmpdir(), "ws-published-"));
+    const credentialsPath = join(folder, "credentials.json");
+    const open = async (published: boolean) => {
+      const host = await ProviderHost.open({
+        ...{ credentialsPath, published, log: silentLogger },
+        deviceIdPath: join(folder, "device"),
+        ownPath: join(folder, "own.json"),
+        builtin: [createFakeProvider()],
+      });
+      const { providers } = await host.state();
+      host.close();
+      const claude = providers.find(({ id }) => id === "anthropic");
+      return [claude?.methods.map(({ type }) => type), claude?.connected];
+    };
+    try {
+      assert.deepEqual(await open(true), [["api_key"], undefined]);
+      const kept = await FileCredentialStore.open(credentialsPath);
+      await kept.modify("anthropic", async () => ({
+        ...{ type: "oauth", access: "a", refresh: "r" },
+        expires: Date.now() + 3_600_000,
+      }));
+      assert.deepEqual(await open(true), [["api_key"], undefined]);
+      assert.deepEqual(await open(false), [["oauth", "api_key"], "oauth"]);
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
   });
 
   test("OpenAI's decision models take a key of their own beside ChatGPT", async () => {
