@@ -2,7 +2,7 @@
 // agents make every change. The owner's tree stays as it is. Workers in the same project take turns in it
 // (folder-lock.ts), unless the project gives those that would wait a worktree each (worker-trees.ts), and it is synced from the main tree's branch before new work when it has
 // nothing uncommitted. Where `dev` is checked out in the owner's folder itself, that is where changes come together, and
-// every worker gets a worktree of its own. A change reaches the main tree only by a merge (scripts/merge-dev.ts). The design note is
+// every worker gets a worktree of its own. A change reaches the main tree only by a merge (cli/merge-dev.ts). The design note is
 // docs/designs/athena-and-projects.md.
 
 import { execFile } from "node:child_process";

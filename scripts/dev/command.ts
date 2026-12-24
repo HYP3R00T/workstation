@@ -47,7 +47,7 @@ async function answer(command: string | undefined): Promise<object> {
     if (link.ok) return { url: ((await link.json()) as { url: string }).url };
   }
   throw new Error(
-    "Workstation Dev has ended. In its folder, run: mise run dev",
+    "Workstation Dev has ended. In its folder, run: mise run dev:desktop",
   );
 }
 

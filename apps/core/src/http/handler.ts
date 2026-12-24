@@ -452,7 +452,9 @@ export function createHandler(options: HttpOptions) {
     const body = await readFile(path).catch(() => undefined);
     if (body === undefined) {
       res.writeHead(503, { "content-type": "text/plain; charset=utf-8" });
-      res.end("The web app is not built. Run `mise run build`.\n");
+      res.end(
+        "The web app is not built. Run `pnpm --filter @workstation/web build`.\n",
+      );
       return;
     }
     // The built files are nobody's secret, and a studio's frame, which has an origin of its own, loads them too.

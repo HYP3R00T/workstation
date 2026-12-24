@@ -6,15 +6,15 @@ import {
   type Commit,
   changesApp,
   notesOf,
-} from "../apps/core/src/lifecycle/changes.ts";
+} from "../../apps/core/src/lifecycle/changes.ts";
 import {
   compareVersions,
   readVersion,
   stableChoices,
   type Version,
   versionText,
-} from "../apps/core/src/shared/version.ts";
-import { nextDev } from "./release.ts";
+} from "../../apps/core/src/shared/version.ts";
+import { nextDev } from "../release.ts";
 
 const commit = (subject: string, body = ""): Commit => ({
   ...{ hash: "0123456789abcdef", subject, body },

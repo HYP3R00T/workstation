@@ -2,7 +2,7 @@
 // part of what a user runs: Athena starts it with admin_merge once the owner says so, from the installed app, which no agent
 // can change. By hand:
 //
-//   node scripts/merge-dev.ts [--repo <development folder>] [--home <machine folder>] [--work <ledger row>]
+//   node apps/core/src/cli/merge-dev.ts [--repo <development folder>] [--home <machine folder>] [--work <ledger row>]
 //                             [--commit <commit> [--update]]
 //
 // Only committed work on dev is merged, and what the owner runs does not change: `workstation update` does that. With
@@ -31,17 +31,17 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { realSync } from "../apps/core/src/fence/guard.ts";
-import { holdReach } from "../apps/core/src/fence/reach.ts";
-import { oneAtATime } from "../apps/core/src/lifecycle/lock.ts";
+import { realSync } from "../fence/guard.ts";
+import { holdReach } from "../fence/reach.ts";
+import { oneAtATime } from "../lifecycle/lock.ts";
 import {
   fenceFor,
   git,
   inFence,
   type Outcome,
   tail,
-} from "../apps/core/src/lifecycle/swap.ts";
-import { resolveHome } from "../apps/core/src/storage/home.ts";
+} from "../lifecycle/swap.ts";
+import { resolveHome } from "../storage/home.ts";
 
 const DEV_BRANCH = "dev";
 
@@ -235,7 +235,7 @@ async function throughPullRequest(
           "--title",
           `Merge ${DEV_BRANCH} into ${main} (${ahead} commit${ahead === 1 ? "" : "s"})`,
           "--body",
-          `Opened by Workstation's managed merge (scripts/merge-dev.ts) after the checks passed on the merge.\n\n${log}\n`,
+          `Opened by Workstation's managed merge (apps/core/src/cli/merge-dev.ts) after the checks passed on the merge.\n\n${log}\n`,
         ])
           .split("\n")
           .filter((line) => line.startsWith("https://"))
@@ -445,9 +445,7 @@ function sameContent(merged: string, agreed: string): boolean {
 }
 
 /** The program that moves the app, of the same version as this one. */
-const UPDATE = fileURLToPath(
-  new URL("../apps/core/src/cli/update.ts", import.meta.url),
-);
+const UPDATE = fileURLToPath(new URL("./update.ts", import.meta.url));
 
 mkdirSync(join(home, "core"), { recursive: true });
 // Record the managed attempt before doing any merge work. A missing terminal record means unknown, not failure.

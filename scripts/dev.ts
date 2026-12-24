@@ -4,12 +4,14 @@
 //   http://dev.localhost:5174   its page, always there, which signs a browser in by itself (apps/web/dev.ts)
 //   ~/.workstation-dev          all it keeps, the owner's folder too (`user/Workstation` in it). Delete it at any time
 //
-//   node scripts/dev.ts start [--tree <checkout>]   from this checkout, or another one; also to go over to that
-//   node scripts/dev.ts desktop                     opens its desktop app; starts Dev first when it does not run
-//   node scripts/dev.ts stop
-//   node scripts/dev.ts reset                       deletes ~/.workstation-dev; starts again when it ran
+//   node scripts/dev.ts core [--tree <checkout>]   its Core alone (`mise run dev:core`)
+//   node scripts/dev.ts web [--tree <checkout>]    its page, and Core (`mise run dev:web`)
+//   node scripts/dev.ts desktop                    its desktop app, and the two it needs (`mise run dev:desktop`)
+//   node scripts/dev.ts stop                       all of them (`mise run dev:stop`)
+//   node scripts/dev.ts reset                      deletes ~/.workstation-dev; starts again what ran
 //   node scripts/dev.ts status
 //
+// What runs already is left as it is. Dev runs from one checkout at a time: started from another one, it moves there.
 // The desktop app is in dev/window.ts. All of its programs run inside the fence (docs/designs/safety.md), where they can change ~/.workstation-dev and
 // nothing else: neither the code nor anything of the installed Workstation's. Caches and /tmp in there are its own. Where systemd is there, each has a limit on
 // its memory, and lives on when the terminal closes.
@@ -61,7 +63,9 @@ const NOTE = join(
     : `workstation-dev-${PAGE_PORT}.json`,
 );
 
-type Note = { tree: string; core: number; web: number };
+/** Its two programs, each by its group. The desktop app keeps account of itself. */
+type Program = "core" | "web";
+type Note = { tree: string } & Partial<Record<Program, number>>;
 
 const isThere = (group: number): boolean => {
   try {
@@ -73,7 +77,8 @@ const isThere = (group: number): boolean => {
 };
 
 /** Whether a group is there and still one of Dev's: a number is given again some day. */
-function runs(group: number): boolean {
+function runs(group: number | undefined): group is number {
+  if (group === undefined) return false;
   try {
     return readFileSync(`/proc/${group}/cmdline`, "utf8").includes(HOME);
   } catch {
@@ -88,15 +93,22 @@ const running = (): Note | undefined => {
     : undefined;
 };
 
+/** Closes the desktop app and stops the two programs. False when nothing ran. */
 async function stop(): Promise<boolean> {
+  const wasOpen = isOpen();
   await closeWindow();
-  return stopPrograms();
+  return (await stopPrograms()) || wasOpen;
 }
 
 async function stopPrograms(): Promise<boolean> {
   const note = running();
   if (note === undefined) return false;
-  const groups = [note.web, note.core].filter(runs);
+  await end([note.web, note.core].filter(runs));
+  rmSync(NOTE, { force: true });
+  return true;
+}
+
+async function end(groups: number[]): Promise<void> {
   const tell = (signal: NodeJS.Signals) => {
     for (const group of groups)
       try {
@@ -109,8 +121,6 @@ async function stopPrograms(): Promise<boolean> {
   for (let waited = 0; waited < 10_000 && groups.some(isThere); waited += 100)
     await new Promise((done) => setTimeout(done, 100));
   tell("SIGKILL");
-  rmSync(NOTE, { force: true });
-  return true;
 }
 
 const free = (port: number): Promise<boolean> =>
@@ -122,20 +132,40 @@ const free = (port: number): Promise<boolean> =>
 
 const logOf = (name: string) => join(HOME, `${name}.log`);
 
+const PROGRAMS: Readonly<
+  Record<
+    Program,
+    { folder: string; program: string[]; port: number; answers: string }
+  >
+> = {
+  core: {
+    folder: "apps/core",
+    program: ["--watch", "--watch-preserve-output", "src/main.ts", "--dev"],
+    port: CORE_PORT,
+    answers: `http://${HOST}:${CORE_PORT}/`,
+  },
+  web: {
+    folder: "apps/web",
+    program: [
+      // Node reads its settings as they are; else Vite first writes a file beside the code, which it cannot here.
+      ...["node_modules/vite/bin/vite.js", "--configLoader", "native"],
+      ...["--clearScreen", "false"],
+    ],
+    port: PAGE_PORT,
+    answers: `http://${HOST}:${PAGE_PORT}/favicon.svg`,
+  },
+};
+
 /** Starts one of the two inside the fence, and gives its group. */
-function launch(
-  name: string,
-  limit: string[],
-  cwd: string,
-  program: string[],
-): number {
+function launch(name: Program, limit: string[], tree: string): number {
+  const { program } = PROGRAMS[name];
   const [command = "", ...args] = [
     ...limit,
     ...inside(process.execPath, program),
   ];
   const log = openSync(logOf(name), "w", 0o600);
   const child = spawn(command, args, {
-    cwd,
+    cwd: join(tree, PROGRAMS[name].folder),
     detached: true,
     stdio: ["ignore", log, log],
     env: {
@@ -169,87 +199,91 @@ async function fenceIn(): Promise<void> {
   if (!fence.on) throw new Error(`The fence does not work here: ${fence.why}.`);
 }
 
-async function start(tree: string): Promise<void> {
+/** Starts those of the two that do not run yet. */
+async function start(tree: string, wanted: Program[]): Promise<void> {
   if (!existsSync(join(tree, "apps/core/src/main.ts")))
     throw new Error(`No Workstation checkout at ${tree}.`);
-  await stopPrograms();
-  for (const port of [CORE_PORT, PAGE_PORT])
+  if (running()?.tree !== tree) await stopPrograms();
+  const now = running();
+  const missing = wanted.filter((name) => !runs(now?.[name]));
+  for (const { port } of missing.map((name) => PROGRAMS[name]))
     if (!(await free(port)))
       throw new Error(`Another program has port ${port}. Stop it first.`);
   await fenceIn();
+  if (missing.length === 0) return;
   mkdirSync(HOME, { recursive: true, mode: 0o700 });
-  if (!isOpen()) rmSync(join(HOME, "tmp"), { recursive: true, force: true });
+  if (now === undefined && !isOpen())
+    rmSync(join(HOME, "tmp"), { recursive: true, force: true });
   const install = ["install", "--frozen-lockfile", "--prefer-offline"];
   execFileSync(...fenced("pnpm", install, { write: [tree] }), {
     cwd: tree,
     stdio: ["ignore", "ignore", "inherit"],
   });
   const limit = limited();
-  const core = launch("core", limit, join(tree, "apps/core"), [
-    ...["--watch", "--watch-preserve-output", "src/main.ts", "--dev"],
-  ]);
-  const web = launch("web", limit, join(tree, "apps/web"), [
-    // Node reads its settings as they are; else Vite first writes a file beside the code, which it cannot here.
-    ...["node_modules/vite/bin/vite.js", "--configLoader", "native"],
-    ...["--clearScreen", "false"],
-  ]);
-  writeFileSync(
-    NOTE,
-    `${JSON.stringify({ tree, core, web } satisfies Note)}\n`,
-    { mode: 0o600 },
+  const started = missing.map(
+    (name) => [name, launch(name, limit, tree)] as const,
   );
+  const note: Note = { ...now, tree, ...Object.fromEntries(started) };
+  writeFileSync(NOTE, `${JSON.stringify(note)}\n`, { mode: 0o600 });
   try {
-    await answers("core", `http://${HOST}:${CORE_PORT}/`, core);
-    await answers("web", `http://${HOST}:${PAGE_PORT}/favicon.svg`, web);
+    for (const [name, group] of started)
+      await answers(name, PROGRAMS[name].answers, group);
   } catch (error) {
-    await stop();
+    // What ran before goes on.
+    await end(started.map(([, group]) => group));
     throw error;
   }
 }
 
 const here = resolve(values.tree ?? join(import.meta.dirname, ".."));
-const said = (tree: string) =>
-  `Workstation Dev runs: ${PAGE}\nCode: ${short(tree)}\nData: ${short(HOME)}`;
+
+/** What runs, and where to find it. */
+function said(): string {
+  const note = running();
+  if (note === undefined) return "Workstation Dev is not running.";
+  return [
+    `Core: ${runs(note.core) ? `http://${HOST}:${CORE_PORT}` : "off"}`,
+    `Page: ${runs(note.web) ? PAGE : "off (mise run dev:web)"}`,
+    `Desktop app: ${isOpen() ? "open" : "closed (mise run dev:desktop)"}`,
+    `Code: ${short(note.tree)}`,
+    `Data: ${short(HOME)}`,
+  ].join("\n");
+}
 
 try {
-  if (action === "start") {
-    await start(here);
-    console.log(said(here));
+  if (action === "core" || action === "web") {
+    await start(here, action === "core" ? ["core"] : ["core", "web"]);
+    console.log(said());
   } else if (action === "stop")
     console.log(
       (await stop()) ? "Stopped." : "Workstation Dev is not running.",
     );
   else if (action === "reset") {
-    const tree = running()?.tree;
+    const note = running();
+    const ran = (["core", "web"] as const).filter((name) => runs(note?.[name]));
     const wasOpen = isOpen();
     await stop();
     // Go makes what it keeps read-only, and then it could not be deleted.
     if (existsSync(HOME)) execFileSync("chmod", ["-R", "u+w", HOME]);
     rmSync(HOME, { recursive: true, force: true });
-    if (tree !== undefined) {
-      await start(tree);
-      if (wasOpen) await openWindow(tree);
+    if (note !== undefined) {
+      await start(note.tree, ran);
+      if (wasOpen) await openWindow(note.tree);
     }
     console.log(
-      `Deleted ${short(HOME)}.${tree === undefined ? "" : `\n${said(tree)}`}`,
+      `Deleted ${short(HOME)}.${note === undefined ? "" : `\n${said()}`}`,
     );
   } else if (action === "desktop") {
-    // From the checkout that Dev runs already, unless another is named.
-    const now = running()?.tree;
-    const tree = values.tree === undefined ? (now ?? here) : here;
-    if (now === tree) await fenceIn();
-    else await start(tree);
+    // From the checkout that Dev runs already, unless another is named. The app shows the live page, so it needs both.
+    const tree = values.tree === undefined ? (running()?.tree ?? here) : here;
+    await start(tree, ["core", "web"]);
     await openWindow(tree);
-    console.log(`The desktop app is open.\n${said(tree)}`);
+    console.log(said());
   } else if (action === "hold-window") {
     await fenceIn();
     await holdWindow();
-  } else if (action === "status") {
-    const note = running();
-    console.log(
-      note === undefined ? "Workstation Dev is not running." : said(note.tree),
-    );
-  } else throw new Error("Use start, desktop, stop, reset or status.");
+  } else if (action === "status") console.log(said());
+  else throw new Error("Use core, web, desktop, stop, reset or status.");
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
   process.exitCode = 1;

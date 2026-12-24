@@ -54,7 +54,7 @@ beforeEach(() => {
 /** As `curl … | sh -s -- <args>` does. */
 const install = (...args: string[]) => {
   const { status, stdout, stderr } = spawnSync("sh", ["-s", "--", ...args], {
-    input: readFileSync(new URL("../install.sh", import.meta.url)),
+    input: readFileSync(new URL("../../install.sh", import.meta.url)),
     encoding: "utf8",
     env: {
       ...{ HOME: home, PATH: `${bin}:${process.env.PATH}` },

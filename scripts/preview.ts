@@ -40,6 +40,11 @@ import { parseArgs } from "node:util";
 import { fenced, openFence } from "../apps/core/src/fence/fence.ts";
 import { guard, readOpen } from "../apps/core/src/fence/guard.ts";
 import { alive } from "../apps/core/src/lifecycle/swap.ts";
+import {
+  LIVE_CORE_PORT,
+  type PreviewState as State,
+  screenshot,
+} from "../apps/core/src/previews/screenshot.ts";
 import { COPY_NAME } from "../apps/core/src/shared/copy.ts";
 import {
   agentCopyOf,
@@ -50,11 +55,6 @@ import {
 } from "../apps/core/src/storage/home.ts";
 import { copyForPreview } from "../apps/core/src/worktrees/preview-copy.ts";
 import { COPY_GETS } from "../packages/protocol/src/previews.ts";
-import {
-  LIVE_CORE_PORT,
-  type PreviewState as State,
-  screenshot,
-} from "./preview-screenshot.ts";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,

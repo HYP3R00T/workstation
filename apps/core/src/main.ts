@@ -29,7 +29,7 @@ const pagePort = Number(process.env.WORKSTATION_WEB_PORT ?? PAGE_PORT);
 // Dev signs in every browser by itself, so it never runs on the owner's data, nor from the installed app.
 if (values.dev && (APP !== undefined || isUsual(resolveHome()))) {
   console.error(
-    "core: --dev needs data of its own. Start it with: mise run dev",
+    "core: --dev needs data of its own. Start it with: mise run dev:core",
   );
   process.exit(1);
 }
@@ -66,7 +66,7 @@ try {
     console.log(`core: ${signal}, stopping`);
     void core.close().then(() => process.exit(0));
   };
-  // SIGTERM (node --watch, systemd, scripts/merge-dev.ts) and SIGUSR2 stop gracefully: no new turns, running ones get
+  // SIGTERM (node --watch, systemd, cli/merge-dev.ts) and SIGUSR2 stop gracefully: no new turns, running ones get
   // up to WORKSTATION_DRAIN_SECONDS (90) to end; one still running then continues when Core starts again. A second
   // signal, or Ctrl-C, stops at once.
   const drainMs = Number(process.env.WORKSTATION_DRAIN_SECONDS ?? 90) * 1000;

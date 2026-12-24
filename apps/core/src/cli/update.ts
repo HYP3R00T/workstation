@@ -1,6 +1,6 @@
 // Moves the installed app to the newest release, or to a finished commit that is named (lifecycle/update.ts): Update now in Preferences, About runs it apart from
 // Core, and so does an agent's request once the owner said yes. By hand it is `workstation update`, or
-// `workstation back`; from the folder of source it installs the app (mise run app:install).
+// `workstation back`; from the folder of source it installs the app (workstation.ts install).
 //
 //   node apps/core/src/cli/update.ts [commit | branch | back | keep | try <commit>] [--release <version>] [--data] [--json] [--home <machine folder>] [--work <ledger row>]
 //

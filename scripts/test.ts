@@ -30,7 +30,7 @@ if (process.argv.includes("--desktop")) {
   );
 } else {
   run(process.execPath, [
-    ...["--test", ...globSync("scripts/*.test.ts", { cwd: ROOT })],
+    ...["--test", ...globSync("scripts/tests/*.test.ts", { cwd: ROOT })],
   ]);
   run("pnpm", ["-r", "test"]);
   if (process.env[APP] === undefined)

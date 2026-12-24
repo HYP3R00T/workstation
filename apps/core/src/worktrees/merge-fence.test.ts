@@ -19,9 +19,7 @@ import { home, removeHome } from "../testing/throwaway-home.ts";
 const state = await openFence();
 after(removeHome);
 
-const script = fileURLToPath(
-  new URL("../../../../scripts/merge-dev.ts", import.meta.url),
-);
+const script = fileURLToPath(new URL("../cli/merge-dev.ts", import.meta.url));
 
 test("a merge changes the repository it is for, and nothing else in the home folder", {
   skip: state.on ? false : state.why,

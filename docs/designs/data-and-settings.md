@@ -91,7 +91,7 @@ The Workstation the owner uses is an app in `~/.workstation/app`, never the fold
 
 It is in the machine folder and not under `~/.local/share`, because the fence can protect a folder only as a mount of its own: `~/.local` would then be cut in two for agents' programs, and moves and hard links between its folders would fail.
 
-`mise run app:install` installs it from the newest commit on `main`, or one that is named. Started from a terminal, Core has a systemd scope of its own, so it stays when the terminal closes. `workstation uninstall` removes the app and leaves the owner's folder and the machine folder.
+`node apps/core/src/cli/workstation.ts install` installs it from the newest commit on `main`, or one that is named. Started from a terminal, Core has a systemd scope of its own, so it stays when the terminal closes. `workstation uninstall` removes the app and leaves the owner's folder and the machine folder.
 
 ## Settings
 

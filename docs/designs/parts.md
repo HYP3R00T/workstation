@@ -44,7 +44,7 @@ A program that finds no command there installs it like this:
 
 `install.sh` does this from a terminal ([Installing and updating](installing.md#installing)). The desktop app does it on its first screen when it was made as an installer: `core.json` beside its program holds the package's `url`, `sha256` and `size`. That is a file apart from the desktop app itself, because the package names the app's checksum and the installer the package's, and two files cannot each hold the other's. Once Workstation runs, the installer puts the desktop app that belongs to it in its place, and goes over to that one.
 
-Both files are in every [release](releases.md). From the source it is `mise run app:install`, which brings no desktop app; `workstation desktop install` then builds that of the same commit.
+Both files are in every [release](releases.md). From the source it is `node apps/core/src/cli/workstation.ts install`, which brings no desktop app; `workstation desktop install` then builds that of the same commit.
 
 ## The command, for a program
 

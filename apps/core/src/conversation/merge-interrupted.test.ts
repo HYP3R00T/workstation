@@ -31,9 +31,7 @@ test("a killed merge with a started record recovers as unknown, without rerunnin
     child = spawn(
       process.execPath,
       [
-        fileURLToPath(
-          new URL("../../../../scripts/merge-dev.ts", import.meta.url),
-        ),
+        fileURLToPath(new URL("../cli/merge-dev.ts", import.meta.url)),
         "--repo",
         s.base,
         "--home",

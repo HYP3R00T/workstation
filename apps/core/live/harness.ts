@@ -1,5 +1,5 @@
 // The behaviour tests' harness: a Core of its own in a throwaway home, answering with a real model, driven as the web
-// app drives it. Run with `mise run behaviour` (run.ts), which shows the cost and asks first; never part of `pnpm test`.
+// app drives it. Run with `pnpm --filter @workstation/core test:live` (run.ts), which shows the cost and asks first; never part of `pnpm test`.
 //
 // The model is WORKSTATION_LIVE_MODEL, `provider/model` (default `opencode/hy4-flash-free`), split at the first slash:
 // a model whose ID has its own slash keeps it, as in `nvidia/nvidia/nemotron-3-ultra-550b-a55b`. Its provider's credential
@@ -89,7 +89,9 @@ export class LiveCore {
 
   static async start(): Promise<LiveCore> {
     if (process.env.WORKSTATION_LIVE_YES !== "1")
-      throw new Error("Start these with `mise run behaviour`: it asks first.");
+      throw new Error(
+        "Start these with `pnpm --filter @workstation/core test:live`: it asks first.",
+      );
     const slash = MODEL.indexOf("/");
     if (slash < 1)
       throw new Error(

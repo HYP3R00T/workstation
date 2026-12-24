@@ -1,4 +1,4 @@
-// `mise run behaviour`: starts the tests with a real model, after showing what they may cost and a yes typed here. It
+// `pnpm --filter @workstation/core test:live`: starts the tests with a real model, after showing what they may cost and a yes typed here. It
 // needs a terminal, so nothing starts them by itself.
 import { spawnSync } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";

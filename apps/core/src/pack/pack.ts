@@ -121,7 +121,9 @@ export async function pack(
   if (existsSync(into) && readdirSync(into).length > 0)
     throw new Error(`${into} is not empty.`);
   if (!existsSync(join(page, "index.html")))
-    throw new Error("Build the page first: mise run build.");
+    throw new Error(
+      "Build the page first: pnpm --filter @workstation/web build.",
+    );
   mkdirSync(join(into, "bin"), { recursive: true });
   const read = await bundle(source, join(into, BUNDLES));
   for (const folder of [

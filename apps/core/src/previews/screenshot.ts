@@ -4,7 +4,7 @@
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { withPage } from "../apps/core/src/machine/chromium.ts";
+import { withPage } from "../machine/chromium.ts";
 
 export const LIVE_CORE_PORT = 7431;
 export type PreviewState = {

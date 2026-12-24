@@ -52,9 +52,7 @@ syncBuiltinESMExports();
     child = spawn(
       process.execPath,
       [
-        fileURLToPath(
-          new URL("../../../../scripts/merge-dev.ts", import.meta.url),
-        ),
+        fileURLToPath(new URL("../cli/merge-dev.ts", import.meta.url)),
         "--repo",
         s.base,
         "--home",

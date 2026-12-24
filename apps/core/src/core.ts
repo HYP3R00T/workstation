@@ -314,7 +314,7 @@ export async function startCore(
         : undefined;
     if (options.webDist !== undefined && webDist === undefined) {
       log.warn(
-        `no web build at ${options.webDist}; run \`mise run build\` to serve the web app`,
+        `no web build at ${options.webDist}; run \`pnpm --filter @workstation/web build\` to serve the web app`,
       );
     }
     const publicUrl = () => address.page;

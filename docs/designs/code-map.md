@@ -16,7 +16,7 @@ Where things are and where new code goes. The aim is that a person or an agent f
 
 ## Rules
 
-`scripts/structure.test.ts` checks these on every `mise run test`:
+`scripts/tests/structure.test.ts` checks these on every `pnpm test`:
 
 - A source file stays under 600 lines. The few long ones are named in the test: lists, drawings and a shadcn file.
 - No files import each other in a circle.

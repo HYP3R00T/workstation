@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { pageAt, screenshot } from "../../../../scripts/preview-screenshot.ts";
+import { pageAt, screenshot } from "./screenshot.ts";
 
 const token = async () => "preview token";
 const state = { pid: process.pid, port: 7531, tree: "", startedAt: "" };

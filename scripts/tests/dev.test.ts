@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { promisify } from "node:util";
-import { linkIn } from "./dev/window.ts";
+import { linkIn } from "../dev/window.ts";
 
 const home = mkdtempSync(join(tmpdir(), "ws-dev-window-"));
 after(() => rmSync(home, { recursive: true, force: true }));
@@ -23,7 +23,7 @@ test("only web and mail addresses are opened", () => {
 const ask = async (command: string) => {
   const { stdout } = await promisify(execFile)(
     process.execPath,
-    [join(import.meta.dirname, "dev/command.ts"), command, "--json"],
+    [join(import.meta.dirname, "../dev/command.ts"), command, "--json"],
     { env: { ...process.env, WORKSTATION_HOME: home } },
   );
   return JSON.parse(stdout);
@@ -51,5 +51,5 @@ test("the window gets Dev's live page and a sign-in, and hears when Dev has ende
   assert.deepEqual(await ask("start"), { ok: true });
   await new Promise((done) => core.close(done));
   assert.equal((await ask("status")).core.running, false);
-  assert.match((await ask("start")).error, /mise run dev/);
+  assert.match((await ask("start")).error, /mise run dev:desktop/);
 });

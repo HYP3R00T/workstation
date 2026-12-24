@@ -20,62 +20,28 @@ enter = { run = "bash ./scripts/enter_project.sh" }
 [env]
 _.file = ".env"  # Local environment overrides.
 
-# Tasks are the front door: `mise run <task>`.
-[tasks.install]
-description = "Install workspace dependencies"
-run = "pnpm install"
-
-[tasks.lint]
-description = "Run every prek hook on all files"
-run = "prek run --all-files"
-
-[tasks.typecheck]
-description = "Type-check every package"
-run = "pnpm -r typecheck"
-
-[tasks.test]
-description = "Check the code's structure and run every package's tests"
-run = "pnpm test"
-
-[tasks.behaviour]
-description = "Check how agents behave with a real model: shows the cost and asks first"
-raw = true
-run = "node apps/core/live/run.ts"
-
-[tasks.build]
-description = "Build the web UI"
-run = "pnpm --filter @workstation/web build"
-
-[tasks.check]
-description = "Lint, type-check, test and build"
-depends = ["lint", "typecheck", "test", "build"]
-
 # Workstation Dev: this folder's code, live, beside the installed Workstation (scripts/dev.ts).
-[tasks.dev]
-description = "Start Workstation Dev from this folder, at http://dev.localhost:5174"
-run = "node scripts/dev.ts start"
+[tasks."dev:core"]
+description = "Start Core of Workstation Dev"
+run = "node scripts/dev.ts core"
+
+[tasks."dev:web"]
+description = "Start the page of Workstation Dev, at http://dev.localhost:5174, and Core if it does not run"
+run = "node scripts/dev.ts web"
 
 [tasks."dev:desktop"]
-description = "Open the desktop app of Workstation Dev, made from its code; starts Workstation Dev if it does not run"
+description = "Open the desktop app of Workstation Dev, and start Core and the page if they do not run"
 run = "node scripts/dev.ts desktop"
 
 [tasks."dev:stop"]
-description = "Stop Workstation Dev"
+description = "Stop all of Workstation Dev"
 run = "node scripts/dev.ts stop"
 
-[tasks."dev:reset"]
-description = "Delete all that Workstation Dev keeps (~/.workstation-dev) and start it afresh if it ran"
-run = "node scripts/dev.ts reset"
-
-[tasks."dev:status"]
-description = "Say whether Workstation Dev runs, and from which folder"
-run = "node scripts/dev.ts status"
-
-[tasks."pi:news"]
-description = "List what is new in pi since the version Workstation runs (docs/pi-upgrades.md)"
-run = "node scripts/pi.ts news"
-
-# The Workstation you use is an installed app, with the command `workstation`: `workstation help`.
-[tasks."app:install"]
-description = "Install Workstation from a finished commit of this repository: the newest on main, or one you name"
-run = "node apps/core/src/cli/workstation.ts install"
+[tasks.check]
+description = "Check everything: every prek hook, types, tests and the build"
+run = [
+  "prek run --all-files",
+  "pnpm -r typecheck",
+  "pnpm test",
+  "pnpm --filter @workstation/web build",
+]
