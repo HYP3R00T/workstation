@@ -5,14 +5,22 @@ import { randomBytes } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join, normalize, sep } from "node:path";
-import type { LoginLink } from "@workstation/protocol";
+import {
+  type AskedSignIn,
+  type ClaimedSignIn,
+  ClaimSignIn,
+  type LoginLink,
+} from "@workstation/protocol";
+import {
+  PAGE_KEY,
+  PAGE_KEY_PATH,
+  SESSION_COOKIE,
+} from "@workstation/protocol/names";
 import {
   type Auth,
   cookieAt,
   OWN_CLIENTS,
-  PAGE_KEY,
   readCookie,
-  SESSION_COOKIE,
   type SessionInfo,
 } from "../auth/auth.ts";
 import type { Scheduler } from "../builtins/kernel.ts";
@@ -58,7 +66,7 @@ import { Call, SENT } from "./router.ts";
 import { sendMedia } from "./routes/files.ts";
 import { apiRoutes } from "./routes.ts";
 import { wantsSocket } from "./web-socket.ts";
-import { Streams, sendError, sendJson } from "./wire.ts";
+import { parse, readJson, Streams, sendError, sendJson } from "./wire.ts";
 
 export type HttpOptions = {
   auth: Auth;
@@ -128,7 +136,7 @@ const TYPES: Record<string, string> = {
 };
 
 /** Changes that need no page key: taking it, and telling of an error in a page, which only writes to the log. */
-const ANY_PAGE = new Set(["/api/session/page", "/api/client-errors"]);
+const ANY_PAGE = new Set([PAGE_KEY_PATH, "/api/client-errors"]);
 
 const WEB_OFF =
   "The browser version of Workstation is off. In a terminal: workstation web on";
@@ -164,6 +172,13 @@ export function createHandler(options: HttpOptions) {
       `${previewHost(req.headers.host) === undefined ? cookieName(req) : PREVIEW_COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`,
   );
 
+  const cookieFor = (
+    req: IncomingMessage,
+    session: string,
+    expiresAt: number,
+  ) =>
+    `${cookieName(req)}=${session}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${Math.floor((expiresAt - Date.now()) / 1000)}`;
+
   async function login(
     req: IncomingMessage,
     res: ServerResponse,
@@ -184,11 +199,10 @@ export function createHandler(options: HttpOptions) {
       req.headers["user-agent"] ?? "unknown browser",
     );
     if (!result.ok) return back(result.reason);
-    const maxAge = Math.floor((result.expiresAt - Date.now()) / 1000);
     res.writeHead(303, {
       location: "/",
       "cache-control": "no-store",
-      "set-cookie": `${cookieName(req)}=${result.session}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}`,
+      "set-cookie": cookieFor(req, result.session, result.expiresAt),
     });
     res.end();
     log.info(`signed in browser session ${result.id}`);
@@ -230,6 +244,39 @@ export function createHandler(options: HttpOptions) {
     } satisfies LoginLink);
   }
 
+  /** What a browser may ask without a sign-in: to be given one, and how that stands (auth/asks.ts). */
+  async function askSignIn(
+    req: IncomingMessage,
+    res: ServerResponse,
+    path: string,
+  ): Promise<void> {
+    const seen = auth.isAnyoneThere();
+    if (path === "/api/sign-in-asks") {
+      const asked = auth.asking.take()
+        ? auth.asks.ask(req.headers["user-agent"] ?? "unknown browser")
+        : undefined;
+      if (asked === undefined)
+        return sendError(
+          res,
+          429,
+          "Too many sign-ins are being asked for. Try again in a few minutes.",
+        );
+      const { secret, code, expiresAt } = asked;
+      return sendJson(res, 200, {
+        ...{ secret, code, expiresAt, seen },
+      } satisfies AskedSignIn);
+    }
+    const { secret } = parse(ClaimSignIn, await readJson(req, 1024));
+    const state = auth.asks.claim(secret);
+    const answer: ClaimedSignIn =
+      state === "allowed"
+        ? { state, login: auth.issueCode(undefined, undefined, true).code }
+        : state === "waiting"
+          ? { state, seen }
+          : { state };
+    sendJson(res, 200, answer);
+  }
+
   async function api(
     req: IncomingMessage,
     res: ServerResponse,
@@ -245,6 +292,11 @@ export function createHandler(options: HttpOptions) {
       return void setImmediate(() => void options.address.showPage(on));
     }
     if (!welcome(req)) return sendError(res, 403, WEB_OFF);
+    if (
+      req.method === "POST" &&
+      /^\/api\/sign-in-asks(\/claim)?$/.test(url.pathname)
+    )
+      return askSignIn(req, res, url.pathname);
     const media = /^\/api\/studio-media\/([\w-]+)\/([\w-]+)$/.exec(
       url.pathname,
     );
@@ -274,6 +326,13 @@ export function createHandler(options: HttpOptions) {
         403,
         "Only the page you signed in on may change things. Sign in again here with a new login link.",
       );
+    // Only with the page's key: a cookie that got away cannot keep itself alive.
+    if (req.method !== "GET" && !ANY_PAGE.has(url.pathname)) {
+      const until = await auth.renew(session);
+      const secret = readCookie(req.headers.cookie, cookieName(req));
+      if (until !== undefined && secret !== undefined)
+        res.setHeader("set-cookie", cookieFor(req, secret, until));
+    }
     const answer = await answerApi(
       new Call(req, res, url, session, !auth.mayAnswer(session)),
     );

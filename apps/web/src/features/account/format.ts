@@ -1,11 +1,11 @@
-// Short labels for the list of signed-in browsers.
+// Short labels for browsers that are signed in, or ask to be.
 import type { Session } from "@workstation/protocol";
 
 /** "Chrome on Linux" or "Desktop app on Linux" from a user agent; the full text stays in the tooltip. */
 export function shortClient({
   client: userAgent,
   program,
-}: Pick<Session, "client" | "program">): string {
+}: Pick<Session, "client"> & { program?: boolean | undefined }): string {
   if (program) return "Terminal";
   const browser =
     [
@@ -28,3 +28,7 @@ export function shortClient({
     ].find(([mark]) => userAgent.includes(mark as string))?.[1] ?? undefined;
   return system === undefined ? browser : `${browser} on ${system}`;
 }
+
+/** "482 913": a code to compare, in two halves. */
+export const codeInTwo = (code: string): string =>
+  `${code.slice(0, 3)} ${code.slice(3)}`;
