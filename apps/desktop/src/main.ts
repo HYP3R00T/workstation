@@ -35,7 +35,7 @@ import { checkSpelling } from "./spelling.ts";
 import { CoreWindow } from "./window.ts";
 
 const VERSION = partIn(FOLDER)?.version ?? "0";
-const accelerated = settings().acceleration === true;
+const accelerated = settings().acceleration;
 
 /** The window, while it is open. */
 let shown: CoreWindow | undefined;
@@ -64,7 +64,7 @@ const about = (): AboutApp => {
     version: VERSION,
     acceleration: {
       now: accelerated,
-      next: settings().acceleration === true,
+      next: settings().acceleration,
     },
     ...(IS_INSTALLED && next !== undefined && next.version !== VERSION
       ? { newer: next.version }

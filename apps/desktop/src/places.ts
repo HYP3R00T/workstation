@@ -93,8 +93,8 @@ export function sayEnded(): void {
 }
 
 export type Settings = {
-  /** Whether the graphics card draws the window. Off, it holds about 100 MB less. */
-  acceleration?: boolean;
+  /** Whether the graphics card draws the window. It does unless the owner switched it off. */
+  acceleration: boolean;
   window?: {
     x: number;
     y: number;
@@ -104,8 +104,11 @@ export type Settings = {
   };
 };
 const SETTINGS = join(KEPT, "settings.json");
-export const settings = (): Settings => readJson<Settings>(SETTINGS) ?? {};
-export function keep(change: Settings): void {
+export const settings = (): Settings => ({
+  acceleration: true,
+  ...readJson<Partial<Settings>>(SETTINGS),
+});
+export function keep(change: Partial<Settings>): void {
   mkdirSync(KEPT, { recursive: true, mode: 0o700 });
   write(SETTINGS, { ...settings(), ...change });
 }

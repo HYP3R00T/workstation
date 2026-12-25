@@ -107,7 +107,7 @@ A release's package says where its desktop app is, which `workstation update` fe
 - **Finding text** with Ctrl+F is Chromium's own search, with a bar of the app over the page in the page's colours. The bar is a page of its own, or the search would find what is typed in it, and exists only while it is open.
 - **Spelling** is checked when the owner turns on Preferences › Appearance › Spell check. Suggestions are in the menu of the right mouse button. The dictionary, half a megabyte for a language, comes from Google's servers the first time (`redirector.gvt1.com`), and stays in `core/desktop`. Until then Chromium is given an address where nothing answers, because it gets a dictionary with its first page whatever its switch says. Checking showed no more memory than not checking.
 - **Files that were not sent** are lost with the page, so closing or reloading asks first. `workstation desktop close` does not ask: nobody may be there.
-- **The graphics card is off** unless the owner turns it on in Preferences: it costs about 100 MB.
+- **The graphics card draws the window** unless the owner turns it off in Preferences. Without it the processor draws every frame, at most 60 a second whatever the screen can show, and a maximized Home reached 34 of them while scrolling. It costs about 100 MB, which smooth scrolling is worth.
 
 ## Memory
 
