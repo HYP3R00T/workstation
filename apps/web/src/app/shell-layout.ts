@@ -15,6 +15,45 @@ export const PRIMARY_WIDTH_KEY = "workstation.shell.primaryWidth";
 /** The primary sidebar's width when expanded, in px: it can be dragged between these. */
 export const PRIMARY_WIDTH = { min: 160, max: 360, initial: 208 };
 
+/** An area's list, in px: it opens at `initial` until its edge is dragged. A double-click on the edge goes back to it. */
+export const LIST_WIDTH = { min: 200, initial: 280 };
+
+export const LIST_WIDTH_KEY = "workstation.shell.listWidth";
+
+/** What is kept while the owner has not dragged the edge. */
+const NOT_CHOSEN = "default";
+
+/** The width the list opens with. */
+export function listWidth(): number {
+  const value = Number(localStorage.getItem(LIST_WIDTH_KEY));
+  return value >= LIST_WIDTH.min ? value : LIST_WIDTH.initial;
+}
+
+export function keepListWidth(px: number): void {
+  const width = Math.round(px);
+  localStorage.setItem(
+    LIST_WIDTH_KEY,
+    width === LIST_WIDTH.initial ? NOT_CHOSEN : String(width),
+  );
+}
+
+/**
+ * Once in each browser: before, the list's width was kept only as a share of the window. One that is hidden, at the
+ * old default share or at the least width was not chosen, and gives way to the new default; any other is kept.
+ */
+export function adoptListWidth(size: {
+  inPixels: number;
+  asPercentage: number;
+}): void {
+  if (localStorage.getItem(LIST_WIDTH_KEY) !== null) return;
+  const chosen =
+    size.inPixels > LIST_WIDTH.min + 1 &&
+    Math.abs(size.asPercentage - OLD_SHARE) > 0.05;
+  keepListWidth(chosen ? size.inPixels : LIST_WIDTH.initial);
+}
+
+const OLD_SHARE = 18;
+
 const NARROW = "(max-width: 900px)";
 
 export const ACTIVITY_KEY = "workstation.shell.activity";

@@ -48,8 +48,12 @@ import {
 import { DevMark } from "./DevMark.tsx";
 import {
   ACTIVITY_KEY,
+  adoptListWidth,
+  keepListWidth,
   LAYOUT_ID,
+  LIST_WIDTH,
   layoutStorage,
+  listWidth,
   lockLayout,
   PRIMARY_KEY,
   PRIMARY_WIDTH,
@@ -160,6 +164,8 @@ function ShellInner({
   const narrow = useNarrow();
   const secondaryPanel = usePanelRef();
   const rightPanel = usePanelRef();
+  /** The list's share of the window, to tell a drag of its edge from one of the right sidebar's. */
+  const listShare = useRef<number>(undefined);
   /** Whether the owner wants the secondary sidebar when there is something to show in it. */
   const [wantSecondary, setWantSecondary] = useState(() =>
     stored(SECONDARY_KEY, true),
@@ -217,9 +223,15 @@ function ShellInner({
     if (narrow) return;
     const handle = secondaryPanel.current;
     if (handle === null) return;
+    adoptListWidth(handle.getSize());
     const visible = hasSecondary && wantSecondary;
-    if (visible === !handle.isCollapsed()) return;
-    slide(() => (visible ? handle.expand() : handle.collapse()));
+    const open = () => handle.resize(`${listWidth()}px`);
+    if (visible === !handle.isCollapsed()) {
+      // Open from the start: its size was kept as a share of a window that may have had another width.
+      if (visible) open();
+      return;
+    }
+    slide(visible ? open : () => handle.collapse());
   }, [narrow, hasSecondary, wantSecondary, secondaryPanel, slide]);
   // A new conversation has no setup or panel to show yet: hide the right sidebar while there is none, and bring it back
   // after, without touching what the owner chose.
@@ -445,15 +457,25 @@ function ShellInner({
                 defaultLayout={
                   defaultLayout ?? { secondary: 18, main: 82, right: 0 }
                 }
-                onLayoutChanged={onLayoutChanged}
+                onLayoutChanged={(layout, meta) => {
+                  onLayoutChanged(layout, meta);
+                  const share = layout.secondary ?? 0;
+                  const moved = share !== listShare.current;
+                  listShare.current = share;
+                  const size = secondaryPanel.current?.getSize().inPixels ?? 0;
+                  if (meta.isUserInteraction && moved && size > 0)
+                    keepListWidth(size);
+                }}
               >
                 <ResizablePanel
                   id="secondary"
                   panelRef={secondaryPanel}
                   collapsible
                   collapsedSize={0}
-                  minSize="200px"
+                  defaultSize={`${LIST_WIDTH.initial}px`}
+                  minSize={`${LIST_WIDTH.min}px`}
                   maxSize="30%"
+                  groupResizeBehavior="preserve-pixel-size"
                   onResize={(size) => {
                     // Dragging it shut is the same as hiding it.
                     if (size.asPercentage === 0 && hasSecondary) {
@@ -469,6 +491,8 @@ function ShellInner({
                 {/* With the section list hidden, this edge belongs to the primary sidebar's own handle. */}
                 <ResizableHandle
                   disabled={!(hasSecondary && wantSecondary)}
+                  // The library puts the edge back, but does not say that the owner did it.
+                  onDoubleClick={() => keepListWidth(LIST_WIDTH.initial)}
                   className="w-px bg-transparent aria-disabled:pointer-events-none"
                 />
                 <ResizablePanel id="main" minSize="360px">
