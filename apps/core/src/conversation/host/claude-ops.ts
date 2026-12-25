@@ -1,10 +1,11 @@
 // What Claude Code is told of the conversations it runs: where each works, its secrets, and the owner's hooks on the
 // steps of its own helpers.
+import { CLAUDE_LEAST_CONTEXT } from "@workstation/protocol/settings";
 import type { ClaudeOps } from "../../claude-code/claude-code.ts";
 import { maskSecrets } from "../../secrets/store.ts";
 import type { ToolCatalog } from "../../tools/catalog.ts";
 import type { ConversationOptions } from "../options.ts";
-import { workerDraft } from "../workspace.ts";
+import { compactionFor, projectOf, workerDraft } from "../workspace.ts";
 import type { HostParts } from "./parts.ts";
 import { SIDE_LACKS } from "./tool-switches.ts";
 
@@ -29,6 +30,24 @@ export function claudeOps(
       folder: folderOf(id),
       secrets: secrets?.values(host()?.store.projectIdOf(id)) ?? {},
     }),
+    summaries: (id, window) => {
+      const { store, env } = now();
+      const usual = env.runDefaults();
+      const stored = store.find(id);
+      const own =
+        stored === undefined
+          ? {}
+          : compactionFor(projectOf(store.state, stored).project, stored);
+      const limit = usual.context?.limit ?? 0;
+      return {
+        automatic: own.enabled ?? usual.autoCompaction,
+        // Claude Code takes no notice of a smaller one than its least.
+        window:
+          limit === 0
+            ? window
+            : Math.min(Math.max(limit, CLAUDE_LEAST_CONTEXT), window),
+      };
+    },
     // The same as a worker's on pi: a coordinator's own files are off, its helpers' are not.
     helperTools: (id) => {
       const { store, tools: switches } = now();

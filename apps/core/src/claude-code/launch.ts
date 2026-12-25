@@ -23,6 +23,8 @@ export type Start = {
   instructions: string;
   /** Its instructions take the place of those the saved session began with. */
   anew: boolean;
+  /** Whether Claude Code summarizes older messages by itself, and the context, in tokens, it does that shortly before. */
+  summaries: { automatic: boolean; window: number };
   /** Claude Code's own MCP servers and plugins. */
   servers: string | undefined;
   plugins: readonly string[];
@@ -41,6 +43,7 @@ export const signatureOf = (start: Start): string =>
       parameters,
     ]),
     [...start.helpers],
+    start.summaries,
     start.servers,
     start.plugins,
   ]);
@@ -93,6 +96,8 @@ export function launch(
       },
       cleanupPeriodDays: KEEP_DAYS,
       showThinkingSummaries: true,
+      autoCompactEnabled: start.summaries.automatic,
+      autoCompactWindow: start.summaries.window,
       crossSessionInbound: "hold",
     }),
   );

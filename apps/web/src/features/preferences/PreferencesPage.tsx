@@ -32,7 +32,7 @@ import { usePreferenceMachine } from "@/features/machines/preference-machine.ts"
 import { MemoryPage } from "@/features/memory/MemoryPage.tsx";
 import { PersonalizationPage } from "@/features/personalization/PersonalizationPage.tsx";
 import type { Status } from "@/state/connection.ts";
-import { tabNow, useOnClaudeCode } from "@/state/mode.ts";
+import { countsOn, tabNow, useMode } from "@/state/mode.ts";
 import { usePreferences } from "@/state/preferences.tsx";
 import { AboutPage } from "./AboutPage.tsx";
 import { AgentsPage } from "./AgentsPage.tsx";
@@ -69,11 +69,13 @@ export function PreferencesPage({
   workspace?: Workspace | undefined;
 }) {
   const preferences = usePreferences();
-  const tab = tabNow(asked, useOnClaudeCode());
+  const { mode } = useMode();
+  const tab = tabNow(asked, mode === "claude-code");
   const [confirm, setConfirm] = useState<ConfirmSpec>();
   const [machine, setMachine] = usePreferenceMachine();
   const settings = (SETTINGS as readonly SettingDefinition[]).filter(
-    (setting) => setting.tab === tab && setting.custom !== true,
+    (setting) =>
+      setting.tab === tab && setting.custom !== true && countsOn(setting, mode),
   );
   const body = pageFor(tab, { onTab, providers, coordinator, workspace });
   const current = PREFERENCE_TABS.find((item) => item.id === tab);
@@ -202,7 +204,7 @@ function pageFor(
     case "hooks":
       return <HooksPage />;
     case "conversations":
-      return <ConversationsPage onTab={onTab} workspace={workspace} />;
+      return <ConversationsPage workspace={workspace} />;
     case "advanced":
       return <GeneralPage />;
     case "secrets":

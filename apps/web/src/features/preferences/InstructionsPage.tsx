@@ -23,6 +23,7 @@ import { type ReactNode, useState } from "react";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { draftOf, useDraft } from "@/state/drafts.ts";
+import { useOnClaudeCode } from "@/state/mode.ts";
 import { SavedPromptList } from "./SavedPromptList.tsx";
 
 /** Where the words for every conversation are kept until they are saved. */
@@ -40,6 +41,7 @@ export function InstructionsPage({
     failed,
     reload,
   } = useFetched<PromptList>("/api/prompts");
+  const onClaudeCode = useOnClaudeCode();
 
   const jump = (tab: PreferenceTab, label: string) => (
     <button
@@ -83,14 +85,16 @@ export function InstructionsPage({
         >
           {jump("skills", "Choose skills")}
         </Row>
-        <Row
-          kind="jump"
-          title="Agents list"
-          setBy="Found in files"
-          where="Only for a profile that lists agents, such as a project's Lead."
-        >
-          {jump("agentdefs", "Open Agents")}
-        </Row>
+        {onClaudeCode ? null : (
+          <Row
+            kind="jump"
+            title="Agents list"
+            setBy="Found in files"
+            where="Only for a profile that lists agents, such as a project's Lead."
+          >
+            {jump("agentdefs", "Open Agents")}
+          </Row>
+        )}
         <Row
           kind="jump"
           title="Tools that are switched off"
@@ -99,17 +103,19 @@ export function InstructionsPage({
         >
           {jump("tools", "Open Tools")}
         </Row>
-        <Row
-          kind="view"
-          title="Code mode's tool list"
-          setBy="Workstation"
-          where="While code mode is on: the tools its scripts can call, written for each request."
-        >
-          <Note>
-            Written for each request from the tools the scripts can call. It
-            cannot be replaced.
-          </Note>
-        </Row>
+        {onClaudeCode ? null : (
+          <Row
+            kind="view"
+            title="Code mode's tool list"
+            setBy="Workstation"
+            where="While code mode is on: the tools its scripts can call, written for each request."
+          >
+            <Note>
+              Written for each request from the tools the scripts can call. It
+              cannot be replaced.
+            </Note>
+          </Row>
+        )}
       </Section>
       <Section
         title="Instructions"

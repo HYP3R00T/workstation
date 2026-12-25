@@ -15,6 +15,7 @@ import {
 } from "@/features/studios/runtime.ts";
 import { runInTerminal } from "@/features/terminal/panel.ts";
 import { request } from "@/lib/api.ts";
+import { useMode } from "@/state/mode.ts";
 import { useProjectPage } from "@/state/project-page.ts";
 import {
   closeProjectSettings,
@@ -168,6 +169,7 @@ export function ProjectSettingsHost({
     conversation.conversationId,
   ).project;
   const projects = conversation.workspace?.projects;
+  const { mode } = useMode();
   const commands = useMemo<Command[]>(
     () => [
       // The project's saved commands, each run in a terminal of its own.
@@ -197,7 +199,7 @@ export function ProjectSettingsHost({
             },
           ]),
       // Every setting and page by name, from the palette too.
-      ...searchEntries(projects ?? []).map(
+      ...searchEntries(projects ?? [], mode).map(
         (entry): Command => ({
           id: `find.${entry.id}`,
           title: entry.title,
@@ -212,7 +214,7 @@ export function ProjectSettingsHost({
         }),
       ),
     ],
-    [current, projects],
+    [current, projects, mode],
   );
   useRegisterCommands(commands);
   return null;

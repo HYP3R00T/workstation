@@ -20,6 +20,12 @@ export const claudeModels = (): Model<Api>[] => {
         api: CLAUDE_CODE,
         provider: CLAUDE_CODE,
         baseUrl: "",
+        // It takes low and up, and none of its models can be told not to think.
+        thinkingLevelMap: {
+          ...model.thinkingLevelMap,
+          off: null,
+          minimal: null,
+        },
       }) as Model<Api>,
   );
 };

@@ -34,6 +34,7 @@ import { THINKING_LABELS } from "@/features/models/thinking.ts";
 import { PromptView } from "@/features/setup/PromptView.tsx";
 import { ThresholdRows } from "@/features/setup/ThresholdRows.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
+import { modelOn, useOnClaudeCode } from "@/state/mode.ts";
 import { usePreferences } from "@/state/preferences.tsx";
 import { closeProjectSettings } from "@/state/project-settings.ts";
 import { workspaceApi } from "@/state/workspace.ts";
@@ -44,6 +45,9 @@ import { ProjectNetwork } from "./ProjectNetwork.tsx";
 import { ProjectToolsSkills } from "./ProjectToolsSkills.tsx";
 import { Choice, Group, NameField, TextSetting } from "./project-fields.tsx";
 import { SavedCommands } from "./SavedCommands.tsx";
+
+/** Levels Claude Code does not have: its least is low. */
+const LESS_THAN_CLAUDE_CODE = ["off", "minimal"];
 
 export function ProjectSettings({
   projectId,
@@ -63,6 +67,7 @@ export function ProjectSettings({
     lead?: string;
   }>({});
   const preferences = usePreferences();
+  const onClaudeCode = useOnClaudeCode();
   // The agents a conversation can start as, and the machine's choice, for "Start as".
   const agentDefs = useFetched<AgentDefCatalog>("/api/agent-defs").value;
   const patch = (change: UpdateProject) => {
@@ -81,6 +86,22 @@ export function ProjectSettings({
     (choice) =>
       choice.provider === providers?.model.provider &&
       choice.modelId === providers?.model.modelId,
+  );
+  // What the project names as Core reads it now: on Claude Code, the same model had from there, else the machine's.
+  const ownModel =
+    project?.model === undefined
+      ? ""
+      : `${project.model.provider}/${project.model.modelId}`;
+  const model =
+    modelOn(ownModel, onClaudeCode) ||
+    models
+      .map((choice) => `${choice.provider}/${choice.modelId}`)
+      .find(
+        (ref) =>
+          onClaudeCode && ref === `claude-code/${project?.model?.modelId}`,
+      );
+  const thinking = Object.entries(THINKING_LABELS).filter(
+    ([level]) => !onClaudeCode || !LESS_THAN_CLAUDE_CODE.includes(level),
   );
   const machineSummarize = preferences.value("agent.autoCompaction") !== false;
   const conversations =
@@ -182,11 +203,7 @@ export function ProjectSettings({
               <SettingsRow label="Model">
                 <Choice
                   label="Model"
-                  value={
-                    project.model === undefined
-                      ? undefined
-                      : `${project.model.provider}/${project.model.modelId}`
-                  }
+                  value={model}
                   machine={machineModel?.name}
                   options={models.map((choice) => ({
                     value: `${choice.provider}/${choice.modelId}`,
@@ -226,11 +243,14 @@ export function ProjectSettings({
               <SettingsRow label="Thinking">
                 <Choice
                   label="Thinking"
-                  value={project.thinkingLevel}
+                  value={
+                    onClaudeCode &&
+                    LESS_THAN_CLAUDE_CODE.includes(project.thinkingLevel ?? "")
+                      ? "low"
+                      : project.thinkingLevel
+                  }
                   machine={THINKING_LABELS[providers?.thinkingLevel ?? "off"]}
-                  options={Object.entries(THINKING_LABELS).map(
-                    ([value, label]) => ({ value, label }),
-                  )}
+                  options={thinking.map(([value, label]) => ({ value, label }))}
                   onChange={(value) => patch({ thinkingLevel: value })}
                 />
               </SettingsRow>
@@ -257,11 +277,13 @@ export function ProjectSettings({
                   }
                 />
               </SettingsRow>
-              <ThresholdRows
-                page
-                compaction={project.compaction}
-                onChange={(change) => patch({ compaction: change })}
-              />
+              {onClaudeCode ? null : (
+                <ThresholdRows
+                  page
+                  compaction={project.compaction}
+                  onChange={(change) => patch({ compaction: change })}
+                />
+              )}
             </Group>
 
             <Group title="Safety">
@@ -298,30 +320,34 @@ export function ProjectSettings({
                   onCheckedChange={(review) => patch({ review })}
                 />
               </SettingsRow>
-              <SettingsRow
-                label="Dev worktree"
-                htmlFor={`${project.id}-isolation`}
-                info="Workers change code in one dev worktree beside the project's folder, on the branch dev, taking turns; the folder you work in is not changed. If you have dev checked out there, each works in a copy and finished work is merged into it. Outside git, workers take turns in the folder."
-              >
-                <Switch
-                  id={`${project.id}-isolation`}
-                  checked={project.isolation === true}
-                  onCheckedChange={(isolation) => patch({ isolation })}
-                />
-              </SettingsRow>
-              {project.isolation === true ? (
-                <SettingsRow
-                  label="Several at once"
-                  htmlFor={`${project.id}-parallel`}
-                  info="Instead of waiting for the dev worktree, a worker gets one of its own. Its commits are merged into dev when it is done, and conflicts are reported."
-                >
-                  <Switch
-                    id={`${project.id}-parallel`}
-                    checked={project.parallel === true}
-                    onCheckedChange={(parallel) => patch({ parallel })}
-                  />
-                </SettingsRow>
-              ) : null}
+              {onClaudeCode ? null : (
+                <>
+                  <SettingsRow
+                    label="Dev worktree"
+                    htmlFor={`${project.id}-isolation`}
+                    info="Workers change code in one dev worktree beside the project's folder, on the branch dev, taking turns; the folder you work in is not changed. If you have dev checked out there, each works in a copy and finished work is merged into it. Outside git, workers take turns in the folder."
+                  >
+                    <Switch
+                      id={`${project.id}-isolation`}
+                      checked={project.isolation === true}
+                      onCheckedChange={(isolation) => patch({ isolation })}
+                    />
+                  </SettingsRow>
+                  {project.isolation === true ? (
+                    <SettingsRow
+                      label="Several at once"
+                      htmlFor={`${project.id}-parallel`}
+                      info="Instead of waiting for the dev worktree, a worker gets one of its own. Its commits are merged into dev when it is done, and conflicts are reported."
+                    >
+                      <Switch
+                        id={`${project.id}-parallel`}
+                        checked={project.parallel === true}
+                        onCheckedChange={(parallel) => patch({ parallel })}
+                      />
+                    </SettingsRow>
+                  ) : null}
+                </>
+              )}
             </Group>
 
             <Group title="Secrets">

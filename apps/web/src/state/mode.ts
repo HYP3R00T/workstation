@@ -1,10 +1,10 @@
-// Which program the agents run on, and the pages of Preferences that say nothing while it is Claude Code: that has its
-// own accounts and its own MCP servers.
+// Which program the agents run on, and what of Preferences counts on it: only that is shown. What the other program
+// alone would do something with is left out whole, and its value stays for when it is that one's turn.
 import type { ClaudeCodeStatus } from "@workstation/protocol";
-import type { PreferenceTab } from "@workstation/protocol/settings";
+import type { PreferenceTab, RunsOn } from "@workstation/protocol/settings";
 import { usePreferences } from "./preferences.tsx";
 
-export type RunsOn = "claude-code" | "pi";
+export type { RunsOn };
 
 /** What there is to choose from, in the switch on About and in the status bar. */
 export const MODES: readonly {
@@ -15,6 +15,7 @@ export const MODES: readonly {
   { value: "pi", label: "pi" },
 ];
 
+/** Claude Code has accounts and MCP servers of its own. */
 const NOT_ON_CLAUDE_CODE: readonly PreferenceTab[] = ["providers", "mcp"];
 
 export const useOnClaudeCode = (): boolean =>
@@ -27,6 +28,16 @@ export function useMode(): { mode: RunsOn; setMode: (next: RunsOn) => void } {
     setMode: (next) => void preferences.set("agents.runsOn", next),
   };
 }
+
+/** Whether something that names the program it is for, such as a setting, does anything on this one. */
+export const countsOn = (item: { runsOn?: RunsOn }, mode: RunsOn): boolean =>
+  item.runsOn === undefined || item.runsOn === mode;
+
+/** A saved provider/model as Core reads it on this program: nothing where it is one of the other's. */
+export const modelOn = (saved: string, onClaudeCode: boolean): string =>
+  saved.includes("/") && saved.startsWith("claude-code/") !== onClaudeCode
+    ? ""
+    : saved;
 
 /** Which Claude account answers: empty for the one the owner's own `claude` has. */
 export function useClaudeAccount(): {

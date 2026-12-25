@@ -61,9 +61,12 @@ Workstation keeps which steps were let go and when (`saved.ts`), and Claude Code
 
 ## What is different on Claude Code
 
+- Preferences, project settings and the search show only what does something on the program in use. The rest is left out whole, not greyed out, and keeps its value for when the program is changed back. A setting names its program in its declaration (`runsOn` in `packages/protocol/src/settings.ts`); pages of their own are in `state/mode.ts`.
 - Models & providers and MCP servers are not in Preferences: Claude Code has its own.
 - Making pictures, sound and video still uses the providers connected for pi.
-- Code mode and Workstation's own summaries are not there. Claude Code summarizes by itself.
+- Code mode and Workstation's own summaries are not there. Claude Code summarizes by itself, where the owner says: Context limit becomes its `autoCompactWindow` and the switch for automatic summaries, also a project's or a conversation's own, its `autoCompactEnabled`. It summarizes about 33,000 tokens before that window, and takes no notice of one below 100,000, so a smaller limit counts as that. It has nothing for Summarize at, for summarizing ahead or for the messages kept word for word.
+- Its helpers are its own: they do not run as an agent from the owner's folders, take no worktree, and have no limits on their number, time or tokens. A project's Lead is told nothing of those.
+- It thinks at low or more: there is no level below, and none of its models can be told not to think.
 - A helper shows one line on what it does, and cannot be opened.
 - Spending limits do not count the plan. What is left of the plan is what Claude Code says with its answers.
 

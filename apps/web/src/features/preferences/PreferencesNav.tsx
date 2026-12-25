@@ -51,7 +51,7 @@ import { SkillIcon } from "@/components/icons.ts";
 import { ProjectIcon } from "@/components/ProjectIcon.tsx";
 import { ahead } from "@/lib/ahead.ts";
 import { HERE, worded } from "@/lib/here.ts";
-import { tabNow, useOnClaudeCode } from "@/state/mode.ts";
+import { tabNow, useMode } from "@/state/mode.ts";
 import { useProjectSettingsTarget } from "@/state/project-settings.ts";
 import { readPreferences, readProjectSettings } from "./ahead.ts";
 import {
@@ -188,16 +188,14 @@ export function PreferencesNav({
 }) {
   const [query, setQuery] = useState("");
   const openProject = useProjectSettingsTarget();
-  const onClaudeCode = useOnClaudeCode();
+  const { mode } = useMode();
+  const onClaudeCode = mode === "claude-code";
   // While a project's page is open, no Preferences page is.
   const tab =
     openProject === undefined ? tabNow(shown, onClaudeCode) : undefined;
   const entries = useMemo(
-    () =>
-      searchEntries(projects).filter(
-        ({ tab }) => tab === undefined || tabNow(tab, onClaudeCode) === tab,
-      ),
-    [projects, onClaudeCode],
+    () => searchEntries(projects, mode),
+    [projects, mode],
   );
   const found = useMemo(() => search(entries, query), [entries, query]);
   const choose = (entry: SearchEntry) => {

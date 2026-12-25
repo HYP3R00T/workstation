@@ -343,6 +343,92 @@ test("what is left of the plan is shown, and near its limit work stays on Claude
   assert.match(await tell(id, "still you?"), /^Heard: [\s\S]*still you\?/);
 });
 
+test("it summarizes where Preferences, the project or the conversation says", async () => {
+  /** What the last start was told of its summaries. */
+  const told = () => {
+    const args = starts().at(-1) ?? [];
+    const settings = JSON.parse(
+      readFileSync(args[args.indexOf("--settings") + 1] ?? "", "utf8"),
+    ) as { autoCompactEnabled: boolean; autoCompactWindow: number };
+    return [settings.autoCompactEnabled, settings.autoCompactWindow];
+  };
+  const id = await make();
+  await tell(id, "one");
+  assert.deepEqual(told(), [true, 200_000]);
+  // Less than Claude Code can be told counts as its least.
+  await set({ "context.limit": "32000" });
+  const before = starts().length;
+  await tell(id, "two");
+  assert.deepEqual(told(), [true, 100_000]);
+  // The same conversation goes on, in a process that knows.
+  assert.equal(starts().length, before + 1);
+  assert.ok(starts().at(-1)?.includes("--resume"));
+  await set({ "context.limit": "0", "agent.autoCompaction": false });
+  await tell(id, "three");
+  assert.deepEqual(told(), [false, 1_000_000]);
+  const { status } = await request("PUT", `/api/conversations/${id}/run`, {
+    autoCompaction: true,
+  });
+  assert.equal(status, 200);
+  await tell(id, "four");
+  assert.deepEqual(told(), [true, 1_000_000]);
+  await set({ "context.limit": null, "agent.autoCompaction": null });
+});
+
+test("a summary asked for is made, and the conversation goes on from it", async () => {
+  const id = await make();
+  await tell(id, "remember blue");
+  const { status } = await request(
+    "POST",
+    `/api/conversations/${id}/compact`,
+    {},
+  );
+  assert.equal(status, 200);
+  assert.match(await tell(id, "go on"), /go on/);
+});
+
+test("a level of thinking Claude Code does not have is not offered", async () => {
+  const id = await make();
+  for (const model of ["claude-haiku-5-5", "claude-fable-5-2"]) {
+    await request("PUT", `/api/conversations/${id}/model`, {
+      provider: "claude-code",
+      modelId: model,
+    });
+    assert.deepEqual((await info(id))?.thinkingLevels, [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max",
+    ]);
+  }
+});
+
+test("a project's Lead hears nothing of what only pi's workers do", async () => {
+  const { id } = (
+    await request<{ id: string }>("POST", "/api/projects", {
+      name: "Boats",
+      folders: [mkdtempSync(join(folder, "boats-"))],
+    })
+  ).body;
+  await request("PATCH", `/api/projects/${id}`, {
+    review: true,
+    isolation: true,
+    parallel: true,
+  });
+  const lead = async () =>
+    JSON.stringify(
+      (await request("POST", "/api/prompt-preview", { target: { lead: id } }))
+        .body,
+    );
+  const there = await lead();
+  assert.match(there, /Review is on for this project/);
+  assert.doesNotMatch(there, /dev worktree|Agents you can start by name/);
+  await set({ "agents.runsOn": "pi" });
+  assert.match(await lead(), /dev worktree/);
+  await set({ "agents.runsOn": "claude-code" });
+});
+
 test("another account can be added and switched to, and the conversation goes on", async () => {
   const accounts = async () =>
     (await request<ClaudeCodeStatus>("GET", "/api/claude-code")).body.accounts;

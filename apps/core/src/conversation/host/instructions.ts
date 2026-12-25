@@ -8,7 +8,7 @@ import type {
 import { PROFILES } from "../../profiles/profiles.ts";
 import { type BriefingWork, briefing } from "../briefing.ts";
 import { clashNote } from "../coordinator-files.ts";
-import { instructionsFor } from "../instruction-layers.ts";
+import { instructionLayers, instructionsFor } from "../instruction-layers.ts";
 import { BASE } from "../instruction-text.ts";
 import { outcomeRollup, rollupLine } from "../work.ts";
 import {
@@ -20,6 +20,28 @@ import {
 import { HostPart } from "./part.ts";
 
 export class Instructions extends HostPart {
+  /** Claude Code's helpers work in the project's own folder, so its Lead hears nothing there of dev worktrees. */
+  #inMode(state: WorkspaceState): WorkspaceState {
+    if (this.env.claude?.mode.claude !== true) return state;
+    return {
+      ...state,
+      projects: state.projects.map(
+        ({ isolation: _isolation, parallel: _parallel, ...project }) => project,
+      ),
+    };
+  }
+
+  /** A conversation's instructions, level by level. */
+  layersOf(state: WorkspaceState, conversation: StoredConversation) {
+    return instructionLayers(
+      this.#inMode(state),
+      conversation,
+      this.host.folders.folderNote(state, conversation),
+      undefined,
+      this.briefing(state, conversation),
+    );
+  }
+
   /** A conversation's instructions, with the names of the owner's secrets. */
   instructionsOf(
     state: WorkspaceState,
@@ -27,7 +49,7 @@ export class Instructions extends HostPart {
     role?: string,
   ) {
     const text = instructionsFor(
-      state,
+      this.#inMode(state),
       conversation,
       this.host.folders.folderNote(state, conversation),
       role,

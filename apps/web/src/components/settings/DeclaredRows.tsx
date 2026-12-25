@@ -11,10 +11,14 @@ import {
 import { cn, SettingsRow, Slider } from "@workstation/ui";
 import { CheckIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { countsOn, useMode } from "@/state/mode.ts";
 import { usePreferences } from "@/state/preferences.tsx";
 import { SettingRow } from "./SettingRow.tsx";
 
-/** The settings declared for `tab` that draw themselves, or just `keys` of them in that order. */
+/**
+ * The settings declared for `tab` that draw themselves, or just `keys` of them in that order: those that do something
+ * on the program the agents run on.
+ */
 export function DeclaredRows({
   tab,
   keys,
@@ -24,6 +28,7 @@ export function DeclaredRows({
   keys?: readonly SettingKey[];
   without?: readonly string[];
 }) {
+  const { mode } = useMode();
   const all = SETTINGS as readonly SettingDefinition[];
   const settings =
     keys === undefined
@@ -32,7 +37,8 @@ export function DeclaredRows({
           const found = settingDefinition(key);
           return found === undefined ? [] : [found];
         });
-  return settings.map((setting) => (
+  const shown = settings.filter((setting) => countsOn(setting, mode));
+  return shown.map((setting) => (
     <SettingRow
       key={setting.key}
       setting={setting}
@@ -64,31 +70,43 @@ export function Fact({
 /** A declared choice setting drawn as a slider over its options, with the recommended ones marked. */
 export function SliderSetting({
   settingKey,
+  info,
+  least = 0,
   recommended,
   recommendedText,
   ticks,
   format,
 }: {
   settingKey: SettingKey;
+  /** In place of the setting's own description. */
+  info?: string;
+  /** The smallest step offered, besides 0; a smaller value saved counts as this one. */
+  least?: number;
   recommended: readonly string[];
   recommendedText?: string;
   ticks?: readonly string[];
   format?: (label: string) => string;
 }) {
   const preferences = usePreferences();
+  const { mode } = useMode();
   const setting = settingDefinition(settingKey);
-  if (setting?.type !== "enum") return null;
+  if (setting?.type !== "enum" || !countsOn(setting, mode)) return null;
+  const offered = (step: string) => step === "0" || Number(step) >= least;
+  const saved = String(preferences.value(settingKey));
+  const value = offered(saved) ? saved : String(least);
   return (
     <SettingsRow
       data-setting={setting.key}
       label={setting.title}
-      info={setting.description}
+      info={info ?? setting.description}
       wide
     >
       <StepSlider
         label={setting.title}
-        steps={choicesWith(setting, String(preferences.value(settingKey)))}
-        value={String(preferences.value(settingKey))}
+        steps={choicesWith(setting, value).filter((step) =>
+          offered(step.value),
+        )}
+        value={value}
         onChange={(next) => void preferences.set(settingKey, next)}
         recommended={recommended}
         {...(recommendedText === undefined ? {} : { recommendedText })}

@@ -65,6 +65,7 @@ export function AboutPage() {
     `${preferences.value("claudeCode.command")} ${preferences.value("claudeCode.account")}`,
   );
   const about = useFetched<AboutInfo>("/api/about").value;
+  const { mode } = useMode();
   return (
     <div className="flex flex-col gap-10 py-2">
       <header className="flex items-center gap-4">
@@ -114,13 +115,16 @@ export function AboutPage() {
           </Fact>
         </SettingsGroup>
       </Section>
-      <ClaudeCodeSection
-        status={claude.value}
-        failed={claude.failed}
-        again={() => setAsked(Date.now())}
-        reload={claude.reload}
-        asked={asked}
-      />
+      {/* On pi only while it is not found: without its path it could not be switched to. */}
+      {mode === "claude-code" || claude.value?.installed === false ? (
+        <ClaudeCodeSection
+          status={claude.value}
+          failed={claude.failed}
+          again={() => setAsked(Date.now())}
+          reload={claude.reload}
+          asked={asked}
+        />
+      ) : null}
       <Section
         title="Built on pi"
         info={

@@ -9,6 +9,7 @@ import {
   type SettingDefinition,
 } from "@workstation/protocol/settings";
 import { HERE, worded } from "@/lib/here.ts";
+import { countsOn, type RunsOn, tabNow } from "@/state/mode.ts";
 
 export type SearchEntry = {
   id: string;
@@ -45,7 +46,7 @@ const PAGE_WORDS: Record<PreferenceTab, string> = {
     "prompt system named texts agents.md claude.md what every agent is told",
   skills: "skill folders paths roots SKILL.md reusable instructions",
   tools:
-    "tool switch description rtk shorter output command line web search code mode script sandbox memory timeout image generation clis",
+    "tool switch description rtk shorter output command line image generation clis",
   mcp: "mcp server model context protocol service connection sign in tools",
   sound:
     "sound speech to text to speech read aloud narration voice transcribe recording call dictate dictation microphone whisper video film clip elevenlabs engine",
@@ -53,7 +54,7 @@ const PAGE_WORDS: Record<PreferenceTab, string> = {
   hooks:
     "hook guard rule before after tool message automatic check stop ask command decision runs",
   conversations:
-    "compaction summary summarize thresholds window tokens context limit turns queue steering follow-up archive archived delete answers files folders access permission permissions allow edit read only everything global",
+    "compaction summary summarize window tokens context limit turns queue steering follow-up archive archived delete answers files folders access permission permissions allow edit read only everything global",
   advanced:
     "general logging log level folder workstation open in terminal editor sessions browsers sign out devices security engine overrides folders apps logs backup back up restore daily copy start at login boot systemd service",
   secrets:
@@ -63,11 +64,26 @@ const PAGE_WORDS: Record<PreferenceTab, string> = {
   studios:
     "studio plugin extension screens folder video sleep shut down memory limits folders remove uninstall delete put back restore",
   about:
-    "version update licences licenses credits built with updates releases stable dev claude code pi engine backend program mode both plan account mcp plugins runs on switch",
+    "version update licences licenses credits built with updates releases stable dev claude code pi engine backend program mode both runs on switch",
 };
 
+/** The same for what a page has only while agents run on that program. */
+const MODE_WORDS: Record<RunsOn, Partial<Record<PreferenceTab, string>>> = {
+  pi: {
+    tools: "web search code mode script sandbox memory timeout",
+    conversations: "thresholds workers",
+  },
+  "claude-code": { about: "plan account mcp plugins" },
+};
+
+/** Their rows are there on Claude Code only with an account that has such a model, so there only the page is found. */
+const MAY_BE_MISSING: readonly string[] = ["tools.imageModel"];
+
 /** Parts of pages that are not declared settings. */
-const EXTRAS: readonly Omit<SearchEntry, "where">[] = [
+const EXTRAS: readonly (Omit<SearchEntry, "where"> & {
+  tab: PreferenceTab;
+  runsOn?: RunsOn;
+})[] = [
   {
     id: "x.skill-folders",
     title: "Skill folders",
@@ -105,12 +121,6 @@ const EXTRAS: readonly Omit<SearchEntry, "where">[] = [
     words: "template snippet reuse message slash",
   },
   {
-    id: "x.summary",
-    title: "Summary instructions",
-    tab: "conversations",
-    words: "compact prompt",
-  },
-  {
     id: "x.models",
     title: "Models",
     tab: "providers",
@@ -133,6 +143,7 @@ const EXTRAS: readonly Omit<SearchEntry, "where">[] = [
     title: "Code mode",
     tab: "tools",
     words: "script sandbox memory timeout",
+    runsOn: "pi",
   },
   {
     id: "x.archived",
@@ -153,28 +164,42 @@ const titleOf = (tab: PreferenceTab) =>
     ? "General"
     : (PREFERENCE_TABS.find((item) => item.id === tab)?.title ?? tab);
 
-export function searchEntries(projects: readonly Project[]): SearchEntry[] {
+/** All that can be found while agents run on this program: nothing that leads to what is not shown. */
+export function searchEntries(
+  projects: readonly Project[],
+  mode: RunsOn,
+): SearchEntry[] {
+  const onClaudeCode = mode === "claude-code";
+  const wordsOf = (tab: PreferenceTab) =>
+    [PAGE_WORDS[tab], MODE_WORDS[mode][tab]].filter(Boolean).join(" ");
   const pages: SearchEntry[] = PREFERENCE_TABS.map((page) => ({
     id: `page.${page.id}`,
     title: page.id === "advanced" ? "General" : page.title,
     tab: page.id,
     where: page.place === "client" ? HERE : "Machine",
-    words: PAGE_WORDS[page.id],
+    words: wordsOf(page.id),
   }));
   const settings: SearchEntry[] = (SETTINGS as readonly SettingDefinition[])
-    .filter((setting) => setting.hidden !== true)
+    .filter(
+      (setting) =>
+        setting.hidden !== true &&
+        countsOn(setting, mode) &&
+        !(onClaudeCode && MAY_BE_MISSING.includes(setting.key)),
+    )
     .map((setting) => ({
       id: `setting.${setting.key}`,
       title: worded(setting.title),
       tab: setting.tab,
       where: titleOf(setting.tab),
-      words: `${setting.description} ${setting.key.replace(/[.]/g, " ")} ${PAGE_WORDS[setting.tab]}`,
+      words: `${setting.description} ${setting.key.replace(/[.]/g, " ")} ${wordsOf(setting.tab)}`,
       setting: setting.key,
     }));
-  const extras = EXTRAS.map((entry) => ({
-    ...entry,
-    where: titleOf(entry.tab as PreferenceTab),
-  }));
+  const extras = EXTRAS.filter((entry) => countsOn(entry, mode)).map(
+    ({ runsOn: _runsOn, ...entry }) => ({
+      ...entry,
+      where: titleOf(entry.tab),
+    }),
+  );
   const projectPages: SearchEntry[] = projects.map((project) => ({
     id: `project.${project.id}`,
     title: `${project.name} settings`,
@@ -182,7 +207,9 @@ export function searchEntries(projects: readonly Project[]): SearchEntry[] {
     where: "Project",
     words: "project model thinking hooks instructions tools skills",
   }));
-  return [...pages, ...settings, ...extras, ...projectPages];
+  return [...pages, ...settings, ...extras, ...projectPages].filter(
+    ({ tab }) => tab === undefined || tabNow(tab, onClaudeCode) === tab,
+  );
 }
 
 /** The entries whose title or words hold every word of the query, titles first. */

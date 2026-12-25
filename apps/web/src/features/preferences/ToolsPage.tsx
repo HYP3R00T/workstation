@@ -35,12 +35,14 @@ import {
 import { ToolDetails } from "@/features/switches/ToolDetails.tsx";
 import { read } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
+import { useOnClaudeCode } from "@/state/mode.ts";
 import { usePreferences } from "@/state/preferences.tsx";
 import { useToolCatalog } from "./tool-catalog.ts";
 
 type RtkStatus = { found: boolean; version?: string; problem?: string };
 
 export function ToolsPage() {
+  const onClaudeCode = useOnClaudeCode();
   const { catalog, error, reload, put, groups: every, isOn } = useToolCatalog();
   const [filter, setFilter] = useState("");
   const needle = filter.trim().toLowerCase();
@@ -100,18 +102,24 @@ export function ToolsPage() {
             <CommandLine />
             <ShortOutput />
           </div>
-          <WebSection />
-          <Section
-            title="Code mode"
-            info="Agents write a short script that calls several tools at once, instead of one call per step."
-          >
-            <SettingsGroup>
-              <DeclaredRows
-                keys={["codemode.memoryLimit", "codemode.timeout"]}
-              />
-            </SettingsGroup>
-          </Section>
-          <ExtraModelsSection />
+          {onClaudeCode ? (
+            <ImageModelSection />
+          ) : (
+            <>
+              <WebSection />
+              <Section
+                title="Code mode"
+                info="Agents write a short script that calls several tools at once, instead of one call per step."
+              >
+                <SettingsGroup>
+                  <DeclaredRows
+                    keys={["codemode.memoryLimit", "codemode.timeout"]}
+                  />
+                </SettingsGroup>
+              </Section>
+              <ExtraModelsSection />
+            </>
+          )}
         </div>
       ) : null}
     </div>
@@ -210,6 +218,25 @@ function ExtraModelsSection() {
       <SettingsGroup>
         <ExtraModelRow kind="image" settingKey="tools.imageModel" />
         <ExtraModelRow kind="decision" settingKey="tools.decisionModel" />
+      </SettingsGroup>
+    </Section>
+  );
+}
+
+/** On Claude Code pictures still come from an account connected for pi. Without one there is nothing to choose. */
+function ImageModelSection() {
+  const preferences = usePreferences();
+  const { value: found } = useFetched<ExtraModels>("/api/extra-models/image");
+  const picked = String(preferences.value("tools.imageModel") ?? "");
+  if (found === undefined || (found.models.length === 0 && picked === ""))
+    return null;
+  return (
+    <Section
+      title="Image model"
+      info="What generate_image uses: Claude Code draws no pictures itself. It comes with an account you connected for pi and is paid per use."
+    >
+      <SettingsGroup>
+        <ExtraModelRow kind="image" settingKey="tools.imageModel" />
       </SettingsGroup>
     </Section>
   );

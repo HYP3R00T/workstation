@@ -73,6 +73,8 @@ export type ClaudeOps = {
     folder: string;
     secrets: Readonly<Record<string, string>>;
   };
+  /** The owner's choice of when its older messages become a summary, for a model with this context window. */
+  summaries(conversation: number, window: number): Start["summaries"];
   /** The tools a helper of this conversation may use, by Workstation's names. */
   helperTools(conversation: number): ReadonlySet<string>;
   /** The owner's hooks on a step one of Claude Code's own helpers takes: why it may not. */
@@ -318,6 +320,10 @@ export class ClaudeCode {
         : new Set(),
       instructions: `${request.instructions}\n\n${TOOL_NAMES}`,
       anew: this.#live.get(saved.key)?.anew ?? false,
+      summaries: (this.ops as ClaudeOps).summaries(
+        conversation,
+        model.contextWindow,
+      ),
       ...(await this.program.own()),
     };
   }

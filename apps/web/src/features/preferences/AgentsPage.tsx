@@ -27,6 +27,7 @@ import { startChoices } from "@/features/agents/start-choices.ts";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { useOpenEditor } from "@/state/drafts.ts";
+import { useOnClaudeCode } from "@/state/mode.ts";
 import { AgentEditor, agentDraftKey } from "./AgentEditor.tsx";
 import { AgentRow } from "./AgentRow.tsx";
 import {
@@ -90,6 +91,7 @@ export function AgentsPage({
     reload,
   } = useFetched<AgentDefCatalog>("/api/agent-defs");
   const [error, setError] = useState<string>();
+  const onClaudeCode = useOnClaudeCode();
   const [editing, setEditing] = useOpenEditor<{
     form: AgentForm;
     existing?: string | undefined;
@@ -183,7 +185,11 @@ export function AgentsPage({
       <Section
         foldId="agents-list"
         title="Your agents"
-        info="Agents found on this machine. Type #name to make a conversation one, or let a conversation hand work to one. Athena and Leads read each description to decide who gets the work."
+        info={
+          onClaudeCode
+            ? "Agents found on this machine. Type #name to make a conversation one."
+            : "Agents found on this machine. Type #name to make a conversation one, or let a conversation hand work to one. Athena and Leads read each description to decide who gets the work."
+        }
         count={`${enabledCount}/${found}`}
         countLabel="agents found, and how many are switched on"
       >

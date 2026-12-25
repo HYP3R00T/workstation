@@ -21,6 +21,7 @@ import {
 import { AgentFace } from "@/components/AgentFace.tsx";
 import { PlaceLine } from "@/components/OpenIn.tsx";
 import { ModelSelect } from "@/features/models/ModelSelect.tsx";
+import { useOnClaudeCode } from "@/state/mode.ts";
 
 const SCOPES: Record<AgentState["scope"], string> = {
   project: "Project",
@@ -51,6 +52,8 @@ export function AgentRow({
   /** Opens Athena's own page, from her profile. */
   onAthena?: () => void;
 }) {
+  // Its helpers are its own there, so what an agent file says of helpers does nothing.
+  const onClaudeCode = useOnClaudeCode();
   const own = agent.scope === "builtin";
   const usable = agent.status === "ok";
   const mine = agent.editable && agent.scope === "user";
@@ -71,7 +74,7 @@ export function AgentRow({
           >
             {SCOPES[agent.scope]}
           </Hint>
-          {agent.mode === "ask" ? (
+          {agent.mode === "ask" && !onClaudeCode ? (
             <Hint
               label="Always runs as a subagent"
               render={<Badge variant="secondary" />}
@@ -176,19 +179,19 @@ export function AgentRow({
             <dd>{agent.on.join(", ")}</dd>
           </>
         )}
-        {agent.agents === undefined ? null : (
+        {onClaudeCode || agent.agents === undefined ? null : (
           <>
             <dt>Lists agents</dt>
             <dd>{agent.agents.join(", ")}</dd>
           </>
         )}
-        {agent.workers === undefined ? null : (
+        {onClaudeCode || agent.workers === undefined ? null : (
           <>
             <dt>Workers run as</dt>
             <dd>{agent.workers}</dd>
           </>
         )}
-        {own ? null : (
+        {own || onClaudeCode ? null : (
           <>
             <dt>Mode</dt>
             <dd>

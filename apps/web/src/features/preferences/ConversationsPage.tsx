@@ -3,8 +3,10 @@
 // notices for the agents (Habits), whether file changes can be undone (Files), and how archived conversations go (Archive), with the archived ones listed to restore or delete.
 
 import type { ConversationInfo, Workspace } from "@workstation/protocol";
-import type { PreferenceTab } from "@workstation/protocol/settings";
-import { settingDefinition } from "@workstation/protocol/settings";
+import {
+  CLAUDE_LEAST_CONTEXT,
+  settingDefinition,
+} from "@workstation/protocol/settings";
 import {
   Empty,
   EmptyHeader,
@@ -17,7 +19,6 @@ import {
   ArchiveRestoreIcon,
   ChevronDownIcon,
   ChevronRightIcon,
-  PencilIcon,
   Trash2Icon,
 } from "lucide-react";
 import { useState } from "react";
@@ -32,18 +33,18 @@ import {
   SliderSetting,
 } from "@/components/settings/DeclaredRows.tsx";
 import { SettingRow } from "@/components/settings/SettingRow.tsx";
+import { useOnClaudeCode } from "@/state/mode.ts";
 import { usePreferences } from "@/state/preferences.tsx";
 import { workspaceApi } from "@/state/workspace.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
 
 export function ConversationsPage({
-  onTab,
   workspace,
 }: {
-  onTab: (tab: PreferenceTab) => void;
   workspace: Workspace | undefined;
 }) {
+  const onClaudeCode = useOnClaudeCode();
   const archiveDays = settingDefinition("conversations.archiveDays");
   return (
     <div className="flex flex-col gap-10 py-2">
@@ -62,20 +63,22 @@ export function ConversationsPage({
           />
         </SettingsGroup>
       </Section>
-      <Section
-        title="Workers"
-        info="Agents that other agents start. One that has to wait shows as Waiting its turn."
-      >
-        <SettingsGroup>
-          <DeclaredRows
-            keys={[
-              "agent.workersAtOnce",
-              "agent.taskMinutes",
-              "agent.taskTokens",
-            ]}
-          />
-        </SettingsGroup>
-      </Section>
+      {onClaudeCode ? null : (
+        <Section
+          title="Workers"
+          info="Agents that other agents start. One that has to wait shows as Waiting its turn."
+        >
+          <SettingsGroup>
+            <DeclaredRows
+              keys={[
+                "agent.workersAtOnce",
+                "agent.taskMinutes",
+                "agent.taskTokens",
+              ]}
+            />
+          </SettingsGroup>
+        </Section>
+      )}
       <Section
         title="Context"
         info="How much of the model's window a conversation uses, and when older messages become a summary."
@@ -84,7 +87,17 @@ export function ConversationsPage({
           <SliderSetting
             settingKey="context.limit"
             recommended={["200000"]}
-            ticks={["32000", "200000", "1000000"]}
+            ticks={[
+              onClaudeCode ? String(CLAUDE_LEAST_CONTEXT) : "32000",
+              "200000",
+              "1000000",
+            ]}
+            {...(onClaudeCode
+              ? {
+                  least: CLAUDE_LEAST_CONTEXT,
+                  info: "Claude Code summarizes older messages a little before this, about 33K tokens, or before the model's own window where that is smaller. Bigger costs more per message and answers get slower.",
+                }
+              : {})}
             format={(label) =>
               label === "Whole window"
                 ? "The model's whole window"
@@ -104,20 +117,6 @@ export function ConversationsPage({
               "agent.compactionKeepRecent",
             ]}
           />
-          <Fact
-            title="Summary instructions"
-            action={
-              <IconButton
-                label="Edit in Instructions"
-                onClick={() => onTab("instructions")}
-              >
-                <PencilIcon />
-              </IconButton>
-            }
-          >
-            Used by /compact. Automatic summaries use Durable's own prompt,
-            which cannot be changed.
-          </Fact>
         </SettingsGroup>
       </Section>
       <Section

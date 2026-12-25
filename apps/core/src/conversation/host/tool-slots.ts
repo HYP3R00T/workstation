@@ -132,10 +132,13 @@ export function connectTools(
     });
   };
   agentDefs.listed = (id) =>
-    profileOf(host.store.state, host.store.find(id))?.agents ??
-    // The agent a conversation has become says who it lists, as a profile does.
-    host.activeAgent.activeLists.get(id) ??
-    "none";
+    // Claude Code's own agent tool starts none of them by name.
+    host.env.claude?.mode.claude === true
+      ? "none"
+      : (profileOf(host.store.state, host.store.find(id))?.agents ??
+        // The agent a conversation has become says who it lists, as a profile does.
+        host.activeAgent.activeLists.get(id) ??
+        "none");
   // The owner's own files may replace Workstation's profiles: read them before the first answer.
   void host.env.agents.scan(undefined).catch(() => undefined);
   agentDefs.worker = (id, role, checkout) => {

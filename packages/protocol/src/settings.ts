@@ -114,6 +114,11 @@ export const SCOPE_TITLES: Record<SettingScope, string> = {
 /** When a change takes effect. */
 export type SettingApplies = "live" | "next-request" | "restart" | "creation";
 
+/** The programs agents can run on. */
+export type RunsOn = "claude-code" | "pi";
+/** The smallest context Claude Code can be told to summarize at, in tokens: it takes no notice of a smaller one. */
+export const CLAUDE_LEAST_CONTEXT = 100_000;
+
 type Base = {
   key: string;
   /** The name it had before: a value kept under that name still counts. */
@@ -130,6 +135,11 @@ type Base = {
   custom?: boolean;
   /** Kept and read by Core, but not offered in Preferences or its search, such as a feature switched off for now. */
   hidden?: boolean;
+  /**
+   * It does something only while agents run on this program, so Preferences and its search leave it out on the other.
+   * Its value stays. Absent: it counts on both.
+   */
+  runsOn?: RunsOn;
   /** Only the owner changes it, in Preferences: no agent may, whatever its Admin mode. */
   ownerOnly?: boolean;
   /**
@@ -195,6 +205,7 @@ export const SETTINGS = [
     title: "Model for new conversations",
     description:
       "What a new conversation starts with on Claude Code. Each conversation can have another.",
+    runsOn: "claude-code",
     place: "machine",
     applies: "creation",
     type: "enum",
@@ -213,6 +224,7 @@ export const SETTINGS = [
     title: "Claude account",
     description:
       "The account Claude Code answers with. A running answer ends on the one it began on; the next message goes on with the other.",
+    runsOn: "claude-code",
     place: "machine",
     applies: "next-request",
     ownerOnly: true,
@@ -229,6 +241,7 @@ export const SETTINGS = [
     title: "Claude Code's program",
     description:
       "The path of the `claude` command. Empty: the one your terminal starts.",
+    runsOn: "claude-code",
     place: "machine",
     applies: "next-request",
     ownerOnly: true,
@@ -472,6 +485,7 @@ export const SETTINGS = [
     title: "Decide with",
     description:
       "The decision model decide uses, as provider/model. Empty: Core picks one your accounts have.",
+    runsOn: "pi",
     place: "machine",
     scopes: ["backend"],
     applies: "live",
@@ -646,6 +660,7 @@ export const SETTINGS = [
     options: [
       { value: "32000", label: "32K" },
       { value: "64000", label: "64K" },
+      { value: "100000", label: "100K" },
       { value: "128000", label: "128K" },
       { value: "200000", label: "200K" },
       { value: "272000", label: "272K" },
@@ -662,6 +677,7 @@ export const SETTINGS = [
     title: "Summarize at",
     description:
       "When a conversation reaches this much of its limit, older messages are summarized so it can go on.",
+    runsOn: "pi",
     place: "machine",
     scopes: ["backend"],
     applies: "next-request",
@@ -824,6 +840,7 @@ export const SETTINGS = [
     title: "Recent messages kept word for word",
     description:
       "About this much of the latest context stays as it was; older messages become the summary.",
+    runsOn: "pi",
     place: "machine",
     scopes: ["backend", "conversation", "turn"],
     applies: "next-request",
@@ -843,6 +860,7 @@ export const SETTINGS = [
     title: "Summarize ahead in the background",
     description:
       "Starts a summary this far before the limit while the conversation goes on, so it rarely has to wait.",
+    runsOn: "pi",
     place: "machine",
     scopes: ["backend", "conversation", "turn"],
     applies: "next-request",
@@ -861,6 +879,7 @@ export const SETTINGS = [
     tab: "tools",
     title: "Memory per script",
     description: "A script that needs more fails with out of memory.",
+    runsOn: "pi",
     place: "machine",
     scopes: ["backend", "call"],
     applies: "restart",
@@ -881,6 +900,7 @@ export const SETTINGS = [
     tab: "tools",
     title: "Time per script",
     description: "Including the tools it calls; a script can ask for its own.",
+    runsOn: "pi",
     place: "machine",
     scopes: ["backend", "call"],
     applies: "restart",
@@ -923,6 +943,7 @@ export const SETTINGS = [
     title: "Workers at once",
     description:
       "How many agents started by other agents run at the same time. The rest wait their turn.",
+    runsOn: "pi",
     place: "machine",
     scopes: ["backend", "run"],
     applies: "live",
@@ -944,6 +965,7 @@ export const SETTINGS = [
     title: "Time per task",
     description:
       "A worker still on one task after this long is stopped, and says so to the agent that started it.",
+    runsOn: "pi",
     place: "machine",
     scopes: ["backend", "run"],
     applies: "live",
@@ -964,6 +986,7 @@ export const SETTINGS = [
     title: "Tokens per task",
     description:
       "A worker that has used this many tokens on one task is stopped, and says so to the agent that started it. Counted as in Usage, after each step.",
+    runsOn: "pi",
     place: "machine",
     scopes: ["backend", "run"],
     applies: "live",
