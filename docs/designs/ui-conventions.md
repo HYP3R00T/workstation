@@ -70,6 +70,18 @@ Every theme meets WCAG AA: 4.5:1 for text and 3:1 for the accent, the focus ring
 - Nothing that takes longer than a frame or two runs in the page itself: Home's places are painted in a worker, and a language's first highlighting waits for a quiet moment.
 - No live blur anywhere (`backdrop-blur`, a `blur` on a picture), which can be drawn anew in every frame. Behind a dialog or a side panel lies a plain dark layer. Pictures behind Home and the welcome are as sharp as their files, and the words over them bring a shadow or a ground of their own. Where a blurred background is wanted, use a picture that is blurred already.
 
+## The coordinator's face
+
+At the top of the Projects list and in its title bar the coordinator has a face that reacts (`components/LiveFace.tsx`). The rules that keep it alive without making it a distraction or a load:
+
+- **Every movement answers something true**: the pointer in the list, a step of its work, a question for the owner, being opened. Nothing plays in a loop, so work that stands still looks it. The one movement of its own is a single blink a few seconds after the owner did something.
+- **At rest it costs nothing.** Only transforms move, each once, and no timer runs while nobody is there.
+- **The line under its name says what the face means** (`coordinator-mood.ts`), so nobody has to read a face. It sleeps when it has not been opened in this browser for a day and has no news.
+- **It works with every face.** The parts are the style's own drawings (`face-parts.ts`), and a mood picks among them (`face-moods.ts`). DiceBear's own animations are endless loops, so they are not used.
+- With less motion asked for, by the system or in Appearance, the expression still changes and nothing moves.
+
+Other agents keep the still `Avatar`: only one face in the list is alive.
+
 ## Checking a change
 
 Look at the page itself, in light and dark: see [Workstation Dev](../development.md#workstation-dev).

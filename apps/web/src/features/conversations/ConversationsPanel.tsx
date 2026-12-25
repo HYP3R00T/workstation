@@ -14,9 +14,9 @@ import { useUnread } from "@/state/run-state.ts";
 import { openSide } from "@/state/side.ts";
 import { workspaceApi } from "@/state/workspace.ts";
 import { ConversationList, Row } from "./ConversationRow.tsx";
+import { CoordinatorButton } from "./CoordinatorButton.tsx";
 import { HeadingActions } from "./HeadingActions.tsx";
 import { inProject } from "./in-project.ts";
-import { ListHeader } from "./ListHeader.tsx";
 import type { Actions } from "./list-types.ts";
 import { ProjectDialog } from "./ProjectDialog.tsx";
 import {
@@ -162,7 +162,7 @@ export function ConversationsPanel({
     <div className="flex h-full flex-col">
       <h2 className="sr-only">Conversations</h2>
       {workspace === undefined ? null : (
-        <ListHeader
+        <CoordinatorButton
           workspace={workspace}
           selected={showing && selectedId === workspace.coordinator}
           actions={actions}
