@@ -100,6 +100,11 @@ export class CorePart {
     return this.#process !== undefined || this.#asleep;
   }
 
+  /** It has no process, for want of anything to do. */
+  get resting(): boolean {
+    return this.#asleep;
+  }
+
   /** Its process, started again when it ended for want of anything to do. */
   async #awake(needed = true): Promise<StudioProcess> {
     if (this.#process === undefined && this.#asleep) {
@@ -127,6 +132,7 @@ export class CorePart {
       // With the settings it knew, so that it is told what changed since.
       await this.#activate(await this.#prepare(this.#file, this.#settings));
       this.settingsChanged();
+      this.#options.changed();
     } catch (error) {
       this.#asleep = false;
       if (!this.#closed) this.#crash(error as Error);
@@ -147,6 +153,7 @@ export class CorePart {
       this.#process = undefined;
       await process.stop();
       await limitNetwork(this.#options.scratch, undefined);
+      this.#options.changed();
     });
   }
 

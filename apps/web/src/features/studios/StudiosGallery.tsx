@@ -1,15 +1,27 @@
-// The studios, as a gallery: each one a card with its cover, what it is for, and whether it is awake. A studio that is
-// on opens full-bleed; one that is off turns on in Preferences, where new ones are found.
-import { Button, cn, PageHeader, StatusIcon } from "@workstation/ui";
+// The studios, as a gallery: each one a card with its cover, what it is for, whether it is awake, and its switch. A
+// studio that is on opens full-bleed. One that asks for something new is switched on in Preferences, which shows what.
+import type { StudioInfo } from "@workstation/protocol";
+import {
+  Button,
+  cn,
+  ErrorLine,
+  PageHeader,
+  StatusIcon,
+  Switch,
+} from "@workstation/ui";
 import { DownloadIcon, LayoutGridIcon, SettingsIcon } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { ConfirmDialog, type ConfirmSpec } from "@/components/dialogs.tsx";
 import { useShell } from "@/state/shell.ts";
 import {
   openStudio,
   refreshStudios,
   screensToCome,
+  studioState,
   studiosWithScreens,
+  switchStudio,
   useStudios,
+  waitsForYes,
 } from "./runtime.ts";
 import { studioCover as cover } from "./StudiosList.tsx";
 
@@ -18,6 +30,31 @@ export function StudiosGallery() {
   const { list, loaded } = useStudios();
   useEffect(() => void refreshStudios(), []);
   const studios = studiosWithScreens(list);
+  const [problem, setProblem] = useState<string>();
+  const [asking, setAsking] = useState<ConfirmSpec>();
+  /** The studios being switched, and to what. */
+  const [turning, setTurning] = useState<Readonly<Record<string, boolean>>>({});
+  const turn = async ({ id, name }: StudioInfo, on: boolean) => {
+    setProblem(undefined);
+    setTurning((now) => ({ ...now, [id]: on }));
+    const failed = await switchStudio(id, on);
+    setTurning(({ [id]: _done, ...rest }) => rest);
+    if (failed !== undefined) setProblem(`${name}: ${failed}`);
+  };
+  const flip = (studio: StudioInfo, on: boolean) => {
+    if (on && waitsForYes(studio)) return shell.openPreferences("studios");
+    const busy = studio.jobs?.find((job) => job.endedAt === undefined);
+    if (on || busy === undefined) return void turn(studio, on);
+    setAsking({
+      title: `Turn off ${studio.name}?`,
+      description: `It is still working on "${busy.label}", which stops.`,
+      confirm: "Turn off",
+      run: async () => {
+        await turn(studio, false);
+        return undefined;
+      },
+    });
+  };
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PageHeader
@@ -33,7 +70,9 @@ export function StudiosGallery() {
           </Button>
         }
       />
+      <ConfirmDialog spec={asking} onClose={() => setAsking(undefined)} />
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-2 pb-5">
+        <ErrorLine className="pb-3 text-sm">{problem}</ErrorLine>
         {list === undefined ? (
           <p className="text-sm text-muted-foreground">Reading…</p>
         ) : (
@@ -51,28 +90,26 @@ export function StudiosGallery() {
             {studios.map((studio) => {
               const screen = loaded[studio.id]?.added.screens[0];
               // Core may run a studio whose screens then fail in this window: say so on the card.
-              const problem = studio.error ?? loaded[studio.id]?.error;
-              const awake = studio.enabled && studio.running;
-              const state = !studio.enabled
-                ? "off"
-                : awake
-                  ? "awake"
-                  : "asleep";
+              const wrong = studio.error ?? loaded[studio.id]?.error;
+              const state = studioState(studio);
+              const to = turning[studio.id];
               const coming = screensToCome(studio, loaded[studio.id]);
               const open = () =>
-                studio.enabled && screen !== undefined
-                  ? openStudio({
-                      studio: studio.id,
-                      screen: screen.id,
-                      params: {},
-                    })
-                  : shell.openPreferences("studios");
+                !studio.enabled
+                  ? flip(studio, true)
+                  : screen !== undefined
+                    ? openStudio({
+                        studio: studio.id,
+                        screen: screen.id,
+                        params: {},
+                      })
+                    : shell.openPreferences("studios");
               return (
-                <li key={studio.id}>
+                <li key={studio.id} className="relative">
                   <button
                     type="button"
                     onClick={open}
-                    disabled={coming}
+                    disabled={coming || to !== undefined}
                     className="group flex size-full flex-col overflow-hidden rounded-xl bg-card text-left outline-none transition-[box-shadow,transform] hover:-translate-y-px hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <div
@@ -86,29 +123,35 @@ export function StudiosGallery() {
                           status={state === "off" ? "stopped" : state}
                           dot
                         />
-                        {state}
+                        {to === undefined
+                          ? state
+                          : to
+                            ? "starting"
+                            : "shutting down"}
                       </span>
                     </div>
                     <div className="flex flex-1 flex-col gap-1.5 p-4">
-                      <h2 className="truncate text-sm font-medium">
+                      <h2 className="truncate pr-12 text-sm font-medium">
                         {studio.name}
                       </h2>
                       <p
                         className={cn(
                           "line-clamp-2 text-xs",
-                          problem === undefined
+                          wrong === undefined
                             ? "text-muted-foreground"
                             : "text-destructive",
                         )}
                       >
-                        {problem ?? studio.description}
+                        {wrong ?? studio.description}
                       </p>
                       <p className="mt-auto truncate pt-2 text-xs text-muted-foreground/80">
                         v{studio.version} ·{" "}
                         {!studio.enabled
-                          ? "off, turn it on in Preferences"
+                          ? waitsForYes(studio)
+                            ? "off, asks for your yes"
+                            : "off"
                           : screen === undefined
-                            ? problem === undefined
+                            ? wrong === undefined
                               ? coming
                                 ? "loading its screens…"
                                 : "no screens built"
@@ -117,6 +160,13 @@ export function StudiosGallery() {
                       </p>
                     </div>
                   </button>
+                  <Switch
+                    aria-label={`${studio.name} on`}
+                    checked={to ?? studio.enabled}
+                    disabled={to !== undefined}
+                    onCheckedChange={(on) => flip(studio, on)}
+                    className="absolute top-40 right-4"
+                  />
                 </li>
               );
             })}

@@ -10,6 +10,7 @@ import {
   closeStudio,
   openStudio,
   screensToCome,
+  studioState,
   studiosWithScreens,
   useStudios,
 } from "./runtime.ts";
@@ -40,12 +41,6 @@ function StudioBadge({
       {name.slice(0, 1).toUpperCase()}
     </span>
   );
-}
-
-/** Whether it is awake, asleep or off, in a few words. */
-function studioState(studio: StudioInfo): "awake" | "asleep" | "off" {
-  if (!studio.enabled) return "off";
-  return studio.running ? "awake" : "asleep";
 }
 
 const ROW =
@@ -132,6 +127,7 @@ export function StudiosList() {
   const groups: [string, StudioInfo[]][] = [
     ["Awake", studios.filter((item) => studioState(item) === "awake")],
     ["Asleep", studios.filter((item) => studioState(item) === "asleep")],
+    ["Stopped", studios.filter((item) => studioState(item) === "stopped")],
     ["Off", studios.filter((item) => studioState(item) === "off")],
   ];
   return (

@@ -75,6 +75,7 @@ import { webIsOn } from "./storage/web-switch.ts";
 import { firstRoots } from "./studios/brings.ts";
 import { clearBuilds } from "./studios/builds.ts";
 import { StudioHost } from "./studios/host.ts";
+import { restingAfter } from "./studios/rest.ts";
 import { Rtk } from "./tools/rtk.ts";
 import { UsageDays } from "./usage/days.ts";
 import { openMeters } from "./usage/open.ts";
@@ -343,6 +344,9 @@ export async function startCore(
       conversations: opened,
       media,
       log,
+      rest: restingAfter(
+        () => Number(preferences.value("studios.restMinutes")) || 0,
+      ),
       ...options.studios,
     });
     studioHost = studios;

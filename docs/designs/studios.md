@@ -117,8 +117,9 @@ Each studio's Core part runs in a Node process of its own (`process.ts` on Core'
 
 A process of 60 to 90 MB for each studio is much for one that nobody uses, so a studio that nothing needs has none (`rest.ts`). It counts as running all the same: its tools, jobs and widgets are listed, and whatever comes for it starts it again in about half a second: a call, a screen that shows, another studio it uses that changed, a change of its settings, or its own `ctx.every`.
 
-- It rests ten minutes after it was last used, or a minute after a start that nobody asked for. A screen that shows says so every five minutes. A change that can be undone holds it for an hour, because undoing it ends with the process.
+- It rests ten minutes after it was last used, which Preferences, Studios changes (`studios.restMinutes`, from six minutes to a day, or never), or a minute after a start that nobody asked for. Ten and not more, because waking takes half a second and an idle process keeps its memory. It is looked at each minute, so a change counts at once. A screen that shows says so every five minutes. A change that can be undone holds it for an hour, because undoing it ends with the process.
 - It stays while it has something under way: a job, a call, an answer it waits for, a program it started, a connection, a watched file, or a timer of its own that is not `unref()`ed. So a studio that knows nothing of this behaves as before, and only costs its memory.
+- The studio's list entry says `resting`, which the app shows as asleep. Its switch, on the Studios page and in Preferences, is another thing: off stops it after its code has tidied up, stops its jobs, and takes its tools, widgets and schedules away until it is on again. Nothing starts one that is off. One that asks for something new is only switched on in Preferences, beside what it asks for.
 - `ctx.every(name, ms, work)` is how it does something now and then: Core keeps the time and starts it when the time comes. The first time is a minute after the studio starts, also after a restart of Core, so the work itself looks whether anything is due.
 
 ## Reloading

@@ -35,6 +35,7 @@ import { SchedulesPage } from "@/features/schedules/SchedulesPage.tsx";
 import {
   openStudio,
   screensToCome,
+  studioState,
   useStudios,
 } from "@/features/studios/runtime.ts";
 import { StudioMain } from "@/features/studios/StudioMain.tsx";
@@ -500,11 +501,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
                 studios={(studios.list?.studios ?? []).map((item) => ({
                   id: item.id,
                   name: item.name,
-                  state: !item.enabled
-                    ? "off"
-                    : item.running
-                      ? "awake"
-                      : "asleep",
+                  state: studioState(item),
                 }))}
                 onThread={openThread}
                 onStudio={(id) => {

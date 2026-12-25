@@ -210,6 +210,7 @@ export class Studio {
       parts: partsOf(manifest),
       running: core.running,
       ...given({
+        resting: core.resting ? (true as const) : undefined,
         card: manifest.card,
         asks: this.asks,
         from: this.#options.config.installed(this.id)?.url,

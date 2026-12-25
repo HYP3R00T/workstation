@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import { mkdir, readdir, readlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { StudioInfo } from "@workstation/protocol";
-import { afterAll, beforeAll, test } from "vitest";
+import { afterAll, beforeAll, test, vi } from "vitest";
 import { until } from "../testing/helpers.ts";
 import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";
+import { Rest, restingAfter } from "./rest.ts";
 
 let s: ScriptedCore;
 const CODE = `
@@ -71,11 +72,13 @@ test("it rests when nothing needs it, and a call starts it again", async () => {
   await asleep();
   const now = await info();
   assert.equal(now.running, true);
+  assert.equal(now.resting, true);
   assert.equal(now.actions?.[0]?.name, "tell");
   const told = await s.request<{ text: string }>("POST", `${at}/actions/tell`, {
     args: {},
   });
   assert.equal(told.body.text, "told");
+  assert.equal((await info()).resting, undefined);
   assert.equal(await runs(), true);
 });
 
@@ -126,4 +129,34 @@ test("one with a timer of its own does not rest", async () => {
 test("a screen that opens starts it", async () => {
   await s.request("POST", `${at}/open`);
   assert.equal(await runs(), true);
+});
+
+test("how long it waits is the owner's choice, and a change counts at once", () => {
+  vi.useFakeTimers();
+  try {
+    let minutes = 30;
+    let rests = 0;
+    const rest = new Rest(
+      () => {
+        rests += 1;
+        rest.later();
+      },
+      restingAfter(() => minutes),
+    );
+    rest.begin();
+    rest.need();
+    vi.advanceTimersByTime(29 * 60_000);
+    assert.equal(rests, 0);
+    minutes = 10;
+    vi.advanceTimersByTime(60_000);
+    assert.equal(rests, 1);
+    // Never.
+    minutes = 0;
+    rest.begin();
+    vi.advanceTimersByTime(24 * 3_600_000);
+    assert.equal(rests, 1);
+    rest.end();
+  } finally {
+    vi.useRealTimers();
+  }
 });
