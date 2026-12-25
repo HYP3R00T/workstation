@@ -346,10 +346,12 @@ test("it cannot take the place of a studio that is there, or of its data", async
   const { status, body } = await look(link);
   assert.equal(status, 409);
   assert.match(body.error ?? "", /already a studio taken/);
-  // One that did not come from a link is not this one's to update or remove.
+  // One that did not come from a link has no update, and removing it leaves its folder where it is, still not free.
   assert.equal((await lookAgain("taken")).status, 400);
-  assert.equal((await s.request("DELETE", "/api/studios/taken")).status, 400);
+  const removed = await s.request("DELETE", "/api/studios/taken");
+  assert.deepEqual(removed.body, { aside: [] });
   assert.equal(existsSync(place("taken")), true);
+  assert.match((await look(link)).body.error ?? "", /already something at/);
 
   const data = join(s.core.data.studioData, "heir");
   await write(data, { "secret.txt": "from before" });

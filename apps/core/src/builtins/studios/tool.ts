@@ -18,6 +18,7 @@ import {
   type ToolExecutionResult,
 } from "../../engine/durable.ts";
 import { bool, int, obj, oneOf, opt, str } from "../../engine/schema.ts";
+import { given } from "../../shared/given.ts";
 import type { StudioHost } from "../../studios/host.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
 import { askPerson, WAITING } from "../agree.ts";
@@ -78,6 +79,11 @@ const show = (studio: StudioInfo): string => {
       ? []
       : [
           `  Asks for: ${studio.asks.words.join("; ")}${studio.asks.agreed ? "" : ` (not agreed to yet: "on" asks the person)`}`,
+        ]),
+    ...(studio.move === undefined
+      ? []
+      : [
+          `  Its project still works in ${studio.move.from.join(", ")}. The person can move it to ${studio.move.to} in Preferences, Studios`,
         ]),
     ...(studio.offers ?? []).map(
       ({ name, description, change }) =>
@@ -152,7 +158,13 @@ export async function switchStudio(
       return refusal("What it asks for changed meanwhile. Ask again.");
   }
   return text(
-    show(await host.setEnabled(id, on, on ? studio.asks?.mark : undefined)),
+    show(
+      await host.setEnabled(
+        id,
+        on,
+        on ? given({ agreed: studio.asks?.mark }) : {},
+      ),
+    ),
   );
 }
 
@@ -172,7 +184,7 @@ async function elsewhere(
 ) {
   const { host } = studioTools;
   if (host === undefined) return refusal("Studios are not running.");
-  const there = make === undefined ? await host.at(folder) : undefined;
+  const there = make === undefined ? await host.folders.at(folder) : undefined;
   const { name } = make ?? there ?? { name: "" };
   const said = await askPerson(
     {
@@ -197,7 +209,7 @@ async function elsewhere(
     return refusal("What it asks for changed meanwhile. Ask again.");
   const studio =
     make === undefined
-      ? await host.add(folder, there?.asks?.mark)
+      ? await host.folders.add(folder, there?.asks?.mark)
       : await host.create({
           ...make,
           folder,
@@ -305,11 +317,15 @@ const studiosTool = defineTool({
     if (host === undefined) return refusal("Studios are not running.");
     try {
       if (args.action === "list") {
-        const { studios, unreadable, home } = host.list();
+        const { studios, unreadable, removed, home } = host.list();
         return text(
           [
             studios.map(show).join("\n") || "No studios yet.",
             ...unreadable.map(({ folder, error }) => `${folder}: ${error}`),
+            ...removed.map(
+              ({ id, folder }) =>
+                `${id}  removed by the person, who can put it back in Preferences, Studios  ${folder}`,
+            ),
             `New ones are made in ${home}. What a studio may use is typed in ${API_TYPES}.`,
           ].join("\n"),
         );
@@ -365,7 +381,7 @@ const studiosTool = defineTool({
             await removeAddOn(host.addOns, host.get(id), api, context),
           );
         case "forget":
-          await host.forget(id);
+          await host.folders.forget(id);
           return text("Forgotten. Its folder and its data stay.");
         case "set": {
           const { setting = "", value = "null" } = args;

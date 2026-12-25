@@ -31,7 +31,7 @@ Beside `core` and `web`, `studio.json` can name these. Each shows up where Works
 | `tools`     | A folder of tools made of a script                         | The tools of every conversation. Each waits for the owner's yes to its file                       |
 | `mcp`       | A folder of MCP servers, one JSON file each                | The same: each waits for the owner's yes                                                          |
 | `hooks`     | A folder of hook files                                     | The hooks of every conversation. Each is off until the owner switches it on as it is written       |
-| `settings`  | Text, number, switch, choice or secret, each with a label  | Preferences, Studios. The code reads them with `ctx.settings`                                      |
+| `settings`  | Text, number, switch, choice or secret, each with a label  | The studio's menu in Preferences, Studios. The code reads them with `ctx.settings`                 |
 | `commands`  | A title, and a screen to open or a prompt to send          | The command palette                                                                                |
 | `schedules` | A title, a prompt and a time or a file to watch            | The schedules, switched off. One that the studio changes is switched off again                     |
 | `providers` | An address that speaks OpenAI's format, and its models     | The model providers. One that asks for a key waits for the owner's                                 |
@@ -47,6 +47,16 @@ The web part can also be a web page, `"web": "site/index.html"`. Core packs it w
 No studio comes with Workstation: each one is made by the owner and their agents, or added from a folder or a repository. A web part with no screen, only widgets or cards, says `"screens": false`, and is then no place to open and has no project.
 
 Core looks in `studio/` in the owner's folder (`~/Workstation/studio` unless moved), in `~/.workstation/studios`, where studios were kept before, and in the folders added in Preferences, Studios. It looks again every two seconds, so a studio folder that is added, changed or removed is noticed without a restart, and open pages are told. A `studio.json` that cannot be read is named with the reason, and the studio it broke keeps running as it was. Every studio is off until switched on. Agents have the `studios` tool, on by default, which makes a studio from the template in `studio/`, switches studios on and off, reloads them and reads their errors. A studio the agent made in the same conversation needs no question. Switching on any other waits for the owner's yes, as does one that asks for something; an agent that cannot ask is refused. It can also add a studio kept in another folder, or make one there, which asks too: the studio runs from where it is and stays a repository of its own.
+
+### Folders and removing
+
+Preferences, Studios starts with the folders Core looks in, each with how many studios it has. `studio/` in the owner's folder is always one of them and cannot be taken off. A folder is searched one level down and no deeper, so a wide one such as the home folder says "No studios" instead of finding those in its projects.
+
+Remove takes a studio off the list (`folders.ts`): it is switched off and its folder is kept under `removed` in `studios.json`. Its files, data, settings, save points, project and the owner's yes stay, and Put back lists it again, switched off. What is removed is the folder and not the ID, so the same studio kept elsewhere is found in its place and goes on with the same data. While both are listed, the first is used and the page names the other. Adding a removed studio's own folder puts it back too. One from a link goes aside instead ([From a link](#from-a-link)). An agent can forget a studio kept elsewhere, but not take one off the owner's studio folder, nor make one with the ID of a removed one, which would get its data.
+
+A studio's project keeps its folders when the studio is found in another place, so its agents would go on in the old one. The page then says, beside the switch, where they would work instead, and switching the studio on is the owner's yes to that (`moves.ts`). The new place is the studio's own folder, or the folder round it when the studio itself asks to change that one: a studio in a repository beside its records. It is only offered while the project still has a folder the studio was in, so folders the owner chose are left alone.
+
+The settings a studio declares are behind Settings in its menu, not on the page. Options a person changes in daily use belong on the studio's own screens.
 
 The built-in skill `build-studio` (`skills/build-studio`) teaches an agent the whole way from a wish to a studio that works: what to ask, checking programs, building in small steps, trying it, testing it and handing it over. Its `website.md` is for turning an existing website into one.
 

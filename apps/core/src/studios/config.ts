@@ -13,6 +13,8 @@ import type { Source } from "./link.ts";
 const Stored = z.looseObject({
   enabled: z.record(z.string(), z.boolean()).default({}),
   folders: z.array(z.string()).default([]),
+  /** The folders of studios they took off the list, which stay where they are. */
+  removed: z.array(z.string()).default([]),
   madeIn: z.record(z.string(), z.number()).default({}),
   settings: z
     .record(
@@ -62,6 +64,29 @@ export class StudioConfig {
 
   get folders(): string[] {
     return this.#stored.folders;
+  }
+
+  get removed(): string[] {
+    return this.#stored.removed;
+  }
+
+  /** Takes the studio in `folder` off the list, and off. What was set of it stays, for when it is back. */
+  async takeOff(id: string, folder: string): Promise<void> {
+    const { [id]: _was, ...madeIn } = this.#stored.madeIn;
+    await this.#save({
+      ...this.#stored,
+      enabled: { ...this.#stored.enabled, [id]: false },
+      madeIn,
+      removed: [...new Set([...this.#stored.removed, folder])],
+    });
+  }
+
+  async putBack(folder: string): Promise<void> {
+    if (!this.#stored.removed.includes(folder)) return;
+    await this.#save({
+      ...this.#stored,
+      removed: this.#stored.removed.filter((one) => one !== folder),
+    });
   }
 
   isOn(id: string): boolean {
@@ -142,12 +167,18 @@ export class StudioConfig {
     });
   }
 
+  /** A studio that was removed is back when its own folder is added. */
   async setFolders(folders: readonly string[]): Promise<void> {
     const paths = [...new Set(folders.map((folder) => resolve(folder)))];
-    for (const path of paths)
+    const fresh = paths.filter((path) => !this.#stored.folders.includes(path));
+    for (const path of fresh)
       if (!(await stat(path).catch(() => undefined))?.isDirectory())
         throw new RequestError(400, `${path} is not a folder on this machine.`);
-    await this.#save({ ...this.#stored, folders: paths });
+    await this.#save({
+      ...this.#stored,
+      folders: paths,
+      removed: this.#stored.removed.filter((path) => !fresh.includes(path)),
+    });
   }
 
   async #save(stored: z.infer<typeof Stored>): Promise<void> {

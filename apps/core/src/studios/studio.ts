@@ -8,6 +8,7 @@ import type {
   StudioAsks,
   StudioInfo,
   StudioJobInfo,
+  StudioMove,
   StudioSave,
   StudioStreamEvent,
 } from "@workstation/protocol";
@@ -18,13 +19,14 @@ import type { Media } from "../media/media.ts";
 import { RequestError } from "../shared/errors.ts";
 import { given } from "../shared/given.ts";
 import type { Yeses } from "../storage/yeses.ts";
-import { askedBy } from "./asks.ts";
+import { askedBy, asksOf } from "./asks.ts";
 import { hasScreens, partsOf, widgetsOf } from "./brings.ts";
 import type { StudioConfig } from "./config.ts";
 import { studioProject } from "./conversations.ts";
 import { CorePart } from "./core-part.ts";
 import { unpackData } from "./data-file.ts";
 import { apiMisfit, readStudio } from "./manifest.ts";
+import { moveOf } from "./moves.ts";
 import { Problems } from "./problems.ts";
 import type { RestTimes } from "./rest.ts";
 import { Saves } from "./saves.ts";
@@ -173,6 +175,36 @@ export class Studio {
     return this.asks?.agreed === false;
   }
 
+  /** Where its project would go, when that is still where the studio was before. */
+  get move(): StudioMove | undefined {
+    const { settings } = this.#options;
+    return moveOf(
+      this,
+      this.project,
+      asksOf(this.manifest, settings.values(this.manifest)),
+    );
+  }
+
+  /** The person agreed that its project moves to the place they were shown. */
+  async follow(to: string): Promise<void> {
+    const { move, project } = this;
+    if (project === undefined || move?.to !== to)
+      throw new RequestError(
+        409,
+        "Where it would work has changed. Look again.",
+      );
+    await this.#options.conversations.projects.updateProject(
+      project.id,
+      {
+        folders: [
+          to,
+          ...project.folders.filter((path) => !move.from.includes(path)),
+        ],
+      },
+      to,
+    );
+  }
+
   /** Keeps the person's yes to what they were shown. */
   async agree(mark: string): Promise<void> {
     const { asks } = this;
@@ -215,6 +247,7 @@ export class Studio {
         resting: core.resting ? (true as const) : undefined,
         card: manifest.card,
         asks: this.asks,
+        move: this.move,
         from: this.#options.config.installed(this.id)?.url,
         offers: manifest.offers,
         jobs: core.jobs.length === 0 ? undefined : jobsShown(core.jobs),

@@ -61,7 +61,7 @@ const PAGE_WORDS: Record<PreferenceTab, string> = {
   computers:
     "computer machine server remote ssh heavy work build run elsewhere laptop host",
   studios:
-    "studio plugin extension screens folder video sleep shut down memory limits folders",
+    "studio plugin extension screens folder video sleep shut down memory limits folders remove uninstall delete put back restore",
   about:
     "version update licences licenses credits built with updates releases stable dev claude code pi engine backend program mode both plan account mcp plugins runs on switch",
 };

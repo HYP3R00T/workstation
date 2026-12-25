@@ -1,7 +1,8 @@
-// What a studio keeps: its data as a file, saved from here or put back, on this computer or another, and its code as it
-// was earlier.
+// More for one studio: its data as a file, saved from here or put back, on this computer or another, its code as it was
+// earlier, the settings it declares, and taking it off the list.
 import type { StudioInfo } from "@workstation/protocol";
 import {
+  DialogShell,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -13,24 +14,29 @@ import {
   EllipsisIcon,
   HistoryIcon,
   RefreshCwIcon,
+  Settings2Icon,
   Share2Icon,
   Trash2Icon,
   UploadIcon,
+  XIcon,
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/dialogs.tsx";
 import { refreshStudios } from "@/features/studios/runtime.ts";
-import { request } from "@/lib/api.ts";
+import { call, request } from "@/lib/api.ts";
 import { pageHeaders } from "@/lib/page-key.ts";
 import { notify } from "@/state/notice.ts";
 import { AddOnDialog } from "./AddOnDialog.tsx";
 import { ShareDialog } from "./ShareDialog.tsx";
+import { StudioSettings } from "./StudioSettings.tsx";
 import { StudioVersions } from "./StudioVersions.tsx";
 
 export function StudioData({ studio }: { studio: StudioInfo }) {
   const path = `/api/studios/${studio.id}/data`;
   const input = useRef<HTMLInputElement>(null);
   const [earlier, setEarlier] = useState(false);
+  const [setting, setSetting] = useState(false);
+  const [problem, setProblem] = useState<string>();
   const [updating, setUpdating] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -56,7 +62,13 @@ export function StudioData({ studio }: { studio: StudioInfo }) {
       `/api/studios/${studio.id}`,
     );
     if (!answer.ok) return answer.problem;
-    notify({ text: `Removed. Put aside: ${answer.value.aside.join(", ")}` });
+    const { aside } = answer.value;
+    notify({
+      text:
+        aside.length === 0
+          ? `Removed ${studio.name}. Its files are still in ${studio.folder}.`
+          : `Removed. Put aside: ${aside.join(", ")}`,
+    });
     await refreshStudios();
     return undefined;
   };
@@ -69,6 +81,12 @@ export function StudioData({ studio }: { studio: StudioInfo }) {
           <EllipsisIcon />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-48">
+          {studio.enabled && (studio.settings?.length ?? 0) > 0 ? (
+            <DropdownMenuItem onClick={() => setSetting(true)}>
+              <Settings2Icon />
+              Settings…
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuItem onClick={() => setEarlier(true)}>
             <HistoryIcon />
             Earlier versions…
@@ -93,17 +111,15 @@ export function StudioData({ studio }: { studio: StudioInfo }) {
             Share…
           </DropdownMenuItem>
           {studio.from === undefined ? null : (
-            <>
-              <DropdownMenuItem onClick={() => setUpdating(true)}>
-                <RefreshCwIcon />
-                Look for an update…
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setRemoving(true)}>
-                <Trash2Icon />
-                Remove…
-              </DropdownMenuItem>
-            </>
+            <DropdownMenuItem onClick={() => setUpdating(true)}>
+              <RefreshCwIcon />
+              Look for an update…
+            </DropdownMenuItem>
           )}
+          <DropdownMenuItem onClick={() => setRemoving(true)}>
+            {studio.from === undefined ? <XIcon /> : <Trash2Icon />}
+            Remove…
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <input
@@ -123,6 +139,25 @@ export function StudioData({ studio }: { studio: StudioInfo }) {
       {sharing ? (
         <ShareDialog studio={studio} onClose={() => setSharing(false)} />
       ) : null}
+      <DialogShell
+        open={setting}
+        onClose={() => setSetting(false)}
+        title={`Settings of ${studio.name}`}
+        cancelLabel="Close"
+        {...(problem === undefined ? {} : { error: problem })}
+      >
+        <StudioSettings
+          studio={studio}
+          onSet={(settings) =>
+            void call("PUT", `/api/studios/${studio.id}/settings`, {
+              settings,
+            }).then(async (failed) => {
+              setProblem(failed);
+              await refreshStudios();
+            })
+          }
+        />
+      </DialogShell>
       {updating ? (
         <AddOnDialog update={studio} onClose={() => setUpdating(false)} />
       ) : null}
@@ -132,7 +167,9 @@ export function StudioData({ studio }: { studio: StudioInfo }) {
             ? {
                 title: `Remove ${studio.name}?`,
                 description:
-                  "Its settings and keys are deleted. Its code and data are put aside, not deleted.",
+                  studio.from === undefined
+                    ? "It is switched off and leaves the list. Nothing is deleted: its folder, data, settings and conversations stay, and Put back lists it again."
+                    : "Its settings and keys are deleted. Its code and data are put aside, not deleted.",
                 confirm: "Remove",
                 run: remove,
               }
