@@ -1,6 +1,6 @@
 // A face that reacts: the same drawing as Avatar's, with eyes that look, blink and change with the mood, and a body
 // that hops. It only ever moves because it is told to, once: nothing loops, and a face at rest costs nothing.
-import type { ProjectColor } from "@workstation/protocol";
+import type { FaceColor } from "@workstation/protocol";
 import { cn } from "@workstation/ui";
 import {
   createElement,
@@ -83,7 +83,7 @@ export function LiveFace({
   ref,
 }: {
   avatar: string;
-  color: ProjectColor;
+  color: FaceColor;
   mood: FaceMood;
   className?: string;
   ref?: Ref<FaceHandle>;

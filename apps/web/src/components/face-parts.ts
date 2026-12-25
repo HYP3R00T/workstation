@@ -1,15 +1,96 @@
 // The faces are DiceBear's "gaze" (CC0 1.0, by DiceBear): a body in one of eleven shapes and two eyes of one of eleven
-// kinds. There is no mouth. DiceBear picks the parts from a seed; here they are apart, so LiveFace can move each one.
+// kinds. There is no mouth. DiceBear picks the parts from a seed, and the owner may choose
+// the shape and eyes; here they are apart, so LiveFace can move each one.
 import { Avatar, Style } from "@dicebear/core";
 import gaze from "@dicebear/styles/gaze.json";
 
 const style = new Style(gaze);
 
-/** The face of a seed. Without a shade it keeps its own colour. */
-export function drawFace(seed: string, shade: string | undefined) {
+/**
+ * The shapes and eyes offered. Left out are those one cannot tell from another at the size of a face: the octagon (a
+ * circle), small, tall and wide eyes (dots, beans and bars), and the grin and squint (happy). They still draw.
+ */
+export const SHAPES = {
+  circle: "Circle",
+  egg: "Egg",
+  pill: "Pill",
+  column: "Column",
+  arch: "Arch",
+  square: "Square",
+  diamond: "Diamond",
+  pentagon: "Pentagon",
+  hexagon: "Hexagon",
+  triangle: "Triangle",
+} as const;
+export const EYES = {
+  dots: "Round",
+  big: "Big",
+  shine: "Shiny",
+  beans: "Tall",
+  bars: "Flat",
+  happy: "Happy",
+} as const;
+
+/** Shapes where eyes far apart would sit on the edge. */
+const NARROW = new Set(["column", "triangle", "diamond", "egg"]);
+
+type Parts = typeof gaze.components;
+type Shape = keyof Parts["shape"]["variants"];
+type Eyes = keyof Parts["eyes"]["variants"];
+
+/** An avatar is a seed, or `seed/shape/eyes` where the owner chose those. Anything else is a seed as a whole. */
+function readAvatar(avatar: string): {
+  seed: string;
+  shape?: Shape;
+  eyes?: Eyes;
+} {
+  const [seed, shape, eyes, more] = avatar.split("/");
+  return seed &&
+    shape !== undefined &&
+    eyes !== undefined &&
+    more === undefined &&
+    Object.hasOwn(gaze.components.shape.variants, shape) &&
+    Object.hasOwn(gaze.components.eyes.variants, eyes)
+    ? { seed, shape: shape as Shape, eyes: eyes as Eyes }
+    : { seed: avatar };
+}
+
+/** The avatar with another shape or other eyes. The rest, such as how it leans and its own colour, stays. */
+export function withParts(
+  avatar: string,
+  change: { shape?: string; eyes?: string },
+): string {
+  const { seed } = readAvatar(avatar);
+  const now = faceParts(avatar, undefined);
+  const own = faceParts(seed, undefined);
+  const shape = change.shape ?? now.shape;
+  const eyes = change.eyes ?? now.eye;
+  return shape === own.shape && eyes === own.eye
+    ? seed
+    : `${seed}/${shape}/${eyes}`;
+}
+
+/** The face of an avatar. Without a shade it keeps its own colour. */
+export function drawFace(avatar: string, shade: string | undefined) {
+  const { seed, shape, eyes } = readAvatar(avatar);
+  const color = shade === undefined ? {} : { bodyColor: shade };
+  if (shape === undefined || eyes === undefined)
+    return new Avatar(style, { seed, ...color });
+  const own = new Avatar(style, { seed }).toJSON().options as Record<
+    string,
+    unknown
+  >;
+  const apart = one(own.spacingVariant, "normal");
+  const closer =
+    NARROW.has(shape) &&
+    shape !== one(own.shapeVariant, "") &&
+    (apart === "wide" || apart === "far");
   return new Avatar(style, {
     seed,
-    ...(shade === undefined ? {} : { bodyColor: shade }),
+    shapeVariant: shape,
+    eyesVariant: eyes,
+    ...(closer ? { spacingVariant: "snug" } : {}),
+    ...color,
   });
 }
 

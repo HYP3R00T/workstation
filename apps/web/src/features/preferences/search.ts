@@ -34,7 +34,7 @@ const PAGE_WORDS: Record<PreferenceTab, string> = {
   personalization:
     "personalize personalise style tone voice warm friendly efficient professional candid emoji headers lists about me nickname occupation traits about you",
   coordinator:
-    "assistant profile avatar athena instructions sections name face own",
+    "assistant profile avatar shape eyes colour color athena instructions sections name face own",
   memory:
     "memory notes remember forget learn learned knows about me review past work corrections undo search meaning",
   providers:
