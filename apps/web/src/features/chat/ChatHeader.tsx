@@ -70,7 +70,7 @@ export function ChatHeader({
         <Avatar
           avatar={profile.avatar}
           color={profile.color}
-          className="size-5 shrink-0"
+          className="size-6 shrink-0"
         />
       ) : place.project !== undefined ? (
         <span className="flex shrink-0 [&_svg]:size-4">

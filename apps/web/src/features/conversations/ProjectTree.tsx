@@ -42,7 +42,7 @@ export const SORTS: {
   { key: "manual", label: "Manual order", icon: ArrowUpDownIcon },
 ];
 
-/** A group's heading: a collapsible title, with its small actions showing on hover. */
+/** A group's heading: a collapsible title, and its small actions. */
 export function GroupHeading({
   title,
   open,
@@ -78,9 +78,7 @@ export function GroupHeading({
         />
       </button>
       {actions === undefined ? null : (
-        <div className="flex items-center opacity-0 group-hover/heading:opacity-100 group-focus-within/heading:opacity-100 pointer-coarse:opacity-100">
-          {actions}
-        </div>
+        <div className="flex items-center">{actions}</div>
       )}
     </div>
   );

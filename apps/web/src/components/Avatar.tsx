@@ -25,6 +25,9 @@ export const AVATAR_SEEDS = [
   "Sorrel",
 ] as const;
 
+/** A face fills two thirds of its picture. Cut to this, the widest shape just fits, and a small face is still a face. */
+const CUT = "8 8 84 84";
+
 const style = new Style(gaze);
 const drawn = new Map<string, string>();
 
@@ -32,10 +35,13 @@ function avatarUri(seed: string, shade: string | undefined): string {
   const key = `${seed}\u0000${shade ?? ""}`;
   let uri = drawn.get(key);
   if (uri === undefined) {
-    uri = new DiceBear(style, {
+    const svg = new DiceBear(style, {
       seed,
       ...(shade === undefined ? {} : { bodyColor: shade }),
-    }).toDataUri();
+    })
+      .toString()
+      .replace('viewBox="0 0 100 100"', `viewBox="${CUT}"`);
+    uri = `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
     drawn.set(key, uri);
   }
   return uri;
