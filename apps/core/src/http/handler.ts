@@ -24,6 +24,7 @@ import {
   type SessionInfo,
 } from "../auth/auth.ts";
 import type { Scheduler } from "../builtins/kernel.ts";
+import type { ClaudeConnections } from "../claude-code/connections.ts";
 import type { ClaudeProgram } from "../claude-code/program.ts";
 import type { ConversationHost } from "../conversation/host.ts";
 import type { NativePicker } from "../files/native-picker.ts";
@@ -108,6 +109,8 @@ export type HttpOptions = {
   media: Media;
   /** The Claude Code installed here, for Preferences. */
   claudeCode: Pick<ClaudeProgram, "status" | "addAccount" | "removeAccount">;
+  /** What it brings to conversations: its MCP servers and plugins. */
+  connections: ClaudeConnections;
   /** The model for Core's own small jobs (providers/background.ts). */
   background: BackgroundChoice;
   /** rtk, for Tools › Shorter command output. */

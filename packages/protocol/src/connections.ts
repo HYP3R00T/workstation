@@ -1,0 +1,86 @@
+// What the installed Claude Code brings to conversations, at two levels: this computer, for every project, and one
+// project, with a sign-in of its own. `GET /api/connections?project=`. Never a key: only names, sources and states.
+import { z } from "zod";
+
+export const ConnectionLevel = z.enum(["computer", "project"]);
+export type ConnectionLevel = z.infer<typeof ConnectionLevel>;
+
+/** On or off here: the project's own switch where it has one, else the computer's. */
+const Switched = z.object({
+  /** What its switch is called: `PUT /api/connections/switch`. */
+  key: z.string(),
+  computer: z.boolean(),
+  project: z.boolean().optional(),
+});
+
+export const Connection = Switched.extend({
+  /** Claude Code's name for it. */
+  name: z.string(),
+  label: z.string(),
+  level: ConnectionLevel,
+  /** Where it was added: Claude Code, the Claude account, or a plugin. */
+  from: z.string(),
+  state: z.enum(["ready", "sign-in", "starting", "failed"]),
+  problem: z.string().optional(),
+  tools: z.array(z.string()),
+  /** Added with `claude mcp add`, so it can be taken away the same way. */
+  removable: z.boolean(),
+});
+export type Connection = z.infer<typeof Connection>;
+
+export const ClaudePlugin = Switched.extend({
+  /** As name@marketplace. */
+  id: z.string(),
+  label: z.string(),
+  from: z.string(),
+});
+export type ClaudePlugin = z.infer<typeof ClaudePlugin>;
+
+export const Connections = z.object({
+  connections: z.array(Connection),
+  plugins: z.array(ClaudePlugin),
+});
+export type Connections = z.infer<typeof Connections>;
+
+/** `POST /api/connections/check`: what a pasted command would do. Nothing runs. */
+export const CheckConnection = z.object({
+  command: z.string().trim().min(1).max(8000),
+  /** The project it is for; this computer without one. */
+  project: z.string().optional(),
+});
+export type CheckConnection = z.infer<typeof CheckConnection>;
+
+export const CheckedConnection = z.object({
+  kind: z.enum(["server", "plugin", "marketplace"]),
+  /** The name it gets, which is the project's own at that level. */
+  name: z.string(),
+  from: z.string(),
+  /** It is a program on this computer, not an address. */
+  program: z.boolean(),
+  /** The command as it runs, with keys hidden. */
+  shown: z.string(),
+  /** It asks for the secret of an app registered with the service. */
+  needsSecret: z.boolean(),
+});
+export type CheckedConnection = z.infer<typeof CheckedConnection>;
+
+/** `POST /api/connections`: the owner's yes to run it. */
+export const AddConnection = CheckConnection.extend({
+  secret: z.string().trim().min(1).max(2000).optional(),
+});
+export type AddConnection = z.infer<typeof AddConnection>;
+
+/** `POST /api/connections/sign-in`, answered with the page where the owner signs in. */
+export const SignInConnection = z.object({
+  name: z.string().min(1).max(200),
+  project: z.string().optional(),
+});
+export type SignInConnection = z.infer<typeof SignInConnection>;
+
+/** `PUT /api/connections/switch`: null follows the computer again. */
+export const SwitchConnection = z.object({
+  key: z.string().regex(/^(connection|plugin):.{1,200}$/),
+  on: z.boolean().nullable(),
+  project: z.string().optional(),
+});
+export type SwitchConnection = z.infer<typeof SwitchConnection>;

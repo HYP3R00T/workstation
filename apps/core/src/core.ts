@@ -442,6 +442,7 @@ export async function startCore(
       extras,
       media,
       claudeCode: claude.program,
+      connections: claude.connections,
       background,
       terminals,
       secrets,

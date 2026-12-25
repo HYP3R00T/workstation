@@ -1,5 +1,6 @@
 // What Workstation decides for a session of Claude Code's, put together from what the conversations tell about
 // themselves (conversation/host/claude-ops.ts).
+import type { Place } from "./connections.ts";
 import type { HelperAgents } from "./helpers.ts";
 import { whyNotStarted } from "./helpers.ts";
 import type { Start } from "./launch.ts";
@@ -14,6 +15,8 @@ export type ClaudeOps = {
     folder: string;
     secrets: Readonly<Record<string, string>>;
   };
+  /** Its project and the switches there, for what Claude Code brings. */
+  brings(conversation: number): Place;
   /** The owner's choice of when its older messages become a summary, for a model with this context window. */
   summaries(conversation: number, window: number): Start["summaries"];
   /** The tools a helper of this conversation may use, by Workstation's names. */

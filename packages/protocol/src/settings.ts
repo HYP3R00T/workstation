@@ -43,7 +43,7 @@ export const PREFERENCE_TABS = [
   { id: "agentdefs", title: "Agents", place: "machine", group: "abilities" },
   { id: "skills", title: "Skills", place: "machine", group: "abilities" },
   { id: "tools", title: "Tools", place: "machine", group: "abilities" },
-  { id: "mcp", title: "MCP servers", place: "machine", group: "abilities" },
+  { id: "mcp", title: "Connections", place: "machine", group: "abilities" },
   { id: "hooks", title: "Hooks", place: "machine", group: "abilities" },
   { id: "sound", title: "Sound & video", place: "machine", group: "abilities" },
   { id: "widgets", title: "Widgets", place: "machine", group: "abilities" },

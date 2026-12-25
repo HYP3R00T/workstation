@@ -155,10 +155,7 @@ afterAll(async () => {
 });
 
 test("Preferences shows the installed program, its account and what it brings", async () => {
-  const { body } = await request<ClaudeCodeStatus>(
-    "GET",
-    "/api/claude-code?servers",
-  );
+  const { body } = await request<ClaudeCodeStatus>("GET", "/api/claude-code");
   assert.deepEqual(
     { ...body, command: undefined },
     {
@@ -177,8 +174,6 @@ test("Preferences shows the installed program, its account and what it brings", 
           plan: "max",
         },
       ],
-      servers: [{ name: "linear", state: "Connected" }],
-      plugins: [{ name: "notes@shop", on: true }],
     },
   );
 });

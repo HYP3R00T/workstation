@@ -2,6 +2,7 @@
 // exact file, and the nearest of one name.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type {
@@ -435,4 +436,19 @@ test("a ready service needs its app or token first, and leaves a file of the sam
   assert.match(await readFile(at, "utf8"), /a\.example/);
   const { body } = await s.request<ServiceInfo[]>("GET", "/api/services");
   assert.ok(body.length > 5 && body.every(({ connected }) => !connected));
+});
+
+test("a service for one project has its file there, apart from the one for every project", async () => {
+  const folder = join(s.base, "garden");
+  const project = garden.id;
+  await mkdir(join(folder, ".agents/mcp"), { recursive: true });
+  await writeFile(
+    join(folder, ".agents/mcp/notion.json"),
+    '{"url":"https://b.example/mcp"}',
+  );
+  const ask = (more: object) =>
+    s.request("POST", "/api/services/notion", { changes: false, ...more });
+  assert.equal((await ask({ project })).status, 409);
+  assert.equal((await ask({ project: "nobody" })).status, 404);
+  assert.equal(existsSync(join(s.core.data.root, "mcp/notion.json")), false);
 });

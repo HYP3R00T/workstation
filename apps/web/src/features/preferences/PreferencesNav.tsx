@@ -93,7 +93,7 @@ export const NAV_TITLES: Record<PreferenceTab, string> = {
   skills: "Skills",
   tools: "Tools",
   hooks: "Hooks",
-  mcp: "MCP servers",
+  mcp: "Connections",
   sound: "Sound & video",
   widgets: "Widgets",
   conversations: "Conversations",

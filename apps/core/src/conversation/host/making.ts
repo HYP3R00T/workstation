@@ -95,6 +95,9 @@ export function problemOf(
   return undefined;
 }
 
+const serviceKey = (id: string, project: string | undefined) =>
+  project === undefined ? `mcp:own/${id}` : `mcp:project:${project}/${id}`;
+
 export class Making extends HostPart {
   /** Reads the tools kept as files: the owner's, and one conversation's project's, or every project's without one. */
   async readTools(conversation?: number): Promise<void> {
@@ -128,9 +131,14 @@ export class Making extends HostPart {
     return {};
   }
 
-  /** The services with an official MCP server, and which of them the owner connected. */
-  async services(): Promise<ServiceInfo[]> {
-    const files = await Promise.all(SERVICES.map((one) => this.#service(one)));
+  /**
+   * The services with an official MCP server, and which of them the owner connected: for everywhere, or for one project,
+   * which has a sign-in of its own.
+   */
+  async services(project?: string): Promise<ServiceInfo[]> {
+    const files = await Promise.all(
+      SERVICES.map((one) => this.#service(one, project)),
+    );
     const apps = new Map(
       files.flatMap(({ clientId }, at) => {
         const app = SERVICES[at]?.app?.id;
@@ -150,12 +158,16 @@ export class Making extends HostPart {
   /** The owner's yes to a service: writes its file as Core has it, and starts the sign-in. */
   async connectService(
     id: string,
-    { changes, clientId, secret }: ConnectService,
+    { changes, clientId, secret, project }: ConnectService,
   ): Promise<{ signIn?: string }> {
     const service = SERVICES.find((one) => one.id === id);
     if (service === undefined)
       throw new WorkspaceError(404, `There is no service ${id}.`);
-    const { path, text: before, connected } = await this.#service(service);
+    const {
+      path,
+      text: before,
+      connected,
+    } = await this.#service(service, project);
     if (before !== undefined && !connected)
       throw new WorkspaceError(
         409,
@@ -163,6 +175,8 @@ export class Making extends HostPart {
       );
     const app =
       clientId ??
+      (await this.services(project)).find((one) => one.id === id)?.clientId ??
+      // One app of the owner's can sign in several accounts.
       (await this.services()).find((one) => one.id === id)?.clientId;
     if (service.app !== undefined && app === undefined)
       throw new WorkspaceError(400, "It needs the client ID of your app.");
@@ -172,7 +186,7 @@ export class Making extends HostPart {
       await secrets?.set(needs, secret);
     if (needs !== undefined && secrets?.values()[needs] === undefined)
       throw new WorkspaceError(400, "It needs the secret.");
-    const key = `mcp:own/${id}`;
+    const key = serviceKey(id, project);
     await this.readTools();
     if (connected) await this.env.servers.allow(key, false, "");
     const text = serviceFile(service, { changes, clientId: app });
@@ -187,24 +201,27 @@ export class Making extends HostPart {
   }
 
   /** Takes the yes and the sign-in back, and the file away. */
-  async disconnectService(id: string): Promise<void> {
+  async disconnectService(id: string, project?: string): Promise<void> {
     const service = SERVICES.find((one) => one.id === id);
-    const file = service && (await this.#service(service));
+    const file = service && (await this.#service(service, project));
     if (file?.connected !== true)
       throw new WorkspaceError(404, "It is not connected.");
     await this.readTools();
-    await this.env.servers.allow(`mcp:own/${id}`, false, "");
+    await this.env.servers.allow(serviceKey(id, project), false, "");
     await rm(file.path);
     await this.readTools();
   }
 
-  async #service({ id, url }: (typeof SERVICES)[number]): Promise<{
+  async #service(
+    { id, url }: (typeof SERVICES)[number],
+    project: string | undefined,
+  ): Promise<{
     path: string;
     text?: string;
     connected: boolean;
     clientId?: string;
   }> {
-    const path = join(this.store.root(), "mcp", `${id}.json`);
+    const path = join(await this.#serversOf(project), `${id}.json`);
     const text = await readOpen(path).catch(() => undefined);
     if (text === undefined) return { path, connected: false };
     const file = parseServer(id, text);
@@ -216,6 +233,17 @@ export class Making extends HostPart {
       connected: new URL(file.config.url).host === new URL(url).host,
       ...given({ clientId: file.config.oauth?.clientId }),
     };
+  }
+
+  /** The folder of everywhere's servers, or of a project's own. */
+  async #serversOf(project: string | undefined): Promise<string> {
+    if (project === undefined) return join(this.store.root(), "mcp");
+    const folder = this.store.project(this.store.state, project).folders[0];
+    if (folder === undefined)
+      throw new WorkspaceError(400, "This project has no folder.");
+    const userHome = this.env.agents.userHome ?? homedir();
+    const [place] = await projectPlaces("mcp", folder, userHome);
+    return place?.path ?? join(folder, ".agents", "mcp");
   }
 
   #folder(conversation: number): string | undefined {

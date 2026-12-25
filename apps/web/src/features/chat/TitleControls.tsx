@@ -15,6 +15,7 @@ import {
 import { FolderInputIcon, PanelRightIcon, XIcon } from "lucide-react";
 import { useShortcut } from "@/commands/CommandProvider.tsx";
 import { ProjectIcon } from "@/components/ProjectIcon.tsx";
+import { UsesButton } from "@/components/UsesButton.tsx";
 import { usePaneClose, useToolbox } from "@/state/toolbox.ts";
 import { workspaceApi } from "@/state/workspace.ts";
 
@@ -27,17 +28,29 @@ export function TitleControls({
   const toolbox = useToolbox();
   const close = usePaneClose();
   const key = useShortcut("view.toggleRightPanel");
-  const open = toolbox.open;
+  const uses = toolbox.open && toolbox.view === "uses";
+  const open = toolbox.open && !uses;
   return (
     <span className="ml-auto flex shrink-0 items-center gap-0.5">
       {move === undefined ? null : <MoveToProject {...move} />}
+      <UsesButton
+        side="bottom"
+        open={uses}
+        onToggle={(next) => {
+          toolbox.setView(next ? "uses" : undefined);
+          toolbox.toggle(next);
+        }}
+      />
       <IconButton
         label={open ? "Hide the toolbox" : "Show the toolbox"}
         {...(key === undefined ? {} : { shortcut: key })}
         side="bottom"
         aria-pressed={open}
         className={open ? "text-foreground" : undefined}
-        onClick={() => toolbox.toggle()}
+        onClick={() => {
+          if (uses) toolbox.setView(undefined);
+          else toolbox.toggle();
+        }}
       >
         <PanelRightIcon />
       </IconButton>

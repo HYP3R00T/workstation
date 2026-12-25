@@ -15,8 +15,8 @@ export const MODES: readonly {
   { value: "pi", label: "pi" },
 ];
 
-/** Claude Code has accounts and MCP servers of its own. */
-const NOT_ON_CLAUDE_CODE: readonly PreferenceTab[] = ["providers", "mcp"];
+/** Claude Code has accounts of its own. */
+const NOT_ON_CLAUDE_CODE: readonly PreferenceTab[] = ["providers"];
 
 export const useOnClaudeCode = (): boolean =>
   usePreferences().value("agents.runsOn") === "claude-code";

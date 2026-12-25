@@ -1,4 +1,5 @@
-// Preferences › MCP servers: each server with its file, the person's yes to it, and a switch for each of its tools.
+// Preferences › Connections: what agents reach in every project. On Claude Code its own servers and plugins; on pi each
+// server with its file, the person's yes to it, and a switch for each of its tools.
 import type { ToolGroup } from "@workstation/protocol";
 import { mayRun } from "@workstation/protocol";
 import {
@@ -13,10 +14,22 @@ import { PlugIcon, RefreshCwIcon } from "lucide-react";
 import { MadeFile } from "@/features/switches/MadeFile.tsx";
 import { SwitchRows } from "@/features/switches/SwitchList.tsx";
 import { ToolDetails } from "@/features/switches/ToolDetails.tsx";
-import { ServicesSection } from "./ServicesSection.tsx";
+import { ConnectionsSection } from "@/features/uses/ConnectionsSection.tsx";
+import { ServicesSection } from "@/features/uses/ServicesSection.tsx";
+import { useOnClaudeCode } from "@/state/mode.ts";
 import { useToolCatalog } from "./tool-catalog.ts";
 
 export function McpPage() {
+  return useOnClaudeCode() ? (
+    <div className="flex flex-col gap-10 py-2">
+      <ConnectionsSection />
+    </div>
+  ) : (
+    <OwnServers />
+  );
+}
+
+function OwnServers() {
   const { catalog, error, reload, put, groups, isOn } = useToolCatalog();
   const servers = groups.filter((group) => group.server !== undefined);
   const row = (server: ToolGroup) => {

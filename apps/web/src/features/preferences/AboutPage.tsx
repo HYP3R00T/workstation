@@ -124,7 +124,6 @@ export function AboutPage({ state }: { state: ProviderState | undefined }) {
           failed={claude.failed}
           again={() => setAsked(Date.now())}
           reload={claude.reload}
-          asked={asked}
         />
       ) : null}
       <Section

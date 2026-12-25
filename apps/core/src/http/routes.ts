@@ -5,6 +5,7 @@ import { RequestError } from "../shared/errors.ts";
 import type { HttpOptions } from "./handler.ts";
 import { type Api, answer, type Call, routeList, type SENT } from "./router.ts";
 import { computersRoutes } from "./routes/computers.ts";
+import { connectionsRoutes } from "./routes/connections.ts";
 import { conversationsRoutes } from "./routes/conversations.ts";
 import { filesRoutes } from "./routes/files.ts";
 import { hooksRoutes } from "./routes/hooks.ts";
@@ -48,6 +49,7 @@ export function apiRoutes(
     pagesRoutes,
     schedulesRoutes,
     switchesRoutes,
+    connectionsRoutes,
     hooksRoutes,
     projectsRoutes,
     repositoriesRoutes,

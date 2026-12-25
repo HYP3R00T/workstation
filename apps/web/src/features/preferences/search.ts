@@ -42,7 +42,7 @@ const PAGE_WORDS: Record<PreferenceTab, string> = {
   skills: "skill folders paths roots SKILL.md reusable instructions",
   tools:
     "tool switch description rtk shorter output command line image generation clis",
-  mcp: "mcp server model context protocol service connection sign in tools",
+  mcp: "mcp server model context protocol service connection connector plugin sign in tools gmail calendar drive github",
   sound:
     "sound speech to text to speech read aloud narration voice transcribe recording call dictate dictation microphone whisper video film clip elevenlabs engine",
   widgets: "widget card home dashboard glance refresh command file",
@@ -70,7 +70,7 @@ const MODE_WORDS: Record<RunsOn, Partial<Record<PreferenceTab, string>>> = {
   },
   "claude-code": {
     about:
-      "plan account mcp plugins default thinking background model titles naming summaries retries spending limits dollars share",
+      "plan account default thinking background model titles naming summaries retries spending limits dollars share",
   },
 };
 

@@ -179,6 +179,8 @@ The chat shows a run as one card with its steps, and the agent behind each is on
 
 ## MCP servers
 
+This is how they are on pi. Those of Claude Code are its own: [Connections](claude-code.md#connections). Preferences and the panel Can use call both connections.
+
 A file `mcp/<name>.json` is one entry of the `mcpServers` shape other programs share: a program on this computer, or an address. Rajesh had turned MCP down on 2026-12-13 and asked for it on 2026-12-22, for each project and studio, with agents that find, research and add a server on his yes.
 
 - **The yes is for the file and for the tools** the server offered then (`tools/server/service.ts`). When either changes, all its tools wait for a new yes, and the card says which are new, changed or gone. A package without a version can still change inside: the card points that out.
@@ -187,7 +189,7 @@ A file `mcp/<name>.json` is one entry of the `mcpServers` shape other programs s
 - **It gets little.** A program runs inside the fence, as a studio does, with a short environment and only the secrets its file names as `${NAME}`. It starts at the first call and ends after some minutes without one. Its sign-in is in the machine folder, which agents cannot read, and goes when the yes is taken back.
 - **What it can still do:** a program can read what an agent's shell can read and use the network, and a server on the network keeps what agents send it.
 
-**Ready services** (`tools/server/services.ts`, asked for on 2026-12-22): Gmail, Google Calendar and Drive, GitHub, Slack, Notion, Linear, and Jira with Confluence, each with its maker's own server. Connecting one writes its file with the rights for only reading, unless Rajesh allows changes, and his click is the yes. The rights are fixed in the code because a server offers every one it has when asked. Google and Slack take only apps they know, so he registers one of his own there; its secret is kept with his secrets. A server that is set up with an app is signed in to before it is used, since Google's lets anyone connect and refuses only the calls.
+**Ready services** (`tools/server/services.ts`, asked for on 2026-12-22): Gmail, Google Calendar and Drive, GitHub, Slack, Notion, Linear, and Jira with Confluence, each with its maker's own server. Connecting one writes its file with the rights for only reading, unless Rajesh allows changes, and his click is the yes. The rights are fixed in the code because a server offers every one it has when asked. Google and Slack take only apps they know, so he registers one of his own there; its secret is kept with his secrets. Connected for one project, a service has its file in the project's folder and a sign-in of its own, so each project can be in another account. A server that is set up with an app is signed in to before it is used, since Google's lets anyone connect and refuses only the calls.
 
 The search in `make` names a ready service first, then searches the official registry; how to look into one is in `mcp.md` of the skill `workstation`.
 

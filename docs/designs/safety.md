@@ -167,6 +167,8 @@ A browser sends the sign-in's cookie to every port of the computer, so also to a
 
 ## The cards
 
+A program or address that the owner connects to Claude Code runs outside the fence with their rights, or gets what agents send it. Connect says which before it is added, and only the owner can add one ([Connections](claude-code.md#connections)).
+
 An agent that needs something switched on, or a password or key, asks on a card, and its call waits (`apps/core/src/builtins/agree.ts`).
 
 - **A yes is a click on that card.** `switch_ability`, `studios` and `make` name the one thing and where it applies, and act on what the card showed, also when it changed meanwhile. Athena may pass on what the owner wrote for an ordinary question, never for one of these. A helper cannot ask: it is refused, and says so in its report.

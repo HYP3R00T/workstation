@@ -35,10 +35,7 @@ export function modelsRoutes({ on, options }: Api): void {
   });
   on("GET", "/api/providers", () => providers.state());
   on("GET", "/api/claude-code", (c) =>
-    options.claudeCode.status({
-      again: c.query("again") !== undefined,
-      servers: c.query("servers") !== undefined,
-    }),
+    options.claudeCode.status({ again: c.query("again") !== undefined }),
   );
   on("POST", "/api/claude-code/accounts", () => ({
     id: options.claudeCode.addAccount(),

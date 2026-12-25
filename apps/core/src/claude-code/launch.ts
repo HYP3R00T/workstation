@@ -2,6 +2,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import type { Tool } from "../engine/ai.ts";
+import { type Brought, toolsOfServer } from "./connections.ts";
 import type { HelperAgents } from "./helpers.ts";
 import { OWN_SERVER, toolsFor } from "./names.ts";
 import type { Saved, SavedSessions } from "./saved.ts";
@@ -31,10 +32,7 @@ export type Start = {
    * Without one it goes by its own.
    */
   summaries: { automatic: boolean; window?: number };
-  /** Claude Code's own MCP servers and plugins. */
-  servers: string | undefined;
-  plugins: readonly string[];
-};
+} & Brought;
 
 export const signatureOf = (start: Start): string =>
   JSON.stringify([
@@ -51,8 +49,9 @@ export const signatureOf = (start: Start): string =>
     [...start.helpers],
     start.agents,
     start.summaries,
-    start.servers,
     start.plugins,
+    start.withheld,
+    start.mark,
   ]);
 
 /** The names of the tools a conversation has itself. */
@@ -114,6 +113,7 @@ export function launch(
     "mcp",
     JSON.stringify({
       mcpServers: {
+        ...start.projectServers,
         [OWN_SERVER]: {
           type: "http",
           url: way.mcp,
@@ -141,6 +141,9 @@ export function launch(
       ...(start.servers === undefined ? [] : [start.servers]),
     ],
     ...start.plugins.flatMap((folder) => ["--plugin-dir", folder]),
+    ...(start.withheld.length === 0
+      ? []
+      : ["--disallowedTools", start.withheld.map(toolsOfServer).join(",")]),
     ...["--permission-mode", "dontAsk"],
     ...["--append-system-prompt-file", prompt],
     ...["--model", start.model],

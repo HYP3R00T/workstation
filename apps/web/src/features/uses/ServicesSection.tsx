@@ -1,4 +1,5 @@
-// Preferences › MCP servers: the services with an official server, each a click and a sign-in away.
+// The services with an official MCP server, each a click and a sign-in away: on Preferences › Connections for every
+// project, on a project's page for that one.
 import type { ServiceInfo } from "@workstation/protocol";
 import {
   Badge,
@@ -15,8 +16,17 @@ import { useEffect, useId, useState } from "react";
 import { call, request } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 
-export function ServicesSection({ onChanged }: { onChanged: () => void }) {
-  const { value, reload } = useFetched<ServiceInfo[]>("/api/services");
+export function ServicesSection({
+  project,
+  onChanged,
+}: {
+  /** The project they are for alone, each with a sign-in of its own; every project without one. */
+  project?: string | undefined;
+  onChanged: () => void;
+}) {
+  const { value, reload } = useFetched<ServiceInfo[]>(
+    `/api/services${project === undefined ? "" : `?project=${project}`}`,
+  );
   return (
     <Section
       title="Services"
@@ -38,6 +48,7 @@ export function ServicesSection({ onChanged }: { onChanged: () => void }) {
           >
             <Service
               service={service}
+              project={project}
               onChanged={() => {
                 reload();
                 onChanged();
@@ -52,9 +63,11 @@ export function ServicesSection({ onChanged }: { onChanged: () => void }) {
 
 function Service({
   service,
+  project,
   onChanged,
 }: {
   service: ServiceInfo;
+  project: string | undefined;
   onChanged: () => void;
 }) {
   const id = useId();
@@ -79,6 +92,7 @@ function Service({
       `/api/services/${service.id}`,
       {
         changes: changes || service.always === true,
+        ...(project === undefined ? {} : { project }),
         ...(clientId.trim() === "" ? {} : { clientId }),
         ...(secret.trim() === "" ? {} : { secret }),
       },
@@ -91,7 +105,12 @@ function Service({
   };
   const remove = async () => {
     setBusy(true);
-    setError(await call("DELETE", `/api/services/${service.id}`));
+    setError(
+      await call(
+        "DELETE",
+        `/api/services/${service.id}${project === undefined ? "" : `?project=${project}`}`,
+      ),
+    );
     setSignIn(undefined);
     setBusy(false);
     onChanged();

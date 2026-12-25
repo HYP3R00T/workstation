@@ -21,6 +21,7 @@ import { PagePanel } from "@/features/browser/PagePanel.tsx";
 import { FileViewer } from "@/features/files/viewer.tsx";
 import { SetupPanel, type SetupTarget } from "@/features/setup/SetupPanel.tsx";
 import { toggleTerminal, useTerminalOpen } from "@/features/terminal/panel.ts";
+import { UsesPanel } from "@/features/uses/UsesPanel.tsx";
 import { useChangedFiles } from "@/state/changes.ts";
 import { useShell } from "@/state/shell.ts";
 import { type ToolboxView, useToolbox } from "@/state/toolbox.ts";
@@ -87,6 +88,18 @@ export function Toolbox({
       <XIcon />
     </IconButton>
   );
+  if (view === "uses" && conversationId !== undefined)
+    return (
+      <UsesPanel
+        key={conversationId}
+        conversationId={conversationId}
+        workspace={workspace}
+        onClose={() => {
+          toolbox.toggle(false);
+          setView(undefined);
+        }}
+      />
+    );
   if (place.conversation?.coordinatorOf !== undefined && project !== undefined)
     return (
       <CoordinatorPanel
@@ -205,7 +218,7 @@ export function Toolbox({
           <Tool
             icon={<SlidersHorizontalIcon />}
             title="Setup"
-            fact={["context, tools and instructions"]}
+            fact={["context and instructions"]}
             onClick={() => setView("setup")}
           />
         </ul>
@@ -245,4 +258,5 @@ const TITLES: Record<View, string> = {
   page: "Browser",
   agents: "Sub-agents",
   setup: "Setup",
+  uses: "Can use",
 };

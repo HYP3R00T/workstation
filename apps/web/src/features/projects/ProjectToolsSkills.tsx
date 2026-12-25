@@ -1,4 +1,4 @@
-// A project's tools, skills, agents and hooks, a section each. What is for every project follows the machine's switch
+// A project's connections, tools, skills, agents and hooks, a section each. What is for every project follows the machine's switch
 // ("Machine (On)") until the project sets its own; what came with the project's folder has a plain switch, and says so
 // when it takes the place of one for every project. The machine's are in Preferences; a conversation can still override
 // them for itself in the sidebar.
@@ -33,8 +33,11 @@ import {
   setSwitches,
 } from "@/features/switches/switches.ts";
 import { ToolDetails } from "@/features/switches/ToolDetails.tsx";
+import { ConnectionsSection } from "@/features/uses/ConnectionsSection.tsx";
+import { ServicesSection } from "@/features/uses/ServicesSection.tsx";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
+import { useOnClaudeCode } from "@/state/mode.ts";
 
 /** What this project gets: its own switch where it has one, the machine's otherwise. */
 const look = (own: boolean | undefined, machine: boolean) => ({
@@ -79,6 +82,7 @@ export function ProjectToolsSkills({ project }: { project: Project }) {
   ).value;
   const hooks = useFetched<HookList>(`/api/hooks?project=${project.id}`, 5000);
   const [error, setError] = useState<string>();
+  const onClaudeCode = useOnClaudeCode();
   const change = (kind: SwitchKind) => (values: SwitchChange) =>
     void setSwitches({ at: "project", id: project.id }, kind, values).then(
       setError,
@@ -158,6 +162,11 @@ export function ProjectToolsSkills({ project }: { project: Project }) {
   return (
     <>
       <ErrorLine className="text-sm">{error}</ErrorLine>
+      {onClaudeCode ? (
+        <ConnectionsSection project={project} />
+      ) : (
+        <ServicesSection project={project.id} onChanged={reload} />
+      )}
       <Switched
         title="Tools"
         items={toolGroups.flatMap((group) => group.items)}

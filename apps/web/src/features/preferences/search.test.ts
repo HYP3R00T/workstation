@@ -68,7 +68,7 @@ test("on Claude Code only what counts there is found", () => {
   for (const setting of SETTINGS as readonly SettingDefinition[])
     if (setting.runsOn === "pi")
       assert.ok(!has(`setting.${setting.key}`), setting.title);
-  for (const id of ["page.providers", "page.mcp", "x.models", "x.code-mode"])
+  for (const id of ["page.providers", "x.models", "x.code-mode"])
     assert.ok(!has(id), id);
   for (const id of [
     "setting.claudeCode.contextLimit",

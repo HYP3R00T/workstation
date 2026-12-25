@@ -191,6 +191,8 @@ export const ConnectService = z.object({
   clientId: z.string().trim().min(1).max(300).optional(),
   /** The app's secret or the token, kept with the owner's secrets. */
   secret: z.string().trim().min(1).max(2000).optional(),
+  /** The project it is for alone, with a sign-in of its own; every project without one. */
+  project: z.string().optional(),
 });
 
 export type ConnectService = z.infer<typeof ConnectService>;

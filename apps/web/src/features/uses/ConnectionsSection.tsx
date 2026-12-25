@@ -1,0 +1,91 @@
+// The MCP servers and plugins Claude Code brings, as sections of a page: Preferences › Connections for this computer, a
+// project's page for that project.
+import {
+  Button,
+  ErrorLine,
+  IconButton,
+  Section,
+  Spinner,
+} from "@workstation/ui";
+import { PlusIcon, RefreshCwIcon } from "lucide-react";
+import { useState } from "react";
+import { ConnectDialog } from "./ConnectDialog.tsx";
+import { ConnectionRows, PluginRows } from "./ConnectionRows.tsx";
+import { type ForProject, useConnections } from "./connections.ts";
+
+export function ConnectionsSection({ project }: { project?: ForProject }) {
+  const here = useConnections(project?.id);
+  const [connecting, setConnecting] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const { value } = here;
+  return (
+    <>
+      <Section
+        title="Connections"
+        info={
+          project === undefined
+            ? "What agents reach in every project. One that is for a single project is on that project's page, with a sign-in of its own."
+            : `What agents reach in ${project.name}. A sign-in for this project alone is separate from every other.`
+        }
+        actions={
+          <>
+            <IconButton
+              label="Look again"
+              disabled={asking}
+              onClick={() => {
+                setAsking(true);
+                void here.again().finally(() => setAsking(false));
+              }}
+            >
+              {asking ? <Spinner /> : <RefreshCwIcon />}
+            </IconButton>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setConnecting(true)}
+            >
+              <PlusIcon />
+              Connect
+            </Button>
+          </>
+        }
+      >
+        <ErrorLine>
+          {here.failed ? "Core could not ask Claude Code." : here.problem}
+        </ErrorLine>
+        {value === undefined ? (
+          here.failed ? null : (
+            <Spinner />
+          )
+        ) : value.connections.length === 0 ? (
+          <p className="text-sm text-muted-foreground">None yet.</p>
+        ) : (
+          <ConnectionRows
+            items={value.connections}
+            here={here}
+            project={project}
+          />
+        )}
+      </Section>
+      {(value?.plugins.length ?? 0) === 0 ? null : (
+        <Section title="Plugins">
+          <PluginRows
+            items={value?.plugins ?? []}
+            here={here}
+            project={project}
+          />
+        </Section>
+      )}
+      {connecting ? (
+        <ConnectDialog
+          project={project}
+          onClose={() => {
+            setConnecting(false);
+            here.reload();
+          }}
+          onChanged={here.reload}
+        />
+      ) : null}
+    </>
+  );
+}

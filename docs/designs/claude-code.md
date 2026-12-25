@@ -21,10 +21,27 @@ The owner can add Claude accounts of their own besides the one their `claude` ha
 - **Not `claude setup-token`.** It prints a token that lasts a year, for Workstation to keep and hand on. Anthropic does not allow a product to collect or store those.
 - **Switching** counts from the next message; a running answer ends on the account it began on. The conversation goes on with the same saved session, which stays in the folder it began in. An account nobody is signed in to is refused before the session is touched.
 - **Only the owner switches.** Agents cannot, and Workstation does not when a plan runs out: another account is for other work, not for getting round a limit. What is left of each plan is kept apart.
-- **MCP servers and plugins** are those of the owner's own `claude`, whichever account answers. A server that Claude Code signed in to itself may need that again on an added account.
+- **Connections and plugins** are those of the owner's own `claude`, whichever account answers. A server that Claude Code signed in to itself may need that again on an added account.
 - **Removing** has Claude Code sign out. The folder stays, for the conversations saved in it. The account in use cannot be removed.
 
-The owner's settings of Claude Code are left out (`--setting-sources ""`), and so is its memory, because Workstation brings its own. Its MCP servers for every folder and its plugins are named on the command line instead.
+The owner's settings of Claude Code are left out (`--setting-sources ""`), and so is its memory, because Workstation brings its own. Its MCP servers and its plugins are named on the command line instead.
+
+## Connections
+
+What Claude Code reaches is its own: MCP servers, the connectors of the Claude account, and plugins. Workstation shows them, switches them, adds to them and starts their sign-ins (`connections.ts`), and keeps no copy. They are at one of two levels, as Rajesh asked on 2026-12-25; a project's Lead has none of its own.
+
+| Level         | For                       | Where Claude Code keeps it                              |
+| ------------- | ------------------------- | ------------------------------------------------------- |
+| This computer | Every project             | Its `user` scope                                        |
+| One project   | That project's agents     | Its `local` scope, under the project's main folder      |
+
+- **Its own sign-in.** Claude Code keeps a sign-in by the server's name and address, not by its folder. So a server added for one project gets the project's name after its own, such as `gmail-shop`, and two projects can be in two Gmail accounts. Two projects in the same repository share what is kept for it.
+- **The Claude account's connectors** have one sign-in for the whole account. A project can switch one off, but not give it another account. For a Gmail of its own a project needs a server added for it, with an app that the owner registers at Google.
+- **A switch in a project** goes over the computer's, as with tools, and is saved in the same place, as `connection:<name>` and `plugin:<id>`. What is off is not offered to the model (`--disallowedTools`), or, for a plugin, not started. A plugin is always installed for the computer; added for one project, it is switched off for the others.
+- **Adding** takes the install command that a service shows. Core reads it (`add-command.ts`) and accepts `claude mcp add`, `claude mcp add-json`, `claude plugin install` and `claude plugin marketplace add`, with the options it knows. The owner sees what it adds, from where and for whom, with keys hidden, and presses Add. It never goes through a shell, and a configuration goes to Claude Code on standard input, so that no key is in the list of processes.
+- **State and sign-in** come from control messages to a Claude Code that is started for them alone (`probe.ts`), the same that Anthropic's Agent SDK sends: `mcp_status` and `mcp_authenticate`. No model is asked, so it costs nothing. Claude Code itself waits for the browser and keeps the sign-in. Look at both messages at an update.
+- **Only the owner** may do any of this: the routes are refused to programs and agents.
+- **In Workstation Dev** the lists and switches work, but Claude Code's files are read-only there, so nothing can be added or signed in to.
 
 ## How a conversation runs
 
@@ -72,7 +89,7 @@ Workstation keeps which steps were let go and when (`saved.ts`), and Claude Code
 ## What is different on Claude Code
 
 - Preferences, project settings and the search show only what does something on the program in use. The rest is left out whole, not greyed out, and keeps its value for when the program is changed back. A setting names its program in its declaration (`runsOn` in `packages/protocol/src/settings.ts`); pages of their own are in `state/mode.ts`.
-- Models & providers and MCP servers are not in Preferences: Claude Code has its own. What of Models & providers counts here too stands beside Claude Code on About (`tabOnClaudeCode`): thinking, the background model, the model for summaries, retries and the spending limits. Retries are Core's, after Claude Code gave up on its own. The limits in dollars show only where a key pays: for Claude Code without a plan, or for pictures.
+- Models & providers is not in Preferences: Claude Code has its own. Connections shows Claude Code's in place of the files in `mcp/`. What of Models & providers counts here too stands beside Claude Code on About (`tabOnClaudeCode`): thinking, the background model, the model for summaries, retries and the spending limits. Retries are Core's, after Claude Code gave up on its own. The limits in dollars show only where a key pays: for Claude Code without a plan, or for pictures.
 - Making pictures, sound and video still uses the providers connected for pi.
 - Code mode and Workstation's own summaries are not there. Claude Code summarizes by itself, by its own limit unless the owner picks one: then Context limit, a setting apart from pi's (`claudeCode.contextLimit`), becomes its `autoCompactWindow`. The switch for automatic summaries, also a project's or a conversation's own, is its `autoCompactEnabled`. It summarizes about 33,000 tokens before the limit, and takes no notice of one below 100,000. In 2.1.358 its own is 400,000 for all four models, though each has a window of a million; `claude -p --model <id> /context` shows it (at an update, check `CLAUDE_USUAL_CONTEXT`). It has nothing for Summarize at or for summarizing ahead. A summary asked for with `/compact` is Core's: the model chosen for summaries writes it, and the recent messages are kept word for word as on pi.
 - Its helpers are its own, also those that run as one of the owner's agents: they take no worktree, and have no limits on their number, time or tokens. A project's Lead is told nothing of those.
