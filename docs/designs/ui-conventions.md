@@ -14,7 +14,8 @@ Text stays in menus, in the button that commits a dialog, in answers to an agent
 - Preferences opens on About: what agents run on, which releases this computer gets, and the version. The pages stand from what is set first to what is set seldom.
 - Every setting is found by its title in the Preferences search and the command palette.
 - A recommended choice has the `RecommendedMark` icon beside it, never the word.
-- An open list is as wide as its longest option, also where the closed field cuts it off: give a menu a least width (`min-w-…`), never a fixed one.
+- An open list is as wide as its longest option, also where the closed field cuts it off: give a menu a least width (`min-w-…`), never a fixed one. It opens under its field, at the right edge of one that stands on the right (`align="end"`), so it grows into the page.
+- What is chosen in a list where one thing is has the green `ChosenDot` and heavier words, never a tick. Where several can be on, each row has a checkbox. The fill of a row is only for the one the pointer or the keyboard is on.
 - Only what works is shown. A setting that does nothing on the program the agents run on (pi or Claude Code) is left out whole, with its section when that is empty and with its search result; it is not greyed out. Find out in the code what a setting does on each before showing it.
 - Agents, skills, tools, MCP servers, hooks, widgets and studios have one Preferences page each, under Abilities. A thing made from a file shows where the file is and opens it in the editor (`PlaceLine` in `components/OpenIn.tsx`).
 - A tooltip names an icon that has no word, gives a shortcut, or adds a fact that is not on screen; it never repeats the text it sits on. A text that may be cut short shows whole on hover only while it does not fit (`whenCut` on `Hint`).

@@ -6,6 +6,7 @@
 import type { ProviderState } from "@workstation/protocol";
 import {
   Button,
+  ChosenDot,
   cn,
   Popover,
   PopoverContent,
@@ -13,12 +14,7 @@ import {
   Segmented,
   Switch,
 } from "@workstation/ui";
-import {
-  CheckIcon,
-  ChevronDownIcon,
-  ChevronRightIcon,
-  ChevronUpIcon,
-} from "lucide-react";
+import { ChevronDownIcon, ChevronRightIcon, ChevronUpIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { usePreferences } from "@/state/preferences.tsx";
 import { type Choice, pickerChoices } from "./ModelPicker.tsx";
@@ -425,7 +421,7 @@ function ProviderGroup({
                   className="size-3.5"
                 />
                 <span className="min-w-0 flex-1 truncate">{row.name}</span>
-                {chosen ? <CheckIcon className="size-3.5" /> : null}
+                {chosen ? <ChosenDot label="Chosen" /> : null}
               </button>
             );
           })}

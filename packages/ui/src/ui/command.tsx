@@ -1,7 +1,8 @@
 import { Command as CommandPrimitive } from "cmdk";
 import { cn } from "cn";
-import { CheckIcon, SearchIcon } from "lucide-react";
+import { SearchIcon } from "lucide-react";
 import type * as React from "react";
+import { ChosenDot } from "../components/ChosenDot.tsx";
 import {
   Dialog,
   DialogContent,
@@ -159,7 +160,7 @@ function CommandItem({
   checked = false,
   ...props
 }: React.ComponentProps<typeof CommandPrimitive.Item> & {
-  /** Marks the row as the current choice; the tick sits flush right. */
+  /** Marks the row as the current choice; the dot sits flush right. */
   checked?: boolean;
 }) {
   return (
@@ -167,16 +168,18 @@ function CommandItem({
       data-slot="command-item"
       data-checked={checked}
       className={cn(
-        "group/command-item relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none in-data-[slot=dialog-content]:rounded-lg! data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-selected:bg-muted data-selected:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-selected:*:[svg]:text-foreground",
+        "group/command-item relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none in-data-[slot=dialog-content]:rounded-lg! data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-[checked=true]:font-medium data-selected:bg-muted data-selected:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-selected:*:[svg]:text-foreground",
         className,
       )}
       {...props}
     >
       {children}
-      <CheckIcon
-        aria-hidden="true"
-        className="ml-auto opacity-0 group-has-data-[slot=command-shortcut]/command-item:hidden group-data-[checked=true]/command-item:opacity-100"
-      />
+      {checked ? (
+        <ChosenDot
+          label="Chosen"
+          className="ml-auto group-has-data-[slot=command-shortcut]/command-item:hidden"
+        />
+      ) : null}
     </CommandPrimitive.Item>
   );
 }

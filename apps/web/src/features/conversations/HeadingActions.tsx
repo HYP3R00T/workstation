@@ -5,11 +5,13 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   Hint,
 } from "@workstation/ui";
-import { CheckIcon, ListFilterIcon, PlusIcon } from "lucide-react";
+import { ListFilterIcon, PlusIcon } from "lucide-react";
 import { type ProjectSort, SORTS } from "./ProjectTree.tsx";
 
 const BUTTON =
@@ -54,16 +56,22 @@ export function HeadingActions<Sort extends ProjectSort>({
           <DropdownMenuGroup>
             <DropdownMenuLabel>Sort {things}</DropdownMenuLabel>
           </DropdownMenuGroup>
-          {sorts.map((key) => {
-            const { label: name, icon: Icon } = SORTS[key];
-            return (
-              <DropdownMenuItem key={key} onClick={() => onSort(key)}>
-                <Icon />
-                {name}
-                {sort === key ? <CheckIcon className="ml-auto" /> : null}
-              </DropdownMenuItem>
-            );
-          })}
+          <DropdownMenuRadioGroup value={sort}>
+            {sorts.map((key) => {
+              const { label: name, icon: Icon } = SORTS[key];
+              return (
+                <DropdownMenuRadioItem
+                  key={key}
+                  value={key}
+                  closeOnClick
+                  onClick={() => onSort(key)}
+                >
+                  <Icon />
+                  {name}
+                </DropdownMenuRadioItem>
+              );
+            })}
+          </DropdownMenuRadioGroup>
           {onCollapse === undefined ? null : (
             <>
               <DropdownMenuSeparator />

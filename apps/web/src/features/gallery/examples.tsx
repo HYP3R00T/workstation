@@ -4,8 +4,10 @@
 import {
   Badge,
   Button,
+  CHOSEN_ROW,
   ChoiceCard,
   ChoiceGrid,
+  ChosenDot,
   CodeBlock,
   CodeBlockActions,
   CodeBlockContent,
@@ -479,6 +481,18 @@ export function DialogShellExample() {
         </div>
       </DialogShell>
     </Page>
+  );
+}
+
+export function ChosenDotExample() {
+  return (
+    <ul className="w-56 p-6 text-sm">
+      <li className={`flex items-center justify-between ${CHOSEN_ROW}`}>
+        Keep them queued
+        <ChosenDot label="Chosen" />
+      </li>
+      <li>Go on with them</li>
+    </ul>
   );
 }
 

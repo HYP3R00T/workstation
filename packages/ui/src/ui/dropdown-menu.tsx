@@ -2,6 +2,7 @@ import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { cn } from "cn";
 import { CheckIcon, ChevronRightIcon } from "lucide-react";
 import type * as React from "react";
+import { ChosenDot } from "../components/ChosenDot.tsx";
 
 function DropdownMenu({ ...props }: MenuPrimitive.Root.Props) {
   return <MenuPrimitive.Root data-slot="dropdown-menu" {...props} />;
@@ -172,9 +173,11 @@ function DropdownMenuCheckboxItem({
         className="pointer-events-none absolute right-2 flex items-center justify-center"
         data-slot="dropdown-menu-checkbox-item-indicator"
       >
-        <MenuPrimitive.CheckboxItemIndicator>
-          <CheckIcon />
-        </MenuPrimitive.CheckboxItemIndicator>
+        <span className="flex size-3.5 items-center justify-center rounded-[4px] border border-muted-foreground/60">
+          <MenuPrimitive.CheckboxItemIndicator>
+            <CheckIcon className="size-3" />
+          </MenuPrimitive.CheckboxItemIndicator>
+        </span>
       </span>
       {children}
     </MenuPrimitive.CheckboxItem>
@@ -194,19 +197,16 @@ function DropdownMenuRadioItem({
   className,
   children,
   inset,
-  mark = "check",
   ...props
 }: MenuPrimitive.RadioItem.Props & {
   inset?: boolean;
-  /** What stands on the chosen one: a tick, or a green dot for what is in use now. */
-  mark?: "check" | "dot";
 }) {
   return (
     <MenuPrimitive.RadioItem
       data-slot="dropdown-menu-radio-item"
       data-inset={inset}
       className={cn(
-        "relative flex cursor-default items-center gap-1.5 rounded-md py-1 pr-8 pl-1.5 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground focus:**:text-accent-foreground data-inset:pl-7 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "relative flex cursor-default items-center gap-1.5 rounded-md py-1 pr-8 pl-1.5 text-sm outline-hidden text-popover-foreground/75 select-none aria-checked:font-medium aria-checked:text-popover-foreground focus:bg-accent focus:text-accent-foreground focus:**:text-accent-foreground data-inset:pl-7 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className,
       )}
       {...props}
@@ -216,11 +216,7 @@ function DropdownMenuRadioItem({
         data-slot="dropdown-menu-radio-item-indicator"
       >
         <MenuPrimitive.RadioItemIndicator>
-          {mark === "dot" ? (
-            <span className="m-1 block size-2 rounded-full bg-success" />
-          ) : (
-            <CheckIcon />
-          )}
+          <ChosenDot />
         </MenuPrimitive.RadioItemIndicator>
       </span>
       {children}

@@ -4,6 +4,9 @@
 import type { Project, Section, Workspace } from "@workstation/protocol";
 import {
   Button,
+  CHOSEN_ROW,
+  ChosenDot,
+  cn,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
@@ -20,7 +23,6 @@ import {
   PopoverTrigger,
 } from "@workstation/ui";
 import {
-  CheckIcon,
   ChevronDownIcon,
   FolderIcon,
   LaptopIcon,
@@ -140,10 +142,15 @@ export function StartContext({
                     className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted"
                   >
                     <ProjectIcon icon={item.icon} color={item.color} />
-                    <span className="min-w-0 flex-1 truncate">{item.name}</span>
-                    {item.id === project?.id ? (
-                      <CheckIcon className="size-4 shrink-0" />
-                    ) : null}
+                    <span
+                      className={cn(
+                        "min-w-0 flex-1 truncate",
+                        item.id === project?.id && CHOSEN_ROW,
+                      )}
+                    >
+                      {item.name}
+                    </span>
+                    {item.id === project?.id ? <ChosenDot /> : null}
                   </button>
                 </li>
               ))}
@@ -162,14 +169,20 @@ export function StartContext({
               </button>
               <button
                 type="button"
+                aria-pressed={project === undefined}
                 onClick={() => pick(undefined)}
                 className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted"
               >
                 <XIcon className="size-4" />
-                <span className="min-w-0 flex-1">Don't work in a project</span>
-                {project === undefined ? (
-                  <CheckIcon className="size-4 shrink-0" />
-                ) : null}
+                <span
+                  className={cn(
+                    "min-w-0 flex-1",
+                    project === undefined && CHOSEN_ROW,
+                  )}
+                >
+                  Don't work in a project
+                </span>
+                {project === undefined ? <ChosenDot /> : null}
               </button>
             </div>
           </PopoverContent>

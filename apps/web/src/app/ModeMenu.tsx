@@ -70,7 +70,6 @@ export function ModeMenu() {
               <DropdownMenuRadioItem
                 key={value}
                 value={value}
-                mark="dot"
                 closeOnClick
                 disabled={value !== mode && problem === "Not found"}
               >
@@ -99,7 +98,6 @@ export function ModeMenu() {
                   <DropdownMenuRadioItem
                     key={id}
                     value={id}
-                    mark="dot"
                     closeOnClick
                     disabled={!signedIn && id !== account}
                   >
