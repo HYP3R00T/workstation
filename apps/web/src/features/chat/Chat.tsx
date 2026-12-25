@@ -19,11 +19,7 @@ import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { SpendingWait } from "@/components/SpendingWait.tsx";
 import { STATUS } from "@/components/status.ts";
 import { loadedSkills } from "@/features/agents/loaded-skills.ts";
-import {
-  type Cards,
-  CardsContext,
-  cardAnswers,
-} from "@/features/cards/card.ts";
+import { CardsContext } from "@/features/cards/card.ts";
 import { useChangedFiles } from "@/state/changes.ts";
 import { FilesContext } from "@/state/viewed-file.ts";
 import { placeOf, workspaceApi } from "@/state/workspace.ts";
@@ -42,6 +38,7 @@ import { TurnChangeCard } from "./TurnChangeCard.tsx";
 import { DrawnPictures } from "./transcript-parts.tsx";
 import { Pending } from "./UserMessage.tsx";
 import { useBoxOffers } from "./use-box-offers.ts";
+import { useCards } from "./use-cards.ts";
 import type { useConversation } from "./use-conversation.ts";
 import { useConversationCommands } from "./use-conversation-commands.ts";
 import { useJump } from "./use-jump.ts";
@@ -120,15 +117,7 @@ export function Chat({
       else onOpen(result.id);
     });
   };
-  const cards = useMemo<Cards>(
-    () => ({
-      conversationId: conversation.conversationId,
-      answers: cardAnswers(items, outbox),
-      answer: (card, labels) =>
-        send(labels.join(", ") || "None", undefined, { card }),
-    }),
-    [conversation.conversationId, items, outbox, send],
-  );
+  const cards = useCards(conversation);
   useConversationCommands(conversation, onOpen !== undefined, setProblem);
   const {
     skills,

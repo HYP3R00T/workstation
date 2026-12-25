@@ -62,7 +62,9 @@ export function pillState({
 }: {
   live: {
     busy: boolean;
-    asks?: readonly { question: { title: string } }[] | undefined;
+    asks?:
+      | readonly { question: { title: string }; saved?: boolean }[]
+      | undefined;
   };
   items: readonly Item[];
   /** An answer came while the person was here. */
@@ -72,6 +74,8 @@ export function pillState({
   problem: string | undefined;
 }): { status: Status; text: string } | undefined {
   const ask = live.asks?.[0];
+  if (ask?.saved === true)
+    return { status: "parked", text: `Saved for later: ${ask.question.title}` };
   if (ask !== undefined)
     return { status: "waiting", text: `Needs you: ${ask.question.title}` };
   if (live.busy) return { status: "working", text: "Working" };

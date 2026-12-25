@@ -62,6 +62,10 @@ test("its line says a question first, then the work, then what went wrong, then 
     say({ busy: true, asks: [ask] }, false, "No"),
     "Needs you: Which one?",
   );
+  assert.equal(
+    say({ busy: true, asks: [{ ...ask, saved: true }] }),
+    "Saved for later: Which one?",
+  );
   assert.equal(say({ busy: true }, false, "No"), "Working");
   assert.equal(say({ busy: false }, true, "No"), "No");
   assert.equal(say({ busy: false }, true), "Done: I made it blue.");

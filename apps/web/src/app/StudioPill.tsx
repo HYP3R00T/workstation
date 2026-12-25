@@ -1,8 +1,7 @@
 // The pill over a studio: a message to its agent without leaving what is on screen. The text has its whole width, with the
 // buttons and the model under it, as in the chat, whose message box it is. It grows down or up with the text, to four
-// lines, and says in one line how the agent stands. Its left edge drags it out of the way. The answers are in the whole
-// chat, which a button opens.
-import { cn, StatusIcon, STATUS as WORK } from "@workstation/ui";
+// lines. Over it is how the agent stands, its answer or its question (PillTalk.tsx). Its left edge drags it out of the way.
+import { cn } from "@workstation/ui";
 import { GripVerticalIcon, PanelLeftIcon } from "lucide-react";
 import {
   type KeyboardEvent,
@@ -21,6 +20,7 @@ import { handOverText } from "@/state/prefill.ts";
 import { failureText } from "@/state/run-state.ts";
 import { typedNow } from "@/state/typed.ts";
 import type { Conversation } from "./App.tsx";
+import { PillTalk, pillAsks } from "./PillTalk.tsx";
 import { type PillPlace, pillState, placeAt, readPlace } from "./pill.ts";
 import { ComposerControls } from "./SplitView.tsx";
 
@@ -48,6 +48,7 @@ export function StudioPill({
   const [dragging, setDragging] = useState(false);
   /** An answer came while the pill was here, and nothing was sent since. */
   const [answered, setAnswered] = useState(false);
+  const [reading, setReading] = useState(false);
   const wasBusy = useRef(live.busy);
   useEffect(() => {
     if (wasBusy.current !== live.busy) setAnswered(!live.busy);
@@ -122,7 +123,14 @@ export function StudioPill({
         ? failureText(live.failure.reason)
         : undefined);
   const stopped = live.failure?.reason === "aborted";
-  const state = pillState({ live, items, answered, stopped, problem: wrong });
+  const asks = pillAsks(conversation);
+  const state = pillState({
+    live: { busy: live.busy, asks },
+    items,
+    answered,
+    stopped,
+    problem: wrong,
+  });
   return (
     <>
       {/* Over the studio's frame, which would take the pointer when it is dragged there. */}
@@ -136,8 +144,9 @@ export function StudioPill({
           width: "var(--w)",
           left: `clamp(12px, ${place.x * 100}% - var(--w) / 2, 100% - var(--w) - 12px)`,
           [place.edge]: `min(${place.off}px, 50%)`,
+          maxHeight: `calc(100% - min(${place.off}px, 50%) - 8px)`,
         }}
-        className="absolute z-10 rounded-[22px] bg-popover p-1.5 pl-5 text-popover-foreground shadow-[0_8px_30px_rgb(0_0_0/0.28)] ring-1 ring-foreground/12"
+        className="absolute z-10 flex flex-col rounded-[22px] bg-popover p-1.5 pl-5 text-popover-foreground shadow-[0_8px_30px_rgb(0_0_0/0.28)] ring-1 ring-foreground/12"
       >
         {/* The whole left edge, so that it is in the middle however high the pill is. */}
         <button
@@ -150,65 +159,69 @@ export function StudioPill({
         >
           <GripVerticalIcon />
         </button>
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {state === undefined ? null : (
-            <button
-              type="button"
-              onClick={openChat}
-              className="flex min-w-0 items-center gap-2 rounded-lg px-2.5 py-1 text-left text-xs outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <StatusIcon status={state.status} dot />
-              <span
-                aria-live="polite"
-                className={cn("truncate", WORK[state.status].text)}
-              >
-                {state.text}
-              </span>
-            </button>
+            <PillTalk
+              conversation={conversation}
+              state={state}
+              ask={asks[0]}
+              offers={offers}
+              reading={reading}
+              onReading={setReading}
+              onOpenChat={openChat}
+            />
           )}
-          <Composer
-            inside={{
-              start: (
-                <>
-                  <BoxButton label="Open the whole chat" onClick={openChat}>
-                    <PanelLeftIcon />
-                  </BoxButton>
-                  <PointButton className="rounded-full" />
-                </>
-              ),
-              below: place.edge === "top",
-              wait: !ready,
-            }}
-            attachments
-            controls={
-              <ComposerControls
-                conversation={conversation}
-                id={conversation.conversationId}
-              />
-            }
-            busy={live.busy}
-            placeholder={`Message ${name}…`}
-            skills={offers.skills}
-            agents={offers.agents}
-            activeAgent={offers.agentName}
-            onAgent={offers.switchAgent}
-            pathScope={offers.pathScope}
-            blind={offers.blind}
-            onSend={(message, mode, carried) => {
-              setProblem(undefined);
-              setAnswered(false);
-              void send(message, mode, carried).then(setProblem);
-            }}
-            onStop={stop}
-            {...(live.failure !== undefined &&
-            !live.busy &&
-            live.failure.reason !== "reset"
-              ? {
-                  onContinue: () =>
-                    void conversation.continueAnswer().then(setProblem),
-                }
-              : {})}
-          />
+          {/* As wide as the pill, so that a list opened from the box is too, and lies over an answer above it. */}
+          <div
+            className={cn(
+              "relative -mr-1.5 -mb-1.5 -ml-5 shrink-0 pr-1.5 pb-1.5 pl-5",
+              state === undefined && "-mt-1.5 pt-1.5",
+            )}
+          >
+            <Composer
+              inside={{
+                start: (
+                  <>
+                    <BoxButton label="Open the whole chat" onClick={openChat}>
+                      <PanelLeftIcon />
+                    </BoxButton>
+                    <PointButton className="rounded-full" />
+                  </>
+                ),
+                below: place.edge === "top",
+                wait: !ready,
+              }}
+              attachments
+              controls={
+                <ComposerControls
+                  conversation={conversation}
+                  id={conversation.conversationId}
+                />
+              }
+              busy={live.busy}
+              placeholder={`Message ${name}…`}
+              skills={offers.skills}
+              agents={offers.agents}
+              activeAgent={offers.agentName}
+              onAgent={offers.switchAgent}
+              pathScope={offers.pathScope}
+              blind={offers.blind}
+              onSend={(message, mode, carried) => {
+                setProblem(undefined);
+                setAnswered(false);
+                void send(message, mode, carried).then(setProblem);
+              }}
+              onStop={stop}
+              {...(live.failure !== undefined &&
+              !live.busy &&
+              live.failure.reason !== "reset"
+                ? {
+                    onContinue: () =>
+                      void conversation.continueAnswer().then(setProblem),
+                  }
+                : {})}
+            />
+          </div>
         </div>
       </section>
     </>
