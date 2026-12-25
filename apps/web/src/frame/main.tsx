@@ -23,7 +23,6 @@ import type {
   ToFrame,
 } from "@/features/studios/frame-words.ts";
 import { useAppliedFonts } from "@/lib/fonts.ts";
-import "@/lib/scrollbars.ts";
 import { type App, contextOf } from "./context.ts";
 import { pageTools } from "./page.ts";
 
