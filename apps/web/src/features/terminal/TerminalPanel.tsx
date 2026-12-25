@@ -127,6 +127,12 @@ export function TerminalPanel({
                   onKeyDown={(event) => {
                     if (event.key === "Enter") setShown(shell.id);
                   }}
+                  onMouseDown={(event) => {
+                    // Else the desktop app scrolls the row of tabs with it, when that is wider than the panel.
+                    if (event.button !== 1) return;
+                    event.preventDefault();
+                    event.currentTarget.focus();
+                  }}
                   onAuxClick={(event) => {
                     if (event.button === 1) close(shell.id);
                   }}

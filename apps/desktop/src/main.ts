@@ -7,6 +7,7 @@
 //   install.ts    puts Workstation on a computer that has none
 //   window.ts     the window: Core's page (core-page.ts) or the first screen (screens.ts, screen/)
 //   find-bar.ts   finds text in the page (its bar is in find/)
+//   middle-click.ts scrolls with the middle mouse button
 //   spelling.ts   checks spelling, when the owner wants it
 //   guard.ts      holds a page to what it may reach (reach.ts)
 import { watch } from "node:fs";
@@ -15,6 +16,7 @@ import { app, ipcMain, Menu } from "electron";
 import { type Place, placeFrom, placeOf, ROUTE } from "./arguments.ts";
 import { CHANNELS, type ScreenDeed } from "./bridge.ts";
 import { run, status } from "./command.ts";
+import { scrollWithMiddleClick } from "./middle-click.ts";
 import {
   COMMAND,
   FOLDER,
@@ -157,6 +159,7 @@ function begin(place: Place): void {
   if (!accelerated) app.disableHardwareAcceleration();
   // The folder is hidden from agents already; a keyring would ask for its password.
   app.commandLine.appendSwitch("password-store", "basic");
+  scrollWithMiddleClick();
   // The socket on which a second start speaks to the first goes where agents cannot reach it.
   const before = process.env.TMPDIR;
   process.env.TMPDIR = PRIVATE_TMP;
