@@ -17,7 +17,7 @@ A review changes nothing. Each proposal is a card in the Inbox with the exact te
 
 A review writes only to the owner's own folder and to Core's settings, never to a project's folder. So nothing private from a conversation can end up in a repository. Something with a saved secret in it is not proposed. A tool or a hook runs code, so a review does not write one.
 
-The newest hundred that were decided stay in the store, with what they changed and why. Until 2026-12-25 a page showed them with a way back; it went because the owner does not read it. Athena reads them with `admin_review` (list, all). Core can still undo any of them (`POST /api/proposals/:id`, undo), but only for the owner: Athena has no tool for it.
+The newest hundred that were decided stay in the store, with what they changed and why. Until 2026-12-25 a page showed them with a way back; it went because the owner does not read it. Athena reads them with `admin_review` (list, all). When the owner asks for it, Athena undoes one (undo): only a learned change that still stands, and only while the message being answered is the owner's. It stays in the list as reverted. `POST /api/proposals/:id` (undo) does the same for a client.
 
 ## Whether it helped
 

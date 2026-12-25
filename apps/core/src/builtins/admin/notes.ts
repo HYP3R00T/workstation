@@ -63,15 +63,20 @@ export const adminReview = adminTool({
   globalOnly: true,
   label: "Review and proposals",
   summary:
-    "Review notes or past work, and list the changes proposed for the owner to approve.",
+    "Review notes or past work, list the changes proposed for the owner to approve, and undo a learned one when they ask.",
   description:
-    "Proposals wait for the owner's approval in the Inbox; you cannot approve one. memory: a small model reads what was said since the last review and proposes notes to keep or drop. work: it reads past work, corrections and failures, and proposes changes to skills, personas and instructions. list: the proposals that wait; with `all`, also what became of the others, and for a learned change how often its reason came up before and since. The owner sets how often work is reviewed in Preferences, Conversations.",
+    "Proposals wait for the owner's approval in the Inbox; you cannot approve one. memory: a small model reads what was said since the last review and proposes notes to keep or drop. work: it reads past work, corrections and failures, and proposes changes to skills, personas and instructions. list: the proposals that wait; with `all`, also what became of the others, and for a learned change how often its reason came up before and since. undo: takes back one learned change (`id`, one that list shows as applied), only when the owner asked for that in the message you are answering; when more than one could be meant, ask which. It stays in the list as reverted. The owner sets how often work is reviewed in Preferences, Conversations.",
   parameters: obj({
-    action: oneOf(["memory", "work", "list"] as const),
+    action: oneOf(["memory", "work", "list", "undo"] as const),
     all: opt(bool({ description: "With list, include decided ones." })),
+    id: opt(str({ description: "With undo, the proposal's id." })),
   }),
   replay: "safe",
-  act: async (args, _w, ops) => {
+  act: async (args, w, ops) => {
+    if (args.action === "undo") {
+      const id = (args.id ?? "").trim().replace(/^\[?(proposal:)?|\]$/g, "");
+      return `Undone.\n${proposalLine(await ops.host.proposals.undoLearned(id, w.caller))}`;
+    }
     if (args.action !== "list") {
       const made =
         args.action === "memory"

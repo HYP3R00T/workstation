@@ -16,6 +16,7 @@ import { parseSuggestions } from "../proposals.ts";
 import { byOwner } from "./habits.ts";
 import { problemOf } from "./making.ts";
 import { HostPart } from "./part.ts";
+import { learned } from "./proposals.ts";
 
 const DAY = 24 * 60 * 60_000;
 const EVERY = { daily: DAY, weekly: 7 * DAY };
@@ -301,10 +302,8 @@ export class WorkReview extends HostPart {
   /** What was learned, with whether it helped. */
   async learning(): Promise<Learning> {
     const now = Date.now();
-    const learned = (this.store.state.proposals ?? []).filter(
-      ({ state, offer }) => state === "applied" && offer === undefined,
-    );
-    const counted = learned.some(({ because }) => because !== undefined);
+    const made = (this.store.state.proposals ?? []).filter(learned);
+    const counted = made.some(({ because }) => because !== undefined);
     if (counted) await this.host.search.searchConversations("", {});
     const since = now - 2 * COUNTED;
     const [said, failed] = counted
@@ -316,7 +315,7 @@ export class WorkReview extends HostPart {
         ? { using: `${learner.model.provider}/${learner.model.id}` }
         : learner),
       ...given({ reviewedAt: this.store.state.workReviewedAt }),
-      learned: learned.map((proposal) => {
+      learned: made.map((proposal) => {
         const { because, createdAt } = proposal;
         if (because === undefined) return { proposal };
         const at = proposal.decidedAt ?? createdAt;
