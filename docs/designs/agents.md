@@ -189,7 +189,7 @@ A file `mcp/<name>.json` is one entry of the `mcpServers` shape other programs s
 
 **Ready services** (`tools/server/services.ts`, asked for on 2026-12-22): Gmail, Google Calendar and Drive, GitHub, Slack, Notion, Linear, and Jira with Confluence, each with its maker's own server. Connecting one writes its file with the rights for only reading, unless Rajesh allows changes, and his click is the yes. The rights are fixed in the code because a server offers every one it has when asked. Google and Slack take only apps they know, so he registers one of his own there; its secret is kept with his secrets. A server that is set up with an app is signed in to before it is used, since Google's lets anyone connect and refuses only the calls.
 
-`find_mcp_servers` names a ready service first, then searches the official registry; how to look into one is in `mcp.md` of the skill `workstation`.
+The search in `make` names a ready service first, then searches the official registry; how to look into one is in `mcp.md` of the skill `workstation`.
 
 ## Be and ask
 
@@ -205,6 +205,12 @@ A new conversation starts as the agent its project names, or else the machine's,
 Tools, skills, agents and hooks are switched at three levels: the machine, a project, a conversation. The most specific level that says something wins, and clearing it goes back to the level below. All three are read by `apps/core/src/shared/switches.ts`.
 
 ## Cards and the search
+
+**One tool for what belongs together.** A tool has several actions where they are about one thing: `admin_organize` for projects, sections and conversations, `admin_settings`, `admin_self` for a coordinator's own notes and files, `admin_work` for the ledger and the questions, `admin_dev` for Workstation's own development, `make` for everything that is a file, and `trace` also for what was spent. Until 2026-12-25 these were 17 more tools. What a call needs is still decided by its action: the Admin mode, a card, or being Athena. The cost is that actions of one tool share one switch.
+
+The old names still count where someone wrote them down (`shared/renamed-tools.ts`): a switch that was off keeps the whole tool it went into off until someone switches that one, a switch that was on gives nothing more, a hook for an old tool still runs on its calls alone, and an agent whose own instructions name one is told what it is called now.
+
+**What a list shows.** A conversation's tools, on its setup, leave out what no switch makes work there: tools only for workers or only for Athena, those that wait for something to be set up in Preferences, and on Claude Code those whose work it does itself. The test tool `stub_report` is there only with the scripted model.
 
 A tool, a skill and a studio can each have a card: when to use it, when something else is better, and what it goes well with. A tool's is beside its entry in its group, a skill's is `when-to-use`, `when-not-to-use` and `goes-with` in its frontmatter, and a studio's is `card` in `studio.json`. Cards are not part of the prompt. People see them where they switch the thing.
 
@@ -237,7 +243,7 @@ A child sees none of its parent's conversation, has the tools its parent's switc
 
 ## Starting afresh
 
-`start_afresh` clears an agent's context in the middle of its work and goes on from a note it writes. It is pi Durable's handoff, so the run does not end and the older messages stay in the transcript. Core marks the note as the agent's own words and puts its quote of the owner's request beside it, and forwarding that request to a worker still works after it.
+On pi, `start_afresh` clears an agent's context in the middle of its work and goes on from a note it writes. It is pi Durable's handoff, so the run does not end and the older messages stay in the transcript. Core marks the note as the agent's own words and puts its quote of the owner's request beside it, and forwarding that request to a worker still works after it.
 
 ## Forms and cards
 

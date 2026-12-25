@@ -10,43 +10,25 @@ import {
   type ToolRegistration,
 } from "../../engine/durable.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
-import { adminCleanup } from "./cleanup.ts";
-import { adminUpdateCoordinator } from "./coordinator.ts";
 import { adminDelegate } from "./delegate.ts";
-import { adminDev, adminMerge } from "./dev.ts";
-import { adminCreate, adminDelete, adminRename } from "./items.ts";
+import { adminDev } from "./dev.ts";
 import { adminList } from "./list.ts";
-import { adminForget, adminRemember, adminReview } from "./notes.ts";
-import { adminOpen } from "./open.ts";
-import { adminUpdateProject } from "./project.ts";
-import { adminQuestions } from "./questions.ts";
-import { adminRelease } from "./release.ts";
-import { adminGetSettings, adminSetSetting } from "./settings.ts";
+import { adminReview } from "./notes.ts";
+import { adminOrganize } from "./organize.ts";
+import { adminSelf } from "./self.ts";
+import { adminSettings } from "./settings.ts";
 import { LISTED } from "./tool.ts";
-import { adminUsage } from "./usage.ts";
 import { adminWork } from "./work.ts";
 
 export const adminTools: readonly ToolRegistration[] = [
   adminList,
-  adminRename,
-  adminDelete,
-  adminCreate,
-  adminUpdateProject,
-  adminGetSettings,
-  adminSetSetting,
+  adminOrganize,
   adminDelegate,
-  adminUpdateCoordinator,
-  adminRemember,
-  adminForget,
-  adminOpen,
-  adminCleanup,
-  adminUsage,
-  adminQuestions,
   adminWork,
+  adminSelf,
+  adminSettings,
   adminReview,
   adminDev,
-  adminMerge,
-  adminRelease,
 ];
 
 export const ADMIN_TOOLS = adminTools.map((tool) => tool.name);

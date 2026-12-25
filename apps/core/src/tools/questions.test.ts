@@ -291,9 +291,9 @@ describe("shared questions", () => {
     let mark = await newest(athena);
     await sendTo(
       athena,
-      `admin admin_questions ${JSON.stringify({ action: "save", key: asked.key })}`,
+      `admin admin_work ${JSON.stringify({ action: "save", key: asked.key })}`,
     );
-    const saved = await toolResult(athena, "admin_questions", mark);
+    const saved = await toolResult(athena, "admin_work", mark);
     assert.ok(saved.kind === "toolResult" && saved.isError !== true);
     assert.equal(
       (await question((item) => item.key === asked.key)).state,
@@ -303,9 +303,9 @@ describe("shared questions", () => {
     mark = await newest(athena);
     await sendTo(
       athena,
-      `admin admin_questions ${JSON.stringify({ action: "answer", key: asked.key, value: "Blue" })}`,
+      `admin admin_work ${JSON.stringify({ action: "answer", key: asked.key, value: "Blue" })}`,
     );
-    const answered = await toolResult(athena, "admin_questions", mark);
+    const answered = await toolResult(athena, "admin_work", mark);
     assert.ok(answered.kind === "toolResult");
     assert.equal(answered.isError, false, answered.output.text);
     const resolved = await question(

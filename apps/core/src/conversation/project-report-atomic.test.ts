@@ -59,7 +59,9 @@ test("a storage failure at coordinator settlement rolls back the update and retr
       summary: "atomic-rollback-marker",
       outcome: "done",
     };
-    await assert.rejects(s.tool(lead.id, "admin_update_project", { report }));
+    await assert.rejects(
+      s.tool(lead.id, "admin_organize", { action: "update", report }),
+    );
     const submission = db
       .prepare("SELECT count(*) AS n FROM submissions WHERE request_id = ?")
       .get(`project-update:${lead.id}:done:${handoff}`) as { n: number };
@@ -99,7 +101,7 @@ test("a storage failure at coordinator settlement rolls back the update and retr
         },
         body: JSON.stringify({
           clientId: randomUUID(),
-          text: `admin admin_update_project ${JSON.stringify({ report })}`,
+          text: `admin admin_organize ${JSON.stringify({ action: "update", report })}`,
         }),
       },
     );

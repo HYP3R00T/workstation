@@ -194,7 +194,8 @@ async function runWithoutOwner(prompt: string) {
 }
 
 test("no agent changes a limit, whatever its Admin mode", async () => {
-  const said = await s.tool(athena, "admin_set_setting", {
+  const said = await s.tool(athena, "admin_settings", {
+    action: "set",
     key: "spending.day",
     value: "0",
   });

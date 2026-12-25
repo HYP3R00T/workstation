@@ -4,7 +4,7 @@ import type { AskQuestion } from "@workstation/protocol";
 import type { Context } from "../engine/chord-context.ts";
 import type { ToolExecutionApi } from "../engine/durable.ts";
 import { ASK_TOOL, AskSignal, OWN_SIGNAL } from "../tools/ask.ts";
-import { admin } from "./admin/ops.ts";
+import { type AdminOps, admin } from "./admin/ops.ts";
 
 /** The project a conversation is in, if any. */
 export function projectHere(id: number) {
@@ -12,6 +12,10 @@ export function projectHere(id: number) {
   const here = store?.projectIdOf(id);
   return store?.state.projects.find((project) => project.id === here);
 }
+
+/** What an agent finds and loads its other tools with: Claude Code has its own search. */
+export const finder = (host: AdminOps["host"]): string =>
+  host.env.claude?.mode.claude === true ? "ToolSearch" : "`abilities`";
 
 /** What a tool returns while the person's answer is out. */
 export const WAITING = {

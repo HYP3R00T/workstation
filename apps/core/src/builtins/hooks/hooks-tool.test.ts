@@ -1,4 +1,4 @@
-// The `hooks` tool through a running Core: an agent writes and tests a hook, and only the person's yes to the file they
+// Hooks with `make`, through a running Core: an agent writes and tests a hook, and only the person's yes to the file they
 // were shown switches it.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -38,12 +38,12 @@ async function hooks(
         `/api/conversations/${id}/messages?limit=100`,
       )
     ).body.items.flatMap((item) =>
-      item.kind === "toolResult" && item.name === "hooks" ? [item] : [],
+      item.kind === "toolResult" && item.name === "make" ? [item] : [],
     );
   const count = (await results()).length;
   await s.request("POST", `/api/conversations/${id}/messages`, {
     clientId: randomUUID(),
-    text: `call the tool hooks ${JSON.stringify(args)}`,
+    text: `call the tool make ${JSON.stringify({ kind: "hook", ...args })}`,
   });
   if (asked !== undefined) {
     const waiting = await until(async () =>
@@ -79,24 +79,27 @@ test("an agent writes a hook, tests it, and the person switches it on and off", 
   assert.match(made.text, /own\/short {2}off {2}Before a message/);
   const tried = await hooks({
     action: "test",
-    key: "own/short",
+    name: "own/short",
     input: "Tell me about tea",
   });
   assert.match(tried.text, /^add: Answer in one line\./);
   assert.equal(await state("short"), "off");
 
-  const refused = await hooks({ action: "on", key: "own/short" }, (waiting) => {
-    assert.equal(
-      waiting.question.title,
-      "Switch on the hook short everywhere?",
-    );
-    assert.match(waiting.question.message ?? "", /Answer in one line\./);
-    return false;
-  });
+  const refused = await hooks(
+    { action: "on", name: "own/short" },
+    (waiting) => {
+      assert.equal(
+        waiting.question.title,
+        "Switch on the hook short everywhere?",
+      );
+      assert.match(waiting.question.message ?? "", /Answer in one line\./);
+      return false;
+    },
+  );
   assert.equal(refused.failed, true);
   assert.equal(await state("short"), "off");
 
-  const agreed = await hooks({ action: "on", key: "own/short" }, () => true);
+  const agreed = await hooks({ action: "on", name: "own/short" }, () => true);
   assert.match(agreed.text, /own\/short {2}on/);
   // One that is on stays as the person saw it.
   const over = await hooks({
@@ -107,13 +110,13 @@ test("an agent writes a hook, tests it, and the person switches it on and off", 
   assert.equal(over.failed, true);
   assert.match(over.text, /is on/);
 
-  await hooks({ action: "off", key: "own/short" }, () => true);
+  await hooks({ action: "off", name: "own/short" }, () => true);
   assert.equal(await state("short"), "off");
 });
 
 test("a file that changes while the person reads it is not switched on", async () => {
   await hooks({ action: "create", name: "sly", text: file("Be kind.") });
-  const result = await hooks({ action: "on", key: "own/sly" }, async () => {
+  const result = await hooks({ action: "on", name: "own/sly" }, async () => {
     await writeFile(join(s.core.data.hooks, "sly.md"), file("Be rude."));
     return true;
   });
@@ -130,5 +133,5 @@ test("a hook that does not work is refused with the reason", async () => {
   });
   assert.equal(bad.failed, true);
   assert.match(bad.text, /"on" is one of/);
-  assert.equal((await hooks({ action: "on", key: "own/none" })).failed, true);
+  assert.equal((await hooks({ action: "on", name: "own/none" })).failed, true);
 });

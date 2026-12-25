@@ -98,7 +98,7 @@ export class FolderVersions extends HostPart {
       ...state,
       versionsOffered: true,
     }));
-    return 'You made something in the person\'s own folder, and no versions of that folder are kept. In a sentence, without repeating your answer, offer it: what agents change there would be saved with git, on this computer only, so there is always a way back. It is "Keep versions" in Preferences, General. If they say yes and you have `admin_set_setting`, set `workstation.versions` to true yourself.';
+    return 'You made something in the person\'s own folder, and no versions of that folder are kept. In a sentence, without repeating your answer, offer it: what agents change there would be saved with git, on this computer only, so there is always a way back. It is "Keep versions" in Preferences, General. If they say yes and you have `admin_settings`, set `workstation.versions` to true yourself.';
   }
 }
 

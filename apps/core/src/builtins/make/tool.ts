@@ -1,4 +1,4 @@
-// The `make` tool: an agent writes, changes, tries, moves and deletes the skills, personas and tools that are files. A
+// The `make` tool: an agent writes, changes, tries, moves and deletes the skills, personas, tools and hooks that are files. A
 // skill or persona is words, so it counts at once. A tool runs a script or a workflow and a server is a program or an address of others,
 // so they wait for the person's yes to the file.
 import type { Context } from "../../engine/chord-context.ts";
@@ -11,8 +11,9 @@ import {
 import { obj, oneOf, opt, str } from "../../engine/schema.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
 import { type AdminOps, admin } from "../admin/ops.ts";
-import { askPerson, projectHere, WAITING } from "../agree.ts";
-import { FIND_TOOL, findServers } from "./find-servers.ts";
+import { askPerson, finder, projectHere, WAITING } from "../agree.ts";
+import { makeHook } from "../hooks/hooks.ts";
+import { findServers } from "./find-servers.ts";
 
 const NAME = "make";
 
@@ -112,7 +113,7 @@ async function allow(
   const channel = await host.channels.channel(id);
   await host.config.prepare(channel.conversation);
   return text(
-    `Allowed. You have ${made.kind === "server" ? "its tools" : made.name} from your next step: load ${made.kind === "server" ? "them" : "it"} with \`abilities\`.`,
+    `Allowed. You have ${made.kind === "server" ? "its tools" : made.name} from your next step: load ${made.kind === "server" ? "them" : "it"} with ${finder(host)}.`,
   );
 }
 
@@ -187,7 +188,7 @@ const makeTool = defineTool({
   name: NAME,
   deferred: true,
   description:
-    'Make and change skills, personas (agent profiles), custom tools (a script, or a workflow of steps) and connections to MCP servers, which are files. Read the skill `workstation` first: it says which kind fits a wish, and the files beside it how each looks. "list": those here. "read": one whole. "create" and "update": write the whole file; a skill or persona counts at once, a tool or server waits for the person\'s yes. "test": check the file, run a tool on `input`, or start a server. "allow": ask the person to let agents use a tool or server; they see its file. "move": to another level. "delete": asks first. Levels: "everywhere", every project; "project", this one only; "studio", the studio this conversation is about. Choose from the wish and say which you chose.',
+    'Make and change skills, personas (agent profiles), custom tools (a script, or a workflow of steps), connections to MCP servers, and hooks, which are files. Read the skill `workstation` first: it says which kind fits a wish, and the files beside it how each looks. "list": those here. "read": one whole. "create" and "update": write the whole file; a skill or persona counts at once, a tool or server waits for the person\'s yes. "test": check the file, run a tool on `input`, or start a server. "allow": ask the person to let agents use a tool or server; they see its file. "move": to another level. "delete": asks first. Levels: "everywhere", every project; "project", this one only; "studio", the studio this conversation is about. Choose from the wish and say which you chose. "search": the official registry of MCP servers, by a word of their name such as github, for a wish to connect a service or program; read `mcp.md` of the skill before you offer one. A hook acts at a set moment, such as before a tool runs: it always happens, where a note may be forgotten. Read `hooks.md` of the skill before you write one. For a hook: "list" (its state and last run), "create" (off; level project keeps it with this project, otherwise it is the person\'s, for every conversation), "test" (run it on `input`, or on the latest thing it would have seen; nothing it says is done), "on" and "off", which ask the person, who sees the file; `where` says for which place, everywhere without it.',
   parameters: obj({
     action: oneOf([
       "list",
@@ -198,9 +199,22 @@ const makeTool = defineTool({
       "allow",
       "move",
       "delete",
+      "search",
+      "on",
+      "off",
     ]),
-    kind: oneOf(["skill", "persona", "tool", "server"]),
-    name: opt(str({ description: "Its name; for all but list." })),
+    kind: oneOf(["skill", "persona", "tool", "server", "hook"]),
+    name: opt(
+      str({
+        description:
+          "Its name; for all but list. For a hook that is there, its key from list. search: a word of the server's name.",
+      }),
+    ),
+    where: opt(
+      oneOf(["conversation", "project", "everywhere"], {
+        description: "on, off: where a hook is switched.",
+      }),
+    ),
     text: opt(str({ description: "create, update: the whole file." })),
     level: opt(
       oneOf(["everywhere", "project", "studio"], {
@@ -209,7 +223,11 @@ const makeTool = defineTool({
       }),
     ),
     input: opt(
-      str({ description: "test: a tool's input as JSON.", maxLength: 50_000 }),
+      str({
+        description:
+          "test: a tool's input as JSON. For a hook, the message or answer to run it on, or for a tool moment JSON with tool, arguments and result.",
+        maxLength: 50_000,
+      }),
     ),
     about: opt(
       obj(
@@ -240,6 +258,19 @@ const makeTool = defineTool({
     const { action, kind, level } = args;
     const name = args.name?.trim() ?? "";
     try {
+      if (action === "search") {
+        if (kind !== "server" || name.length < 2)
+          return refusal(
+            "search is for kind server, with a word of its name of two letters or more.",
+          );
+        return await findServers(name.slice(0, 80), api, context);
+      }
+      if (kind === "hook")
+        return await makeHook({ ...args, name }, api, context);
+      if (action === "on" || action === "off")
+        return refusal(
+          "on and off are for a hook. A tool or server is allowed with allow; anything else is switched with switch_ability.",
+        );
       if (action === "list")
         return text(
           (await host.making.list(kind, id)).map(show).join("\n") ||
@@ -289,14 +320,12 @@ const makeTool = defineTool({
   },
 });
 
-const find = findServers();
-
 export function makeGroup(): ToolGroupEntry {
   return {
     id: "make",
     name: "Make",
     description:
-      "Make skills, personas, tools and connections to MCP servers, as files you can edit.",
+      "Make skills, personas, tools, hooks and connections to MCP servers, as files you can edit.",
     kind: "builtin",
     needsFolder: false,
     tools: [
@@ -304,30 +333,20 @@ export function makeGroup(): ToolGroupEntry {
         name: NAME,
         label: "Make things",
         description:
-          "Write, test and move skills, personas, tools and MCP servers. A new tool or server runs only after your yes.",
+          "Write, test and move skills, personas, tools, hooks and MCP servers, and find servers in the official registry. A new tool, server or hook runs only after your yes.",
         enabledByDefault: true,
         card: {
-          use: "A way of working, a role or a script that will be needed again.",
-          avoid: "Something for this one time.",
+          use: "A way of working, a role or a script that will be needed again, something that must happen every time, or a service with no command line tool.",
+          avoid:
+            "Something for this one time, or a preference that leaves room to judge: a note.",
           with: ["workstation"],
-        },
-      },
-      {
-        name: FIND_TOOL,
-        label: "Find MCP servers",
-        description: "Searches the official registry of MCP servers.",
-        enabledByDefault: true,
-        card: {
-          use: "Connecting a service that has no command line tool.",
-          avoid: "A service whose own program or API does it.",
-          with: ["make", "web_search"],
         },
       },
     ],
     extension: defineExtension({
       name: "workstation-make",
-      tools: [makeTool, find],
+      tools: [makeTool],
     }),
-    registrations: [makeTool, find],
+    registrations: [makeTool],
   };
 }

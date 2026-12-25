@@ -36,14 +36,14 @@ afterAll(() => s.close());
 
 const results = async () =>
   (await allItems(s.core.url, s.cookie, 100, athena)).flatMap((item) =>
-    item.kind === "toolResult" && item.name === "admin_release" ? [item] : [],
+    item.kind === "toolResult" && item.name === "admin_dev" ? [item] : [],
   );
 
 async function ask(value: string, shown?: (question: QuestionInfo) => void) {
   const count = (await results()).length;
   await s.request("POST", `/api/conversations/${athena}/messages`, {
     clientId: randomUUID(),
-    text: "call the tool admin_release {}",
+    text: 'call the tool admin_dev {"action":"release"}',
   });
   const waiting = await until(async () =>
     (await s.request<Workspace>("GET", "/api/workspace")).body.questions?.find(

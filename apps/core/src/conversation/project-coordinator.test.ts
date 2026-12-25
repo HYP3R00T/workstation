@@ -189,15 +189,14 @@ describe("project coordinator", () => {
     assert.ok(names.includes("write") && names.includes("bash"));
     // What acts on all of Workstation is Athena's alone, and is not sent here.
     assert.ok(names.includes("admin_list"));
-    for (const name of ["admin_delegate", "admin_questions"])
-      assert.ok(!names.includes(name), name);
+    assert.ok(!names.includes("admin_delegate"));
     const { groups } = (
       await request<ConversationSetup>("GET", `/api/conversations/${id}/setup`)
     ).body;
     const delegate = groups
       .flatMap((group) => group.tools)
       .find((tool) => tool.name === "admin_delegate");
-    assert.equal(delegate?.unavailable, "Only for Athena");
+    assert.equal(delegate, undefined);
     await request("POST", `/api/conversations/${id}/messages`, {
       clientId: randomUUID(),
       text: "show the system prompt",
@@ -294,7 +293,7 @@ describe("project coordinator", () => {
     });
     const prompt = await lastAnswer(id, /Review is on/);
     assert.match(prompt, /status note now:\nDone: the login page/);
-    assert.match(prompt, /admin_update_project's status/);
+    assert.match(prompt, /`admin_organize` \(update, with status\)/);
     const worker = await workerPrompt(id);
     assert.match(
       worker,

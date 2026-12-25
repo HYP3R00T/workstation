@@ -32,7 +32,7 @@ Claude Code is a provider to pi (`claude-code/claude-code.ts`), so Durable keeps
 
 - **One process for each conversation** (`session.ts`), started at a message and ended after ten quiet minutes. A quiet process costs no tokens. The next message goes on with the session Claude Code saved.
 - **Its steps are Durable's tool calls**, under Workstation's names (`names.ts`). Before a step, Claude Code asks Core through a hook and waits. Durable's own machinery decides: switches, the owner's hooks, cards. Then Claude Code takes the step, and Durable records what came of it (`extension.ts`).
-- **Workstation's own tools** are an MCP server in Core (`door.ts`), open only to that process, with a word that only it has. Tools that are rarely used are named and loaded when needed.
+- **Workstation's own tools** are an MCP server in Core (`door.ts`), open only to that process, with a word that only it has. Tools that are rarely used are named and loaded when needed, so the context figure in a conversation's setup does not count them.
 - **At the end of a round of steps** Claude Code waits until Durable goes on, so a message written meanwhile, or a changed instruction, goes along.
 - **A tool that is switched on** during a turn is there for the next step. One that Claude Code was not started with, it cannot get while it runs: Core ends it after the round and goes on with the saved session.
 - **Instructions** are the ones pi gets, plus a short note on names. A changed paragraph is told as a note, so that the cached beginning stays. Only when something was taken away does a session get its instructions anew.

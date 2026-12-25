@@ -5,8 +5,16 @@ import type { ModelRef } from "@workstation/protocol";
 import type { MutableModels } from "../engine/ai.ts";
 import { CLAUDE_CODE, MODELS } from "./models.ts";
 
-/** Tools of Workstation's whose work Claude Code does itself: it finds and loads tools, and runs no commands on the side. */
-const DONE_BY_CLAUDE = new Set(["abilities", "commands", "list_models"]);
+/**
+ * Tools of Workstation's whose work Claude Code does itself: it finds and loads tools, runs no commands on the side, and
+ * sums up a long conversation.
+ */
+const DONE_BY_CLAUDE = new Set([
+  "abilities",
+  "commands",
+  "list_models",
+  "start_afresh",
+]);
 const GROUPS_OF_PI = new Set(["codemode"]);
 
 export class Mode {

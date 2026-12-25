@@ -89,7 +89,8 @@ test("a built-in change that clashes with her edits is hers to merge, and then s
     await writeFile(operating, base.replace("- The old line.", "- Mine."));
     const clashed = async () => (await s.workspace()).profile.operatingClashed;
     // Any edit of hers reads the folder again.
-    await s.tool(coordinator, "admin_update_coordinator", {
+    await s.tool(coordinator, "admin_self", {
+      action: "update",
       file: "topics/x.md",
       write: "x",
     });
@@ -106,7 +107,8 @@ test("a built-in change that clashes with her edits is hers to merge, and then s
         JSON.stringify(preview.body),
         /changed lines of your instructions/,
       );
-    await s.tool(coordinator, "admin_update_coordinator", {
+    await s.tool(coordinator, "admin_self", {
+      action: "update",
       file: "operating",
       write: shipped.replace(line, `${line}\n- Mine.`),
     });

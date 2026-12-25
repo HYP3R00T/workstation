@@ -23,6 +23,7 @@ import {
 } from "../../hooks/service.ts";
 import { maskSecrets } from "../../secrets/store.ts";
 import { messageOf } from "../../shared/errors.ts";
+import { isCallOf } from "../../shared/renamed-tools.ts";
 import { switchAt } from "../../shared/switches.ts";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { folderFor, projectOf } from "../workspace.ts";
@@ -76,6 +77,7 @@ export class OwnerHooks extends HostPart {
     id: number,
     cwd?: string,
     tool?: string,
+    args?: unknown,
   ): Promise<(FoundHook & { hook: Hook })[]> {
     const found = await this.env.hooks.scan(this.#place(id, cwd));
     return this.#running(found, this.#levels(id, cwd)).filter(
@@ -84,7 +86,7 @@ export class OwnerHooks extends HostPart {
         item.hook.event === event &&
         (tool === undefined ||
           item.hook.tools.length === 0 ||
-          item.hook.tools.includes(tool)),
+          item.hook.tools.some((name) => isCallOf(name, tool, args))),
     );
   }
 
@@ -143,12 +145,16 @@ export class OwnerHooks extends HostPart {
   ): Promise<HooksSay | undefined> {
     // Read first: a conversation that ends may be gone by the time its hooks run.
     const about = this.#about(event, id, options.cwd);
-    const ready = await this.#ready(event, id, options.cwd, step.tool).catch(
-      (error: unknown) => {
-        this.env.log.warn("could not read the hooks", { error });
-        return [];
-      },
-    );
+    const ready = await this.#ready(
+      event,
+      id,
+      options.cwd,
+      step.tool,
+      step.arguments,
+    ).catch((error: unknown) => {
+      this.env.log.warn("could not read the hooks", { error });
+      return [];
+    });
     if (ready.length === 0) return undefined;
     const say: HooksSay = { add: [] };
     const asks: string[] = [];
@@ -516,7 +522,10 @@ export class OwnerHooks extends HostPart {
 
 /** Whether a step is one of the tools a hook is for. */
 const aboutTool = (hook: Hook, input: Record<string, unknown>): boolean =>
-  hook.tools.length === 0 || hook.tools.includes(String(input.tool));
+  hook.tools.length === 0 ||
+  hook.tools.some((name) =>
+    isCallOf(name, String(input.tool), input.arguments),
+  );
 
 function summary(
   effects: Effects,

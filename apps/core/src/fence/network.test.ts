@@ -178,7 +178,11 @@ describe("a limited network", { skip: !state.on }, () => {
   });
 
   test("off: the search for MCP servers is held to it too", async () => {
-    const found = await s.tool(id, "find_mcp_servers", { query: "github" });
+    const found = await s.tool(id, "make", {
+      action: "search",
+      kind: "server",
+      name: "github",
+    });
     assert.match(
       found.text,
       /out of reach: the network of this project is off/,

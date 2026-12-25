@@ -25,7 +25,7 @@ export const ADMIN_MODE_OPTIONS: {
     label: "Inspect",
     hint: "Read-only visibility into projects and settings.",
     allows:
-      'List projects, sections, and conversations ("admin_list") and inspect machine settings ("admin_get_settings").',
+      'List projects, sections, and conversations ("admin_list") and inspect machine settings ("admin_settings").',
     blocks: "Any workspace, project, conversation, or settings changes.",
     bestFor:
       'Asking "what projects, icons, or settings do I currently have?" safely.',
@@ -37,7 +37,7 @@ export const ADMIN_MODE_OPTIONS: {
     allows:
       "Everything in Inspect, plus creating projects/sections, renaming items, and updating project icons, colors, instructions, auto-compaction, or folders.",
     blocks:
-      "Changing machine-wide Preferences (admin_set_setting) and deleting any conversation, section, or project.",
+      "Changing machine-wide Preferences and deleting any conversation, section, or project.",
     bestFor:
       "Day-to-day project organization—tidying sections or changing icons and colors—without risking deletions.",
   },

@@ -102,7 +102,7 @@ export type ConversationOptions = {
   /** The installed Claude Code, and whether everything runs on it. */
   claude?: { code: ClaudeCode; mode: Mode };
   /** Pause between the stub tool's output lines. */
-  stubToolLineDelayMs: number;
+  stubToolLineDelayMs: number | undefined;
   /** The model for Core's own small jobs (Preferences, Background model), or why there is none. */
   background?: BackgroundChoice["chosen"];
   /** The decision models of the owner's accounts, for decisions Core makes itself. */

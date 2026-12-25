@@ -1,4 +1,4 @@
-// Reports what became of the merges `admin_merge` started, and of the updates agents asked for. Both outlive the Core that
+// Reports what became of the merges `admin_dev` started, and of the updates agents asked for. Both outlive the Core that
 // started them (an update restarts it), so their programs write journals, and Core reads those every few seconds: each
 // outcome, or a program that died without one, is told to the conversation that asked, once, and settles its row in the
 // work ledger. A merge that an update follows is one piece of work, told when the update has ended.

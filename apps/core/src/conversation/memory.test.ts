@@ -75,7 +75,8 @@ test("Athena keeps her own notes, searches conversations, and the review propose
   const s = await scriptedCore({ adminMode: "full" });
   try {
     const athena = (await s.workspace()).coordinator;
-    const noted = await s.tool(athena, "admin_remember", {
+    const noted = await s.tool(athena, "admin_self", {
+      action: "remember",
       text: "The owner reviews merges in the evening.",
     });
     assert.equal(noted.isError, false);
@@ -207,14 +208,20 @@ test("the owner sees what is remembered and where it came from, and can correct 
   const s = await scriptedCore({ adminMode: "full" });
   try {
     const { coordinator } = await s.workspace();
-    await s.tool(coordinator, "admin_remember", { text: "Likes tea." });
+    await s.tool(coordinator, "admin_self", {
+      action: "remember",
+      text: "Likes tea.",
+    });
     await s.request("POST", "/api/notes", { scope: "global", text: "Mine." });
     const folder = join(s.core.data.root, "coordinator");
     await writeFile(
       join(folder, "notes.md"),
       `${await readFile(join(folder, "notes.md"), "utf8")}- By hand.\n`,
     );
-    await s.tool(coordinator, "admin_remember", { text: "Later." });
+    await s.tool(coordinator, "admin_self", {
+      action: "remember",
+      text: "Later.",
+    });
     const known = async () =>
       ((await s.workspace()).notes ?? []).map(({ text, from }) => [text, from]);
     assert.deepEqual(await known(), [

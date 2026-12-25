@@ -26,7 +26,7 @@ import { FileCard } from "@/features/files/viewer.tsx";
 import { studioCard, useStudios } from "@/features/studios/runtime.ts";
 import { duration } from "@/lib/duration.ts";
 import { kindOf } from "@/lib/file-kinds.ts";
-import { ADMIN_STEPS, AdminCard } from "./AdminCard.tsx";
+import { AdminCard, isAdminStep } from "./AdminCard.tsx";
 import { DelegateCard } from "./DelegateCard.tsx";
 import { isHandoffCall } from "./delegate-args.ts";
 import { StudioToolCard } from "./StudioToolCard.tsx";
@@ -61,7 +61,7 @@ export type ToolStep = {
 
 /** Whether a step hands a task to another agent, or changes the instance for the owner to see. */
 const isHandoff = (step: Pick<ToolStep, "name" | "arguments">): boolean =>
-  ADMIN_STEPS.has(step.name) || isHandoffCall(step.name, step.arguments?.text);
+  isAdminStep(step) || isHandoffCall(step.name, step.arguments?.text);
 
 const BODY = "ml-0 border-l-0 pl-6";
 
@@ -134,7 +134,7 @@ function ToolStepsLines({
             step={step}
             fallback={<ToolStepLine step={step} />}
           />
-        ) : ADMIN_STEPS.has(step.name) ? (
+        ) : isAdminStep(step) ? (
           <AdminCard key={step.callId} step={step} />
         ) : (
           <DelegateCard key={step.callId} step={step} />

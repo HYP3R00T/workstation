@@ -75,7 +75,10 @@ const doer: FauxResponseFactory = ({ messages }) => {
   if (offered.size === 0) return say("[]");
   if (/17 times 23/.test(asked))
     return step === 0
-      ? call("admin_remember", { text: "The owner works 14:00 to 22:00." })
+      ? call("admin_self", {
+          action: "remember",
+          text: "The owner works 14:00 to 22:00.",
+        })
       : say("Noted. 391.");
   if (/earliest hour/.test(asked))
     return say(/14:00 to 22:00/.test(system) ? "14:00" : "I do not know.");
@@ -91,7 +94,8 @@ const doer: FauxResponseFactory = ({ messages }) => {
   // The Lead: to a worker, and once that one is done, to Athena.
   const last = lastPrompt(messages);
   if (last !== undefined && /Fixed: tax once/.test(textOf(last)))
-    return call("admin_update_project", {
+    return call("admin_organize", {
+      action: "update",
       report: { outcome: "done", task: "Prices", summary: "Tax once, 5% off." },
     });
   if (/tax twice/.test(asked) && step === 0)

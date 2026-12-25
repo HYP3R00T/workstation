@@ -9,6 +9,7 @@ import type {
 import { ADMIN_TOOLS, isAdminTool } from "../../builtins/kernel.ts";
 import type { Profile } from "../../profiles/profiles.ts";
 import { given } from "../../shared/given.ts";
+import { currentSwitches, nowNamed } from "../../shared/renamed-tools.ts";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
 import { readOrigin, toolOrigin } from "../../tools/origins.ts";
@@ -27,6 +28,8 @@ export const SIDE_LACKS: readonly string[] = [
   "generate_image",
 ];
 
+type Switched = Readonly<Record<string, boolean>> | undefined;
+
 export class ToolSwitches extends HostPart {
   /**
    * Which admin tools are on for a conversation. A profile that switches them on has them by default (Athena, and a
@@ -38,9 +41,10 @@ export class ToolSwitches extends HostPart {
   #adminSwitches(
     state: WorkspaceState,
     conversation: StoredConversation,
+    levels: { project?: Switched; conversation?: Switched },
   ): Record<string, boolean> {
     const own = Object.fromEntries(
-      Object.entries(conversation.tools ?? {}).filter(([name]) =>
+      Object.entries(levels.conversation ?? {}).filter(([name]) =>
         isAdminTool(name),
       ),
     );
@@ -55,7 +59,7 @@ export class ToolSwitches extends HostPart {
     );
     if (this.#profileOn(profile).has(ADMIN_TOOLS[0] as string)) {
       const projects = Object.fromEntries(
-        Object.entries(project?.tools ?? {}).filter(([name]) =>
+        Object.entries(levels.project ?? {}).filter(([name]) =>
           isAdminTool(name),
         ),
       );
@@ -90,7 +94,7 @@ export class ToolSwitches extends HostPart {
   #profileOff(profile: Profile | undefined): Set<string> {
     return new Set(
       (profile?.off ?? []).flatMap(
-        (name) => this.env.tools.groupTools(name) ?? [name],
+        (name) => this.env.tools.groupTools(name) ?? [nowNamed(name)],
       ),
     );
   }
@@ -114,7 +118,7 @@ export class ToolSwitches extends HostPart {
       profile: strip(this.#profileDefaults(profile)),
       conversation: {
         ...strip(levels.conversation),
-        ...this.#adminSwitches(state, conversation),
+        ...this.#adminSwitches(state, conversation, levels),
       },
     };
   }
@@ -133,7 +137,7 @@ export class ToolSwitches extends HostPart {
     const defaults = this.#profileDefaults(profile);
     // A worker starts with a copy of its parent's switches, except where its profile sets a default.
     const inherited = Object.fromEntries(
-      Object.entries(parent?.tools ?? {}).filter(
+      Object.entries(currentSwitches(parent?.tools ?? {})).filter(
         ([name]) => !(name in defaults),
       ),
     );
@@ -187,7 +191,7 @@ export class ToolSwitches extends HostPart {
             }),
           }),
         ),
-      defaults: this.store.state.tools ?? {},
+      defaults: currentSwitches(this.store.state.tools ?? {}),
     };
   }
 

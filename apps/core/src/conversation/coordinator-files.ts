@@ -423,7 +423,7 @@ export async function settleOperating(root: string): Promise<void> {
 
 /** What she is told until she has tidied a clash: only she can say what both should become. */
 export function clashNote(root: string): string {
-  return `An update changed lines of your instructions that you had edited. Your tools are up to date and nothing is lost, but ${coordinatorFile(root, "operating")} may now say the same thing twice, or miss the new text. Before other work, compare it with ${profileFile("athena")} (the new built-in version), and settle it with admin_update_coordinator (file operating): keep the new text, and your edits that still add something. Tell the owner in a line.`;
+  return `An update changed lines of your instructions that you had edited. Your tools are up to date and nothing is lost, but ${coordinatorFile(root, "operating")} may now say the same thing twice, or miss the new text. Before other work, compare it with ${profileFile("athena")} (the new built-in version), and settle it with admin_self (update, file operating): keep the new text, and your edits that still add something. Tell the owner in a line.`;
 }
 
 /** Replaces operating.md with the built-in file as it ships now; the old one stays in the owner's git history, if any. */

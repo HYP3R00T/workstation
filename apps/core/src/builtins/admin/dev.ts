@@ -1,4 +1,4 @@
-// Workstation's own development: Workstation Dev, and merging finished work.
+// admin_dev: Workstation's own development: Workstation Dev, merging finished work, and stable versions.
 
 import { DEFAULT_ADMIN_MODE } from "@workstation/protocol/settings";
 import { bool, obj, oneOf, opt, str } from "../../engine/schema.ts";
@@ -7,7 +7,16 @@ import { AskSignal } from "../../tools/ask.ts";
 import { ALLOWS, type Finished, SILENT } from "../../worktrees/finished.ts";
 import { askPerson, WAITING } from "../agree.ts";
 import type { AdminOps } from "./ops.ts";
-import { adminTool, modeRank, refusal, text } from "./tool.ts";
+import { askRelease } from "./release.ts";
+import {
+  adminTool,
+  modeRank,
+  refusal,
+  type ToolApi,
+  type ToolContext,
+  type ToolResult,
+  text,
+} from "./tool.ts";
 
 const CHANGED =
   "needed, one to three plain sentences for the card: what the owner will notice, and where to look.";
@@ -96,112 +105,124 @@ async function askUpdate(
   );
 }
 
+type Merge = {
+  action: "merge" | "schedule";
+  at?: string | undefined;
+  update?: boolean | undefined;
+  changed?: string | undefined;
+};
+
+/** What comes before a merge: the yes it needs, or why it cannot be. Undefined once it may go on. */
+async function beforeMerge(
+  args: Merge,
+  ops: AdminOps,
+  api: ToolApi,
+  context: ToolContext,
+): Promise<ToolResult | undefined> {
+  if (
+    args.action === "schedule" &&
+    !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(args.at?.trim() ?? "")
+  )
+    return refusal("Give `at` as YYYY-MM-DD HH:MM, local time.");
+  const mode = ops.adminMode?.() ?? DEFAULT_ADMIN_MODE;
+  if (modeRank(mode) < modeRank("organize"))
+    return refusal(
+      `Blocked by Admin mode ("${mode}"): merging needs "organize" or higher.`,
+    );
+  if (args.update === true)
+    return args.action === "merge"
+      ? askUpdate("dev", args.changed, ops, api, context, true)
+      : refusal("update goes with merge only.");
+  // A merge changes the main branch. When the owner's own request is in hand (their message, or Core's quote of
+  // it on the handoff whose result this turn follows up), that request is the go-ahead; otherwise the owner
+  // confirms on a card, whatever the Admin mode.
+  const owner = await readOwnerRequest(api, context);
+  if (owner !== undefined) return undefined;
+  const state = await api.readSignal(AskSignal, "answer", context);
+  if (state === undefined)
+    return { kind: "sleep" as const, signals: [AskSignal.key("answer")] };
+  const answer = state.kind === "value" ? state.value : undefined;
+  if (answer?.outcome !== "answered" || answer.value !== true)
+    return refusal(
+      "The owner did not confirm the merge. Do not ask again unless they tell you to.",
+    );
+  return undefined;
+}
+
+async function merge(
+  args: { action: "merge" | "schedule"; at?: string | undefined },
+  caller: number,
+  ops: AdminOps,
+): Promise<string> {
+  const now = args.action === "merge";
+  const { id: work } = await ops.host.work.recordWork({
+    title: now ? "Merge dev" : `Merge dev at ${args.at?.trim()}`,
+    owner: "athena",
+    requestedBy: caller,
+    state: now ? "running" : "queued",
+  });
+  return ops.merge({ action: now ? "now" : "schedule", at: args.at, work });
+}
+
 export const adminDev = adminTool({
   name: "admin_dev",
   deferred: true,
   globalOnly: true,
-  label: "Workstation Dev",
+  label: "Workstation's development",
   summary:
-    "Workstation's own development: where it stands, start or stop Workstation Dev, and ask you to update the Workstation you run.",
+    "Workstation's own development: where it stands, start or stop Workstation Dev, merge the dev branch into the main branch now or at a set time, and ask you to update what you run or to release a stable version.",
   description:
-    "Workstation's development: status says whether there is a dev worktree (a checkout beside Workstation's folder on dev, made only by a project with Dev worktree on) and where it stands; without one, development happens in Workstation's development folder. The Workstation the owner runs is a copy apart from both, which agents can only read. sync brings the main branch's new commits into the dev worktree (only when nothing is uncommitted). start runs Workstation Dev, a second Workstation beside theirs, live from the dev worktree or else the development folder, at http://dev.localhost:5174: a saved file counts at once, also in Core. Use it to look at a change yourself, with the browser tool, and to let the owner try one before it is in what they run. Its data is its own and made up, and it answers from the built-in model; it takes some minutes the first time, and one that runs already goes on. stop ends it, for the owner too: they start it themselves as well, so stop only one that you started. update asks the owner, on a card, to move the Workstation they run to finished, committed and checked work: the newest on the main branch, or `commit`, such as dev. To merge dev as well, use admin_merge with update: true. This tool never makes a dev worktree.",
+    "Workstation's development: status says whether there is a dev worktree (a checkout beside Workstation's folder on dev, made only by a project with Dev worktree on) and where it stands; without one, development happens in Workstation's development folder. The Workstation the owner runs is a copy apart from both, which agents can only read. sync brings the main branch's new commits into the dev worktree (only when nothing is uncommitted). start runs Workstation Dev, a second Workstation beside theirs, live from the dev worktree or else the development folder, at http://dev.localhost:5174: a saved file counts at once, also in Core. Use it to look at a change yourself, with the browser tool, and to let the owner try one before it is in what they run. Its data is its own and made up, and it answers from the built-in model; it takes some minutes the first time, and one that runs already goes on. stop ends it, for the owner too: they start it themselves as well, so stop only one that you started. update asks the owner, on a card, to move the Workstation they run to finished, committed and checked work: the newest on the main branch, or `commit`, such as dev. This tool never makes a dev worktree.\n\nmerge brings the dev branch into the main branch: in a temporary worktree, after the checks, and through a pull request when main has a remote. With update: true, the owner gets one card for the merge and for moving what they run to it, and their yes does both. Ask for that when finished, committed and checked work is on dev; it needs no request of theirs first. Without it what they run does not change. Core tells you here how it went. A merge alone: use it only when the owner asks for a merge, in this turn's message or in the request whose result this turn follows up; with neither in hand, merge and schedule ask them to confirm on a card first. schedule merges at `at`. scheduled shows scheduled merges and the last outcomes; cancel takes the timer's name from there.\n\nrelease publishes the newest dev version as the stable version, which everyone on Stable then gets: GitHub publishes its commit under the stable version. Use it only when the owner says that it proved itself. They pick patch, minor or major on a card first, always; the card says which one the changes call for. Every merge into the main branch makes a dev version by itself; release makes none.",
   parameters: obj({
     action: oneOf([
-      ...(["status", "sync", "start", "stop", "update"] as const),
+      "status",
+      "sync",
+      "start",
+      "stop",
+      "update",
+      "merge",
+      "schedule",
+      "scheduled",
+      "cancel",
+      "release",
     ]),
     commit: opt(str({ description: "update: a commit or branch." })),
-    changed: opt(str({ description: `update: ${CHANGED}` })),
-  }),
-  replay: "unsafe",
-  first: async (args, ops, api, context) =>
-    args.action === "update"
-      ? askUpdate(args.commit, args.changed, ops, api, context)
-      : undefined,
-  act: async (args, _w, ops) => {
-    if (args.action === "update") throw new Error("It was asked already.");
-    return ops.dev(args.action);
-  },
-});
-
-export const adminMerge = adminTool({
-  name: "admin_merge",
-  deferred: true,
-  globalOnly: true,
-  label: "Merge dev",
-  summary:
-    "Merge Workstation's dev branch into its main branch, now or at a set time, after you confirm and only when the checks pass. What you run stays as it is, unless your yes was to the update too.",
-  description:
-    "Merge Workstation's dev branch into its main branch: in a temporary worktree, after the checks, and through a pull request when main has a remote. With update: true, for now only, the owner gets one card for the merge and for moving what they run to it, and their yes does both. Ask for that when finished, committed and checked work is on dev; it needs no request of theirs first. Without it what they run does not change. Core tells you here how it went. A merge alone: use it only when the owner asks for a merge, in this turn's message or in the request whose result this turn follows up; with neither in hand, now and schedule ask them to confirm on a card first. schedule takes `at`, a local time YYYY-MM-DD HH:MM. list shows scheduled merges and the last outcomes; cancel takes the timer's name from list.",
-  parameters: obj({
-    action: oneOf(["now", "schedule", "list", "cancel"] as const),
-    at: opt(
-      str({ description: "With schedule: local time, YYYY-MM-DD HH:MM." }),
-    ),
     update: opt(
       bool({
-        description:
-          "With now: update what the owner runs to the merge as well.",
+        description: "merge: update what the owner runs to the merge as well.",
       }),
     ),
-    changed: opt(str({ description: `With update: ${CHANGED}` })),
-    unit: opt(str({ description: "With cancel: the timer's name from list." })),
+    changed: opt(
+      str({ description: `update, or merge with update: ${CHANGED}` }),
+    ),
+    at: opt(str({ description: "schedule: local time, YYYY-MM-DD HH:MM." })),
+    unit: opt(str({ description: "cancel: the timer's name from scheduled." })),
   }),
   replay: "unsafe",
   first: async (args, ops, api, context) => {
-    if (args.action === "now" || args.action === "schedule") {
-      if (
-        args.action === "schedule" &&
-        !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(args.at?.trim() ?? "")
-      )
-        return refusal("Give `at` as YYYY-MM-DD HH:MM, local time.");
-      const mode = ops.adminMode?.() ?? DEFAULT_ADMIN_MODE;
-      if (modeRank(mode) < modeRank("organize"))
-        return refusal(
-          `Blocked by Admin mode ("${mode}"): merging needs "organize" or higher.`,
-        );
-      if (args.update === true)
-        return args.action === "now"
-          ? askUpdate("dev", args.changed, ops, api, context, true)
-          : refusal("update goes with now only.");
-      // A merge changes the main branch. When the owner's own request is in hand (their message, or Core's quote of
-      // it on the handoff whose result this turn follows up), that request is the go-ahead; otherwise the owner
-      // confirms on a card, whatever the Admin mode.
-      const owner = await readOwnerRequest(api, context);
-      if (owner === undefined) {
-        const state = await api.readSignal(AskSignal, "answer", context);
-        if (state === undefined)
-          return {
-            kind: "sleep" as const,
-            signals: [AskSignal.key("answer")],
-          };
-        const answer = state.kind === "value" ? state.value : undefined;
-        if (answer?.outcome !== "answered" || answer.value !== true)
-          return refusal(
-            "The owner did not confirm the merge. Do not ask again unless they tell you to.",
-          );
-      }
-    }
+    const { action } = args;
+    if (action === "update")
+      return askUpdate(args.commit, args.changed, ops, api, context);
+    if (action === "release") return askRelease(ops, api, context);
+    if (action === "merge" || action === "schedule")
+      return beforeMerge({ ...args, action }, ops, api, context);
     return undefined;
   },
   act: async (args, w, ops) => {
-    let work: string | undefined;
-    if (args.action === "now" || args.action === "schedule")
-      work = (
-        await ops.host.work.recordWork({
-          title:
-            args.action === "now"
-              ? "Merge dev"
-              : `Merge dev at ${args.at?.trim()}`,
-          owner: "athena",
-          requestedBy: w.caller,
-          state: args.action === "now" ? "running" : "queued",
-        })
-      ).id;
-    return ops.merge({
-      action: args.action,
-      at: args.at,
-      unit: args.unit,
-      work,
-    });
+    const { action } = args;
+    switch (action) {
+      case "update":
+      case "release":
+        throw new Error("It was asked already.");
+      case "merge":
+      case "schedule":
+        return merge({ action, at: args.at }, w.caller, ops);
+      case "scheduled":
+        return ops.merge({ action: "list" });
+      case "cancel":
+        return ops.merge({ action, unit: args.unit });
+      default:
+        return ops.dev(action);
+    }
   },
 });

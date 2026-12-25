@@ -167,7 +167,7 @@ test("Athena cannot give the yes for a card, whatever she was told", async () =>
   });
   const question = await pending(id);
   const { coordinator } = await s.workspace();
-  const tried = await s.tool(coordinator as number, "admin_questions", {
+  const tried = await s.tool(coordinator as number, "admin_work", {
     action: "answer",
     key: question.key,
     value: "yes",
@@ -184,7 +184,7 @@ test("Athena cannot give the yes for a card, whatever she was told", async () =>
 test("a tool that cannot be used here is refused without a question", async () => {
   const result = await s.tool(await chat(), "switch_ability", {
     kind: "tool",
-    name: "admin_delete",
+    name: "admin_organize",
     on: true,
   });
   assert.equal(result.isError, true);

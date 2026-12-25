@@ -76,7 +76,9 @@ export async function openEngine(
   const images = await createNodePiImages();
   const tools = createToolCatalog(
     [
-      createStubToolGroup({ lineDelayMs: options.stubToolLineDelayMs }),
+      ...(options.stubToolLineDelayMs === undefined
+        ? []
+        : [createStubToolGroup({ lineDelayMs: options.stubToolLineDelayMs })]),
       claudeStepGroup(() => options.claude?.code),
     ],
     {

@@ -12,6 +12,7 @@ import { agentsList } from "../../agents/use.ts";
 import { PROFILES, withOperating } from "../../profiles/profiles.ts";
 import { envelope } from "../../provenance/envelope.ts";
 import { given } from "../../shared/given.ts";
+import { currentSwitches } from "../../shared/renamed-tools.ts";
 import { folderFilesSection } from "../../skills/folder-files.ts";
 import { READ_TOOL, skillsList } from "../../skills/skills.ts";
 import { AGENT_TOOL } from "../../tools/agent/tool.ts";
@@ -92,13 +93,18 @@ export class Prompt extends HostPart {
         }),
       };
     if (draft.tools !== undefined)
-      stored = { ...stored, tools: { ...stored.tools, ...draft.tools } };
+      stored = {
+        ...stored,
+        tools: { ...currentSwitches(stored.tools ?? {}), ...draft.tools },
+      };
     // operating.md stands in for her profile while the parts are worked out; nothing awaits in between.
     const worked = withOperating(
       request.target === "coordinator" ? draft.operating : undefined,
       () => ({
         layers: this.host.instructions.layersOf(state, stored),
-        groups: this.host.tools.toolGroups(state, stored),
+        groups: this.env.tools.usable(
+          this.host.tools.toolGroups(state, stored),
+        ),
         profile: profileOf(state, stored),
       }),
     );
@@ -219,7 +225,9 @@ export class Prompt extends HostPart {
       0,
       systemTotal - instructionTokens - skillTokens - folderTokens,
     );
-    const searches = hasSearch(agent.tools);
+    // Claude Code looks for them itself, as an agent with `abilities` does.
+    const searches =
+      hasSearch(agent.tools) || this.env.claude?.mode.claude === true;
     const tools = tokens(
       agent.tools.reduce(
         (sum, tool) =>
@@ -237,7 +245,7 @@ export class Prompt extends HostPart {
         ? tokens(scan.messageChars)
         : Math.max(0, used - systemTotal - tools);
     return {
-      groups: this.host.tools.toolGroups(state, stored),
+      groups: this.env.tools.usable(this.host.tools.toolGroups(state, stored)),
       ...(folder === undefined ? {} : { folder }),
       context: {
         ...(used === undefined ? {} : { used }),

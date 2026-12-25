@@ -1,8 +1,8 @@
 // A project's notes, as a file. The coordinator keeps a few short facts between conversations; they live in
 // `notes.md` in the project's folder under the Workstation folder, where the owner can read and edit them like any
 // other file. The file is the truth: Core reads it before a conversation in the project answers, and keeps a copy in
-// the workspace so the notes have IDs and reach the screens. The coordinator writes it only through `admin_remember`
-// and `admin_forget`, so it needs no file tools. See docs/designs/agents.md.
+// the workspace so the notes have IDs and reach the screens. The coordinator writes it only through `admin_self`
+// (remember and forget), so it needs no file tools. See docs/designs/agents.md.
 import { randomUUID } from "node:crypto";
 import { mkdir, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";

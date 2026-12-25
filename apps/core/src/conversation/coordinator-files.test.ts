@@ -250,7 +250,8 @@ test("she reads her files before each answer, edits them herself, and a Lead rea
     assert.match((await setup(athena)).instructions, /Answer in limericks\./);
 
     // She changes how she works with her own tool; it is in her prompt.
-    const changed = await s.tool(athena, "admin_update_coordinator", {
+    const changed = await s.tool(athena, "admin_self", {
+      action: "update",
       file: "operating",
       replace: "Do the work yourself",
       with: "Do the small work yourself",
@@ -260,12 +261,14 @@ test("she reads her files before each answer, edits them herself, and a Lead rea
       (await setup(athena)).instructions,
       /Do the small work yourself/,
     );
-    const outside = await s.tool(athena, "admin_update_coordinator", {
+    const outside = await s.tool(athena, "admin_self", {
+      action: "update",
       file: "../projects/x/lead.md",
       write: "no",
     });
     assert.equal(outside.isError, true);
-    const topic = await s.tool(athena, "admin_update_coordinator", {
+    const topic = await s.tool(athena, "admin_self", {
+      action: "update",
       file: "topics/release",
       write: "# Release\n\nTag on Fridays.",
     });
@@ -305,7 +308,8 @@ test("she reads her files before each answer, edits them herself, and a Lead rea
       levels.indexOf("profile:coordinator") + 1,
     );
     // The Lead edits its own file; another of the coordinator's it may not.
-    const edited = await s.tool(lead.id, "admin_update_coordinator", {
+    const edited = await s.tool(lead.id, "admin_self", {
+      action: "update",
       file: "lead",
       replace: "small",
       with: "tiny",
@@ -316,7 +320,8 @@ test("she reads her files before each answer, edits them herself, and a Lead rea
         ?.lead,
       "Ship tiny changes.",
     );
-    const refused = await s.tool(lead.id, "admin_update_coordinator", {
+    const refused = await s.tool(lead.id, "admin_self", {
+      action: "update",
       file: "persona",
       write: "x",
     });

@@ -106,7 +106,8 @@ test("a coordinator that goes idle without reporting wakes its delegator; a repo
     );
     assert.match(wake?.text ?? "", /^went idle without reporting\./);
     assert.equal((await d.work())?.state, "blocked");
-    const reported = await s.tool(d.lead.id, "admin_update_project", {
+    const reported = await s.tool(d.lead.id, "admin_organize", {
+      action: "update",
       report: {
         outcome: "done",
         task: "Say hello",

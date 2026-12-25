@@ -1,48 +1,9 @@
-// The coordinators' notes, and the changes to them that wait for the owner.
+// The changes to notes, skills and instructions that wait for the owner.
 
 import type { LearnedChange, Proposal } from "@workstation/protocol";
 import { bool, obj, oneOf, opt, str } from "../../engine/schema.ts";
-import { plural, scopeId } from "./scope.ts";
+import { plural } from "./scope.ts";
 import { adminTool } from "./tool.ts";
-
-export const adminRemember = adminTool({
-  name: "admin_remember",
-  label: "Remember",
-  summary: "Keep a note the coordinator reads next time.",
-  description:
-    "Keep a short note for next time: a preference the owner stated, a decision, where something lives. It is in your instructions from your next answer, and the owner can see and edit it. Never store secrets, and keep what is private about the owner out of a project's notes.",
-  parameters: obj({
-    text: str({ description: "The note, one or two sentences." }),
-  }),
-  replay: "safe",
-  act: async (args, w, ops) => {
-    const text = args.text.trim();
-    if (text === "") throw new Error("Write the note.");
-    if (text.length > 2000)
-      throw new Error("Keep a note under 2000 characters.");
-    const note = await ops.host.notes.remember(scopeId(w), text, w.caller);
-    return `Noted [${note.id}].`;
-  },
-});
-
-export const adminForget = adminTool({
-  name: "admin_forget",
-  deferred: true,
-  label: "Forget",
-  summary: "Drop one of the coordinator's notes.",
-  description: "Drop one of your notes by its id, as your notes list it.",
-  parameters: obj({
-    id: str({ description: "The note's id, such as 3f9a1c2e." }),
-  }),
-  replay: "safe",
-  act: async (args, w, ops) => {
-    await ops.host.notes.forget(
-      args.id.trim().replace(/^\[|\]$/g, ""),
-      scopeId(w),
-    );
-    return `Forgot [${args.id}].`;
-  },
-});
 
 /** One proposal on a line or two, for the model. */
 function proposalLine(
