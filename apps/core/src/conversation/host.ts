@@ -55,6 +55,7 @@ import { Skills } from "./host/skills.ts";
 import { SpendingLimits } from "./host/spending.ts";
 import { StopAll } from "./host/stop-all.ts";
 import { WorkspaceStore } from "./host/store.ts";
+import { StudioWork } from "./host/studio-work.ts";
 import { Subagents } from "./host/subagents.ts";
 import { Switches } from "./host/switches.ts";
 import { connectTools } from "./host/tool-slots.ts";
@@ -85,6 +86,7 @@ export class ConversationHost implements HostParts {
   readonly coordinators = new Coordinators(this);
   readonly work = new WorkLedger(this);
   readonly handoffs = new Handoffs(this);
+  readonly studioWork = new StudioWork(this);
   readonly questions = new Questions(this);
   readonly inbox = new Inbox(this);
   readonly runs = new Runs(this);

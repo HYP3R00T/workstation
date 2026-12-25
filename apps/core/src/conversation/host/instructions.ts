@@ -90,6 +90,13 @@ export class Instructions extends HostPart {
         caller: conversation.id,
         projectId: conversation.coordinatorOf,
         work: this.#workItems(),
+        ...(conversation.coordinatorOf === undefined
+          ? {}
+          : {
+              studioWork: this.host.studioWork.endedIn(
+                conversation.coordinatorOf,
+              ),
+            }),
         outcomes: rollupLine(
           outcomeRollup(
             (state.work ?? []).filter(

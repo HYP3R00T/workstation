@@ -308,6 +308,32 @@ describe("studios in a running Core", () => {
       )
     ).body;
     assert.deepEqual(listed.map((item) => item.key).sort(), ["ep1", "ep2"]);
+    // The project's coordinator reads of it when it next answers, and no turn of it starts for that.
+    const { projects } = (await request<Workspace>("GET", "/api/workspace"))
+      .body;
+    const project = projects.find((item) => item.studio === "hello");
+    const lead = (
+      await request<{ id: number }>(
+        "POST",
+        `/api/projects/${project?.id}/coordinator`,
+        {},
+      )
+    ).body.id;
+    const told = await until(
+      async () => {
+        const said = JSON.stringify(
+          (await request("GET", `/api/conversations/${lead}/setup`)).body,
+        );
+        return /Asked about ep1: answered/.test(said) &&
+          /Asked about ep2: answered/.test(said)
+          ? said
+          : undefined;
+      },
+      30_000,
+      "the note on both",
+    );
+    assert.match(told, /Short answer to/i);
+    assert.deepEqual(await allItems(core.url, cookie, 100, lead), []);
   });
 
   test("a change reloads it, a broken change keeps the last good one, and switching off takes it all back", async () => {

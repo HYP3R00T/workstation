@@ -97,6 +97,8 @@ A button on a screen can have the agent do something in two ways. With `ctx.conv
 
 A text sent at once stands on the person's side of the conversation, above the answer, with the studio's name under it (`Transcript.tsx`). That is only how it looks. For the agent it stays the studio's message, with `system` trust: agents may have written the studio's code, so its words approve nothing ([Athena and projects](athena-and-projects.md)). A text from the box is the person's own, as they saw it and sent it. So a studio can put one there only in a conversation of its own project, and only by a press in its frame, never while the person types elsewhere. It goes before what is typed there already, of which nothing is lost.
 
+Work from a button stays in conversations of its own, one for each thing it is about, and the coordinator is for talking. So that it knows what was done, its briefing names the newest five that ended in the last week, whoever wrote the last message there: the title, whether it was answered, stopped or failed, and how the answer begins (`conversation/host/studio-work.ts`). That starts no turn and costs a few lines when the person next writes to it.
+
 An agent opens a screen, or moves it with new `params`, with the `studios` tool's `show`. It happens only in a window that has that conversation or that studio in view, and the chat opens beside it when they were not in the studio yet.
 
 ## Data

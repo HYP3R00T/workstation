@@ -17,6 +17,17 @@ export type BriefingWork = {
   updatedAt: number;
 };
 
+/** How an answer to a studio's button ended, and its first words. */
+export type StudioAnswer = {
+  at: number;
+  how: "answered" | "stopped" | "failed";
+  text: string;
+};
+
+/** How long and how many of those are named. */
+const STUDIO_MS = 7 * 24 * 60 * 60_000;
+const STUDIO_MOST = 5;
+
 const oneLine = (text: string, limit: number) => {
   const line = text.replace(/\s+/g, " ").trim();
   return line.length > limit ? `${line.slice(0, limit - 1)}…` : line;
@@ -41,6 +52,12 @@ export function briefing(
     work?: readonly BriefingWork[];
     /** The work ledger's weekly rollup by kind and model, in a line (work.ts). */
     outcomes?: string;
+    /** What a studio's buttons started in the project, and has ended. */
+    studioWork?: readonly {
+      id: number;
+      title: string;
+      answer: StudioAnswer;
+    }[];
     now?: number;
   },
 ): string {
@@ -112,6 +129,19 @@ export function briefing(
       ...open.map(
         (item) =>
           `- [work:${item.id}] ${oneLine(item.title, 70)}: ${item.state.replaceAll("_", " ")}, ${item.owner}${options.projectId === undefined && projectName(item.projectId) !== undefined ? `, ${projectName(item.projectId)}` : ""} (${age(item.updatedAt, now)} ago)`,
+      ),
+    );
+
+  const ended = (options.studioWork ?? [])
+    .filter(({ answer }) => now - answer.at < STUDIO_MS)
+    .sort((a, b) => b.answer.at - a.answer.at)
+    .slice(0, STUDIO_MOST);
+  if (ended.length > 0)
+    lines.push(
+      "Ended lately in conversations the owner started with a studio's buttons (for you to know, not to act on; the quotes are how the answers begin, and search_conversations finds the rest):",
+      ...ended.map(
+        ({ id, title, answer }) =>
+          `- [conversation:${id}] ${oneLine(title, 60)}: ${answer.how} ${age(answer.at, now)} ago${answer.text === "" ? "" : `, ${JSON.stringify(oneLine(answer.text, 140))}`}`,
       ),
     );
 

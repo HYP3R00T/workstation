@@ -37,6 +37,7 @@ import type { Skills } from "./skills.ts";
 import type { SpendingLimits } from "./spending.ts";
 import type { StopAll } from "./stop-all.ts";
 import type { WorkspaceStore } from "./store.ts";
+import type { StudioWork } from "./studio-work.ts";
 import type { Subagents } from "./subagents.ts";
 import type { Switches } from "./switches.ts";
 import type { ToolSwitches } from "./tool-switches.ts";
@@ -57,6 +58,7 @@ export type HostParts = {
   readonly coordinators: Coordinators;
   readonly work: WorkLedger;
   readonly handoffs: Handoffs;
+  readonly studioWork: StudioWork;
   readonly questions: Questions;
   readonly inbox: Inbox;
   readonly runs: Runs;

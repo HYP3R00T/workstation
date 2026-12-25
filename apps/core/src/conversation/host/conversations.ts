@@ -28,6 +28,7 @@ import {
 } from "../workspace.ts";
 import { HookRefusal } from "./messages.ts";
 import { context, HostPart } from "./part.ts";
+import { fromStudio } from "./studio-work.ts";
 
 export class Conversations extends HostPart {
   /**
@@ -38,7 +39,7 @@ export class Conversations extends HostPart {
     input: CreateConversation,
     from: Provenance,
   ): Promise<ConversationInfo> {
-    const created = await this.#create(input);
+    const created = await this.#create(input, fromStudio(from));
     if (input.message === undefined) return created;
     await this.#sendFirst(created.id, input.message, from, true);
     return this.info(
@@ -71,7 +72,10 @@ export class Conversations extends HostPart {
     void this.host.hooks.run("conversation-end", stored.id, {});
   }
 
-  #create(input: CreateConversation): Promise<ConversationInfo> {
+  #create(
+    input: CreateConversation,
+    ofStudio: boolean,
+  ): Promise<ConversationInfo> {
     return this.store.change(async (state) => {
       if (input.sectionId !== undefined)
         this.store.section(state, input.sectionId);
@@ -83,6 +87,7 @@ export class Conversations extends HostPart {
         titled: input.title !== undefined,
         createdAt: now,
         updatedAt: now,
+        ...(ofStudio ? { ofStudio: {} } : {}),
         ...this.host.models.defaults(state),
         ...this.host.models.projectDefaults(state, input.sectionId),
         ...(state.modelOptions?.fast === true ? { fast: true } : {}),
@@ -375,7 +380,7 @@ export class Conversations extends HostPart {
               context,
             );
       const now = Date.now();
-      const { sideOf: _sideOf, ...rest } = parent;
+      const { sideOf: _sideOf, ofStudio: _ofStudio, ...rest } = parent;
       const stored: StoredConversation = {
         ...rest,
         id: conversation.id,
@@ -449,6 +454,7 @@ export class Conversations extends HostPart {
       hooks: _hooks,
       instructions: _instructions,
       mayChange: _mayChange,
+      ofStudio: _ofStudio,
       failureSeen,
       ...rest
     } = stored;

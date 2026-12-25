@@ -22,6 +22,7 @@ import { replaced } from "../edits.ts";
 import { type StoredConversation, titleFrom } from "../workspace.ts";
 import { hookNotice } from "./hook-points.ts";
 import { context, HostPart } from "./part.ts";
+import { fromStudio } from "./studio-work.ts";
 
 /** A hook or a spending limit held the message back: 422 with its reason, or 428 when the owner's yes would let it through. */
 export class HookRefusal extends WorkspaceError {}
@@ -130,6 +131,11 @@ export class Messages extends HostPart {
         updatedAt: Date.now(),
         ...(title === undefined ? {} : { title, titled: true }),
         ...(by === undefined || by === id ? {} : { delegatedBy: by }),
+        ...(fromStudio(from) &&
+        stored.ofStudio === undefined &&
+        stored.coordinatorOf === undefined
+          ? { ofStudio: {} }
+          : {}),
       };
       return {
         state: {
