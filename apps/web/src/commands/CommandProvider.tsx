@@ -181,11 +181,11 @@ export function CommandProvider({
       if (keys.snapshot().recordingKeys === true) return;
       const chord = chordFromEvent(event, platform);
       if (chord === undefined) return;
-      // Escape in an open menu or list closes that first, not the page behind it.
+      // Escape in an open menu, list or popover closes that first, not the page behind it.
       if (
         chord === "Escape" &&
         document.querySelector(
-          '[role="menu"]:not([data-closed]), [role="listbox"]:not([data-closed])',
+          '[role="menu"]:not([data-closed]), [role="listbox"]:not([data-closed]), [data-slot="popover-content"]:not([data-closed])',
         ) !== null
       )
         return;
