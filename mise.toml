@@ -24,6 +24,10 @@ _.file = ".env"  # Local environment overrides.
 
 # Workstation Dev: this folder's code, live, beside the installed Workstation. pitchfork.toml says what runs, and in-dev.ts
 # keeps it, and pitchfork itself, inside the fence (docs/development.md).
+[tasks.dev]
+description = "Start Core and the page of Workstation Dev together, at http://dev.localhost:5174"
+depends = ["dev:web"]
+
 [tasks."dev:core"]
 description = "Start Core of Workstation Dev"
 run = [
