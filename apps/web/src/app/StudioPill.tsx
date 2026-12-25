@@ -147,6 +147,11 @@ export function StudioPill({
           data-grip=""
           aria-label="Move the message box"
           onPointerDown={drag}
+          // Else the browser drags or selects text instead, and takes the pointer. The focus is for the arrow keys.
+          onMouseDown={(event) => {
+            event.preventDefault();
+            event.currentTarget.focus();
+          }}
           onKeyDown={nudge}
           className="absolute inset-y-0 left-0 grid w-5 cursor-grab touch-none place-items-center rounded-l-[22px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing [&_svg]:size-4"
         >
@@ -164,10 +169,11 @@ export function StudioPill({
               onOpenChat={onOpenChat}
             />
           )}
-          {/* As wide as the pill, so that a list opened from the box is too, and lies over an answer above it. */}
+          {/* As wide as the pill, so that a list opened from the box is too, and lies over an answer above it. Its own
+              edge lies over the grip and lets the pointer through to it. */}
           <div
             className={cn(
-              "relative -mr-1.5 -mb-1.5 -ml-5 shrink-0 pr-1.5 pb-1.5 pl-5",
+              "pointer-events-none relative -mr-1.5 -mb-1.5 -ml-5 shrink-0 pr-1.5 pb-1.5 pl-5 *:pointer-events-auto",
               state === undefined && "-mt-1.5 pt-1.5",
             )}
           >
