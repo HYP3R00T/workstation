@@ -11,6 +11,7 @@ import {
 } from "@workstation/ui";
 import { FileTextIcon, LayoutListIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useSavedText } from "@/state/drafts.ts";
 
 /** What is typed in a box: the saved text until the owner starts typing, and theirs while the box has the cursor. */
 export function useDraft(saved: string) {
@@ -72,12 +73,15 @@ export function Said({ text, empty }: { text: string; empty: string }) {
 
 /** A section's words: a borderless box that grows with what is written, saved when the cursor leaves it. */
 export function Words({
+  place,
   label,
   saved,
   placeholder,
   onSave,
   onDraft,
 }: {
+  /** Names this text among all, to keep what is typed until it is saved. */
+  place: string;
   label: string;
   saved: string;
   placeholder: string;
@@ -85,21 +89,17 @@ export function Words({
   /** What is being typed, before it is saved. */
   onDraft?: (text: string) => void;
 }) {
-  const { draft, setDraft, focus, blur } = useDraft(saved);
+  const { text, setText, ...leaving } = useSavedText(place, saved, onSave);
   return (
     <Textarea
       aria-label={label}
-      value={draft}
+      value={text}
       maxLength={20_000}
       placeholder={placeholder}
-      onFocus={focus}
+      {...leaving}
       onChange={(event) => {
-        setDraft(event.target.value);
+        setText(event.target.value);
         onDraft?.(event.target.value);
-      }}
-      onBlur={() => {
-        blur();
-        if (draft !== saved) onSave(draft);
       }}
       className="min-h-12 resize-none border-0 bg-transparent px-0 py-1 shadow-none focus-visible:ring-0 dark:bg-transparent"
     />

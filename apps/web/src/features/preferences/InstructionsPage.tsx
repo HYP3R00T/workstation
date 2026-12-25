@@ -19,10 +19,14 @@ import {
   SquareArrowOutUpRightIcon,
   Undo2Icon,
 } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
+import { draftOf, useDraft } from "@/state/drafts.ts";
 import { SavedPromptList } from "./SavedPromptList.tsx";
+
+/** Where the words for every conversation are kept until they are saved. */
+const EVERYONE = "instructions.everyone";
 
 type SetBy = "You" | "Workstation" | "Found in files";
 
@@ -136,6 +140,7 @@ export function InstructionsPage({
           title="2. You: for every conversation"
           setBy="You"
           where="Every conversation gets these, Athena too."
+          open={draftOf(EVERYONE) !== undefined}
         >
           {list === undefined ? null : (
             <Everyone text={list.everyone} onSaved={reload} />
@@ -188,9 +193,12 @@ function Row({
   title,
   setBy,
   where,
+  open = false,
   children,
 }: {
   kind: RowKind;
+  /** Whether it starts open. */
+  open?: boolean;
   title: string;
   setBy: SetBy;
   where: string;
@@ -203,6 +211,7 @@ function Row({
       meta={<span className="font-sans">{where}</span>}
       hint={`${setBy}. ${where}`}
       label={title}
+      defaultOpen={open}
       trailing={<KindMark kind={kind} />}
     >
       {children}
@@ -212,9 +221,8 @@ function Row({
 
 /** The owner's instructions for every conversation, saved with `PUT /api/instructions`. */
 function Everyone({ text, onSaved }: { text: string; onSaved: () => void }) {
-  const [draft, setDraft] = useState(text);
+  const [draft, setDraft, revert] = useDraft(EVERYONE, text);
   const [error, setError] = useState<string>();
-  useEffect(() => setDraft(text), [text]);
   const dirty = draft !== text;
   return (
     <form
@@ -238,11 +246,7 @@ function Everyone({ text, onSaved }: { text: string; onSaved: () => void }) {
       )}
       {dirty ? (
         <div className="flex justify-end gap-1">
-          <IconButton
-            label="Revert changes"
-            type="button"
-            onClick={() => setDraft(text)}
-          >
+          <IconButton label="Revert changes" type="button" onClick={revert}>
             <Undo2Icon />
           </IconButton>
           <Button type="submit" size="xs">

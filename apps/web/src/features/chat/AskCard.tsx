@@ -18,6 +18,8 @@ import {
 } from "@workstation/ui";
 import { ClockIcon, MessageCircleQuestionIcon } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useState } from "react";
+import { useDraft } from "@/state/drafts.ts";
+import { KEPT_BOX } from "@/state/typed.ts";
 import { FormFields } from "./FormFields.tsx";
 import { formComplete, startValues } from "./form-values.ts";
 import { SecretCard } from "./SecretCard.tsx";
@@ -29,7 +31,17 @@ const EFFECT_TEXT: Record<NonNullable<AskOption["effect"]>, string> = {
   decline: "Declines it",
 };
 
+/** An answer that is not submitted yet. */
+type Started = {
+  text: string;
+  picked: string[];
+  yes?: boolean;
+  other: string;
+  form: FormAnswer;
+};
+
 export function AskCard({
+  callId,
   question,
   onAnswer,
   plain = false,
@@ -37,6 +49,8 @@ export function AskCard({
   onSave,
   context,
 }: {
+  /** The call that asks: what is filled in is kept under it, the same in every view that shows it. */
+  callId: string;
   question: AskQuestion;
   /** Without its own card, inside one that already frames it (the Inbox). */
   plain?: boolean;
@@ -49,13 +63,15 @@ export function AskCard({
   /** Where the question comes from (project, task, a link), above its title. */
   context?: ReactNode;
 }) {
-  const [text, setText] = useState("");
-  const [picked, setPicked] = useState<string[]>([]);
-  const [yes, setYes] = useState<boolean>();
-  const [other, setOther] = useState("");
-  const [form, setForm] = useState<FormAnswer>(() =>
-    startValues(question.fields),
-  );
+  const [{ text, picked, yes, other, form }, setStarted, drop] =
+    useDraft<Started>(`answer:${callId}`, {
+      text: "",
+      picked: [],
+      other: "",
+      form: startValues(question.fields),
+    });
+  const set = (change: Partial<Started>) =>
+    setStarted((now) => ({ ...now, ...change }));
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string>();
   const multi = question.kind === "multi";
@@ -64,6 +80,7 @@ export function AskCard({
     setSending(true);
     setProblem(undefined);
     const failed = await onAnswer(answer);
+    if (failed === undefined) drop();
     setSending(false);
     setProblem(failed);
   };
@@ -82,14 +99,15 @@ export function AskCard({
   const value = choice();
   const options = question.options ?? [];
   const pick = (id: string) => {
-    setOther("");
-    setPicked((current) =>
-      multi
-        ? current.includes(id)
-          ? current.filter((item) => item !== id)
-          : [...current, id]
-        : [id],
-    );
+    setStarted((now) => ({
+      ...now,
+      other: "",
+      picked: !multi
+        ? [id]
+        : now.picked.includes(id)
+          ? now.picked.filter((item) => item !== id)
+          : [...now.picked, id],
+    }));
   };
   const submit = () => {
     if (value !== undefined && !sending)
@@ -105,7 +123,7 @@ export function AskCard({
       const key = event.key.toLowerCase();
       if (key === "y" || key === "n") {
         event.preventDefault();
-        setYes(key === "y");
+        set({ yes: key === "y" });
       }
       return;
     }
@@ -156,6 +174,7 @@ export function AskCard({
         !plain && "rounded-xl bg-muted/50 p-4",
       )}
       onKeyDown={onKey}
+      {...KEPT_BOX}
     >
       <header className="flex items-start gap-2">
         <MessageCircleQuestionIcon
@@ -194,7 +213,7 @@ export function AskCard({
       {question.kind === "text" ? (
         <Textarea
           value={text}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => set({ text: event.target.value })}
           placeholder="Your answer"
           aria-label="Your answer"
           rows={3}
@@ -206,7 +225,7 @@ export function AskCard({
           fields={question.fields ?? []}
           values={form}
           disabled={sending}
-          onChange={setForm}
+          onChange={(form) => set({ form })}
           onSubmit={submit}
         />
       ) : null}
@@ -219,7 +238,7 @@ export function AskCard({
               type="button"
               aria-pressed={yes === option}
               disabled={sending}
-              onClick={() => setYes(option)}
+              onClick={() => set({ yes: option })}
               className={cn(
                 "flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
                 yes === option
@@ -271,10 +290,12 @@ export function AskCard({
       {(question.kind === "single" || multi) && question.allowOther ? (
         <Input
           value={other}
-          onChange={(event) => {
-            setOther(event.target.value);
-            if (!multi) setPicked([]);
-          }}
+          onChange={(event) =>
+            set({
+              other: event.target.value,
+              ...(multi ? {} : { picked: [] }),
+            })
+          }
           placeholder={
             multi ? "Another answer too" : "Or write your own answer"
           }

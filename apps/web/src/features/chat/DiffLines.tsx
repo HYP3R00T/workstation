@@ -10,6 +10,7 @@ import {
 import { MessageSquarePlusIcon, XIcon } from "lucide-react";
 import { type KeyboardEvent, useState } from "react";
 import { useFetched } from "@/lib/use-fetched.ts";
+import { useDraft } from "@/state/drafts.ts";
 import { prefillComposer } from "@/state/prefill.ts";
 import {
   commentsMessage,
@@ -23,12 +24,18 @@ export type Comments = {
   all: readonly LineComment[];
   /** Sets the comment at its line; an empty one goes. */
   put: (comment: LineComment) => void;
+  /** They are in the message now. */
+  drop: () => void;
 };
 
-export function useComments(): Comments {
-  const [all, setAll] = useState<readonly LineComment[]>([]);
+const NONE: readonly LineComment[] = [];
+
+/** The comments on one change, kept until they are in a message. `of` names the change. */
+export function useComments(of: string): Comments {
+  const [all, setAll, drop] = useDraft(`comments:${of}`, NONE);
   return {
     all,
+    drop,
     put: (comment) =>
       setAll((now) => [
         ...now.filter(
@@ -56,6 +63,7 @@ export function SendComments({
       size="sm"
       onClick={() => {
         prefillComposer(commentsMessage(about, comments.all));
+        comments.drop();
         onDone();
       }}
     >
@@ -111,7 +119,8 @@ export function Lines({
       <div className="w-max min-w-full">
         {lines.map((line, at) => {
           const made = comments?.all.find(
-            (one) => one.path === path && one.at === at,
+            (one) =>
+              one.path === path && one.at === at && one.code === line.text,
           );
           return (
             // biome-ignore lint/suspicious/noArrayIndexKey: the lines of a read diff never move

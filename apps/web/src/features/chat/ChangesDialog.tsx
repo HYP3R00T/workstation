@@ -107,7 +107,7 @@ function Changes({
   const [after, setAfter] = useState<TurnChanges>();
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const comments = useComments();
+  const comments = useComments(`turn:${conversationId}:${from}`);
   const shown = after ?? value;
   const undo = async (redo: boolean, paths?: string[]) => {
     setBusy(true);

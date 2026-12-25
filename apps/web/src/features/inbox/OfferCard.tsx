@@ -4,6 +4,7 @@ import { Button, ErrorLine, StatusIcon, Textarea } from "@workstation/ui";
 import { HammerIcon } from "lucide-react";
 import { useState } from "react";
 import { create } from "@/lib/api.ts";
+import { useDraft } from "@/state/drafts.ts";
 import { decideProposal } from "@/state/inbox.ts";
 
 export function OfferCard({
@@ -18,7 +19,10 @@ export function OfferCard({
   onDone: () => void;
   onOpen: (conversationId: number) => void;
 }) {
-  const [text, setText] = useState(proposal.offer ?? "");
+  const [text, setText, dropText] = useDraft(
+    `offer:${proposal.id}`,
+    proposal.offer ?? "",
+  );
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
   const decide = async (decision: "approve" | "reject" | "never") => {
@@ -26,7 +30,9 @@ export function OfferCard({
     const refused = await decideProposal(proposal.id, decision);
     setBusy(false);
     setProblem(refused);
-    if (refused === undefined) onDone();
+    if (refused !== undefined) return;
+    dropText();
+    onDone();
   };
   const make = async () => {
     setBusy(true);

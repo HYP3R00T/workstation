@@ -26,7 +26,8 @@ import { AppFolders } from "@/components/AppFolders.tsx";
 import { startChoices } from "@/features/agents/start-choices.ts";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { AgentEditor } from "./AgentEditor.tsx";
+import { useOpenEditor } from "@/state/drafts.ts";
+import { AgentEditor, agentDraftKey } from "./AgentEditor.tsx";
 import { AgentRow } from "./AgentRow.tsx";
 import {
   type AgentForm,
@@ -89,10 +90,10 @@ export function AgentsPage({
     reload,
   } = useFetched<AgentDefCatalog>("/api/agent-defs");
   const [error, setError] = useState<string>();
-  const [editing, setEditing] = useState<{
+  const [editing, setEditing] = useOpenEditor<{
     form: AgentForm;
-    existing: string | undefined;
-  }>();
+    existing?: string | undefined;
+  }>("agent.open", ({ form, existing }) => agentDraftKey(form, existing));
   const [filter, setFilter] = useState("");
 
   const run = async (method: string, path: string, body?: unknown) => {

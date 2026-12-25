@@ -10,11 +10,6 @@ export function prefillComposer(text: string): void {
   for (const listener of listeners) listener();
 }
 
-/** Leaves text for the box that takes this one's place, not for this one. */
-export function handOverText(text: string): void {
-  pending = text === "" ? undefined : text;
-}
-
 /** The owner's messages that had not reached the agent, as Stop gives them back: Core drops them with the answer. */
 export const unsent = (
   queued: readonly QueuedMessage[],

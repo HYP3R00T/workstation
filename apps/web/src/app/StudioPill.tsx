@@ -12,13 +12,11 @@ import {
 } from "react";
 import { BoxButton } from "@/features/chat/BoxButton.tsx";
 import { Composer } from "@/features/chat/Composer.tsx";
-import { handOverFiles } from "@/features/chat/use-attached.ts";
 import { useBoxOffers } from "@/features/chat/use-box-offers.ts";
 import { useConversationCommands } from "@/features/chat/use-conversation-commands.ts";
 import { PointButton } from "@/features/studios/PointButton.tsx";
-import { handOverText } from "@/state/prefill.ts";
+import { conversationPlace } from "@/state/message-drafts.ts";
 import { failureText } from "@/state/run-state.ts";
-import { typedNow } from "@/state/typed.ts";
 import type { Conversation } from "./App.tsx";
 import { PillTalk, pillAsks } from "./PillTalk.tsx";
 import { type PillPlace, pillState, placeAt, readPlace } from "./pill.ts";
@@ -58,11 +56,6 @@ export function StudioPill({
   const offers = useBoxOffers(conversation, true);
   useConversationCommands(conversation, true, setProblem);
 
-  const openChat = () => {
-    handOverText(typedNow());
-    handOverFiles();
-    onOpenChat();
-  };
   const move = (next: PillPlace, done: boolean) => {
     setPlace(next);
     if (done) localStorage.setItem(PLACE_KEY, JSON.stringify(next));
@@ -168,7 +161,7 @@ export function StudioPill({
               offers={offers}
               reading={reading}
               onReading={setReading}
-              onOpenChat={openChat}
+              onOpenChat={onOpenChat}
             />
           )}
           {/* As wide as the pill, so that a list opened from the box is too, and lies over an answer above it. */}
@@ -182,15 +175,21 @@ export function StudioPill({
               inside={{
                 start: (
                   <>
-                    <BoxButton label="Open the whole chat" onClick={openChat}>
+                    <BoxButton label="Open the whole chat" onClick={onOpenChat}>
                       <PanelLeftIcon />
                     </BoxButton>
                     <PointButton className="rounded-full" />
                   </>
                 ),
                 below: place.edge === "top",
-                wait: !ready,
               }}
+              // Until then it may still be the conversation from before.
+              place={
+                ready && conversation.selected !== undefined
+                  ? conversationPlace(conversation.selected)
+                  : undefined
+              }
+              wait={!ready}
               attachments
               controls={
                 <ComposerControls

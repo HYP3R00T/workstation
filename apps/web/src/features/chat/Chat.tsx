@@ -21,6 +21,12 @@ import { STATUS } from "@/components/status.ts";
 import { loadedSkills } from "@/features/agents/loaded-skills.ts";
 import { CardsContext } from "@/features/cards/card.ts";
 import { useChangedFiles } from "@/state/changes.ts";
+import { putDraft } from "@/state/drafts.ts";
+import {
+  conversationPlace,
+  giveBackMessage,
+  NEW_CONVERSATION,
+} from "@/state/message-drafts.ts";
 import { FilesContext } from "@/state/viewed-file.ts";
 import { placeOf, workspaceApi } from "@/state/workspace.ts";
 import { AgentTurn } from "./AgentTurn.tsx";
@@ -36,7 +42,7 @@ import {
 } from "./Transcript.tsx";
 import { TurnChangeCard } from "./TurnChangeCard.tsx";
 import { DrawnPictures } from "./transcript-parts.tsx";
-import { Pending } from "./UserMessage.tsx";
+import { editKey, Pending } from "./UserMessage.tsx";
 import { useBoxOffers } from "./use-box-offers.ts";
 import { useCards } from "./use-cards.ts";
 import type { useConversation } from "./use-conversation.ts";
@@ -113,8 +119,10 @@ export function Chat({
     if (onOpen === undefined || !canBranch) return;
     setProblem(undefined);
     void conversation.fork(at, edited).then((result) => {
-      if ("error" in result) setProblem(result.error);
-      else onOpen(result.id);
+      if ("id" in result) return onOpen(result.id);
+      setProblem(result.error);
+      if (edited !== undefined)
+        putDraft(editKey(conversation.conversationId, at), edited);
     });
   };
   const cards = useCards(conversation);
@@ -428,7 +436,15 @@ export function Chat({
               </div>
             ) : null}
             <Composer
-              focusKey={conversation.conversationId}
+              place={
+                draft !== undefined
+                  ? NEW_CONVERSATION
+                  : conversation.requested === undefined
+                    ? undefined
+                    : conversationPlace(conversation.requested)
+              }
+              // A message goes where the stream is, which comes a moment after it was chosen.
+              wait={draft === undefined && conversationId === undefined}
               busy={live.busy}
               {...(live.failure !== undefined &&
               !live.busy &&
@@ -471,6 +487,8 @@ export function Chat({
                 void draft.start(message, carried).then((failed) => {
                   setStarting(undefined);
                   setProblem(failed);
+                  if (failed !== undefined)
+                    giveBackMessage(NEW_CONVERSATION, message, carried);
                 });
               }}
               onStop={stop}

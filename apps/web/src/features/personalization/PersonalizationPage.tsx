@@ -123,6 +123,7 @@ export function PersonalizationPage({
           </div>
           <div className="rounded-xl bg-card px-4 pt-3 pb-2">
             <Words
+              place="personal.about"
               label="More about you"
               saved={personal.about ?? ""}
               placeholder="Interests, how you work, what you want agents to keep in mind"

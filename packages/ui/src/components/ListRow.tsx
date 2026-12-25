@@ -32,6 +32,7 @@ export function ListRow({
   children,
   indent = 0,
   onOpenChange,
+  defaultOpen = false,
   titleClassName,
 }: {
   icon?: ReactNode;
@@ -61,6 +62,8 @@ export function ListRow({
   indent?: 0 | 1;
   /** Told when the row opens or shuts, so heavy content can be built only while open. */
   onOpenChange?: (open: boolean) => void;
+  /** Starts open, as when something inside waits to be saved. */
+  defaultOpen?: boolean;
   /** Gives the name a fixed width, so what follows it lines up down the list. */
   titleClassName?: string;
 }) {
@@ -126,6 +129,7 @@ export function ListRow({
     );
   return (
     <Collapsible
+      defaultOpen={defaultOpen}
       {...(onOpenChange === undefined
         ? {}
         : { onOpenChange: (next: boolean) => onOpenChange(next) })}

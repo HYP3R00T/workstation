@@ -272,6 +272,7 @@ function SectionTree({
       run: () =>
         actions.form({
           title: "Edit section",
+          keep: `section:${section.id}`,
           submit: "Save",
           fields: [
             { id: "name", label: "Name", value: section.name },

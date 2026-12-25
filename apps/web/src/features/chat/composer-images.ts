@@ -17,9 +17,12 @@ export const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 /** All of a message's files together, before they are encoded for sending. */
 export const MAX_FILE_BYTES = 40 * 1024 * 1024;
 
-export type Attached = ImageAttachment & { url: string };
+type Read = ImageAttachment & { url: string };
+type ReadFile = FileAttachment & { size: number };
 
-export type AttachedFile = FileAttachment & { size: number };
+/** One in a message box, by the id it is kept under. */
+export type Attached = Read & { id: string };
+export type AttachedFile = ReadFile & { id: string };
 
 /** The file as a data URL, and the base64 part of it. */
 function readData(file: File): Promise<{ url: string; data: string }> {
@@ -34,12 +37,12 @@ function readData(file: File): Promise<{ url: string; data: string }> {
   });
 }
 
-export const readImage = async (file: File): Promise<Attached> => ({
+export const readImage = async (file: File): Promise<Read> => ({
   mimeType: file.type as ImageAttachment["mimeType"],
   ...(await readData(file)),
 });
 
-export const readFile = async (file: File): Promise<AttachedFile> => ({
+export const readFile = async (file: File): Promise<ReadFile> => ({
   name: file.name,
   size: file.size,
   data: (await readData(file)).data,

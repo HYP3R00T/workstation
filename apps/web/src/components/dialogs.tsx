@@ -3,6 +3,7 @@
 import type { ConversationInfo } from "@workstation/protocol";
 import { DialogShell, Input, Label, Switch, Textarea } from "@workstation/ui";
 import { useEffect, useId, useState } from "react";
+import { useFormDraft } from "@/state/drafts.ts";
 import { workspaceApi } from "@/state/workspace.ts";
 
 export type Field = {
@@ -21,6 +22,8 @@ export type Field = {
 export type FormSpec = {
   title: string;
   description?: string;
+  /** What it is about. With it, what is typed is kept until it is saved or cancelled, but for secrets. */
+  keep?: string;
   fields: Field[];
   submit: string;
   /** Resolves to a problem to show, or undefined to close. */
@@ -36,6 +39,8 @@ export type ConfirmSpec = {
   run: (option: boolean) => Promise<string | undefined>;
 };
 
+const NOTHING: Record<string, string> = {};
+
 export function FormDialog({
   spec,
   onClose,
@@ -43,30 +48,52 @@ export function FormDialog({
   spec: FormSpec | undefined;
   onClose: () => void;
 }) {
-  const [values, setValues] = useState<Record<string, string>>({});
+  const [secrets, setSecrets] = useState<Record<string, string>>({});
+  const [typed, setTyped] = useState<Record<string, string>>({});
+  const start = JSON.stringify(spec?.fields ?? []);
+  const [kept, setKept, dropKept] = useFormDraft<Record<string, string>>(
+    `form:${spec?.keep}`,
+    NOTHING,
+    start,
+  );
+  const isKept = spec?.keep !== undefined;
+  const values: Record<string, string> = {
+    ...Object.fromEntries(
+      (spec?.fields ?? []).map((field) => [field.id, field.value]),
+    ),
+    ...(isKept ? kept : typed),
+    ...secrets,
+  };
+  const change = (field: Field, value: string) =>
+    (field.secret === true ? setSecrets : isKept ? setKept : setTyped)(
+      (now) => ({ ...now, [field.id]: value }),
+    );
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    setValues(
-      Object.fromEntries(
-        (spec?.fields ?? []).map((field) => [field.id, field.value]),
-      ),
-    );
+    if (spec === undefined) return;
+    setSecrets({});
+    setTyped({});
     setProblem(undefined);
     setBusy(false);
   }, [spec]);
+  const cancel = () => {
+    if (isKept) dropKept();
+    onClose();
+  };
   const submit = async () => {
     if (spec === undefined) return;
     setBusy(true);
     const result = await spec.run(values);
     setBusy(false);
-    if (result === undefined) onClose();
+    if (result === undefined) cancel();
     else setProblem(result);
   };
   return (
     <DialogShell
       open={spec !== undefined}
       onClose={onClose}
+      onCancel={cancel}
       size="md"
       title={spec?.title ?? ""}
       {...(spec?.description === undefined
@@ -87,11 +114,7 @@ export function FormDialog({
           autoFocus: index === 0,
           onChange: (
             event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
-          ) =>
-            setValues((current) => ({
-              ...current,
-              [field.id]: event.target.value,
-            })),
+          ) => change(field, event.target.value),
         };
         return (
           <div key={field.id} className="grid gap-1.5">

@@ -277,7 +277,11 @@ export function ProjectSettings({
                 />
               </SettingsRow>
               {project.sandbox === true ? (
-                <ProjectNetwork network={project.network} onChange={patch} />
+                <ProjectNetwork
+                  projectId={project.id}
+                  network={project.network}
+                  onChange={patch}
+                />
               ) : null}
               <ProjectComputer project={project} onChange={patch} />
             </Group>
@@ -337,6 +341,7 @@ export function ProjectSettings({
 
             <Group title="Instructions">
               <TextSetting
+                place={`project.instructions:${project.id}`}
                 label="For every conversation in this project"
                 value={project.instructions ?? ""}
                 multiline
@@ -351,6 +356,7 @@ export function ProjectSettings({
                 }}
               />
               <TextSetting
+                place={`project.lead:${project.id}`}
                 label="For the Lead only"
                 info="lead.md beside the project's notes in the Workstation folder: how its Lead runs this project, read after its profile. The Lead can change it when you ask."
                 value={project.lead ?? ""}

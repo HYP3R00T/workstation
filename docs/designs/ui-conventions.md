@@ -86,3 +86,15 @@ Other agents keep the still `Avatar`: only one face in the list is alive.
 ## Checking a change
 
 Look at the page itself, in light and dark: see [Workstation Dev](../development.md#workstation-dev).
+
+## Drafts
+
+What the owner types and has not sent or saved is kept until it is sent, saved or cleared: going elsewhere in the app, a reload, an update and closing the window lose none of it. `state/drafts.ts` does this for every box, so do not keep a longer text in a `useState` of its own.
+
+- **Messages** (`state/message-drafts.ts`). Every conversation has one draft, whichever box shows it: the chat, a pane beside it, or a studio's pill. Home and the new conversation have one each, and the new conversation keeps its draft when its project changes. A message that Core refuses goes back in its box, with its files.
+- **Question cards** keep what is picked and written under the call that asks, so a card half filled in the Inbox is the same in the chat. Nothing is sent before Submit.
+- **Dialogs and editors** with a longer text open as they were left (`useFormDraft`). Closing keeps, Cancel forgets. A draft counts only while what it changes is as it was, so an old one never brings back what was changed elsewhere since.
+- **Texts saved as the cursor leaves** are also saved when the page goes first (`useSavedText`).
+- **Never kept:** a password, a key or any other secret, and what is typed in a search box.
+
+Drafts stay in the browser or desktop app they were typed in. Texts are in `localStorage`, written a moment after the last key. Pictures and files are in IndexedDB, as `localStorage` holds about 5 MB; one that no draft names is cleared away after a day.

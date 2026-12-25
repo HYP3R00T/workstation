@@ -17,7 +17,6 @@ import {
   useProjectSettingsTarget,
 } from "@/state/project-settings.ts";
 import { useShell } from "@/state/shell.ts";
-import { giveBackTyped } from "@/state/typed.ts";
 import { hashOf, type Place, placeOf } from "./places.ts";
 
 /** How long the app takes to settle on a place it was sent to; moves within it are its own, not yours. */
@@ -126,11 +125,7 @@ export function HistoryHost({
     // After the panes have their first layout, so the place's own panes win.
     else if (hashOf(place) !== latest.current.hash) {
       setTimeout(() => go.current(place), 250);
-      // To the message box of that place, not to the one it takes the place of.
-      setTimeout(giveBackTyped, 250 + SETTLE_MS);
-      return;
     }
-    giveBackTyped();
   }, [coordinator]);
 
   // Back and forward.

@@ -14,20 +14,32 @@ import { BookmarkIcon, PencilIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { FileChip } from "@/features/files/FileChip.tsx";
 import { SelectionChip } from "@/features/studios/SelectionChip.tsx";
+import { useDraft } from "@/state/drafts.ts";
 import { askedPrompt } from "@/state/saved-prompts.ts";
 import { CopyAction } from "./AgentTurn.tsx";
 import type { Outgoing } from "./conversation-state.ts";
 import { MessageImages } from "./MessageImages.tsx";
 import { MarkedText, useAgentNames, useSkillNames } from "./mentions.tsx";
 
+/** Where an edit of a message is kept while it is written. */
+export const editKey = (conversation: number | undefined, item: number) =>
+  `edit:${conversation}:${item}`;
+
 export function EditableUserMessage({
   text,
+  draftKey,
   onEdit,
 }: {
   text: string;
+  draftKey: string;
   onEdit: (text: string) => void;
 }) {
-  const [editing, setEditing] = useState<string>();
+  const [editing, setEditing] = useDraft<string | undefined>(
+    draftKey,
+    undefined,
+  );
+  /** Opened just now, not come back with the page. */
+  const [asked, setAsked] = useState(false);
   if (editing === undefined)
     return (
       <UserMessage
@@ -36,7 +48,10 @@ export function EditableUserMessage({
           <IconButton
             className="text-muted-foreground"
             label="Edit (opens a new branch)"
-            onClick={() => setEditing(text)}
+            onClick={() => {
+              setAsked(true);
+              setEditing(text);
+            }}
           >
             <PencilIcon />
           </IconButton>
@@ -53,7 +68,7 @@ export function EditableUserMessage({
     <div className="ml-auto flex w-[85%] flex-col items-end gap-2">
       <Textarea
         value={editing}
-        autoFocus
+        autoFocus={asked}
         aria-label="Edit message"
         onChange={(event) => setEditing(event.target.value)}
         onKeyDown={(event) => {

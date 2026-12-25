@@ -15,6 +15,7 @@ import { ago } from "@/lib/ago.ts";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { useNow } from "@/lib/use-now.ts";
+import { useSavedText } from "@/state/drafts.ts";
 import { Notes, notesFor } from "./Notes.tsx";
 
 export function Known({ workspace }: { workspace: Workspace | undefined }) {
@@ -122,7 +123,13 @@ function Topic({
 }) {
   const now = useNow(60_000);
   const [open, setOpen] = useState(false);
-  const [text, setText] = useState(topic.text);
+  const { text, setText, ...leaving } = useSavedText(
+    `topic:${topic.name}`,
+    topic.text,
+    (next) => {
+      if (next.trim() !== "") onSave(next);
+    },
+  );
   return (
     <li className="rounded-lg hover:bg-muted/50">
       <div className="flex items-center gap-2 px-2 py-1.5 text-sm">
@@ -150,9 +157,7 @@ function Topic({
             value={text}
             aria-label={topic.name}
             onChange={(event) => setText(event.target.value)}
-            onBlur={() => {
-              if (text.trim() !== "" && text !== topic.text) onSave(text);
-            }}
+            {...leaving}
             className="max-h-96 font-mono text-xs"
           />
         </div>

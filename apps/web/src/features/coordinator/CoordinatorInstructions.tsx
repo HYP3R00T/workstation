@@ -116,6 +116,7 @@ export function Instructions({
       </div>
       <Part title="Instructions">
         <Words
+          place="coordinator.instructions"
           label="Instructions"
           saved={profile.instructions ?? ""}
           placeholder={`What ${profile.name} should focus on, and how to handle or delegate work`}
@@ -152,6 +153,7 @@ export function Instructions({
           }
         >
           <Words
+            place={`coordinator.section:${section.id}`}
             label={section.title}
             saved={section.text}
             placeholder="What it should know or do"
@@ -217,6 +219,7 @@ export function Instructions({
           </p>
         ) : null}
         <Words
+          place="coordinator.operating"
           label="operating.md"
           saved={profile.operating ?? ""}
           placeholder="How she works"

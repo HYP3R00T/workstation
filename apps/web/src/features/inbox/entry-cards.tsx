@@ -171,6 +171,7 @@ export function Question({
           <AskCard
             plain
             key={ask.callId}
+            callId={ask.callId}
             question={ask.question}
             onAnswer={async (answer) => {
               const problem =

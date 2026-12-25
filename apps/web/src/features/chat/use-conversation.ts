@@ -24,6 +24,7 @@ import { forgetAnswers } from "@/lib/kept.ts";
 import { openLine } from "@/lib/live.ts";
 import { holdKey } from "@/lib/page-key.ts";
 import type { Status } from "@/state/connection.ts";
+import { conversationPlace, giveBackMessage } from "@/state/message-drafts.ts";
 import { lookForNewer } from "@/state/newer-page.ts";
 import { prefillComposer, unsent } from "@/state/prefill.ts";
 import { showSignIns } from "@/state/sign-ins.ts";
@@ -108,9 +109,14 @@ export function useConversation(
           (queued) => queued.clientId !== message.clientId,
         ),
       });
-      // A hook refused it, or the person said no to its question: they get their words back.
-      if (answer.status === 422 || answer.status === 428)
-        prefillComposer(message.text);
+      // They get their words back: in its box, or where that is gone in the next one.
+      if (answer.status === 404) prefillComposer(message.text);
+      else
+        giveBackMessage(
+          conversationPlace(message.conversationId),
+          message.text,
+          message.attachments,
+        );
       return answer.problem;
     }
     const outbox = stateRef.current.outbox.map((queued) =>
@@ -423,9 +429,9 @@ export function useConversation(
     if (
       problem === undefined &&
       back.length > 0 &&
-      stateRef.current.conversationId === conversationId
+      conversationId !== undefined
     )
-      prefillComposer(back.join("\n\n"));
+      giveBackMessage(conversationPlace(conversationId), back.join("\n\n"));
     return problem;
   }, []);
 
@@ -494,6 +500,8 @@ export function useConversation(
   const loading = requested !== undefined && state.conversationId !== requested;
   return {
     ...state,
+    /** The conversation asked for, also while it loads. */
+    requested,
     loading,
     outbox,
     items,

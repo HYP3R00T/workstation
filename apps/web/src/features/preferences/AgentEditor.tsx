@@ -32,10 +32,19 @@ import { AgentFace } from "@/components/AgentFace.tsx";
 import { FacePicker } from "@/components/FacePicker.tsx";
 import { ModelSelect } from "@/features/models/ModelSelect.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
+import { useFormDraft } from "@/state/drafts.ts";
 import { type AgentForm, agentFile, NAME, parseAgent } from "./agent-file.ts";
 import { Chips, Field, Swatch } from "./editor-fields.tsx";
 
 const TONES = ["concise", "friendly", "formal"];
+
+type Editing = { view: "form" | "file"; form: AgentForm; text: string };
+
+/** Where an agent's changes are kept until they are saved or discarded; a new one is told by what it is a copy of. */
+export const agentDraftKey = (
+  start: AgentForm,
+  existing: string | undefined,
+) => (existing === undefined ? `agent.new:${start.name}` : `agent:${existing}`);
 
 export function AgentEditor({
   start,
@@ -52,27 +61,34 @@ export function AgentEditor({
   onSave: (name: string, text: string) => Promise<boolean>;
   onClose: () => void;
 }) {
-  const [view, setView] = useState<"form" | "file">("form");
-  const [form, setForm] = useState(start);
-  const [text, setText] = useState(() => agentFile(start));
+  const [{ view, form, text }, setDraft, drop] = useFormDraft<Editing>(
+    agentDraftKey(start, existing),
+    { view: "form", form: start, text: agentFile(start) },
+    JSON.stringify(start),
+  );
+  const change = (patch: Partial<Editing>) =>
+    setDraft((now) => ({ ...now, ...patch }));
+  const close = () => {
+    drop();
+    onClose();
+  };
   const [problem, setProblem] = useState<string>();
   const tools = useFetched<ToolCatalog>("/api/tools").value;
   const skills = useFetched<SkillCatalog>("/api/skills").value;
 
-  const set = (patch: Partial<AgentForm>) => setForm({ ...form, ...patch });
+  const set = (patch: Partial<AgentForm>) =>
+    change({ form: { ...form, ...patch } });
   const switchTo = (next: "form" | "file") => {
     if (next === view) return;
     if (next === "file") {
-      setText(agentFile(form));
       setProblem(undefined);
-      setView("file");
+      change({ view: "file", text: agentFile(form) });
       return;
     }
     const parsed = parseAgent(text);
     if (typeof parsed === "string") return setProblem(parsed);
     setProblem(undefined);
-    setForm(parsed);
-    setView("form");
+    change({ view: "form", form: parsed });
   };
   const nameProblem =
     form.name.trim() === ""
@@ -97,7 +113,7 @@ export function AgentEditor({
     setProblem(undefined);
     if (!(await onSave(name, view === "file" ? text : agentFile(current))))
       return;
-    onClose();
+    close();
   };
 
   const toolGroups = (tools?.groups ?? [])
@@ -115,7 +131,7 @@ export function AgentEditor({
   return (
     <section aria-label="Edit agent" className="flex flex-col gap-4 py-2">
       <div className="flex h-9 items-center gap-2 px-2">
-        <IconButton label="Discard changes" onClick={onClose}>
+        <IconButton label="Discard changes" onClick={close}>
           <Undo2Icon />
         </IconButton>
         <AgentFace
@@ -155,7 +171,7 @@ export function AgentEditor({
           className="mx-2 min-h-96 w-auto rounded-md bg-muted/40 p-3 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
           spellCheck={false}
           value={text}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => change({ text: event.target.value })}
         />
       ) : (
         <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-8 gap-y-5 px-2 max-[1100px]:grid-cols-1">

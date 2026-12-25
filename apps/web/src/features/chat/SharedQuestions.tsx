@@ -108,6 +108,7 @@ function SharedQuestion({
     );
   return (
     <AskCard
+      callId={info.callId}
       question={info.question}
       context={<Origin info={info} onOpen={onOpen} />}
       saved={info.state === "saved"}

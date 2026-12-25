@@ -13,16 +13,14 @@ export function AttachedRow({
   files,
   selection,
   onRemoveSelection,
-  onRemoveImage,
-  onRemoveFile,
+  onRemove,
 }: {
   images: readonly Attached[];
   files: readonly AttachedFile[];
   /** What is selected in the studio beside the chat. */
   selection: StudioSelection | undefined;
   onRemoveSelection: () => void;
-  onRemoveImage: (index: number) => void;
-  onRemoveFile: (index: number) => void;
+  onRemove: (id: string) => void;
 }) {
   if (images.length + files.length === 0 && selection === undefined)
     return null;
@@ -35,9 +33,9 @@ export function AttachedRow({
       )}
       {images.map((image, index) => (
         <Removable
-          key={image.url}
+          key={image.id}
           label={`Remove image ${index + 1}`}
-          onRemove={() => onRemoveImage(index)}
+          onRemove={() => onRemove(image.id)}
         >
           <img
             src={image.url}
@@ -46,12 +44,11 @@ export function AttachedRow({
           />
         </Removable>
       ))}
-      {files.map((file, index) => (
+      {files.map((file) => (
         <Removable
-          // biome-ignore lint/suspicious/noArrayIndexKey: two files may have the same name
-          key={`${file.name}-${index}`}
+          key={file.id}
           label={`Remove ${file.name}`}
-          onRemove={() => onRemoveFile(index)}
+          onRemove={() => onRemove(file.id)}
         >
           <FileChip path={file.name} />
         </Removable>

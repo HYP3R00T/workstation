@@ -24,7 +24,7 @@ export function BranchDialog() {
 function Branch({ id }: { id: number }) {
   const base = `/api/conversations/${id}/branch`;
   const { value, failed } = useFetched<BranchChanges>(base);
-  const comments = useComments();
+  const comments = useComments(`branch:${id}`);
   const files = value?.files ?? NOTHING;
   const sum = (key: "added" | "removed") =>
     files.reduce((all, file) => all + (file[key] ?? 0), 0);

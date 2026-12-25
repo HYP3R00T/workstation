@@ -14,6 +14,7 @@ import { useState } from "react";
 import { ConfirmDialog, type ConfirmSpec } from "@/components/dialogs.tsx";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
+import { useFormDraft, useOpenEditor } from "@/state/drafts.ts";
 import { HookRow } from "./HookRow.tsx";
 
 const TEMPLATE = `---
@@ -26,11 +27,18 @@ say: This holds your address.
 Does this message contain my home address, 12 Elm Street?
 `;
 
+type HookFile = { name?: string; text: string };
+
+const hookDraftKey = ({ name }: HookFile) => `hook:${name ?? ""}`;
+
 export function HooksPage() {
   const { value, failed, reload } = useFetched<HookList>("/api/hooks", 5000);
   const [problem, setProblem] = useState<string>();
   const [confirm, setConfirm] = useState<ConfirmSpec>();
-  const [editing, setEditing] = useState<{ name?: string; text: string }>();
+  const [editing, setEditing] = useOpenEditor<HookFile>(
+    "hook.open",
+    hookDraftKey,
+  );
 
   const run = async (method: string, path: string, body?: unknown) => {
     const refused = await call(method, path, body);
@@ -139,12 +147,19 @@ function HookEditor({
   onSave,
   onClose,
 }: {
-  start: { name?: string; text: string };
+  start: HookFile;
   onSave: (name: string, text: string) => Promise<string | undefined>;
   onClose: () => void;
 }) {
-  const [name, setName] = useState(start.name ?? "");
-  const [text, setText] = useState(start.text);
+  const [{ name, text }, setDraft, drop] = useFormDraft(
+    hookDraftKey(start),
+    { name: start.name ?? "", text: start.text },
+    start.text,
+  );
+  const close = () => {
+    drop();
+    onClose();
+  };
   const [problem, setProblem] = useState<string>();
   return (
     <form
@@ -152,7 +167,7 @@ function HookEditor({
       onSubmit={async (event) => {
         event.preventDefault();
         const refused = await onSave(name.trim(), text);
-        if (refused === undefined) onClose();
+        if (refused === undefined) close();
         else setProblem(refused);
       }}
     >
@@ -162,19 +177,25 @@ function HookEditor({
         value={name}
         disabled={start.name !== undefined}
         required
-        onChange={(event) => setName(event.target.value)}
+        onChange={(event) => {
+          const name = event.target.value;
+          setDraft((now) => ({ ...now, name }));
+        }}
         className="max-w-xs"
       />
       <Textarea
         aria-label="Hook file"
         value={text}
         spellCheck={false}
-        onChange={(event) => setText(event.target.value)}
+        onChange={(event) => {
+          const text = event.target.value;
+          setDraft((now) => ({ ...now, text }));
+        }}
         className="min-h-80 font-mono text-xs"
       />
       <ErrorLine>{problem}</ErrorLine>
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+        <Button type="button" variant="ghost" size="sm" onClick={close}>
           Cancel
         </Button>
         <Button type="submit" size="sm">

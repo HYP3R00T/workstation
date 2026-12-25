@@ -161,6 +161,7 @@ export function PillTalk({
         {asked !== undefined ? (
           <AskCard
             plain
+            callId={asked.callId}
             question={asked.question}
             onAnswer={asked.answer}
             saved={asked.saved}

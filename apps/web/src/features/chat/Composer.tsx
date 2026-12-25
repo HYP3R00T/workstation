@@ -32,15 +32,21 @@ import {
 import { read } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import type { AgentRef } from "@/state/agents.ts";
+import {
+  dropMessage,
+  messageDraft,
+  NOT_PLACED,
+  useGivenText,
+  useMessageDraft,
+} from "@/state/message-drafts.ts";
 import { usePreferences } from "@/state/preferences.tsx";
-import { onPrefill, takePrefill } from "@/state/prefill.ts";
 import type { SkillRef } from "@/state/skills.ts";
-import { KEPT_BOX, useKeepTyped } from "@/state/typed.ts";
+import { KEPT_BOX } from "@/state/typed.ts";
 import { AddMenu } from "./AddMenu.tsx";
 import { AttachedRow } from "./AttachedRow.tsx";
 import { ComposerButtons } from "./ComposerButtons.tsx";
 import { ComposerHint, type Mark } from "./ComposerHint.tsx";
-import { mayFocusComposer, pageSurroundings } from "./composer-focus.ts";
+import { useBoxFocus } from "./composer-focus.ts";
 import { listLabel, suggestionRows } from "./composer-options.ts";
 import { composerAction, type WhenBusy } from "./composer-state.ts";
 import { lonelyAgent, slashName, triggerAt } from "./composer-tokens.ts";
@@ -54,8 +60,6 @@ type Inside = {
   start: ReactNode;
   /** Its list opens under it: there is no room above. */
   below: boolean;
-  /** Nothing can be sent yet. */
-  wait: boolean;
 };
 
 export function Composer({
@@ -72,12 +76,18 @@ export function Composer({
   activeAgent,
   onAgent,
   pathScope,
-  focusKey,
+  place,
+  wait = false,
   inside,
 }: {
   inside?: Inside;
-  /** Changes when another conversation is shown: the box takes focus then, unless the user is busy elsewhere. */
-  focusKey?: unknown;
+  /**
+   * Whose draft it holds (message-drafts.ts); none while that is not known. With another one the box takes focus,
+   * unless the user is busy elsewhere.
+   */
+  place: string | undefined;
+  /** Nothing can be sent yet. */
+  wait?: boolean;
   /** Skills `$` offers, and `$name` marks. */
   skills?: readonly SkillRef[];
   /** Agents `#` offers at the start of a message, and `#name` marks. */
@@ -103,8 +113,9 @@ export function Composer({
   onContinue?: () => void;
 }) {
   const [whenBusy, setWhenBusy] = useState<WhenBusy>("steer");
-  const [draft, setDraft] = useState("");
-  useKeepTyped(draft);
+  const kept = place ?? NOT_PLACED;
+  const [message, setDraft] = useMessageDraft(kept);
+  const draft = message.text;
   const [highlight, setHighlight] = useState(0);
   const [problem, setProblem] = useState<string>();
   const [picking, setPicking] = useState(false);
@@ -123,10 +134,13 @@ export function Composer({
   const spellCheck = preferences.value("appearance.spellCheck") === true;
   const fileInput = useRef<HTMLInputElement>(null);
   const box = useRef<TokenInputHandle>(null);
-  const { attached, files, setAttached, setFiles, holds, attach } = useAttached(
+  const { attached, files, holds, reading, attach, remove } = useAttached(
+    kept,
+    message,
     setProblem,
     () => setTimeout(() => box.current?.focus(), 0),
   );
+  const cannotSend = wait || reading;
   /** Adds text at the end of the draft, on its own, and puts the cursor after it. */
   const insert = (text: string) => {
     setDraft((current) =>
@@ -136,38 +150,24 @@ export function Composer({
     );
     setTimeout(() => box.current?.focus(), 0);
   };
-  // Text another page left for the next message box, such as Ask agent on a project's GitHub list.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `focusKey` is the trigger.
+  // Another conversation's draft is in the box now: what belonged to the one before goes.
   useEffect(() => {
-    const take = () => {
-      const text = takePrefill();
-      if (text === undefined) return;
-      setDraft((current) =>
-        current.trim() === "" ? text : `${text}\n\n${current}`,
-      );
-      setTimeout(() => box.current?.focus(), 0);
-    };
-    take();
-    return onPrefill(take);
-  }, [focusKey]);
+    setHighlight(0);
+    setDismissed(undefined);
+    setProblem(undefined);
+    setCaret(messageDraft(kept).text.length);
+  }, [kept]);
+  useGivenText(place, setDraft, () =>
+    setTimeout(() => box.current?.focus(), 0),
+  );
   const isInside = inside !== undefined;
   // Something was pointed at: the words about it come next.
   useEffect(() => {
     if (isInside && picks.length > 0)
       box.current?.focus({ preventScroll: true });
   }, [isInside, picks]);
-  // Showing a conversation (or the composer mounting) puts the cursor in the box.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `focusKey` is the trigger.
-  useEffect(() => {
-    // Over a studio, the keys are the studio's until the person comes here.
-    if (isInside) return;
-    const frame = setTimeout(() => {
-      const target = box.current;
-      if (target && mayFocusComposer(pageSurroundings(target.element)))
-        target.focus({ preventScroll: true });
-    }, 0);
-    return () => clearTimeout(frame);
-  }, [focusKey]);
+  // Over a studio, the keys are the studio's until the person comes here.
+  useBoxFocus(box, isInside ? undefined : kept, draft.length);
   const { registry, run, applies } = useCommands();
 
   // `/thinking ` (a command with values, its name and a space) lists those values in place of the command list.
@@ -296,7 +296,7 @@ export function Composer({
   });
   const submit = (how: "send" | "steer" | "queue" = "send") => {
     const text = draft.trim();
-    if ((text === "" && !holds) || inside?.wait === true) return;
+    if ((text === "" && !holds) || cannotSend) return;
     // A slash name runs its command or puts in its prompt; anything else is a message.
     if (typed !== undefined && options[selected] !== undefined)
       return options[selected].choose();
@@ -321,9 +321,7 @@ export function Composer({
           }
         : undefined;
     onSend(text, how === "steer" && busy ? "steer" : undefined, carried);
-    setDraft("");
-    setAttached([]);
-    setFiles([]);
+    dropMessage(kept);
     dropSelection();
     setProblem(undefined);
   };
@@ -401,6 +399,8 @@ export function Composer({
     mark === "$" || mark === "@" ? startToken(mark) : put(mark);
   const input = (
     <TokenInput
+      // Undo stays within one draft.
+      key={kept}
       ref={box}
       {...KEPT_BOX}
       data-slot="input-group-control"
@@ -441,17 +441,16 @@ export function Composer({
       files={files}
       selection={selection}
       onRemoveSelection={dropSelection}
-      onRemoveImage={(index) =>
-        setAttached((current) => current.filter((_, at) => at !== index))
-      }
-      onRemoveFile={(index) =>
-        setFiles((current) => current.filter((_, at) => at !== index))
-      }
+      onRemove={remove}
     />
   );
   const buttons = (
     <ComposerButtons
-      action={inside?.wait === true ? { ...action, disabled: true } : action}
+      action={
+        cannotSend && action.primary !== "stop"
+          ? { ...action, disabled: true }
+          : action
+      }
       // No room for the choice in a pill on a phone; Alt+Enter makes it.
       busy={busy && inside === undefined}
       whenBusy={whenBusy}
