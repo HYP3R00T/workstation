@@ -37,15 +37,15 @@ function ScrollBar({
       data-orientation={orientation}
       orientation={orientation}
       className={cn(
-        // Not seen until the pointer is on its line, as every scroll bar of the app (apps/web/src/styles/index.css).
-        "flex touch-none p-0.5 select-none data-horizontal:h-2 data-horizontal:flex-col data-vertical:h-full data-vertical:w-2 [@media(hover:hover)]:not-hover:opacity-0",
+        // Not seen until the pointer is on its line, and with room at the outer edge for a panel's resize handle.
+        "flex touch-none p-px select-none data-horizontal:h-3 data-horizontal:flex-col data-horizontal:pb-[3px] data-vertical:h-full data-vertical:w-3 data-vertical:pr-[3px] [@media(hover:hover)]:not-hover:opacity-0",
         className,
       )}
       {...props}
     >
       <ScrollAreaPrimitive.Thumb
         data-slot="scroll-area-thumb"
-        className="relative flex-1 rounded-full bg-foreground/22 hover:bg-foreground/36"
+        className="relative flex-1 rounded-full bg-border"
       />
     </ScrollAreaPrimitive.Scrollbar>
   );

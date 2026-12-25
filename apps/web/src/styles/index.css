@@ -120,19 +120,16 @@
 }
 
 /*
- * Scroll bars are narrow, have no arrows and are not seen until the pointer is on their line: lib/scrollbars.ts then
- * marks what scrolls with `data-scrollbar`. Without a pointer, as on a touch screen, they stay in sight. Do not set
- * `scrollbar-color` or `scrollbar-width: thin` anywhere: Chromium, and so the desktop app, then draws its own wide bar
- * with arrows and leaves these rules out.
+ * Every scroll bar looks like the shared ScrollArea's (packages/ui/src/ui/scroll-area.tsx): a rounded thumb of 8 pixels
+ * in the border's colour, no arrows, and 3 pixels free at the outer edge, where the handle that resizes a panel begins.
+ * It is not seen until the pointer is on its line: lib/scrollbars.ts then marks what scrolls with `data-scrollbar`.
+ * Without a pointer, as on a touch screen, it stays in sight. Do not set `scrollbar-color` or `scrollbar-width: thin`
+ * anywhere: Chromium, and so the desktop app, then draws its own wide bar with arrows and leaves these rules out.
  */
 @layer base {
-  :root {
-    --scrollbar: color-mix(in oklab, var(--foreground) 22%, transparent);
-    --scrollbar-held: color-mix(in oklab, var(--foreground) 36%, transparent);
-  }
   *::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 12px;
+    height: 12px;
   }
   *::-webkit-scrollbar-button {
     display: none;
@@ -142,26 +139,26 @@
     background: transparent;
   }
   *::-webkit-scrollbar-thumb {
-    background-color: var(--scrollbar);
-    border: 2px solid transparent;
-    background-clip: content-box;
+    background-color: var(--border);
+    border: solid transparent;
+    border-width: 1px 3px 1px 1px;
+    background-clip: padding-box;
     border-radius: 9999px;
+  }
+  *::-webkit-scrollbar-thumb:horizontal {
+    border-width: 1px 1px 3px 1px;
   }
   @media (hover: hover) {
     :not([data-scrollbar], [data-scrollbar] > body)::-webkit-scrollbar-thumb {
       background-color: transparent;
     }
   }
-  *::-webkit-scrollbar-thumb:hover,
-  *::-webkit-scrollbar-thumb:active {
-    background-color: var(--scrollbar-held);
-  }
 
   /* Firefox has only the standard properties, and draws no arrows. */
   @supports not selector(::-webkit-scrollbar) {
     * {
       scrollbar-width: thin;
-      scrollbar-color: var(--scrollbar) transparent;
+      scrollbar-color: var(--border) transparent;
     }
     @media (hover: hover) {
       :not([data-scrollbar]) {
@@ -171,17 +168,18 @@
   }
 }
 
-/* The terminal draws its own scroll bar, 14 pixels wide: the same look on its right side. */
+/* The terminal draws its own scroll bar, 14 pixels wide: the same look. */
 @media (hover: hover) {
   .xterm .xterm-scrollable-element > .scrollbar:not(:hover, :has(.active)) {
     opacity: 0;
   }
 }
 .xterm .xterm-scrollable-element > .scrollbar.vertical > .slider {
+  background-color: var(--border);
   border: solid transparent;
-  border-width: 2px 2px 2px 8px;
+  border-width: 1px 3px;
   background-clip: padding-box;
-  border-radius: 12px 6px 6px 12px;
+  border-radius: 9999px;
 }
 
 /* The agent's answers: a readable rhythm for Markdown without a typography plugin. */
