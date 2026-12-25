@@ -1,7 +1,7 @@
 // What an agent receives, assembled live: every part of its system prompt in the order the model gets it, each with
 // its token count, where it comes from behind an info button, and its file to open. Core builds it with the same
 // functions a turn uses (POST /api/prompt-preview), with the page's unsaved edits applied, so a change on the left of
-// a settings page shows here as it is typed.
+// a settings page shows here as it is typed. Each part is a box that opens and closes.
 import type {
   PromptPreview,
   PromptPreviewRequest,
@@ -10,6 +10,8 @@ import { ErrorLine, IconButton, InfoTip } from "@workstation/ui";
 import { FolderOpenIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { call, request } from "@/lib/api.ts";
+import { PromptBox } from "./PromptBox.tsx";
+import { PromptText } from "./PromptText.tsx";
 
 const SOURCE: Record<string, string> = {
   code: "Workstation's own text, the same for everyone.",
@@ -77,8 +79,10 @@ export function PromptView({
       <div className="flex h-7 items-center gap-1">
         <h3 className="text-sm font-medium">What {name} receives</h3>
         <InfoTip label="About this prompt">
-          The whole system prompt, in order, as the next answer gets it. Edits
-          on the left show here before they are saved.
+          The whole system prompt, in order, as the next answer gets it.
+          {draft === undefined
+            ? null
+            : " Edits on the left show here before they are saved."}
         </InfoTip>
         <div className="flex-1" />
         {preview === undefined ? null : (
@@ -89,55 +93,37 @@ export function PromptView({
       </div>
       <ErrorLine>{problem}</ErrorLine>
       {preview?.segments.map((segment, index) => (
-        <section
+        <PromptBox
           // Two parts can share a level (a profile and its role); their place keeps them apart.
           // biome-ignore lint/suspicious/noArrayIndexKey: the order is the prompt's
           key={`${segment.level}-${index}`}
-          aria-label={segment.label}
-          className="grid min-w-0 gap-1 rounded-xl bg-card px-4 pt-2.5 pb-3"
-        >
-          <div className="flex h-6 items-center gap-1">
-            <h4 className="min-w-0 flex-1 truncate text-xs font-medium">
-              {segment.label}
-            </h4>
-            <span className="text-xs text-muted-foreground tabular-nums">
-              {count(segment.tokens)}
-            </span>
-            <InfoTip label={`Where ${segment.label} comes from`} side="left">
-              {SOURCE[segment.source] ?? segment.source}
-            </InfoTip>
-            {segment.path === undefined ? null : (
+          id={`${segment.level}:${segment.label}`}
+          title={segment.label}
+          count={count(segment.tokens)}
+          about={`Where ${segment.label} comes from`}
+          info={SOURCE[segment.source] ?? segment.source}
+          text={segment.text}
+          actions={
+            segment.path === undefined ? null : (
               <IconButton
                 label={`Open ${segment.path.split("/").at(-1) ?? "file"}'s folder`}
-                className="size-6"
                 onClick={() => void open(segment.path as string)}
               >
                 <FolderOpenIcon />
               </IconButton>
-            )}
-          </div>
-          <pre className="min-w-0 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap text-muted-foreground">
-            {segment.text}
-          </pre>
-        </section>
+            )
+          }
+        />
       ))}
       {preview === undefined ? null : (
         <>
-          <section
-            aria-label="Tools"
-            className="grid min-w-0 gap-1 rounded-xl bg-card px-4 pt-2.5 pb-3"
+          <PromptBox
+            id="tools"
+            title="Tools"
+            count={`${on.length}/${preview.tools.length}`}
+            about="About the tools"
+            info="The tools switched on, and the switch that decided each: its own default, the profile, the machine, the project or the conversation."
           >
-            <div className="flex h-6 items-center gap-1">
-              <h4 className="flex-1 text-xs font-medium">Tools</h4>
-              <span className="text-xs text-muted-foreground tabular-nums">
-                {on.length}/{preview.tools.length}
-              </span>
-              <InfoTip label="About the tools" side="left">
-                The tools switched on, and the switch that decided each: its own
-                default, the profile, the machine, the project or the
-                conversation.
-              </InfoTip>
-            </div>
             <ul className="grid gap-0.5 font-mono text-xs text-muted-foreground">
               {on.map((tool) => (
                 <li key={tool.name} className="flex gap-2">
@@ -150,21 +136,16 @@ export function PromptView({
                 </li>
               ))}
             </ul>
-          </section>
-          <section
-            aria-label="A message"
-            className="grid min-w-0 gap-1 rounded-xl bg-muted/40 px-4 pt-2.5 pb-3"
+          </PromptBox>
+          <PromptBox
+            id="message"
+            title="A message"
+            about="About a message"
+            info="How one of your messages reaches it, in its envelope."
           >
-            <div className="flex h-6 items-center gap-1">
-              <h4 className="flex-1 text-xs font-medium">A message</h4>
-              <InfoTip label="About a message" side="left">
-                How one of your messages reaches it, in its envelope.
-              </InfoTip>
-            </div>
-            <pre className="min-w-0 font-mono text-xs break-words whitespace-pre-wrap text-muted-foreground">
-              {preview.message}
-            </pre>
-          </section>
+            {/* Always as it is sent: the envelope is what there is to see. */}
+            <PromptText raw text={preview.message} />
+          </PromptBox>
         </>
       )}
     </div>

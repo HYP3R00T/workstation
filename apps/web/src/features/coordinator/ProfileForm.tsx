@@ -25,22 +25,20 @@ import {
 import {
   ChevronRightIcon,
   EraserIcon,
+  RotateCcwIcon,
   SquareArrowOutUpRightIcon,
+  TriangleAlertIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Avatar } from "@/components/Avatar.tsx";
 import { ConfirmDialog, type ConfirmSpec } from "@/components/dialogs.tsx";
 import { FacePicker } from "@/components/FacePicker.tsx";
-import { OpenIn } from "@/components/OpenIn.tsx";
+import { OpenFile, OpenIn } from "@/components/OpenIn.tsx";
 import { PromptView } from "@/features/setup/PromptView.tsx";
 import { usePreferences } from "@/state/preferences.tsx";
 import { workspaceApi } from "@/state/workspace.ts";
 import { AthenaTools } from "./AthenaTools.tsx";
-import {
-  ADMIN_MODE_OPTIONS,
-  type Draft,
-  Instructions,
-} from "./CoordinatorInstructions.tsx";
+import { ADMIN_MODE_OPTIONS } from "./admin-modes.ts";
 
 export function ProfileForm({
   profile,
@@ -55,7 +53,6 @@ export function ProfileForm({
   useEffect(() => setName(profile.name), [profile.name]);
   const [problem, setProblem] = useState<string>();
   const [confirm, setConfirm] = useState<ConfirmSpec>();
-  const [draft, setDraft] = useState<Draft>({});
   const [revision, setRevision] = useState(0);
   const save = async (patch: UpdateCoordinator) => {
     setProblem(await workspaceApi.updateCoordinator(patch));
@@ -128,7 +125,7 @@ export function ProfileForm({
           {onTab === undefined ? null : (
             <SettingsRow
               label="Profile"
-              info="Athena is a profile, like the Lead and the worker: the file says who she is and which tools she has. Her name, face and your instructions on this page fill it in. To change the rest, copy the profile on the Agents page: your file replaces it."
+              info="Athena is a profile, like the Lead and the worker: the file says who she is and which tools she has. Her name and face on this page fill it in, and persona.md in her folder says how she is. To change the rest, copy the profile on the Agents page: your file replaces it."
             >
               <IconButton
                 label="Open Athena's profile on the Agents page"
@@ -190,8 +187,47 @@ export function ProfileForm({
           >
             <OpenIn folder={profile.folder} />
           </SettingsRow>
+          {profile.operatingClashed === true ? (
+            <div role="status" className="flex items-center gap-4 px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="flex items-center gap-2 text-sm font-medium">
+                  <TriangleAlertIcon
+                    aria-hidden
+                    className="size-4 shrink-0 text-warning"
+                  />
+                  Two versions in operating.md
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  An update and an edit of yours changed the same lines, so both
+                  are in the file. {profile.name} tidies it at the next message,
+                  or edit it yourself.
+                </p>
+              </div>
+              <span className="inline-flex shrink-0 items-center gap-0.5">
+                {profile.folder === undefined ? null : (
+                  <OpenFile path={`${profile.folder}/operating.md`} />
+                )}
+                <IconButton
+                  label="Replace with Workstation's new version"
+                  onClick={() =>
+                    setConfirm({
+                      title: "Replace operating.md?",
+                      description:
+                        "Workstation's new version takes its place. Your edits in this file go.",
+                      confirm: "Replace",
+                      run: () =>
+                        workspaceApi.updateCoordinator({
+                          resetOperating: true,
+                        }),
+                    })
+                  }
+                >
+                  <RotateCcwIcon />
+                </IconButton>
+              </span>
+            </div>
+          ) : null}
         </SettingsGroup>
-        <Instructions profile={profile} save={save} onDraft={setDraft} />
         <AthenaTools
           name={profile.name}
           onChange={() => setRevision((count) => count + 1)}
@@ -200,7 +236,6 @@ export function ProfileForm({
       <PromptView
         name={profile.name}
         target="coordinator"
-        draft={draft}
         refresh={[
           profile,
           workspace?.projects,

@@ -24,8 +24,8 @@ import {
   XIcon,
 } from "lucide-react";
 import { useState } from "react";
-import { Markdown } from "@/components/Markdown.tsx";
 import { read } from "@/lib/api.ts";
+import { PromptText } from "./PromptText.tsx";
 
 /** The same labels as the live prompt on the coordinator's and a Lead's settings pages. */
 const labelFor = promptLabel;
@@ -48,13 +48,6 @@ function CopyTextButton({ text }: { text: string }) {
         <CopyIcon className="size-3.5" />
       )}
     </IconButton>
-  );
-}
-
-function stripOuterTag(text: string): string {
-  return text.replace(
-    /^\s*<([a-zA-Z0-9_-]+)>\s*\n([\s\S]*?)\n\s*<\/\1>\s*$/,
-    "$2",
   );
 }
 
@@ -154,15 +147,7 @@ export function FinalPromptButton({ id }: { id: number }) {
                     </h3>
                     <CopyTextButton text={section.text} />
                   </div>
-                  {view === "preview" ? (
-                    <div className="min-w-0 text-sm leading-relaxed break-words text-foreground/90">
-                      <Markdown text={stripOuterTag(section.text)} />
-                    </div>
-                  ) : (
-                    <pre className="min-w-0 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap text-muted-foreground">
-                      {section.text}
-                    </pre>
-                  )}
+                  <PromptText text={section.text} raw={view === "source"} />
                 </section>
               ))}
               {prompt === undefined || prompt.tools.length === 0 ? null : (

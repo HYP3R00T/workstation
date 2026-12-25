@@ -57,7 +57,7 @@ export function layerSource(
       return { source: "Preferences, Appearance" };
     case "coordinator":
       return root === undefined
-        ? { source: "Her page" }
+        ? { source: "Her instructions" }
         : file(coordinatorFile(root, "persona"));
     case "profile": {
       if (name === "lead" && root !== undefined)
