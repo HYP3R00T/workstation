@@ -1,31 +1,25 @@
 // A studio on screen: it has everything between the rail and the status bar. A pill over it takes a message, and the
 // whole chat opens as a panel on its left on demand. Both are the same conversation: the coordinator of the studio's
-// project, or Athena, as the panel's menu says.
-import type { Workspace } from "@workstation/protocol";
+// project, or whom the panel's menu names (TalkMenu.tsx).
 import {
   IconButton,
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
 } from "@workstation/ui";
 import { XIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useDefaultLayout } from "react-resizable-panels";
 import { PointButton } from "@/features/studios/PointButton.tsx";
 import { useShell } from "@/state/shell.ts";
-import { placeOf, workspaceApi } from "@/state/workspace.ts";
+import { workspaceApi } from "@/state/workspace.ts";
 import type { Conversation } from "./App.tsx";
 import { StudioPill } from "./StudioPill.tsx";
+import { TalkMenu } from "./TalkMenu.tsx";
+import { talkName, talksOf } from "./talks.ts";
 
 const CHAT = "chat";
 const STUDIO = "studio";
-
-type Talk = { id: number; name: string };
 
 /**
  * Puts the coordinator of the studio's project in the chat when the studio opens, unless an agent showed the studio and
@@ -68,26 +62,6 @@ function useStudioTalk(
   };
 }
 
-/** Who the person can talk to beside a studio: its coordinator, Athena, and the thread that showed it. */
-function talks(
-  workspace: Workspace | undefined,
-  name: string,
-  lead: number | undefined,
-  selected: number | undefined,
-): Talk[] {
-  if (workspace === undefined) return [];
-  const other = placeOf(workspace, selected).conversation;
-  return [
-    ...(lead === undefined ? [] : [{ id: lead, name: `${name} coordinator` }]),
-    { id: workspace.coordinator, name: workspace.profile.name },
-    ...(other === undefined ||
-    other.id === lead ||
-    other.id === workspace.coordinator
-      ? []
-      : [{ id: other.id, name: other.title }]),
-  ];
-}
-
 export function StudioStage({
   conversation,
   studio,
@@ -111,9 +85,9 @@ export function StudioStage({
 }) {
   const { narrow } = useShell();
   const { ready, lead, problem } = useStudioTalk(conversation, studio, stays);
-  const everyone = talks(
+  const talks = talksOf(
     conversation.workspace,
-    name,
+    { id: studio, name },
     lead,
     conversation.selected,
   );
@@ -128,25 +102,11 @@ export function StudioStage({
       className="flex h-full min-h-0 flex-col bg-sidebar"
     >
       <div className="flex shrink-0 items-center gap-1 p-2">
-        <Select
-          value={conversation.selected ?? null}
-          onValueChange={(id) => id !== null && conversation.select(id)}
-          items={everyone.map((item) => ({ value: item.id, label: item.name }))}
-        >
-          <SelectTrigger
-            aria-label="Who you talk to"
-            className="min-w-0 flex-1 border-0 font-medium"
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {everyone.map((item) => (
-              <SelectItem key={item.id} value={item.id}>
-                {item.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <TalkMenu
+          talks={talks}
+          selected={conversation.selected}
+          onSelect={conversation.select}
+        />
         <PointButton />
         <IconButton label="Close the chat" onClick={() => onOpenChange(false)}>
           <XIcon />
@@ -191,10 +151,7 @@ export function StudioStage({
                 ready && conversation.conversationId === conversation.selected
               }
               problem={problem}
-              name={
-                everyone.find((item) => item.id === conversation.selected)
-                  ?.name ?? name
-              }
+              name={talkName(talks, conversation.selected) ?? name}
               onOpenChat={() => onOpenChange(true)}
             />
           )}
