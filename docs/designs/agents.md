@@ -206,13 +206,13 @@ A new conversation starts as the agent its project names, or else the machine's,
 
 Tools, skills, agents and hooks are switched at three levels: the machine, a project, a conversation. The most specific level that says something wins, and clearing it goes back to the level below. All three are read by `apps/core/src/shared/switches.ts`.
 
-## Cards and the search
-
 **One tool for what belongs together.** A tool has several actions where they are about one thing: `admin_organize` for projects, sections and conversations, `admin_settings`, `admin_self` for a coordinator's own notes and files, `admin_work` for the ledger and the questions, `admin_dev` for Workstation's own development, `make` for everything that is a file, and `trace` also for what was spent. Until 2026-12-25 these were 17 more tools. What a call needs is still decided by its action: the Admin mode, a card, or being Athena. The cost is that actions of one tool share one switch.
 
 The old names still count where someone wrote them down (`shared/renamed-tools.ts`): a switch that was off keeps the whole tool it went into off until someone switches that one, a switch that was on gives nothing more, a hook for an old tool still runs on its calls alone, and an agent whose own instructions name one is told what it is called now.
 
 **What a list shows.** A conversation's tools, on its setup, leave out what no switch makes work there: tools only for workers or only for Athena, those that wait for something to be set up in Preferences, and on Claude Code those whose work it does itself. The test tool `stub_report` is there only with the scripted model.
+
+## Cards and the search
 
 A tool, a skill and a studio can each have a card: when to use it, when something else is better, and what it goes well with. A tool's is beside its entry in its group, a skill's is `when-to-use`, `when-not-to-use` and `goes-with` in its frontmatter, and a studio's is `card` in `studio.json`. Cards are not part of the prompt. People see them where they switch the thing.
 
