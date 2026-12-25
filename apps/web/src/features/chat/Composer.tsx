@@ -48,19 +48,14 @@ import { SuggestionList } from "./SuggestionList.tsx";
 import { TokenInput, type TokenInputHandle } from "./TokenInput.tsx";
 import { useAttached } from "./use-attached.ts";
 
-/** Four lines of 20px in a row; then it scrolls. */
-const ROW =
-  "my-1.5 max-h-20 min-h-5 px-2 text-sm leading-5 max-sm:text-base max-sm:leading-5";
-
-/** The box as one row that grows, inside something else: a studio's pill. */
-type Row = {
-  /** Before the text. */
+/** The box inside something else that draws its edge: a studio's pill. */
+type Inside = {
+  /** Beside the "+", under the text. */
   start: ReactNode;
   /** Its list opens under it: there is no room above. */
   below: boolean;
   /** Nothing can be sent yet. */
   wait: boolean;
-  onText: (text: string) => void;
 };
 
 export function Composer({
@@ -78,9 +73,9 @@ export function Composer({
   onAgent,
   pathScope,
   focusKey,
-  row,
+  inside,
 }: {
-  row?: Row;
+  inside?: Inside;
   /** Changes when another conversation is shown: the box takes focus then, unless the user is busy elsewhere. */
   focusKey?: unknown;
   /** Skills `$` offers, and `$name` marks. */
@@ -110,8 +105,6 @@ export function Composer({
   const [whenBusy, setWhenBusy] = useState<WhenBusy>("steer");
   const [draft, setDraft] = useState("");
   useKeepTyped(draft);
-  const onText = row?.onText;
-  useEffect(() => onText?.(draft), [onText, draft]);
   const [highlight, setHighlight] = useState(0);
   const [problem, setProblem] = useState<string>();
   const [picking, setPicking] = useState(false);
@@ -157,16 +150,17 @@ export function Composer({
     take();
     return onPrefill(take);
   }, [focusKey]);
-  const inRow = row !== undefined;
+  const isInside = inside !== undefined;
   // Something was pointed at: the words about it come next.
   useEffect(() => {
-    if (inRow && picks.length > 0) box.current?.focus({ preventScroll: true });
-  }, [inRow, picks]);
+    if (isInside && picks.length > 0)
+      box.current?.focus({ preventScroll: true });
+  }, [isInside, picks]);
   // Showing a conversation (or the composer mounting) puts the cursor in the box.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `focusKey` is the trigger.
   useEffect(() => {
     // Over a studio, the keys are the studio's until the person comes here.
-    if (inRow) return;
+    if (isInside) return;
     const frame = setTimeout(() => {
       const target = box.current;
       if (target && mayFocusComposer(pageSurroundings(target.element)))
@@ -302,7 +296,7 @@ export function Composer({
   });
   const submit = (how: "send" | "steer" | "queue" = "send") => {
     const text = draft.trim();
-    if ((text === "" && !holds) || row?.wait === true) return;
+    if ((text === "" && !holds) || inside?.wait === true) return;
     // A slash name runs its command or puts in its prompt; anything else is a message.
     if (typed !== undefined && options[selected] !== undefined)
       return options[selected].choose();
@@ -351,7 +345,7 @@ export function Composer({
         // A skill or a path: Enter and Tab both take the highlighted row.
         const row = options[selected];
         if (
-          row !== undefined &&
+          inside !== undefined &&
           (event.key === "Tab" || (event.key === "Enter" && !event.shiftKey)) &&
           !event.nativeEvent.isComposing
         ) {
@@ -432,10 +426,11 @@ export function Composer({
         void attach(event.clipboardData.files);
       }}
       className={cn(
-        row === undefined
+        inside === undefined
           ? "max-h-60 min-h-[2.75rem] px-4 pt-3 pb-1 text-(length:--chat-text) leading-relaxed"
-          : ROW,
-        "w-full overflow-y-auto break-words whitespace-pre-wrap outline-none data-[empty=true]:before:pointer-events-none data-[empty=true]:before:text-muted-foreground data-[empty=true]:before:content-[attr(data-placeholder)]",
+          : // Four lines of 20px, then it scrolls.
+            "mt-2 mb-1.5 max-h-20 min-h-5 px-2.5 text-sm leading-5 max-sm:text-base max-sm:leading-5",
+        "w-full overflow-x-hidden overflow-y-auto wrap-anywhere whitespace-pre-wrap outline-none data-[empty=true]:before:pointer-events-none data-[empty=true]:before:text-muted-foreground data-[empty=true]:before:content-[attr(data-placeholder)]",
       )}
     />
   );
@@ -455,9 +450,9 @@ export function Composer({
   );
   const buttons = (
     <ComposerButtons
-      action={row?.wait === true ? { ...action, disabled: true } : action}
-      // A row has no room for the choice; Alt+Enter makes it.
-      busy={busy && row === undefined}
+      action={inside?.wait === true ? { ...action, disabled: true } : action}
+      // No room for the choice in a pill on a phone; Alt+Enter makes it.
+      busy={busy && inside === undefined}
       whenBusy={whenBusy}
       sendKey={sendKey}
       onWhenBusy={setWhenBusy}
@@ -465,15 +460,44 @@ export function Composer({
       onContinue={onContinue}
     />
   );
+  const bar = (
+    <>
+      <AddMenu
+        upload={attachments}
+        paths={pathScope !== undefined}
+        agents={agents.length > 0}
+        draft={draft}
+        onFiles={() => setPicking(true)}
+        onUpload={() => fileInput.current?.click()}
+        onChoose={chooseMark}
+      />
+      {inside?.start}
+      <div className="flex-1" />
+      {blind && attached.length > 0 && problem === undefined ? (
+        <span role="status" className="text-xs text-warning">
+          This model can't see pictures.
+        </span>
+      ) : null}
+      {problem !== undefined ? (
+        <span role="alert" className="text-xs text-destructive">
+          {problem}
+        </span>
+      ) : null}
+      {controls}
+      <DictateButton onText={insert} onProblem={setProblem} />
+      {buttons}
+    </>
+  );
   return (
     <div
       className={cn(
         "shrink-0",
-        row !== undefined ? "" : showHint ? "px-4 pb-2" : "px-4 pb-4",
+        inside !== undefined ? "" : showHint ? "px-4 pb-2" : "px-4 pb-4",
       )}
     >
       <form
-        className="relative mx-auto max-w-3xl"
+        // Inside something, a list is as wide as that, and lies against its edge.
+        className={inside === undefined ? "relative mx-auto max-w-3xl" : ""}
         onFocus={() => setFocused(true)}
         onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget as Node | null))
@@ -501,25 +525,15 @@ export function Composer({
             options={options}
             selected={selected}
             onHighlight={setHighlight}
-            below={row?.below === true}
+            below={inside?.below === true}
           />
         ) : null}
-        {row !== undefined ? (
+        {inside !== undefined ? (
           <>
             {holding}
-            {problem === undefined ? null : (
-              <p role="alert" className="px-2 py-1 text-xs text-destructive">
-                {problem}
-              </p>
-            )}
-            <div className="flex items-end gap-0.5">
-              <div className="flex h-8 shrink-0 items-center gap-0.5">
-                {row.start}
-              </div>
-              <div className="min-w-0 flex-1">{input}</div>
-              <div className="flex h-8 shrink-0 items-center gap-1">
-                {buttons}
-              </div>
+            {input}
+            <div className="flex min-w-0 items-center gap-1 pr-0.5 pl-1">
+              {bar}
             </div>
           </>
         ) : (
@@ -534,33 +548,11 @@ export function Composer({
               align="block-end"
               className="cursor-default gap-1 px-2.5 pb-2.5 font-normal"
             >
-              <AddMenu
-                upload={attachments}
-                paths={pathScope !== undefined}
-                agents={agents.length > 0}
-                draft={draft}
-                onFiles={() => setPicking(true)}
-                onUpload={() => fileInput.current?.click()}
-                onChoose={chooseMark}
-              />
-              <div className="flex-1" />
-              {blind && attached.length > 0 && problem === undefined ? (
-                <span role="status" className="text-xs text-warning">
-                  This model can't see pictures.
-                </span>
-              ) : null}
-              {problem !== undefined ? (
-                <span role="alert" className="text-xs text-destructive">
-                  {problem}
-                </span>
-              ) : null}
-              {controls}
-              <DictateButton onText={insert} onProblem={setProblem} />
-              {buttons}
+              {bar}
             </InputGroupAddon>
           </InputGroup>
         )}
-        {showHint && row === undefined ? (
+        {showHint && inside === undefined ? (
           <ComposerHint
             lit={hint}
             paths={pathScope !== undefined}

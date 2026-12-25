@@ -19,6 +19,14 @@ test("a dragged pill keeps to the edge it is nearest to, and never leaves the st
   });
 });
 
+test("a pill let go near the middle is in the exact middle", () => {
+  const at = (x: number) =>
+    placeAt({ x, y: 530, width: 400, height: 50 }, studio).x;
+  assert.equal(at(310), 0.5);
+  assert.equal(at(286), 0.5);
+  assert.equal(at(330), 0.53);
+});
+
 test("a place that was kept comes back, and a broken one is the middle of the bottom", () => {
   const place = { x: 0.2, edge: "top", off: 30 };
   assert.deepEqual(readPlace(JSON.stringify(place)), place);

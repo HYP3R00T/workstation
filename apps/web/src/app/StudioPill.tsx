@@ -1,7 +1,8 @@
-// The pill over a studio: a message to its agent without leaving what is on screen. It grows with what is typed, up to
-// four lines, says in one line how the agent stands, and is dragged out of the way by its left edge. Its message box is the chat's own. The answers are in the
-// whole chat, which its first button opens.
-import { cn, IconButton, StatusIcon, STATUS as WORK } from "@workstation/ui";
+// The pill over a studio: a message to its agent without leaving what is on screen. The text has its whole width, with the
+// buttons and the model under it, as in the chat, whose message box it is. It grows down or up with the text, to four
+// lines, and says in one line how the agent stands. Its left edge drags it out of the way. The answers are in the whole
+// chat, which a button opens.
+import { cn, StatusIcon, STATUS as WORK } from "@workstation/ui";
 import { GripVerticalIcon, PanelLeftIcon } from "lucide-react";
 import {
   type KeyboardEvent,
@@ -10,6 +11,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { BoxButton } from "@/features/chat/BoxButton.tsx";
 import { Composer } from "@/features/chat/Composer.tsx";
 import { handOverFiles } from "@/features/chat/use-attached.ts";
 import { useBoxOffers } from "@/features/chat/use-box-offers.ts";
@@ -20,11 +22,9 @@ import { failureText } from "@/state/run-state.ts";
 import { typedNow } from "@/state/typed.ts";
 import type { Conversation } from "./App.tsx";
 import { type PillPlace, pillState, placeAt, readPlace } from "./pill.ts";
+import { ComposerControls } from "./SplitView.tsx";
 
 const PLACE_KEY = "workstation.studio.pill";
-/** From this many letters on, the pill is wider. */
-const LONG = 36;
-
 export function StudioPill({
   conversation,
   ready,
@@ -41,7 +41,6 @@ export function StudioPill({
   onOpenChat: () => void;
 }) {
   const { live, items, send, stop } = conversation;
-  const [text, setText] = useState("");
   const [problem, setProblem] = useState<string>();
   const [place, setPlace] = useState<PillPlace>(() =>
     readPlace(localStorage.getItem(PLACE_KEY)),
@@ -124,7 +123,6 @@ export function StudioPill({
         : undefined);
   const stopped = live.failure?.reason === "aborted";
   const state = pillState({ live, items, answered, stopped, problem: wrong });
-  const wide = text.length > LONG || text.includes("\n");
   return (
     <>
       {/* Over the studio's frame, which would take the pointer when it is dragged there. */}
@@ -132,15 +130,14 @@ export function StudioPill({
       <section
         ref={pill}
         aria-label={`Message ${name}`}
-        data-dragging={dragging || undefined}
         style={{
           // Its width in a variable, so that it stays whole inside the studio wherever it was put.
-          ["--w" as string]: `min(${wide ? 600 : 460}px, 100% - 24px)`,
+          ["--w" as string]: `min(600px, 100% - 24px)`,
           width: "var(--w)",
           left: `clamp(12px, ${place.x * 100}% - var(--w) / 2, 100% - var(--w) - 12px)`,
           [place.edge]: `min(${place.off}px, 50%)`,
         }}
-        className="absolute z-10 flex rounded-[22px] bg-popover p-1.5 text-popover-foreground shadow-[0_8px_30px_rgb(0_0_0/0.28)] ring-1 ring-foreground/12 transition-[width,left] duration-(--motion-duration) data-dragging:transition-none"
+        className="absolute z-10 rounded-[22px] bg-popover p-1.5 pl-5 text-popover-foreground shadow-[0_8px_30px_rgb(0_0_0/0.28)] ring-1 ring-foreground/12"
       >
         {/* The whole left edge, so that it is in the middle however high the pill is. */}
         <button
@@ -149,7 +146,7 @@ export function StudioPill({
           aria-label="Move the message box"
           onPointerDown={drag}
           onKeyDown={nudge}
-          className="grid w-6 shrink-0 cursor-grab touch-none place-items-center rounded-l-2xl text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing [&_svg]:size-4"
+          className="absolute inset-y-0 left-0 grid w-5 cursor-grab touch-none place-items-center rounded-l-[22px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing [&_svg]:size-4"
         >
           <GripVerticalIcon />
         </button>
@@ -170,20 +167,25 @@ export function StudioPill({
             </button>
           )}
           <Composer
-            row={{
+            inside={{
               start: (
                 <>
-                  <IconButton label="Open the whole chat" onClick={openChat}>
+                  <BoxButton label="Open the whole chat" onClick={openChat}>
                     <PanelLeftIcon />
-                  </IconButton>
-                  <PointButton />
+                  </BoxButton>
+                  <PointButton className="rounded-full" />
                 </>
               ),
               below: place.edge === "top",
               wait: !ready,
-              onText: setText,
             }}
             attachments
+            controls={
+              <ComposerControls
+                conversation={conversation}
+                id={conversation.conversationId}
+              />
+            }
             busy={live.busy}
             placeholder={`Message ${name}…`}
             skills={offers.skills}

@@ -8,6 +8,8 @@ export type PillPlace = { x: number; edge: "top" | "bottom"; off: number };
 const START: PillPlace = { x: 0.5, edge: "bottom", off: 18 };
 /** The least room between it and the studio's edges. */
 const ROOM = 8;
+/** This near to the middle, it goes to the middle. */
+const NEAR = 16;
 
 export function readPlace(kept: string | null): PillPlace {
   try {
@@ -31,7 +33,10 @@ export function placeAt(
   const below = studio.height - box.y - box.height;
   const edge = box.y < below ? "top" : "bottom";
   return {
-    x: Math.min(1, Math.max(0, x)),
+    x:
+      Math.abs(x - 0.5) * studio.width <= NEAR
+        ? 0.5
+        : Math.min(1, Math.max(0, x)),
     edge,
     off: Math.max(ROOM, Math.round(edge === "top" ? box.y : below)),
   };
