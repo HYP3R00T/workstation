@@ -16,6 +16,7 @@ import { label, stands, taskRows } from "@/features/tasks/task-text.ts";
 import { call } from "@/lib/api.ts";
 import { useNow } from "@/lib/use-now.ts";
 import { elapsed } from "@/state/run-state.ts";
+import { threadButton } from "@/state/threads-ahead.ts";
 import { placeOf } from "@/state/workspace.ts";
 import { type LiveState, liveWork } from "./live-work.ts";
 
@@ -103,6 +104,7 @@ export function Running({
                   <button
                     type="button"
                     onClick={() => onOpen(conversationId)}
+                    {...threadButton(conversationId)}
                     className="flex w-full items-center gap-2 rounded-md px-1 text-left text-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <StatusIcon status={SECTION[group.state].status} />

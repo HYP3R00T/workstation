@@ -54,6 +54,7 @@ export function AthenaRow({
         strong
         selected={selected}
         onOpen={(event) => actions.open(workspace.coordinator, event.altKey)}
+        opens={workspace.coordinator}
         contextOnly
         menu={[
           {

@@ -4,6 +4,7 @@ import type { ConversationInfo, Workspace } from "@workstation/protocol";
 import { cn } from "@workstation/ui";
 import { type MouseEvent, type ReactNode, useState } from "react";
 import { runState } from "@/state/run-state.ts";
+import { threadButton } from "@/state/threads-ahead.ts";
 import { projectName } from "./in-project.ts";
 import { conversationMenu, MoreMenu, WithContextMenu } from "./list-menus.tsx";
 import type { Actions, Entry } from "./list-types.ts";
@@ -87,6 +88,7 @@ export function ConversationList({
               selected={conversation.id === selectedId}
               {...mark}
               onOpen={(event) => actions.open(conversation.id, event.altKey)}
+              opens={conversation.id}
               menuLabel={`${conversation.title} options`}
               menu={conversationMenu(
                 conversation,
@@ -135,6 +137,7 @@ export function Row({
   trailing,
   note,
   onOpen,
+  opens,
   menu,
   menuLabel,
   contextOnly = false,
@@ -163,6 +166,8 @@ export function Row({
   note?: string;
   /** A click on the row; Alt+click on a conversation's row opens it to the side. */
   onOpen?: (event: MouseEvent) => void;
+  /** The conversation a click opens, which is read while the pointer rests on the row. */
+  opens?: number | undefined;
   menu?: Entry[];
   menuLabel?: string;
   /** The menu opens by right-click only: no "…" button on the row. */
@@ -235,6 +240,7 @@ export function Row({
           className={className}
           style={{ paddingLeft: inset }}
           onClick={onOpen}
+          {...(opens === undefined ? {} : threadButton(opens))}
           title={title}
           aria-current={selected ? "page" : undefined}
           aria-expanded={expanded}

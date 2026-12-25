@@ -63,6 +63,13 @@ A selected row has the raised fill, hover the same fill weaker, keyboard focus t
 
 Every theme meets WCAG AA: 4.5:1 for text and 3:1 for the accent, the focus ring and status colours. `themeTokens` raises colours that fall short, in the owner's themes too, and `packages/protocol/src/themes.test.ts` checks every built-in theme with every accent.
 
+## Quick
+
+- What a click will show is read while the pointer rests on the button (`lib/ahead.ts`): a conversation's row (`threadButton`), an area of the rail, a page of Preferences. A new row or page that opens something does the same. Only read this way what may be read freely: pointing never starts a program, wakes a studio, marks something as seen or costs tokens.
+- A page that is opened again within a minute shows its last answer at once and reads it anew (`lib/kept.ts`, behind `useFetched`). Every change made from the page forgets what was kept.
+- Nothing that takes longer than a frame or two runs in the page itself: Home's places are painted in a worker, and a language's first highlighting waits for a quiet moment.
+- No live blur over a picture or behind something that scrolls (`backdrop-blur`), which is drawn anew in every frame. Where a blurred background is wanted, use a picture that is blurred already.
+
 ## Checking a change
 
 Look at the page itself, in light and dark: see [Workstation Dev](../development.md#workstation-dev).

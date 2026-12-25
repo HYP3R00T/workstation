@@ -26,6 +26,7 @@ import { useStudioJobs } from "@/features/studios/runtime.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { useNow } from "@/lib/use-now.ts";
 import { elapsed } from "@/state/run-state.ts";
+import { threadButton } from "@/state/threads-ahead.ts";
 import { askedTrace } from "@/state/trace.ts";
 import { placeOf } from "@/state/workspace.ts";
 
@@ -249,6 +250,7 @@ function Row({
       <button
         type="button"
         onClick={() => onOpen(id)}
+        {...threadButton(id)}
         className={cn(
           className,
           "min-w-0 flex-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring",

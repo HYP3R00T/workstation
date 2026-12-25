@@ -6,6 +6,7 @@ import { BotIcon, HistoryIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ago, agoPhrase } from "@/lib/ago.ts";
 import { elapsed, type RunState, runState } from "@/state/run-state.ts";
+import { threadButton } from "@/state/threads-ahead.ts";
 import { Row } from "./ConversationRow.tsx";
 import { FoundLines } from "./FoundLines.tsx";
 import { inProject } from "./in-project.ts";
@@ -128,6 +129,7 @@ export function FocusedThreads({
           label="Lead"
           selected={coordinatorSelected}
           onOpen={(event) => actions.openCoordinator(project, event.altKey)}
+          opens={project.coordinator}
           contextOnly
           menu={projectMenu(
             project,
@@ -262,6 +264,7 @@ function ThreadRow({
           type="button"
           aria-current={selected ? "page" : undefined}
           onClick={(event) => actions.open(info.id, event.altKey)}
+          {...threadButton(info.id)}
           className="flex min-w-0 flex-1 items-start gap-2 rounded-lg py-1.5 pr-8 pl-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
         >
           <span className="mt-0.5 flex">

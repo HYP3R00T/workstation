@@ -29,6 +29,7 @@ import {
   lastQuestion,
 } from "@/state/board.ts";
 import { markInboxRead } from "@/state/inbox.ts";
+import { threadButton } from "@/state/threads-ahead.ts";
 
 /** The board's five columns for one project. */
 export function ProjectBoard({
@@ -184,6 +185,7 @@ export function BoardCard({
       <button
         type="button"
         onClick={onOpen}
+        {...threadButton(card.conversation.id)}
         aria-label={`Open ${card.conversation.title}`}
         className="absolute inset-0 rounded-lg outline-none"
       />

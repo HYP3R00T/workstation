@@ -56,7 +56,13 @@ type Action =
       live: Live;
       text: LiveText | undefined;
     }
-  | { type: "switch"; requested: number | undefined; keepStatus: boolean }
+  | {
+      type: "switch";
+      requested: number | undefined;
+      keepStatus: boolean;
+      /** Its newest messages, when they were read before the click. */
+      ahead: Page | undefined;
+    }
   | { type: "workspace"; workspace: Workspace }
   | { type: "items"; items: Item[] }
   | { type: "live"; live: Live }
@@ -100,8 +106,11 @@ export function saveOutbox(key: string, outbox: Outgoing[]): void {
 }
 
 function withItems(items: Map<number, Item>, added: Item[]): Map<number, Item> {
+  const fresh = added.filter((item) => !items.has(item.id));
+  // The same map when there is nothing new, so that the transcript is not sorted and drawn again for it.
+  if (fresh.length === 0) return items;
   const next = new Map(items);
-  for (const item of added) if (!next.has(item.id)) next.set(item.id, item);
+  for (const item of fresh) next.set(item.id, item);
   return next;
 }
 
@@ -121,6 +130,23 @@ export function settleOutbox(
     (message) => message.state === "sending" || !known.has(message.clientId),
   );
   return next.length === outbox.length ? outbox : next;
+}
+
+/** A conversation not opened before, as it shows from the messages read ahead until its snapshot comes. */
+function shownAhead(
+  { workspace }: State,
+  { requested, ahead }: Extract<Action, { type: "switch" }>,
+): Shown | undefined {
+  if (ahead === undefined) return undefined;
+  const busy = workspace?.conversations.some(
+    (item) => item.id === requested && item.busy,
+  );
+  return {
+    items: withItems(new Map(), ahead.items),
+    before: ahead.before,
+    live: busy === true ? { ...EMPTY_LIVE, busy } : EMPTY_LIVE,
+    text: undefined,
+  };
 }
 
 export function reducer(state: State, action: Action): State {
@@ -150,7 +176,7 @@ export function reducer(state: State, action: Action): State {
       const known =
         action.requested === undefined
           ? undefined
-          : cache.get(action.requested);
+          : (cache.get(action.requested) ?? shownAhead(state, action));
       return {
         ...state,
         ...(action.keepStatus ? {} : { status: "connecting" as Status }),

@@ -49,9 +49,11 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Avatar } from "@/components/Avatar.tsx";
 import { SkillIcon } from "@/components/icons.ts";
 import { ProjectIcon } from "@/components/ProjectIcon.tsx";
+import { ahead } from "@/lib/ahead.ts";
 import { HERE, worded } from "@/lib/here.ts";
 import { tabNow, useOnClaudeCode } from "@/state/mode.ts";
 import { useProjectSettingsTarget } from "@/state/project-settings.ts";
+import { readPreferences, readProjectSettings } from "./ahead.ts";
 import {
   revealSetting,
   type SearchEntry,
@@ -219,6 +221,7 @@ export function PreferencesNav({
         type="button"
         aria-current={tab === id ? "page" : undefined}
         onClick={() => onTab(id)}
+        {...ahead(() => readPreferences(id))}
         className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left outline-none hover:bg-sidebar-accent/60 focus-visible:ring-2 focus-visible:ring-sidebar-ring aria-[current=page]:bg-sidebar-accent"
       >
         {id === "coordinator" && coordinator !== undefined ? (
@@ -325,6 +328,7 @@ export function PreferencesNav({
                       openProject === project.id ? "page" : undefined
                     }
                     onClick={() => onProject?.(project.id)}
+                    {...ahead(() => readProjectSettings(project.id))}
                     className="w-full justify-start gap-2 px-2 font-normal hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium aria-[current=page]:text-sidebar-accent-foreground"
                   >
                     <ProjectIcon

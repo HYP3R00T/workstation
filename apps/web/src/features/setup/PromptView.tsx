@@ -8,7 +8,7 @@ import type {
 } from "@workstation/protocol";
 import { ErrorLine, IconButton, InfoTip } from "@workstation/ui";
 import { FolderOpenIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { call, request } from "@/lib/api.ts";
 
 const SOURCE: Record<string, string> = {
@@ -36,20 +36,28 @@ export function PromptView({
 }) {
   const [preview, setPreview] = useState<PromptPreview>();
   const [problem, setProblem] = useState<string>();
+  /** Whether it was asked for: the first time at once, and then once typing pauses. */
+  const asked = useRef(false);
   const key = JSON.stringify({ target, draft, refresh });
   useEffect(() => {
     const body = JSON.parse(key) as PromptPreviewRequest;
     let gone = false;
-    const timer = setTimeout(() => {
-      void request<PromptPreview>("POST", "/api/prompt-preview", {
-        target: body.target,
-        draft: body.draft,
-      }).then((answer) => {
-        if (gone) return;
-        if (answer.ok) setPreview(answer.value);
-        setProblem(answer.ok ? undefined : "Core could not build the prompt.");
-      });
-    }, 300);
+    const timer = setTimeout(
+      () => {
+        asked.current = true;
+        void request<PromptPreview>("POST", "/api/prompt-preview", {
+          target: body.target,
+          draft: body.draft,
+        }).then((answer) => {
+          if (gone) return;
+          if (answer.ok) setPreview(answer.value);
+          setProblem(
+            answer.ok ? undefined : "Core could not build the prompt.",
+          );
+        });
+      },
+      asked.current ? 300 : 0,
+    );
     return () => {
       gone = true;
       clearTimeout(timer);

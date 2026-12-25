@@ -95,7 +95,13 @@ export class Channels extends HostPart {
     before: number | undefined,
     limit: number,
   ): Promise<Page> {
-    return (await this.channel(id)).page(before, limit);
+    const channel = await this.channel(id);
+    try {
+      return await channel.page(before, limit);
+    } finally {
+      // The page reads conversations ahead that are then not opened: nobody else would close their watch.
+      this.releaseChannel(id, channel);
+    }
   }
 
   async item(id: number, itemId: number): Promise<Item | undefined> {
