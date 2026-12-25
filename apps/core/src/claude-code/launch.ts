@@ -2,6 +2,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import type { Tool } from "../engine/ai.ts";
+import type { HelperAgents } from "./helpers.ts";
 import { OWN_SERVER, toolsFor } from "./names.ts";
 import type { Saved, SavedSessions } from "./saved.ts";
 
@@ -20,6 +21,8 @@ export type Start = {
   tools: readonly Tool[];
   /** What its helpers may use of the tools Claude Code has itself, by Workstation's names. */
   helpers: ReadonlySet<string>;
+  /** The agents it can start by name. */
+  agents: HelperAgents;
   instructions: string;
   /** Its instructions take the place of those the saved session began with. */
   anew: boolean;
@@ -46,6 +49,7 @@ export const signatureOf = (start: Start): string =>
       parameters,
     ]),
     [...start.helpers],
+    start.agents,
     start.summaries,
     start.servers,
     start.plugins,
@@ -119,6 +123,7 @@ export function launch(
     }),
   );
   const prompt = file("prompt", start.instructions);
+  const agents = file("agents", JSON.stringify(start.agents.agents));
   const args = [
     "-p",
     ...["--input-format", "stream-json"],
@@ -127,6 +132,7 @@ export function launch(
     "--include-partial-messages",
     ...["--tools", ownTools(start).join(",")],
     ...["--settings", settings],
+    ...["--agents", agents],
     // The person's own settings, memory files and hooks for Claude Code stay out of Workstation's conversations.
     ...["--setting-sources", ""],
     ...[

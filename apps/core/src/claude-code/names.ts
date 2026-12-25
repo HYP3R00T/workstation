@@ -74,8 +74,12 @@ const STEPS: Record<string, Step> = {
   WebSearch: { ours: "web_search", to: ({ query }) => some({ query }) },
   Agent: {
     ours: "agent",
-    to: ({ prompt, description }) =>
-      some({ task: [description, prompt].filter(Boolean).join("\n\n") }),
+    to: ({ prompt, description, subagent_type: agent }) =>
+      some({
+        // Its usual helper is nobody in particular.
+        agent: agent === "general-purpose" ? undefined : agent,
+        task: [description, prompt].filter(Boolean).join("\n\n"),
+      }),
   },
 };
 

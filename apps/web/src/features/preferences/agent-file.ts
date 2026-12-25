@@ -19,8 +19,6 @@ export type AgentForm = {
   on: string[] | undefined;
   /** Who its prompt lists: empty (none), `all`, or names separated by commas. */
   agents: string;
-  /** The profile its children run as. */
-  workers: string;
   /** Lines of the frontmatter the form has no field for, kept as written. */
   extra: [string, string][];
 };
@@ -39,7 +37,6 @@ const KNOWN = [
   "disallowedTools",
   "on",
   "agents",
-  "workers",
 ];
 
 export const NEW_AGENT: AgentForm = {
@@ -57,7 +54,6 @@ export const NEW_AGENT: AgentForm = {
   disallowedTools: undefined,
   on: undefined,
   agents: "",
-  workers: "",
   extra: [],
 };
 
@@ -111,7 +107,6 @@ export function parseAgent(text: string): AgentForm | string {
     disallowedTools: list(fields.get("disallowedTools") ?? ""),
     on: list(fields.get("on") ?? ""),
     agents: (list(fields.get("agents") ?? "") ?? []).join(", "),
-    workers: fields.get("workers") ?? "",
     extra,
   };
 }
@@ -137,7 +132,6 @@ export function agentFile(form: AgentForm): string {
     ...line("disallowedTools", form.disallowedTools?.join(", ")),
     ...line("on", form.on?.join(", ")),
     ...line("agents", form.agents),
-    ...line("workers", form.workers),
     ...form.extra.map(([key, value]) => `${key}: ${value}`),
     "---",
     "",

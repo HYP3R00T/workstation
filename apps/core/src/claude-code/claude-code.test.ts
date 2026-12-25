@@ -38,6 +38,7 @@ import {
   signIn,
   until,
 } from "../testing/helpers.ts";
+import type { HelperAgent } from "./helpers.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "ws-claude-"));
 const account = join(folder, "account");
@@ -124,6 +125,21 @@ beforeAll(async () => {
       },
     }),
   );
+  const files = join(folder, "home", ".agents", "agents");
+  mkdirSync(files, { recursive: true });
+  for (const [name, more] of [
+    [
+      "reviewer",
+      "tools: Read, Grep, ask_human\nmodel: opus\neffort: low\nskills: workstation",
+    ],
+    ["asker", "tools: ask_human"],
+    ["plain", "model: inherit"],
+    ["leader", "tools: Agent, Read"],
+  ])
+    writeFileSync(
+      join(files, `${name}.md`),
+      `---\nname: ${name}\ndescription: The ${name} of this test.\nmode: ask\n${more}\n---\n\nYou say what you see as a ${name}.\n`,
+    );
   await start();
   await set({
     "agents.runsOn": "claude-code",
@@ -656,4 +672,61 @@ test("a tool it was not started with starts it again in the middle of the turn, 
   const [again] = starts().slice(before);
   assert.ok(again?.includes("--resume"));
   assert.match(again?.[again.indexOf("--tools") + 1] ?? "", /\bWrite\b/);
+});
+
+test("the owner's agents are its helpers, each with its own instructions, tools and model", async () => {
+  const id = await make();
+  assert.match(
+    await tell(id, "#reviewer Look at the notes."),
+    /agent "reviewer"[\s\S]*say so instead of answering in its place[\s\S]*Look at the notes\./,
+  );
+  const started = starts().at(-1) ?? [];
+  const agents = JSON.parse(
+    readFileSync(started[started.indexOf("--agents") + 1] ?? "", "utf8"),
+  ) as Record<string, HelperAgent>;
+  const { reviewer } = agents;
+  assert.equal(reviewer?.description, "The reviewer of this test.");
+  assert.equal(reviewer?.model, "claude-opus-5-6");
+  assert.equal(reviewer?.effort, "low");
+  assert.deepEqual(reviewer?.tools, ["Read", "ToolSearch"]);
+  assert.match(reviewer?.prompt ?? "", /You say what you see as a reviewer\./);
+  assert.match(reviewer?.prompt ?? "", /Your file also names ask_human/);
+  assert.match(reviewer?.prompt ?? "", /name="workstation"|# Workstation/);
+  assert.equal(agents.plain?.tools, undefined);
+  assert.equal(agents.plain?.model, "inherit");
+  // It needs a tool of Workstation's, which a helper does not have.
+  assert.equal(agents.asker, undefined);
+
+  const path = join((await info(id))?.folder ?? "", "a.txt");
+  const ask = (type: string) =>
+    `NAT Agent ${JSON.stringify({ subagent_type: type, prompt: write(path) })}`;
+  assert.match(await tell(id, ask("reviewer")), /no such tool available/);
+  assert.match(await tell(id, ask("plain")), /File written/);
+  // Only one whose file says so starts others.
+  const by = (type: string) =>
+    `NAT Agent ${JSON.stringify({ subagent_type: type, prompt: ask("reviewer") })}`;
+  assert.match(await tell(id, by("leader")), /no such tool available/);
+  assert.match(await tell(id, by("plain")), /switched off for helpers/);
+  const calls = JSON.stringify(await allItems(core.url, cookie, 100, id));
+  assert.match(calls, /agent[\\"]+: [\\"]+reviewer/);
+});
+
+test("an agent that cannot run is said to be so, by #name and as a step", async () => {
+  const id = await make();
+  const { status, body } = await request<{ error?: string }>(
+    "POST",
+    `/api/conversations/${id}/messages`,
+    { clientId: randomUUID(), text: "#asker What now?" },
+  );
+  assert.equal(status, 409);
+  assert.match(
+    JSON.stringify(body),
+    /asker cannot run: its file gives it only/,
+  );
+  const answer = await tell(
+    id,
+    'NAT Agent {"subagent_type":"asker","prompt":"What now?"}',
+  );
+  assert.match(answer, /The asker agent did not run[\s\S]*Tell the person so/);
+  assert.equal((await results(id))[0]?.failed, true);
 });

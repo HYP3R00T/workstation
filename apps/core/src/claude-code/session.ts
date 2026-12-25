@@ -46,6 +46,8 @@ export type Guard = {
     input: Record<string, unknown>,
     said: string,
   ): string | undefined;
+  /** Whether this is a helper whose file has it start others, and the step does. */
+  leads(helper: string, tool: string): boolean;
   /** Why a step of one of Claude Code's own helpers may not run, as the owner's hooks say. */
   helperStep(
     tool: string,
@@ -118,6 +120,8 @@ export class Session implements Visitor {
   readonly #tools: readonly Tool[];
   /** Claude Code's own tools it was started with, those only its helpers may use among them. */
   readonly #started: ReadonlySet<string>;
+  /** The agents it can start by name, which it only reads when it starts. */
+  readonly #agents: ReadonlySet<string>;
   /** What is on for the conversation itself, and for its helpers. */
   #offered: ReadonlySet<string>;
   #helpers: ReadonlySet<string>;
@@ -166,6 +170,7 @@ export class Session implements Visitor {
     this.#guard = guard;
     this.#tools = start.tools;
     this.#started = new Set(ownTools(start));
+    this.#agents = new Set(Object.keys(start.agents.agents));
     this.#offered = offeredBy(start);
     this.#helpers = start.helpers;
     this.#log = log;
@@ -327,7 +332,8 @@ export class Session implements Visitor {
     const had = new Set(this.#tools.map(({ name }) => name));
     if (
       ownTools(start).some((name) => !this.#started.has(name)) ||
-      [...now].some((name) => !DONE_THERE.has(name) && !had.has(name))
+      [...now].some((name) => !DONE_THERE.has(name) && !had.has(name)) ||
+      Object.keys(start.agents.agents).some((name) => !this.#agents.has(name))
     )
       return false;
     const added = newNames(this.#offered, now);
@@ -404,7 +410,7 @@ export class Session implements Visitor {
     if (event === "PreToolUse")
       return ask.agent_id === undefined
         ? this.#mayRun(id, tool)
-        : this.#helperMay(tool, input);
+        : this.#helperMay(tool, input, ask.agent_type);
     if (event === "PostToolUse" || event === "PostToolUseFailure")
       return this.#after(event, id, tool, ask.tool_response ?? ask.error);
     if (ask.agent_id !== undefined) return {};
@@ -442,14 +448,18 @@ export class Session implements Visitor {
   async #helperMay(
     tool: string,
     input: Record<string, unknown>,
+    helper = "",
   ): Promise<HookSays> {
     if (tool.startsWith(`mcp__${OWN_SERVER}__`))
       return refused(
         "A helper cannot use Workstation's own tools. Say in your report what should be done with it.",
       );
     const by = switchOf(tool);
-    if (by !== undefined && !this.#helpers.has(by))
-      return refused(notForHelpers(tool));
+    const has =
+      by === undefined ||
+      this.#helpers.has(by) ||
+      this.#guard.leads(helper, by);
+    if (!has) return refused(notForHelpers(tool));
     try {
       const why = await this.#guard.helperStep(tool, input);
       return why === undefined

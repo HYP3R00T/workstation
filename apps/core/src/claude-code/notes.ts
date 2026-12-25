@@ -6,10 +6,18 @@ import { textIn } from "./transcript.ts";
 export const TOOL_NAMES = `# Tools in this conversation
 You work inside Workstation, which runs you and shows the person what you do.
 - Where these instructions, a skill or a message name one of the tools \`read\`, \`write\`, \`edit\`, \`bash\`, \`web_fetch\`, \`web_search\` or \`agent\`, that is your own Read, Write, Edit, Bash, WebFetch, WebSearch or Agent.
+- An agent named in them, such as the \`agent\` argument, is Agent's \`subagent_type\`. It starts with nothing but your prompt, so put all it needs in there. When it cannot run, tell the person so, and do not do its part as if it had.
 - Workstation's other tools are called mcp__ws__<name>: \`ask_human\` is mcp__ws__ask_human. Those you do not see yet, ToolSearch finds. There is no \`abilities\` and no \`codemode\` here.
 - A command starts in the conversation's folder each time: a \`cd\` does not last.
 - What you remember, schedule or ask the person goes through Workstation's tools only.
 - A message may begin with a <workstation-update>: that part comes from Workstation, not from the person.`;
+
+/** The same for an agent of the owner's that runs as a helper. */
+export const HELPER_TOOLS = `# Tools for this task
+Where these instructions or the task name one of the tools \`read\`, \`write\`, \`edit\`, \`bash\`, \`web_fetch\` or \`web_search\`, that is your own Read, Write, Edit, Bash, WebFetch or WebSearch, as far as you have it. You have none of Workstation's other tools: say in your report what should be done with them.`;
+/** And for one whose file has it start others. */
+export const LEADS =
+  "You may start other agents: `agent` is your own Agent, and an agent's name its `subagent_type`. Each starts with nothing but your prompt. When one cannot run, say so in your report.";
 
 export const GO_ON = "Go on from where you stopped.";
 /** After a stop or a restart in the middle of its steps. */

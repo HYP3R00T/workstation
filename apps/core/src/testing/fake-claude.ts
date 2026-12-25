@@ -2,7 +2,8 @@
 // Stands in for the installed Claude Code in tests: the same command line, the same lines in and out, the same questions
 // to Workstation's hooks and MCP server, and a transcript it goes on from. No model answers. A message says what it does:
 // `NAT Bash {"command":"ls"}` takes a step of Claude Code's own, `RUN ask_human {…}` calls one of Workstation's tools,
-// each on a line of its own, and anything else is repeated. `FAILS 2` has the next two answers fail as a busy service does. `NAT Agent {"prompt":"NAT Write {…}"}` has a helper take one.
+// each on a line of its own, and anything else is repeated. `FAILS 2` has the next two answers fail as a busy service does. `NAT Agent {"prompt":"NAT Write {…}"}` has a helper take one, and with a
+// `subagent_type` the agent of that name does, with only its own tools.
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import {
@@ -180,6 +181,12 @@ function does(name: string, input: Input): Promise<Result> {
 }
 
 const own = new Set((flag("--tools") ?? "").split(","));
+const agents = once
+  ? {}
+  : (JSON.parse(readFileSync(flag("--agents") ?? "", "utf8")) as Record<
+      string,
+      { tools?: string[] }
+    >);
 
 /** A helper's own session, where Claude Code saves what each of its answers cost: here one, in two lines. */
 function spends(id: string): void {
@@ -215,7 +222,7 @@ async function step(
     tool_name: name,
     tool_use_id: id,
     tool_input: input,
-    ...(agent === undefined ? {} : { agent_id: agent }),
+    ...(agent === undefined ? {} : { agent_id: "helper-1", agent_type: agent }),
   };
   const may = await ask("PreToolUse", about);
   if (may.permissionDecision !== "allow")
@@ -235,10 +242,24 @@ async function step(
   }
   const [, inner = "", with_ = "{}"] =
     /^NAT (\w+) (\{.*\})$/.exec(String(input.prompt)) ?? [];
+  const type = input.subagent_type as string | undefined;
+  if (type !== undefined && agents[type] === undefined)
+    return { content: `Agent type '${type}' not found.`, is_error: true };
+  const only = type === undefined ? undefined : agents[type]?.tools;
+  if (only?.includes(inner) === false)
+    return {
+      content: `${type} has no such tool available: ${inner}`,
+      is_error: true,
+    };
   if (name === "Agent") spends(id);
   const came =
     name === "Agent"
-      ? await step(`${id}-1`, inner, JSON.parse(with_) as Input, "helper-1")
+      ? await step(
+          `${id}-1`,
+          inner,
+          JSON.parse(with_) as Input,
+          type ?? "general-purpose",
+        )
       : await does(name, may.updatedInput ?? input);
   const after = await ask(
     came.is_error ? "PostToolUseFailure" : "PostToolUse",

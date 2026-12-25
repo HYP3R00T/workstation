@@ -52,7 +52,7 @@ export function AgentRow({
   /** Opens Athena's own page, from her profile. */
   onAthena?: () => void;
 }) {
-  // Its helpers are its own there, so what an agent file says of helpers does nothing.
+  // Claude Code lists every agent, whatever a file says.
   const onClaudeCode = useOnClaudeCode();
   const own = agent.scope === "builtin";
   const usable = agent.status === "ok";
@@ -74,7 +74,7 @@ export function AgentRow({
           >
             {SCOPES[agent.scope]}
           </Hint>
-          {agent.mode === "ask" && !onClaudeCode ? (
+          {agent.mode === "ask" ? (
             <Hint
               label="Always runs as a subagent"
               render={<Badge variant="secondary" />}
@@ -185,13 +185,7 @@ export function AgentRow({
             <dd>{agent.agents.join(", ")}</dd>
           </>
         )}
-        {onClaudeCode || agent.workers === undefined ? null : (
-          <>
-            <dt>Workers run as</dt>
-            <dd>{agent.workers}</dd>
-          </>
-        )}
-        {own || onClaudeCode ? null : (
+        {own ? null : (
           <>
             <dt>Mode</dt>
             <dd>

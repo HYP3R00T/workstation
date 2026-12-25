@@ -13,6 +13,7 @@ import {
   expandSkillCommand,
   expandSkillMentions,
   resolveSkills,
+  skillText,
 } from "../../skills/skills.ts";
 import { rootChoices, SkillsAdmin } from "../skills-admin.ts";
 import { folderFor } from "../workspace.ts";
@@ -21,6 +22,23 @@ import { HostPart } from "./part.ts";
 export class Skills extends HostPart {
   get #admin(): SkillsAdmin {
     return new SkillsAdmin(this.env.skills, this.store);
+  }
+
+  /** The whole text of the skills an agent's file starts it with, of those that are on here. */
+  async textsOf(id: number, names: readonly string[] = []): Promise<string[]> {
+    if (names.length === 0) return [];
+    const found = await this.conversationSkills(id);
+    return Promise.all(
+      names
+        .map((name) =>
+          found?.skills.find(
+            (skill) =>
+              skill.name === name && skill.enabled && skill.status === "ok",
+          ),
+        )
+        .filter((skill) => skill !== undefined)
+        .map((skill) => skillText(skill)),
+    );
   }
 
   /** A conversation's skills, its folder's instruction files and its model's window: for its prompt. */

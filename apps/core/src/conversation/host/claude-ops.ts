@@ -1,12 +1,12 @@
 // What Claude Code is told of the conversations it runs: where each works, its secrets, and the owner's hooks on the
 // steps of its own helpers.
-import type { ClaudeOps } from "../../claude-code/claude-code.ts";
+import type { ClaudeOps } from "../../claude-code/guard.ts";
 import { maskSecrets } from "../../secrets/store.ts";
 import type { ToolCatalog } from "../../tools/catalog.ts";
 import type { ConversationOptions } from "../options.ts";
-import { compactionFor, projectOf, workerDraft } from "../workspace.ts";
+import { compactionFor, projectOf } from "../workspace.ts";
+import { claudeAgents, helperToolsOf } from "./claude-agents.ts";
 import type { HostParts } from "./parts.ts";
-import { SIDE_LACKS } from "./tool-switches.ts";
 
 export function claudeOps(
   host: () => HostParts | undefined,
@@ -43,22 +43,8 @@ export function claudeOps(
         ...(limit === undefined ? {} : { window: Math.min(limit, window) }),
       };
     },
-    // The same as a worker's on pi: a coordinator's own files are off, its helpers' are not.
-    helperTools: (id) => {
-      const { store, tools: switches } = now();
-      const stored = store.find(id);
-      return new Set(
-        (stored === undefined
-          ? []
-          : switches.toolsFor(store.state, workerDraft(stored))
-        )
-          .map(({ name }) => name)
-          .filter(
-            (name) =>
-              stored?.sideOf === undefined || !SIDE_LACKS.includes(name),
-          ),
-      );
-    },
+    helperTools: (id) => helperToolsOf(now(), id),
+    agents: (id) => claudeAgents(now(), id),
     helperStep: async (id, tool, args) => {
       const said = await now().hooks.run(
         "before-tool",

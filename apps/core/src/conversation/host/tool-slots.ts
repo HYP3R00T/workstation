@@ -168,9 +168,9 @@ export function connectTools(
     return {
       instructions,
       tools,
-      modelTools: host.env.tools.declared(tools),
     };
   };
+  agentDefs.skillTexts = (id, names) => host.skills.textsOf(id, names);
   agentDefs.lookup = async (id) => {
     const stored = host.store.find(id);
     if (stored === undefined) return [];

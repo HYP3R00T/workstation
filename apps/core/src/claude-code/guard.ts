@@ -1,0 +1,63 @@
+// What Workstation decides for a session of Claude Code's, put together from what the conversations tell about
+// themselves (conversation/host/claude-ops.ts).
+import type { HelperAgents } from "./helpers.ts";
+import { whyNotStarted } from "./helpers.ts";
+import type { Start } from "./launch.ts";
+import { shownAs } from "./names.ts";
+import { aboutFence, readyStep } from "./reach.ts";
+import type { Guard } from "./session.ts";
+
+/** What the conversations tell about themselves. Set once they are open. */
+export type ClaudeOps = {
+  /** Where a conversation works, and the owner's secrets for it. */
+  place(conversation: number): {
+    folder: string;
+    secrets: Readonly<Record<string, string>>;
+  };
+  /** The owner's choice of when its older messages become a summary, for a model with this context window. */
+  summaries(conversation: number, window: number): Start["summaries"];
+  /** The tools a helper of this conversation may use, by Workstation's names. */
+  helperTools(conversation: number): ReadonlySet<string>;
+  /** The agents switched on for this conversation, which its Claude Code can start as helpers. */
+  agents(conversation: number): Promise<HelperAgents>;
+  /** The owner's hooks on a step one of Claude Code's own helpers takes: why it may not. */
+  helperStep(
+    conversation: number,
+    tool: string,
+    args: Record<string, unknown>,
+  ): Promise<string | undefined>;
+  mask(text: string): string;
+  rare(tool: string): boolean;
+};
+
+export function guardFor(
+  ops: ClaudeOps,
+  conversation: number,
+  start: Start,
+  shorten: (command: string) => Promise<string | undefined>,
+): Guard {
+  const where = { folder: start.cwd, conversation };
+  return {
+    prepare: async (tool, input) => {
+      const why = whyNotStarted(tool, input, start.agents);
+      if (why !== undefined) throw new Error(why);
+      return readyStep(tool, input, where, {
+        secrets: ops.place(conversation).secrets,
+        shorten,
+      });
+    },
+    remark: (tool, input, said) =>
+      aboutFence(tool, input, said, Date.now() - 1000, where),
+    leads: (helper, tool) =>
+      tool === "agent" &&
+      start.agents.agents[helper]?.tools?.includes("Agent") === true,
+    helperStep: async (tool, input) => {
+      const as = shownAs(tool, input);
+      return as === undefined
+        ? undefined
+        : ops.helperStep(conversation, as.name, as.args);
+    },
+    mask: (said) => ops.mask(said),
+    rare: (name) => ops.rare(name),
+  };
+}

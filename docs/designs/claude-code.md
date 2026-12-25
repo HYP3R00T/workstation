@@ -50,6 +50,16 @@ Claude Code itself runs outside the fence, as the program the owner installed. W
 
 Secrets are in a command's environment and are taken out of what the model reads, as on pi.
 
+## Agents by name
+
+The agents switched on for a conversation are helpers Claude Code can start (`conversation/host/claude-agents.ts`), so `#name` with `mode: ask`, a skill that names an agent, and a choice from its description all run that agent. They are given in a file at the start (`--agents`), and Claude Code lists them with its Agent tool.
+
+- **Its own instructions.** Those of a worker in the same place, playing the role in its file, as on pi. Memory and the project's status are left out: they would go stale in a file that is read once. It starts fresh, with only the task it is given.
+- **Its tools** are those its file names, as far as a helper has them here. One that is missing is named in its instructions, for its report. Without `tools:` it has what every helper has. One that names `Agent` may start others, where the conversation itself may. On pi a helper never starts others.
+- **Its model and effort** are those of its file. A model Claude Code does not offer means the conversation's, as on pi. The skills in its file are in its instructions from the start.
+- **An agent that cannot run**, because its file names only tools a helper does not have, is refused with the reason: at `#name` before the message is sent, else in the step.
+- **A new or changed agent** counts from the next message, for which Claude Code is started again with the saved session. One made during a turn is there for the next step.
+
 ## When something ends
 
 Workstation keeps which steps were let go and when (`saved.ts`), and Claude Code keeps what came of each in its own transcript.
@@ -65,11 +75,11 @@ Workstation keeps which steps were let go and when (`saved.ts`), and Claude Code
 - Models & providers and MCP servers are not in Preferences: Claude Code has its own. What of Models & providers counts here too stands beside Claude Code on About (`tabOnClaudeCode`): thinking, the background model, the model for summaries, retries and the spending limits. Retries are Core's, after Claude Code gave up on its own. The limits in dollars show only where a key pays: for Claude Code without a plan, or for pictures.
 - Making pictures, sound and video still uses the providers connected for pi.
 - Code mode and Workstation's own summaries are not there. Claude Code summarizes by itself, by its own limit unless the owner picks one: then Context limit, a setting apart from pi's (`claudeCode.contextLimit`), becomes its `autoCompactWindow`. The switch for automatic summaries, also a project's or a conversation's own, is its `autoCompactEnabled`. It summarizes about 33,000 tokens before the limit, and takes no notice of one below 100,000. In 2.1.358 its own is 400,000 for all four models, though each has a window of a million; `claude -p --model <id> /context` shows it (at an update, check `CLAUDE_USUAL_CONTEXT`). It has nothing for Summarize at or for summarizing ahead. A summary asked for with `/compact` is Core's: the model chosen for summaries writes it, and the recent messages are kept word for word as on pi.
-- Its helpers are its own: they do not run as an agent from the owner's folders, take no worktree, and have no limits on their number, time or tokens. A project's Lead is told nothing of those.
+- Its helpers are its own, also those that run as one of the owner's agents: they take no worktree, and have no limits on their number, time or tokens. A project's Lead is told nothing of those.
 - It thinks at low or more: there is no level below, and none of its models can be told not to think.
 - A helper shows one line on what it does, and cannot be opened.
 - Spending limits do not count the plan. What is left of the plan is what Claude Code says with its answers.
 
 ## At an update of Claude Code
 
-Check the names and arguments of its tools (`names.ts`), the hooks `PreToolUse`, `PostToolUse` and `PostToolBatch` with `updatedInput` and `updatedToolOutput`, the shape of its transcript (`transcript.ts`), the flags in `launch.ts`, and its settings `autoCompactEnabled` and `autoCompactWindow`. `--bare` ignores the plan's sign-in, so it must not be used, also when it becomes usual for `-p`.
+Check the names and arguments of its tools (`names.ts`), the hooks `PreToolUse`, `PostToolUse` and `PostToolBatch` with `updatedInput` and `updatedToolOutput`, the shape of its transcript (`transcript.ts`), the flags in `launch.ts`, the fields of `--agents` (`helpers.ts`), and its settings `autoCompactEnabled` and `autoCompactWindow`. `--bare` ignores the plan's sign-in, so it must not be used, also when it becomes usual for `-p`.

@@ -234,43 +234,39 @@ export function AgentEditor({
               <ChevronRightIcon className="size-3.5 text-muted-foreground transition-transform group-data-[panel-open]/trigger:rotate-90" />
               Optional settings
               <span className="text-xs font-normal text-muted-foreground">
-                {onClaudeCode
-                  ? "model, tone, face, skills, tool limits"
-                  : "model, mode, tone, face, skills, turns, tool limits, who it starts"}
+                model, mode, tone, face, skills, turns, tool limits
               </span>
             </CollapsibleTrigger>
             <CollapsibleContent>
               <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-8 gap-y-5 pt-3 max-[1100px]:grid-cols-1">
-                {onClaudeCode ? null : (
-                  <Field
+                <Field
+                  label="Mode"
+                  tag="Optional"
+                  hint="Default: #name makes the conversation this agent, and a skill or another agent starts it as a helper."
+                >
+                  <Segmented
                     label="Mode"
-                    tag="Optional"
-                    hint="Default: #name makes the conversation this agent, and delegation runs it as a subagent."
-                  >
-                    <Segmented
-                      label="Mode"
-                      value={form.mode}
-                      options={[
-                        {
-                          value: "",
-                          label: "Default",
-                          hint: "Follows who starts it",
-                        },
-                        {
-                          value: "be",
-                          label: "Be",
-                          hint: "#name makes the conversation this agent",
-                        },
-                        {
-                          value: "ask",
-                          label: "Ask",
-                          hint: "Always runs as a subagent that reports back",
-                        },
-                      ]}
-                      onChange={(mode) => set({ mode })}
-                    />
-                  </Field>
-                )}
+                    value={form.mode}
+                    options={[
+                      {
+                        value: "",
+                        label: "Default",
+                        hint: "Follows who starts it",
+                      },
+                      {
+                        value: "be",
+                        label: "Be",
+                        hint: "#name makes the conversation this agent",
+                      },
+                      {
+                        value: "ask",
+                        label: "Ask",
+                        hint: "Always runs as a subagent that reports back",
+                      },
+                    ]}
+                    onChange={(mode) => set({ mode })}
+                  />
+                </Field>
                 <Field
                   label="Model"
                   tag="Optional"
@@ -340,51 +336,34 @@ export function AgentEditor({
                   />
                 </Field>
                 {onClaudeCode ? null : (
-                  <>
-                    <Field
-                      label="Lists agents"
-                      tag="Optional"
-                      hint="Which agents its prompt lists to choose from: all, or names separated by commas. Default: none; it can still start one by a name it is given."
-                    >
-                      <Input
-                        value={form.agents}
-                        placeholder="None"
-                        onChange={(event) =>
-                          set({ agents: event.target.value })
-                        }
-                      />
-                    </Field>
-                    <Field
-                      label="Workers run as"
-                      tag="Optional"
-                      hint="The profile the agents it starts run as, such as worker. Read only when this file replaces Athena or a project's Lead."
-                    >
-                      <Input
-                        value={form.workers}
-                        placeholder="The same as itself"
-                        onChange={(event) =>
-                          set({ workers: event.target.value })
-                        }
-                      />
-                    </Field>
-                    <Field
-                      label="Max turns"
-                      tag="Optional"
-                      hint="A limit for runs as a subagent. Default: none."
-                    >
-                      <Input
-                        inputMode="numeric"
-                        value={form.maxTurns}
-                        placeholder="No limit"
-                        onChange={(event) =>
-                          set({
-                            maxTurns: event.target.value.replace(/\D/g, ""),
-                          })
-                        }
-                      />
-                    </Field>
-                  </>
+                  <Field
+                    label="Lists agents"
+                    tag="Optional"
+                    hint="Which agents its prompt lists to choose from: all, or names separated by commas. Default: none; it can still start one by a name it is given."
+                  >
+                    <Input
+                      value={form.agents}
+                      placeholder="None"
+                      onChange={(event) => set({ agents: event.target.value })}
+                    />
+                  </Field>
                 )}
+                <Field
+                  label="Max turns"
+                  tag="Optional"
+                  hint="A limit for runs as a subagent. Default: none."
+                >
+                  <Input
+                    inputMode="numeric"
+                    value={form.maxTurns}
+                    placeholder="No limit"
+                    onChange={(event) =>
+                      set({
+                        maxTurns: event.target.value.replace(/\D/g, ""),
+                      })
+                    }
+                  />
+                </Field>
                 <Field
                   label="Face"
                   tag="Optional"

@@ -133,13 +133,15 @@ A Markdown file with frontmatter, in the format Claude Code reads. The body is t
 | `model`                   | The model it runs on. Missing or `inherit` means the conversation's                              |
 | `skills`                  | Skills loaded when it starts                                                                     |
 | `agents`                  | Which agents its prompt lists: `none`, `all` or names                                            |
-| `workers`                 | The profile its children get, for Athena's and the coordinator's files                           |
+| `workers`                 | The profile its children get, for Athena's and the coordinator's files. Not in the form          |
 | `mode`                    | `be` or `ask`, below                                                                             |
 | `effort`                  | How hard its model thinks: `off`, `minimal`, `low`, `medium`, `high`, `xhigh` or `max`           |
 | `maxTurns`                | A limit when it runs as a child                                                                  |
 | `tone`, `avatar`, `color` | How it speaks and looks                                                                          |
 
 Claude's tool names are read as Workstation's: `Read`, `Write`, `Edit` and `Bash` as they are, `Grep` and `Glob` as `read`, so an agent that only reads is not handed the shell.
+
+A file means the same on pi and on Claude Code ([Claude Code](claude-code.md)): an agent started as a helper has only the tools, the skills and the model its file names, and starts with nothing but its task. None comes with Workstation except the profiles of its own roles. The owner's are files of their own: one put into `agents/` counts within seconds, a set of them is a folder added on the Agents page, such as a repository they cloned, and `make` writes one an agent was asked for.
 
 Files are looked for in the places below, then in `.claude/agents` and the agents of Claude plugins, then among Workstation's own profiles. Workstation writes a new one to `agents/` in the owner's folder, and changes one in `~/.agents/agents` where it is. An owner's file named `athena`, `coordinator` or `worker` replaces that profile; a project's or a plugin's file cannot.
 

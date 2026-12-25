@@ -1,5 +1,6 @@
 // Opens what the host runs on: the tools, Durable over its SQLite file, and the workspace record in it.
 
+import { agentDefs } from "../../agents/use.ts";
 import {
   claudeExtension,
   claudeStepGroup,
@@ -127,6 +128,7 @@ export async function openEngine(
     },
   );
   const { claude } = options;
+  agentDefs.catalog = tools;
   tools.lacks = (tool, group) => claude?.mode.lacks(tool, group) ?? false;
   tools.install(registry);
   if (claude !== undefined) {

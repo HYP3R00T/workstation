@@ -308,6 +308,10 @@ describe("agent definitions", () => {
     assert.deepEqual(mapToolName("bash", has), ["bash"]);
     assert.deepEqual(mapToolName("Edit", has), []);
     assert.deepEqual(mapToolName("Task", has), []);
+    assert.deepEqual(
+      mapToolName("Task", (name) => name === "agent"),
+      ["agent"],
+    );
     const available = [{ name: "read" }, { name: "subagent" }];
     assert.deepEqual(narrowTools(undefined, available, has), {
       tools: available,
@@ -417,7 +421,15 @@ describe("using agents", () => {
     const userHome = join(base, "home");
     await write(
       join(userHome, ".claude", "agents", "reviewer.md"),
-      agent("reviewer", "Checks notes.", "model: haiku\n"),
+      agent("reviewer", "Checks notes.", "model: haiku\nskills: herons\n"),
+    );
+    await write(
+      join(userHome, ".agents", "skills", "herons", "SKILL.md"),
+      "---\nname: herons\ndescription: About herons.\n---\n\nHerons stand still.\n",
+    );
+    await write(
+      join(userHome, ".claude", "agents", "reader.md"),
+      agent("reader", "Reads.", "tools: Read, Bash\ndisallowedTools: Bash\n"),
     );
     await write(
       join(userHome, ".claude", "skills", "audit", "SKILL.md"),
@@ -465,6 +477,15 @@ describe("using agents", () => {
       assert.match(first?.output.text ?? "", /^Short answer to: a short note/);
       // The call records which child conversation it ran in, so a card can open it.
       assert.equal(typeof first?.conversationId, "number");
+      // Its file's tools are the only ones it has.
+      await send("delegate to reader: list your tools");
+      const tools = await until(
+        async () => (await results())[1]?.output.text,
+        30_000,
+        "the reader's tools",
+      );
+      assert.match(tools, /\bread\b/);
+      assert.doesNotMatch(tools, /^\W*(bash|write|edit|agent)\b/m);
       // The agent's instructions are in the child's system instructions, not in its first message (which is the bare
       // task, as above): the stub answers "show the instructions" with that part of the prompt it was given.
       await send(
@@ -479,6 +500,18 @@ describe("using agents", () => {
         "the child's instructions",
       );
       assert.equal(system.isError, false);
+      // With the skill its file names.
+      await send(
+        "delegate to reviewer: show the instructions about herons stand",
+      );
+      await until(
+        async () =>
+          (await results()).some((item) =>
+            /Herons stand still/.test(item.output.text),
+          ) || undefined,
+        30_000,
+        "the child's skill",
+      );
       // An unknown name is refused with the names that exist.
       await send("delegate to nobody: a short note");
       const refused = await until(
@@ -488,7 +521,7 @@ describe("using agents", () => {
       );
       assert.match(
         refused.output.text,
-        /No agent is called "nobody"\. Agents: reviewer\./,
+        /No agent is called "nobody"\. Agents: reader, reviewer\./,
       );
       // A plain conversation's prompt does not list the agents: it starts one by a name it is given. (A coordinator's
       // does.)
@@ -610,7 +643,7 @@ describe("#name through Core", () => {
     "home/.agents/agents/critic.md": agent(
       "critic",
       "Finds flaws in plans.",
-      "tone: dry as a bone\nskills: helper\ntools: subagent, Bash, Task\navatar: Juno\ncolor: teal\nmodel: gpt-nowhere\n",
+      "tone: dry as a bone\nskills: helper\ntools: Task, Bash, Juggle\navatar: Juno\ncolor: teal\nmodel: gpt-nowhere\n",
     ),
     "home/.agents/agents/reviewer.md": agent(
       "reviewer",
@@ -759,10 +792,10 @@ describe("#name through Core", () => {
       assert.deepEqual(active.body.agent?.skills, ["helper"]);
       // A model the owner cannot use is shown as missing; the conversation's own is used.
       assert.equal(active.body.agent?.modelMissing, true);
-      // Bash is off here and Task is not a tool: both are shown, neither turns anything on.
+      // Bash is off here and Juggle is not a tool: both are shown, neither turns anything on.
       assert.deepEqual(active.body.agent?.toolProblems, [
         { name: "Bash", problem: "off" },
-        { name: "Task", problem: "unknown" },
+        { name: "Juggle", problem: "unknown" },
       ]);
       // Its instructions, tone and listed skill are in the prompt of the next message, with no #name needed.
       const prompt = await send("show the system prompt");
