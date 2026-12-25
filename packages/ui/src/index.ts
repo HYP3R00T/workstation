@@ -58,6 +58,7 @@ export * from "./ui/switch.tsx";
 export * from "./ui/table.tsx";
 export * from "./ui/tabs.tsx";
 export * from "./ui/textarea.tsx";
+export * from "./ui/toast.tsx";
 export * from "./ui/toggle.tsx";
 export * from "./ui/toggle-group.tsx";
 export * from "./ui/tooltip.tsx";

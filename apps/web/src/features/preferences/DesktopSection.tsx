@@ -33,7 +33,7 @@ export function DesktopSection() {
             waits ? (
               <Button size="sm" onClick={() => void app.startAgain()}>
                 <RotateCwIcon />
-                Open again
+                Restart
               </Button>
             ) : undefined
           }
@@ -41,7 +41,7 @@ export function DesktopSection() {
           {newer !== undefined
             ? `${shownVersion(newer) ?? "A newer one"} is ready, and opens next time.`
             : waits
-              ? "The change below needs the app to open again."
+              ? "The change below needs the app to restart."
               : "Up to date with Workstation."}
         </Fact>
         <SettingsRow

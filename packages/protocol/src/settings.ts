@@ -241,11 +241,21 @@ export const SETTINGS = [
     custom: true,
   },
   {
+    key: "notifications.inApp",
+    tab: "application",
+    title: "In the app",
+    description:
+      "A short message in the corner of the window when another conversation asks you something, fails or finishes, or a new version needs a restart.",
+    place: "client",
+    type: "boolean",
+    default: true,
+  },
+  {
     key: "notifications.desktop",
     tab: "application",
-    title: "Desktop notifications",
+    title: "On the desktop",
     description:
-      "When this tab is in the background and a conversation asks you something, fails or finishes. Clicking one opens it.",
+      "The same news as a notification of your computer. With both on, it comes only while you are in another window.",
     place: "client",
     type: "boolean",
     default: false,

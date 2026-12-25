@@ -31,7 +31,7 @@ const PAGE_WORDS: Record<PreferenceTab, string> = {
     "theme colour color accent dark light font fonts typeface look spell check send enter start home themes scenes reading",
   keyboard: "keys shortcuts hotkeys bindings every command",
   application:
-    "notifications notify alerts desktop badge tab title count screen",
+    "notifications notify alerts toast desktop badge tab title count screen",
   coordinator:
     "assistant profile avatar athena instructions sections name face own personality personalization style tone voice memory notes",
   providers:

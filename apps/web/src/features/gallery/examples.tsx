@@ -46,6 +46,7 @@ import {
   SwitchGroup,
   ToggleGroup,
   ToggleGroupItem,
+  toast,
   useOnboardingStep,
 } from "@workstation/ui";
 import {
@@ -859,6 +860,54 @@ export function OnboardingExample() {
           },
         ]}
       />
+    </div>
+  );
+}
+
+export function ToastExample() {
+  return (
+    <div className="flex flex-wrap gap-2 p-6">
+      <Button
+        variant="outline"
+        onClick={() =>
+          toast.add({
+            type: "success",
+            title: "Tidy the photo folder",
+            description: "Finished.",
+            actionProps: { children: "Open" },
+          })
+        }
+      >
+        Finished
+      </Button>
+      <Button
+        variant="outline"
+        onClick={() =>
+          toast.add({
+            type: "warning",
+            title: "Plan the week",
+            description: "Waiting for your answer.",
+            timeout: 0,
+            actionProps: { children: "Open" },
+          })
+        }
+      >
+        Question
+      </Button>
+      <Button
+        variant="outline"
+        onClick={() =>
+          toast.add({
+            type: "info",
+            title: "Workstation was updated",
+            description: "Restart the desktop app to finish.",
+            timeout: 0,
+            actionProps: { children: "Restart" },
+          })
+        }
+      >
+        New version
+      </Button>
     </div>
   );
 }

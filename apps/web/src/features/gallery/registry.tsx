@@ -24,6 +24,7 @@ import {
   SettingsRowExample,
   StatusIconExample,
   SwitchGroupExample,
+  ToastExample,
 } from "./examples.tsx";
 
 export type GalleryEntry = {
@@ -225,6 +226,14 @@ const ENTRIES: readonly GalleryEntry[] = [
     from: "@workstation/ui",
     example: SwitchGroupExample,
     width: 520,
+  },
+  {
+    id: "toast",
+    title: "Toast",
+    tier: 2,
+    source: "ui/toast.tsx",
+    from: "@workstation/ui",
+    example: ToastExample,
   },
 ];
 
