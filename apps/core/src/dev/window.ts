@@ -71,6 +71,9 @@ async function make(tree: string): Promise<void> {
     readJson<{ code: string }>(MADE)?.code === code
   )
     return;
+  console.log(
+    "Making the desktop app, as its code changed. This takes a few seconds, and longer when Electron must be downloaded first.",
+  );
   const to = join(desktop.root, "new");
   rmSync(to, { recursive: true, force: true });
   mkdirSync(to, { recursive: true, mode: 0o700 });
@@ -153,6 +156,11 @@ export async function openWindow(tree: string): Promise<number> {
     ],
   );
   const [program, before] = scoped(fence, MEMORY);
+  console.log(
+    links === undefined
+      ? "The desktop app is open already: showing its window."
+      : "Opening the desktop app. This command stays until you close its window.",
+  );
   const app = spawn(program, [...before, ...line], {
     cwd: part.folder,
     stdio: ["ignore", "inherit", "inherit"],
