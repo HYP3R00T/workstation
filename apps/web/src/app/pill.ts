@@ -52,6 +52,7 @@ export function pillState({
   live,
   items,
   answered,
+  stopped = false,
   problem,
 }: {
   live: {
@@ -61,6 +62,8 @@ export function pillState({
   items: readonly Item[];
   /** An answer came while the person was here. */
   answered: boolean;
+  /** The person stopped the last answer. */
+  stopped?: boolean;
   problem: string | undefined;
 }): { status: Status; text: string } | undefined {
   const ask = live.asks?.[0];
@@ -68,6 +71,7 @@ export function pillState({
     return { status: "waiting", text: `Needs you: ${ask.question.title}` };
   if (live.busy) return { status: "working", text: "Working" };
   if (problem !== undefined) return { status: "failed", text: problem };
+  if (stopped) return { status: "stopped", text: "Stopped" };
   if (!answered) return undefined;
   const words = lastWords(items);
   return { status: "done", text: words === "" ? "Done" : `Done: ${words}` };

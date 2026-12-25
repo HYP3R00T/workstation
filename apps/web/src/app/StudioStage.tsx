@@ -16,6 +16,7 @@ import {
 import { XIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useDefaultLayout } from "react-resizable-panels";
+import { handOverFiles } from "@/features/chat/use-attached.ts";
 import { PointButton } from "@/features/studios/PointButton.tsx";
 import { handOverText } from "@/state/prefill.ts";
 import { useShell } from "@/state/shell.ts";
@@ -127,6 +128,7 @@ export function StudioStage({
   /** Back to the pill, with what was typed. */
   const close = () => {
     handOverText(typedNow());
+    handOverFiles();
     onOpenChange(false);
   };
   const panel = (

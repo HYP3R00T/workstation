@@ -24,34 +24,44 @@ import {
 import { useCommands } from "@/commands/CommandProvider.tsx";
 import { FolderChooser } from "@/components/FolderChooser.tsx";
 import { DictateButton } from "@/features/media/DictateButton.tsx";
-import { dropSelection, useSelection } from "@/features/studios/selection.ts";
+import {
+  dropSelection,
+  usePicks,
+  useSelection,
+} from "@/features/studios/selection.ts";
 import { read } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import type { AgentRef } from "@/state/agents.ts";
 import { usePreferences } from "@/state/preferences.tsx";
 import { onPrefill, takePrefill } from "@/state/prefill.ts";
 import type { SkillRef } from "@/state/skills.ts";
-import { useHoldsFiles, useKeepTyped } from "@/state/typed.ts";
+import { useKeepTyped } from "@/state/typed.ts";
 import { AddMenu } from "./AddMenu.tsx";
 import { AttachedRow } from "./AttachedRow.tsx";
 import { ComposerButtons } from "./ComposerButtons.tsx";
 import { ComposerHint, type Mark } from "./ComposerHint.tsx";
 import { mayFocusComposer, pageSurroundings } from "./composer-focus.ts";
-import {
-  type Attached,
-  type AttachedFile,
-  IMAGE_TYPES,
-  MAX_ATTACHED,
-  MAX_FILE_BYTES,
-  MAX_IMAGE_BYTES,
-  readFile,
-  readImage,
-} from "./composer-images.ts";
-import { suggestionRows } from "./composer-options.ts";
+import { listLabel, suggestionRows } from "./composer-options.ts";
 import { composerAction, type WhenBusy } from "./composer-state.ts";
 import { lonelyAgent, slashName, triggerAt } from "./composer-tokens.ts";
 import { SuggestionList } from "./SuggestionList.tsx";
 import { TokenInput, type TokenInputHandle } from "./TokenInput.tsx";
+import { useAttached } from "./use-attached.ts";
+
+/** Four lines of 20px in a row; then it scrolls. */
+const ROW =
+  "my-1.5 max-h-20 min-h-5 px-2 text-sm leading-5 max-sm:text-base max-sm:leading-5";
+
+/** The box as one row that grows, inside something else: a studio's pill. */
+type Row = {
+  /** Before the text. */
+  start: ReactNode;
+  /** Its list opens under it: there is no room above. */
+  below: boolean;
+  /** Nothing can be sent yet. */
+  wait: boolean;
+  onText: (text: string) => void;
+};
 
 export function Composer({
   busy,
@@ -68,7 +78,9 @@ export function Composer({
   onAgent,
   pathScope,
   focusKey,
+  row,
 }: {
+  row?: Row;
   /** Changes when another conversation is shown: the box takes focus then, unless the user is busy elsewhere. */
   focusKey?: unknown;
   /** Skills `$` offers, and `$name` marks. */
@@ -98,16 +110,17 @@ export function Composer({
   const [whenBusy, setWhenBusy] = useState<WhenBusy>("steer");
   const [draft, setDraft] = useState("");
   useKeepTyped(draft);
+  const onText = row?.onText;
+  useEffect(() => onText?.(draft), [onText, draft]);
   const [highlight, setHighlight] = useState(0);
   const [problem, setProblem] = useState<string>();
   const [picking, setPicking] = useState(false);
-  const [attached, setAttached] = useState<Attached[]>([]);
-  const [files, setFiles] = useState<AttachedFile[]>([]);
   const [caret, setCaret] = useState(0);
   const [dismissed, setDismissed] = useState<number>();
   const [paths, setPaths] = useState<ProjectPaths>();
   const [focused, setFocused] = useState(false);
   const selection = useSelection();
+  const picks = usePicks();
   const preferences = usePreferences();
   const showHint = preferences.value("appearance.composerHint") !== false;
   // Appearance › Send with: Enter, or Ctrl+Enter (Cmd on a Mac) with Enter adding a line.
@@ -116,37 +129,11 @@ export function Composer({
   const sendKey = sendWithModifier ? "Ctrl+Enter" : "Enter";
   const spellCheck = preferences.value("appearance.spellCheck") === true;
   const fileInput = useRef<HTMLInputElement>(null);
-  /** Adds files to the message: pictures for the model to see, the rest as copies it can read. */
-  const attach = async (chosen: Iterable<File>) => {
-    const all = [...chosen];
-    const pictures = all.filter((file) => IMAGE_TYPES.has(file.type));
-    const others = all.filter((file) => !IMAGE_TYPES.has(file.type));
-    const size = [...files, ...others].reduce(
-      (sum, file) => sum + file.size,
-      0,
-    );
-    if (pictures.some((file) => file.size > MAX_IMAGE_BYTES))
-      return setProblem("Images must be under 15 MB.");
-    if (size > MAX_FILE_BYTES)
-      return setProblem("Files must be under 40 MB together.");
-    if (
-      attached.length + pictures.length > MAX_ATTACHED ||
-      files.length + others.length > MAX_ATTACHED
-    )
-      return setProblem(`At most ${MAX_ATTACHED} at once.`);
-    try {
-      const [images, rest] = await Promise.all([
-        Promise.all(pictures.map(readImage)),
-        Promise.all(others.map(readFile)),
-      ]);
-      setAttached((current) => [...current, ...images]);
-      setFiles((current) => [...current, ...rest]);
-      setProblem(undefined);
-    } catch {
-      setProblem("That could not be read. A folder cannot be attached.");
-    }
-    setTimeout(() => box.current?.focus(), 0);
-  };
+  const box = useRef<TokenInputHandle>(null);
+  const { attached, files, setAttached, setFiles, holds, attach } = useAttached(
+    setProblem,
+    () => setTimeout(() => box.current?.focus(), 0),
+  );
   /** Adds text at the end of the draft, on its own, and puts the cursor after it. */
   const insert = (text: string) => {
     setDraft((current) =>
@@ -156,9 +143,6 @@ export function Composer({
     );
     setTimeout(() => box.current?.focus(), 0);
   };
-  const box = useRef<TokenInputHandle>(null);
-  const holds = attached.length + files.length > 0;
-  useHoldsFiles(holds);
   // Text another page left for the next message box, such as Ask agent on a project's GitHub list.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `focusKey` is the trigger.
   useEffect(() => {
@@ -173,9 +157,16 @@ export function Composer({
     take();
     return onPrefill(take);
   }, [focusKey]);
+  const inRow = row !== undefined;
+  // Something was pointed at: the words about it come next.
+  useEffect(() => {
+    if (inRow && picks.length > 0) box.current?.focus({ preventScroll: true });
+  }, [inRow, picks]);
   // Showing a conversation (or the composer mounting) puts the cursor in the box.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `focusKey` is the trigger.
   useEffect(() => {
+    // Over a studio, the keys are the studio's until the person comes here.
+    if (inRow) return;
     const frame = setTimeout(() => {
       const target = box.current;
       if (target && mayFocusComposer(pageSurroundings(target.element)))
@@ -311,7 +302,7 @@ export function Composer({
   });
   const submit = (how: "send" | "steer" | "queue" = "send") => {
     const text = draft.trim();
-    if (text === "" && !holds) return;
+    if ((text === "" && !holds) || row?.wait === true) return;
     // A slash name runs its command or puts in its prompt; anything else is a message.
     if (typed !== undefined && options[selected] !== undefined)
       return options[selected].choose();
@@ -414,8 +405,73 @@ export function Composer({
   /** A mark chosen from the hint or the "+" menu: puts it in the box and opens its list. */
   const chooseMark = (mark: Mark) =>
     mark === "$" || mark === "@" ? startToken(mark) : put(mark);
+  const input = (
+    <TokenInput
+      ref={box}
+      data-slot="input-group-control"
+      data-focus="chatInput"
+      aria-label="Message"
+      aria-autocomplete="list"
+      placeholder={placeholder}
+      value={draft}
+      skills={skillNames}
+      agents={agentNames}
+      onValueChange={(next) => {
+        setDraft(next);
+        setHighlight(0);
+        setDismissed(undefined);
+      }}
+      onCaretChange={setCaret}
+      spellCheck={spellCheck}
+      onKeyDown={onKeyDown}
+      onPaste={(event) => {
+        if (!attachments || event.clipboardData.files.length === 0) return;
+        // Copied text can come with a picture of itself: the text is meant.
+        if (event.clipboardData.getData("text/plain") !== "") return;
+        event.preventDefault();
+        void attach(event.clipboardData.files);
+      }}
+      className={cn(
+        row === undefined
+          ? "max-h-60 min-h-[2.75rem] px-4 pt-3 pb-1 text-(length:--chat-text) leading-relaxed"
+          : ROW,
+        "w-full overflow-y-auto break-words whitespace-pre-wrap outline-none data-[empty=true]:before:pointer-events-none data-[empty=true]:before:text-muted-foreground data-[empty=true]:before:content-[attr(data-placeholder)]",
+      )}
+    />
+  );
+  const holding = (
+    <AttachedRow
+      images={attached}
+      files={files}
+      selection={selection}
+      onRemoveSelection={dropSelection}
+      onRemoveImage={(index) =>
+        setAttached((current) => current.filter((_, at) => at !== index))
+      }
+      onRemoveFile={(index) =>
+        setFiles((current) => current.filter((_, at) => at !== index))
+      }
+    />
+  );
+  const buttons = (
+    <ComposerButtons
+      action={row?.wait === true ? { ...action, disabled: true } : action}
+      // A row has no room for the choice; Alt+Enter makes it.
+      busy={busy && row === undefined}
+      whenBusy={whenBusy}
+      sendKey={sendKey}
+      onWhenBusy={setWhenBusy}
+      onStop={() => void stop()}
+      onContinue={onContinue}
+    />
+  );
   return (
-    <div className={cn("shrink-0 px-4", showHint ? "pb-2" : "pb-4")}>
+    <div
+      className={cn(
+        "shrink-0",
+        row !== undefined ? "" : showHint ? "px-4 pb-2" : "px-4 pb-4",
+      )}
+    >
       <form
         className="relative mx-auto max-w-3xl"
         onFocus={() => setFocused(true)}
@@ -439,109 +495,72 @@ export function Composer({
       >
         {menuOpen ? (
           <SuggestionList
-            label={
-              valued !== undefined
-                ? valued.command.title
-                : typed !== undefined
-                  ? "Commands and prompts"
-                  : trigger?.kind === "agent"
-                    ? "Agents"
-                    : trigger?.kind === "skill"
-                      ? "Skills"
-                      : "Files and folders"
-            }
+            label={listLabel({ valued, typed, trigger })}
             root={trigger?.kind === "path" ? paths?.root : undefined}
             noFolder={noFolder}
             options={options}
             selected={selected}
             onHighlight={setHighlight}
+            below={row?.below === true}
           />
         ) : null}
-        <InputGroup
-          // The send button is disabled while the box is empty; that must not dim the whole box.
-          // A soft card, not a form field: focus brightens its edge instead of drawing a ring.
-          className="rounded-2xl border-border/70 bg-card shadow-[0_6px_24px_rgb(0_0_0/0.18)] has-[[data-slot=input-group-control]:focus-visible]:border-foreground/25! has-[[data-slot=input-group-control]:focus-visible]:ring-0! has-disabled:[&:not(:has([popover]_:disabled))]:bg-card! has-disabled:[&:not(:has([popover]_:disabled))]:opacity-100! dark:bg-card dark:has-disabled:[&:not(:has([popover]_:disabled))]:bg-card!"
-        >
-          <AttachedRow
-            images={attached}
-            files={files}
-            selection={selection}
-            onRemoveSelection={dropSelection}
-            onRemoveImage={(index) =>
-              setAttached((current) => current.filter((_, at) => at !== index))
-            }
-            onRemoveFile={(index) =>
-              setFiles((current) => current.filter((_, at) => at !== index))
-            }
-          />
-          <div className="relative w-full">
-            <TokenInput
-              ref={box}
-              data-slot="input-group-control"
-              data-focus="chatInput"
-              aria-label="Message"
-              aria-autocomplete="list"
-              placeholder={placeholder}
-              value={draft}
-              skills={skillNames}
-              agents={agentNames}
-              onValueChange={(next) => {
-                setDraft(next);
-                setHighlight(0);
-                setDismissed(undefined);
-              }}
-              onCaretChange={setCaret}
-              spellCheck={spellCheck}
-              onKeyDown={onKeyDown}
-              onPaste={(event) => {
-                if (!attachments || event.clipboardData.files.length === 0)
-                  return;
-                // Copied text can come with a picture of itself: the text is meant.
-                if (event.clipboardData.getData("text/plain") !== "") return;
-                event.preventDefault();
-                void attach(event.clipboardData.files);
-              }}
-              className="max-h-60 min-h-[2.75rem] w-full overflow-y-auto px-4 pt-3 pb-1 text-(length:--chat-text) leading-relaxed break-words whitespace-pre-wrap outline-none data-[empty=true]:before:pointer-events-none data-[empty=true]:before:text-muted-foreground data-[empty=true]:before:content-[attr(data-placeholder)]"
-            />
-          </div>
-          <InputGroupAddon
-            align="block-end"
-            className="cursor-default gap-1 px-2.5 pb-2.5 font-normal"
-          >
-            <AddMenu
-              upload={attachments}
-              paths={pathScope !== undefined}
-              agents={agents.length > 0}
-              draft={draft}
-              onFiles={() => setPicking(true)}
-              onUpload={() => fileInput.current?.click()}
-              onChoose={chooseMark}
-            />
-            <div className="flex-1" />
-            {blind && attached.length > 0 && problem === undefined ? (
-              <span role="status" className="text-xs text-warning">
-                This model can't see pictures.
-              </span>
-            ) : null}
-            {problem !== undefined ? (
-              <span role="alert" className="text-xs text-destructive">
+        {row !== undefined ? (
+          <>
+            {holding}
+            {problem === undefined ? null : (
+              <p role="alert" className="px-2 py-1 text-xs text-destructive">
                 {problem}
-              </span>
-            ) : null}
-            {controls}
-            <DictateButton onText={insert} onProblem={setProblem} />
-            <ComposerButtons
-              action={action}
-              busy={busy}
-              whenBusy={whenBusy}
-              sendKey={sendKey}
-              onWhenBusy={setWhenBusy}
-              onStop={() => void stop()}
-              onContinue={onContinue}
-            />
-          </InputGroupAddon>
-        </InputGroup>
-        {showHint ? (
+              </p>
+            )}
+            <div className="flex items-end gap-0.5">
+              <div className="flex h-8 shrink-0 items-center gap-0.5">
+                {row.start}
+              </div>
+              <div className="min-w-0 flex-1">{input}</div>
+              <div className="flex h-8 shrink-0 items-center gap-1">
+                {buttons}
+              </div>
+            </div>
+          </>
+        ) : (
+          <InputGroup
+            // The send button is disabled while the box is empty; that must not dim the whole box.
+            // A soft card, not a form field: focus brightens its edge instead of drawing a ring.
+            className="rounded-2xl border-border/70 bg-card shadow-[0_6px_24px_rgb(0_0_0/0.18)] has-[[data-slot=input-group-control]:focus-visible]:border-foreground/25! has-[[data-slot=input-group-control]:focus-visible]:ring-0! has-disabled:[&:not(:has([popover]_:disabled))]:bg-card! has-disabled:[&:not(:has([popover]_:disabled))]:opacity-100! dark:bg-card dark:has-disabled:[&:not(:has([popover]_:disabled))]:bg-card!"
+          >
+            {holding}
+            <div className="relative w-full">{input}</div>
+            <InputGroupAddon
+              align="block-end"
+              className="cursor-default gap-1 px-2.5 pb-2.5 font-normal"
+            >
+              <AddMenu
+                upload={attachments}
+                paths={pathScope !== undefined}
+                agents={agents.length > 0}
+                draft={draft}
+                onFiles={() => setPicking(true)}
+                onUpload={() => fileInput.current?.click()}
+                onChoose={chooseMark}
+              />
+              <div className="flex-1" />
+              {blind && attached.length > 0 && problem === undefined ? (
+                <span role="status" className="text-xs text-warning">
+                  This model can't see pictures.
+                </span>
+              ) : null}
+              {problem !== undefined ? (
+                <span role="alert" className="text-xs text-destructive">
+                  {problem}
+                </span>
+              ) : null}
+              {controls}
+              <DictateButton onText={insert} onProblem={setProblem} />
+              {buttons}
+            </InputGroupAddon>
+          </InputGroup>
+        )}
+        {showHint && row === undefined ? (
           <ComposerHint
             lit={hint}
             paths={pathScope !== undefined}

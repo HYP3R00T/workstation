@@ -58,4 +58,11 @@ test("its line says a question first, then the work, then what went wrong, then 
   assert.equal(say({ busy: false }, true, "No"), "No");
   assert.equal(say({ busy: false }, true), "Done: I made it blue.");
   assert.equal(say({ busy: false }), undefined);
+  assert.deepEqual(
+    pillState({
+      ...{ live: { busy: false }, items, answered: true },
+      ...{ stopped: true, problem: undefined },
+    }),
+    { status: "stopped", text: "Stopped" },
+  );
 });

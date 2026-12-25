@@ -24,10 +24,7 @@ import {
   CardsContext,
   cardAnswers,
 } from "@/features/cards/card.ts";
-import { call } from "@/lib/api.ts";
-import { useActiveAgent, useAgents } from "@/state/agents.ts";
 import { useChangedFiles } from "@/state/changes.ts";
-import { useSkills } from "@/state/skills.ts";
 import { FilesContext } from "@/state/viewed-file.ts";
 import { placeOf, workspaceApi } from "@/state/workspace.ts";
 import { AgentTurn } from "./AgentTurn.tsx";
@@ -44,6 +41,7 @@ import {
 import { TurnChangeCard } from "./TurnChangeCard.tsx";
 import { DrawnPictures } from "./transcript-parts.tsx";
 import { Pending } from "./UserMessage.tsx";
+import { useBoxOffers } from "./use-box-offers.ts";
 import type { useConversation } from "./use-conversation.ts";
 import { useConversationCommands } from "./use-conversation-commands.ts";
 import { useJump } from "./use-jump.ts";
@@ -132,28 +130,15 @@ export function Chat({
     [conversation.conversationId, items, outbox, send],
   );
   useConversationCommands(conversation, onOpen !== undefined, setProblem);
-  // The skills `$` offers and marks, and the folder `@` looks in: the conversation's, or a new one's project.
-  const projectId = placeOf(conversation.workspace, conversation.conversationId)
-    .project?.id;
-  const skills = useSkills(
-    onOpen !== undefined || draft !== undefined,
-    draft === undefined ? projectId : draft.projectId,
-  );
-  // The agents `#` offers, the one this conversation has become and the skills it has loaded, for the header chips.
-  const agentName = placeOf(conversation.workspace, conversation.conversationId)
-    .conversation?.agent;
-  const agents = useAgents(
-    onOpen !== undefined || draft !== undefined,
-    draft !== undefined
-      ? { project: draft.projectId }
-      : { conversation: conversation.conversationId },
-    conversation.workspace,
-  );
-  const activeAgent = useActiveAgent(
-    draft === undefined ? conversation.conversationId : undefined,
+  const {
+    skills,
+    agents,
     agentName,
-    conversation.workspace,
-  );
+    activeAgent,
+    switchAgent,
+    pathScope,
+    blind,
+  } = useBoxOffers(conversation, onOpen !== undefined, draft);
   const loaded = useMemo(
     () =>
       loadedSkills(items, new Set(skills.map((skill) => skill.name))).map(
@@ -165,24 +150,6 @@ export function Chat({
       ),
     [items, skills],
   );
-  const switchAgent = async (name: string | null) => {
-    if (conversation.conversationId === undefined) return;
-    return call(
-      "PUT",
-      `/api/conversations/${conversation.conversationId}/agent`,
-      { agent: name },
-    );
-  };
-  const pathScope =
-    onOpen === undefined && draft === undefined
-      ? undefined
-      : draft !== undefined
-        ? draft.projectId === undefined
-          ? undefined
-          : `project=${draft.projectId}`
-        : conversation.conversationId === undefined
-          ? undefined
-          : `conversation=${conversation.conversationId}`;
   const place = placeOf(conversation.workspace, conversation.conversationId);
   const conversationId = conversation.conversationId;
   // Each question waiting here is saved or reopened on its own, and stays as the owner left it across visits.
@@ -519,10 +486,7 @@ export function Chat({
               }}
               onStop={stop}
               controls={composerControls}
-              blind={
-                (place.conversation ?? conversation.providers)?.controls
-                  ?.images === false
-              }
+              blind={blind}
               {...(placeholder === undefined ? {} : { placeholder })}
             />
           </div>
