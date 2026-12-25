@@ -4,6 +4,7 @@
 //
 // The component is drawn in here and not in Core, whole, once the frame said where it is, and again when something it
 // read has changed.
+import { SCROLLBARS } from "../shared/scrollbars.ts";
 import type { Compiled } from "./compiled.ts";
 
 const STYLE = `
@@ -64,4 +65,4 @@ ago(at){const s=(Date.now()-at)/1000,[n,unit]=s<60?[0]:s<3600?[s/60,"min"]:s<864
 const within = (code: string) => code.replaceAll(/<(?=\/script|!--)/gi, "<\\");
 
 export const widgetPage = ({ code, css }: Compiled, dark: boolean): string =>
-  `<!doctype html><meta charset="utf-8"><style>:root{color-scheme:${dark ? "dark" : "light"}}${STYLE}</style><style>${css.replaceAll(/<\/style/gi, "<\\/style")}</style><script>${BRIDGE}</script><body><script>${within(code)}</script>`;
+  `<!doctype html><meta charset="utf-8"><style>:root{color-scheme:${dark ? "dark" : "light"}}${SCROLLBARS}${STYLE}</style><style>${css.replaceAll(/<\/style/gi, "<\\/style")}</style><script>${BRIDGE}</script><body><script>${within(code)}</script>`;

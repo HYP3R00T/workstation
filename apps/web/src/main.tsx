@@ -4,6 +4,7 @@ import "./styles/index.css";
 import { ErrorBoundary, TooltipProvider } from "@workstation/ui";
 import "@/features/appearance/reading.ts";
 import App from "@/app/App.tsx";
+import "@/lib/scrollbars.ts";
 import { appearanceFrom, startTheme } from "@/lib/theme.ts";
 import { clientPreferences } from "@/state/preferences.tsx";
 
