@@ -4,17 +4,24 @@
 // family not known here shows its provider's logo.
 import { baseProvider } from "@workstation/protocol";
 import { cn } from "@workstation/ui";
+import claudeCode from "./claude-code.svg?url";
+import pi from "./pi.svg?url";
 
 const FILES = import.meta.glob<string>(
   "/node_modules/@lobehub/icons-static-svg/icons/*.svg",
   { query: "?url", import: "default", eager: true },
 );
 
+/**
+ * The two programs agents run on, each with its maker's own drawing, unchanged: Claude Code's from its page on
+ * claude.com, pi's from the press kit on pi.dev. How they may be used is in docs/designs/claude-code.md.
+ */
+const PROGRAMS: Record<string, string> = { "claude-code": claudeCode, pi };
+
 /** Provider id → its icon's name, where the two differ. A family of providers shares its maker's logo. */
 const ICON: Record<string, string> = {
   "amazon-bedrock": "bedrock",
   "ant-ling": "ling",
-  "claude-code": "claudecode",
   "cloudflare-ai-gateway": "cloudflare",
   "cloudflare-workers-ai": "cloudflare",
   "github-copilot": "githubcopilot",
@@ -85,6 +92,8 @@ function file(name: string) {
 
 /** The provider's logo file, the coloured one when there is one, or undefined when there is none. */
 function logoOf(provider: string) {
+  const program = PROGRAMS[provider];
+  if (program !== undefined) return { url: program, color: true };
   return file(iconName(provider));
 }
 
@@ -100,7 +109,7 @@ export function ProviderLogo({
   name,
   className,
 }: {
-  /** The provider's id. */
+  /** The provider's id, or a program's that agents run on. */
   provider: string;
   /** Its name, for the first-letter fallback. */
   name: string;

@@ -2,7 +2,8 @@
 // Stands in for the installed Claude Code in tests: the same command line, the same lines in and out, the same questions
 // to Workstation's hooks and MCP server, and a transcript it goes on from. No model answers. A message says what it does:
 // `NAT Bash {"command":"ls"}` takes a step of Claude Code's own, `RUN ask_human {…}` calls one of Workstation's tools,
-// each on a line of its own, and anything else is repeated. `NAT Agent {"prompt":"NAT Write {…}"}` has a helper take one.
+// each on a line of its own, and anything else is repeated. `FAILS 2` has the next two answers fail as a busy service does. `NAT Agent {"prompt":"NAT Write {…}"}` has a helper take one, and with a
+// `subagent_type` the agent of that name does, with only its own tools.
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import {
@@ -91,7 +92,7 @@ if (!once) {
   if (resumed === undefined) writeFileSync(transcript, "");
   // What it was started with, for a test to look at.
   appendFileSync(join(home, "starts"), `${JSON.stringify(args)}\n`);
-}
+} else appendFileSync(join(home, "asked"), `${JSON.stringify(args)}\n`);
 
 const post = async (url: string, body: unknown) =>
   (await (
@@ -180,6 +181,34 @@ function does(name: string, input: Input): Promise<Result> {
 }
 
 const own = new Set((flag("--tools") ?? "").split(","));
+const agents = once
+  ? {}
+  : (JSON.parse(readFileSync(flag("--agents") ?? "", "utf8")) as Record<
+      string,
+      { tools?: string[] }
+    >);
+
+/** A helper's own session, where Claude Code saves what each of its answers cost: here one, in two lines. */
+function spends(id: string): void {
+  const folder = join(transcript.replace(/\.jsonl$/, ""), "subagents");
+  mkdirSync(folder, { recursive: true });
+  const line = JSON.stringify({
+    type: "assistant",
+    isSidechain: true,
+    timestamp: new Date().toISOString(),
+    message: {
+      id: `msg_${id}`,
+      model: "claude-haiku-5-5-20260101",
+      usage: {
+        input_tokens: 100,
+        output_tokens: 20,
+        cache_read_input_tokens: 1000,
+        cache_creation_input_tokens: 200,
+      },
+    },
+  });
+  appendFileSync(join(folder, `agent-${id}.jsonl`), `${line}\n${line}\n`);
+}
 
 async function step(
   id: string,
@@ -193,7 +222,7 @@ async function step(
     tool_name: name,
     tool_use_id: id,
     tool_input: input,
-    ...(agent === undefined ? {} : { agent_id: agent }),
+    ...(agent === undefined ? {} : { agent_id: "helper-1", agent_type: agent }),
   };
   const may = await ask("PreToolUse", about);
   if (may.permissionDecision !== "allow")
@@ -213,9 +242,24 @@ async function step(
   }
   const [, inner = "", with_ = "{}"] =
     /^NAT (\w+) (\{.*\})$/.exec(String(input.prompt)) ?? [];
+  const type = input.subagent_type as string | undefined;
+  if (type !== undefined && agents[type] === undefined)
+    return { content: `Agent type '${type}' not found.`, is_error: true };
+  const only = type === undefined ? undefined : agents[type]?.tools;
+  if (only?.includes(inner) === false)
+    return {
+      content: `${type} has no such tool available: ${inner}`,
+      is_error: true,
+    };
+  if (name === "Agent") spends(id);
   const came =
     name === "Agent"
-      ? await step(`${id}-1`, inner, JSON.parse(with_) as Input, "helper-1")
+      ? await step(
+          `${id}-1`,
+          inner,
+          JSON.parse(with_) as Input,
+          type ?? "general-purpose",
+        )
       : await does(name, may.updatedInput ?? input);
   const after = await ask(
     came.is_error ? "PostToolUseFailure" : "PostToolUse",
@@ -236,11 +280,32 @@ const words = (content: unknown): string =>
     ? content
     : (content as { text?: string }[]).map(({ text = "" }) => text).join("\n");
 
+/** Whether this answer fails, counted in a file as each try may be a process of its own. */
+function fails(said: string): boolean {
+  const file = join(home, "fails");
+  const asked = /FAILS (\d+)/.exec(said)?.[1];
+  const left = existsSync(file)
+    ? Number(readFileSync(file, "utf8"))
+    : Number(asked ?? 0);
+  if (asked === undefined && !existsSync(file)) return false;
+  if (left === 0) {
+    rmSync(file, { force: true });
+    return false;
+  }
+  writeFileSync(file, String(left - 1));
+  return true;
+}
+
 async function answer(content: unknown): Promise<void> {
   const said = words(content);
   print({ type: "system", subtype: "init", session_id: session });
   await ask("UserPromptSubmit");
   keep("user", content);
+  if (!once && fails(said)) {
+    const result = "API Error: 529 Overloaded";
+    print({ type: "result", is_error: true, result, usage: {} });
+    return;
+  }
   const calls = [...said.matchAll(/^(NAT|RUN) (\w+) (\{.*\})$/gm)].map(
     ([, kind, name = "", input = ""]) => ({
       type: "tool_use",

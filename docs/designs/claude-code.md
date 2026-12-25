@@ -1,6 +1,6 @@
 # Running on Claude Code
 
-One setting says which program all agents run on: pi, with the providers the owner connects, or the Claude Code installed on the computer. A third choice, both at once, is shown as coming soon and does nothing. The setting is for everything: Athena, projects, studios, schedules, titles. It has a switch at the top of Preferences › About, where the state of the installed Claude Code is too, and a menu at the start of the status bar. A running answer ends on the program it began on; the next message goes to the other.
+One setting says which program all agents run on: pi, with the providers the owner connects, or the Claude Code installed on the computer. The setting is for everything: Athena, projects, studios, schedules, titles. It has a switch at the top of Preferences › About, where the state of the installed Claude Code is too, and a menu at the start of the status bar, where the logo of the program in use stands without its name, which is in the tooltip. A running answer ends on the program it began on; the next message goes to the other.
 
 Whatever Claude Code does itself is left to it: its tools for files, commands and the web, its helpers, its summaries, its MCP servers and plugins. Workstation adds what it lacks: Athena, memory, personas, schedules, studios, cards, the fence, and work that goes on after a crash. Its memory, personas, skills and conversations are the same on either program, so the setting can be changed back and forth.
 
@@ -9,6 +9,10 @@ Whatever Claude Code does itself is left to it: its tools for files, commands an
 Workstation starts the `claude` command as it is, the one the owner's terminal finds, with the sign-in it has. It never asks for that sign-in, reads it or keeps it, and it offers no sign-in to a Claude account of its own: in Models & providers, Anthropic takes an API key only. An older sign-in in Core's files is not used. Anthropic allows a product to run an unmodified Claude Code that each person signed in to themselves, and does not allow it to offer a Claude sign-in or to handle its tokens. Ask Anthropic before a public release, and do not name a feature after Claude Code.
 
 When the owner's `claude` picks another account, the next message goes on there with the same conversation.
+
+## The logos
+
+Both programs are shown with their maker's own drawing, unchanged, and only to say which program is meant (`ProviderLogo.tsx`). Pi's comes from the [press kit](https://pi.dev/press-kit), whose guidelines allow that use. Claude Code's is the one on [its page](https://claude.com/product/claude-code). Anthropic's [terms for Claude Code](https://code.claude.com/docs/en/legal-and-compliance) allow its name in plain text, and ask for written permission for any other use of its logos. Workstation does not have that permission: get it before a stable public release, or show a plain icon instead.
 
 ## Several accounts
 
@@ -46,6 +50,16 @@ Claude Code itself runs outside the fence, as the program the owner installed. W
 
 Secrets are in a command's environment and are taken out of what the model reads, as on pi.
 
+## Agents by name
+
+The agents switched on for a conversation are helpers Claude Code can start (`conversation/host/claude-agents.ts`), so `#name` with `mode: ask`, a skill that names an agent, and a choice from its description all run that agent. They are given in a file at the start (`--agents`), and Claude Code lists them with its Agent tool.
+
+- **Its own instructions.** Those of a worker in the same place, playing the role in its file, as on pi. Memory and the project's status are left out: they would go stale in a file that is read once. It starts fresh, with only the task it is given.
+- **Its tools** are those its file names, as far as a helper has them here. One that is missing is named in its instructions, for its report. Without `tools:` it has what every helper has. One that names `Agent` may start others, where the conversation itself may. On pi a helper never starts others.
+- **Its model and effort** are those of its file. A model Claude Code does not offer means the conversation's, as on pi. The skills in its file are in its instructions from the start.
+- **An agent that cannot run**, because its file names only tools a helper does not have, is refused with the reason: at `#name` before the message is sent, else in the step.
+- **A new or changed agent** counts from the next message, for which Claude Code is started again with the saved session. One made during a turn is there for the next step.
+
 ## When something ends
 
 Workstation keeps which steps were let go and when (`saved.ts`), and Claude Code keeps what came of each in its own transcript.
@@ -57,12 +71,15 @@ Workstation keeps which steps were let go and when (`saved.ts`), and Claude Code
 
 ## What is different on Claude Code
 
-- Models & providers and MCP servers are not in Preferences: Claude Code has its own.
+- Preferences, project settings and the search show only what does something on the program in use. The rest is left out whole, not greyed out, and keeps its value for when the program is changed back. A setting names its program in its declaration (`runsOn` in `packages/protocol/src/settings.ts`); pages of their own are in `state/mode.ts`.
+- Models & providers and MCP servers are not in Preferences: Claude Code has its own. What of Models & providers counts here too stands beside Claude Code on About (`tabOnClaudeCode`): thinking, the background model, the model for summaries, retries and the spending limits. Retries are Core's, after Claude Code gave up on its own. The limits in dollars show only where a key pays: for Claude Code without a plan, or for pictures.
 - Making pictures, sound and video still uses the providers connected for pi.
-- Code mode and Workstation's own summaries are not there. Claude Code summarizes by itself.
+- Code mode and Workstation's own summaries are not there. Claude Code summarizes by itself, by its own limit unless the owner picks one: then Context limit, a setting apart from pi's (`claudeCode.contextLimit`), becomes its `autoCompactWindow`. The switch for automatic summaries, also a project's or a conversation's own, is its `autoCompactEnabled`. It summarizes about 33,000 tokens before the limit, and takes no notice of one below 100,000. In 2.1.358 its own is 400,000 for all four models, though each has a window of a million; `claude -p --model <id> /context` shows it (at an update, check `CLAUDE_USUAL_CONTEXT`). It has nothing for Summarize at or for summarizing ahead. A summary asked for with `/compact` is Core's: the model chosen for summaries writes it, and the recent messages are kept word for word as on pi.
+- Its helpers are its own, also those that run as one of the owner's agents: they take no worktree, and have no limits on their number, time or tokens. A project's Lead is told nothing of those.
+- It thinks at low or more: there is no level below, and none of its models can be told not to think.
 - A helper shows one line on what it does, and cannot be opened.
 - Spending limits do not count the plan. What is left of the plan is what Claude Code says with its answers.
 
 ## At an update of Claude Code
 
-Check the names and arguments of its tools (`names.ts`), the hooks `PreToolUse`, `PostToolUse` and `PostToolBatch` with `updatedInput` and `updatedToolOutput`, the shape of its transcript (`transcript.ts`), and the flags in `launch.ts`. `--bare` ignores the plan's sign-in, so it must not be used, also when it becomes usual for `-p`.
+Check the names and arguments of its tools (`names.ts`), the hooks `PreToolUse`, `PostToolUse` and `PostToolBatch` with `updatedInput` and `updatedToolOutput`, the shape of its transcript (`transcript.ts`), the flags in `launch.ts`, the fields of `--agents` (`helpers.ts`), and its settings `autoCompactEnabled` and `autoCompactWindow`. `--bare` ignores the plan's sign-in, so it must not be used, also when it becomes usual for `-p`.

@@ -82,7 +82,7 @@ export function useEntries(workspace: Workspace | undefined) {
       return { needs: [], today: [], all: [], work: [] };
     const board = boardOf(workspace, undefined, unreadSet);
     const where = (id: number) =>
-      placeOf(workspace, id).project?.name ?? "Loose";
+      placeOf(workspace, id).project?.name ?? "No project";
     /** What a waiting thread asks, in the question's own words. */
     const asked = (id: number) =>
       (workspace.questions ?? []).find(
@@ -218,7 +218,7 @@ export function useEntries(workspace: Workspace | undefined) {
           title: row.title,
           from:
             workspace.projects.find((project) => project.id === row.projectId)
-              ?.name ?? "Loose",
+              ?.name ?? "No project",
           line: row.result ?? row.state.replaceAll("_", " "),
           at: row.updatedAt,
           kind: "work",

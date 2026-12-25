@@ -19,6 +19,8 @@ export type HookAsk = {
   error?: string;
   /** Set for a step of one of Claude Code's own helpers. */
   agent_id?: string;
+  /** The name of that helper. */
+  agent_type?: string;
   session_id?: string;
   transcript_path?: string;
   compact_summary?: string;

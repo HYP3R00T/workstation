@@ -31,6 +31,8 @@ export type RunDefaults = {
    * are summarized. Each conversation's room for the answer is worked out from them and its model's window.
    */
   context?: { limit: number; summarizeAt: number };
+  /** The context limit Claude Code is given, in tokens; absent, it goes by its own. */
+  claudeLimit?: number | undefined;
 };
 
 export const DEFAULT_RUN: RunDefaults = {
@@ -109,7 +111,7 @@ export type ConversationOptions = {
   subscriptions?: () => string | undefined;
   /** What paid keys cost and the limits on it; nothing is limited without it. */
   spending?: Spending;
-  /** Whether each turn of Athena or a Lead is read for notes (Preferences, Memory). */
+  /** Whether each turn of Athena or a Lead is read for notes (Preferences, Conversations). */
   learning?: () => boolean;
   /** The model that learns from past work, or why there is none. */
   learner?: BackgroundChoice["chosen"];

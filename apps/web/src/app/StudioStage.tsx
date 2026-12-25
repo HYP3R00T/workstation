@@ -16,11 +16,8 @@ import {
 import { XIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useDefaultLayout } from "react-resizable-panels";
-import { handOverFiles } from "@/features/chat/use-attached.ts";
 import { PointButton } from "@/features/studios/PointButton.tsx";
-import { handOverText } from "@/state/prefill.ts";
 import { useShell } from "@/state/shell.ts";
-import { typedNow } from "@/state/typed.ts";
 import { placeOf, workspaceApi } from "@/state/workspace.ts";
 import type { Conversation } from "./App.tsx";
 import { StudioPill } from "./StudioPill.tsx";
@@ -125,12 +122,6 @@ export function StudioStage({
     storage: localStorage,
     panelIds: open && !narrow ? [CHAT, STUDIO] : [STUDIO],
   });
-  /** Back to the pill, with what was typed. */
-  const close = () => {
-    handOverText(typedNow());
-    handOverFiles();
-    onOpenChange(false);
-  };
   const panel = (
     <aside
       aria-label="Chat"
@@ -157,7 +148,7 @@ export function StudioStage({
           </SelectContent>
         </Select>
         <PointButton />
-        <IconButton label="Close the chat" onClick={close}>
+        <IconButton label="Close the chat" onClick={() => onOpenChange(false)}>
           <XIcon />
         </IconButton>
       </div>

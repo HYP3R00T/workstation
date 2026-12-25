@@ -17,7 +17,14 @@ import {
   writePrivateFile,
 } from "../storage/home.ts";
 import { acquireLock } from "../storage/lock.ts";
-import { MACHINE, type Manifest, RECORD, STORE, unpack } from "./backup.ts";
+import {
+  HISTORY,
+  MACHINE,
+  type Manifest,
+  RECORD,
+  STORE,
+  unpack,
+} from "./backup.ts";
 
 /** Switches off one-off schedules whose time has passed: most ran after the backup was made, and would run again. */
 async function holdPast(path: string): Promise<void> {
@@ -149,6 +156,9 @@ async function place(home: Home, work: Work): Promise<void> {
   const record = join(stage, "machine", RECORD);
   if (existsSync(record) && !existsSync(home.record))
     await copyWhole(record, home.record);
+  const history = join(stage, "machine", HISTORY);
+  if (existsSync(history) && !existsSync(home.history))
+    await copyWhole(history, home.history);
   await dropSearch(home);
 }
 

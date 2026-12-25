@@ -15,11 +15,9 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
   ErrorLine,
-  GlyphChoice,
   IconButton,
   Input,
   Label,
-  PickerGroup,
   Segmented,
   SettingsGroup,
   SettingsRow,
@@ -30,8 +28,9 @@ import {
   SquareArrowOutUpRightIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { AVATAR_SEEDS, Avatar } from "@/components/Avatar.tsx";
+import { Avatar } from "@/components/Avatar.tsx";
 import { ConfirmDialog, type ConfirmSpec } from "@/components/dialogs.tsx";
+import { FacePicker } from "@/components/FacePicker.tsx";
 import { OpenIn } from "@/components/OpenIn.tsx";
 import { PromptView } from "@/features/setup/PromptView.tsx";
 import { usePreferences } from "@/state/preferences.tsx";
@@ -75,7 +74,7 @@ export function ProfileForm({
     ADMIN_MODE_OPTIONS.find((item) => item.value === DEFAULT_ADMIN_MODE);
   return (
     <div className="grid items-start gap-8 lg:grid-cols-2">
-      <div className="grid min-w-0 gap-6">
+      <div className="grid min-w-0 grid-cols-1 gap-6">
         <div className="flex items-center gap-3">
           <Avatar
             avatar={profile.avatar}
@@ -115,33 +114,12 @@ export function ProfileForm({
           </IconButton>
         </div>
         <div className="grid gap-2">
-          <Label>Avatar</Label>
-          <PickerGroup
-            label="Avatar"
+          <Label>Face</Label>
+          <FacePicker
             value={profile.avatar}
-            onChange={(next) => void save({ avatar: next })}
-          >
-            {[
-              ...(AVATAR_SEEDS.some((seed) => seed === profile.avatar)
-                ? []
-                : [profile.avatar]),
-              ...AVATAR_SEEDS,
-            ].map((avatar) => (
-              <GlyphChoice
-                key={avatar}
-                value={avatar}
-                name={avatar}
-                chosen={avatar === profile.avatar}
-                large
-              >
-                <Avatar
-                  avatar={avatar}
-                  color={profile.color}
-                  className="size-9"
-                />
-              </GlyphChoice>
-            ))}
-          </PickerGroup>
+            color={profile.color}
+            onChange={(avatar) => void save({ avatar })}
+          />
         </div>
         {problem !== undefined ? (
           <ErrorLine className="text-sm">{problem}</ErrorLine>

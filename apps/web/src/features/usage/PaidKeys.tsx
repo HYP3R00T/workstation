@@ -13,7 +13,7 @@ export function PaidKeys() {
   return (
     <Section
       title="Paid keys"
-      info="Counted from list prices since Workstation began to count. A model without a price counts as nothing. The limits are in Preferences, Models & providers."
+      info="Counted from list prices since Workstation began to count. A model without a price counts as nothing. The limits are in Preferences."
     >
       <SettingsGroup>
         <div className="grid gap-x-8 gap-y-3 px-4 py-3 text-xs sm:grid-cols-2">

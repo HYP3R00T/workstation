@@ -13,6 +13,7 @@ import {
 } from "../engine/durable.ts";
 import { given } from "../shared/given.ts";
 import { shortList } from "../shared/short-list.ts";
+import type { ToolCatalog } from "../tools/catalog.ts";
 import { type Checkout, checkoutNote } from "../worktrees/checkouts.ts";
 import { isOwn } from "../worktrees/worker-trees.ts";
 
@@ -21,6 +22,7 @@ export { checkoutNote };
 import { PROFILES, renderProfile } from "../profiles/profiles.ts";
 import { agentIntro, matchModel } from "./be.ts";
 import { agentLine } from "./scan.ts";
+import { narrowTools, ruledOut } from "./tools.ts";
 
 /** Core sets this when it starts; the default knows no agents, so tools work without it (tests of other parts). */
 export const agentDefs: {
@@ -42,8 +44,6 @@ export const agentDefs: {
   ) =>
     | {
         tools: ToolRegistration[];
-        /** The rarely used ones the model is sent too, see ToolCatalog.declared. */
-        modelTools: { add: ToolRegistration[] } | null;
         instructions: string;
       }
     | undefined;
@@ -63,10 +63,16 @@ export const agentDefs: {
   ) => ModelThinkingLevel;
   /** What the owner chose for helpers, as provider/model; empty for their parent's. */
   usual: () => string;
+  /** The whole text of the skills an agent's file starts it with. */
+  skillTexts: (id: number, names?: readonly string[]) => Promise<string[]>;
+  /** What the tool catalog knows: the tools of a group, and which of some tools are declared to the model. */
+  catalog: Pick<ToolCatalog, "groupTools" | "declared">;
 } = {
   lookup: async () => [],
   effort: (_id, _model, effort) => effort,
   usual: () => "",
+  skillTexts: async () => [],
+  catalog: { groupTools: () => undefined, declared: () => null },
   listed: () => "none",
   worker: () => undefined,
   checkout: async () => undefined,
@@ -110,6 +116,9 @@ export type Cast = {
   model?: ModelRef;
   thinkingLevel?: ModelThinkingLevel;
   maxTurns?: number;
+  /** The only tools its file leaves it, and those it never has, as written there. */
+  only?: string[];
+  never?: string[];
 };
 
 /**
@@ -151,7 +160,14 @@ export async function castAgent(
   // The scan keeps only a level there is.
   const level = effort ?? (def?.effort as ModelThinkingLevel | undefined);
   return {
-    ...(def === undefined ? {} : { role: agentIntro(def) }),
+    ...(def === undefined
+      ? {}
+      : {
+          role: [
+            agentIntro(def),
+            ...(await agentDefs.skillTexts(parentId, def.skills)),
+          ].join("\n\n"),
+        }),
     ...given({
       model: ref,
       thinkingLevel:
@@ -159,6 +175,8 @@ export async function castAgent(
           ? undefined
           : agentDefs.effort(parentId, ref, level),
       maxTurns: def?.maxTurns,
+      only: def?.tools,
+      never: def?.disallowedTools,
     }),
   };
 }
@@ -185,7 +203,7 @@ export async function configureChild(
   parentId: number,
   childId: ConversationId,
   remove: readonly ToolRegistration[],
-  { role, ...runs }: Cast = {},
+  { role, only, never, ...runs }: Cast = {},
   checkout?: Checkout,
 ): Promise<void> {
   const own = {
@@ -193,15 +211,22 @@ export async function configureChild(
     ...given(runs),
   };
   const worker = agentDefs.worker(parentId, role, checkout);
-  if (worker !== undefined)
+  if (worker !== undefined) {
+    const has = (name: string) =>
+      worker.tools.some((tool) => tool.name === name);
+    const out = ruledOut(never, agentDefs.catalog.groupTools);
+    const { tools } = narrowTools(only, worker.tools, has);
+    const kept = tools.filter(
+      (tool) =>
+        !out.has(tool.name) && !remove.some((gone) => gone.name === tool.name),
+    );
     return configure(tx, childId, {
-      tools: worker.tools.filter(
-        (tool) => !remove.some((gone) => gone.name === tool.name),
-      ),
-      modelTools: worker.modelTools,
+      tools: kept,
+      modelTools: agentDefs.catalog.declared(kept),
       ...own,
       instructions: worker.instructions,
     });
+  }
   // A parent Core's workspace does not know (the tools tried on their own): its instructions, then the worker's.
   const inherited =
     (await tx.doc(AgentDoc, parentId as ConversationId)).instructions ?? "";

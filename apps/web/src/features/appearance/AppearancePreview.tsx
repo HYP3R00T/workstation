@@ -287,7 +287,7 @@ function HomeTop({
           {text}
         </p>
       )}
-      <div className="mt-1 flex h-9 w-full max-w-xs items-center rounded-xl bg-background/85 px-3 text-xs text-muted-foreground shadow-sm ring-1 ring-foreground/10 backdrop-blur-md @xl:h-11 @xl:max-w-md @xl:text-sm">
+      <div className="mt-1 flex h-9 w-full max-w-xs items-center rounded-xl bg-background/85 px-3 text-xs text-muted-foreground shadow-sm ring-1 ring-foreground/10 @xl:h-11 @xl:max-w-md @xl:text-sm">
         <span className="truncate">Describe a task, ask {assistant}…</span>
       </div>
     </section>

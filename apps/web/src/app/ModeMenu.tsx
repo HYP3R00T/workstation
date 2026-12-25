@@ -1,5 +1,5 @@
-// The status bar's first word: what the agents run on, and the menu that changes it and, with several, the Claude account. The same setting has its switch at
-// the top of Preferences, About.
+// The status bar's first icon: the logo of what the agents run on, and the menu that changes it and, with several, the
+// Claude account. The same setting has its switch at the top of Preferences, About.
 import type { ClaudeCodeStatus } from "@workstation/protocol";
 import {
   cn,
@@ -12,8 +12,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   ErrorLine,
+  Hint,
 } from "@workstation/ui";
+import { ChevronUpIcon } from "lucide-react";
 import { useState } from "react";
+import { ModeIcon } from "@/features/models/ModeIcon.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { MODES, notReady, useClaudeAccount, useMode } from "@/state/mode.ts";
 import { usePreferences } from "@/state/preferences.tsx";
@@ -39,40 +42,44 @@ export function ModeMenu() {
       : undefined;
   const now = MODES.find(({ value }) => value === mode);
   if (now === undefined) return null;
+  const label = `Agents run on ${now.label}${other === undefined ? "" : `, as ${other}`}`;
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
-      <DropdownMenuTrigger
-        aria-label={`Agents run on ${now.label}`}
-        className={cn(SEGMENT, "text-foreground")}
+      <Hint
+        label={label}
+        disabled={open}
+        render={
+          <DropdownMenuTrigger
+            aria-label={label}
+            className={cn(SEGMENT, "text-foreground")}
+          />
+        }
       >
-        <now.Icon className="size-3" />
-        {now.label}
-        {other === undefined ? null : (
-          <span className="max-w-32 truncate text-muted-foreground">
-            {other}
-          </span>
-        )}
-      </DropdownMenuTrigger>
-      <DropdownMenuContent side="top" align="start" className="w-64">
+        <ModeIcon mode={mode} />
+        <ChevronUpIcon className="size-3 opacity-60" />
+      </Hint>
+      <DropdownMenuContent side="top" align="start" className="w-auto max-w-64">
         <DropdownMenuRadioGroup
           aria-label="Agents run on"
           value={mode}
           onValueChange={setMode}
         >
-          {MODES.map(({ value, label, soon, Icon }) => {
+          {MODES.map(({ value, label }) => {
             const problem = notReady(value, status);
             return (
               <DropdownMenuRadioItem
                 key={value}
                 value={value}
                 closeOnClick
-                disabled={soon || (value !== mode && problem === "Not found")}
+                disabled={value !== mode && problem === "Not found"}
               >
-                <Icon />
+                <ModeIcon mode={value} />
                 {label}
-                <span className="text-xs text-muted-foreground">
-                  {soon ? "Coming soon" : problem}
-                </span>
+                {problem === undefined ? null : (
+                  <span className="text-xs text-muted-foreground">
+                    {problem}
+                  </span>
+                )}
               </DropdownMenuRadioItem>
             );
           })}

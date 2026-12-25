@@ -2,6 +2,7 @@
 import type { Workspace } from "@workstation/protocol";
 import type { ActiveAgents } from "./active-agent.ts";
 import type { AgentCatalog } from "./agents.ts";
+import type { Answers } from "./answers.ts";
 import type { BackgroundModel } from "./background-model.ts";
 import type { Changes } from "./changes.ts";
 import type { Channels } from "./channels.ts";
@@ -13,6 +14,7 @@ import type { HostEnv } from "./env.ts";
 import type { Folders } from "./folders.ts";
 import type { Habits } from "./habits.ts";
 import type { Handoffs } from "./handoffs.ts";
+import type { History } from "./history.ts";
 import type { Inbox } from "./inbox.ts";
 import type { Instructions } from "./instructions.ts";
 import type { Making } from "./making.ts";
@@ -58,6 +60,8 @@ export type HostParts = {
   readonly questions: Questions;
   readonly inbox: Inbox;
   readonly runs: Runs;
+  readonly answers: Answers;
+  readonly history: History;
   readonly places: Places;
   readonly sandboxes: Sandboxes;
   readonly spending: SpendingLimits;

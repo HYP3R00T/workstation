@@ -54,7 +54,7 @@ export function beInstructions(
 /** The message the model gets for `#name text` when the agent runs as a child: it hands the text to the `agent` tool. */
 export function askMessage(name: string, text: string): string {
   return [
-    `Hand this to the "${name}" agent: call the agent tool with agent "${name}" and the whole request below as the task, then give me its answer.`,
+    `Hand this to the "${name}" agent: call the agent tool with agent "${name}" and the whole request below as the task, then give me its answer. If it cannot run, say so instead of answering in its place.`,
     "",
     text,
   ].join("\n");
@@ -62,7 +62,8 @@ export function askMessage(name: string, text: string): string {
 
 /**
  * The model a `model` line names among the models the owner can use: a full `provider/id`, a bare id, or a word such
- * as `sonnet` that is part of one id (the newest such id wins). `inherit` and nothing name no model.
+ * as `sonnet` that is part of one id (the newest such id wins). `inherit` and nothing name no model. A file written on
+ * one program names the same model on the other, where another provider has it.
  */
 export function matchModel<T extends { provider: string; id: string }>(
   wanted: string | undefined,
@@ -75,6 +76,9 @@ export function matchModel<T extends { provider: string; id: string }>(
     available.find((model) => `${model.provider}/${model.id}` === value) ??
     available.find((model) => model.id === value);
   if (exact !== undefined) return exact;
+  const bare = value.split("/").at(-1) ?? value;
+  const elsewhere = available.find((model) => model.id === bare);
+  if (elsewhere !== undefined) return elsewhere;
   const word = value.toLowerCase();
   return available
     .filter((model) => model.id.toLowerCase().includes(word))

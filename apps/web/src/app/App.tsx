@@ -488,7 +488,6 @@ function Workbench({ conversation }: { conversation: Conversation }) {
                 <FirstRun
                   profile={workspace.profile}
                   nickname={workspace.personalization?.nickname}
-                  style={workspace.personalization?.style}
                   providers={conversation.providers}
                 />
               ) : null}
@@ -502,7 +501,8 @@ function Workbench({ conversation }: { conversation: Conversation }) {
                   .map((item) => ({
                     id: item.id,
                     title: item.title,
-                    where: placeOf(workspace, item.id).project?.name ?? "Loose",
+                    where:
+                      placeOf(workspace, item.id).project?.name ?? "No project",
                     state: runState(item, false).kind,
                   }))}
                 studios={(studios.list?.studios ?? []).map((item) => ({

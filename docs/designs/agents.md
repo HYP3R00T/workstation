@@ -25,7 +25,7 @@ Nothing asks before a tool runs. A tool that is on is allowed, and the agent ask
 Durable puts these sections first: the folder's `AGENTS.md` and `CLAUDE.md`, the skills list, the agents list, and a note on tools that are off. Then come the instructions, built by `instructionLayers` in `apps/core/src/conversation/instruction-layers.ts`:
 
 1. **Base.** Workstation's own text, the same for everyone: what Workstation offers in one line per ability, how to work, and how to read a message. The longer text on each ability is the built-in skill `workstation`, read when needed.
-2. **Owner.** Personalization, then the owner's instructions for every conversation.
+2. **Owner.** What to call them, and nothing else: how an agent talks and works is in its own instructions. Until 2026-12-25 there were traits, facts and a text for every agent; what was saved there moved to Athena's `persona.md` (`old-texts.ts`).
 3. **Profile.** Who the agent is, then the role it plays when it was started with one.
 4. **Place.** The project, its folders, where files go; then the project's, the section's and the conversation's own instructions.
 5. **State.** What changes while it runs: status, notes, Athena's briefing.
@@ -72,7 +72,7 @@ A provider's error is put in plain words with a next step by `failures.ts` in th
 
 ## Habits
 
-Core notices three things for the agents. Each has a switch in Preferences: the second in Memory, the others in Conversations.
+Core notices three things for the agents. Each has a switch in Preferences, Conversations.
 
 - An answer promises something for later, and nothing in the run set it up: the agent offers to schedule it.
 - The person corrects the same thing a second time, in the same project or outside every project: the agent offers a hook, a skill or a note for it.
@@ -133,13 +133,15 @@ A Markdown file with frontmatter, in the format Claude Code reads. The body is t
 | `model`                   | The model it runs on. Missing or `inherit` means the conversation's                              |
 | `skills`                  | Skills loaded when it starts                                                                     |
 | `agents`                  | Which agents its prompt lists: `none`, `all` or names                                            |
-| `workers`                 | The profile its children get, for Athena's and the coordinator's files                           |
+| `workers`                 | The profile its children get, for Athena's and the coordinator's files. Not in the form          |
 | `mode`                    | `be` or `ask`, below                                                                             |
 | `effort`                  | How hard its model thinks: `off`, `minimal`, `low`, `medium`, `high`, `xhigh` or `max`           |
 | `maxTurns`                | A limit when it runs as a child                                                                  |
 | `tone`, `avatar`, `color` | How it speaks and looks                                                                          |
 
 Claude's tool names are read as Workstation's: `Read`, `Write`, `Edit` and `Bash` as they are, `Grep` and `Glob` as `read`, so an agent that only reads is not handed the shell.
+
+A file means the same on pi and on Claude Code ([Claude Code](claude-code.md)): an agent started as a helper has only the tools, the skills and the model its file names, and starts with nothing but its task. None comes with Workstation except the profiles of its own roles. The owner's are files of their own: one put into `agents/` counts within seconds, a set of them is a folder added on the Agents page, such as a repository they cloned, and `make` writes one an agent was asked for.
 
 Files are looked for in the places below, then in `.claude/agents` and the agents of Claude plugins, then among Workstation's own profiles. Workstation writes a new one to `agents/` in the owner's folder, and changes one in `~/.agents/agents` where it is. An owner's file named `athena`, `coordinator` or `worker` replaces that profile; a project's or a plugin's file cannot.
 

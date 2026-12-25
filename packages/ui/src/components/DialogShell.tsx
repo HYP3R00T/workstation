@@ -19,6 +19,7 @@ export type DialogShellSize = "sm" | "md" | "lg" | "xl";
 export function DialogShell({
   open,
   onClose,
+  onCancel = onClose,
   title,
   description,
   size = "md",
@@ -33,6 +34,8 @@ export function DialogShell({
 }: {
   open: boolean;
   onClose: () => void;
+  /** The Cancel button, where it does more than close, such as forgetting what was typed. */
+  onCancel?: () => void;
   title: string;
   description?: string;
   size?: DialogShellSize;
@@ -71,7 +74,7 @@ export function DialogShell({
             {error}
           </p>
         )}
-        <Button type="button" variant="ghost" onClick={onClose}>
+        <Button type="button" variant="ghost" onClick={onCancel}>
           {cancelLabel}
         </Button>
         {onSubmit === undefined ? null : (

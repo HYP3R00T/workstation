@@ -5,9 +5,11 @@ import { SettingSelect, SettingsRow } from "@/components/settings/layout.tsx";
 import { TextSetting } from "./project-fields.tsx";
 
 export function ProjectNetwork({
+  projectId,
   network,
   onChange,
 }: {
+  projectId: string;
   network: string[] | undefined;
   onChange: (change: UpdateProject) => void;
 }) {
@@ -41,6 +43,7 @@ export function ProjectNetwork({
       </SettingsRow>
       {value === "sites" ? (
         <TextSetting
+          place={`project.sites:${projectId}`}
           label="Sites"
           info="One on each line, such as github.com. *.github.com is every site below it."
           value={(network ?? []).join("\n")}

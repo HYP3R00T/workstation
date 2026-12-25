@@ -1,11 +1,7 @@
 // The first-run walk, over the whole app until it is finished or skipped. Whether it is done is a setting of this
 // computer's Core (`onboarding.done`), so a fresh machine folder asks again and every browser of a set-up one does
 // not. Beside the steps, Workstation's mark and a greeting over its own photo.
-import type {
-  CoordinatorProfile,
-  PersonalStyle,
-  ProviderState,
-} from "@workstation/protocol";
+import type { CoordinatorProfile, ProviderState } from "@workstation/protocol";
 import { Onboarding } from "@workstation/ui";
 import { Logo } from "@/components/Logo.tsx";
 import { SAND_PICTURE } from "@/features/home/Scene.tsx";
@@ -21,19 +17,17 @@ export function useFirstRunDue(loaded: boolean): boolean {
 export function FirstRun({
   profile,
   nickname,
-  style,
   providers,
 }: {
   profile: CoordinatorProfile | undefined;
   nickname: string | undefined;
-  style: PersonalStyle | undefined;
   providers: ProviderState | undefined;
 }) {
   const preferences = usePreferences();
   const finish = () => preferences.set("onboarding.done", true);
   return (
     <Onboarding
-      steps={onboardingSteps({ profile, nickname, style, providers })}
+      steps={onboardingSteps({ profile, nickname, providers })}
       onFinish={finish}
       onSkipAll={finish}
       aside={<Backdrop nickname={nickname} />}
@@ -53,17 +47,16 @@ function partOfDay(): string {
         : "Good evening";
 }
 
-/** Workstation's mark, a greeting by the hour and what setup is for, over its own photo out of focus and darkened, so light text reads on it. */
+/** Workstation's mark, a greeting by the hour and what setup is for, over its own photo darkened, so light text reads on it. */
 function Backdrop({ nickname }: { nickname: string | undefined }) {
   const you = (nickname ?? "").trim();
   return (
     <>
       <div aria-hidden="true" className="absolute inset-0 overflow-hidden">
-        {/* A little larger than the panel, so the blurred edges stay outside it. */}
         <img
           src={SAND_PICTURE}
           alt=""
-          className="absolute -inset-8 size-[calc(100%+4rem)] max-w-none object-cover blur-sm"
+          className="absolute inset-0 size-full object-cover"
         />
         <div className="absolute inset-0 bg-black/45" />
       </div>

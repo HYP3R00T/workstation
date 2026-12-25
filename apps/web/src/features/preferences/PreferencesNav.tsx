@@ -22,7 +22,6 @@ import {
 import {
   AudioLinesIcon,
   BotIcon,
-  BrainIcon,
   ChevronRightIcon,
   FolderIcon,
   GaugeIcon,
@@ -39,7 +38,6 @@ import {
   SearchIcon,
   ServerIcon,
   SparklesIcon,
-  UserRoundPenIcon,
   UsersIcon,
   WebhookIcon,
   WrenchIcon,
@@ -49,9 +47,11 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Avatar } from "@/components/Avatar.tsx";
 import { SkillIcon } from "@/components/icons.ts";
 import { ProjectIcon } from "@/components/ProjectIcon.tsx";
+import { ahead } from "@/lib/ahead.ts";
 import { HERE, worded } from "@/lib/here.ts";
-import { tabNow, useOnClaudeCode } from "@/state/mode.ts";
+import { tabNow, useMode } from "@/state/mode.ts";
 import { useProjectSettingsTarget } from "@/state/project-settings.ts";
+import { readPreferences, readProjectSettings } from "./ahead.ts";
 import {
   revealSetting,
   type SearchEntry,
@@ -63,12 +63,10 @@ const TAB_ICONS: Record<PreferenceTab, typeof PaletteIcon> = {
   appearance: PaletteIcon,
   application: LaptopIcon,
   keyboard: KeyboardIcon,
-  personalization: UserRoundPenIcon,
   coordinator: SparklesIcon,
-  memory: BrainIcon,
   providers: BotIcon,
   agentdefs: UsersIcon,
-  instructions: ScrollTextIcon,
+  prompts: ScrollTextIcon,
   skills: SkillIcon,
   tools: HammerIcon,
   hooks: WebhookIcon,
@@ -88,12 +86,10 @@ export const NAV_TITLES: Record<PreferenceTab, string> = {
   appearance: "Appearance",
   application: "Application",
   keyboard: "Shortcuts",
-  personalization: "Personalization",
   coordinator: "Athena",
-  memory: "Memory",
   providers: "Models & providers",
   agentdefs: "Agents",
-  instructions: "Instructions",
+  prompts: "Saved prompts",
   skills: "Skills",
   tools: "Tools",
   hooks: "Hooks",
@@ -186,16 +182,14 @@ export function PreferencesNav({
 }) {
   const [query, setQuery] = useState("");
   const openProject = useProjectSettingsTarget();
-  const onClaudeCode = useOnClaudeCode();
+  const { mode } = useMode();
+  const onClaudeCode = mode === "claude-code";
   // While a project's page is open, no Preferences page is.
   const tab =
     openProject === undefined ? tabNow(shown, onClaudeCode) : undefined;
   const entries = useMemo(
-    () =>
-      searchEntries(projects).filter(
-        ({ tab }) => tab === undefined || tabNow(tab, onClaudeCode) === tab,
-      ),
-    [projects, onClaudeCode],
+    () => searchEntries(projects, mode),
+    [projects, mode],
   );
   const found = useMemo(() => search(entries, query), [entries, query]);
   const choose = (entry: SearchEntry) => {
@@ -219,6 +213,7 @@ export function PreferencesNav({
         type="button"
         aria-current={tab === id ? "page" : undefined}
         onClick={() => onTab(id)}
+        {...ahead(() => readPreferences(id))}
         className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left outline-none hover:bg-sidebar-accent/60 focus-visible:ring-2 focus-visible:ring-sidebar-ring aria-[current=page]:bg-sidebar-accent"
       >
         {id === "coordinator" && coordinator !== undefined ? (
@@ -325,6 +320,7 @@ export function PreferencesNav({
                       openProject === project.id ? "page" : undefined
                     }
                     onClick={() => onProject?.(project.id)}
+                    {...ahead(() => readProjectSettings(project.id))}
                     className="w-full justify-start gap-2 px-2 font-normal hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium aria-[current=page]:text-sidebar-accent-foreground"
                   >
                     <ProjectIcon

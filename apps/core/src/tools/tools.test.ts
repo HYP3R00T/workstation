@@ -209,9 +209,7 @@ describe("tools and a conversation's setup", () => {
   });
 
   test("instructions come in layers, each editable, and the agent gets them all", async () => {
-    await request("PUT", "/api/instructions", {
-      instructions: "Answer in British English.",
-    });
+    await request("PATCH", "/api/personalization", { nickname: "Raj" });
     await request("PATCH", `/api/projects/${project.id}`, {
       instructions: "Prefer small pull requests.",
     });
@@ -223,9 +221,8 @@ describe("tools and a conversation's setup", () => {
       current.layers.map((layer) => [layer.level, layer.text]),
       [
         ["workstation", current.layers[0]?.text],
-        ["personal", ""],
-        ["everyone", "Answer in British English."],
-        ["place", current.layers[3]?.text],
+        ["personal", "Call the owner Raj."],
+        ["place", current.layers[2]?.text],
         ["project", "Prefer small pull requests."],
         ["section", ""],
         ["conversation", "Call the owner Captain."],
@@ -234,11 +231,11 @@ describe("tools and a conversation's setup", () => {
     );
     assert.match(
       current.instructions,
-      /British English\.\n\nThis conversation is in the project "Site"[\s\S]*\n\nPrefer small pull requests\.\n\nCall the owner Captain\.$/,
+      /Call the owner Raj\.\n\nThis conversation is in the project "Site"[\s\S]*\n\nPrefer small pull requests\.\n\nCall the owner Captain\.$/,
     );
     const prompt = await ask(conversation.id, "Show the system prompt");
     assert.match(prompt, /Call the owner Captain/);
-    assert.match(prompt, /British English/);
+    assert.match(prompt, /Call the owner Raj/);
     // The model is told which tools are switched off, so it says what it needs instead of pretending.
     assert.match(prompt, /switched off in this conversation/);
     assert.match(prompt, /- Files \(read\): /);
@@ -246,9 +243,9 @@ describe("tools and a conversation's setup", () => {
     await request("PATCH", `/api/conversations/${conversation.id}`, {
       instructions: "",
     });
-    await request("PUT", "/api/instructions", { instructions: "" });
+    await request("PATCH", "/api/personalization", { nickname: "" });
     const cleared = await setup(conversation.id);
-    assert.doesNotMatch(cleared.instructions, /Captain|British/);
+    assert.doesNotMatch(cleared.instructions, /Captain|Raj/);
   });
 
   test("a project's own run settings: set, used by its conversations, and null goes back", async () => {

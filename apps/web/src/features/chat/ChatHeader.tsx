@@ -4,9 +4,9 @@ import type { ActiveAgent, Workspace } from "@workstation/protocol";
 import { PageStart } from "@workstation/ui";
 import { MessageSquareIcon, SquarePenIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
-import { Avatar } from "@/components/Avatar.tsx";
 import { ProjectIcon } from "@/components/ProjectIcon.tsx";
 import { AgentChips } from "@/features/agents/AgentChips.tsx";
+import { CoordinatorFace } from "@/features/conversations/CoordinatorFace.tsx";
 import { openProjectPage } from "@/state/project-page.ts";
 import { placeOf } from "@/state/workspace.ts";
 import { TitleControls } from "./TitleControls.tsx";
@@ -66,12 +66,8 @@ export function ChatHeader({
     // A container, so a narrow bar drops the project's and section's names before the conversation's title.
     <header className={`@container ${TITLE_BAR}`}>
       <PageStart />
-      {profile !== undefined ? (
-        <Avatar
-          avatar={profile.avatar}
-          color={profile.color}
-          className="size-5 shrink-0"
-        />
+      {profile !== undefined && conversation.workspace !== undefined ? (
+        <CoordinatorFace workspace={conversation.workspace} />
       ) : place.project !== undefined ? (
         <span className="flex shrink-0 [&_svg]:size-4">
           <ProjectIcon icon={place.project.icon} color={place.project.color} />

@@ -13,6 +13,10 @@ Text stays in menus, in the button that commits a dialog, in answers to an agent
 - One icon per area, the same in its navigation entry, its page header and its search results (`TAB_ICONS` in `PreferencesNav.tsx`, `tool-icons.ts` in `features/switches`).
 - Preferences opens on About: what agents run on, which releases this computer gets, and the version. The pages stand from what is set first to what is set seldom.
 - Every setting is found by its title in the Preferences search and the command palette.
+- A recommended choice has the `RecommendedMark` icon beside it, never the word.
+- An open list is as wide as its longest option, also where the closed field cuts it off: give a menu a least width (`min-w-…`), never a fixed one. It opens under its field, at the right edge of one that stands on the right (`align="end"`), so it grows into the page.
+- What is chosen in a list where one thing is has the green `ChosenDot` and heavier words, never a tick. Where several can be on, each row has a checkbox. The fill of a row is only for the one the pointer or the keyboard is on.
+- Only what works is shown. A setting that does nothing on the program the agents run on (pi or Claude Code) is left out whole, with its section when that is empty and with its search result; it is not greyed out. Find out in the code what a setting does on each before showing it.
 - Agents, skills, tools, MCP servers, hooks, widgets and studios have one Preferences page each, under Abilities. A thing made from a file shows where the file is and opens it in the editor (`PlaceLine` in `components/OpenIn.tsx`).
 - A tooltip names an icon that has no word, gives a shortcut, or adds a fact that is not on screen; it never repeats the text it sits on. A text that may be cut short shows whole on hover only while it does not fit (`whenCut` on `Hint`).
 - A title does not repeat the navigation. Pages do not open with a paragraph of introduction; explanations go in tooltips.
@@ -63,6 +67,38 @@ A selected row has the raised fill, hover the same fill weaker, keyboard focus t
 
 Every theme meets WCAG AA: 4.5:1 for text and 3:1 for the accent, the focus ring and status colours. `themeTokens` raises colours that fall short, in the owner's themes too, and `packages/protocol/src/themes.test.ts` checks every built-in theme with every accent.
 
+## Quick
+
+- What a click will show is read while the pointer rests on the button (`lib/ahead.ts`): a conversation's row (`threadButton`), an area of the rail, a page of Preferences. A new row or page that opens something does the same. Only read this way what may be read freely: pointing never starts a program, wakes a studio, marks something as seen or costs tokens.
+- A page that is opened again within a minute shows its last answer at once and reads it anew (`lib/kept.ts`, behind `useFetched`). Every change made from the page forgets what was kept.
+- Nothing that takes longer than a frame or two runs in the page itself: Home's places are painted in a worker, and a language's first highlighting waits for a quiet moment.
+- No live blur anywhere (`backdrop-blur`, a `blur` on a picture), which can be drawn anew in every frame. Behind a dialog or a side panel lies a plain dark layer. Pictures behind Home and the welcome are as sharp as their files, and the words over them bring a shadow or a ground of their own. Where a blurred background is wanted, use a picture that is blurred already.
+
+## The coordinator's face
+
+At the top of the Projects list and in its title bar the coordinator has a face that reacts (`components/LiveFace.tsx`). The rules that keep it alive without making it a distraction or a load:
+
+- **Every movement answers something true**: the pointer in the list, a step of its work, a question for the owner, being opened. Nothing plays in a loop, so work that stands still looks it. The one movement of its own is a single blink a few seconds after the owner did something.
+- **At rest it costs nothing.** Only transforms move, each once, and no timer runs while nobody is there.
+- **The line under its name says what the face means** (`coordinator-mood.ts`), so nobody has to read a face. It sleeps when it has not been opened in this browser for a day and has no news.
+- **One short row of faces** (`FacePicker.tsx`) serves the coordinator, agents and the first run: one for each clearly different shape, picked with a click. Choosing shape, eyes and colour apart was tried and was too much. A face is stored as its seed, a word that only the drawing reads: it is not a persona.
+- **It works with every face.** The parts are the style's own drawings (`face-parts.ts`), and a mood picks among them (`face-moods.ts`). DiceBear's own animations are endless loops, so they are not used.
+- With less motion asked for, by the system or in Appearance, the expression still changes and nothing moves.
+
+Other agents keep the still `Avatar`: only one face in the list is alive.
+
 ## Checking a change
 
 Look at the page itself, in light and dark: see [Workstation Dev](../development.md#workstation-dev).
+
+## Drafts
+
+What the owner types and has not sent or saved is kept until it is sent, saved or cleared: going elsewhere in the app, a reload, an update and closing the window lose none of it. `state/drafts.ts` does this for every box, so do not keep a longer text in a `useState` of its own.
+
+- **Messages** (`state/message-drafts.ts`). Every conversation has one draft, whichever box shows it: the chat, a pane beside it, or a studio's pill. Home and the new conversation have one each, and the new conversation keeps its draft when its project changes. A message that Core refuses goes back in its box, with its files.
+- **Question cards** keep what is picked and written under the call that asks, so a card half filled in the Inbox is the same in the chat. Nothing is sent before Submit.
+- **Dialogs and editors** with a longer text open as they were left (`useFormDraft`). Closing keeps, Cancel forgets. A draft counts only while what it changes is as it was, so an old one never brings back what was changed elsewhere since.
+- **Texts saved as the cursor leaves** are also saved when the page goes first (`useSavedText`).
+- **Never kept:** a password, a key or any other secret, and what is typed in a search box.
+
+Drafts stay in the browser or desktop app they were typed in. Texts are in `localStorage`, written a moment after the last key. Pictures and files are in IndexedDB, as `localStorage` holds about 5 MB; one that no draft names is cleared away after a day.

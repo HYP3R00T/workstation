@@ -1,7 +1,7 @@
 // The list above the message box: commands, agents, skills or paths to pick from.
 
-import { cn } from "@workstation/ui";
-import { CheckIcon, SlashIcon } from "lucide-react";
+import { ChosenDot, cn } from "@workstation/ui";
+import { SlashIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { AgentFace } from "@/components/AgentFace.tsx";
 import type { AgentRef } from "@/state/agents.ts";
@@ -117,7 +117,7 @@ export function SuggestionList({
                   </span>
                 )}
                 {option.checked === true ? (
-                  <CheckIcon className="ml-auto size-4 shrink-0" />
+                  <ChosenDot label="Chosen" className="ml-auto" />
                 ) : null}
                 {option.tag === undefined || option.tag === "" ? null : (
                   <span className="ml-auto shrink-0 pl-3 text-xs text-muted-foreground">

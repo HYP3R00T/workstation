@@ -20,12 +20,15 @@ import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
 import { showStudios, studioSaid } from "@/features/studios/runtime.ts";
 import { showWidgetData, showWidgets } from "@/features/widgets/surfaces.ts";
 import { call, compactConversation, create, read, request } from "@/lib/api.ts";
+import { forgetAnswers } from "@/lib/kept.ts";
 import { openLine } from "@/lib/live.ts";
 import { holdKey } from "@/lib/page-key.ts";
 import type { Status } from "@/state/connection.ts";
+import { conversationPlace, giveBackMessage } from "@/state/message-drafts.ts";
 import { lookForNewer } from "@/state/newer-page.ts";
 import { prefillComposer, unsent } from "@/state/prefill.ts";
 import { showSignIns } from "@/state/sign-ins.ts";
+import { forgetThreads, threadAhead } from "@/state/threads-ahead.ts";
 import { useUnderWay } from "@/state/typed.ts";
 import {
   EMPTY_LIVE,
@@ -106,9 +109,14 @@ export function useConversation(
           (queued) => queued.clientId !== message.clientId,
         ),
       });
-      // A hook refused it, or the person said no to its question: they get their words back.
-      if (answer.status === 422 || answer.status === 428)
-        prefillComposer(message.text);
+      // They get their words back: in its box, or where that is gone in the next one.
+      if (answer.status === 404) prefillComposer(message.text);
+      else
+        giveBackMessage(
+          conversationPlace(message.conversationId),
+          message.text,
+          message.attachments,
+        );
       return answer.problem;
     }
     const outbox = stateRef.current.outbox.map((queued) =>
@@ -162,8 +170,11 @@ export function useConversation(
         const held = answer.ok && (await holdKey(answer.value));
         if (stopped) return;
         if (held) return connect();
-        if (answer.ok || answer.status === 401)
+        if (answer.ok || answer.status === 401) {
+          forgetAnswers();
+          forgetThreads();
           return app && dispatch({ type: "status", status: "signed-out" });
+        }
         retry();
       };
 
@@ -280,7 +291,13 @@ export function useConversation(
       url: `/api/events?conversation=${requested ?? "none"}`,
       app: true,
       conversation: true,
-      first: () => dispatch({ type: "switch", requested, keepStatus: false }),
+      first: () =>
+        dispatch({
+          type: "switch",
+          requested,
+          keepStatus: false,
+          ahead: threadAhead(requested),
+        }),
       requested,
     });
   }, [split, requested, openStream]);
@@ -295,7 +312,12 @@ export function useConversation(
   }, [split, openStream]);
   useEffect(() => {
     if (!split) return;
-    dispatch({ type: "switch", requested, keepStatus: true });
+    dispatch({
+      type: "switch",
+      requested,
+      keepStatus: true,
+      ahead: threadAhead(requested),
+    });
     if (requested === undefined) return;
     return openStream({
       url: `/api/events?conversation=${requested}`,
@@ -407,9 +429,9 @@ export function useConversation(
     if (
       problem === undefined &&
       back.length > 0 &&
-      stateRef.current.conversationId === conversationId
+      conversationId !== undefined
     )
-      prefillComposer(back.join("\n\n"));
+      giveBackMessage(conversationPlace(conversationId), back.join("\n\n"));
     return problem;
   }, []);
 
@@ -478,6 +500,8 @@ export function useConversation(
   const loading = requested !== undefined && state.conversationId !== requested;
   return {
     ...state,
+    /** The conversation asked for, also while it loads. */
+    requested,
     loading,
     outbox,
     items,

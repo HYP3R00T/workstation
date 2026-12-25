@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { loadHighlighter } from "./highlighter.tsx";
+import { loadedHighlighter, loadHighlighter } from "./highlighter.tsx";
 
 export function useHighlightedCode(value: string, language: string) {
   // A trailing newline would render as an extra empty line.
@@ -9,9 +9,12 @@ export function useHighlightedCode(value: string, language: string) {
     language: string;
     highlighter: Awaited<ReturnType<typeof loadHighlighter>>;
   } | null>(null);
-  const highlighter = loaded?.language === language ? loaded.highlighter : null;
+  const highlighter =
+    loadedHighlighter(language) ??
+    (loaded?.language === language ? loaded.highlighter : null);
 
   React.useEffect(() => {
+    if (loadedHighlighter(language) !== undefined) return;
     let cancelled = false;
 
     loadHighlighter(language)

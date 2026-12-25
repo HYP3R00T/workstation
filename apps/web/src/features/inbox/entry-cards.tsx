@@ -12,6 +12,7 @@ import { AskCard } from "@/features/chat/AskCard.tsx";
 import { useConversation } from "@/features/chat/use-conversation.ts";
 import { ago } from "@/lib/ago.ts";
 import { decideProposal } from "@/state/inbox.ts";
+import { threadButton } from "@/state/threads-ahead.ts";
 import { workspaceApi } from "@/state/workspace.ts";
 import { type Entry, proposalTitle } from "./inbox-entries.ts";
 
@@ -104,6 +105,7 @@ export function SpendingCard({
             <button
               type="button"
               onClick={() => onOpen(id)}
+              {...threadButton(id)}
               className="truncate rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
             >
               {workspace?.conversations.find((item) => item.id === id)?.title ??
@@ -169,6 +171,7 @@ export function Question({
           <AskCard
             plain
             key={ask.callId}
+            callId={ask.callId}
             question={ask.question}
             onAnswer={async (answer) => {
               const problem =

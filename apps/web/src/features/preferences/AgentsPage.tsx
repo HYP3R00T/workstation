@@ -26,7 +26,8 @@ import { AppFolders } from "@/components/AppFolders.tsx";
 import { startChoices } from "@/features/agents/start-choices.ts";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { AgentEditor } from "./AgentEditor.tsx";
+import { useOpenEditor } from "@/state/drafts.ts";
+import { AgentEditor, agentDraftKey } from "./AgentEditor.tsx";
 import { AgentRow } from "./AgentRow.tsx";
 import {
   type AgentForm,
@@ -51,11 +52,13 @@ function agentText(agent: AgentState): string {
     ...(agent.tone === undefined ? [] : [`tone: ${agent.tone}`]),
     ...(agent.avatar === undefined ? [] : [`avatar: ${agent.avatar}`]),
     ...(agent.color === undefined ? [] : [`color: ${agent.color}`]),
+    ...(agent.effort === undefined ? [] : [`effort: ${agent.effort}`]),
     ...(agent.maxTurns === undefined ? [] : [`maxTurns: ${agent.maxTurns}`]),
     ...(agent.disallowedTools === undefined
       ? []
       : [`disallowedTools: ${agent.disallowedTools.join(", ")}`]),
     ...(agent.on === undefined ? [] : [`on: ${agent.on.join(", ")}`]),
+    ...(agent.off === undefined ? [] : [`off: ${agent.off.join(", ")}`]),
     ...(agent.agents === undefined
       ? []
       : [`agents: ${agent.agents.join(", ")}`]),
@@ -89,10 +92,10 @@ export function AgentsPage({
     reload,
   } = useFetched<AgentDefCatalog>("/api/agent-defs");
   const [error, setError] = useState<string>();
-  const [editing, setEditing] = useState<{
+  const [editing, setEditing] = useOpenEditor<{
     form: AgentForm;
-    existing: string | undefined;
-  }>();
+    existing?: string | undefined;
+  }>("agent.open", ({ form, existing }) => agentDraftKey(form, existing));
   const [filter, setFilter] = useState("");
 
   const run = async (method: string, path: string, body?: unknown) => {
@@ -182,7 +185,7 @@ export function AgentsPage({
       <Section
         foldId="agents-list"
         title="Your agents"
-        info="Agents found on this machine. Type #name to make a conversation one, or let a conversation hand work to one. Athena and Leads read each description to decide who gets the work."
+        info="One Markdown file each, in the agents folder of your Workstation folder: put one there and it is in this list. Type #name to use one. Skills can name one too, and agents choose by the description."
         count={`${enabledCount}/${found}`}
         countLabel="agents found, and how many are switched on"
       >

@@ -1,5 +1,5 @@
-// Finding what was said, and going to it: the palette and the thread list ask Core's index while the owner types, and
-// a chosen line opens its conversation there (features/chat/use-jump.ts).
+// Finding what was said, and going to it: the palette asks Core's index while the owner types, and a chosen line
+// opens its conversation there (features/chat/use-jump.ts).
 import type { FoundLine, FoundPage } from "@workstation/protocol";
 import { useEffect, useState } from "react";
 import { read } from "@/lib/api.ts";
@@ -7,9 +7,9 @@ import { createStore } from "@/lib/store.ts";
 
 const PAUSE = 180;
 
-/** The best lines for what is typed, everywhere or in one project (`none` for outside every project). */
-export const useFound = (typed: string, project?: string): FoundLine[] =>
-  useSearch<FoundLine>("/api/search", typed, project);
+/** The best lines for what is typed, in every conversation. */
+export const useFound = (typed: string): FoundLine[] =>
+  useSearch<FoundLine>("/api/search", typed);
 
 /** The best notes and documents for what is typed. */
 export const useFoundPages = (typed: string): FoundPage[] =>
@@ -18,17 +18,14 @@ export const useFoundPages = (typed: string): FoundPage[] =>
 /** The note or document shown in its dialog. */
 export const openPage = createStore<FoundPage | undefined>(undefined);
 
-function useSearch<T>(path: string, typed: string, project?: string): T[] {
+function useSearch<T>(path: string, typed: string): T[] {
   const [found, setFound] = useState<T[]>([]);
   const query = typed.trim();
   useEffect(() => {
     if (query.length < 2) return setFound([]);
     let live = true;
     const timer = setTimeout(async () => {
-      const params = new URLSearchParams({
-        q: query,
-        ...(project === undefined ? {} : { project }),
-      });
+      const params = new URLSearchParams({ q: query });
       const answer = await read<{ found: T[] }>(`${path}?${params}`);
       if (live) setFound(answer?.found ?? []);
     }, PAUSE);
@@ -36,7 +33,7 @@ function useSearch<T>(path: string, typed: string, project?: string): T[] {
       live = false;
       clearTimeout(timer);
     };
-  }, [path, query, project]);
+  }, [path, query]);
   return found;
 }
 

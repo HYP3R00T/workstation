@@ -16,6 +16,7 @@ import { parseSuggestions } from "../proposals.ts";
 import { byOwner } from "./habits.ts";
 import { problemOf } from "./making.ts";
 import { HostPart } from "./part.ts";
+import { learned } from "./proposals.ts";
 
 const DAY = 24 * 60 * 60_000;
 const EVERY = { daily: DAY, weekly: 7 * DAY };
@@ -179,13 +180,6 @@ export class WorkReview extends HostPart {
           note: { scope: project?.id ?? "global", action: "add", text },
         };
       }
-      case "instruct":
-        return text === "" || text.length > 600
-          ? undefined
-          : {
-              target: EVERYONE,
-              edit: { kind: "instructions", name: EVERYONE, after: text },
-            };
       case "skill": {
         const name = item.name ?? "";
         if (
@@ -216,7 +210,7 @@ export class WorkReview extends HostPart {
     }
   }
 
-  /** What agents work by that is the owner's own: their instructions, Athena's, and their skills and personas. */
+  /** What agents work by that is the owner's own: Athena's instructions, and their skills and personas. */
   async #texts(): Promise<Text[]> {
     const root = this.store.root();
     const { coordinatorId, state } = this.store;
@@ -226,12 +220,6 @@ export class WorkReview extends HostPart {
       ...(await this.host.making.list("persona", coordinatorId)),
     ];
     const all: Text[] = [
-      {
-        kind: "instructions",
-        name: EVERYONE,
-        target: EVERYONE,
-        text: state.instructions ?? "",
-      },
       {
         kind: "instructions",
         name: state.profile.name,
@@ -314,10 +302,8 @@ export class WorkReview extends HostPart {
   /** What was learned, with whether it helped. */
   async learning(): Promise<Learning> {
     const now = Date.now();
-    const learned = (this.store.state.proposals ?? []).filter(
-      ({ state, offer }) => state === "applied" && offer === undefined,
-    );
-    const counted = learned.some(({ because }) => because !== undefined);
+    const made = (this.store.state.proposals ?? []).filter(learned);
+    const counted = made.some(({ because }) => because !== undefined);
     if (counted) await this.host.search.searchConversations("", {});
     const since = now - 2 * COUNTED;
     const [said, failed] = counted
@@ -329,7 +315,7 @@ export class WorkReview extends HostPart {
         ? { using: `${learner.model.provider}/${learner.model.id}` }
         : learner),
       ...given({ reviewedAt: this.store.state.workReviewedAt }),
-      learned: learned.map((proposal) => {
+      learned: made.map((proposal) => {
         const { because, createdAt } = proposal;
         if (because === undefined) return { proposal };
         const at = proposal.decidedAt ?? createdAt;
@@ -355,22 +341,18 @@ export class WorkReview extends HostPart {
   /** Makes an approved edit, or takes it back. */
   async apply(edit: NonNullable<Proposal["edit"]>, undo: boolean) {
     const { kind, name, before, after } = edit;
-    const { coordinatorId, state } = this.store;
+    const { coordinatorId } = this.store;
     const [from, to] = undo ? [after, before] : [before, after];
     if (kind === "instructions") {
-      if (name !== EVERYONE) {
-        await this.host.coordinatorFiles.editCoordinatorFile("operating", {
-          replace: from ?? "",
-          with: to ?? "",
-        });
-        return;
-      }
-      const text = state.instructions ?? "";
-      await this.host.instructions.setInstructions(
-        from === undefined
-          ? `${text.trimEnd()}\n\n${to}`.trim()
-          : swap(text, from, to ?? "").trim(),
-      );
+      if (name === EVERYONE)
+        throw new WorkspaceError(
+          409,
+          "There are no instructions for every agent any more. Ask your coordinator to work this way instead.",
+        );
+      await this.host.coordinatorFiles.editCoordinatorFile("operating", {
+        replace: from ?? "",
+        with: to ?? "",
+      });
       return;
     }
     const { making } = this.host;
@@ -392,7 +374,7 @@ export class WorkReview extends HostPart {
   }
 }
 
-/** The instructions every conversation has; Athena's own are named by her. */
+/** What a proposal from before 2026-12-25 may name; Athena's own instructions are named by her. */
 const EVERYONE = "every agent";
 
 const evidenceOf = ({ conversations: _, ...evidence }: Signal) => evidence;

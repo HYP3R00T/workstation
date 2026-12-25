@@ -13,6 +13,7 @@ import { openShortcutSheet } from "@/features/palette/ShortcutSheet.tsx";
 import { toggleTerminal } from "@/features/terminal/panel.ts";
 import { here } from "@/lib/here.ts";
 import { activeTheme } from "@/lib/theme.ts";
+import { useOnClaudeCode } from "@/state/mode.ts";
 import { usePreferences } from "@/state/preferences.tsx";
 import { type Shell, useShell } from "@/state/shell.ts";
 
@@ -49,6 +50,7 @@ export function AppCommands({
 }) {
   const shell = useShell();
   preferencesRef.current = usePreferences();
+  const onClaudeCode = useOnClaudeCode();
   const { setPaletteOpen } = useCommands();
   useContextKey("primaryExpanded", shell.isOpen("primary"));
   useContextKey("secondaryOpen", shell.isOpen("secondary"));
@@ -212,13 +214,18 @@ export function AppCommands({
         choices: () => quickPickChoices.current?.("thinking") ?? [],
         run: () => onQuickPick("thinking"),
       },
-      {
-        id: "models.open",
-        keywords: "providers api key login openai anthropic",
-        title: "Connect providers and choose models",
-        category: "Models",
-        run: () => shellRef.current?.openPreferences("providers"),
-      },
+      // Claude Code has accounts of its own, and no page for others.
+      ...(onClaudeCode
+        ? []
+        : [
+            {
+              id: "models.open",
+              keywords: "providers api key login openai anthropic",
+              title: "Connect providers and choose models",
+              category: "Models",
+              run: () => shellRef.current?.openPreferences("providers"),
+            },
+          ]),
       {
         id: "account.open",
         keywords: "sessions devices security",
@@ -336,6 +343,7 @@ export function AppCommands({
       onOpenCoordinator,
       onOpenCoordinatorSide,
       coordinatorName,
+      onClaudeCode,
     ],
   );
   shellRef.current = shell;

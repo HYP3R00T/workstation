@@ -10,11 +10,30 @@ const at = Date.now() - 120_000;
 /** What each path answers, as far as the widgets look at it. */
 const KNOWN: Readonly<Record<string, unknown>> = {
   "/api/workspace": {
-    projects: [{ id: "p1", name: "Garden <b>&</b> shed" }],
-    sections: [{ id: "s1", projectId: "p1" }],
+    projects: [
+      {
+        id: "p1",
+        name: "Garden <b>&</b> shed",
+        icon: "rocket",
+        color: "green",
+      },
+      { id: "p2", name: "Attic", icon: "folder", color: "default" },
+    ],
+    sections: [
+      { id: "s1", projectId: "p1" },
+      { id: "s2", projectId: "p2" },
+    ],
     conversations: [
-      { id: 1, title: "Plant", sectionId: "s1", busy: true, busySince: at },
-      { id: 2, title: "Dig", sectionId: "s1", busy: false },
+      {
+        id: 1,
+        title: "Plant",
+        sectionId: "s1",
+        busy: true,
+        busySince: at,
+        updatedAt: at,
+      },
+      { id: 2, title: "Dig", sectionId: "s1", busy: false, updatedAt: at },
+      { id: 3, title: "Sort", sectionId: "s2", busy: false, updatedAt: at },
     ],
   },
   "/api/activity?count=200": {
@@ -32,7 +51,16 @@ const KNOWN: Readonly<Record<string, unknown>> = {
   "/api/studios": {
     studios: [{ id: "a", name: "Books", enabled: true, parts: ["screens"] }],
   },
-  "/api/usage/days?count=7": { days: [{ tokens: 1200 }] },
+  "/api/usage/days?count=14": {
+    days: [
+      { date: "2026-01-01" },
+      {
+        date: "2026-01-02",
+        tokens: 1200,
+        models: { "claude-code/sonnet": { totalTokens: 1200 } },
+      },
+    ],
+  },
   "/api/usage/subscriptions": {
     subscriptions: [
       { name: "Plan", windows: [{ hours: 5, usedPercent: 25, resetsAt: at }] },
@@ -57,12 +85,14 @@ const KNOWN: Readonly<Record<string, unknown>> = {
 const SHOWS: Readonly<Record<string, RegExp>> = {
   "git-activity": /\+10[\s\S]*height: 100%/,
   issues: /data-open="https:\/\/a\.b\/1"[\s\S]*Leak[\s\S]*#1 · 2 min/,
-  projects: /Garden &lt;b&gt;&amp;&lt;\/b&gt; shed[\s\S]*1 running/,
+  projects:
+    /--project-green[\s\S]*<svg id="rocket"[\s\S]*Garden &lt;b&gt;&amp;&lt;\/b&gt; shed[\s\S]*1 running[\s\S]*Attic[\s\S]*2 min/,
   "pull-requests": /Not signed in\./,
   results: /#\/c\/2[\s\S]*Dig[\s\S]*Dug/,
   schedules: /Water[\s\S]*Today/,
   studios: /#\/studios\/a[\s\S]*Books/,
-  usage: /1K[\s\S]*75% left[\s\S]*value="75"/,
+  usage:
+    /1\.2K[\s\S]*not counted yet[\s\S]*sonnet: 1\.2K[\s\S]*height: 100%[\s\S]*75% left[\s\S]*value="75"/,
   working: /#\/c\/1[\s\S]*Plant[\s\S]*· 2 min/,
 };
 
@@ -91,6 +121,7 @@ test("Workstation's own widgets draw what they read", async () => {
       const html = await drawn(code, {
         read: async (path: string) => structuredClone(KNOWN[path]),
         ago: () => "2 min",
+        icon: async (name: string) => `<svg id="${name}"></svg>`,
         idle: () => {},
       });
       assert.match(html, SHOWS[name] ?? /^$/, name);

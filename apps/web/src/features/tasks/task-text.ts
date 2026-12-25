@@ -36,7 +36,8 @@ export function label(task: TaskInfo): string {
 const sleeps = (task: TaskInfo): boolean =>
   task.signals?.includes("workstation.wake") === true;
 
-function doing(task: TaskInfo): string {
+/** What it does, without for how long: "Using tools". */
+export function doing(task: TaskInfo): string {
   if (task.stopping) return "Stopping";
   if (asksOwner(task)) return "Waiting on your answer";
   if (sleeps(task)) return "Waiting";

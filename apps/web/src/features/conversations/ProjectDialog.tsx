@@ -28,6 +28,7 @@ import {
   ProjectIcon,
   useProjectColor,
 } from "@/components/ProjectIcon.tsx";
+import { useFormDraft } from "@/state/drafts.ts";
 import { workspaceApi } from "@/state/workspace.ts";
 
 type Draft = {
@@ -56,32 +57,39 @@ export function ProjectDialog({
   project: Project | undefined;
   onClose: () => void;
 }) {
-  const [draft, setDraft] = useState<Draft>(EMPTY);
+  const start: Draft =
+    project === undefined
+      ? EMPTY
+      : {
+          name: project.name,
+          icon: project.icon,
+          color: project.color,
+          folders: project.folders,
+          instructions: project.instructions ?? "",
+        };
+  // Closed by accident, it opens as it was left; Cancel starts over.
+  const [draft, setDraft, drop] = useFormDraft(
+    `project:${project?.id ?? ""}`,
+    start,
+    project === undefined ? "" : JSON.stringify(start),
+  );
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
-  // Each opening starts from the project as it is.
   const [shown, setShown] = useState<{ open: boolean; project?: Project }>({
     open: false,
   });
   if (shown.open !== open || shown.project !== project) {
     setShown({ open, ...(project === undefined ? {} : { project }) });
-    setDraft(
-      project === undefined
-        ? EMPTY
-        : {
-            name: project.name,
-            icon: project.icon,
-            color: project.color,
-            folders: project.folders,
-            instructions: project.instructions ?? "",
-          },
-    );
     setProblem(undefined);
     setBusy(false);
   }
   const set = (change: Partial<Draft>) =>
     setDraft((current) => ({ ...current, ...change }));
 
+  const cancel = () => {
+    drop();
+    onClose();
+  };
   const submit = async () => {
     if (draft.folders.length === 0) return setProblem("Add a folder.");
     setBusy(true);
@@ -95,7 +103,7 @@ export function ProjectDialog({
           })
         : await workspaceApi.updateProject(project.id, draft);
     setBusy(false);
-    if (problem === undefined) onClose();
+    if (problem === undefined) cancel();
     else setProblem(problem);
   };
 
@@ -103,6 +111,7 @@ export function ProjectDialog({
     <DialogShell
       open={open}
       onClose={onClose}
+      onCancel={cancel}
       size="md"
       title={project === undefined ? "New project" : "Edit project"}
       submitLabel={project === undefined ? "Create" : "Save"}

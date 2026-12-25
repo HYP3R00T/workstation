@@ -6,6 +6,7 @@ import type {
   AboutInfo,
   ClaudeCodeStatus,
   Licence,
+  ProviderState,
   UpdateCheck,
 } from "@workstation/protocol";
 import { shownVersion } from "@workstation/protocol/names";
@@ -26,6 +27,7 @@ import { ExternalLinkIcon, RefreshCwIcon } from "lucide-react";
 import { type ReactNode, version as reactVersion, useState } from "react";
 import { Logo } from "@/components/Logo.tsx";
 import { Fact } from "@/components/settings/DeclaredRows.tsx";
+import { ModeIcon } from "@/features/models/ModeIcon.tsx";
 import { read, request } from "@/lib/api.ts";
 import { here } from "@/lib/here.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
@@ -55,7 +57,7 @@ const BUILT_WITH: readonly { name: string; role: string }[] = [
   },
 ];
 
-export function AboutPage() {
+export function AboutPage({ state }: { state: ProviderState | undefined }) {
   const preferences = usePreferences();
   const [asked, setAsked] = useState(0);
   const claude = useFetched<ClaudeCodeStatus>(
@@ -64,6 +66,7 @@ export function AboutPage() {
     `${preferences.value("claudeCode.command")} ${preferences.value("claudeCode.account")}`,
   );
   const about = useFetched<AboutInfo>("/api/about").value;
+  const { mode } = useMode();
   return (
     <div className="flex flex-col gap-10 py-2">
       <header className="flex items-center gap-4">
@@ -113,13 +116,17 @@ export function AboutPage() {
           </Fact>
         </SettingsGroup>
       </Section>
-      <ClaudeCodeSection
-        status={claude.value}
-        failed={claude.failed}
-        again={() => setAsked(Date.now())}
-        reload={claude.reload}
-        asked={asked}
-      />
+      {/* On pi only while it is not found: without its path it could not be switched to. */}
+      {mode === "claude-code" || claude.value?.installed === false ? (
+        <ClaudeCodeSection
+          status={claude.value}
+          state={state}
+          failed={claude.failed}
+          again={() => setAsked(Date.now())}
+          reload={claude.reload}
+          asked={asked}
+        />
+      ) : null}
       <Section
         title="Built on pi"
         info={
@@ -247,15 +254,14 @@ function RunsOn({ status }: { status: ClaudeCodeStatus | undefined }) {
       <Segmented
         label="Agents run on"
         value={mode}
-        options={MODES.map(({ value, label, soon, Icon }) => ({
+        options={MODES.map(({ value, label }) => ({
           value,
-          label: soon ? `${label} (soon)` : label,
-          icon: <Icon />,
+          label,
+          icon: <ModeIcon mode={value} />,
           disabled:
-            soon ||
-            (value === "claude-code" &&
-              value !== mode &&
-              status?.installed === false),
+            value === "claude-code" &&
+            value !== mode &&
+            status?.installed === false,
         }))}
         onChange={setMode}
       />

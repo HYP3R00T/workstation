@@ -80,7 +80,7 @@ export function StudioData({ studio }: { studio: StudioInfo }) {
         >
           <EllipsisIcon />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-48">
+        <DropdownMenuContent align="end" className="min-w-48">
           {studio.enabled && (studio.settings?.length ?? 0) > 0 ? (
             <DropdownMenuItem onClick={() => setSetting(true)}>
               <Settings2Icon />

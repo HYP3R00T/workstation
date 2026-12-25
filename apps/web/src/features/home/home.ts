@@ -28,7 +28,7 @@ const GREETINGS: readonly Greeting[] = ["question", "athena", "own", "none"];
 export const OWN_WORDS = "Good to see you, {name}.";
 
 /**
- * The line Home greets with, or undefined for none. The name is the nickname from Personalization's About you; when
+ * The line Home greets with, or undefined for none. The name is the owner's from Preferences, Appearance; when
  * there is none, the greeting reads without it.
  */
 export function greetingText(

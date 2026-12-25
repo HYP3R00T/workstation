@@ -18,7 +18,12 @@ import { ActivityMessage } from "./ActivityMessage.tsx";
 import { AgentTurn } from "./AgentTurn.tsx";
 import { imageUrl } from "./MessageImages.tsx";
 import { More, TRACE_BODY } from "./transcript-parts.tsx";
-import { Carried, EditableUserMessage, UserMessage } from "./UserMessage.tsx";
+import {
+  Carried,
+  EditableUserMessage,
+  editKey,
+  UserMessage,
+} from "./UserMessage.tsx";
 import { visibleHandoff } from "./work-groups.ts";
 
 export function LoadingTranscript() {
@@ -99,6 +104,7 @@ export function ItemView({
       ) : (
         <EditableUserMessage
           text={item.text.text}
+          draftKey={editKey(conversationId, item.id)}
           onEdit={(edited) => onBranch(item.id, edited)}
         />
       );

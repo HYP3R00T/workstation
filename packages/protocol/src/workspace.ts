@@ -35,7 +35,7 @@ export const Workspace = z.object({
   spending: z.array(SpendingWait).optional(),
   /** What the coordinators remember, oldest first; absent while there is none. */
   notes: z.array(MemoryNote).optional(),
-  /** The owner's personalization, every agent's base; absent while nothing is set. */
+  /** What agents call the owner; absent while it is not set. */
   personalization: Personalization.optional(),
   /** Questions waiting for the owner, saved for later, or recently resolved; absent while there is none. */
   questions: z.array(QuestionInfo).optional(),

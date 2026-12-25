@@ -77,8 +77,6 @@ export type WorkspaceState = {
   profile: CoordinatorProfile;
   /** Tools switched on or off for every conversation, over each tool's own default. */
   tools: Record<string, boolean> | undefined;
-  /** The owner's instructions for every conversation, the coordinator's too. */
-  instructions: string | undefined;
   /** Skills switched on or off for every conversation, over each skill's own default. */
   skills: Record<string, boolean> | undefined;
   /** Agents switched on or off for every conversation, over each agent's own default. */
@@ -107,7 +105,7 @@ export type WorkspaceState = {
   inbox: StoredInboxItem[] | undefined;
   /** What the coordinators remember, oldest first: Core's copy of each project's notes file. */
   notes?: MemoryNote[] | undefined;
-  /** The owner's personalization, every conversation's base. */
+  /** What agents call the owner. */
   personalization?: Personalization | undefined;
   /** Questions for the owner: every waiting one, with its saved state, and the newest resolved ones. */
   questions?: StoredQuestion[] | undefined;

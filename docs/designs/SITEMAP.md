@@ -10,6 +10,7 @@ How Workstation works and why it is that way. Each page describes what is there 
 | [Running on Claude Code](claude-code.md)      | The installed Claude Code in pi's place: its sign-in, its steps, what it may reach, after a crash       |
 | [Athena and projects](athena-and-projects.md) | The coordinators, their files and memory, the work ledger, who said what, developing Workstation        |
 | [Learning](learning.md)                       | Reviews of past work, proposals, undoing, whether a change helped, its model                            |
+| [Answers and history](answers-and-history.md) | The row for each answer, counting helpers inside Claude Code, how instructions and settings were before |
 | [Safety](safety.md)                           | What no agent can reach or do, how that is held, and what it does not stop                              |
 | [Data and settings](data-and-settings.md)     | The owner's folder and the machine folder, a new computer, backups, updates, how settings are kept      |
 | [Installing and updating](installing.md)      | The whole way at a glance: installing, running, updating, from a change to a version for everyone       |

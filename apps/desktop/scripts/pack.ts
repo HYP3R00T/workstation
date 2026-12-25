@@ -159,16 +159,24 @@ if (values.core !== undefined) {
     })}\n`,
   );
 }
-if (values.dev) process.exit();
-const kind =
-  values.core === undefined ? "workstation-desktop" : "workstation-installer";
-const file = join(
-  to,
-  `${kind}-${version}-${process.platform}-${process.arch}.tar.gz`,
-);
-execFileSync("tar", [
-  ...["--sort=name", "--mtime=@0", "--owner=0", "--group=0", "--numeric-owner"],
-  ...["-C", to, "-czf", file, basename(folder)],
-]);
-writeFileSync(`${file}.sha256`, `${sha256(file)}  ${basename(file)}\n`);
-console.log(file);
+// Ends by itself: with `process.exit()` here, Node once waited forever for a thread of its own, with all files written.
+if (!values.dev) {
+  const kind =
+    values.core === undefined ? "workstation-desktop" : "workstation-installer";
+  const file = join(
+    to,
+    `${kind}-${version}-${process.platform}-${process.arch}.tar.gz`,
+  );
+  execFileSync("tar", [
+    ...[
+      "--sort=name",
+      "--mtime=@0",
+      "--owner=0",
+      "--group=0",
+      "--numeric-owner",
+    ],
+    ...["-C", to, "-czf", file, basename(folder)],
+  ]);
+  writeFileSync(`${file}.sha256`, `${sha256(file)}  ${basename(file)}\n`);
+  console.log(file);
+}

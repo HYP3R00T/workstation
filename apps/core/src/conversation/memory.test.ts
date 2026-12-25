@@ -7,7 +7,6 @@ import { join } from "node:path";
 import type {
   ConversationInfo,
   FoundLine,
-  MemoryTopic,
   Project,
   Proposal,
 } from "@workstation/protocol";
@@ -227,23 +226,6 @@ test("the owner sees what is remembered and where it came from, and can correct 
     const first = (await s.workspace()).notes?.[0]?.id;
     await s.request("PATCH", `/api/notes/${first}`, { text: "Likes coffee." });
     assert.deepEqual((await known())[0], ["Likes coffee.", coordinator]);
-
-    await writeFile(join(folder, "topics/tea.md"), "Green\n");
-    const topics = async () =>
-      (await s.request<MemoryTopic[]>("GET", "/api/memory/topics")).body.map(
-        ({ name, text }) => [name, text],
-      );
-    assert.deepEqual(await topics(), [["tea", "Green\n"]]);
-    await s.request("PUT", "/api/memory/topics/tea", { text: "Black" });
-    assert.deepEqual(await topics(), [["tea", "Black\n"]]);
-    for (const name of ["none", "..%2Fnotes", "README"])
-      assert.equal(
-        (await s.request("DELETE", `/api/memory/topics/${name}`)).status,
-        404,
-        name,
-      );
-    await s.request("DELETE", "/api/memory/topics/tea");
-    assert.deepEqual(await topics(), []);
   } finally {
     await s.close();
   }

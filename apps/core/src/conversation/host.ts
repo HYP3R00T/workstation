@@ -10,6 +10,7 @@ import type { Pages } from "../machine/pages.ts";
 import { given } from "../shared/given.ts";
 import { ActiveAgents } from "./host/active-agent.ts";
 import { AgentCatalog } from "./host/agents.ts";
+import { Answers } from "./host/answers.ts";
 import { BackgroundModel } from "./host/background-model.ts";
 import { Changes } from "./host/changes.ts";
 import { Channels } from "./host/channels.ts";
@@ -27,6 +28,7 @@ import {
 import { Folders } from "./host/folders.ts";
 import { Habits } from "./host/habits.ts";
 import { Handoffs } from "./host/handoffs.ts";
+import { History } from "./host/history.ts";
 import { Inbox } from "./host/inbox.ts";
 import { Instructions } from "./host/instructions.ts";
 import { Making } from "./host/making.ts";
@@ -86,6 +88,8 @@ export class ConversationHost implements HostParts {
   readonly questions = new Questions(this);
   readonly inbox = new Inbox(this);
   readonly runs = new Runs(this);
+  readonly answers = new Answers(this);
+  readonly history = new History(this);
   readonly places = new Places(this);
   readonly sandboxes = new Sandboxes(this);
   readonly spending = new SpendingLimits(this);
@@ -189,6 +193,7 @@ export class ConversationHost implements HostParts {
     this.places.start(machineHome);
     await this.sandboxes.start(machineHome);
     await this.coordinatorFiles.syncCoordinator();
+    await this.coordinatorFiles.takeOldTexts();
     await this.runs.watchBusy();
     await this.work.reconcileStandalone();
     const ended = this.runs.readFailures(
@@ -207,6 +212,8 @@ export class ConversationHost implements HostParts {
     }
     void ended.then((found) => this.work.closeEndedWorkers(found));
     void this.runs.fillActivity();
+    this.answers.know();
+    this.history.start(machineHome);
   }
 
   /** The workspace as every client sees it. */
@@ -251,6 +258,7 @@ export class ConversationHost implements HostParts {
     await this.channels.closeAll();
     await this.store.queue;
     await this.changes.close();
+    await this.history.close();
     this.env.search.close();
     this.places.stop();
     await this.sandboxes.stop();

@@ -1,5 +1,6 @@
 // A widget an agent showed in the chat: the same one as on Home, live as it is now, as high as it is by itself.
 import { OWN_WIDGET, type Text, widgetId } from "@workstation/protocol";
+import { pixelsOf } from "./layout.ts";
 import { useWidgetState } from "./surfaces.ts";
 import { WidgetFrame } from "./WidgetFrame.tsx";
 import { useWidgets } from "./widgets.ts";
@@ -14,9 +15,6 @@ export function shownWidget(args: Text): string | undefined {
   }
 }
 
-/** A row and the gap after it, in pixels, as in the grid. */
-const ROW = 84;
-
 export function WidgetInChat({ id }: { id: string }) {
   const ready = useWidgetState() !== undefined;
   const widgets = useWidgets();
@@ -29,11 +27,8 @@ export function WidgetInChat({ id }: { id: string }) {
       </p>
     );
   return (
-    <div
-      className="max-w-full overflow-hidden rounded-xl bg-muted/50"
-      style={{ height: widget.info.size[1] * ROW - 12 }}
-    >
-      <WidgetFrame widget={widget} />
+    <div className="max-w-full overflow-hidden rounded-xl bg-muted/50">
+      <WidgetFrame widget={widget} most={pixelsOf(widget.info.size[1])} />
     </div>
   );
 }

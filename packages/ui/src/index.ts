@@ -2,6 +2,7 @@
 // shadcn/ui ones (ui/), the components built on them are in components/. Add a file, add a line here.
 
 export * from "./components/ChoiceCard.tsx";
+export * from "./components/ChosenDot.tsx";
 export * from "./components/DialogShell.tsx";
 export * from "./components/drop-paths.ts";
 export * from "./components/ErrorBoundary.tsx";
@@ -17,6 +18,7 @@ export * from "./components/Onboarding.tsx";
 export * from "./components/PageHeader.tsx";
 export * from "./components/PanelHeader.tsx";
 export * from "./components/pickers.tsx";
+export * from "./components/RecommendedMark.tsx";
 export * from "./components/Reorder.tsx";
 export * from "./components/Section.tsx";
 export * from "./components/Segmented.tsx";

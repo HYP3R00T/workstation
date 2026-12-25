@@ -360,28 +360,14 @@ describe("projects, sections and conversations", () => {
     });
     const sectioned = athenaInstructions((await workspace()).profile);
     assert.match(sectioned, /## Projects\nWorkstation first\./);
-    // Personalization is every conversation's base, the coordinator's too.
-    await request("PATCH", "/api/personalization", {
-      style: "efficient",
-      traits: { emoji: "less" },
-      nickname: "Raj",
-      about: "I work late.",
-    });
-    const personal = (await workspace()).personalization;
-    assert.equal(personal?.style, "efficient");
-    await request("PATCH", "/api/personalization", {
-      traits: { emoji: "default" },
-      about: "",
-    });
-    assert.deepEqual((await workspace()).personalization, {
-      style: "efficient",
-      nickname: "Raj",
-    });
-    await request("PATCH", "/api/personalization", {
-      style: "default",
-      nickname: "",
-    });
-    assert.equal((await workspace()).personalization, undefined);
+    // What agents call the owner; an empty name is none.
+    for (const [nickname, kept] of [
+      ["Raj", { nickname: "Raj" }],
+      ["", undefined],
+    ] as const) {
+      await request("PATCH", "/api/personalization", { nickname });
+      assert.deepEqual((await workspace()).personalization, kept);
+    }
     const blank = await request<{ error: string }>(
       "PATCH",
       "/api/coordinator",

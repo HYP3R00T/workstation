@@ -1,10 +1,17 @@
 // Home's scene: a pixel-art place shown in the look for the part of the day, one of eight from dawn to night, fading
 // into the next as the clock moves on. "Your own" shows one picture the owner uploaded, the same at every hour. The
-// places are drawn in code (pixel-scene.ts); the picture is kept in this browser (own-picture.ts). "Sand", the default,
+// places are drawn in code (pixel-painter.ts); the picture is kept in this browser (own-picture.ts). "Sand", the default,
 // is a photo that ships with the app (sand.webp).
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useOwnPicture } from "./own-picture.ts";
-import { drawPlace, type Place, type Slot, slotOf } from "./pixel-scene.ts";
+import {
+  type Picture,
+  type Place,
+  paintedPlace,
+  paintPlace,
+  type Slot,
+  slotOf,
+} from "./pixel-scene.ts";
 
 export type SceneId = Place | "sand" | "own" | "none";
 
@@ -68,26 +75,29 @@ export function PixelPlace({
   fade?: boolean;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [visible, setVisible] = useState(!fade);
-  useEffect(() => {
-    if (visible) return;
-    const frame = requestAnimationFrame(() => setVisible(true));
-    return () => cancelAnimationFrame(frame);
-  }, [visible]);
-  useEffect(() => {
-    const element = canvas.current;
-    if (element === null) return;
-    const picture = drawPlace(place, slot);
-    element.width = picture.width;
-    element.height = picture.height;
-    element
-      .getContext("2d")
-      ?.putImageData(
-        new ImageData(picture.data, picture.width, picture.height),
-        0,
-        0,
-      );
-  }, [place, slot]);
+  const [visible, setVisible] = useState(false);
+  // Before the first draw, so that a place painted earlier is there at once.
+  useLayoutEffect(() => {
+    const show = (picture: Picture) => {
+      const element = canvas.current;
+      if (element === null) return;
+      element.width = picture.width;
+      element.height = picture.height;
+      element
+        .getContext("2d")
+        ?.putImageData(
+          new ImageData(picture.data, picture.width, picture.height),
+          0,
+          0,
+        );
+      if (fade) requestAnimationFrame(() => setVisible(true));
+      else setVisible(true);
+    };
+    const look = { place, slot };
+    const before = paintedPlace(look);
+    if (before === undefined) return paintPlace(look, show);
+    show(before);
+  }, [place, slot, fade]);
   return (
     <canvas
       ref={canvas}
@@ -114,9 +124,8 @@ export function Scene({ scene }: { scene: SceneId }) {
   if (shown.slot !== slot) setShown({ slot, before: shown.slot });
   return (
     <div className="relative size-full overflow-hidden" aria-hidden>
-      {/* Softly out of focus and a little dimmed, so the greeting and the box over it read; a little larger, so the
-          blurred edges stay outside. */}
-      <div className="absolute -inset-3 blur-[3px]">
+      <div className="absolute inset-0">
+        {/* As sharp as the picture is: what lies over it brings a shadow or a ground of its own to read on. */}
         {scene === "sand" ? (
           <img src={SAND_PICTURE} alt="" className={COVER} />
         ) : scene === "own" ? (

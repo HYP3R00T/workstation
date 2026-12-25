@@ -24,10 +24,10 @@ import {
   SettingsGroup,
 } from "@workstation/ui";
 import { CoinsIcon, RefreshCwIcon } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect } from "react";
 import { money, shortCount } from "@/features/chat/UsageChip.tsx";
-import { read } from "@/lib/api.ts";
 import { createStore } from "@/lib/store.ts";
+import { useFetched } from "@/lib/use-fetched.ts";
 import { readUsageDays, useUsageDays } from "@/state/machine.ts";
 import { openProjectPage } from "@/state/project-page.ts";
 import { useShell } from "@/state/shell.ts";
@@ -97,21 +97,24 @@ export function UsagePage({ onOpen }: { onOpen: (id: number) => void }) {
           shell.selectActivity("conversations");
           openProjectPage(projectId, "overview");
         };
-  const [data, setData] = useState<UsageBreakdown>();
-  const [problem, setProblem] = useState<string>();
+  const {
+    value: data,
+    failed,
+    reload,
+  } = useFetched<UsageBreakdown>("/api/usage/breakdown");
   const days = useUsageDays() ?? [];
   const period = periodStore.use();
-  const load = useCallback(async () => {
-    setProblem(undefined);
+  const load = () => {
     void readUsageDays();
-    const found = await read<UsageBreakdown>("/api/usage/breakdown");
-    if (found === undefined)
-      return setProblem("Core did not answer with its usage.");
-    setData(found);
-  }, []);
-  useEffect(() => void load(), [load]);
-  if (problem !== undefined)
-    return <ErrorLine className="text-sm">{problem}</ErrorLine>;
+    reload();
+  };
+  useEffect(() => void readUsageDays(), []);
+  if (failed)
+    return (
+      <ErrorLine className="text-sm">
+        Core did not answer with its usage.
+      </ErrorLine>
+    );
   if (data === undefined)
     return <p className="text-sm text-muted-foreground">Reading…</p>;
   const total = data.summary.total;
@@ -163,7 +166,7 @@ export function UsagePage({ onOpen }: { onOpen: (id: number) => void }) {
           bills its own price, not this.
         </InfoTip>
         <span className="flex-1" />
-        <IconButton label="Read again" onClick={() => void load()}>
+        <IconButton label="Read again" onClick={load}>
           <RefreshCwIcon />
         </IconButton>
       </div>
@@ -416,6 +419,7 @@ function PerDay({
   const known = days.filter((day) => day.tokens !== undefined);
   const most = Math.max(1, ...known.map((day) => day.tokens ?? 0));
   const first = known[0]?.date;
+  const helpers = known.find((day) => day.helpersFrom)?.date;
   const label = (date: string) =>
     new Date(`${date}T12:00:00`).toLocaleDateString(undefined, {
       month: "short",
@@ -474,6 +478,12 @@ function PerDay({
             Counted from {label(first)}, when Core started keeping days.
           </p>
         ) : null}
+        {helpers === undefined ? null : (
+          <p className="text-xs text-muted-foreground">
+            From {label(helpers)} on, the tokens of Claude Code's helpers count
+            too. The days before it were counted without them.
+          </p>
+        )}
       </div>
     </section>
   );

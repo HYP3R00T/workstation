@@ -1,7 +1,11 @@
 // Preferences › About › Claude Code: the one installed on this computer, with its sign-in, and while agents run on it
-// what is left of the plan, the model to start with, and the MCP servers and plugins it brings. All but the program and
-// the model is set up in Claude Code itself, so it is only shown here.
-import type { ClaudeCodeStatus } from "@workstation/protocol";
+// what is left of the plan, how conversations start, what Core's own small jobs use, and the MCP servers and plugins it
+// brings. Its sign-in, servers and plugins are set up in Claude Code itself, so they are only shown here.
+import type {
+  ClaudeCodeStatus,
+  ExtraModels,
+  ProviderState,
+} from "@workstation/protocol";
 import {
   Badge,
   ErrorLine,
@@ -20,9 +24,15 @@ import { useSubscriptions } from "@/state/machine.ts";
 import { useOnClaudeCode } from "@/state/mode.ts";
 import { usePreferences } from "@/state/preferences.tsx";
 import { ClaudeAccounts } from "./ClaudeAccounts.tsx";
+import {
+  BackgroundModelRow,
+  DefaultThinking,
+  ModelRow,
+} from "./model-rows.tsx";
 
 export function ClaudeCodeSection({
   status,
+  state,
   failed,
   again,
   reload,
@@ -30,6 +40,8 @@ export function ClaudeCodeSection({
 }: {
   /** Undefined until Core has asked it. */
   status: ClaudeCodeStatus | undefined;
+  /** The models there are to choose from. */
+  state: ProviderState | undefined;
   failed: boolean;
   /** Has Core ask it anew. */
   again: () => void;
@@ -58,7 +70,18 @@ export function ClaudeCodeSection({
         {on ? (
           <>
             <PlanLeft />
+            <Limits status={status} />
             <DeclaredRows keys={["claudeCode.model"]} />
+            <DefaultThinking />
+            <BackgroundModelRow state={state} />
+            <ModelRow
+              setting="models.summaries"
+              label="Summaries"
+              none="Same as the conversation"
+              info="For the ones you ask for with /compact. The automatic ones are Claude Code's own."
+              state={state}
+            />
+            <DeclaredRows keys={["agent.retries"]} />
             {status?.installed === true ? (
               <>
                 <Servers asked={asked} />
@@ -123,6 +146,23 @@ function Program({ status }: { status: ClaudeCodeStatus | undefined }) {
 }
 
 /** Known once it has answered. */
+/** The limits that something here can reach: a plan's share, and dollars where a key pays, also for pictures alone. */
+function Limits({ status }: { status: ClaudeCodeStatus | undefined }) {
+  const pictures = useFetched<ExtraModels>("/api/extra-models/image").value;
+  if (status?.signedIn !== true) return null;
+  const onPlan = status.plan !== undefined;
+  return (
+    <DeclaredRows
+      keys={[
+        ...(onPlan ? (["spending.share"] as const) : []),
+        ...(!onPlan || (pictures?.models.length ?? 0) > 0
+          ? (["spending.day", "spending.month"] as const)
+          : []),
+      ]}
+    />
+  );
+}
+
 function PlanLeft() {
   const plan = useSubscriptions().find(
     ({ provider }) => provider === "claude-code",

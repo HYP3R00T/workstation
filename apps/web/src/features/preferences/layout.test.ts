@@ -36,7 +36,7 @@ test("settings rows have no reset of their own", () => {
   const offenders = FILES.filter((path) =>
     /onReset|Reset to default/.test(readFileSync(path, "utf8")),
   ).map((path) => path.slice(here.length + 1));
-  // Key bindings, and the text of a prompt or a tool's description, are not settings rows: each keeps a way back to
+  // Key bindings and the text of a tool's description, are not settings rows: each keeps a way back to
   // its default, because the default cannot be typed back from memory.
   assert.deepEqual(
     offenders.filter(
@@ -44,7 +44,6 @@ test("settings rows have no reset of their own", () => {
         ![
           "KeyboardTab.tsx",
           "ShortcutRow.tsx",
-          "InstructionsPage.tsx",
           "ToolDescriptions.tsx",
         ].includes(name),
     ),

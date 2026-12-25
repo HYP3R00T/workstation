@@ -8,13 +8,23 @@ import {
   type SettingKey,
   settingDefinition,
 } from "@workstation/protocol/settings";
-import { cn, SettingsRow, Slider } from "@workstation/ui";
-import { CheckIcon } from "lucide-react";
+import {
+  cn,
+  IconButton,
+  RecommendedMark,
+  SettingsRow,
+  Slider,
+} from "@workstation/ui";
+import { RotateCcwIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { countsOn, useMode } from "@/state/mode.ts";
 import { usePreferences } from "@/state/preferences.tsx";
 import { SettingRow } from "./SettingRow.tsx";
 
-/** The settings declared for `tab` that draw themselves, or just `keys` of them in that order. */
+/**
+ * The settings declared for `tab` that draw themselves, or just `keys` of them in that order: those that do something
+ * on the program the agents run on.
+ */
 export function DeclaredRows({
   tab,
   keys,
@@ -24,6 +34,7 @@ export function DeclaredRows({
   keys?: readonly SettingKey[];
   without?: readonly string[];
 }) {
+  const { mode } = useMode();
   const all = SETTINGS as readonly SettingDefinition[];
   const settings =
     keys === undefined
@@ -32,7 +43,8 @@ export function DeclaredRows({
           const found = settingDefinition(key);
           return found === undefined ? [] : [found];
         });
-  return settings.map((setting) => (
+  const shown = settings.filter((setting) => countsOn(setting, mode));
+  return shown.map((setting) => (
     <SettingRow
       key={setting.key}
       setting={setting}
@@ -64,20 +76,24 @@ export function Fact({
 /** A declared choice setting drawn as a slider over its options, with the recommended ones marked. */
 export function SliderSetting({
   settingKey,
-  recommended,
+  usual,
+  recommended = [],
   recommendedText,
   ticks,
   format,
 }: {
   settingKey: SettingKey;
-  recommended: readonly string[];
+  usual?: Usual;
+  recommended?: readonly string[];
   recommendedText?: string;
   ticks?: readonly string[];
   format?: (label: string) => string;
 }) {
   const preferences = usePreferences();
+  const { mode } = useMode();
   const setting = settingDefinition(settingKey);
-  if (setting?.type !== "enum") return null;
+  if (setting?.type !== "enum" || !countsOn(setting, mode)) return null;
+  const value = String(preferences.value(settingKey));
   return (
     <SettingsRow
       data-setting={setting.key}
@@ -87,10 +103,11 @@ export function SliderSetting({
     >
       <StepSlider
         label={setting.title}
-        steps={choicesWith(setting, String(preferences.value(settingKey)))}
-        value={String(preferences.value(settingKey))}
+        steps={choicesWith(setting, value)}
+        value={value}
         onChange={(next) => void preferences.set(settingKey, next)}
         recommended={recommended}
+        {...(usual === undefined ? {} : { usual })}
         {...(recommendedText === undefined ? {} : { recommendedText })}
         {...(ticks === undefined ? {} : { ticks })}
         {...(format === undefined
@@ -101,27 +118,28 @@ export function SliderSetting({
   );
 }
 
-/** The note that a value is the one most people should keep. */
-function RecommendedMark({ children }: { children?: ReactNode }) {
-  return (
-    <span className="inline-flex items-center gap-1 text-xs font-medium text-success [&_svg]:size-3.5">
-      <CheckIcon aria-hidden="true" />
-      {children ?? "Recommended"}
-    </span>
-  );
-}
-
 type Step = { value: string; label: string };
+
+/** A choice that is not a step but leaves it to someone else, and is the recommended one. */
+type Usual = {
+  value: string;
+  /** Such as "Claude's default". */
+  label: string;
+  /** The step it comes to now, where the thumb rests, faded, while it is chosen. */
+  at: string;
+};
 
 /**
  * A value from a list of steps, on a slider. The chosen step's label shows above the track with the recommended mark
- * when it is a recommended one; the steps named in `ticks` (all when left out) are labelled under it.
+ * when it is a recommended one; the steps named in `ticks` (all when left out) are labelled under it. With `usual`, the
+ * track is faded until a step is picked, and a button then goes back.
  */
 function StepSlider({
   label,
-  steps,
+  steps: all,
   value,
   onChange,
+  usual,
   recommended = [],
   recommendedText,
   ticks,
@@ -132,6 +150,7 @@ function StepSlider({
   steps: readonly Step[];
   value: string;
   onChange: (value: string) => void;
+  usual?: Usual;
   /** The steps marked as recommended. */
   recommended?: readonly string[];
   /** What the mark says, such as "Recommended: 80–90%". */
@@ -142,11 +161,13 @@ function StepSlider({
   format?: (step: Step) => string;
   disabled?: boolean;
 }) {
+  const steps = all.filter((step) => step.value !== usual?.value);
+  const unset = usual !== undefined && value === usual.value;
   const index = Math.max(
     0,
-    steps.findIndex((step) => step.value === value),
+    steps.findIndex((step) => step.value === (unset ? usual.at : value)),
   );
-  const current = steps[index];
+  const current = unset ? usual : steps[index];
   const last = Math.max(1, steps.length - 1);
   const shown = ticks ?? steps.map((step) => step.value);
   return (
@@ -155,13 +176,27 @@ function StepSlider({
         <span className="text-sm font-medium tabular-nums">
           {current === undefined
             ? ""
-            : format === undefined
+            : unset || format === undefined
               ? current.label
               : format(current)}
         </span>
-        {current !== undefined && recommended.includes(current.value) ? (
-          <RecommendedMark>{recommendedText}</RecommendedMark>
+        {current !== undefined &&
+        (unset || recommended.includes(current.value)) ? (
+          <RecommendedMark
+            {...(recommendedText === undefined
+              ? {}
+              : { label: recommendedText })}
+          />
         ) : null}
+        {usual === undefined || unset ? null : (
+          <IconButton
+            label={`Back to ${usual.label}`}
+            className="-my-1 ml-auto"
+            onClick={() => onChange(usual.value)}
+          >
+            <RotateCcwIcon />
+          </IconButton>
+        )}
       </div>
       <div className="relative">
         <Slider
@@ -171,6 +206,7 @@ function StepSlider({
           step={1}
           value={[index]}
           disabled={disabled}
+          className={cn(unset && "opacity-45")}
           onValueChange={(next) => {
             const at = Array.isArray(next) ? next[0] : next;
             const step = steps[Math.round(Number(at))];

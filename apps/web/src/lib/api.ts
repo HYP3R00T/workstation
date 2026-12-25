@@ -2,6 +2,7 @@
 // means there is none, and `call` for a change where only the problem matters. In a component, useFetched
 // (use-fetched.ts) reads a value and keeps it fresh. Live events come over lib/live.ts.
 
+import { forgetAnswers } from "./kept.ts";
 import { pageHeaders } from "./page-key.ts";
 
 export type Answer<T> =
@@ -20,6 +21,9 @@ export type Answer<T> =
 export const hookQuestions: { ask: (why: string) => Promise<boolean> } = {
   ask: async () => false,
 };
+
+/** Posts that only ask. After any other, what was read before may be old. */
+const ASKS = new Set(["/api/prompt-preview"]);
 
 /** The same request with the person's yes in its message. */
 function confirmed(body: unknown): unknown {
@@ -57,6 +61,7 @@ export async function request<T>(
       status: 0,
     };
   const value = (await response.json().catch(() => undefined)) as unknown;
+  if (method !== "GET" && !ASKS.has(path)) forgetAnswers();
   if (response.ok) return { ok: true, value: value as T };
   // Only a hook answers so: it wants the person's word first.
   if (

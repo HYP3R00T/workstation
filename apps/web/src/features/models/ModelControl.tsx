@@ -6,6 +6,7 @@
 import type { ProviderState } from "@workstation/protocol";
 import {
   Button,
+  ChosenDot,
   cn,
   Popover,
   PopoverContent,
@@ -13,12 +14,7 @@ import {
   Segmented,
   Switch,
 } from "@workstation/ui";
-import {
-  CheckIcon,
-  ChevronDownIcon,
-  ChevronRightIcon,
-  ChevronUpIcon,
-} from "lucide-react";
+import { ChevronDownIcon, ChevronRightIcon, ChevronUpIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { usePreferences } from "@/state/preferences.tsx";
 import { type Choice, pickerChoices } from "./ModelPicker.tsx";
@@ -221,7 +217,7 @@ export function ModelControl({
         side="top"
         align="end"
         sideOffset={8}
-        className="w-72 gap-0 p-1"
+        className="w-max max-w-(--available-width) min-w-72 gap-0 p-1"
       >
         <div className="flex max-h-[22rem] flex-col overflow-y-auto">
           {groups.map((group) => (
@@ -425,7 +421,7 @@ function ProviderGroup({
                   className="size-3.5"
                 />
                 <span className="min-w-0 flex-1 truncate">{row.name}</span>
-                {chosen ? <CheckIcon className="size-3.5" /> : null}
+                {chosen ? <ChosenDot label="Chosen" /> : null}
               </button>
             );
           })}

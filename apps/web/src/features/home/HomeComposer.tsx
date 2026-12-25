@@ -3,22 +3,23 @@
 import type { ProviderState, Workspace } from "@workstation/protocol";
 import { Button, ErrorLine, IconButton } from "@workstation/ui";
 import { ArrowUpIcon, PlusIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Removable } from "@/features/chat/AttachedRow.tsx";
-import { type Attached, readImage } from "@/features/chat/composer-images.ts";
+import { IMAGE_TYPES } from "@/features/chat/composer-images.ts";
+import { useAttached } from "@/features/chat/use-attached.ts";
 import { DictateButton } from "@/features/media/DictateButton.tsx";
 import { ModelControl } from "@/features/models/ModelControl.tsx";
 import { settingOf } from "@/features/models/ThinkingPicker.tsx";
 import { SelectionChip } from "@/features/studios/SelectionChip.tsx";
 import { dropSelection, useSelection } from "@/features/studios/selection.ts";
 import { call } from "@/lib/api.ts";
-import { takePrefill } from "@/state/prefill.ts";
 import {
-  KEPT_BOX,
-  onGivenBack,
-  useHoldsFiles,
-  useKeepTyped,
-} from "@/state/typed.ts";
+  dropMessage,
+  HOME,
+  useGivenText,
+  useMessageDraft,
+} from "@/state/message-drafts.ts";
+import { KEPT_BOX } from "@/state/typed.ts";
 
 /** The composer on the horizon: a message to Athena. Enter hands it to her and opens her conversation. */
 export function HomeComposer({
@@ -30,28 +31,25 @@ export function HomeComposer({
   providers: ProviderState | undefined;
   onOpen: (id: number) => void;
 }) {
-  const [text, setText] = useState(() => takePrefill() ?? "");
-  useKeepTyped(text);
-  useEffect(
-    () =>
-      onGivenBack(() => {
-        const back = takePrefill();
-        if (back === undefined) return;
-        setText((now) => (now.trim() === "" ? back : `${back}\n\n${now}`));
-      }),
-    [],
-  );
-  const [images, setImages] = useState<Attached[]>([]);
-  useHoldsFiles(images.length > 0);
+  const [draft, setText] = useMessageDraft(HOME);
+  const { text } = draft;
+  useGivenText(HOME, setText);
   const selection = useSelection();
   const picker = useRef<HTMLInputElement>(null);
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string>();
+  const {
+    attached: images,
+    reading,
+    attach,
+    remove,
+  } = useAttached(HOME, draft, setProblem);
   const coordinator = workspace?.coordinator;
   const name = workspace?.profile.name ?? "Athena";
   const send = async () => {
     const message = text.trim();
-    if (message === "" || sending || coordinator === undefined) return;
+    if (message === "" || sending || reading || coordinator === undefined)
+      return;
     setSending(true);
     setProblem(undefined);
     const attached = images.map(({ mimeType, data }) => ({ mimeType, data }));
@@ -67,14 +65,13 @@ export function HomeComposer({
     );
     setSending(false);
     if (failed !== undefined) return setProblem(failed);
-    setText("");
-    setImages([]);
+    dropMessage(HOME);
     dropSelection();
     onOpen(coordinator);
   };
   return (
     <div className="w-full max-w-2xl">
-      <div className="rounded-2xl bg-background/80 p-2 shadow-2xl ring-1 ring-white/10 backdrop-blur-xl">
+      <div className="rounded-2xl bg-background/90 p-2 shadow-2xl ring-1 ring-white/10">
         <textarea
           {...KEPT_BOX}
           aria-label={`Message ${name}`}
@@ -99,14 +96,12 @@ export function HomeComposer({
         )}
         {images.length === 0 ? null : (
           <div className="flex flex-wrap gap-1.5 px-2 pb-1.5">
-            {images.map((image, index) => (
+            {images.map((image) => (
               <button
                 type="button"
-                key={image.url}
+                key={image.id}
                 aria-label="Remove this image"
-                onClick={() =>
-                  setImages(images.filter((_, at) => at !== index))
-                }
+                onClick={() => remove(image.id)}
                 className="size-12 overflow-hidden rounded-lg ring-1 ring-border"
               >
                 <img
@@ -128,16 +123,10 @@ export function HomeComposer({
             accept="image/png,image/jpeg,image/gif,image/webp"
             multiple
             className="hidden"
-            onChange={async (event) => {
-              const files = [...(event.target.files ?? [])].slice(
-                0,
-                8 - images.length,
-              );
+            onChange={(event) => {
+              const files = [...(event.target.files ?? [])];
               event.target.value = "";
-              const read = await Promise.all(files.map(readImage)).catch(
-                () => [],
-              );
-              setImages((current) => [...current, ...read]);
+              void attach(files.filter(({ type }) => IMAGE_TYPES.has(type)));
             }}
           />
           <span className="flex-1" />
@@ -168,7 +157,10 @@ export function HomeComposer({
             className="rounded-full"
             aria-label="Send"
             disabled={
-              text.trim() === "" || sending || coordinator === undefined
+              text.trim() === "" ||
+              sending ||
+              reading ||
+              coordinator === undefined
             }
             onClick={() => void send()}
           >

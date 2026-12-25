@@ -49,6 +49,8 @@ export type AdminOps = {
   /** The dev version that could become the stable one, and releasing it, which only the owner's yes may start (lifecycle/stable.ts). */
   stable(): Promise<Candidate>;
   releaseStable(dev: string, level: Level): Promise<string>;
+  /** Opens a file in the owner's editor; returns the editor's name. */
+  openFile(path: string): Promise<string>;
   /** Makes a folder, only inside a folder the owner gave the global coordinator; returns its full path. */
   makeFolder(path: string): Promise<string>;
   /** Throws where it may not make one. */

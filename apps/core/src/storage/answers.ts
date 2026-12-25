@@ -1,0 +1,271 @@
+// One row for each answer: which conversation and project it was in, what it ran with, what it did and what it cost.
+// Numbers and names only, never a word of the conversation. It lies in the record's file (run-record.ts), out of agents'
+// reach, and stays when the conversation is deleted. See docs/designs/answers-and-history.md.
+import type { DatabaseSync } from "node:sqlite";
+import type { Usage } from "@workstation/protocol";
+import type { Logger } from "../logging/logger.ts";
+
+/** How many answers it keeps: more than ten years at 25 a day. The oldest go first, some at once. */
+const MOST = 100_000;
+const SPARE = 1000;
+/** A helper's file is known this long, and what a helper spent before that is never counted. */
+const HELPERS_MS = 2 * 365 * 24 * 60 * 60_000;
+
+/** One part of the instructions an answer ran with. Its text is in the history under the same hash. */
+export type AnswerPart = { part: string; hash: string; size: number };
+
+export type AnswerRow = {
+  /** When it ended, and how long it took. */
+  at: number;
+  ms?: number;
+  conversation: number;
+  /** Its first and last entry in the conversation store. */
+  entries?: [first: number, last: number];
+  /** The project it was in then, and its name then. */
+  project?: string;
+  projectName?: string;
+  role: "athena" | "coordinator" | "worker" | "helper" | "plain";
+  /** The conversation that started this one. */
+  parent?: number;
+  /** Who asked for it. */
+  asked?: string;
+  /** The agent the conversation had become. */
+  agent?: string;
+  /** The `provider/model` it was set to, and how hard it was to think. */
+  model?: string;
+  thinking?: string;
+  /** The Workstation that ran it. */
+  version: string;
+  outcome: "answered" | "stopped" | "failed";
+  /** The kind of failure, in one word. */
+  failure?: string;
+  /** All it spent, its helpers inside Claude Code included. */
+  spent: Usage;
+  /** The same by model. */
+  models: Record<string, Usage>;
+  /** What of it those helpers spent, by model. */
+  helpers?: Record<string, Usage>;
+  /** How often a model was asked, and each tool called, with how many of the calls failed. */
+  steps: number;
+  tools: Record<string, { calls: number; failed: number }>;
+  /** The skills it read and the agents it started, by name. */
+  skills?: string[];
+  agents?: string[];
+  instructions?: AnswerPart[];
+};
+
+/** What one helper's saved session has spent by model, as far as it was counted. */
+export type HelperFile = {
+  path: string;
+  size: number;
+  models: Record<string, Usage>;
+};
+
+export type KnownConversation = {
+  conversation: number;
+  project?: string;
+  projectName?: string;
+};
+
+type Stored = {
+  at: number;
+  conversation: number;
+  project: string | null;
+  project_name: string | null;
+  role: AnswerRow["role"];
+  model: string | null;
+  version: string;
+  outcome: AnswerRow["outcome"];
+  tokens: number;
+  cost: number;
+  more: string;
+};
+
+export class Answers {
+  readonly #db: DatabaseSync;
+  readonly #log: Logger | undefined;
+  readonly #most: number;
+  /** When this computer began to write answers down and to count helpers. */
+  readonly since: number;
+
+  constructor(db: DatabaseSync, log?: Logger, most = MOST) {
+    this.#db = db;
+    this.#log = log;
+    this.#most = most;
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS answers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, conversation INTEGER NOT NULL, project TEXT,
+        project_name TEXT, role TEXT NOT NULL, model TEXT, version TEXT NOT NULL, outcome TEXT NOT NULL,
+        tokens INTEGER NOT NULL, cost REAL NOT NULL, more TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS answers_at ON answers (at);
+      CREATE TABLE IF NOT EXISTS conversations (
+        conversation INTEGER PRIMARY KEY, project TEXT, project_name TEXT, deleted INTEGER
+      );
+      CREATE TABLE IF NOT EXISTS helpers (
+        path TEXT PRIMARY KEY, size INTEGER NOT NULL, at INTEGER NOT NULL, models TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS began (what TEXT PRIMARY KEY, at INTEGER NOT NULL);
+    `);
+    db.prepare("INSERT OR IGNORE INTO began VALUES ('answers', ?)").run(
+      Date.now(),
+    );
+    this.since = Number(
+      db.prepare("SELECT at FROM began WHERE what = 'answers'").get()?.at,
+    );
+  }
+
+  /** Never fails what it is about: a full disk is in the log. */
+  #try(work: () => void): void {
+    try {
+      work();
+    } catch (error) {
+      this.#log?.error("could not write down an answer", { error });
+    }
+  }
+
+  add(row: AnswerRow): void {
+    const { at, conversation, project, projectName, ...rest } = row;
+    const { role, model, version, outcome, ...more } = rest;
+    this.#try(() => {
+      const { lastInsertRowid } = this.#db
+        .prepare(
+          `INSERT INTO answers (at, conversation, project, project_name, role, model, version, outcome, tokens, cost, more)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          at,
+          conversation,
+          project ?? null,
+          projectName ?? null,
+          role,
+          model ?? null,
+          version,
+          outcome,
+          row.spent.totalTokens,
+          row.spent.cost,
+          JSON.stringify(more),
+        );
+      const newest = Number(lastInsertRowid);
+      if (newest % SPARE === 0 || this.#most < SPARE)
+        this.#db
+          .prepare("DELETE FROM answers WHERE id <= ?")
+          .run(newest - this.#most);
+    });
+  }
+
+  /** The newest answers, newest first. */
+  list(count: number): AnswerRow[] {
+    const rows = this.#db
+      .prepare("SELECT * FROM answers ORDER BY id DESC LIMIT ?")
+      .all(count) as Stored[];
+    return rows.map((row) => ({
+      ...(JSON.parse(row.more) as Omit<AnswerRow, "at" | "conversation">),
+      at: row.at,
+      conversation: row.conversation,
+      ...(row.project === null ? {} : { project: row.project }),
+      ...(row.project_name === null ? {} : { projectName: row.project_name }),
+      role: row.role,
+      ...(row.model === null ? {} : { model: row.model }),
+      version: row.version,
+      outcome: row.outcome,
+    }));
+  }
+
+  /** Which project each conversation is in. One that is no longer named keeps the last it had, and is marked deleted. */
+  know(all: readonly KnownConversation[]): void {
+    this.#try(() => {
+      const had = new Map(
+        (
+          this.#db
+            .prepare("SELECT * FROM conversations WHERE deleted IS NULL")
+            .all() as {
+            conversation: number;
+            project: string | null;
+            project_name: string | null;
+          }[]
+        ).map((row) => [row.conversation, row]),
+      );
+      const put = this.#db.prepare(
+        "INSERT OR REPLACE INTO conversations VALUES (?, ?, ?, NULL)",
+      );
+      const gone = this.#db.prepare(
+        "UPDATE conversations SET deleted = ? WHERE conversation = ?",
+      );
+      this.#db.exec("BEGIN");
+      try {
+        for (const { conversation, project, projectName } of all) {
+          const row = had.get(conversation);
+          had.delete(conversation);
+          const now = [project ?? null, projectName ?? null] as const;
+          if (row?.project !== now[0] || row.project_name !== now[1])
+            put.run(conversation, ...now);
+        }
+        for (const conversation of had.keys())
+          gone.run(Date.now(), conversation);
+        this.#db.exec("COMMIT");
+      } catch (error) {
+        this.#db.exec("ROLLBACK");
+        throw error;
+      }
+    });
+  }
+
+  /** The project a conversation is in, or was in when it was deleted. */
+  known(
+    conversation: number,
+  ): (KnownConversation & { deleted?: number }) | undefined {
+    const row = this.#db
+      .prepare("SELECT * FROM conversations WHERE conversation = ?")
+      .get(conversation) as
+      | {
+          project: string | null;
+          project_name: string | null;
+          deleted: number | null;
+        }
+      | undefined;
+    if (row === undefined) return undefined;
+    return {
+      conversation,
+      ...(row.project === null ? {} : { project: row.project }),
+      ...(row.project_name === null ? {} : { projectName: row.project_name }),
+      ...(row.deleted === null ? {} : { deleted: row.deleted }),
+    };
+  }
+
+  // Helpers inside Claude Code.
+
+  /** What helpers spent before this is never counted. */
+  get helpersFrom(): number {
+    return Math.max(this.since, Date.now() - HELPERS_MS);
+  }
+
+  /** Whether any helper was counted yet. */
+  get helped(): boolean {
+    return (
+      this.#db.prepare("SELECT 1 FROM helpers LIMIT 1").get() !== undefined
+    );
+  }
+
+  helper(path: string): HelperFile | undefined {
+    const row = this.#db
+      .prepare("SELECT size, models FROM helpers WHERE path = ?")
+      .get(path) as { size: number; models: string } | undefined;
+    return row === undefined
+      ? undefined
+      : { path, size: row.size, models: JSON.parse(row.models) };
+  }
+
+  counted(files: readonly HelperFile[]): void {
+    this.#try(() => {
+      const put = this.#db.prepare(
+        "INSERT OR REPLACE INTO helpers VALUES (?, ?, ?, ?)",
+      );
+      for (const { path, size, models } of files)
+        put.run(path, size, Date.now(), JSON.stringify(models));
+      this.#db
+        .prepare("DELETE FROM helpers WHERE at < ?")
+        .run(Date.now() - HELPERS_MS);
+    });
+  }
+}

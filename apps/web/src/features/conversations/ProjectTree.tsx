@@ -32,17 +32,16 @@ import { setProjectOpen, useProjectOpen } from "./project-folds.ts";
 
 export type ProjectSort = "created" | "updated" | "manual";
 
-export const SORTS: {
-  key: ProjectSort;
-  label: string;
-  icon: typeof HistoryIcon;
-}[] = [
-  { key: "created", label: "Date created", icon: CalendarPlusIcon },
-  { key: "updated", label: "Last updated", icon: HistoryIcon },
-  { key: "manual", label: "Manual order", icon: ArrowUpDownIcon },
-];
+export const SORTS: Record<
+  ProjectSort,
+  { label: string; icon: typeof HistoryIcon }
+> = {
+  created: { label: "Date created", icon: CalendarPlusIcon },
+  updated: { label: "Last updated", icon: HistoryIcon },
+  manual: { label: "Manual order", icon: ArrowUpDownIcon },
+};
 
-/** A group's heading: a collapsible title, with its small actions showing on hover. */
+/** A group's heading: a collapsible title, and its small actions. */
 export function GroupHeading({
   title,
   open,
@@ -78,9 +77,7 @@ export function GroupHeading({
         />
       </button>
       {actions === undefined ? null : (
-        <div className="flex items-center opacity-0 group-hover/heading:opacity-100 group-focus-within/heading:opacity-100 pointer-coarse:opacity-100">
-          {actions}
-        </div>
+        <div className="flex items-center">{actions}</div>
       )}
     </div>
   );
@@ -275,6 +272,7 @@ function SectionTree({
       run: () =>
         actions.form({
           title: "Edit section",
+          keep: `section:${section.id}`,
           submit: "Save",
           fields: [
             { id: "name", label: "Name", value: section.name },

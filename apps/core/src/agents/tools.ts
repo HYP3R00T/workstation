@@ -2,6 +2,7 @@
 // Bash; those map to the tools Workstation offers. A name that maps to nothing is ignored and shown as a warning on the
 // agent. An agent's tools only narrow the conversation's: a tool that is switched off stays off.
 import type { AgentToolProblem } from "@workstation/protocol";
+import { expandTools } from "../profiles/profiles.ts";
 
 /**
  * Claude Code's tool names, lower-cased, and ours. Grep and Glob only read files here, so they map to `read`: a
@@ -15,11 +16,27 @@ const CLAUDE_TOOLS: Readonly<Record<string, readonly string[]>> = {
   edit: ["edit"],
   multiedit: ["edit"],
   bash: ["bash", "commands"],
+  agent: ["agent"],
+  task: ["agent"],
   // The three tools `agent` replaced on 2026-12-20, which agent files written before then may still name.
   subagent: ["agent"],
   background_agent: ["agent"],
   delegate: ["agent"],
 };
+
+/** The tools a file rules out, by our names, a group's or Claude's. Without Grep an agent still reads. */
+export const ruledOut = (
+  names: readonly string[] | undefined,
+  groupTools: (id: string) => readonly string[] | undefined,
+): Set<string> =>
+  expandTools(
+    names?.flatMap((name) => {
+      const claude = name.trim().toLowerCase();
+      if (claude === "grep" || claude === "glob") return [];
+      return CLAUDE_TOOLS[claude] ?? [name];
+    }),
+    groupTools,
+  );
 
 /** A name from an agent file as the tool names it stands for here; none when it is not a tool this app has. */
 export function mapToolName(

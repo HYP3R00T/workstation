@@ -1,0 +1,55 @@
+# Answers and history
+
+What Core writes down so that somebody can later say whether the agents got better or worse, and what a change to their instructions did: one row for each answer, and a history of what shapes the agents. Nothing reads it yet but Usage, which takes the helpers' tokens from it.
+
+Both are in Core's own folder, `~/.workstation/core/`, which no agent can reach ([Safety](safety.md)). Nothing here waits for a model or holds up an answer: all of it is done after the answer has ended, but for noting the instructions it starts with, which takes less than a millisecond.
+
+## A row for each answer
+
+The table `answers` in `record.sqlite`, beside the record of what ran (`storage/answers.ts`, written by `conversation/host/answers.ts` when `runs.ts` sees an answer end). A row says:
+
+- which conversation, its project's id and name at that time, whether it was Athena, a coordinator, a worker, a helper or a plain conversation, what started it, and who asked;
+- the model it was set to and its thinking, the agent it had become, and which Workstation ran it: a release's version, a commit, or `source`;
+- how it ended (answered, stopped, failed, and the kind of failure in one word) and how long it took;
+- its tokens and cost, by kind and by model, and what of them helpers inside Claude Code spent;
+- how often a model was asked, each tool's calls and how many failed, and the names of the skills it read and the agents it started;
+- each part of its instructions, by hash and length.
+
+It holds no word of the conversation: no message, title, command, path or error text. The first and last entry's numbers lead to the text while it is there.
+
+A summary of older messages made by itself is a row with no steps. An answer that Core was stopped in counts from when Core came back.
+
+A deleted conversation keeps its rows. The table `conversations` also has every conversation's project, and stays when one is deleted, also one with no rows. Those deleted before there was a table are not known.
+
+A row is about 1 KB, so 25 answers a day make some 10 MB a year. After 100,000 rows the oldest go.
+
+## Helpers inside Claude Code
+
+Claude Code's output tells only what the conversation itself spent. Each of its helpers has a session file of its own beside the conversation's, where every answer has its numbers (`claude-code/helper-usage.ts`). When an answer ends, Core reads the files that grew, adds what is new to the conversation's own usage under the model that spent it, and remembers in the table `helpers` how far it got, so nothing counts twice. The same tokens count toward the subscription.
+
+Helpers count from the day a Workstation with this first ran, not before: their earlier tokens belong to days that are over. That day has `helpersFrom` in `GET /api/usage/days` when days before it were counted and a helper has spent something since. The Usage page and the Home widget say it there, so that the jump is not taken for a rise.
+
+## History
+
+`history/` is a git repository of plain files (`storage/history.ts`, filled by `conversation/host/history.ts`):
+
+| Path                          | Holds                                                                                                   |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `instructions/`               | The parts of the instructions answers ran with, a project's own under `projects/<id>/`                  |
+| `notes/`                      | Athena's notes and each project's                                                                       |
+| `folder/`                     | From the owner's folder: the `.md` files of `coordinator/`, `skills/`, `agents/` and `settings/prompts/`, and each project's `lead.md` |
+| `settings/`                   | This computer's settings, the switches for everywhere, and each project's                               |
+
+Core looks two seconds after an answer or a changed setting and commits only when something is different, whoever changed it. That is apart from Keep versions, which commits in the owner's own folder, only what agents changed, and can be off. A part's hash in a row is git's own, so `git cat-file -p <hash>` gives the text that answer ran with.
+
+Of the state of things, the place and a conversation's own instructions, a row has the length and hash, and the history nothing: they change all the time or are part of the conversation.
+
+What keeps secrets out:
+
+- Every text goes through the mask for saved secrets, and what looks like a key is hidden.
+- Of the settings, only switches, choices from a list and names of models go in. Free text, such as a path or a command, does not, nor do a project's folders, sites, commands and computer, or anything of a studio's settings.
+- Links are not followed.
+
+When the repository is over 200 MB, a new one begins and the old one is kept as `history-before`, until the next time.
+
+Backups have both. A restore, as for the record, leaves those that are there alone.

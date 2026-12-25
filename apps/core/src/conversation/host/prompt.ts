@@ -16,7 +16,6 @@ import { folderFilesSection } from "../../skills/folder-files.ts";
 import { READ_TOOL, skillsList } from "../../skills/skills.ts";
 import { AGENT_TOOL } from "../../tools/agent/tool.ts";
 import { hasSearch } from "../../tools/catalog.ts";
-import { instructionLayers } from "../instruction-layers.ts";
 import { layerSource, segment, tokens } from "../prompt-preview.ts";
 import {
   profileOf,
@@ -98,13 +97,7 @@ export class Prompt extends HostPart {
     const worked = withOperating(
       request.target === "coordinator" ? draft.operating : undefined,
       () => ({
-        layers: instructionLayers(
-          state,
-          stored,
-          this.host.folders.folderNote(state, stored),
-          undefined,
-          this.host.instructions.briefing(state, stored),
-        ),
+        layers: this.host.instructions.layersOf(state, stored),
         groups: this.host.tools.toolGroups(state, stored),
         profile: profileOf(state, stored),
       }),
@@ -126,7 +119,9 @@ export class Prompt extends HostPart {
     // The sections Durable sends before the instructions, in the order the extensions add them.
     const listed = worked.profile?.agents ?? "none";
     const agents =
-      offered.has(AGENT_TOOL) && listed !== "none"
+      offered.has(AGENT_TOOL) &&
+      listed !== "none" &&
+      this.env.claude?.mode.claude !== true
         ? agentsList(
             switchedOn(
               resolveAgents(
@@ -270,13 +265,7 @@ export class Prompt extends HostPart {
       ),
       folderFiles: found?.folderFiles ?? [],
       instructions: this.host.instructions.instructionsOf(state, stored),
-      layers: instructionLayers(
-        state,
-        stored,
-        this.host.folders.folderNote(state, stored),
-        undefined,
-        this.host.instructions.briefing(state, stored),
-      ),
+      layers: this.host.instructions.layersOf(state, stored),
     };
   }
 }

@@ -86,9 +86,17 @@ const ASKS: Record<string, string[]> = {
     "update my persona",
   ],
   admin_forget: ["forget a note", "remove a line from my notes"],
+  admin_open: [
+    "open my notes in the editor",
+    "let the owner edit my notes file",
+  ],
   admin_cleanup: ["clean up old conversations", "tidy conversations"],
   admin_usage: ["token usage", "how much did we spend"],
-  admin_review: ["review my notes", "notes proposed for approval"],
+  admin_review: [
+    "review my notes",
+    "notes proposed for approval",
+    "undo a learned change",
+  ],
   admin_dev: ["start Workstation Dev", "try a change to Workstation"],
   admin_merge: ["merge dev into main", "pull request for committed work"],
   admin_release: [

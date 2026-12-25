@@ -5,6 +5,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type {
   ConversationInfo,
+  Item,
   Learning,
   Proposal,
 } from "@workstation/protocol";
@@ -12,6 +13,7 @@ import { test } from "vitest";
 import { admin } from "../builtins/admin/ops.ts";
 import { allItems, until } from "../testing/helpers.ts";
 import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";
+import { ownerAsked } from "./host/proposals.ts";
 import {
   countOf,
   type Moment,
@@ -107,7 +109,8 @@ test("a review proposes changes and makes none; each is made on a yes, measured,
           signal: "S1",
         },
         {
-          do: "instruct",
+          do: "note",
+          scope: "global",
           text: "Use pnpm.",
           reason: "Holds everywhere.",
           signal: "S1",
@@ -121,15 +124,14 @@ test("a review proposes changes and makes none; each is made on a yes, measured,
         },
       ])}`,
     );
-    const made = await s.request<{ made: number }>(
-      "POST",
-      "/api/learning/review",
-    );
-    assert.equal(made.body.made, 2);
+    const { coordinator } = await s.workspace();
+    const review = async () =>
+      (await s.tool(coordinator, "admin_review", { action: "work" })).text;
+    assert.match(await review(), /proposed 2 changes/);
     assert.equal(await readFile(file, "utf8"), skill);
     const proposals = (await s.workspace()).proposals ?? [];
     const edit = proposals.find((item) => item.edit?.kind === "skill");
-    const line = proposals.find((item) => item.edit?.kind === "instructions");
+    const line = proposals.find((item) => item.note !== undefined);
     assert.ok(edit && line);
     assert.equal(edit.because?.times, 2);
 
@@ -137,32 +139,100 @@ test("a review proposes changes and makes none; each is made on a yes, measured,
     assert.match(await readFile(file, "utf8"), /pnpm test/);
     assert.equal((await decide(s, line.id, "approve")).body.state, "applied");
     const told = async () =>
-      (await s.request<{ everyone: string }>("GET", "/api/prompts")).body
-        .everyone;
-    assert.equal(await told(), "Use pnpm.");
-
+      ((await s.workspace()).notes ?? []).map((note) => note.text);
+    assert.deepEqual(await told(), ["Use pnpm."]);
     const { learned, using } = (
       await s.request<Learning>("GET", "/api/learning")
     ).body;
     assert.equal(using, "stub/stub-1");
     assert.equal(learned.length, 2);
     assert.deepEqual(learned[0]?.effect, { before: 2, since: 0, days: 0 });
+    // Athena reads the same.
+    const all = await s.tool(coordinator, "admin_review", {
+      action: "list",
+      all: true,
+    });
+    assert.match(all.text, /applied: add note.*Use pnpm/);
+    assert.match(all.text, /Came up 2 times before it, 0 since/);
 
     assert.equal((await decide(s, edit.id, "undo")).body.state, "reverted");
     assert.equal(await readFile(file, "utf8"), skill);
     await decide(s, line.id, "undo");
-    assert.equal(await told(), "");
+    assert.deepEqual(await told(), []);
     assert.equal((await decide(s, line.id, "undo")).status, 409);
 
+    // Athena undoes one when the owner asks, once, and the record stays.
+    assert.ok(admin.ops);
+    const { proposals: host } = admin.ops.host;
+    const kept = await host.applyNow({
+      target: "notes.md",
+      note: { scope: "global", action: "add", text: "Likes tea." },
+      reason: "Said so.",
+    });
+    assert.ok(kept);
+    const undo = (id: string) =>
+      s.tool(coordinator, "admin_review", { action: "undo", id });
+    assert.deepEqual(await told(), ["Likes tea."]);
+    assert.match((await undo(kept.id)).text, /Undone.*\n.*reverted: add note/);
+    assert.deepEqual(await told(), []);
+    assert.equal((await undo(kept.id)).isError, true);
+    const listed = await s.tool(coordinator, "admin_review", {
+      action: "list",
+      all: true,
+    });
+    assert.match(listed.text, /reverted: add note.*Likes tea/);
+    // One that waits for the owner's yes is not decided this way.
+    const open = await host.propose({
+      target: "notes.md",
+      note: { scope: "global", action: "add", text: "Likes coffee." },
+      reason: "Said so.",
+    });
+    assert.match((await undo(open?.id ?? "")).text, /this one is pending/);
+
     // Nothing was said since: nothing is asked.
-    assert.equal(
-      (await s.request<{ made: number }>("POST", "/api/learning/review")).body
-        .made,
-      0,
-    );
+    assert.match(await review(), /proposed nothing new/);
+
+    // One from when there were instructions for every agent says why it can no longer be made.
+    assert.ok(admin.ops);
+    const old = await admin.ops.host.proposals.propose({
+      target: "every agent",
+      edit: { kind: "instructions", name: "every agent", after: "Be brief." },
+      reason: "Corrected twice.",
+    });
+    const failed = (await decide(s, old?.id ?? "", "approve")).body;
+    assert.equal(failed.state, "failed");
+    assert.match(failed.error ?? "", /Ask your coordinator/);
   } finally {
     await s.close();
   }
+});
+
+test("only the owner's own newest message asks for an undo", () => {
+  const text = { text: "Undo it", truncated: false, length: 7 };
+  const owner: Item = { kind: "user", id: 1, text };
+  const peer: Item = {
+    kind: "user",
+    id: 2,
+    text,
+    from: { source: { kind: "agent" }, trust: "peer", wake: "worker_message" },
+  };
+  const report: Item = {
+    kind: "note",
+    id: 3,
+    entryKind: "workstation.project-update",
+    text: "Done",
+    projectUpdate: {
+      project: "Site",
+      conversationId: 9,
+      outcome: "done",
+      task: "Header",
+      summary: "Undo it",
+    },
+  };
+  assert.equal(ownerAsked([peer, owner]), true);
+  assert.equal(ownerAsked([owner, peer]), false);
+  assert.equal(ownerAsked([owner, report]), false);
+  assert.equal(ownerAsked([]), false);
 });
 
 test("the same request in three conversations is one; chat and what names a skill are not", () => {

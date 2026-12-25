@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { PromptList, ToolCatalog } from "@workstation/protocol";
+import type { ToolCatalog, Workspace } from "@workstation/protocol";
 import { onTestFinished, test } from "vitest";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
 import { client, signIn } from "../testing/helpers.ts";
 
-test("cleared instructions and switches stay cleared after a restart", async () => {
+test("a cleared name and switches stay cleared after a restart", async () => {
   const home = await mkdtemp(join(tmpdir(), "workstation-cleared-test-"));
   const open = async () => {
     const core = await startCore({
@@ -31,18 +31,17 @@ test("cleared instructions and switches stay cleared after a restart", async () 
   });
 
   const first = await open();
-  await first.call("PUT", "/api/instructions", {
-    instructions: "Answer in Hindi.",
-  });
+  await first.call("PATCH", "/api/personalization", { nickname: "Raj" });
   await first.call("PUT", "/api/tools", { tools: { codemode: true } });
-  await first.call("PUT", "/api/instructions", { instructions: "" });
+  await first.call("PATCH", "/api/personalization", { nickname: "" });
   await first.call("PUT", "/api/tools", { tools: { codemode: null } });
   await first.core.close();
 
   const second = await open();
   assert.equal(
-    (await second.call<PromptList>("GET", "/api/prompts")).body.everyone,
-    "",
+    (await second.call<Workspace>("GET", "/api/workspace")).body
+      .personalization,
+    undefined,
   );
   assert.deepEqual(
     (await second.call<ToolCatalog>("GET", "/api/tools")).body.defaults,

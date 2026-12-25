@@ -21,6 +21,7 @@ import {
 import { AgentFace } from "@/components/AgentFace.tsx";
 import { PlaceLine } from "@/components/OpenIn.tsx";
 import { ModelSelect } from "@/features/models/ModelSelect.tsx";
+import { useOnClaudeCode } from "@/state/mode.ts";
 
 const SCOPES: Record<AgentState["scope"], string> = {
   project: "Project",
@@ -51,6 +52,8 @@ export function AgentRow({
   /** Opens Athena's own page, from her profile. */
   onAthena?: () => void;
 }) {
+  // Claude Code lists every agent, whatever a file says.
+  const onClaudeCode = useOnClaudeCode();
   const own = agent.scope === "builtin";
   const usable = agent.status === "ok";
   const mine = agent.editable && agent.scope === "user";
@@ -176,16 +179,10 @@ export function AgentRow({
             <dd>{agent.on.join(", ")}</dd>
           </>
         )}
-        {agent.agents === undefined ? null : (
+        {onClaudeCode || agent.agents === undefined ? null : (
           <>
             <dt>Lists agents</dt>
             <dd>{agent.agents.join(", ")}</dd>
-          </>
-        )}
-        {agent.workers === undefined ? null : (
-          <>
-            <dt>Workers run as</dt>
-            <dd>{agent.workers}</dd>
           </>
         )}
         {own ? null : (

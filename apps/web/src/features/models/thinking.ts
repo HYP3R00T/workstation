@@ -9,6 +9,9 @@ export const THINKING_LABELS: Record<string, string> = {
   max: "Most thinking",
 };
 
+/** Levels Claude Code does not have: its least is low. */
+export const LESS_THAN_CLAUDE_CODE: readonly string[] = ["off", "minimal"];
+
 export function thinkingLabel(level: string): string {
   return THINKING_LABELS[level] ?? level;
 }

@@ -4,8 +4,10 @@
 import {
   Badge,
   Button,
+  CHOSEN_ROW,
   ChoiceCard,
   ChoiceGrid,
+  ChosenDot,
   CodeBlock,
   CodeBlockActions,
   CodeBlockContent,
@@ -32,6 +34,7 @@ import {
   PageHeader,
   PanelHeader,
   PickerGroup,
+  RecommendedMark,
   Section,
   Segmented,
   SettingSelect,
@@ -481,6 +484,33 @@ export function DialogShellExample() {
   );
 }
 
+export function ChosenDotExample() {
+  return (
+    <ul className="w-56 p-6 text-sm">
+      <li className={`flex items-center justify-between ${CHOSEN_ROW}`}>
+        Keep them queued
+        <ChosenDot label="Chosen" />
+      </li>
+      <li>Go on with them</li>
+    </ul>
+  );
+}
+
+export function RecommendedMarkExample() {
+  return (
+    <div className="flex items-center gap-6 p-6 text-sm font-medium">
+      <span className="flex items-center gap-2">
+        200K tokens
+        <RecommendedMark />
+      </span>
+      <span className="flex items-center gap-2">
+        85%
+        <RecommendedMark label="Recommended: 80–90%" />
+      </span>
+    </div>
+  );
+}
+
 export function InfoTipExample() {
   return (
     <div className="mx-auto flex max-w-md flex-col gap-6 p-6">
@@ -719,7 +749,7 @@ export function SettingsRowExample() {
         <SettingsRow
           label="Retries"
           info="How often a failed request is tried again"
-          badges={<Badge variant="success">Recommended</Badge>}
+          badges={<RecommendedMark />}
         >
           <SettingSelect
             label="Retries"

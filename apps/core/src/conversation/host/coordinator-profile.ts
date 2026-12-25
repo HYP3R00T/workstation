@@ -1,7 +1,7 @@
 // Who the coordinators are and how they work: Athena's persona and operating files and each Lead's lead.md, kept in line
 // with Core's copy (../coordinator-files.ts reads and writes the files).
-import { rm } from "node:fs/promises";
-import { dirname } from "node:path";
+import { realpath, rm } from "node:fs/promises";
+import { dirname, isAbsolute } from "node:path";
 import type {
   CoordinatorProfile,
   UpdateCoordinator,
@@ -26,6 +26,7 @@ import {
   writeText,
 } from "../coordinator-files.ts";
 import { setInstructions } from "../edits.ts";
+import { oldTexts, withoutOldTexts } from "../old-texts.ts";
 import type { WorkspaceState } from "../workspace.ts";
 import { HostPart } from "./part.ts";
 
@@ -152,6 +153,62 @@ export class CoordinatorProfiles extends HostPart {
         dirname(leadFile(root, item.name)),
       ),
     ];
+  }
+
+  /**
+   * The real path of a Markdown file in one of those folders, from its full path or, for the coordinator's own, its
+   * name. Throws for any other file.
+   */
+  async ownFile(file: string): Promise<string> {
+    if (this.env.workstationFolder === undefined)
+      throw new WorkspaceError(409, "There is no Workstation folder here.");
+    const name = file.trim();
+    const root = this.store.root();
+    const asked = isAbsolute(name)
+      ? name
+      : /^(\.?\/)?notes(\.md)?$/.test(name)
+        ? coordinatorFile(root, "notes")
+        : editablePath(root, name);
+    const missing = () => undefined;
+    const path =
+      asked === undefined ? undefined : await realpath(asked).catch(missing);
+    const folders = await Promise.all(
+      this.ownFolders().map((folder) => realpath(folder).catch(missing)),
+    );
+    // Its real place, so that a link in there leads nowhere else.
+    if (
+      path === undefined ||
+      !path.endsWith(".md") ||
+      !folders.some((folder) => folder && path.startsWith(`${folder}/`))
+    )
+      throw new WorkspaceError(
+        400,
+        'No such file. Name "notes", "persona", "operating" or "topics/<name>.md", or give the full path of a project\'s notes.md or lead.md in the owner\'s folder.',
+      );
+    return path;
+  }
+
+  /**
+   * Puts what was once written for every agent on pages that are gone into the coordinator's persona, where the owner
+   * finds it and can change it by asking. It stays where it was until it is in the file.
+   */
+  async takeOldTexts(): Promise<void> {
+    const old = oldTexts(this.store.state);
+    if (old.length === 0) return;
+    const have = this.store.state.profile.sections ?? [];
+    const missing = old.filter(
+      ({ title, text }) =>
+        !have.some((item) => item.title === title && item.text === text),
+    );
+    if (missing.length > 0)
+      await this.updateCoordinator({ sections: [...have, ...missing] });
+    if (this.env.workstationFolder !== undefined) {
+      const persona = await readText(
+        coordinatorFile(this.store.root(), "persona"),
+      ).catch(() => undefined);
+      if (!old.every(({ text }) => persona?.includes(text))) return;
+    }
+    await this.store.update(async (state) => withoutOldTexts(state));
   }
 
   /** Changes a project Lead's lead.md, whole or one passage; empty removes it. Returns the file's path. */

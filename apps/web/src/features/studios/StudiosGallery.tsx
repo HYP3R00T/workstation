@@ -124,7 +124,7 @@ export function StudiosGallery() {
                       style={{ background: cover(studio.name) }}
                     >
                       {studio.name.slice(0, 1)}
-                      <span className="absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-md bg-black/45 px-2 py-0.5 text-[11px] font-normal text-white backdrop-blur-sm">
+                      <span className="absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-md bg-black/60 px-2 py-0.5 text-[11px] font-normal text-white">
                         <StatusIcon
                           status={state === "off" ? "stopped" : state}
                           dot

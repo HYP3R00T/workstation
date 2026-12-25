@@ -40,6 +40,7 @@ import {
 import { type ReactNode, useEffect, useState } from "react";
 import { FolderChooser } from "@/components/FolderChooser.tsx";
 import { request } from "@/lib/api.ts";
+import { useFormDraft } from "@/state/drafts.ts";
 import {
   emptyForm,
   type FormState,
@@ -226,10 +227,16 @@ export function ScheduleDialog({
   onClose: () => void;
   onSave: (input: CreateSchedule) => Promise<string | undefined>;
 }) {
-  const [form, setForm] = useState<FormState>(() =>
+  const [start] = useState<FormState>(() =>
     schedule === undefined
       ? emptyForm(Date.now(), zone())
       : formOf(schedule, zone()),
+  );
+  // Closed by accident, it opens as it was left; Cancel starts over.
+  const [form, setForm, drop] = useFormDraft(
+    `schedule:${schedule?.id ?? ""}`,
+    start,
+    schedule === undefined ? "" : JSON.stringify(start),
   );
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -251,13 +258,19 @@ export function ScheduleDialog({
     const request = requestOf(form);
     if ("error" in request) return setProblem(request.error);
     setBusy(true);
-    setProblem(await onSave(request));
+    const refused = await onSave(request);
+    if (refused === undefined) drop();
+    setProblem(refused);
     setBusy(false);
   };
   return (
     <DialogShell
       open={open}
       onClose={onClose}
+      onCancel={() => {
+        drop();
+        onClose();
+      }}
       size="xl"
       title={schedule === undefined ? "New schedule" : "Edit schedule"}
       submitLabel={schedule === undefined ? "Create" : "Save"}

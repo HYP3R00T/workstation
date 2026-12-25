@@ -185,7 +185,7 @@ export function TerminalPanel({
             >
               <PlayIcon />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-72">
+            <DropdownMenuContent align="end" className="min-w-72">
               {commands.map((item) => (
                 <DropdownMenuItem
                   key={item.name}
@@ -198,7 +198,7 @@ export function TerminalPanel({
                   }
                 >
                   <span className="min-w-0 truncate">{item.name}</span>
-                  <span className="ml-auto max-w-40 truncate pl-3 font-mono text-xs text-muted-foreground">
+                  <span className="ml-auto max-w-96 truncate pl-3 font-mono text-xs text-muted-foreground">
                     {item.command}
                   </span>
                 </DropdownMenuItem>

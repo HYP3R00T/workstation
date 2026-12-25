@@ -18,6 +18,7 @@ import { MessageSquareIcon, SquarePenIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 import { ago } from "@/lib/ago.ts";
 import type { Board } from "@/state/board.ts";
+import { threadButton } from "@/state/threads-ahead.ts";
 import { Block } from "./Block.tsx";
 import { usePreviews } from "./ProjectBoard.tsx";
 
@@ -84,6 +85,7 @@ export function ResultsList({
             <button
               type="button"
               onClick={() => onOpen(item.id)}
+              {...threadButton(item.id)}
               className="flex w-full items-start gap-2.5 rounded-lg bg-background/70 px-3 py-2 text-left text-sm outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
             >
               <StatusIcon

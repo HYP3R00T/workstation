@@ -17,6 +17,7 @@ import { adminDev, adminMerge } from "./dev.ts";
 import { adminCreate, adminDelete, adminRename } from "./items.ts";
 import { adminList } from "./list.ts";
 import { adminForget, adminRemember, adminReview } from "./notes.ts";
+import { adminOpen } from "./open.ts";
 import { adminUpdateProject } from "./project.ts";
 import { adminQuestions } from "./questions.ts";
 import { adminRelease } from "./release.ts";
@@ -37,6 +38,7 @@ export const adminTools: readonly ToolRegistration[] = [
   adminUpdateCoordinator,
   adminRemember,
   adminForget,
+  adminOpen,
   adminCleanup,
   adminUsage,
   adminQuestions,

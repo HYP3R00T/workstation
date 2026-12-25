@@ -1,8 +1,9 @@
 // The fields of a project's settings.
 
 import { InfoTip, Input, Textarea } from "@workstation/ui";
-import { type ReactNode, useEffect, useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { SettingSelect } from "@/components/settings/layout.tsx";
+import { useSavedText } from "@/state/drafts.ts";
 
 const MACHINE = "machine";
 
@@ -50,6 +51,7 @@ export function Choice({
 
 /** Text saved when the field loses focus, if it changed. Empty removes it. */
 export function TextSetting({
+  place,
   label,
   info,
   value,
@@ -57,6 +59,8 @@ export function TextSetting({
   onSave,
   onDraft,
 }: {
+  /** Names this text among all, to keep what is typed until it is saved. */
+  place: string;
   label: string;
   /** A line or two behind an info button beside the label. */
   info?: string;
@@ -67,11 +71,7 @@ export function TextSetting({
   onDraft?: (value: string) => void;
 }) {
   const id = useId();
-  const [draft, setDraft] = useState(value);
-  useEffect(() => setDraft(value), [value]);
-  const save = () => {
-    if (draft !== value) onSave(draft);
-  };
+  const { text, setText, ...leaving } = useSavedText(place, value, onSave);
   return (
     <div className="flex flex-col gap-1.5 text-sm">
       <span className="inline-flex items-center gap-1">
@@ -83,22 +83,22 @@ export function TextSetting({
       {multiline ? (
         <Textarea
           id={id}
-          value={draft}
+          value={text}
           rows={5}
+          {...leaving}
           onChange={(event) => {
-            setDraft(event.target.value);
+            setText(event.target.value);
             onDraft?.(event.target.value);
           }}
-          onBlur={save}
         />
       ) : (
         <Input
           id={id}
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onBlur={save}
+          value={text}
+          {...leaving}
+          onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === "Enter") save();
+            if (event.key === "Enter") event.currentTarget.blur();
           }}
         />
       )}

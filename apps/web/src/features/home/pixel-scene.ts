@@ -1,14 +1,11 @@
-// Home's pixel-art places and the parts of the day they are shown in. Each place is a small world painted in depth
-// (the City in `pixel-city.ts`, the open-air places in `pixel-places.ts`) under the light of one part of the day;
-// everything comes from fixed seeds, so a place looks the same every time it is drawn.
-import { CITY_H, CITY_W, paintCity } from "./pixel-city.ts";
-import { LIGHTS, type Slot } from "./pixel-kit.ts";
-import { LAND_H, LAND_W } from "./pixel-land.ts";
-import { LANDS } from "./pixel-places.ts";
+// Home's pixel-art places and the parts of the day they are shown in. A look is painted once, by a worker
+// (pixel-painter.ts), and kept.
+import type { Slot } from "./pixel-kit.ts";
 
 export type { Slot } from "./pixel-kit.ts";
 
 export type Place = "city" | "mountains" | "coast" | "hills";
+export type Look = { place: Place; slot: Slot };
 
 /** The part of the day at `date`, by the clock. */
 export function slotOf(date: Date): Slot {
@@ -24,28 +21,59 @@ export function slotOf(date: Date): Slot {
   return "night";
 }
 
-type Picture = {
+export type Picture = {
   data: Uint8ClampedArray<ArrayBuffer>;
   width: number;
   height: number;
 };
 
-// Painting a place takes a few hundred milliseconds, so each look is painted once and kept.
 const painted = new Map<string, Picture>();
+const waiting = new Map<string, ((picture: Picture) => void)[]>();
+let painter: Worker | undefined;
 
-/** A place painted at a part of the day, with its size in pixels. */
-export function drawPlace(place: Place, slot: Slot): Picture {
-  const key = `${place}:${slot}`;
-  const kept = painted.get(key);
-  if (kept !== undefined) return kept;
-  const picture =
-    place === "city"
-      ? { data: paintCity(LIGHTS[slot]).data, width: CITY_W, height: CITY_H }
-      : {
-          data: LANDS[place](LIGHTS[slot]).data,
-          width: LAND_W,
-          height: LAND_H,
-        };
-  painted.set(key, picture);
-  return picture;
+const keyOf = ({ place, slot }: Look) => `${place}:${slot}`;
+
+/** A look that was painted before. */
+export const paintedPlace = (look: Look): Picture | undefined =>
+  painted.get(keyOf(look));
+
+/** Paints a look and hands it over; the function it gives back stops waiting for it. */
+export function paintPlace(
+  look: Look,
+  done: (picture: Picture) => void,
+): () => void {
+  const key = keyOf(look);
+  const others = waiting.get(key);
+  if (others !== undefined) others.push(done);
+  else {
+    waiting.set(key, [done]);
+    painter ??= startPainter();
+    painter.postMessage(look);
+  }
+  return () => {
+    const all = waiting.get(key);
+    const at = all?.indexOf(done) ?? -1;
+    if (at >= 0) all?.splice(at, 1);
+  };
+}
+
+function startPainter(): Worker {
+  const worker = new Worker(new URL("./pixel-painter.ts", import.meta.url), {
+    type: "module",
+  });
+  worker.onmessage = ({
+    data: { look, picture },
+  }: MessageEvent<{ look: Look; picture: Picture }>) => {
+    const key = keyOf(look);
+    painted.set(key, picture);
+    const all = waiting.get(key) ?? [];
+    waiting.delete(key);
+    // A worker holds memory, and the next look is hours away.
+    if (waiting.size === 0) {
+      worker.terminate();
+      painter = undefined;
+    }
+    for (const done of all) done(picture);
+  };
+  return worker;
 }

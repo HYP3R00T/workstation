@@ -103,6 +103,7 @@ export function LiveView({
       {(live.asks ?? []).map((ask) => (
         <AskCard
           key={ask.callId}
+          callId={ask.callId}
           question={ask.question}
           onAnswer={(answer) => onAnswer(ask.callId, answer)}
           saved={saved.has(ask.callId)}

@@ -1,17 +1,30 @@
 ---
-// The studios that are on.
+// The studios that are on, each with the icon of its project.
 export const title = "Studios";
 export const icon = "layout-grid";
-export const size = [6, 3];
+export const size = [4, 4];
 
 const { studios } = await widget.read("/api/studios");
-const on = studios.filter(({ enabled, parts }) => enabled && parts.includes("screens"));
+const { projects } = await widget.read("/api/workspace");
+const on = await Promise.all(
+  studios
+    .filter(({ enabled, parts }) => enabled && parts.includes("screens"))
+    .map(async (studio) => {
+      const project = projects.find(({ id }) => id === studio.projectId);
+      return { ...studio, color: project?.color ?? "default", picture: await widget.icon(project?.icon ?? "layout-grid") };
+    }),
+);
 ---
 {on.length === 0 && <p class="muted">No studio is on. Studios turn on in Preferences.</p>}
-{on.map(({ id, name, error }) => (
+{on.map(({ id, name, error, color, picture }) => (
   <button class="item" data-open={`#/studios/${encodeURIComponent(id)}`}>
-    <i class="dot" style={`background: var(--${error === undefined ? "success" : "destructive"})`} />
+    <span class="wears" style={`--wears: var(--project-${color})`} set:html={picture} />
     <span><b>{name}</b></span>
-    <small>{error === undefined ? "" : "has a problem"}</small>
+    {error !== undefined && <small class="wrong" title={error}>Has a problem</small>}
   </button>
 ))}
+<style>
+  .item > .wears { flex: none; align-self: center; display: grid; }
+  .wears :global(.icon) { color: var(--wears); }
+  .item .wrong { color: var(--destructive); }
+</style>

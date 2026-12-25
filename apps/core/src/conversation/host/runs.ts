@@ -29,6 +29,9 @@ import { context, HostPart } from "./part.ts";
 /** The signal a question for the owner parks on: `ask_human`, and admin steps waiting for approval. */
 export const ASK_SIGNAL = "workstation.ask-answer";
 
+type Spent = { total: Usage; models: Record<string, Usage> };
+const NOTHING: Spent = { total: ZERO_USAGE, models: {} };
+
 /** Why a run failed, for the owner. */
 const inWords = (failure: { reason: string; detail?: string }): string =>
   failure.detail === undefined ? failure.reason : failureWords(failure.detail);
@@ -41,7 +44,7 @@ export class Runs extends HostPart {
     { since: number; waiting: boolean; parked: boolean }
   >();
   /** What each busy conversation had spent when it started, for what the answer cost. */
-  readonly #spentAt = new Map<number, Promise<Usage>>();
+  readonly #spentAt = new Map<number, Promise<Spent>>();
   /** What happened on this machine, for the Activity page. */
   activityLog: ActivityLog | undefined;
   /** Set while Core stops gracefully: no new turns start. */
@@ -205,14 +208,14 @@ export class Runs extends HostPart {
     const before = await this.#spentAt.get(id);
     return before === undefined
       ? 0
-      : subtractUsage(await this.#spent(id), before).totalTokens;
+      : subtractUsage((await this.#spent(id)).total, before.total).totalTokens;
   }
 
-  async #spent(id: number): Promise<Usage> {
+  async #spent(id: number): Promise<Spent> {
     const usage = await this.env.harness
       .snapshot(UsageDoc, id as ConversationId, context)
       .catch(() => undefined);
-    return toUsage(usage)?.total ?? ZERO_USAGE;
+    return toUsage(usage) ?? NOTHING;
   }
 
   /** Writes down the answer that just ended in a conversation. */
@@ -223,14 +226,28 @@ export class Runs extends HostPart {
   ): Promise<void> {
     const log = this.activityLog;
     const stored = this.store.find(id);
-    const before = this.#spentAt.get(id);
+    const begun = this.#spentAt.get(id);
     this.#spentAt.delete(id);
-    if (log === undefined || stored === undefined) return;
     try {
-      const spent = subtractUsage(
-        await this.#spent(id),
-        (await before) ?? ZERO_USAGE,
-      );
+      const helpers = await this.host.answers
+        .countHelpers(id)
+        .catch((error: unknown) => {
+          this.env.log.warn("could not count helpers", { error });
+          return {};
+        });
+      // Without its start what it spent is not known, and counts as nothing.
+      const now = await this.#spent(id);
+      const before = (await begun) ?? now;
+      const spent = subtractUsage(now.total, before.total);
+      await this.host.answers
+        .ended(id, {
+          ...{ since, before, now, helpers },
+          failure: failure?.reason,
+        })
+        .catch((error: unknown) =>
+          this.env.log.warn("could not write an answer's row", { error }),
+        );
+      if (log === undefined || stored === undefined) return;
       const last = answersIn(
         (await this.host.channels.page(id, undefined, 20)).items,
       ).at(-1);

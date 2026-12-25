@@ -1,7 +1,6 @@
-// The machine's Connection preferences as Durable harness settings, read at every use so a change applies from the
-// next request. The queue modes are ours: they change how chatting feels. Everything else Durable lets a host set
-// (retries, stream, restarts, progress) comes from one JSON preference, "Engine overrides", passed on as written, so
-// Core does not mirror Durable's settings one by one. The design note is docs/designs/core-and-protocol.md.
+// The machine's message queue preferences as Durable harness settings, read at every use so a change applies from the
+// next request. Durable's other settings (retries, stream, restarts, progress) keep its own values. The design note is
+// docs/designs/core-and-protocol.md.
 import type { HarnessSettings } from "../engine/durable.ts";
 
 /** What the host adds to Durable's harness settings. */
@@ -18,37 +17,18 @@ const oneOf = <T extends string>(
   return values.includes(value as T) ? (value as T) : undefined;
 };
 
-/** The overrides as an object, or nothing when they are empty, not JSON, or not an object. */
-function overrides(read: Read): ExtraSettings {
-  const text = read("engine.overrides");
-  if (typeof text !== "string" || text.trim() === "") return {};
-  try {
-    const parsed: unknown = JSON.parse(text);
-    return typeof parsed === "object" &&
-      parsed !== null &&
-      !Array.isArray(parsed)
-      ? (parsed as ExtraSettings)
-      : {};
-  } catch {
-    return {};
-  }
-}
-
 export function harnessSettingsFrom(read: Read): ExtraSettings {
-  const queue = ["one-at-a-time", "all"] as const;
+  // What Durable does by itself is left out, so only a choice that differs is passed on.
+  const queue = ["all"] as const;
   const chosen = {
     steeringMode: oneOf(read, "queue.steering", queue),
     followUpMode: oneOf(read, "queue.followUp", queue),
     afterFailedRun: oneOf(read, "queue.afterFailedRun", [
-      "keep",
       "continue",
       "withdraw",
     ] as const),
   };
-  return {
-    ...overrides(read),
-    ...Object.fromEntries(
-      Object.entries(chosen).filter((entry) => entry[1] !== undefined),
-    ),
-  };
+  return Object.fromEntries(
+    Object.entries(chosen).filter((entry) => entry[1] !== undefined),
+  );
 }

@@ -74,6 +74,11 @@ export const UsageDay = z.object({
   cost: z.number().optional(),
   /** What each `provider/model` spent that day; days counted before Core split them have none. */
   models: z.record(z.string(), Usage).optional(),
+  /**
+   * From this day on the tokens of helpers inside Claude Code count too, so it and those after it are not to be compared
+   * with the days before.
+   */
+  helpersFrom: z.literal(true).optional(),
 });
 
 export type UsageDay = z.infer<typeof UsageDay>;

@@ -20,9 +20,11 @@ import type { Logger } from "../logging/logger.ts";
 import { given } from "../shared/given.ts";
 import { emptyAnswer, finish, follow, sayWhole } from "./answer.ts";
 import { Door } from "./door.ts";
+import { type ClaudeOps, guardFor } from "./guard.ts";
+import { NO_AGENTS } from "./helpers.ts";
 import { type Start, signatureOf } from "./launch.ts";
 import { CLAUDE_CODE, claudeModels, effortOf, tellLimits } from "./models.ts";
-import { inputFrom, shownAs } from "./names.ts";
+import { inputFrom } from "./names.ts";
 import {
   CUT_OFF,
   cameTo,
@@ -35,7 +37,7 @@ import {
 } from "./notes.ts";
 import { answerOnce } from "./one-shot.ts";
 import type { ClaudeProgram } from "./program.ts";
-import { aboutFence, besideClaude, failedIn, readyStep } from "./reach.ts";
+import { besideClaude, failedIn } from "./reach.ts";
 import {
   atLastAnswer,
   type Block,
@@ -53,7 +55,7 @@ import {
   withdrawn,
 } from "./request.ts";
 import { beganAt, type Saved, SavedSessions } from "./saved.ts";
-import { type Guard, Session } from "./session.ts";
+import { Session } from "./session.ts";
 import {
   neverRan,
   readTranscript,
@@ -65,25 +67,6 @@ import {
 const QUIET_MS = 10 * 60_000;
 /** How long a process that Core left behind may take to finish its command. */
 const LEFT_BEHIND_MS = 2 * 60 * 60_000;
-
-/** What the conversations tell about themselves. Set once they are open. */
-export type ClaudeOps = {
-  /** Where a conversation works, and the owner's secrets for it. */
-  place(conversation: number): {
-    folder: string;
-    secrets: Readonly<Record<string, string>>;
-  };
-  /** The tools a helper of this conversation may use, by Workstation's names. */
-  helperTools(conversation: number): ReadonlySet<string>;
-  /** The owner's hooks on a step one of Claude Code's own helpers takes: why it may not. */
-  helperStep(
-    conversation: number,
-    tool: string,
-    args: Record<string, unknown>,
-  ): Promise<string | undefined>;
-  mask(text: string): string;
-  rare(tool: string): boolean;
-};
 
 type Options = {
   folder: string;
@@ -112,6 +95,8 @@ export class ClaudeCode {
   readonly #options: Options;
   readonly #live = new Map<string, Session>();
   readonly #quiet = new Map<string, NodeJS.Timeout>();
+  /** The session each conversation asked in last. */
+  readonly #keys = new Map<number, string>();
   /** Core closes: what still runs is left alone. */
   #closing = false;
 
@@ -192,6 +177,7 @@ export class ClaudeCode {
       /[^\w-]/g,
       "_",
     );
+    this.#keys.set(conversation, key);
     await this.#goOn({ key, conversation, request, model, options, out });
   }
 
@@ -305,7 +291,9 @@ export class ClaudeCode {
 
   async #startOf(work: Work, saved: Saved): Promise<Start> {
     const { model, options, request, conversation } = work;
-    const { folder, secrets } = (this.ops as ClaudeOps).place(conversation);
+    const ops = this.ops as ClaudeOps;
+    const { folder, secrets } = ops.place(conversation);
+    const helps = request.tools.some(({ name }) => name === "agent");
     return {
       command: await this.#command(),
       env: { ...this.program.env, ...besideClaude(secrets) },
@@ -313,36 +301,17 @@ export class ClaudeCode {
       model: model.id,
       effort: effortOf(model, options),
       tools: request.tools,
-      helpers: request.tools.some(({ name }) => name === "agent")
-        ? (this.ops as ClaudeOps).helperTools(conversation)
-        : new Set(),
+      helpers: helps ? ops.helperTools(conversation) : new Set(),
+      agents: helps ? await ops.agents(conversation) : NO_AGENTS,
       instructions: `${request.instructions}\n\n${TOOL_NAMES}`,
       anew: this.#live.get(saved.key)?.anew ?? false,
+      summaries: ops.summaries(conversation, model.contextWindow),
       ...(await this.program.own()),
     };
   }
 
   #open(work: Work, saved: Saved, start: Start): Session {
     const { conversation, key } = work;
-    const ops = this.ops as ClaudeOps;
-    const where = { folder: start.cwd, conversation };
-    const guard: Guard = {
-      prepare: (tool, input) =>
-        readyStep(tool, input, where, {
-          secrets: ops.place(conversation).secrets,
-          shorten: this.#options.shorten,
-        }),
-      remark: (tool, input, said) =>
-        aboutFence(tool, input, said, Date.now() - 1000, where),
-      helperStep: async (tool, input) => {
-        const as = shownAs(tool, input);
-        return as === undefined
-          ? undefined
-          : ops.helperStep(conversation, as.name, as.args);
-      },
-      mask: (said) => ops.mask(said),
-      rare: (name) => ops.rare(name),
-    };
     if (saved.transcript === undefined || start.anew) {
       saved.first = marks(start.instructions);
       saved.told = saved.first;
@@ -352,7 +321,12 @@ export class ClaudeCode {
       this.#saved,
       saved,
       start,
-      guard,
+      guardFor(
+        this.ops as ClaudeOps,
+        conversation,
+        start,
+        this.#options.shorten,
+      ),
       this.#options.log,
     );
     this.#live.set(key, session);
@@ -479,6 +453,12 @@ export class ClaudeCode {
         );
       await sleep(250, undefined, given({ signal }));
     }
+  }
+
+  /** The file Claude Code saves a conversation's session in, once it was asked something there. */
+  transcriptOf(conversation: number): string | undefined {
+    const key = this.#keys.get(conversation);
+    return key === undefined ? undefined : this.#saved.get(key)?.transcript;
   }
 
   // Steps, for extension.ts.

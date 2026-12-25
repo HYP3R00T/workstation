@@ -22,6 +22,7 @@ const NEEDS = {
   admin_get_settings: "read",
   admin_remember: "read",
   admin_forget: "read",
+  admin_open: "read",
   admin_usage: "read",
   admin_rename: "organize",
   admin_create: "organize",

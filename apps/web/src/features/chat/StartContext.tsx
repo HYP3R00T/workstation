@@ -4,6 +4,9 @@
 import type { Project, Section, Workspace } from "@workstation/protocol";
 import {
   Button,
+  CHOSEN_ROW,
+  ChosenDot,
+  cn,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
@@ -20,7 +23,6 @@ import {
   PopoverTrigger,
 } from "@workstation/ui";
 import {
-  CheckIcon,
   ChevronDownIcon,
   FolderIcon,
   LaptopIcon,
@@ -124,7 +126,10 @@ export function StartContext({
             </span>
             <ChevronDownIcon className="size-3 opacity-60" />
           </PopoverTrigger>
-          <PopoverContent align="start" className="w-64 gap-0 p-1">
+          <PopoverContent
+            align="start"
+            className="w-max max-w-(--available-width) min-w-64 gap-0 p-1"
+          >
             {/* biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: a list of options is the ARIA listbox pattern */}
             <ul className="max-h-64 overflow-y-auto" role="listbox">
               {projects.map((item) => (
@@ -137,10 +142,15 @@ export function StartContext({
                     className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted"
                   >
                     <ProjectIcon icon={item.icon} color={item.color} />
-                    <span className="min-w-0 flex-1 truncate">{item.name}</span>
-                    {item.id === project?.id ? (
-                      <CheckIcon className="size-4 shrink-0" />
-                    ) : null}
+                    <span
+                      className={cn(
+                        "min-w-0 flex-1 truncate",
+                        item.id === project?.id && CHOSEN_ROW,
+                      )}
+                    >
+                      {item.name}
+                    </span>
+                    {item.id === project?.id ? <ChosenDot /> : null}
                   </button>
                 </li>
               ))}
@@ -159,14 +169,20 @@ export function StartContext({
               </button>
               <button
                 type="button"
+                aria-pressed={project === undefined}
                 onClick={() => pick(undefined)}
                 className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted"
               >
                 <XIcon className="size-4" />
-                <span className="min-w-0 flex-1">Don't work in a project</span>
-                {project === undefined ? (
-                  <CheckIcon className="size-4 shrink-0" />
-                ) : null}
+                <span
+                  className={cn(
+                    "min-w-0 flex-1",
+                    project === undefined && CHOSEN_ROW,
+                  )}
+                >
+                  Don't work in a project
+                </span>
+                {project === undefined ? <ChosenDot /> : null}
               </button>
             </div>
           </PopoverContent>
@@ -206,7 +222,7 @@ function MachineChip() {
         {LOCAL_MACHINE.name}
         <ChevronDownIcon className="size-3 opacity-60" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-56">
+      <DropdownMenuContent align="start" className="min-w-56">
         <DropdownMenuGroup>
           <DropdownMenuLabel>Run on</DropdownMenuLabel>
           <DropdownMenuRadioGroup value={LOCAL_MACHINE.id}>
@@ -247,7 +263,7 @@ function MoreMenu({
       >
         <MoreHorizontalIcon />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-60">
+      <DropdownMenuContent align="start" className="min-w-60">
         {sections.length > 1 ? (
           <>
             <DropdownMenuGroup>

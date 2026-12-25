@@ -70,6 +70,40 @@ function getLanguage(language: string) {
   return aliases[name] ?? null;
 }
 
+type Highlighter = ReturnType<typeof highlighterOf>;
+
+const loaded = new Map<string, Highlighter>();
+
+/** The highlighter of a language that was loaded before, so that its code is coloured in its first draw. */
+export function loadedHighlighter(language: string): Highlighter | undefined {
+  return loaded.get(getLanguage(language) ?? "");
+}
+
+const prepared = new Set<string>();
+
+/**
+ * Loads the languages of the code in these answers and uses each once, while the page has nothing else to do: a
+ * language's first use takes up to a tenth of a second, which the page would stand still when the answers show.
+ */
+export function prepareCode(answers: readonly string[]): void {
+  for (const answer of answers)
+    for (const [, name = "", code = ""] of answer.matchAll(
+      /^```([\w+-]+)\n([\s\S]*?)^```/gm,
+    )) {
+      const lang = getLanguage(name);
+      if (lang === null || prepared.has(lang)) continue;
+      prepared.add(lang);
+      void loadHighlighter(lang).then(
+        (ready) => {
+          requestIdleCallback(() => void ready?.highlight(code), {
+            timeout: 1000,
+          });
+        },
+        () => prepared.delete(lang),
+      );
+    }
+}
+
 // Loads a language and returns a highlighter for it, or null for a language
 // that is not listed.
 export async function loadHighlighter(language: string) {
@@ -85,6 +119,15 @@ export async function loadHighlighter(language: string) {
     await shiki.loadLanguage(languages[lang]);
   }
 
+  const ready = loaded.get(lang) ?? highlighterOf(shiki, lang);
+  loaded.set(lang, ready);
+  return ready;
+}
+
+function highlighterOf(
+  shiki: HighlighterCore,
+  lang: keyof typeof languages | "ansi",
+) {
   return {
     // Returns one React node per line, and the grammar state after the last
     // line. Pass that state back to continue where the code left off.

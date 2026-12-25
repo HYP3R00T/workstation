@@ -32,20 +32,7 @@ export const PREFERENCE_TABS = [
     place: "machine",
     group: "agents",
   },
-  {
-    id: "personalization",
-    title: "Personalization",
-    place: "machine",
-    group: "agents",
-  },
-  {
-    id: "instructions",
-    title: "Instructions",
-    place: "machine",
-    group: "agents",
-  },
-  /** What is remembered and learned, and how. */
-  { id: "memory", title: "Memory", place: "machine", group: "agents" },
+  { id: "prompts", title: "Saved prompts", place: "machine", group: "agents" },
   {
     id: "conversations",
     title: "Conversations",
@@ -114,6 +101,11 @@ export const SCOPE_TITLES: Record<SettingScope, string> = {
 /** When a change takes effect. */
 export type SettingApplies = "live" | "next-request" | "restart" | "creation";
 
+/** The programs agents can run on. */
+export type RunsOn = "claude-code" | "pi";
+/** The context limit Claude Code goes by itself, in tokens: only for showing where its default stands. */
+export const CLAUDE_USUAL_CONTEXT = "400000";
+
 type Base = {
   key: string;
   /** The name it had before: a value kept under that name still counts. */
@@ -130,6 +122,13 @@ type Base = {
   custom?: boolean;
   /** Kept and read by Core, but not offered in Preferences or its search, such as a feature switched off for now. */
   hidden?: boolean;
+  /**
+   * It does something only while agents run on this program, so Preferences and its search leave it out on the other.
+   * Its value stays. Absent: it counts on both.
+   */
+  runsOn?: RunsOn;
+  /** The page it stands on while agents run on Claude Code, for one whose own page is not shown there. */
+  tabOnClaudeCode?: PreferenceTab;
   /** Only the owner changes it, in Preferences: no agent may, whatever its Admin mode. */
   ownerOnly?: boolean;
   /**
@@ -195,6 +194,7 @@ export const SETTINGS = [
     title: "Model for new conversations",
     description:
       "What a new conversation starts with on Claude Code. Each conversation can have another.",
+    runsOn: "claude-code",
     place: "machine",
     applies: "creation",
     type: "enum",
@@ -213,6 +213,7 @@ export const SETTINGS = [
     title: "Claude account",
     description:
       "The account Claude Code answers with. A running answer ends on the one it began on; the next message goes on with the other.",
+    runsOn: "claude-code",
     place: "machine",
     applies: "next-request",
     ownerOnly: true,
@@ -229,6 +230,7 @@ export const SETTINGS = [
     title: "Claude Code's program",
     description:
       "The path of the `claude` command. Empty: the one your terminal starts.",
+    runsOn: "claude-code",
     place: "machine",
     applies: "next-request",
     ownerOnly: true,
@@ -415,6 +417,7 @@ export const SETTINGS = [
     key: "models.background",
     was: "chat.titleModel",
     tab: "providers",
+    tabOnClaudeCode: "about",
     title: "Background model",
     description:
       "Names conversations, and decides when you have no decision model. Empty: a small model of your accounts. Off: none of these ask a model.",
@@ -472,6 +475,7 @@ export const SETTINGS = [
     title: "Decide with",
     description:
       "The decision model decide uses, as provider/model. Empty: Core picks one your accounts have.",
+    runsOn: "pi",
     place: "machine",
     scopes: ["backend"],
     applies: "live",
@@ -483,6 +487,7 @@ export const SETTINGS = [
   {
     key: "models.defaultModel",
     tab: "providers",
+    runsOn: "pi",
     title: "Model",
     description:
       "What a new conversation starts with, as provider/model. Empty: the one you used last.",
@@ -497,6 +502,7 @@ export const SETTINGS = [
   {
     key: "models.defaultThinking",
     tab: "providers",
+    tabOnClaudeCode: "about",
     title: "Thinking",
     description:
       "How hard a new conversation's model thinks before answering. Same as last: the level you used last.",
@@ -519,6 +525,7 @@ export const SETTINGS = [
   {
     key: "models.helpers",
     tab: "providers",
+    runsOn: "pi",
     title: "Helpers",
     description:
       "What an agent starts another agent on, as provider/model, unless it or the agent's file names one. Empty: its own.",
@@ -533,6 +540,7 @@ export const SETTINGS = [
   {
     key: "models.summaries",
     tab: "providers",
+    tabOnClaudeCode: "about",
     title: "Summaries",
     description:
       "What summarizes the older messages of a long conversation, as provider/model. Empty: the conversation's own.",
@@ -547,6 +555,7 @@ export const SETTINGS = [
   {
     key: "usage.switchAt",
     tab: "providers",
+    runsOn: "pi",
     title: "Move new work at",
     description:
       "When this much of a subscription is used, new work goes to another signed-in subscription until it resets. Work already on it stays, until its limit is reached.",
@@ -569,6 +578,7 @@ export const SETTINGS = [
   {
     key: "spending.day",
     tab: "providers",
+    tabOnClaudeCode: "about",
     title: "Paid keys, per day",
     description:
       "At this much, work without you waits and your next message asks first. The Inbox lets it go on. Counted from list prices; a model without a price counts as nothing.",
@@ -591,6 +601,7 @@ export const SETTINGS = [
   {
     key: "spending.month",
     tab: "providers",
+    tabOnClaudeCode: "about",
     title: "Paid keys, per month",
     description: "The same for a calendar month.",
     place: "machine",
@@ -612,6 +623,7 @@ export const SETTINGS = [
   {
     key: "spending.share",
     tab: "providers",
+    tabOnClaudeCode: "about",
     title: "Subscriptions, without you",
     description:
       "Once this much of a subscription is used, by you or by agents, work without you waits until it resets. The rest stays for your own messages.",
@@ -637,6 +649,7 @@ export const SETTINGS = [
     title: "Context limit",
     description:
       "The most a conversation keeps before older messages are summarized, up to the model's own window. Bigger costs more per message and answers get slower.",
+    runsOn: "pi",
     place: "machine",
     scopes: ["backend"],
     applies: "next-request",
@@ -657,11 +670,40 @@ export const SETTINGS = [
     custom: true,
   },
   {
+    key: "claudeCode.contextLimit",
+    tab: "conversations",
+    title: "Context limit",
+    description:
+      "Claude's default: Claude Code decides when to summarize older messages, as it does in a terminal. With a number, it does so about 33K tokens before that. Bigger uses more of your plan per message.",
+    runsOn: "claude-code",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "next-request",
+    type: "enum",
+    default: "default",
+    // Claude Code takes no notice of a limit below 100K.
+    options: [
+      { value: "default", label: "Claude's default" },
+      { value: "100000", label: "100K" },
+      { value: "200000", label: "200K" },
+      { value: "300000", label: "300K" },
+      { value: "400000", label: "400K" },
+      { value: "500000", label: "500K" },
+      { value: "600000", label: "600K" },
+      { value: "700000", label: "700K" },
+      { value: "800000", label: "800K" },
+      { value: "900000", label: "900K" },
+      { value: "1000000", label: "1M" },
+    ],
+    custom: true,
+  },
+  {
     key: "context.summarizeAt",
     tab: "conversations",
     title: "Summarize at",
     description:
       "When a conversation reaches this much of its limit, older messages are summarized so it can go on.",
+    runsOn: "pi",
     place: "machine",
     scopes: ["backend"],
     applies: "next-request",
@@ -823,7 +865,7 @@ export const SETTINGS = [
     tab: "conversations",
     title: "Recent messages kept word for word",
     description:
-      "About this much of the latest context stays as it was; older messages become the summary.",
+      "About this much of the latest context stays as it was; older messages become the summary. On Claude Code this is for the summaries you ask for with /compact.",
     place: "machine",
     scopes: ["backend", "conversation", "turn"],
     applies: "next-request",
@@ -843,6 +885,7 @@ export const SETTINGS = [
     title: "Summarize ahead in the background",
     description:
       "Starts a summary this far before the limit while the conversation goes on, so it rarely has to wait.",
+    runsOn: "pi",
     place: "machine",
     scopes: ["backend", "conversation", "turn"],
     applies: "next-request",
@@ -861,6 +904,7 @@ export const SETTINGS = [
     tab: "tools",
     title: "Memory per script",
     description: "A script that needs more fails with out of memory.",
+    runsOn: "pi",
     place: "machine",
     scopes: ["backend", "call"],
     applies: "restart",
@@ -881,6 +925,7 @@ export const SETTINGS = [
     tab: "tools",
     title: "Time per script",
     description: "Including the tools it calls; a script can ask for its own.",
+    runsOn: "pi",
     place: "machine",
     scopes: ["backend", "call"],
     applies: "restart",
@@ -923,6 +968,7 @@ export const SETTINGS = [
     title: "Workers at once",
     description:
       "How many agents started by other agents run at the same time. The rest wait their turn.",
+    runsOn: "pi",
     place: "machine",
     scopes: ["backend", "run"],
     applies: "live",
@@ -944,6 +990,7 @@ export const SETTINGS = [
     title: "Time per task",
     description:
       "A worker still on one task after this long is stopped, and says so to the agent that started it.",
+    runsOn: "pi",
     place: "machine",
     scopes: ["backend", "run"],
     applies: "live",
@@ -964,6 +1011,7 @@ export const SETTINGS = [
     title: "Tokens per task",
     description:
       "A worker that has used this many tokens on one task is stopped, and says so to the agent that started it. Counted as in Usage, after each step.",
+    runsOn: "pi",
     place: "machine",
     scopes: ["backend", "run"],
     applies: "live",
@@ -980,6 +1028,7 @@ export const SETTINGS = [
   {
     key: "agent.retries",
     tab: "providers",
+    tabOnClaudeCode: "about",
     title: "Retries after a model error",
     description:
       "How often a failed request to the model is tried again, waiting longer each time, before the answer fails.",
@@ -999,19 +1048,6 @@ export const SETTINGS = [
     ],
   },
   {
-    key: "engine.overrides",
-    tab: "advanced",
-    title: "Engine overrides",
-    description:
-      'Durable settings as JSON, passed on as they are, such as {"retry":{"baseDelayMs":2000},"stream":{"timeoutMs":60000},"restartLimit":5}. Core does not read them: Durable names and checks them. Empty keeps Durable\'s own values; invalid JSON is ignored.',
-    place: "machine",
-    scopes: ["backend"],
-    applies: "next-request",
-    type: "string",
-    default: "",
-    maxLength: 4000,
-  },
-  {
     key: "queue.steering",
     tab: "conversations",
     title: "Steering messages",
@@ -1021,9 +1057,8 @@ export const SETTINGS = [
     scopes: ["backend", "run"],
     applies: "next-request",
     type: "enum",
-    default: "default",
+    default: "one-at-a-time",
     options: [
-      { value: "default", label: "Default (one at a time)" },
       { value: "one-at-a-time", label: "One at a time" },
       { value: "all", label: "All together" },
     ],
@@ -1038,9 +1073,8 @@ export const SETTINGS = [
     scopes: ["backend", "run"],
     applies: "next-request",
     type: "enum",
-    default: "default",
+    default: "one-at-a-time",
     options: [
-      { value: "default", label: "Default (one at a time)" },
       { value: "one-at-a-time", label: "One at a time" },
       { value: "all", label: "All together" },
     ],
@@ -1054,9 +1088,8 @@ export const SETTINGS = [
     scopes: ["backend", "run"],
     applies: "next-request",
     type: "enum",
-    default: "default",
+    default: "keep",
     options: [
-      { value: "default", label: "Default (keep them queued)" },
       { value: "keep", label: "Keep them queued" },
       { value: "continue", label: "Go on with them" },
       { value: "withdraw", label: "Withdraw them" },
@@ -1101,7 +1134,7 @@ export const SETTINGS = [
   },
   {
     key: "coordinator.learning",
-    tab: "memory",
+    tab: "conversations",
     title: "Learn after each turn",
     description:
       "After Athena or a project's Lead answers, a small model keeps facts worth remembering as notes. Each waits in the Inbox, where you keep or undo it.",
@@ -1113,7 +1146,7 @@ export const SETTINGS = [
   },
   {
     key: "learning.review",
-    tab: "memory",
+    tab: "conversations",
     title: "Review past work",
     description:
       "Reads what was said and what failed, and proposes changes to notes, skills and instructions. Nothing changes until you approve it in the Inbox. Spending limits apply.",
@@ -1130,7 +1163,7 @@ export const SETTINGS = [
   },
   {
     key: "learning.model",
-    tab: "memory",
+    tab: "conversations",
     title: "Learning model",
     description:
       "Reads your work to learn from it. Empty: the cheapest small model of your accounts.",
@@ -1156,7 +1189,7 @@ export const SETTINGS = [
   },
   {
     key: "learning.offers",
-    tab: "memory",
+    tab: "conversations",
     title: "Offer to make what repeats",
     description:
       "When you ask for the same thing in three conversations, the Inbox offers to make a skill, a tool or a workflow of it: one offer a week at most. No model is asked.",
@@ -1168,7 +1201,7 @@ export const SETTINGS = [
   },
   {
     key: "habits.corrections",
-    tab: "memory",
+    tab: "conversations",
     title: "Offer to remember a repeated correction",
     description:
       "When you correct the same thing twice, you are offered a hook, a skill or a note for it.",

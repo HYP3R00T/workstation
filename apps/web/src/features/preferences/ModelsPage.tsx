@@ -1,22 +1,15 @@
 // Preferences › Models & providers: the accounts and the models the owner hand-picked for their picker, in order
 // (Providers); what a new conversation starts with, every choice a list of the picker's models (Defaults); and how
 // Core talks to providers (Requests).
-import type { BackgroundModel, ProviderState } from "@workstation/protocol";
-import {
-  BACKGROUND_OFF,
-  settingDefinition,
-} from "@workstation/protocol/settings";
-import {
-  Section,
-  SettingSelect,
-  SettingsGroup,
-  SettingsRow,
-} from "@workstation/ui";
+import type { ProviderState } from "@workstation/protocol";
+import { Section, SettingsGroup } from "@workstation/ui";
 import { DeclaredRows } from "@/components/settings/DeclaredRows.tsx";
-import { ModelSelect } from "@/features/models/ModelSelect.tsx";
 import { ModelsPanel } from "@/features/models/ModelsPanel.tsx";
-import { useFetched } from "@/lib/use-fetched.ts";
-import { usePreferences } from "@/state/preferences.tsx";
+import {
+  BackgroundModelRow,
+  DefaultThinking,
+  ModelRow,
+} from "./model-rows.tsx";
 
 export function ModelsPage({ state }: { state: ProviderState | undefined }) {
   return (
@@ -75,97 +68,5 @@ export function ModelsPage({ state }: { state: ProviderState | undefined }) {
         </SettingsGroup>
       </Section>
     </div>
-  );
-}
-
-function ModelRow({
-  setting,
-  label,
-  none,
-  info,
-  state,
-}: {
-  setting: "models.defaultModel" | "models.helpers" | "models.summaries";
-  label: string;
-  none: string;
-  info: string;
-  state: ProviderState | undefined;
-}) {
-  const preferences = usePreferences();
-  return (
-    <SettingsRow
-      data-setting={setting}
-      label={label}
-      htmlFor={setting}
-      info={info}
-    >
-      <ModelSelect
-        id={setting}
-        label={label}
-        state={state}
-        value={String(preferences.value(setting) ?? "")}
-        none={none}
-        onChange={(next) => void preferences.set(setting, next)}
-      />
-    </SettingsRow>
-  );
-}
-
-function DefaultThinking() {
-  const preferences = usePreferences();
-  const setting = settingDefinition("models.defaultThinking");
-  if (setting?.type !== "enum") return null;
-  return (
-    <SettingsRow
-      data-setting={setting.key}
-      label={setting.title}
-      htmlFor="default-thinking"
-      info="How hard a new conversation's model thinks before answering. A model that cannot go that high uses its highest."
-    >
-      <SettingSelect
-        id="default-thinking"
-        label="Default thinking"
-        value={String(preferences.value("models.defaultThinking"))}
-        items={setting.options}
-        onChange={(next) =>
-          void preferences.set("models.defaultThinking", next)
-        }
-      />
-    </SettingsRow>
-  );
-}
-
-function BackgroundModelRow({ state }: { state: ProviderState | undefined }) {
-  const preferences = usePreferences();
-  const setting = settingDefinition("models.background");
-  const picked = String(preferences.value("models.background") ?? "");
-  const { value: found } = useFetched<BackgroundModel>(
-    "/api/background-model",
-    0,
-    `${picked} ${state?.providers.map((item) => item.connected).join()} ${preferences.value("models.enabled")}`,
-  );
-  if (setting === undefined) return null;
-  const using = found?.using;
-  return (
-    <SettingsRow
-      data-setting={setting.key}
-      label={setting.title}
-      htmlFor="background-model"
-      info={setting.description}
-    >
-      <ModelSelect
-        id="background-model"
-        label={setting.title}
-        state={state}
-        value={picked}
-        none={
-          picked !== "" || found === undefined
-            ? "Automatic"
-            : `Automatic (${using?.slice(using.indexOf("/") + 1) ?? "none yet"})`
-        }
-        off={BACKGROUND_OFF}
-        onChange={(next) => void preferences.set("models.background", next)}
-      />
-    </SettingsRow>
   );
 }

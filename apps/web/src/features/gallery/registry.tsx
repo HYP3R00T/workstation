@@ -5,6 +5,7 @@
 import type { ComponentType } from "react";
 import {
   ChoiceCardExample,
+  ChosenDotExample,
   DialogShellExample,
   ErrorLineExample,
   FilterBoxExample,
@@ -17,6 +18,7 @@ import {
   PageHeaderExample,
   PanelHeaderExample,
   PickersExample,
+  RecommendedMarkExample,
   SectionExample,
   SegmentedExample,
   SettingsRowExample,
@@ -107,6 +109,24 @@ const ENTRIES: readonly GalleryEntry[] = [
     source: `${UI}/InfoTip.tsx`,
     from: "@workstation/ui",
     example: InfoTipExample,
+    width: 420,
+  },
+  {
+    id: "chosen-dot",
+    title: "ChosenDot",
+    tier: 2,
+    source: `${UI}/ChosenDot.tsx`,
+    from: "@workstation/ui",
+    example: ChosenDotExample,
+    width: 420,
+  },
+  {
+    id: "recommended-mark",
+    title: "RecommendedMark",
+    tier: 2,
+    source: `${UI}/RecommendedMark.tsx`,
+    from: "@workstation/ui",
+    example: RecommendedMarkExample,
     width: 420,
   },
   {

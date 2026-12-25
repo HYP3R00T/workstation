@@ -6,6 +6,7 @@ import type { RecordEntry, RecordPage } from "@workstation/protocol";
 import type { Logger } from "../logging/logger.ts";
 import { given } from "../shared/given.ts";
 import { queries } from "../shared/search-words.ts";
+import { Answers } from "./answers.ts";
 
 /** How many lines it keeps, and how many go at once beyond that. */
 const MOST = 200_000;
@@ -47,6 +48,8 @@ export class RunRecord {
   readonly #log: Logger | undefined;
   readonly #most: number;
   #count: number;
+  /** Each answer in numbers, in the same file. */
+  readonly answers: Answers;
 
   /** Kept in `file`, or in memory only without one. One that cannot be read is put aside, never deleted. */
   static open(file: string | undefined, log?: Logger): RunRecord {
@@ -94,6 +97,7 @@ export class RunRecord {
     this.#count = Number(
       this.#db.prepare("SELECT count(*) AS n FROM record").get()?.n,
     );
+    this.answers = new Answers(this.#db, log);
   }
 
   /** Never fails what it is about: a full disk is in the log. */

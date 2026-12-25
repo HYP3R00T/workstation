@@ -15,6 +15,7 @@ export function SavePromptDialog() {
     const { text, was } = asked;
     return {
       title: was === undefined ? "Save a prompt" : "Change a prompt",
+      keep: `prompt:${was ?? ""}`,
       submit: "Save",
       fields: [
         {

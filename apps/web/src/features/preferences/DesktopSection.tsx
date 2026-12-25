@@ -47,7 +47,7 @@ export function DesktopSection() {
         <SettingsRow
           label="Draw with the graphics card"
           htmlFor="desktop-acceleration"
-          info="Uses less of the processor on pages that move a lot, and about 100 MB more memory."
+          info="Scrolling and moving things stay smooth. Off saves some memory, and the processor draws instead."
         >
           <Switch
             id="desktop-acceleration"

@@ -1,10 +1,18 @@
 // Preferences › Conversations: how long an answer may go on and what happens to messages sent meanwhile (Answers),
 // how much of the model's window a conversation uses and when older messages become a summary (Context), what Core
-// notices for the agents (Habits), whether file changes can be undone (Files), and how archived conversations go (Archive), with the archived ones listed to restore or delete.
+// notices for the agents (Habits), what is learned from the work and by which model (Learning), how conversations are
+// searched (Search), whether file changes can be undone (Files), and how archived conversations go (Archive), with the
+// archived ones listed to restore or delete.
 
-import type { ConversationInfo, Workspace } from "@workstation/protocol";
-import type { PreferenceTab } from "@workstation/protocol/settings";
-import { settingDefinition } from "@workstation/protocol/settings";
+import type {
+  ConversationInfo,
+  ProviderState,
+  Workspace,
+} from "@workstation/protocol";
+import {
+  CLAUDE_USUAL_CONTEXT,
+  settingDefinition,
+} from "@workstation/protocol/settings";
 import {
   Empty,
   EmptyHeader,
@@ -17,7 +25,6 @@ import {
   ArchiveRestoreIcon,
   ChevronDownIcon,
   ChevronRightIcon,
-  PencilIcon,
   Trash2Icon,
 } from "lucide-react";
 import { useState } from "react";
@@ -32,18 +39,22 @@ import {
   SliderSetting,
 } from "@/components/settings/DeclaredRows.tsx";
 import { SettingRow } from "@/components/settings/SettingRow.tsx";
+import { MeaningRow } from "@/features/memory/MeaningRow.tsx";
+import { useOnClaudeCode } from "@/state/mode.ts";
 import { usePreferences } from "@/state/preferences.tsx";
 import { workspaceApi } from "@/state/workspace.ts";
+import { LearningModel } from "./LearningModel.tsx";
 
 const DAY = 24 * 60 * 60 * 1000;
 
 export function ConversationsPage({
-  onTab,
+  state,
   workspace,
 }: {
-  onTab: (tab: PreferenceTab) => void;
+  state: ProviderState | undefined;
   workspace: Workspace | undefined;
 }) {
+  const onClaudeCode = useOnClaudeCode();
   const archiveDays = settingDefinition("conversations.archiveDays");
   return (
     <div className="flex flex-col gap-10 py-2">
@@ -62,20 +73,22 @@ export function ConversationsPage({
           />
         </SettingsGroup>
       </Section>
-      <Section
-        title="Workers"
-        info="Agents that other agents start. One that has to wait shows as Waiting its turn."
-      >
-        <SettingsGroup>
-          <DeclaredRows
-            keys={[
-              "agent.workersAtOnce",
-              "agent.taskMinutes",
-              "agent.taskTokens",
-            ]}
-          />
-        </SettingsGroup>
-      </Section>
+      {onClaudeCode ? null : (
+        <Section
+          title="Workers"
+          info="Agents that other agents start. One that has to wait shows as Waiting its turn."
+        >
+          <SettingsGroup>
+            <DeclaredRows
+              keys={[
+                "agent.workersAtOnce",
+                "agent.taskMinutes",
+                "agent.taskTokens",
+              ]}
+            />
+          </SettingsGroup>
+        </Section>
+      )}
       <Section
         title="Context"
         info="How much of the model's window a conversation uses, and when older messages become a summary."
@@ -92,6 +105,16 @@ export function ConversationsPage({
             }
           />
           <SliderSetting
+            settingKey="claudeCode.contextLimit"
+            usual={{
+              value: "default",
+              label: "Claude's default",
+              at: CLAUDE_USUAL_CONTEXT,
+            }}
+            ticks={["100000", CLAUDE_USUAL_CONTEXT, "1000000"]}
+            format={(label) => `${label} tokens`}
+          />
+          <SliderSetting
             settingKey="context.summarizeAt"
             recommended={["80", "85", "90"]}
             recommendedText="Recommended: 80–90%"
@@ -104,20 +127,6 @@ export function ConversationsPage({
               "agent.compactionKeepRecent",
             ]}
           />
-          <Fact
-            title="Summary instructions"
-            action={
-              <IconButton
-                label="Edit in Instructions"
-                onClick={() => onTab("instructions")}
-              >
-                <PencilIcon />
-              </IconButton>
-            }
-          >
-            Used by /compact. Automatic summaries use Durable's own prompt,
-            which cannot be changed.
-          </Fact>
         </SettingsGroup>
       </Section>
       <Section
@@ -126,6 +135,27 @@ export function ConversationsPage({
       >
         <SettingsGroup>
           <DeclaredRows keys={["habits.promises", "habits.failures"]} />
+        </SettingsGroup>
+      </Section>
+      <Section
+        title="Learning"
+        info="What is learned becomes a note, or waits for you in the Inbox. Ask Athena what she knows, or to review past work now."
+      >
+        <SettingsGroup>
+          <DeclaredRows
+            keys={[
+              "coordinator.learning",
+              "habits.corrections",
+              "learning.offers",
+              "learning.review",
+            ]}
+          />
+          <LearningModel state={state} />
+        </SettingsGroup>
+      </Section>
+      <Section title="Search">
+        <SettingsGroup>
+          <MeaningRow />
         </SettingsGroup>
       </Section>
       <Section title="Files">

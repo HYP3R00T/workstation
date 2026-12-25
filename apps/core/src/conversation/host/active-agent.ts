@@ -7,7 +7,7 @@ import {
   parseHash,
 } from "../../agents/be.ts";
 import { resolveAgents, switchedOn } from "../../agents/switches.ts";
-import { narrowTools } from "../../agents/tools.ts";
+import { narrowTools, ruledOut } from "../../agents/tools.ts";
 import { agentDefs, findAgent } from "../../agents/use.ts";
 import {
   expandTools,
@@ -16,10 +16,10 @@ import {
 } from "../../profiles/profiles.ts";
 import { given } from "../../shared/given.ts";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
-import { skillText } from "../../skills/skills.ts";
 import { AGENT_TOOL } from "../../tools/agent/tool.ts";
 import { replaced } from "../edits.ts";
 import { folderFor, projectOf, type StoredConversation } from "../workspace.ts";
+import { claudeAgents } from "./claude-agents.ts";
 import { HostPart } from "./part.ts";
 
 export class ActiveAgents extends HostPart {
@@ -63,6 +63,11 @@ export class ActiveAgents extends HostPart {
           400,
           `Say what ${command.name} should do after #${command.name}.`,
         );
+      if (this.env.claude?.mode.claude === true) {
+        const why = (await claudeAgents(this.host, id)).unable[command.name];
+        if (why !== undefined)
+          throw new WorkspaceError(409, `${command.name} cannot run: ${why}`);
+      }
       return { text: command.rest, changed: true, ask: command.name };
     }
     if (command.rest === "" && !withImages)
@@ -116,7 +121,7 @@ export class ActiveAgents extends HostPart {
       this.host.tools.toolsFor(state, stored),
       (name) => this.env.tools.has(name),
     );
-    const never = expandTools(def.disallowedTools, this.env.tools.groupTools);
+    const never = ruledOut(def.disallowedTools, this.env.tools.groupTools);
     const wanted = expandTools(def.on, this.env.tools.groupTools);
     const added =
       wanted.size === 0
@@ -161,18 +166,7 @@ export class ActiveAgents extends HostPart {
   >(stored: StoredConversation, base: T): Promise<T> {
     const active = await this.#activeFor(stored);
     if (active === undefined) return base;
-    const found = await this.host.skills.conversationSkills(stored.id);
-    const skills = await Promise.all(
-      (active.def.skills ?? [])
-        .map((name) =>
-          found?.skills.find(
-            (skill) =>
-              skill.name === name && skill.enabled && skill.status === "ok",
-          ),
-        )
-        .filter((skill) => skill !== undefined)
-        .map((skill) => skillText(skill)),
-    );
+    const skills = await this.host.skills.textsOf(stored.id, active.def.skills);
     const model = active.model ?? base.model;
     return {
       ...base,

@@ -26,6 +26,7 @@ import { durableVersion } from "../engine/durable-info.ts";
 import { needSystemProgram } from "../fence/system-programs.ts";
 import { copyDatabase, STUDIO_DATABASE } from "../storage/database-copy.ts";
 import { flush } from "../storage/flush.ts";
+import { copyHistory } from "../storage/history.ts";
 import type { DataFolder, Home } from "../storage/home.ts";
 
 const FORMAT = 1;
@@ -43,6 +44,8 @@ export const MACHINE = ["secrets.json", "usage-days.json", "activity.json"];
 
 /** What ran and what the owner agreed to. A restore never takes the place of the one that is there. */
 export const RECORD = "record.sqlite";
+/** How instructions, notes and settings were before: the same goes for it. */
+export const HISTORY = "history";
 
 export type Manifest = {
   format: number;
@@ -171,6 +174,8 @@ export async function makeBackup(options: {
       );
     if (existsSync(home.record))
       copyDatabase(home.record, join(stage, "machine", RECORD));
+    if (existsSync(join(home.history, ".git")))
+      await copyHistory(home.history, join(stage, "machine", HISTORY));
     if (existsSync(home.studios))
       await cp(home.studios, join(stage, "machine/studios"), {
         recursive: true,

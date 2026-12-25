@@ -2,7 +2,6 @@
 
 import { z } from "zod";
 import { AgentState } from "./agent-defs.ts";
-import { Instructions } from "./base.ts";
 import { InstructionSection } from "./personalization.ts";
 import { FolderFile, SkillState } from "./skills.ts";
 import { ToolGroup, ToolState } from "./tools.ts";
@@ -11,14 +10,13 @@ import { ToolGroup, ToolState } from "./tools.ts";
  * One part of a conversation's instructions, in the order the agent gets them. "workstation" (the base), "profile"
  * (who the agent is here, from its profile's file), "place" (the project, section and folders) and "state" (what
  * changes while it runs) are Core's own; the rest are the owner's, changed with
- * `PUT /api/instructions` (everyone), `PATCH /api/coordinator`, `PATCH /api/projects/:id`, `PATCH /api/sections/:id`
+ * `PATCH /api/personalization` (personal), `PATCH /api/coordinator`, `PATCH /api/projects/:id`, `PATCH /api/sections/:id`
  * or `PATCH /api/conversations/:id`, each with `{ instructions }`.
  */
 export const InstructionLayer = z.object({
   level: z.enum([
     "workstation",
     "personal",
-    "everyone",
     "profile",
     "coordinator",
     "place",
@@ -45,8 +43,7 @@ export const PROMPT_LABELS: Readonly<Record<string, string>> = {
   tools_off: "Switched-off tools",
   instructions: "Instructions",
   workstation: "Workstation",
-  personal: "Personalization",
-  everyone: "For every conversation",
+  personal: "Your name",
   profile: "Profile",
   coordinator: "Persona",
   place: "Place",
@@ -95,7 +92,7 @@ export const PromptSegment = z.object({
   /** An instruction layer's level, or a prompt section's key (`folder_files`, `skills`, `agents`, `tools_off`). */
   level: z.string(),
   label: z.string(),
-  /** Where it comes from: a file's path, a page ("Personalization"), "code" or "live" (worked out each turn). */
+  /** Where it comes from: a file's path, a page ("Project settings"), "code" or "live" (worked out each turn). */
   source: z.string(),
   /** The file to open, when it comes from one. */
   path: z.string().optional(),
@@ -126,11 +123,6 @@ export const PromptPreview = z.object({
 });
 
 export type PromptPreview = z.infer<typeof PromptPreview>;
-
-/** `PUT /api/instructions`: instructions every conversation gets, the coordinator's too; empty removes them. */
-export const SetInstructions = z.object({ instructions: Instructions });
-
-export type SetInstructions = z.infer<typeof SetInstructions>;
 
 /** What one conversation runs with: `GET /api/conversations/:id/setup`. */
 export const ConversationSetup = z.object({

@@ -6,6 +6,7 @@ import { agentDefs, workers } from "../../agents/use.ts";
 import { admin } from "../../builtins/kernel.ts";
 import { DEV_PAGE, devRuns, startDev, stopDev } from "../../dev/programs.ts";
 import { releaseStable, stableCandidate } from "../../lifecycle/stable.ts";
+import { openFile } from "../../machine/open-in.ts";
 import { lastUpdate, nextVersion, startUpdate } from "../../machine/updates.ts";
 import { resolveHome } from "../../storage/home.ts";
 import { workerDecisions } from "../../tools/ask.ts";
@@ -50,6 +51,15 @@ export function connectTools(
     reportProject: (id, report) => host.handoffs.reportProject(id, report),
     isHandoff: (id, handoff) => host.handoffs.isHandoff(id, handoff),
     senderOf: (id) => host.store.senderOf(id),
+    openFile: async (path) => {
+      const set = options.admin?.getSettings() ?? {};
+      const app = await openFile(
+        path,
+        String(set["openIn.editor"] ?? ""),
+        String(set["openIn.terminal"] ?? ""),
+      );
+      return app.name;
+    },
     makeFolder: (path) => host.folders.makeWorkspaceFolder(path),
     checkNewFolder: (path) => void host.folders.newFolder(path),
     proposals: () => host.store.state.proposals ?? [],
@@ -132,10 +142,13 @@ export function connectTools(
     });
   };
   agentDefs.listed = (id) =>
-    profileOf(host.store.state, host.store.find(id))?.agents ??
-    // The agent a conversation has become says who it lists, as a profile does.
-    host.activeAgent.activeLists.get(id) ??
-    "none";
+    // Claude Code's own agent tool starts none of them by name.
+    host.env.claude?.mode.claude === true
+      ? "none"
+      : (profileOf(host.store.state, host.store.find(id))?.agents ??
+        // The agent a conversation has become says who it lists, as a profile does.
+        host.activeAgent.activeLists.get(id) ??
+        "none");
   // The owner's own files may replace Workstation's profiles: read them before the first answer.
   void host.env.agents.scan(undefined).catch(() => undefined);
   agentDefs.worker = (id, role, checkout) => {
@@ -155,9 +168,9 @@ export function connectTools(
     return {
       instructions,
       tools,
-      modelTools: host.env.tools.declared(tools),
     };
   };
+  agentDefs.skillTexts = (id, names) => host.skills.textsOf(id, names);
   agentDefs.lookup = async (id) => {
     const stored = host.store.find(id);
     if (stored === undefined) return [];

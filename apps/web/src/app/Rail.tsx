@@ -14,8 +14,19 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useShortcut } from "@/commands/CommandProvider.tsx";
+import { readPreferences } from "@/features/preferences/ahead.ts";
 import { closeStudio } from "@/features/studios/runtime.ts";
+import { ahead } from "@/lib/ahead.ts";
+import { readAhead } from "@/lib/kept.ts";
 import { type Activity, useShell } from "@/state/shell.ts";
+
+/** What an area asks Core for when it opens. */
+function readArea(activity: Activity): void {
+  if (activity === "preferences") readPreferences("about");
+  if (activity === "activity") readAhead(["/api/activity?count=500"]);
+  if (activity === "usage") readAhead(["/api/usage/breakdown"]);
+  if (activity === "schedules") readAhead(["/api/schedules"]);
+}
 
 export function Rail({
   needsYou,
@@ -45,6 +56,7 @@ export function Rail({
       shortcut={keys[activity]}
       active={shell.activity === activity}
       badge={badge}
+      load={() => readArea(activity)}
       onClick={() => {
         // From a studio, back to all of them.
         if (activity === "studios" && shell.activity === activity)
@@ -84,6 +96,7 @@ function RailButton({
   shortcut,
   active = false,
   badge,
+  load,
   onClick,
   children,
 }: {
@@ -92,6 +105,8 @@ function RailButton({
   active?: boolean;
   /** A count, or a dot: something here needs you. */
   badge?: number | "dot" | undefined;
+  /** Reads what the area shows, while the pointer rests here. */
+  load: () => void;
   onClick: () => void;
   children: ReactNode;
 }) {
@@ -112,6 +127,7 @@ function RailButton({
           }
           aria-pressed={active}
           onClick={onClick}
+          {...ahead(load)}
           className={cn(
             "relative grid size-9 place-items-center rounded-lg text-muted-foreground outline-none transition-colors duration-(--motion-duration) hover:bg-foreground/8 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-[18px]",
             active && "bg-foreground/10 text-foreground",

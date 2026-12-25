@@ -10,6 +10,7 @@ import type {
   Workspace,
 } from "@workstation/protocol";
 import { call, create } from "@/lib/api.ts";
+import { conversationPlace, dropMessage } from "./message-drafts.ts";
 
 const SELECTED_KEY = "workstation.conversation";
 
@@ -64,6 +65,9 @@ export const workspaceApi = {
   clearProjectCoordinator: (projectId: string) =>
     call("POST", `/api/projects/${projectId}/coordinator/clear`, {}),
   clearCoordinator: () => call("POST", "/api/coordinator/clear"),
+  /** What agents call the owner, and Home greets; empty removes it. */
+  setNickname: (nickname: string) =>
+    call("PATCH", "/api/personalization", { nickname }),
   updateCoordinator: (patch: UpdateCoordinator) =>
     call("PATCH", "/api/coordinator", patch),
   deleteProject: (id: string) => call("DELETE", `/api/projects/${id}`),
@@ -103,8 +107,14 @@ export const workspaceApi = {
       `/api/conversations/${id}/places?${new URLSearchParams({ path })}`,
     ),
   /** With `files`, its own folder under the Workstation folder goes too. */
-  deleteConversation: (id: number, files = false) =>
-    call("DELETE", `/api/conversations/${id}${files ? "?files=1" : ""}`),
+  deleteConversation: async (id: number, files = false) => {
+    const problem = await call(
+      "DELETE",
+      `/api/conversations/${id}${files ? "?files=1" : ""}`,
+    );
+    if (problem === undefined) dropMessage(conversationPlace(id));
+    return problem;
+  },
   /** Its own turn limit (0: none) and automatic summaries; `null` follows Preferences again. */
   setRun: (
     id: number,

@@ -38,6 +38,7 @@ import {
   signIn,
   until,
 } from "../testing/helpers.ts";
+import type { HelperAgent } from "./helpers.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "ws-claude-"));
 const account = join(folder, "account");
@@ -124,6 +125,21 @@ beforeAll(async () => {
       },
     }),
   );
+  const files = join(folder, "home", ".agents", "agents");
+  mkdirSync(files, { recursive: true });
+  for (const [name, more] of [
+    [
+      "reviewer",
+      "tools: Read, Grep, ask_human\nmodel: opus\neffort: low\nskills: workstation",
+    ],
+    ["asker", "tools: ask_human"],
+    ["plain", "model: inherit"],
+    ["leader", "tools: Agent, Read"],
+  ])
+    writeFileSync(
+      join(files, `${name}.md`),
+      `---\nname: ${name}\ndescription: The ${name} of this test.\nmode: ask\n${more}\n---\n\nYou say what you see as a ${name}.\n`,
+    );
   await start();
   await set({
     "agents.runsOn": "claude-code",
@@ -343,6 +359,177 @@ test("what is left of the plan is shown, and near its limit work stays on Claude
   assert.match(await tell(id, "still you?"), /^Heard: [\s\S]*still you\?/);
 });
 
+test("it summarizes where Preferences, the project or the conversation says", async () => {
+  /** What the last start was told of its summaries. */
+  const told = () => {
+    const args = starts().at(-1) ?? [];
+    const settings = JSON.parse(
+      readFileSync(args[args.indexOf("--settings") + 1] ?? "", "utf8"),
+    ) as { autoCompactEnabled: boolean; autoCompactWindow?: number };
+    return [settings.autoCompactEnabled, settings.autoCompactWindow];
+  };
+  const id = await make();
+  await tell(id, "one");
+  // Its own limit, whatever pi's is.
+  assert.deepEqual(told(), [true, undefined]);
+  await set({ "context.limit": "32000" });
+  await tell(id, "one more");
+  assert.deepEqual(told(), [true, undefined]);
+  await set({ "claudeCode.contextLimit": "100000" });
+  const before = starts().length;
+  await tell(id, "two");
+  assert.deepEqual(told(), [true, 100_000]);
+  // The same conversation goes on, in a process that knows.
+  assert.equal(starts().length, before + 1);
+  assert.ok(starts().at(-1)?.includes("--resume"));
+  await set({
+    "claudeCode.contextLimit": "1000000",
+    "agent.autoCompaction": false,
+  });
+  await tell(id, "three");
+  assert.deepEqual(told(), [false, 1_000_000]);
+  const { status } = await request("PUT", `/api/conversations/${id}/run`, {
+    autoCompaction: true,
+  });
+  assert.equal(status, 200);
+  await tell(id, "four");
+  assert.deepEqual(told(), [true, 1_000_000]);
+  await set({
+    "context.limit": null,
+    "claudeCode.contextLimit": null,
+    "agent.autoCompaction": null,
+  });
+});
+
+test("a summary asked for is made, and the conversation goes on from it", async () => {
+  const id = await make();
+  await tell(id, "remember blue");
+  const { status } = await request(
+    "POST",
+    `/api/conversations/${id}/compact`,
+    {},
+  );
+  assert.equal(status, 200);
+  assert.match(await tell(id, "go on"), /go on/);
+});
+
+test("a level of thinking Claude Code does not have is not offered", async () => {
+  const id = await make();
+  for (const model of ["claude-haiku-5-5", "claude-fable-5-2"]) {
+    await request("PUT", `/api/conversations/${id}/model`, {
+      provider: "claude-code",
+      modelId: model,
+    });
+    assert.deepEqual((await info(id))?.thinkingLevels, [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max",
+    ]);
+  }
+});
+
+test("what Preferences says of thinking, Core's small jobs, summaries and tries counts", async () => {
+  /** What a program was started with for one thing: a conversation, or a small question of Core's. */
+  const last = (file: string, flag: string) => {
+    const args = JSON.parse(
+      readFileSync(join(account, file), "utf8").trim().split("\n").at(-1) ??
+        "[]",
+    ) as string[];
+    return args[args.indexOf(flag) + 1];
+  };
+  for (const [level, effort] of [
+    ["high", "high"],
+    ["xhigh", "xhigh"],
+    ["off", "low"],
+  ]) {
+    await set({ "models.defaultThinking": level });
+    await tell(await make(), "one");
+    assert.equal(last("starts", "--effort"), effort);
+  }
+  await set({ "models.defaultThinking": null });
+
+  const small = async () =>
+    (
+      await request<{ using?: string; missing?: string }>(
+        "GET",
+        "/api/background-model",
+      )
+    ).body;
+  assert.equal((await small()).using, "claude-code/claude-haiku-5-5");
+  await set({ "models.background": "claude-code/claude-opus-5-6" });
+  assert.equal((await small()).using, "claude-code/claude-opus-5-6");
+  await set({ "models.background": "off" });
+  assert.match((await small()).missing ?? "", /Preferences, About$/);
+  await set({ "models.background": null });
+
+  await set({ "models.summaries": "claude-code/claude-fable-5-2" });
+  const id = await make();
+  const long = "A long story about a boat. ".repeat(400);
+  for (const text of [long, long, "And now?"]) await tell(id, text);
+  const summarized = async () =>
+    (
+      await request<{ compacted: boolean }>(
+        "POST",
+        `/api/conversations/${id}/compact`,
+        {},
+      )
+    ).body.compacted;
+  // All of it is within what stays word for word.
+  await set({ "agent.compactionKeepRecent": "80000" });
+  assert.equal(await summarized(), false);
+  await set({ "agent.compactionKeepRecent": "1000" });
+  assert.equal(await summarized(), true);
+  assert.equal(last("asked", "--model"), "claude-fable-5-2");
+  await set({
+    "models.summaries": null,
+    "agent.compactionKeepRecent": null,
+  });
+
+  const tries = async (retries: string) => {
+    await set({ "agent.retries": retries });
+    const chat = await make();
+    await send(core.url, cookie, randomUUID(), "FAILS 1", chat);
+    const end = await until(async () => {
+      const item = (await allItems(core.url, cookie, 100, chat)).at(-1);
+      return item?.kind === "assistant" && (await info(chat))?.busy !== true
+        ? item
+        : undefined;
+    });
+    rmSync(join(account, "fails"), { force: true });
+    return end.stopReason;
+  };
+  assert.equal(await tries("0"), "error");
+  assert.equal(await tries("1"), "stop");
+  await set({ "agent.retries": null });
+});
+
+test("a project's Lead hears nothing of what only pi's workers do", async () => {
+  const { id } = (
+    await request<{ id: string }>("POST", "/api/projects", {
+      name: "Boats",
+      folders: [mkdtempSync(join(folder, "boats-"))],
+    })
+  ).body;
+  await request("PATCH", `/api/projects/${id}`, {
+    review: true,
+    isolation: true,
+    parallel: true,
+  });
+  const lead = async () =>
+    JSON.stringify(
+      (await request("POST", "/api/prompt-preview", { target: { lead: id } }))
+        .body,
+    );
+  const there = await lead();
+  assert.match(there, /Review is on for this project/);
+  assert.doesNotMatch(there, /dev worktree|Agents you can start by name/);
+  await set({ "agents.runsOn": "pi" });
+  assert.match(await lead(), /dev worktree/);
+  await set({ "agents.runsOn": "claude-code" });
+});
+
 test("another account can be added and switched to, and the conversation goes on", async () => {
   const accounts = async () =>
     (await request<ClaudeCodeStatus>("GET", "/api/claude-code")).body.accounts;
@@ -485,4 +672,61 @@ test("a tool it was not started with starts it again in the middle of the turn, 
   const [again] = starts().slice(before);
   assert.ok(again?.includes("--resume"));
   assert.match(again?.[again.indexOf("--tools") + 1] ?? "", /\bWrite\b/);
+});
+
+test("the owner's agents are its helpers, each with its own instructions, tools and model", async () => {
+  const id = await make();
+  assert.match(
+    await tell(id, "#reviewer Look at the notes."),
+    /agent "reviewer"[\s\S]*say so instead of answering in its place[\s\S]*Look at the notes\./,
+  );
+  const started = starts().at(-1) ?? [];
+  const agents = JSON.parse(
+    readFileSync(started[started.indexOf("--agents") + 1] ?? "", "utf8"),
+  ) as Record<string, HelperAgent>;
+  const { reviewer } = agents;
+  assert.equal(reviewer?.description, "The reviewer of this test.");
+  assert.equal(reviewer?.model, "claude-opus-5-6");
+  assert.equal(reviewer?.effort, "low");
+  assert.deepEqual(reviewer?.tools, ["Read", "ToolSearch"]);
+  assert.match(reviewer?.prompt ?? "", /You say what you see as a reviewer\./);
+  assert.match(reviewer?.prompt ?? "", /Your file also names ask_human/);
+  assert.match(reviewer?.prompt ?? "", /name="workstation"|# Workstation/);
+  assert.equal(agents.plain?.tools, undefined);
+  assert.equal(agents.plain?.model, "inherit");
+  // It needs a tool of Workstation's, which a helper does not have.
+  assert.equal(agents.asker, undefined);
+
+  const path = join((await info(id))?.folder ?? "", "a.txt");
+  const ask = (type: string) =>
+    `NAT Agent ${JSON.stringify({ subagent_type: type, prompt: write(path) })}`;
+  assert.match(await tell(id, ask("reviewer")), /no such tool available/);
+  assert.match(await tell(id, ask("plain")), /File written/);
+  // Only one whose file says so starts others.
+  const by = (type: string) =>
+    `NAT Agent ${JSON.stringify({ subagent_type: type, prompt: ask("reviewer") })}`;
+  assert.match(await tell(id, by("leader")), /no such tool available/);
+  assert.match(await tell(id, by("plain")), /switched off for helpers/);
+  const calls = JSON.stringify(await allItems(core.url, cookie, 100, id));
+  assert.match(calls, /agent[\\"]+: [\\"]+reviewer/);
+});
+
+test("an agent that cannot run is said to be so, by #name and as a step", async () => {
+  const id = await make();
+  const { status, body } = await request<{ error?: string }>(
+    "POST",
+    `/api/conversations/${id}/messages`,
+    { clientId: randomUUID(), text: "#asker What now?" },
+  );
+  assert.equal(status, 409);
+  assert.match(
+    JSON.stringify(body),
+    /asker cannot run: its file gives it only/,
+  );
+  const answer = await tell(
+    id,
+    'NAT Agent {"subagent_type":"asker","prompt":"What now?"}',
+  );
+  assert.match(answer, /The asker agent did not run[\s\S]*Tell the person so/);
+  assert.equal((await results(id))[0]?.failed, true);
 });
