@@ -10,6 +10,13 @@ const boxes = new Set<() => string>();
 /** Message boxes with files that wait. */
 const holding = new Set<symbol>();
 
+/** What stands in the message boxes now. */
+export const typedNow = (): string =>
+  [...boxes]
+    .map((read) => read())
+    .filter((typed) => typed.trim() !== "")
+    .join("\n\n");
+
 if (desktopApp !== undefined) {
   const kept = localStorage.getItem(KEY);
   localStorage.removeItem(KEY);
@@ -19,10 +26,7 @@ if (desktopApp !== undefined) {
     if (holding.size > 0) event.preventDefault();
   });
   window.addEventListener("pagehide", () => {
-    const text = [...boxes]
-      .map((read) => read())
-      .filter((typed) => typed.trim() !== "")
-      .join("\n\n");
+    const text = typedNow();
     if (text !== "") localStorage.setItem(KEY, text);
   });
 }

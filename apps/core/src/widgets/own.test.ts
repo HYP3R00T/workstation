@@ -14,7 +14,7 @@ import {
   signIn,
   until,
 } from "../testing/helpers.ts";
-import { parseWidget } from "./own.ts";
+import { answeringTo, parseWidget } from "./source.ts";
 
 let base: string;
 let core: RunningCore;
@@ -23,8 +23,12 @@ const request = client(() => ({ url: core.url, cookie }));
 const own = async () =>
   (await request<WidgetState>("GET", "/api/widgets")).body.own;
 const file = (name: string) => join(core.data.widgets, name);
-const page = (fields: string, html = "<p>Hello</p>") =>
-  `---\n${fields}\n---\n${html}\n`;
+const page = (fields: Record<string, unknown>, body = "<p>Hello</p>") =>
+  `---\n${Object.entries(fields)
+    .map(([name, value]) => `export const ${name} = ${JSON.stringify(value)};`)
+    .join("\n")}\n---\n${body}\n`;
+const open = (name: string) =>
+  fetch(`${core.url}/api/widgets/${name}/page`, { headers: { cookie } });
 const find = (id: string, is: (widget: OwnWidget) => boolean) =>
   until(async () => (await own()).find((item) => item.id === id && is(item)));
 
@@ -50,8 +54,8 @@ test("a file put in the widgets folder is a widget, its data beside it reaches o
   const stream = await EventStream.open(core.url, cookie);
   await writeFile(file("disk.json"), '{"used":42}');
   await writeFile(
-    file("disk.html"),
-    page('title: "Disk: space"\nicon: hard-drive\nwidth: 6'),
+    file("disk.astro"),
+    page({ title: "Disk: space", icon: "hard-drive", size: [6, 3] }),
   );
   const told = await stream.next("widget", ({ id }) => id === "own/disk");
   assert.deepEqual(told.data, { used: 42 });
@@ -73,28 +77,68 @@ test("a file put in the widgets folder is a widget, its data beside it reaches o
   );
   const text = await shown.text();
   assert.match(text, /color-scheme:dark/);
-  assert.match(text, /<p>Hello<\/p>/);
+  assert.match(text, /Hello/);
 });
 
-test("a file that is no widget says why, and the others stay", async () => {
-  await writeFile(file("broken.html"), "<p>No fields</p>");
+test("a file that is no widget, or whose code is wrong, says why, and the others stay", async () => {
+  await writeFile(file("broken.astro"), "<p>No fields</p>");
   const { problem } = await find("own/broken", () => true);
-  assert.match(problem ?? "", /block of fields/);
-  assert.equal((await request("GET", "/api/widgets/broken/page")).status, 400);
+  assert.match(problem ?? "", /between two --- lines/);
+  assert.equal(await (await open("broken")).text(), "");
+  await writeFile(file("broken.astro"), page({ title: "x" }, "<p>{1 +}</p>"));
+  await find("own/broken", (widget) => widget.problem === undefined);
+  await open("broken");
+  await find("own/broken", (widget) => widget.problem !== undefined);
   assert.equal(
     (await own()).some(({ id }) => id === "own/disk"),
     true,
   );
-  assert.ok("problem" in parseWidget(page("title: x\nwidth: 1")));
-  assert.ok("problem" in parseWidget(page("title: x\nevery: 0")));
-  await rm(file("broken.html"));
+  await writeFile(file("broken.astro"), page({ title: "x" }));
+  await find("own/broken", (widget) => widget.problem === undefined);
+  await rm(file("broken.astro"));
+});
+
+test("what a widget is, is read from its file without running it", () => {
+  const read = (code: string) => {
+    const file = parseWidget(`---\n${code}\n---\n<p />`);
+    return "problem" in file ? file.problem : file;
+  };
+  assert.deepEqual(
+    read(
+      "export const title = 'It\\'s on';\nexport const size = [6, 2] as const\nexport const refresh = `df | tail -1`;\nconst every = 1;",
+    ),
+    {
+      title: "It's on",
+      size: [6, 2],
+      refresh: "df | tail -1",
+      every: 5,
+      source:
+        "---\nexport const title = 'It\\'s on';\nexport const size = [6, 2] as const\nexport const refresh = `df | tail -1`;\nconst every = 1;\n---\n<p />",
+    },
+  );
+  assert.match(String(read("export const title = name();")), /plain value/);
+  assert.match(String(read("const title = 1;")), /no title/);
+  assert.match(
+    String(read('export const title = "x";\nexport const size = [1, 1];')),
+    /"size"/,
+  );
+  assert.match(
+    String(read('export const title = "x";\nexport const every = 0;')),
+    /"every"/,
+  );
+  const named = answeringTo(page({ title: "x" }), 12);
+  assert.equal(
+    (parseWidget(named) as { conversation?: number }).conversation,
+    12,
+  );
+  assert.equal(answeringTo(named, 13), named);
 });
 
 test("a command runs only after a yes to it as it is, and again asks when the script it names changed", async () => {
   await writeFile(file("count.sh"), "echo '{\"n\":1}'\n");
   await writeFile(
-    file("count.html"),
-    page("title: Count\nrefresh: bash ./count.sh\nevery: 1"),
+    file("count.astro"),
+    page({ title: "Count", refresh: "bash ./count.sh", every: 1 }),
   );
   const stream = await EventStream.open(core.url, cookie);
   const off = await find("own/count", () => true);
@@ -128,7 +172,10 @@ test("what the person does in it goes to the conversation it names, as informati
   const { id } = (
     await request<{ id: number }>("POST", "/api/conversations", {})
   ).body;
-  await writeFile(file("todo.html"), page(`title: To do\nconversation: ${id}`));
+  await writeFile(
+    file("todo.astro"),
+    page({ title: "To do", conversation: id }),
+  );
   await find("own/todo", ({ conversation }) => conversation === id);
   const sent = await request("POST", "/api/widgets/todo/answer", {
     value: { done: ["milk"] },

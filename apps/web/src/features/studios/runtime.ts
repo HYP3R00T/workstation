@@ -11,7 +11,7 @@ import type {
   StudioWeb,
 } from "@workstation/protocol";
 import { useSyncExternalStore } from "react";
-import { read, request } from "@/lib/api.ts";
+import { call, read, request } from "@/lib/api.ts";
 import { connect, FRAME, lookNow } from "./frame.ts";
 import type { Added } from "./frame-words.ts";
 
@@ -70,6 +70,15 @@ export const studiosWithScreens = (
   list: StudioList | undefined,
 ): StudioInfo[] =>
   (list?.studios ?? []).filter((studio) => studio.parts.includes("screens"));
+
+/** Whether it has a process now, rests until something needs it, failed to run, or is switched off. */
+export type StudioState = "awake" | "asleep" | "stopped" | "off";
+export const studioState = (studio: StudioInfo): StudioState => {
+  if (!studio.enabled) return "off";
+  // One that is screens only has no process at all.
+  if (!studio.running) return studio.error === undefined ? "asleep" : "stopped";
+  return studio.resting === true ? "asleep" : "awake";
+};
 
 /** The studios with a job that waits or runs, and those jobs. */
 export function useStudioJobs(): {
@@ -285,6 +294,20 @@ async function apply(info: StudioInfo): Promise<void> {
   loading.delete(info.id);
   const now = state.list?.studios.find((item) => item.id === info.id) ?? info;
   set({ loaded: { ...state.loaded, [info.id]: { ...loaded, info: now } } });
+}
+
+/** Whether its switch must first show what it asks for: that is in Preferences, beside its switch there. */
+export const waitsForYes = (studio: StudioInfo): boolean =>
+  studio.asks?.agreed === false;
+
+/** Switches one on or off; answers what went wrong. Off ends its process after it tidied up, and stops its jobs. */
+export async function switchStudio(
+  id: string,
+  enabled: boolean,
+): Promise<string | undefined> {
+  const problem = await call("PUT", `/api/studios/${id}`, { enabled });
+  await refreshStudios();
+  return problem;
 }
 
 /** Reads the list from Core and loads every switched-on studio's screens. */

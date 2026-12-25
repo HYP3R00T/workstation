@@ -38,7 +38,10 @@ export function SuggestionList({
   options,
   selected,
   onHighlight,
+  below = false,
 }: {
+  /** Opens under the box, where there is no room over it. */
+  below?: boolean;
   label: string;
   /** The folder the paths are in, when paths are listed. */
   root: string | undefined;
@@ -60,7 +63,10 @@ export function SuggestionList({
     <div
       role="listbox"
       aria-label={label}
-      className="absolute inset-x-0 bottom-full mb-2 flex max-h-72 flex-col overflow-hidden rounded-xl border bg-popover text-sm text-popover-foreground shadow-lg"
+      className={cn(
+        "absolute inset-x-0 flex max-h-[min(18rem,40svh)] flex-col overflow-hidden rounded-xl border bg-popover text-sm text-popover-foreground shadow-lg",
+        below ? "top-full mt-2" : "bottom-full mb-2",
+      )}
     >
       {root !== undefined ? (
         <p className="shrink-0 truncate px-3.5 pt-2 pb-1 text-xs text-muted-foreground">

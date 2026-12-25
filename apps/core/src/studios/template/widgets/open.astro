@@ -1,0 +1,14 @@
+---
+// The widget for Home: what is still open, each with a tick. It is drawn again when the list changes.
+const open = (await widget.read("/items")).filter(({ done }) => !done);
+---
+{open.length === 0 && <p class="muted">Nothing open.</p>}
+{open.map(({ id, text }) => (
+  <div class="row">
+    <button data-answer={JSON.stringify({ id, done: true })} aria-label={`Done: ${text}`}>✓</button>
+    <span>{text}</span>
+  </div>
+))}
+<style>
+  .row { margin-bottom: 6px }
+</style>

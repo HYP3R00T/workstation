@@ -107,7 +107,7 @@ export type HttpOptions = {
   /** The engines for sound (media/media.ts). */
   media: Media;
   /** The Claude Code installed here, for Preferences. */
-  claudeCode: Pick<ClaudeProgram, "status">;
+  claudeCode: Pick<ClaudeProgram, "status" | "addAccount" | "removeAccount">;
   /** The model for Core's own small jobs (providers/background.ts). */
   background: BackgroundChoice;
   /** rtk, for Tools › Shorter command output. */

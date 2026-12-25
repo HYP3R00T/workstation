@@ -35,6 +35,7 @@ import { SchedulesPage } from "@/features/schedules/SchedulesPage.tsx";
 import {
   openStudio,
   screensToCome,
+  studioState,
   useStudios,
 } from "@/features/studios/runtime.ts";
 import { StudioMain } from "@/features/studios/StudioMain.tsx";
@@ -60,7 +61,6 @@ import { ProjectSettingsHost, StudiosHost } from "./hosts.tsx";
 import { Preferences } from "./Preferences.tsx";
 import { Rail } from "./Rail.tsx";
 import { Secondary, setupTarget } from "./Secondary.tsx";
-import { SplitMain } from "./SplitMain.tsx";
 import {
   ComposerControls,
   DraftTitle,
@@ -69,6 +69,7 @@ import {
   terminalFolder,
 } from "./SplitView.tsx";
 import { StatusBar } from "./StatusBar.tsx";
+import { StudioStage } from "./StudioStage.tsx";
 import { ShellLayout } from "./shell.tsx";
 import { WindowCommands } from "./window-commands.ts";
 
@@ -249,48 +250,48 @@ function Workbench({ conversation }: { conversation: Conversation }) {
       }
     />
   );
-  const chat = (
-    <SplitView conversation={conversation} toolbox={toolbox}>
-      <Chat
-        conversation={conversation}
-        onOpen={conversation.selectStarted}
-        composerControls={
-          <ComposerControls
-            conversation={conversation}
-            id={conversation.conversationId}
-          />
-        }
-        {...(conversation.conversationId === undefined &&
-        !conversation.loading &&
-        conversation.status !== "connecting"
-          ? {
-              draft: {
-                title: <DraftTitle conversation={conversation} />,
-                context: (
-                  <StartContext
-                    workspace={workspace}
-                    sectionId={conversation.draftSection}
-                    onSection={conversation.startDraft}
-                  />
-                ),
-                projectId: workspace?.sections.find(
-                  (item) => item.id === conversation.draftSection,
-                )?.projectId,
-                start: async (text, images) => {
-                  const result = await conversation.start(
-                    conversation.draftSection,
-                    text,
-                    images,
-                  );
-                  if ("error" in result) return result.error;
-                  conversation.selectStarted(result.id);
-                  return undefined;
-                },
+  /** The conversation; in a studio's panel, which says itself who it is with, without its title row. */
+  const chat = (header: boolean) => (
+    <Chat
+      conversation={conversation}
+      header={header}
+      onOpen={conversation.selectStarted}
+      composerControls={
+        <ComposerControls
+          conversation={conversation}
+          id={conversation.conversationId}
+        />
+      }
+      {...(conversation.conversationId === undefined &&
+      !conversation.loading &&
+      conversation.status !== "connecting"
+        ? {
+            draft: {
+              title: <DraftTitle conversation={conversation} />,
+              context: (
+                <StartContext
+                  workspace={workspace}
+                  sectionId={conversation.draftSection}
+                  onSection={conversation.startDraft}
+                />
+              ),
+              projectId: workspace?.sections.find(
+                (item) => item.id === conversation.draftSection,
+              )?.projectId,
+              start: async (text, images) => {
+                const result = await conversation.start(
+                  conversation.draftSection,
+                  text,
+                  images,
+                );
+                if ("error" in result) return result.error;
+                conversation.selectStarted(result.id);
+                return undefined;
               },
-            }
-          : {})}
-      />
-    </SplitView>
+            },
+          }
+        : {})}
+    />
   );
   const studioView =
     studios.view !== undefined &&
@@ -310,6 +311,8 @@ function Workbench({ conversation }: { conversation: Conversation }) {
     () => setStudioChat(true),
     [setStudioChat],
   );
+  /** The studio an agent showed, whose chat stays with that agent. */
+  const studioStays = useRef<string | undefined>(undefined);
   const needsYouCount = useNeedsYou(workspace).length;
   // Not until Core's preferences and the workspace arrive, so a set-up owner never sees it flash.
   const firstRunDue = useFirstRunDue(
@@ -328,14 +331,12 @@ function Workbench({ conversation }: { conversation: Conversation }) {
               <HomeBackdrop />
             ) : undefined
           }
-          // Home, Schedules and Usage are pages of their own, and so is Studios until there is one to list; every other
-          // area has its list in the side column.
+          // Home, Schedules, Usage and Studios are pages of their own; every other area has its list in the side column.
           secondary={(activity, tab) =>
             activity === "schedules" ||
             activity === "home" ||
             activity === "usage" ||
-            (activity === "studios" &&
-              !studios.list?.studios.length) ? undefined : (
+            activity === "studios" ? undefined : (
               <ErrorBoundary where="list" key={activity}>
                 <Secondary
                   activity={activity}
@@ -394,18 +395,22 @@ function Workbench({ conversation }: { conversation: Conversation }) {
                   <SchedulesPage workspace={workspace} />
                 ) : activity === "studios" &&
                   tab === undefined &&
-                  studioView ? (
-                  // A studio's screen, full-bleed; its conversation opens beside it on demand.
-                  <SplitMain
-                    panel={chat}
+                  studioView &&
+                  studios.view !== undefined ? (
+                  <StudioStage
+                    conversation={conversation}
+                    studio={studios.view.studio}
+                    name={
+                      studios.loaded[studios.view.studio]?.info.name ??
+                      studios.view.studio
+                    }
+                    stays={studioStays}
                     open={studioChat}
                     onOpenChange={setStudioChat}
+                    chat={chat(false)}
                   >
-                    <StudioMain
-                      chatOpen={studioChat}
-                      onToggleChat={() => setStudioChat(!studioChat)}
-                    />
-                  </SplitMain>
+                    <StudioMain />
+                  </StudioStage>
                 ) : activity === "studios" && tab === undefined ? (
                   <StudiosGallery />
                 ) : tab === undefined && board !== undefined ? (
@@ -423,7 +428,9 @@ function Workbench({ conversation }: { conversation: Conversation }) {
                     }}
                   />
                 ) : tab === undefined ? (
-                  chat
+                  <SplitView conversation={conversation} toolbox={toolbox}>
+                    {chat(true)}
+                  </SplitView>
                 ) : (
                   <Preferences tab={tab} conversation={conversation} />
                 )}
@@ -465,6 +472,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
               <StudiosHost
                 conversation={conversation}
                 onShowChat={showStudioChat}
+                stays={studioStays}
               />
               <WindowCommands conversation={conversation} />
               <DesktopNews />
@@ -500,11 +508,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
                 studios={(studios.list?.studios ?? []).map((item) => ({
                   id: item.id,
                   name: item.name,
-                  state: !item.enabled
-                    ? "off"
-                    : item.running
-                      ? "awake"
-                      : "asleep",
+                  state: studioState(item),
                 }))}
                 onThread={openThread}
                 onStudio={(id) => {
@@ -522,12 +526,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
                 status={conversation.status}
                 workspace={workspace}
                 onOpen={openThread}
-                studio={
-                  studioView && studios.view !== undefined
-                    ? (studios.loaded[studios.view.studio]?.info.name ??
-                      studios.view.studio)
-                    : undefined
-                }
+                studio={studioView ? studios.view : undefined}
               />
             </>
           }

@@ -1,0 +1,22 @@
+---
+// Your open pull requests, or on a project's page all of that project.
+export const title = "Pull requests";
+export const icon = "git-pull-request";
+export const size = [4, 3];
+
+const SHOWN = 5;
+const { items, problem } = await widget.read(
+  widget.project === undefined ? "/api/github/pulls" : `/api/projects/${widget.project}/github`,
+);
+const shown = items.filter(({ kind }) => kind === undefined || kind === "pull").slice(0, SHOWN);
+---
+{shown.length === 0 && <p class="muted">{problem ?? "No open pull requests."}</p>}
+{shown.map(({ title, url, number, repository, updatedAt, draft }) => (
+  <button class="item" data-open={url}>
+    <i class="dot" style={draft ? "" : "background: var(--success)"} />
+    <span>
+      <b>{title}</b>
+      <em>{repository?.split("/").at(-1)} #{number} · {widget.ago(updatedAt)}</em>
+    </span>
+  </button>
+))}

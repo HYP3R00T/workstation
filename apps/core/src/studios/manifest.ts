@@ -86,6 +86,10 @@ const Widget = z.object({
     .regex(/^[a-z0-9-]{1,60}$/, "the name of a Lucide icon")
     .optional(),
   size: WidgetSize.optional(),
+  file: Inside.regex(
+    /\.astro$/,
+    "an Astro component, such as widgets/now.astro",
+  ).optional(),
 });
 
 const Command = z

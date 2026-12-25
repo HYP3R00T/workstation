@@ -31,6 +31,7 @@ import { Saves } from "./saves.ts";
 import type { StudioSettings } from "./settings.ts";
 import { actionsOf } from "./tool-group.ts";
 import { WebPart } from "./web-part.ts";
+import { WidgetFiles } from "./widget-files.ts";
 import { DATA_CHANGED } from "./wire.ts";
 
 /** Changes to these are never a studio's code. */
@@ -87,6 +88,7 @@ export class Studio {
   readonly core: CorePart;
   readonly web = new WebPart();
   readonly problems = new Problems();
+  readonly widgets = new WidgetFiles(this);
   readonly #saves: Saves;
   readonly dataFolder: string;
   #watcher: FSWatcher | undefined;
@@ -210,6 +212,7 @@ export class Studio {
       parts: partsOf(manifest),
       running: core.running,
       ...given({
+        resting: core.resting ? (true as const) : undefined,
         card: manifest.card,
         asks: this.asks,
         from: this.#options.config.installed(this.id)?.url,
@@ -222,7 +225,7 @@ export class Studio {
             : this.#options.settings.shown(manifest),
         commands: manifest.commands,
         actions: actionsOf(core.tools),
-        widgets: widgetsOf(manifest),
+        widgets: widgetsOf(manifest, this.widgets.version),
         webVersion: web.version,
         error,
         missing: this.missing.length === 0 ? undefined : [...this.missing],
@@ -369,10 +372,17 @@ export class Studio {
       this.publishInfo();
       return;
     }
+    if (
+      changed.some((name) => name === "studio.json" || this.widgets.has(name))
+    )
+      this.widgets.changed();
     const inWeb = (name: string) =>
       manifest.web !== undefined &&
       name.split(/[/\\]/)[0] === manifest.web.split("/")[0];
-    if (manifest.core !== undefined && changed.some((name) => !inWeb(name)))
+    if (
+      manifest.core !== undefined &&
+      changed.some((name) => !inWeb(name) && !this.widgets.has(name))
+    )
       await this.core.load();
     if (
       manifest.web !== undefined &&

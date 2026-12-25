@@ -11,7 +11,6 @@ Where things are and where new code goes. The aim is that a person or an agent f
 | `apps/desktop`        | The desktop app: a window on that page, and the first screen where Core is missing or stopped    |
 | `packages/protocol`   | What Core, the web app and the desktop app say to each other, and the declared settings          |
 | `packages/ui`         | Components any project could use. Imports nothing else of this workspace                         |
-| `packages/parts`      | Large parts for studios' screens: board, calendar, timeline and more, each loaded where used     |
 | `packages/studio-api` | The types a studio is written against                                                            |
 
 ## Rules

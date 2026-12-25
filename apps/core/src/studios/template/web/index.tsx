@@ -1,4 +1,4 @@
-// The screen: the list, and a field that adds to it. The widget: what is still open, for Home.
+// The screen: the list, and a field that adds to it.
 import type { StudioWebContext } from "@workstation/studio-api";
 import {
   Button,
@@ -47,7 +47,7 @@ export default function activate(ctx: StudioWebContext) {
     };
 
     return (
-      <div className="mx-auto flex w-full max-w-xl flex-col gap-4 p-6">
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-4 p-6 pb-24">
         <form className="flex gap-2" onSubmit={(event) => void add(event)}>
           <Input
             aria-label="New item"
@@ -101,19 +101,5 @@ export default function activate(ctx: StudioWebContext) {
     );
   }
 
-  function Open() {
-    const open = useItems()?.filter((item) => !item.done);
-    return open?.length === 0 ? (
-      <p className="text-sm text-muted-foreground">Nothing open.</p>
-    ) : (
-      <ul className="flex flex-col gap-1 text-sm">
-        {open?.map(({ id, text }) => (
-          <li key={id}>{text}</li>
-        ))}
-      </ul>
-    );
-  }
-
   ctx.screens.add({ id: "list", title: "List", component: List });
-  ctx.widgets.add("open", Open);
 }

@@ -38,6 +38,19 @@ export function useMode(): { mode: RunsOn; setMode: (next: RunsOn) => void } {
   };
 }
 
+/** Which Claude account answers: empty for the one the owner's own `claude` has. */
+export function useClaudeAccount(): {
+  account: string;
+  setAccount: (id: string) => void;
+} {
+  const preferences = usePreferences();
+  return {
+    account: String(preferences.value("claudeCode.account") ?? ""),
+    setAccount: (id) =>
+      void preferences.set("claudeCode.account", id === "" ? null : id),
+  };
+}
+
 /** Why agents could not answer on it now, in two or three words; undefined when they can, or while that is not known. */
 export const notReady = (
   mode: RunsOn,

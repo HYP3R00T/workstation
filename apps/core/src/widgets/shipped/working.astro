@@ -1,0 +1,28 @@
+---
+// What runs now. It takes no place on the page while nothing does.
+export const title = "Working now";
+export const icon = "loader";
+export const size = [6, 4];
+
+const SHOWN = 4;
+const { conversations, sections, projects } = await widget.read("/api/workspace");
+const projectOf = (item) => {
+  const section = sections.find(({ id }) => id === item.sectionId);
+  return projects.find(({ id }) => id === section?.projectId);
+};
+const working = conversations
+  .filter((item) => item.busy && !item.archived && !item.waiting && item.sideOf === undefined)
+  .filter((item) => widget.project === undefined || projectOf(item)?.id === widget.project)
+  .sort((a, b) => (a.busySince ?? 0) - (b.busySince ?? 0));
+widget.idle(working.length === 0);
+const note = (item) =>
+  [projectOf(item)?.name, item.busySince && widget.ago(item.busySince)].filter(Boolean).join(" · ");
+---
+{working.length === 0 && <p class="muted">Nothing now.</p>}
+{working.slice(0, SHOWN).map((item) => (
+  <button class="item" data-open={`#/c/${item.id}`}>
+    <i class="dot" style="background: var(--info)" />
+    <span><b>{item.title}</b></span>
+    <small>{note(item)}</small>
+  </button>
+))}

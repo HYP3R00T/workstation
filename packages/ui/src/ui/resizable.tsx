@@ -10,6 +10,8 @@ function ResizablePanelGroup({
   return (
     <ResizablePrimitive.Group
       data-slot="resizable-panel-group"
+      // With a mouse the edge takes 5 pixels, not the library's 10, which lay over the scroll bar beside it.
+      resizeTargetMinimumSize={{ coarse: 20, fine: 5 }}
       className={cn(
         "flex h-full w-full aria-[orientation=vertical]:flex-col",
         className,

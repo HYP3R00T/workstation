@@ -51,7 +51,6 @@ import {
   LAYOUT_ID,
   layoutStorage,
   lockLayout,
-  PANEL_KEY,
   PRIMARY_KEY,
   PRIMARY_WIDTH,
   PRIMARY_WIDTH_KEY,
@@ -179,20 +178,11 @@ function ShellInner({
     requestAnimationFrame(() => requestAnimationFrame(change));
     slideTimer.current = setTimeout(() => setSliding(false), 400);
   }, []);
-  const [panelOpen, setPanelOpen] = useState(() => stored(PANEL_KEY, false));
-  const togglePanel = useCallback((open?: boolean) => {
-    setPanelOpen((current) => {
-      const next = open ?? !current;
-      localStorage.setItem(PANEL_KEY, String(next));
-      return next;
-    });
-  }, []);
   const [focus, setFocus] = useState(false);
   /** The panes open when focus mode began, to bring back when it ends. */
   const beforeFocus = useRef<{
     secondary: boolean;
     right: boolean;
-    panel: boolean;
   }>(undefined);
   /** On a narrow window, the one sidebar shown: the list in the page's place, or the right one as a drawer. */
   const [drawer, setDrawer] = useState<"secondary" | "right">();
@@ -348,8 +338,6 @@ function ShellInner({
       closePreferences: () => {
         if (activity === "preferences") choose(storedActivity());
       },
-      panelOpen,
-      togglePanel: hideRight ? () => {} : togglePanel,
       conversationPanes: !hideRight,
       focus,
       toggleFocus: () => {
@@ -357,11 +345,9 @@ function ShellInner({
           beforeFocus.current = {
             secondary: isOpen("secondary"),
             right: isOpen("right"),
-            panel: panelOpen,
           };
           show("secondary", false);
           show("right", false);
-          if (panelOpen) togglePanel(false);
           setFocus(true);
           return;
         }
@@ -371,7 +357,6 @@ function ShellInner({
         if (before === undefined) return;
         if (before.secondary) show("secondary", true);
         if (before.right) show("right", true);
-        if (before.panel) togglePanel(true);
       },
     };
   }, [
@@ -387,8 +372,6 @@ function ShellInner({
     activity,
     rightPanel,
     slide,
-    panelOpen,
-    togglePanel,
     hideRight,
     focus,
   ]);

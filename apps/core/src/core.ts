@@ -15,7 +15,12 @@ import {
   visitor,
   widgetTools,
 } from "./builtins/kernel.ts";
-import { followMode, openClaudeCode } from "./claude-code/open.ts";
+import { CLAUDE_CODE } from "./claude-code/models.ts";
+import {
+  followAccount,
+  followMode,
+  openClaudeCode,
+} from "./claude-code/open.ts";
 import { ActivityLog } from "./conversation/activity-log.ts";
 import { sweepArchives } from "./conversation/archive-sweep.ts";
 import { followed } from "./conversation/followed.ts";
@@ -70,6 +75,7 @@ import { webIsOn } from "./storage/web-switch.ts";
 import { firstRoots } from "./studios/brings.ts";
 import { clearBuilds } from "./studios/builds.ts";
 import { StudioHost } from "./studios/host.ts";
+import { restingAfter } from "./studios/rest.ts";
 import { Rtk } from "./tools/rtk.ts";
 import { UsageDays } from "./usage/days.ts";
 import { openMeters } from "./usage/open.ts";
@@ -155,6 +161,7 @@ export async function startCore(
         : rtk.rewrite(command);
     const { claude, mode } = await openClaudeCode({
       folder: home.claudeCode,
+      accounts: home.claudeAccounts,
       preferences,
       shorten,
       env: options.claudeEnv,
@@ -283,6 +290,10 @@ export async function startCore(
         await signIns.modeChanged();
         opened.store.publish();
       }),
+      followAccount(preferences, (from, to) => {
+        subscriptions.swap(CLAUDE_CODE, from, to);
+        void signIns.modeChanged();
+      }),
     );
     providers.attach({
       get: () => opened.models.model(),
@@ -333,6 +344,9 @@ export async function startCore(
       conversations: opened,
       media,
       log,
+      rest: restingAfter(
+        () => Number(preferences.value("studios.restMinutes")) || 0,
+      ),
       ...options.studios,
     });
     studioHost = studios;

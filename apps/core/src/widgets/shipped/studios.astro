@@ -1,0 +1,17 @@
+---
+// The studios that are on.
+export const title = "Studios";
+export const icon = "layout-grid";
+export const size = [6, 3];
+
+const { studios } = await widget.read("/api/studios");
+const on = studios.filter(({ enabled, parts }) => enabled && parts.includes("screens"));
+---
+{on.length === 0 && <p class="muted">No studio is on. Studios turn on in Preferences.</p>}
+{on.map(({ id, name, error }) => (
+  <button class="item" data-open={`#/studios/${encodeURIComponent(id)}`}>
+    <i class="dot" style={`background: var(--${error === undefined ? "success" : "destructive"})`} />
+    <span><b>{name}</b></span>
+    <small>{error === undefined ? "" : "has a problem"}</small>
+  </button>
+))}

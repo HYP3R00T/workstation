@@ -57,6 +57,7 @@ test("the template builds, and its screens and an agent share one list", async (
   assert.equal(on.running, true);
   assert.equal(on.webVersion, 1);
   assert.equal(on.widgets?.[0]?.id, "my-studio/open");
+  assert.equal(typeof on.widgets?.[0]?.page, "number");
   const api = "/api/studios/my-studio/api";
   const add = (text: string) =>
     request("POST", "/api/studios/my-studio/actions/add_item", {

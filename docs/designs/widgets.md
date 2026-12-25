@@ -3,11 +3,11 @@
 A widget is a card on Home or on a project's page. All are shown in the same way, whoever made them: `packages/protocol/src/widgets.ts` describes one, and `apps/web/src/features/widgets` keeps the list and draws the frame.
 
 - **Files** in the `widgets/` folder of the owner's. Workstation puts its own there too, such as Usage and Git activity, so an agent changes those as it changes one it wrote, without touching Workstation's code: see [One file](#one-file).
-- **A studio's** are named in its `studio.json` and drawn by its web part with `ctx.widgets.add(id, component)`.
+- **A studio's** are named in its `studio.json`: a file in its folder ([A studio's file](#a-studios-file)), or drawn by its web part with `ctx.widgets.add(id, component)`.
 
 A widget has an id that says where it is from (`own/usage`, `reading/queue`), a title, a Lucide icon and a size: its width in twelfths of the page and its height in rows. It draws only its content; the frame with the title is drawn around it, and one that fails says so in its own card. A widget from a file may be idle, as Working now is while nothing works, and then takes no place; it goes on in the background, so that it can come back.
 
-A studio's widget reads the studio's own routes with `ctx.api`, or a few of Workstation's with `ctx.workstation.get`, which only reads (`frame-paths.ts` lists them).
+A widget its web part draws reads the studio's own routes with `ctx.api`, or a few of Workstation's with `ctx.workstation.get`, which only reads (`frame-paths.ts` lists them).
 
 ## Where they sit
 
@@ -19,21 +19,44 @@ Core keeps the layouts of all surfaces in `settings/surfaces.json` in the owner'
 
 ## One file
 
-`widgets/disk.html` is the widget `own/disk`: fields between two `---` lines, then a piece of HTML with its own styles and scripts. `apps/core/src/widgets/own.ts` lists the fields. A studio is a program with a folder, a build and tools; most wishes for Home are one number or a short list, and those need no more than this file.
+`widgets/disk.astro` is the widget `own/disk`: an [Astro](https://astro.build) component, with what the widget is as plain values among its first lines. A studio is a program with a folder, a build and tools; most wishes for Home are one number or a short list, and those need no more than this file.
 
-- **Data** is apart from the page, in `widgets/disk.json`. Core follows the folder, so whatever writes the file changes what the widget shows: an agent with its tool, a scheduled one, a script. The page reads it with `widget.data` and `widget.onData(listener)`.
+```astro
+---
+export const title = "Disk space";
+export const icon = "hard-drive";
+export const size = [4, 2];
+const { studios } = await widget.read("/api/studios");
+---
+{studios.length === 0 ? <p class="muted">No studio is on.</p> : studios.map(({ name }) => <p>{name}</p>)}
+<style>p { margin: 0 }</style>
+```
+
+- **What it is:** `title`, `icon`, `size`, `conversation`, `refresh` and `every`. Core reads them from the text without running it (`widgets/source.ts`), so each is a plain value on one line.
+- **Where it runs.** On a site Astro runs a component on the server. Here all of it runs in the widget's own frame, so an agent's code needs no yes, and what it reads stays in there. It is drawn whole, and again when something it read or its data changed, or a minute went by; a field someone is typing in is left alone until they leave it. A `<script>` runs after each drawing.
+- **Compiling** (`widgets/compiler.ts`) is done by Astro's own compiler, and its small runtime is packed with each widget: about 60 KB. Astro as a whole, with its server and routes, is not used. It happens in a program of its own that ends when it is done, for the widgets a page shows, all at once; Core keeps the results while it runs. Starting Core compiles nothing.
+- **What does not work:** imports, components for the browser (`client:*`), and a `<script>` with attributes. The widget then says so in its own card, and the agent is told when it writes it.
+- **Data** is apart from the file, in `widgets/disk.json`. Core follows the folder, so whatever writes the file changes what the widget shows: an agent with its tool, a scheduled one, a script. The component has it as `widget.data`.
 - **A command** can make the data instead (`refresh`, and `every` in minutes). Core runs it while a page is open, and takes what it writes, JSON or text. It runs as the owner, so it waits for their yes in the widget, given to the command and the files it names exactly as they are; a change in any asks again. The yes is kept on this computer, not in the owner's folder, so a copied folder starts nothing.
-- **An answer** goes back with `widget.answer(value)`: a button, a tick, a field. Core sends it to the conversation the file names. It is marked as information from a studio, not as the owner's word, because the page's own code decides what it says; and the app takes one only while the owner is really pressing something there.
-- **Workstation's own data** is read with `widget.read(path, listener)`, which gives it now and again as it changes: the same few routes a studio may read (`frame-paths.ts` lists them), and only read. The app follows the workspace as it changes, and the rest once a minute while the page is seen.
-- **A link** opens with `widget.open(address)` on a press: a place in the app (`#/c/12`), or a web address that stands whole in what the widget was given. It cannot open one it put together, so what it reads cannot leave in an address.
+- **An answer** goes back with `data-answer` on an element, or `widget.answer(value)` in a script: a button, a tick, a field. Core sends it to the conversation the file names. It is marked as information from a studio, not as the owner's word, because the page's own code decides what it says; and the app takes one only while the owner is really pressing something there.
+- **Workstation's own data** is read with `await widget.read(path)`, and a change of it draws the widget again: the same few routes a studio may read (`frame-paths.ts` lists them), and only read. The app follows the workspace as it changes, and the rest once a minute while the page is seen.
+- **A link** opens with `data-open` on an element, or `widget.open(address)`, on a press: a place in the app (`#/c/12`), or a web address that stands whole in what the widget was given. It cannot open one it put together, so what it reads cannot leave in an address.
 
-`widget.rows`, `widget.ago`, `widget.idle` and a few styles save each file from writing the same list again; `widgets/page.ts` has them all.
+`widget.ago`, `widget.idle` and a few styles, such as those of a list's rows, save each file from writing the same again; `widgets/page.ts` has them all.
 
-The page runs apart, as HTML cards in the chat do: a frame with an origin of its own, no network, no session and no way into the app. It gets the theme's colours as CSS variables and simple styles for text, tables and controls. When its script fails, the error stands in its own card.
+The page runs apart, as HTML cards in the chat do: a frame with an origin of its own, no network, no session and no way into the app. It gets the theme's colours as CSS variables and simple styles for text, tables and controls. When its code fails, the error stands in its own card.
 
 ### Workstation's own
 
-They are in `apps/core/src/widgets/shipped`, and Core copies them to the owner's folder when it starts. `widgets/.shipped` there holds the mark of each text it wrote. A file that still has that mark is brought up to date with a new Workstation; a changed one is kept. **Customize** then shows the way back to the original on that widget, in colour when a newer one has come, and the tool has it as the action `original`. The text that was there is kept beside it as `<name>.changed.html`. One the owner deleted stays away. Changes are not merged: a merge of two pages by lines is right too seldom, and an agent that is asked can read both.
+They are in `apps/core/src/widgets/shipped`, and Core copies them to the owner's folder when it starts. `widgets/.shipped` there holds the mark of each text it wrote. A file that still has that mark is brought up to date with a new Workstation; a changed one is kept. **Customize** then shows the way back to the original on that widget, in colour when a newer one has come, and the tool has it as the action `original`. The text that was there is kept beside it as `<name>.changed.astro`. One the owner deleted stays away. Changes are not merged: a merge of two pages by lines is right too seldom, and an agent that is asked can read both.
+
+Widgets were HTML files until Workstation 0.2. Core no longer reads those and leaves them where they are, because the version before, to which an update can go back, does.
+
+## A studio's file
+
+A widget in `studio.json` with a `file`, such as `widgets/open.astro`, is the same kind of component, compiled and shown in the same way (`studios/widget-files.ts`). What it is stands in `studio.json`. `widget.read("/items")` reads the studio's own route, and one that starts with `/api/` reads Workstation. An answer goes to the studio's route `POST /widgets/<id>`, not to a conversation. It takes no command and no data file: its studio has both.
+
+It costs less than one the web part draws. That one says every five minutes that someone looks, so a widget on Home would keep its studio's process for as long as Home shows. This one reads when it opens and when the studio says that its data changed, and otherwise lets it rest.
 
 ## In a project and in the chat
 

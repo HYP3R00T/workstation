@@ -19,6 +19,16 @@ const TIMES: RestTimes = {
   every: 60_000,
 };
 
+/** The times with the owner's own for one that was used, read each time so that a change counts at once. 0: never. */
+export const restingAfter = (minutes: () => number): RestTimes => ({
+  ...TIMES,
+  get used() {
+    return minutes() * 60_000 || Number.POSITIVE_INFINITY;
+  },
+});
+
+/** How often it is looked whether it is time: the owner may have changed how long that is. */
+const LOOK_MS = 60_000;
 /** The longest a timer can be set for. */
 const FAR_MS = 2 ** 31 - 1;
 
@@ -28,7 +38,7 @@ export class Rest {
   #timer: NodeJS.Timeout | undefined;
   #calls = 0;
   #since = 0;
-  #for = 0;
+  #used = false;
 
   /** `sleep` is called when it may be time; it calls `later` when it is not. */
   constructor(sleep: () => void, times: RestTimes = TIMES) {
@@ -39,14 +49,14 @@ export class Rest {
   /** Its process runs from now on. */
   begin(): void {
     this.#since = Date.now();
-    this.#for = this.#times.unused;
+    this.#used = false;
     this.#wait();
   }
 
   /** Something needs it. */
   need(): void {
     this.#since = Date.now();
-    this.#for = Math.max(this.#for, this.#times.used);
+    this.#used = true;
   }
 
   /** Something it does by itself, which is no use of it. */
@@ -64,7 +74,7 @@ export class Rest {
     const now = Date.now();
     return (
       this.#calls === 0 &&
-      now - this.#since >= this.#for &&
+      now - this.#since >= this.#for() &&
       now - changedAt >= this.#times.undo
     );
   }
@@ -77,12 +87,20 @@ export class Rest {
     clearTimeout(this.#timer);
   }
 
+  /** How long it runs on. One that never rests does not do so after a start nobody asked for either. */
+  #for(): number {
+    const { unused, used } = this.#times;
+    return this.#used || used === Number.POSITIVE_INFINITY
+      ? Math.max(unused, used)
+      : unused;
+  }
+
   #wait(): void {
     clearTimeout(this.#timer);
-    const left = this.#since + this.#for - Date.now();
+    const left = this.#since + this.#for() - Date.now();
     this.#timer = setTimeout(
-      this.#sleep,
-      Math.max(left, this.#times.unused / 2),
+      () => (this.due() ? this.#sleep() : this.#wait()),
+      Math.min(Math.max(left, this.#times.unused / 2), LOOK_MS),
     );
     this.#timer.unref();
   }

@@ -54,7 +54,6 @@ export function AppCommands({
   useContextKey("secondaryOpen", shell.isOpen("secondary"));
   useContextKey("activity", shell.activity);
   useContextKey("rightPaneOpen", shell.isOpen("right"));
-  useContextKey("panelOpen", shell.panelOpen);
   useContextKey("settingsOpen", shell.preferencesTab !== undefined);
   useContextKey("narrow", shell.narrow);
 

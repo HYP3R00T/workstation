@@ -4,7 +4,7 @@ import { MousePointerClickIcon } from "lucide-react";
 import { useEffect } from "react";
 import { setPointing, usePointing } from "./selection.ts";
 
-export function PointButton() {
+export function PointButton({ className = "" }: { className?: string }) {
   const pointing = usePointing();
   useEffect(() => {
     const onKey = ({ key }: KeyboardEvent) => {
@@ -18,9 +18,9 @@ export function PointButton() {
   }, []);
   return (
     <IconButton
-      label="Point at something"
+      label={pointing ? "Stop pointing" : "Point at a part to ask about it"}
       aria-pressed={pointing}
-      className={pointing ? "bg-foreground/15" : ""}
+      className={`${className} ${pointing ? "bg-foreground/15" : ""}`}
       onClick={() => setPointing(!pointing)}
     >
       <MousePointerClickIcon />

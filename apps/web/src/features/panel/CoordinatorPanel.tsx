@@ -10,7 +10,7 @@ import { GitBranchIcon, LayoutGridIcon, PlusIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { ProjectIcon } from "@/components/ProjectIcon.tsx";
 import { Notes } from "@/features/memory/Notes.tsx";
-import { useStudios } from "@/features/studios/runtime.ts";
+import { studioState, useStudios } from "@/features/studios/runtime.ts";
 import { openProjectSettings } from "@/state/project-settings.ts";
 import { runState, useUnreadSet } from "@/state/run-state.ts";
 import { useShell } from "@/state/shell.ts";
@@ -144,7 +144,7 @@ export function CoordinatorPanel({
               <LayoutGridIcon className="size-4 text-muted-foreground" />
               <span className="flex-1 truncate">{studio.name}</span>
               <span className="text-xs text-muted-foreground">
-                {studio.enabled ? (studio.running ? "awake" : "asleep") : "off"}
+                {studioState(studio)}
               </span>
             </button>
           ))}

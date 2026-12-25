@@ -12,6 +12,18 @@ import type { SkillRef } from "@/state/skills.ts";
 import { type Trigger, writePath } from "./composer-tokens.ts";
 import type { Option } from "./SuggestionList.tsx";
 
+/** What the list is called. */
+export function listLabel({
+  valued,
+  typed,
+  trigger,
+}: Pick<Setting, "valued" | "typed" | "trigger">): string {
+  if (valued !== undefined) return valued.command.title;
+  if (typed !== undefined) return "Commands and prompts";
+  if (trigger?.kind === "agent") return "Agents";
+  return trigger?.kind === "skill" ? "Skills" : "Files and folders";
+}
+
 type Named = { name: string };
 
 const nameHas = (query: string) => (item: Named) =>

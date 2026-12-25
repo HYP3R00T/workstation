@@ -174,8 +174,10 @@ export const StudioInfo = z.object({
   from: z.string().optional(),
   /** Why it is not running, or why its last change was not taken: a load error or a build error. */
   error: z.string().optional(),
-  /** Its Core part is running. */
+  /** Its Core part is running, or rests and starts again for whatever comes. */
   running: z.boolean(),
+  /** It rests: it has no process now. */
+  resting: z.literal(true).optional(),
   /** The programs it needs that are not installed here. */
   missing: z.array(z.string()).optional(),
 });

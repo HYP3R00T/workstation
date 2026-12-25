@@ -29,7 +29,6 @@ export default defineConfig({
         test: { name: "web", root: at("apps/web") },
       },
       { test: { name: "desktop", root: at("apps/desktop") } },
-      { test: { name: "parts", root: at("packages/parts") } },
       { test: { name: "protocol", root: at("packages/protocol") } },
       { test: { name: "ui", root: at("packages/ui") } },
       {

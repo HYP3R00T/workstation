@@ -25,13 +25,14 @@ The Bash shell-entry hook also registers missing Git hooks when mise is activate
 
 | Command                | What it does                                                                                          |
 | ---------------------- | ----------------------------------------------------------------------------------------------------- |
+| `mise run dev`         | Starts Core and the page of [Workstation Dev](#workstation-dev) together: the one to use              |
 | `mise run dev:core`    | Starts Core of [Workstation Dev](#workstation-dev) alone                                              |
-| `mise run dev:web`     | Starts its page, and Core when it does not run                                                        |
+| `mise run dev:web`     | Starts its page, after `dev:core`                                                                     |
 | `mise run dev:desktop` | Opens its desktop app, and starts Core and the page when they do not run: the app shows the live page |
 | `mise run dev:stop`    | Stops all of Workstation Dev, and nothing of the installed one                                        |
 | `mise run check`       | Runs every prek hook, the type check, the tests and the build, one after another                      |
 
-These five are all there is in [`mise.toml`](../mise.toml). To run one step of the check: `prek run --all-files`, `pnpm -r typecheck`, `pnpm exec vitest run` or `pnpm --filter @workstation/web build`. The check keeps its temporary files in `/tmp`, which is small and has a limit for each user: when several checkouts are tested at once, set `TMPDIR` to a short folder on the disk, as a merge does.
+These six are all there is in [`mise.toml`](../mise.toml). To run one step of the check: `prek run --all-files`, `pnpm -r typecheck`, `pnpm exec vitest run` or `pnpm --filter @workstation/web build`. The check keeps its temporary files in `/tmp`, which is small and has a limit for each user: when several checkouts are tested at once, set `TMPDIR` to a short folder on the disk, as a merge does.
 
 ### Tests
 
@@ -110,8 +111,6 @@ Borders belong only to the two big boxes, the primary sidebar and the main area.
 Components built on the shadcn/ui primitives that more than one place uses (IconButton, Folders, the settings rows and the like) live in `packages/ui/src/components`, and the primitives in `packages/ui/src/ui`. Import them by the package name, `import { Folders } from "@workstation/ui"`: the package's `exports` map is its public surface (`.` for the components and primitives, `./styles.css` for the Tailwind sources, `./sources` for the gallery's Code tab), and nothing reaches into its files by path. A consumer's CSS does `@import "@workstation/ui/styles.css";` instead of a relative `@source`. Apps and packages talk to each other only through package names resolved by the pnpm workspace (`workspace:*`), never by relative path. `@workstation/ui` is agnostic to this project: it imports only itself, its own npm dependencies and Node, never `@workstation/protocol`, Core or the app (`packages/ui/src/independence.test.ts` fails if it does). A component that knows about the app (Core's API types, the chat, the folder chooser that asks Core) stays in `apps/web/src/components` and hands its data to the generic component through props; `AppFolders` is `Folders` with the app's chooser plugged in. Folders are listed, added (chooser, dropped or pasted path), switched and removed through one component, `Folders` (pages use `AppFolders`), which has no heading or fold; a page puts it in a folding `Section` and adds refresh or restore there. Do not write a second one. A wrapper that only adds a class name to a primitive does not belong in the package.
 
 "Show the component gallery" in the command palette (or `#/gallery`) opens the gallery (`apps/web/src/features/gallery`): every shared component with an example, a resizable preview and its source. To add one, write its example in `examples.tsx` and add one entry to `registry.tsx`.
-
-Larger parts made for studios are in `packages/parts`, one file for each at the top of its `src`, imported by path (`@workstation/parts/board`) so that each loads only where it is used. A new one also goes into `PARTS` in `apps/core/src/studios/build.ts` and in `apps/web/src/frame/main.tsx` (a test compares them), and gets an example in the gallery's `parts.tsx`.
 
 ### Publishing `@workstation/ui` later
 

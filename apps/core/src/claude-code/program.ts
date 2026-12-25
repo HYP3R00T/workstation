@@ -3,9 +3,14 @@
 import { execFile } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ClaudeCodeStatus } from "@workstation/protocol";
+import type {
+  ClaudeCodeAccount,
+  ClaudeCodeStatus,
+} from "@workstation/protocol";
 import { keepKeysIn } from "../fence/guard.ts";
+import { RequestError } from "../shared/errors.ts";
 import { given } from "../shared/given.ts";
+import type { ClaudeAccounts } from "./accounts.ts";
 
 /** How long what it said about itself counts. */
 const FRESH_MS = 60_000;
@@ -52,23 +57,49 @@ export class ClaudeProgram {
   readonly #env: Record<string, string>;
   #found: Promise<string | undefined> | undefined;
   #known: { at: number; value: Promise<Known | undefined> } | undefined;
+  readonly #accounts: ClaudeAccounts | undefined;
+  readonly #chosen: () => string;
+  /** Who is signed in to each added account, by its folder. */
+  readonly #auths = new Map<string, { at: number; value: Promise<Auth> }>();
 
-  /** `command` is the owner's own choice of program, or empty to look for it as their terminal does. */
-  constructor(command: () => string, env: Record<string, string> = cleanEnv()) {
+  /**
+   * `command` is the owner's own choice of program, or empty to look for it as their terminal does. `chosen` is the
+   * added account in use, or empty for the one their terminal's `claude` has.
+   */
+  constructor(
+    command: () => string,
+    env: Record<string, string> = cleanEnv(),
+    accounts?: ClaudeAccounts,
+    chosen: () => string = () => "",
+  ) {
     this.#given = command;
     this.#env = env;
+    this.#accounts = accounts;
+    this.#chosen = chosen;
   }
 
+  /** The added account in use; undefined for the owner's own, also where the chosen one was removed. */
+  get #account(): string | undefined {
+    return this.#accounts?.folder(this.#chosen());
+  }
+
+  /** What Claude Code answers in: with the account in use. */
   get env(): Record<string, string> {
-    return this.#env;
+    return this.#envOf(this.#account);
   }
 
-  #run(command: string, args: string[]): Promise<Said> {
+  #envOf(folder: string | undefined): Record<string, string> {
+    return folder === undefined
+      ? this.#env
+      : { ...this.#env, CLAUDE_CONFIG_DIR: folder };
+  }
+
+  #run(command: string, args: string[], env = this.#env): Promise<Said> {
     return new Promise((resolve) => {
       const child = execFile(
         command,
         args,
-        { env: this.#env, timeout: PATIENCE, maxBuffer: 4 * 1024 * 1024 },
+        { env, timeout: PATIENCE, maxBuffer: 4 * 1024 * 1024 },
         (error, out) =>
           resolve({
             code: error === null ? 0 : Number(error.code) || 1,
@@ -103,6 +134,92 @@ export class ClaudeProgram {
     return found;
   }
 
+  /** The command to answer with. Refuses an added account nobody is signed in to, before its session is touched. */
+  async ready(): Promise<string | undefined> {
+    const command = await this.command();
+    const folder = this.#account;
+    if (
+      command !== undefined &&
+      folder !== undefined &&
+      (await this.#authOf(command, folder)).loggedIn !== true
+    )
+      throw new Error(
+        "Nobody is signed in to the chosen Claude account. Sign in to it, or choose another, in Preferences › About.",
+      );
+    return command;
+  }
+
+  /** Asked anew each time while nobody is signed in, since that is about to change. */
+  async #authOf(command: string, folder: string, again = false): Promise<Auth> {
+    const now = Date.now();
+    const known = this.#auths.get(folder);
+    if (!again && known !== undefined && now - known.at <= FRESH_MS) {
+      const auth = await known.value;
+      if (auth.loggedIn === true) return auth;
+    }
+    const value = this.#run(
+      command,
+      ["auth", "status"],
+      this.#envOf(folder),
+    ).then(({ out }) => parsed<Auth>(out, {}));
+    this.#auths.set(folder, { at: now, value });
+    return value;
+  }
+
+  /** The owner's own account first, then those they added. */
+  async #list(
+    { command, auth }: Known,
+    again: boolean,
+  ): Promise<ClaudeCodeAccount[]> {
+    const added = (this.#accounts?.list() ?? []).map(async (id) => {
+      const folder = this.#accounts?.folder(id) ?? "";
+      const found = await this.#authOf(command, folder, again);
+      return {
+        ...accountOf(id, found),
+        ...(found.loggedIn === true
+          ? {}
+          : { signIn: signInWith(command, folder) }),
+      };
+    });
+    return [accountOf("", auth), ...(await Promise.all(added))];
+  }
+
+  /** One more account, for the owner to sign in to with the command that comes with it. */
+  addAccount(): string {
+    if (this.#accounts === undefined)
+      throw new RequestError(404, "No accounts can be added here.");
+    return this.#accounts.add();
+  }
+
+  /** Has Claude Code sign out of it, and takes it off the list. */
+  async removeAccount(id: string): Promise<void> {
+    const folder = this.#accounts?.folder(id);
+    if (folder === undefined) throw new RequestError(404, "No such account.");
+    if (folder === this.#account)
+      throw new RequestError(
+        409,
+        "Agents use this account. Switch to another one first.",
+      );
+    const command = await this.command();
+    if (command === undefined)
+      throw new RequestError(
+        409,
+        "Claude Code was not found, so it cannot sign out.",
+      );
+    const { loggedIn } = await this.#authOf(command, folder, true);
+    if (loggedIn === true) {
+      const { code } = await this.#run(
+        command,
+        ["auth", "logout"],
+        this.#envOf(folder),
+      );
+      if (code !== 0)
+        throw new RequestError(502, "Claude Code could not sign out of it.");
+    }
+    this.#auths.delete(folder);
+    this.#accounts?.remove(id);
+  }
+
   /** What it says about itself, read again after a minute or when asked. */
   known(again = false): Promise<Known | undefined> {
     const now = Date.now();
@@ -132,7 +249,10 @@ export class ClaudeProgram {
     };
   }
 
-  /** The file its MCP servers for every folder are written in, and the folders of the plugins that are on. */
+  /**
+   * The file its MCP servers for every folder are written in, and the folders of the plugins that are on: those of the
+   * owner's own `claude`, whichever account answers.
+   */
   async own(): Promise<{ servers: string | undefined; plugins: string[] }> {
     const known = await this.known();
     const folder = known?.auth.configDirectory;
@@ -158,7 +278,12 @@ export class ClaudeProgram {
 
   /** Whether it is signed in to a plan, not with a key paid by use. */
   async onPlan(): Promise<boolean> {
-    const { auth } = (await this.known()) ?? {};
+    const known = await this.known();
+    const folder = this.#account;
+    const auth =
+      known === undefined || folder === undefined
+        ? known?.auth
+        : await this.#authOf(known.command, folder);
     return auth?.loggedIn === true && auth.subscriptionType !== undefined;
   }
 
@@ -168,8 +293,14 @@ export class ClaudeProgram {
     servers = false,
   } = {}): Promise<ClaudeCodeStatus> {
     const known = await this.known(again);
-    if (known === undefined) return { installed: false, plugins: [] };
-    const { auth } = known;
+    if (known === undefined)
+      return { installed: false, accounts: [], plugins: [] };
+    const accounts = await this.#list(known, again);
+    const folder = this.#account;
+    const auth =
+      folder === undefined
+        ? known.auth
+        : await this.#authOf(known.command, folder);
     const list = servers
       ? await this.#run(known.command, ["mcp", "list"])
       : undefined;
@@ -184,6 +315,7 @@ export class ClaudeProgram {
         method: auth.authMethod,
         servers: list && (list.code === 0 ? serversIn(list.out) : []),
       }),
+      accounts,
       // Those that are part of Claude Code itself are not the owner's.
       plugins: known.plugins
         .filter(({ id }) => !id.endsWith("@builtin"))
@@ -191,6 +323,17 @@ export class ClaudeProgram {
     };
   }
 }
+
+const accountOf = (id: string, auth: Auth): ClaudeCodeAccount => ({
+  id,
+  signedIn: auth.loggedIn === true,
+  ...given({ account: auth.email, plan: auth.subscriptionType }),
+});
+
+const quoted = (text: string) => `'${text.replaceAll("'", "'\\''")}'`;
+/** Claude Code's own sign-in, for the owner to run in a terminal. */
+const signInWith = (command: string, folder: string) =>
+  `CLAUDE_CONFIG_DIR=${quoted(folder)} ${quoted(command)} auth login`;
 
 /** Claude Code refuses a list of servers that is not there. */
 function hasServers(file: string): boolean {

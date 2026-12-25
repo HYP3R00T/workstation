@@ -10,6 +10,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -31,11 +32,22 @@ if (args[0] === "--version") {
   console.log("9.9.9 (Claude Code)");
   process.exit(0);
 }
+// An account added in Workstation is signed in to when a test writes who it is.
+const who = join(home, "who");
+const added = home.includes("claude-accounts");
+if (args[0] === "auth" && args[1] === "logout") {
+  rmSync(who, { force: true });
+  process.exit(0);
+}
+if (args[0] === "auth" && added && !existsSync(who)) {
+  print({ loggedIn: false, authMethod: "none", configDirectory: home });
+  process.exit(1);
+}
 if (args[0] === "auth") {
   print({
     loggedIn: true,
     authMethod: "claude.ai",
-    email: "someone@example.com",
+    email: added ? readFileSync(who, "utf8") : "someone@example.com",
     subscriptionType: "max",
     configDirectory: home,
   });

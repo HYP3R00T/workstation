@@ -1,6 +1,6 @@
 // The gallery's list: the components Workstation builds on top of the shadcn/ui primitives, in two tiers. Tier 2 are
 // building blocks (a button, a chip, a hint), tier 3 complete components a page is made of (a section, a settings row,
-// a dialog), and tier 4 the large parts studios are made of, from @workstation/parts. Tier 1, the primitives themselves, is not listed. To add one, write its example in examples.tsx and add ONE
+// a dialog). Tier 1, the primitives themselves, is not listed. To add one, write its example in examples.tsx and add ONE
 // entry here; the list sorts itself, so the order here does not matter.
 import type { ComponentType } from "react";
 import {
@@ -23,27 +23,16 @@ import {
   StatusIconExample,
   SwitchGroupExample,
 } from "./examples.tsx";
-import {
-  BoardExample,
-  CalendarExample,
-  CanvasExample,
-  ChartExample,
-  EditorExample,
-  ModelExample,
-  PlayerExample,
-  TableExample,
-  TimelineExample,
-} from "./parts.tsx";
 
 export type GalleryEntry = {
   id: string;
   title: string;
-  /** 2: a building block used inside others; 3: a complete component a page is made of; 4: a large one for a studio. */
-  tier: 2 | 3 | 4;
+  /** 2: a building block used inside others; 3: a complete component a page is made of. */
+  tier: 2 | 3;
   /** Its file, shown in the Code tab: inside the package when `from` is @workstation/ui, else from apps/web/src. */
   source: string;
   /** Where it can be imported from. */
-  from: "@workstation/ui" | "@workstation/parts" | "apps/web";
+  from: "@workstation/ui" | "apps/web";
   /** The example drawn in the preview, with fixture props. */
   example: ComponentType;
   /** A width to start at, in px; the full width when left out. */
@@ -53,31 +42,11 @@ export type GalleryEntry = {
 export const TIERS = [
   { tier: 2, title: "Building blocks" },
   { tier: 3, title: "Complete components" },
-  { tier: 4, title: "Parts for studios" },
 ] as const;
 
 const UI = "components";
 
-const part = (id: string, title: string, example: ComponentType) =>
-  ({
-    id: `part-${id}`,
-    title,
-    tier: 4,
-    source: `${id}.tsx`,
-    from: "@workstation/parts",
-    example,
-  }) as const;
-
 const ENTRIES: readonly GalleryEntry[] = [
-  part("board", "Board", BoardExample),
-  part("calendar", "Calendar", CalendarExample),
-  part("canvas", "Canvas", CanvasExample),
-  part("chart", "Chart & Sparkline", ChartExample),
-  part("editor", "Editor", EditorExample),
-  part("model", "ModelView", ModelExample),
-  part("player", "Player", PlayerExample),
-  part("table", "DataTable", TableExample),
-  part("timeline", "Timeline", TimelineExample),
   {
     id: "onboarding",
     title: "Onboarding",

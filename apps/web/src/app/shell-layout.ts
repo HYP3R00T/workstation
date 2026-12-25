@@ -12,8 +12,6 @@ export const SECONDARY_KEY = "workstation.shell.secondary";
 
 export const PRIMARY_WIDTH_KEY = "workstation.shell.primaryWidth";
 
-export const PANEL_KEY = "workstation.shell.panel";
-
 /** The primary sidebar's width when expanded, in px: it can be dragged between these. */
 export const PRIMARY_WIDTH = { min: 160, max: 360, initial: 208 };
 

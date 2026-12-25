@@ -1,9 +1,9 @@
 // A bar or line chart from an agent's numbers. The same numbers can be read as a table.
-import { Chart } from "@workstation/parts/chart";
 import type { CardOf } from "@workstation/protocol";
 import { IconButton } from "@workstation/ui";
 import { ChartColumnIcon, TableIcon } from "lucide-react";
 import { useState } from "react";
+import { Chart } from "@/components/Chart.tsx";
 import { SortableTable } from "./SortableTable.tsx";
 
 export function ChartCard({ card }: { card: CardOf<"chart"> }) {

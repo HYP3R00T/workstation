@@ -10,8 +10,20 @@ import { sha256 } from "../shared/fingerprint.ts";
 import { writePrivateFile } from "../storage/home.ts";
 
 const FROM = fileURLToPath(new URL("shipped", import.meta.url));
-/** In the folder: which text of Workstation's each widget was last written from. No `.json`, as git would leave it out. */
+/** In the folder: which text of Workstation's each widget's file was last written from. No `.json`, as git would leave it
+ * out. */
 const RECORD = ".shipped";
+
+/** The mark of one the owner deleted while widgets were HTML files, so that it stays away. Those files stay where they
+ * are: the version before this one, which an update can go back to, reads them. */
+const deletedBefore = async (
+  folder: string,
+  name: string,
+  written: Readonly<Record<string, string>>,
+): Promise<string | undefined> =>
+  name in written && (await readdir(folder)).includes(`${name}.html`) === false
+    ? written[name]
+    : undefined;
 
 export class ShippedWidgets {
   readonly #folder: string;
@@ -32,20 +44,25 @@ export class ShippedWidgets {
   static async settle(folder: string, from = FROM): Promise<ShippedWidgets> {
     const texts = new Map<string, string>();
     for (const file of (await readdir(from)).filter((name) =>
-      name.endsWith(".html"),
+      name.endsWith(".astro"),
     ))
-      texts.set(file.slice(0, -5), await readFile(join(from, file), "utf8"));
+      texts.set(file.slice(0, -6), await readFile(join(from, file), "utf8"));
     const written = await readOpen(join(folder, RECORD))
       .then((text) => z.record(z.string(), z.string()).parse(JSON.parse(text)))
       .catch((): Record<string, string> => ({}));
     const shipped = new ShippedWidgets(folder, texts, written);
     for (const [name, text] of texts) {
       const now = await readOpen(shipped.#path(name)).catch(() => undefined);
-      const was = written[name];
+      const was =
+        written[`${name}.astro`] ??
+        (await deletedBefore(folder, name, written));
       if (now === undefined ? was === undefined : sha256(now) === was)
         await writePrivateFile(shipped.#path(name), text);
       else if (now !== text) continue;
-      shipped.#written = { ...shipped.#written, [name]: sha256(text) };
+      shipped.#written = {
+        ...shipped.#written,
+        [`${name}.astro`]: sha256(text),
+      };
     }
     if (JSON.stringify(shipped.#written) !== JSON.stringify(written))
       await shipped.#save();
@@ -64,10 +81,13 @@ export class ShippedWidgets {
     const mine = this.#texts.get(name);
     if (mine === undefined) return undefined;
     const changed = text !== mine;
-    return { changed, newer: changed && this.#written[name] !== sha256(mine) };
+    return {
+      changed,
+      newer: changed && this.#written[`${name}.astro`] !== sha256(mine),
+    };
   }
 
-  /** Puts Workstation's own back. What was there is kept beside it as `<name>.changed.html`, which is no widget. */
+  /** Puts Workstation's own back. What was there is kept beside it as `<name>.changed.astro`, which is no widget. */
   async original(name: string): Promise<void> {
     const text = this.#texts.get(name);
     if (text === undefined)
@@ -77,12 +97,12 @@ export class ShippedWidgets {
     if (now !== undefined && now !== text)
       await writePrivateFile(this.#path(`${name}.changed`), now);
     await writePrivateFile(path, text);
-    this.#written = { ...this.#written, [name]: sha256(text) };
+    this.#written = { ...this.#written, [`${name}.astro`]: sha256(text) };
     await this.#save();
   }
 
   #path(name: string): string {
-    return join(this.#folder, `${name}.html`);
+    return join(this.#folder, `${name}.astro`);
   }
 
   #save(): Promise<void> {

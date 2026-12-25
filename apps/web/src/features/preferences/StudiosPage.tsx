@@ -1,7 +1,8 @@
 // Preferences, Studios: the studios Core found, each with its switch, what it is, and why it is not running if it is
-// not; and the folders Core looks in besides its own. A studio's code can use the owner's files, so
+// not; how long an unused one keeps its process; and the folders Core looks in besides its own. A studio's code can use the owner's files, so
 // switching one on says so. The design note is docs/designs/studios.md.
 import { STUDIO_PARTS, type StudioInfo } from "@workstation/protocol";
+import { settingDefinition } from "@workstation/protocol/settings";
 import {
   Button,
   Empty,
@@ -26,6 +27,7 @@ import { useEffect, useState } from "react";
 import { AbilityCardRows } from "@/components/AbilityCard.tsx";
 import { AppFolders } from "@/components/AppFolders.tsx";
 import { PlaceLine } from "@/components/OpenIn.tsx";
+import { SettingRow } from "@/components/settings/SettingRow.tsx";
 import {
   openStudio,
   refreshStudios,
@@ -40,6 +42,7 @@ export function StudiosPage() {
   const { list, loaded } = useStudios();
   const [problem, setProblem] = useState<string>();
   const [adding, setAdding] = useState(false);
+  const rest = settingDefinition("studios.restMinutes");
   useEffect(() => void refreshStudios(), []);
   const run = async (method: string, path: string, body?: unknown) => {
     setProblem(undefined);
@@ -123,6 +126,13 @@ export function StudiosPage() {
             />
           </Section>
         ))}
+      {rest === undefined ? null : (
+        <Section title="Memory">
+          <SettingsGroup>
+            <SettingRow setting={rest} />
+          </SettingsGroup>
+        </Section>
+      )}
       <Section
         title="Folders"
         info={`Core always looks in ${list.home}. A folder here may be a studio itself, or hold studio folders.`}

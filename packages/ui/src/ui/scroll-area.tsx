@@ -11,7 +11,7 @@ function ScrollArea({
   return (
     <ScrollAreaPrimitive.Root
       data-slot="scroll-area"
-      className={cn("relative", className)}
+      className={cn("group/scroll-area relative", className)}
       {...props}
     >
       <ScrollAreaPrimitive.Viewport
@@ -37,7 +37,8 @@ function ScrollBar({
       data-orientation={orientation}
       orientation={orientation}
       className={cn(
-        "flex touch-none p-px transition-colors select-none data-horizontal:h-2.5 data-horizontal:flex-col data-horizontal:border-t data-horizontal:border-t-transparent data-vertical:h-full data-vertical:w-2.5 data-vertical:border-l data-vertical:border-l-transparent",
+        // Seen while the pointer is in the area or drags it, and with room at the outer edge for a panel's resize handle.
+        "flex touch-none p-px select-none data-horizontal:h-3 data-horizontal:flex-col data-horizontal:pb-[3px] data-vertical:h-full data-vertical:w-3 data-vertical:pr-[3px] [@media(hover:hover)]:not-group-hover/scroll-area:not-active:opacity-0",
         className,
       )}
       {...props}

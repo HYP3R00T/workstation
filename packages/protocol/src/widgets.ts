@@ -21,6 +21,8 @@ export const WidgetInfo = z.object({
   size: WidgetSize,
   /** The name of the studio that brought it. */
   studio: z.string().optional(),
+  /** A studio's that is a file: Core makes its page, another whenever this changes. */
+  page: z.number().optional(),
 });
 
 export type WidgetInfo = z.infer<typeof WidgetInfo>;

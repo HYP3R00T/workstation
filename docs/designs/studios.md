@@ -25,7 +25,7 @@ Beside `core` and `web`, `studio.json` can name these. Each shows up where Works
 
 | Part        | In `studio.json`                                           | Where it goes                                                                                      |
 | ----------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `widgets`   | A title, an icon and a size; the web part draws each       | Home and project pages ([Widgets](widgets.md))                                                     |
+| `widgets`   | A title, an icon, a size and an Astro file, or the web part draws it | Home and project pages ([Widgets](widgets.md))                                                     |
 | `skills`    | A folder with a folder per skill                           | The skills, with their switches                                                                    |
 | `agents`    | A folder of agent profiles                                 | The agents, with their switches                                                                    |
 | `tools`     | A folder of tools made of a script                         | The tools of every conversation. Each waits for the owner's yes to its file                       |
@@ -67,15 +67,23 @@ A studio's data is in `data/<id>/` in the owner's folder, never in its code. Its
 
 So a studio cannot do what only the owner may ([Safety](safety.md)). It can still use the owner's files and the network from its Core part.
 
+## On the screen
+
+A studio has everything between the rail and the status bar, and draws what it likes there, its own navigation included. Workstation adds no title row, side column or theme to it (`app/StudioStage.tsx`). The studio's name in the status bar opens a menu of its screens and the way back to all studios, which works also in a studio with no navigation.
+
+Over it lies a pill (`app/StudioPill.tsx`), the shortest way to its agent. The text has the pill's whole width, and the buttons and the model are in a row under it. The pill keeps its width, grows in height with the text up to four lines, and says in one line how the agent stands: working, done with the first line of the answer, or what it needs the person for. The line unfolds to the whole answer, folded away until it is asked for, and to the question the agent waits on, which comes unfolded with its choices (`app/PillTalk.tsx`), so that both are read and answered with the studio in sight. It never shows earlier messages: those are in the whole chat. It can be dragged anywhere, goes to the exact middle when let go near it, stays there on this device, and grows away from the edge it is nearest to. The message box in it is the chat's own (`Composer.tsx` with `inside`), so `$` skills, `#` agents, `@` files, `/` commands and pasted files work the same. One button opens the whole chat, another turns on pointing: a press on any part of the screen then picks that part for the next message, so that "change this" needs no description.
+
+The whole chat is a panel on the left, whose width is kept, and takes the pill's place with what was typed and attached. On a phone it covers the studio. Both are one conversation: the coordinator of the studio's project, each time the studio is opened. The menu at the panel's top changes it to Athena. Where an agent brought the person to the studio with `show`, its own conversation stays. Opening and closing the panel does not load the screen again.
+
 ## Working together
 
 A tool with `action` is something the person can do too, with the same code: a button on a screen (`ctx.actions.Button`), a call from a screen (`ctx.actions.run`), and a command in the palette when it needs no argument. There is no second list of what the person can do, so an agent is never behind. The line at the foot of the window says what came of it.
 
 A tool's answer is text for the model. It can give the same as `data` beside it, so nothing has to read numbers out of a sentence: its card in the chat gets it, a screen's code reads it with `ctx.actions.data`, and a script or a tool made of steps gets it in place of the text when the tool says its shape in `returns`. Core checks each answer against that shape.
 
-The person can also point at anything on a screen themselves ([Agents](agents.md)). A screen tells what is open or selected with `ctx.select({ label, detail })`. The label shows over the message box, where the person can take it off, and goes with the next message once; the agent reads the detail in a notice of its own beside the message, as information. Leaving the screen clears it.
+The person can also point at anything on a screen themselves ([Agents](agents.md)). A screen tells what is open or selected with `ctx.select({ label, detail })`. The label shows in the pill and over the message box, where the person can take it off, and goes with the next message once; the agent reads the detail in a notice of its own beside the message, as information. Leaving the screen clears it.
 
-An agent opens a screen, or moves it with new `params`, with the `studios` tool's `show`. It happens only in a window that has that conversation or that studio in view, and the chat stays beside it.
+An agent opens a screen, or moves it with new `params`, with the `studios` tool's `show`. It happens only in a window that has that conversation or that studio in view, and the chat opens beside it when they were not in the studio yet.
 
 ## Data
 
@@ -117,19 +125,18 @@ Each studio's Core part runs in a Node process of its own (`process.ts` on Core'
 
 A process of 60 to 90 MB for each studio is much for one that nobody uses, so a studio that nothing needs has none (`rest.ts`). It counts as running all the same: its tools, jobs and widgets are listed, and whatever comes for it starts it again in about half a second: a call, a screen that shows, another studio it uses that changed, a change of its settings, or its own `ctx.every`.
 
-- It rests ten minutes after it was last used, or a minute after a start that nobody asked for. A screen that shows says so every five minutes. A change that can be undone holds it for an hour, because undoing it ends with the process.
+- It rests ten minutes after it was last used, which Preferences, Studios changes (`studios.restMinutes`, from six minutes to a day, or never), or a minute after a start that nobody asked for. Ten and not more, because waking takes half a second and an idle process keeps its memory. It is looked at each minute, so a change counts at once. A screen that shows says so every five minutes. A change that can be undone holds it for an hour, because undoing it ends with the process.
 - It stays while it has something under way: a job, a call, an answer it waits for, a program it started, a connection, a watched file, or a timer of its own that is not `unref()`ed. So a studio that knows nothing of this behaves as before, and only costs its memory.
+- The studio's list entry says `resting`, which the app shows as asleep. Its switch, on the Studios page and in Preferences, is another thing: off stops it after its code has tidied up, stops its jobs, and takes its tools, widgets and schedules away until it is on again. Nothing starts one that is off. One that asks for something new is only switched on in Preferences, beside what it asks for.
 - `ctx.every(name, ms, work)` is how it does something now and then: Core keeps the time and starts it when the time comes. The first time is a minute after the studio starts, also after a restart of Core, so the work itself looks whether anything is due.
 
 ## Reloading
 
-Core watches the folder. On a change it loads the new code first. If that fails, the running version stays and the error shows in the studio's status. If it works, the old version is stopped, with everything it registered, and the new one starts; if that fails, the old one starts again. State kept in a module's variables is lost, so a studio keeps its state in storage. Screens are built by Core with React, `@workstation/ui` and `@workstation/parts` taken from the app, and a failed build keeps the last good one.
+Core watches the folder. On a change it loads the new code first. If that fails, the running version stays and the error shows in the studio's status. If it works, the old version is stopped, with everything it registered, and the new one starts; if that fails, the old one starts again. State kept in a module's variables is lost, so a studio keeps its state in storage. Screens are built by Core with React and `@workstation/ui` taken from the app, and a failed build keeps the last good one.
 
-### Parts for screens
+### The look is the studio's own
 
-`@workstation/parts` has the large things many studios need, so that each does not write its own: `board`, `calendar`, `canvas`, `chart`, `editor`, `model`, `player`, `table` and `timeline`. A screen imports one by its path, `import { Board } from "@workstation/parts/board"`, and the frame loads only those that the studio's bundle names: the editor (CodeMirror) and the 3D viewer (three.js) are the only ones with packages of their own, about 170 kB each as sent, and no page loads them otherwise.
-
-A part draws what it is given and tells what the person did, such as `onMove(card, to)`; keeping it is up to the studio, whose database then tells every screen. So undo, an agent's change and a second window work without the part knowing. Dragging works with a mouse, a pen and a finger (`drag.ts`), and what can be dragged can also be moved with Shift and the arrow keys. Colours are the six of the app's charts, by number (`tint.ts`). All of them can be tried in the component gallery.
+A studio brings its own look and structure: colours, fonts, layout and components. Workstation once had a package of large parts for screens, such as a board and a calendar. It is gone, because it made studios look alike and no studio used it. `@workstation/ui` and the app's theme are there for a studio that wants to look like the app, and none has to.
 
 A screen that reads a file itself, such as a 3D model, asks for its bytes with `ctx.file(path)`. The frame's policy lets a page fetch only `blob:` and `data:` addresses, which hold what the page already has, so this opens no way out.
 

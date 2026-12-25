@@ -2,7 +2,7 @@
 // bundle and says why.
 import type { StudioManifest } from "@workstation/studio-api";
 import type { Logger } from "../logging/logger.ts";
-import { messageOf } from "../shared/errors.ts";
+import { messageOf, RequestError } from "../shared/errors.ts";
 import { built } from "./builds.ts";
 import type { Problems } from "./problems.ts";
 
@@ -39,6 +39,14 @@ export class WebPart {
       problems.add("build", "Its screens did not build", error);
       log.warn(`studio ${id} screens did not build`, { error });
     }
+  }
+
+  /** What the app loads. */
+  bundle(): { code: string; css: string } {
+    const { code, css, error } = this;
+    if (code === undefined)
+      throw new RequestError(404, error ?? "It has no screens built.");
+    return { code, css };
   }
 
   drop(): void {

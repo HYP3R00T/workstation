@@ -61,7 +61,7 @@ export function AboutPage() {
   const claude = useFetched<ClaudeCodeStatus>(
     asked === 0 ? "/api/claude-code" : `/api/claude-code?again=${asked}`,
     0,
-    preferences.value("claudeCode.command"),
+    `${preferences.value("claudeCode.command")} ${preferences.value("claudeCode.account")}`,
   );
   const about = useFetched<AboutInfo>("/api/about").value;
   return (
@@ -117,6 +117,7 @@ export function AboutPage() {
         status={claude.value}
         failed={claude.failed}
         again={() => setAsked(Date.now())}
+        reload={claude.reload}
         asked={asked}
       />
       <Section

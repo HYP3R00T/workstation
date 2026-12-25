@@ -25,7 +25,7 @@ Losing the machine folder costs sign-ins and logs, never work. Everything is rea
   hooks/<name>.md       hooks for every project
   tools/<name>.md       tools for every project
   mcp/<name>.json       MCP servers for every project
-  widgets/<name>.html   widgets, Workstation's own too; their data beside them
+  widgets/<name>.astro  widgets, Workstation's own too; their data beside them
   data/<id>/            what each studio keeps; not for git
   state/                durable.sqlite, the conversation store; not for git
 ```

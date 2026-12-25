@@ -14,9 +14,9 @@ import {
   type ToolExecutionResult,
 } from "../../engine/durable.ts";
 import { int, obj, oneOf, opt, str } from "../../engine/schema.ts";
-import { given } from "../../shared/given.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
 import type { WidgetHost } from "../../widgets/host.ts";
+import { answeringTo, parseWidget } from "../../widgets/source.ts";
 import { refusal, takeALook } from "../studios/look.ts";
 import { studioTools } from "../studios/tool.ts";
 
@@ -29,8 +29,7 @@ const text = (value: string): ToolExecutionResult<never> => ({
   output: [{ type: "text" as const, text: value }],
 });
 
-const PAGE_HELP =
-  "html is the page's body with its own styles and scripts, no network. In a script: widget.onData((data) => …) draws the data now and at each change; widget.answer(value), from a press, tick or field, sends the value to this conversation. widget.read(path, (value) => …) reads what Workstation knows, now and again as it changes: /api/workspace (projects, sections, conversations, inbox, questions), /api/activity?count=, /api/schedules, /api/studios, /api/usage/days?count=, /api/usage/subscriptions, /api/machine, /api/git/activity?days=, /api/github/pulls, /api/github/issues, /api/projects/<id>/github; path may be a function, and widget.project is the project whose page it is on. widget.rows(element, [{text, note, more, dot, open}], 'when empty') draws a list; widget.open('#/c/<conversation>' or a link from its data) goes there on a press; widget.ago(ms); widget.idle(true) takes it off the page while it has nothing to say. The theme's colors are CSS variables such as --primary, --muted-foreground, --border, --success and --chart-1; plain text, tables, buttons and inputs are styled; also class big, muted, row, primary.";
+const PAGE_HELP = `source is an Astro component. Between its two --- lines stand first what it is, each a plain value on one line: export const title = "Rain"; export const icon = "cloud-rain"; (a Lucide icon) export const size = [4, 3]; (3 to 12 twelfths of the page wide, 1 to 12 rows of 84 pixels high), and if a shell command makes its data, export const refresh = "…"; whose output, JSON or text, is the data and which waits for the person's yes, and export const every = 10; for the minutes between two runs. Then comes its code, and under the second --- its markup with {values}, <style> and, only for what a press changes in place, <script>. It runs in its card and not on a server, with no network and no imports, and is drawn again whole when what it shows changes. widget.data is its data, undefined while there is none. const value = await widget.read(path) reads what Workstation knows: /api/workspace (projects, sections, conversations, inbox, questions), /api/activity?count=, /api/schedules, /api/studios, /api/usage/days?count=, /api/usage/subscriptions, /api/machine, /api/git/activity?days=, /api/github/pulls, /api/github/issues, /api/projects/<id>/github; widget.project is the project whose page it is on. On a press, data-open="#/c/<conversation>", or a link from its data, goes there, and data-answer={JSON.stringify(value)} sends the value to this conversation; a script does the same with widget.open(address) and widget.answer(value). widget.ago(ms); widget.idle(true) takes it off the page while it has nothing to say. The theme's colors are CSS variables such as --primary, --muted-foreground, --border, --success and --chart-1; plain text, tables, buttons and inputs are styled; also class big, muted, row, primary. A list row: <button class="item" data-open="…"><i class="dot" style="background: var(--success)" /><span><b>text</b><em>more</em></span><small>note</small></button>.`;
 
 /** A name for its file from its title, one that is free. */
 function nameFor(title: string, taken: (name: string) => boolean): string {
@@ -89,14 +88,16 @@ function show(host: WidgetHost, info: WidgetInfo): string {
       : [
           `  Changed from Workstation's own${own.shipped.newer ? ', which has a newer one since: "original" brings it' : ""}.`,
         ]),
-    ...(own?.problem === undefined ? [] : [`  Problem: ${own.problem}`]),
+    ...(own?.problem === undefined
+      ? []
+      : [`  Problem: ${own.problem} Its file: ${own.path}`]),
   ].join("\n");
 }
 
 const widgetsTool = defineTool({
   name: WIDGETS_TOOL,
   deferred: true,
-  description: `Widgets are cards on Home and on projects' pages. Use this when the person wants to see something there, such as the weather, a count or a list, or asks to change those pages. "list": all of them and where they are. "create": a new one on a page; give title and html, and its data. ${PAGE_HELP} Workstation's own, such as Git activity, are files here too and changed the same way: "source" gives a widget's html, "update" changes it; give only what changes. "original": put one of Workstation's back as it came. Data alone changes what it shows without touching its page. "place": put any widget on a page, move or resize it there. "remove": take it off a page. "delete": delete one. "show": draw it in this chat. "look": a picture of it on its page; do this after create and after changing html.`,
+  description: `Widgets are cards on Home and on projects' pages. Use this when the person wants to see something there, such as the weather, a count or a list, or asks to change those pages. "list": all of them and where they are. "create": a new one on a page; give its source, and its data. ${PAGE_HELP} Workstation's own, such as Git activity, are files here too and changed the same way: "source" gives a widget's source, "update" takes the whole of it changed, or edit its file. "original": put one of Workstation's back as it came. Data alone changes what it shows without touching its page. "place": put any widget on a page, move or resize it there. "remove": take it off a page. "delete": delete one. "show": draw it in this chat. "look": a picture of it on its page; do this after create and after changing its source.`,
   parameters: obj({
     action: oneOf([
       "list",
@@ -122,19 +123,10 @@ const widgetsTool = defineTool({
         description: "create, place: the id of the widget it goes before.",
       }),
     ),
-    width: opt(int({ description: "3 to 12 twelfths of the page." })),
-    height: opt(int({ description: "1 to 12 rows of 84 pixels." })),
-    title: opt(str({ maxLength: 80 })),
-    icon: opt(str({ description: "A Lucide icon's name." })),
-    html: opt(str()),
-    data: opt(str({ description: "As JSON." })),
-    refresh: opt(
-      str({
-        description:
-          "A shell command whose output, JSON or text, is the data. It waits for the person's yes. Empty for none.",
-      }),
-    ),
-    every: opt(int({ description: "refresh: minutes between two runs." })),
+    width: opt(int({ description: "place: 3 to 12 twelfths of the page." })),
+    height: opt(int({ description: "place: 1 to 12 rows of 84 pixels." })),
+    source: opt(str({ description: "create, update: the .astro file." })),
+    data: opt(str({ description: "create, update: as JSON." })),
   }),
   replay: "unsafe",
   execute: async (args, api, context) => {
@@ -156,19 +148,14 @@ const widgetsTool = defineTool({
           : (JSON.parse(args.data) as unknown);
       if (action === "create") {
         const page = on === "nowhere" ? undefined : pageOf(host, on);
-        const { title = "", html = "" } = args;
-        const name = nameFor(title, (taken) => host.own.has(taken));
-        const made = await host.own.write(name, {
-          title,
-          html,
-          conversation: Number(api.conversationId),
-          size: sizeOf(args, [4, 3]),
-          ...given({
-            icon: args.icon,
-            refresh: args.refresh || undefined,
-            every: args.every,
-          }),
-        });
+        const { source = "" } = args;
+        const file = parseWidget(source);
+        if ("problem" in file) return refusal(file.problem);
+        const name = nameFor(file.title, (taken) => host.own.has(taken));
+        const made = await host.own.write(
+          name,
+          answeringTo(source, Number(api.conversationId)),
+        );
         if (data !== undefined) await host.own.setData(name, data);
         if (page !== undefined) await put(host, page.surface, made, before);
         return text(`Made.\n${show(host, made)}`);
@@ -185,30 +172,20 @@ const widgetsTool = defineTool({
       if (info === undefined)
         return refusal(`There is no widget "${id}". See the list.`);
       const name = info.id.slice(OWN_WIDGET.length);
-      const own = info.id.startsWith(OWN_WIDGET);
-      if (!own && ["source", "update", "delete"].includes(action))
+      const own = host.own.list.find((item) => item.id === info.id);
+      if (own === undefined && ["source", "update", "delete"].includes(action))
         return refusal(
           `${info.title} is part of the studio ${info.studio}: change it in the studio's web part. It can be placed and removed here.`,
         );
       switch (action) {
         case "source":
-          return text(host.own.get(name).file.html);
+          return text(host.own.get(name).file.source);
         case "update": {
-          const { file } = host.own.get(name);
-          const { title, icon, html, refresh, every, width, height } = args;
-          if (
-            [title, icon, html, refresh, every, width, height].some(
-              (value) => value !== undefined,
-            )
-          )
-            await host.own.write(name, {
-              ...file,
-              ...given({ title, icon, html, every }),
-              ...(refresh === undefined
-                ? {}
-                : { refresh: refresh === "" ? undefined : refresh }),
-              size: sizeOf(args, file.size ?? info.size),
-            });
+          if (args.source !== undefined)
+            await host.own.write(
+              name,
+              answeringTo(args.source, own?.conversation),
+            );
           if (data !== undefined) await host.own.setData(name, data);
           return text(`Updated.\n${show(host, host.own.get(name).info)}`);
         }
