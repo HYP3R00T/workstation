@@ -1,0 +1,24 @@
+---
+// Each project, and how many of its conversations run.
+export const title = "Projects";
+export const icon = "folder";
+export const size = [6, 2];
+
+const SHOWN = 5;
+const { projects, sections, conversations } = await widget.read("/api/workspace");
+const running = (id) =>
+  conversations.filter(
+    (item) =>
+      item.busy && !item.archived && !item.waiting && item.sideOf === undefined &&
+      sections.some((section) => section.id === item.sectionId && section.projectId === id),
+  ).length;
+const shown = projects.slice(0, SHOWN).map(({ id, name }) => ({ id, name, runs: running(id) }));
+---
+{shown.length === 0 && <p class="muted">No projects yet. A folder becomes one.</p>}
+{shown.map(({ id, name, runs }) => (
+  <button class="item" data-open={`#/projects/${encodeURIComponent(id)}/overview`}>
+    <i class="dot" style={runs > 0 ? "background: var(--info)" : ""} />
+    <span><b>{name}</b></span>
+    <small>{runs > 0 ? `${runs} running` : "quiet"}</small>
+  </button>
+))}

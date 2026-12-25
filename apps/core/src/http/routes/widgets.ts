@@ -5,7 +5,6 @@ import {
   ArrangeSurface,
   WidgetAnswer,
 } from "@workstation/protocol";
-import { widgetPage } from "../../widgets/page.ts";
 import type { Api } from "../router.ts";
 
 export function widgetsRoutes({ on, options }: Api): void {
@@ -15,8 +14,8 @@ export function widgetsRoutes({ on, options }: Api): void {
     const { surface, layout } = await c.body(ArrangeSurface);
     await widgets.arrange(surface, layout);
   });
-  on("GET", "/api/widgets/:name/page", (c, name) =>
-    c.sendApart(widgetPage(widgets.own.get(name).file.html, c.flag("dark"))),
+  on("GET", "/api/widgets/:name/page", async (c, name) =>
+    c.sendApart(await widgets.own.page(name, c.flag("dark"))),
   );
   on("POST", "/api/widgets/:name/answer", async (c, name) =>
     widgets.answer(name, (await c.body(WidgetAnswer)).value),

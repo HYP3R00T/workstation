@@ -10,8 +10,8 @@ let base: string;
 let from: string;
 let folder: string;
 const ship = (name: string, text: string) =>
-  writeFile(join(from, `${name}.html`), text);
-const mine = (name: string) => join(folder, `${name}.html`);
+  writeFile(join(from, `${name}.astro`), text);
+const mine = (name: string) => join(folder, `${name}.astro`);
 const now = (name: string) =>
   readFile(mine(name), "utf8").catch(() => undefined);
 const settle = () => ShippedWidgets.settle(folder, from);
@@ -73,4 +73,19 @@ test("a deleted one stays away, and the owner's own of the same name is left alo
     changed: true,
     newer: true,
   });
+});
+
+test("one deleted while widgets were HTML files stays away, and those files are left", async () => {
+  await rm(join(folder, ".shipped"));
+  await rm(mine("usage"));
+  await ship("clock", "tick");
+  await writeFile(join(folder, "clock.html"), "old");
+  await writeFile(
+    join(folder, ".shipped"),
+    JSON.stringify({ usage: "a", clock: "b" }),
+  );
+  await settle();
+  assert.equal(await now("usage"), undefined);
+  assert.equal(await now("clock"), "tick");
+  assert.equal(await readFile(join(folder, "clock.html"), "utf8"), "old");
 });

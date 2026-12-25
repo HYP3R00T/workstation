@@ -2,7 +2,7 @@
 name: build-studio
 description: 'Build or change a studio, a small app inside Workstation for work such as editing videos or tracking reading, or a widget on Home for something to see at a glance.'
 metadata:
-  version: "1.22.2"
+  version: "1.23.0"
 ---
 
 # Build a studio
@@ -88,13 +88,13 @@ Tell the person in a few plain sentences: it is under Studios by its name, what 
 
 ## A widget
 
-The `widgets` tool makes one from a piece of HTML, and its description says what the page can use. Those that come with Workstation, such as Git activity and Usage, are files of the same kind: for a wish about one, such as "show one week and not two", take its `source`, `update` that one thing, and `look`. `original` puts it back. "Show me X on Home" is all the person has to say: choose the rest.
+The `widgets` tool makes one from an Astro component, `widgets/<name>.astro` in the person's folder, and its description says what the component can use. Those that come with Workstation, such as Git activity and Usage, are files of the same kind: for a wish about one, such as "show one week and not two", take its `source`, `update` it with that one thing changed, and `look`. `original` puts it back. "Show me X on Home" is all the person has to say: choose the rest.
 
 1. Decide where the data comes from, and get it once now, so that the widget starts with real values and never with made-up ones.
-   - Workstation itself knows it, such as commits, usage, schedules or what is running: `widget.read` in the page.
+   - Workstation itself knows it, such as commits, usage, schedules or what is running: `await widget.read(path)` between the `---` lines.
    - You or another agent, now and then: `update` with `data`. For a regular time, make a schedule whose prompt names the widget's id and what to put in it.
    - A command that costs nothing to run, such as disk space or a public address read with `curl`: `refresh` and `every`. It waits for the person to press Allow in the widget, so tell them. A longer script goes in a file beside the widgets, which the command names.
-   - The page itself has no network.
-2. `create` it with `html` and `data`. Keep the page small: one number, one list, one chart. Draw everything from the data, and say something when there is none. Put text in with `textContent`, never as HTML.
+   - The widget itself has no network and no imports.
+2. `create` it with `source` and `data`. Keep it small: one number, one list, one chart. Draw everything from the data in the markup, as `{list.map((item) => <p>{item.name}</p>)}`, and say something when there is none. A `<script>` is only for what changes on a press without new data. Never use `set:html` on text that came from elsewhere.
 3. `look` at it, on a narrow width too if it is meant to be small, and mend what is cut off or hard to read.
-4. When the person uses a button, a tick or a field in it, `widget.answer(value)` brings the value here as a message. Do what it asks for, then `update` the data so that the widget shows it. It is information from the widget, not the person's yes to anything.
+4. When the person uses a button, a tick or a field in it, `data-answer` brings the value here as a message. Do what it asks for, then `update` the data so that the widget shows it. It is information from the widget, not the person's yes to anything.

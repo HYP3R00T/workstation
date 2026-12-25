@@ -2,26 +2,30 @@
 // keeps away from what is guarded as Core does, and runs nothing of the studio's.
 import { text } from "node:stream/consumers";
 import { guard } from "../fence/guard.ts";
+import type { Answer } from "../shared/ask-program.ts";
 import { messageOf } from "../shared/errors.ts";
 import { buildCore, buildPage, buildWeb } from "./build.ts";
-import type { BuildAnswer, BuildOrder } from "./builds.ts";
+import type { Build, BuildOrder, Built } from "./builds.ts";
 import { studioStyles, webFolder } from "./styles.ts";
 
 const isPage = (web: string): boolean => /\.html?$/i.test(web);
 
-async function answer({ build, guarded }: BuildOrder): Promise<BuildAnswer> {
+async function answer({
+  build,
+  guarded,
+}: BuildOrder): Promise<Answer<Built<Build>>> {
   guard(guarded);
   const { folder, input, whole } = build;
   if (build.what === "core")
     return {
-      built: { file: await buildCore(folder, input, build.into, whole) },
+      made: { file: await buildCore(folder, input, build.into, whole) },
     };
   if (isPage(input))
     return {
-      built: { css: "", ...(await buildPage(build.id, folder, input, whole)) },
+      made: { css: "", ...(await buildPage(build.id, folder, input, whole)) },
     };
   return {
-    built: {
+    made: {
       code: await buildWeb(build.id, folder, input, whole),
       css: await studioStyles(webFolder(folder, input)),
       notes: [],
@@ -31,5 +35,7 @@ async function answer({ build, guarded }: BuildOrder): Promise<BuildAnswer> {
 
 const said = await answer(
   JSON.parse(await text(process.stdin)) as BuildOrder,
-).catch((error: unknown): BuildAnswer => ({ error: messageOf(error) }));
+).catch(
+  (error: unknown): Answer<Built<Build>> => ({ error: messageOf(error) }),
+);
 process.stdout.write(JSON.stringify(said), () => process.exit(0));

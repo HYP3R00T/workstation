@@ -20,6 +20,12 @@ beforeAll(async () => {
 });
 afterAll(() => s.close());
 
+const PUNE = `---
+export const title = "Weather in Pune";
+export const icon = "cloud-sun";
+export const size = [3, 3];
+---
+<p>{widget.data?.temp}</p>`;
 const widgets = (args: object) => s.tool(id, "widgets", args as never);
 const state = async () =>
   (await s.request<WidgetState>("GET", "/api/widgets")).body;
@@ -31,11 +37,8 @@ const on = async (surface: string) =>
 test("a widget is made and put on Home before another, and answers go to the conversation it was made in", async () => {
   const made = await widgets({
     action: "create",
-    title: "Weather in Pune",
-    icon: "cloud-sun",
-    html: "<p id=now></p><script>widget.onData((d)=>{now.textContent=d.temp})</script>",
+    source: PUNE,
     data: '{"temp":21}',
-    width: 3,
     before: "own/usage",
   });
   assert.equal(made.isError, false, made.text);
@@ -50,8 +53,7 @@ test("a widget is made and put on Home before another, and answers go to the con
   assert.deepEqual(widget?.size, [3, 3]);
   const second = await widgets({
     action: "create",
-    title: "Weather in Pune",
-    html: "<p>x</p>",
+    source: PUNE,
     on: "nowhere",
   });
   assert.match(second.text, /own\/weather-in-pune-2 .* on no page/);
@@ -73,13 +75,23 @@ test("an update changes only what it gives, and a command waits for the person",
   const waits = await widgets({
     action: "update",
     widget: "own/weather-in-pune",
-    refresh: "echo 5",
-    every: 30,
+    source: PUNE.replace(
+      "\n---",
+      '\nexport const refresh = "echo 5";\nexport const every = 30;\n---',
+    ),
   });
   assert.match(waits.text, /waits for the person to press Allow/);
   const now = await pune();
-  assert.equal(now?.title, "Weather in Pune");
+  assert.equal(now?.conversation, id);
   assert.equal(now?.refresh?.state, "off");
+  const wrong = await widgets({
+    action: "update",
+    widget: "own/weather-in-pune",
+    source: PUNE.replace("temp}", "temp"),
+  });
+  assert.equal(wrong.isError, true);
+  assert.match(wrong.text, /Line \d/);
+  assert.equal((await pune())?.version, now?.version);
 });
 
 test("any widget goes on a project's page, moves there and comes off", async () => {
@@ -117,12 +129,12 @@ test("any widget goes on a project's page, moves there and comes off", async () 
 
 test("one of Workstation's own is changed as any other, and put back as it came", async () => {
   const widget = "own/git-activity";
-  const { text: html } = await widgets({ action: "source", widget });
-  assert.match(html, /const DAYS = 14;/);
+  const { text: source } = await widgets({ action: "source", widget });
+  assert.match(source, /const DAYS = 14;/);
   const changed = await widgets({
     action: "update",
     widget,
-    html: html.replace("DAYS = 14", "DAYS = 7"),
+    source: source.replace("DAYS = 14", "DAYS = 7"),
   });
   assert.match(changed.text, /Changed from Workstation's own\./);
   const git = async () =>

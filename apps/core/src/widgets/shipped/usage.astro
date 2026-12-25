@@ -1,0 +1,42 @@
+---
+// Tokens spent lately, and what is left of each subscription.
+export const title = "Usage";
+export const icon = "activity";
+export const size = [6, 2];
+
+const DAYS = 7;
+const { days } = await widget.read(`/api/usage/days?count=${DAYS}`);
+const { subscriptions } = await widget.read("/api/usage/subscriptions");
+const tokens = days.slice(-DAYS).reduce((sum, day) => sum + (day.tokens ?? 0), 0);
+const count = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 0 });
+const time = (at) =>
+  new Date(at).toLocaleString(undefined, {
+    ...(new Date(at).toDateString() === new Date().toDateString() ? {} : { weekday: "short" }),
+    hour: "numeric",
+    minute: "2-digit",
+  });
+const span = (hours) => (hours > 48 ? `${Math.round(hours / 24)} days` : `${hours} hours`);
+const left = (usedPercent) => Math.max(0, Math.round(100 - usedPercent));
+---
+<button class="item" data-open="#/usage">
+  <span><span class="big">{count.format(tokens)}</span> <span class="muted">tokens in the last {DAYS} days</span></span>
+</button>
+{subscriptions.map(({ name, windows, out }) => (
+  <>
+    <div class="ends">
+      <span>{name}</span>
+      <span>{out && `At its limit${out.known ? " until" : ", next try"} ${time(out.until)}`}</span>
+    </div>
+    {windows
+      .filter(({ usedPercent }) => usedPercent !== undefined)
+      .map(({ hours, usedPercent, resetsAt }) => (
+        <>
+          <div class="ends muted">
+            <span>{span(hours)}</span>
+            <span>{left(usedPercent)}% left{resetsAt && `, resets ${time(resetsAt)}`}</span>
+          </div>
+          <progress max="100" value={left(usedPercent)} aria-label={`${name}, ${span(hours)}`}></progress>
+        </>
+      ))}
+  </>
+))}

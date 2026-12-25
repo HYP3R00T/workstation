@@ -1,0 +1,36 @@
+---
+// The newest answers, each conversation once.
+export const title = "Latest results";
+export const icon = "message-square";
+export const size = [12, 5];
+
+const SHOWN = 5;
+const COLORS = { answered: "success", failed: "destructive" };
+const { conversations, sections } = await widget.read("/api/workspace");
+const { events } = await widget.read("/api/activity?count=200");
+const last = new Map();
+for (const event of events.sort((a, b) => b.at - a.at))
+  if (event.kind === "answer" && !last.has(event.conversationId)) last.set(event.conversationId, event);
+const shown = conversations
+  .filter(
+    (item) =>
+      last.has(item.id) &&
+      !item.archived && !item.busy && item.sideOf === undefined && item.coordinatorOf === undefined &&
+      (widget.project === undefined ||
+        sections.some(({ id, projectId }) => id === item.sectionId && projectId === widget.project)),
+  )
+  .map(({ id, title }) => ({ id, title, ...last.get(id) }))
+  .sort((a, b) => b.at - a.at)
+  .slice(0, SHOWN);
+---
+{shown.length === 0 && <p class="muted">No results yet.</p>}
+{shown.map(({ conversationId, title, at, outcome, text }) => (
+  <button class="item" data-open={`#/c/${conversationId}`}>
+    <i class="dot" style={outcome in COLORS ? `background: var(--${COLORS[outcome]})` : ""} />
+    <span>
+      <b>{title}</b>
+      <em>{outcome === "stopped" ? "Stopped without an answer." : text}</em>
+    </span>
+    <small>{widget.ago(at)}</small>
+  </button>
+))}
