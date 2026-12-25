@@ -174,7 +174,7 @@ export function WidgetGrid({
   };
   return (
     <div className="@container flex min-w-0 flex-col gap-3">
-      <div className="flex max-w-full flex-wrap items-center gap-1 self-end rounded-lg bg-card/85 p-0.5 backdrop-blur-md">
+      <div className="flex max-w-full flex-wrap items-center gap-1 self-end rounded-lg bg-card/95 p-0.5">
         {problem === undefined ? null : (
           <p role="alert" className="px-2 text-xs text-destructive">
             {problem}

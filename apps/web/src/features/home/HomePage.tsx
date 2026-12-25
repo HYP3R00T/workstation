@@ -27,7 +27,7 @@ import { ScenePopover } from "./ScenePopover.tsx";
 /** How many pills name what needs you before the rest become a count. */
 const PILLS = 3;
 const PILL =
-  "flex h-7 items-center gap-2 rounded-full bg-black/45 px-3 text-xs text-white/90 ring-1 ring-white/10 backdrop-blur-md outline-none hover:bg-black/60 focus-visible:ring-2 focus-visible:ring-ring";
+  "flex h-7 items-center gap-2 rounded-full bg-black/60 px-3 text-xs text-white/90 ring-1 ring-white/10 outline-none hover:bg-black/75 focus-visible:ring-2 focus-visible:ring-ring";
 
 /** The scene behind Home, for the shell to draw under the rail and status bar. */
 export function HomeBackdrop() {
@@ -82,7 +82,7 @@ export function HomePage({
           size="sm"
           aria-label="Search"
           onClick={() => run("palette.show")}
-          className="absolute top-3 right-4 bg-black/30 text-white/80 ring-1 ring-white/10 backdrop-blur-md hover:bg-black/45 hover:text-white"
+          className="absolute top-3 right-4 bg-black/50 text-white/80 ring-1 ring-white/10 hover:bg-black/65 hover:text-white"
         >
           <SearchIcon />
           Search

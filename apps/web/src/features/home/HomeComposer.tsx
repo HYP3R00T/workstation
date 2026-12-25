@@ -74,7 +74,7 @@ export function HomeComposer({
   };
   return (
     <div className="w-full max-w-2xl">
-      <div className="rounded-2xl bg-background/80 p-2 shadow-2xl ring-1 ring-white/10 backdrop-blur-xl">
+      <div className="rounded-2xl bg-background/90 p-2 shadow-2xl ring-1 ring-white/10">
         <textarea
           {...KEPT_BOX}
           aria-label={`Message ${name}`}

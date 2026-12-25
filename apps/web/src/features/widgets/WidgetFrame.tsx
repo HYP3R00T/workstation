@@ -1,5 +1,6 @@
 // The quiet card around a widget: its icon and title, then what the widget draws. A widget that fails says so in its
-// own card and leaves the page alone.
+// own card and leaves the page alone. Nothing that scrolls over Home's scene blurs what is behind it (`backdrop-blur`): each
+// one is drawn anew in every frame of a scroll, and eleven of them took the desktop app from 145 frames a second to 34.
 import { ErrorBoundary } from "@workstation/ui";
 import type { ComponentType } from "react";
 import { NamedIcon } from "@/components/NamedIcon.tsx";
@@ -17,7 +18,7 @@ export function WidgetFrame({
     <section
       aria-label={info.title}
       data-widget={info.id}
-      className="flex h-full min-w-0 flex-col gap-3 rounded-xl bg-card/85 p-4 backdrop-blur-md"
+      className="flex h-full min-w-0 flex-col gap-3 rounded-xl bg-card/95 p-4"
     >
       <h2 className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
         <NamedIcon name={info.icon} />
