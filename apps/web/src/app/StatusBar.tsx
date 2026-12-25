@@ -5,12 +5,13 @@
 // they belong (the toolbox from the thread's bar, the terminal from the toolbox).
 import type { UpdateCheck, Workspace } from "@workstation/protocol";
 import { cn, ErrorLine, Hint, StatusDot, StatusIcon } from "@workstation/ui";
-import { ArrowUpCircleIcon, KeyRoundIcon, LayoutGridIcon } from "lucide-react";
+import { ArrowUpCircleIcon, KeyRoundIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { STATUS as CONNECTION } from "@/components/status.ts";
 import { shortClient } from "@/features/account/format.ts";
 import { useNeedsYou } from "@/features/inbox/inbox-entries.ts";
 import { newerText, useUpdate } from "@/features/preferences/use-update.tsx";
+import type { StudioView } from "@/features/studios/runtime.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import type { Status } from "@/state/connection.ts";
 import {
@@ -29,6 +30,7 @@ import { useSignIns } from "@/state/sign-ins.ts";
 import { MachinePopup } from "./MachinePopup.tsx";
 import { ModeMenu } from "./ModeMenu.tsx";
 import { PopupHeader, Readout, SEGMENT } from "./Readout.tsx";
+import { StudioSegment } from "./StudioSegment.tsx";
 import { TokensPopup } from "./TokensPopup.tsx";
 import { NeedsYouPopup, RunningPopup } from "./WorkPopups.tsx";
 
@@ -40,8 +42,8 @@ export function StatusBar({
 }: {
   status: Status;
   workspace?: Workspace | undefined;
-  /** The open studio's name, while one is on screen. */
-  studio?: string | undefined;
+  /** The studio on screen. */
+  studio?: StudioView | undefined;
   /** Opens a conversation: a parked question's, from its count. */
   onOpen?: (id: number) => void;
 }) {
@@ -153,12 +155,7 @@ export function StatusBar({
           {parked.length} parked
         </Segment>
       )}
-      {studio === undefined ? null : (
-        <Segment onClick={() => shell.selectActivity("studios")}>
-          <LayoutGridIcon className="size-3" />
-          {studio}
-        </Segment>
-      )}
+      {studio === undefined ? null : <StudioSegment view={studio} />}
       <div className="flex-1" />
       {newer.dialog}
       {update?.status === "behind" || update?.running === true ? (

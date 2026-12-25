@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useShortcut } from "@/commands/CommandProvider.tsx";
+import { closeStudio } from "@/features/studios/runtime.ts";
 import { type Activity, useShell } from "@/state/shell.ts";
 
 export function Rail({
@@ -44,7 +45,12 @@ export function Rail({
       shortcut={keys[activity]}
       active={shell.activity === activity}
       badge={badge}
-      onClick={() => shell.toggleActivity(activity)}
+      onClick={() => {
+        // From a studio, back to all of them.
+        if (activity === "studios" && shell.activity === activity)
+          closeStudio();
+        shell.toggleActivity(activity);
+      }}
     >
       {icon}
     </RailButton>

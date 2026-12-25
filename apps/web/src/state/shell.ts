@@ -40,9 +40,6 @@ export type Shell = {
   preferencesTab: PreferenceTab | undefined;
   openPreferences(tab?: PreferenceTab): void;
   closePreferences(): void;
-  /** The panel beside the conversation (agents, outputs, context): split into the main area, off by default. */
-  panelOpen: boolean;
-  togglePanel(open?: boolean): void;
   /** Whether the main area shows an open conversation: the panel and the setup sidebar belong to it, and hide elsewhere. */
   conversationPanes: boolean;
   /** Focus mode: every sidebar and the panel hidden, the main area alone. */

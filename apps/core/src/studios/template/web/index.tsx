@@ -47,7 +47,7 @@ export default function activate(ctx: StudioWebContext) {
     };
 
     return (
-      <div className="mx-auto flex w-full max-w-xl flex-col gap-4 p-6">
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-4 p-6 pb-24">
         <form className="flex gap-2" onSubmit={(event) => void add(event)}>
           <Input
             aria-label="New item"

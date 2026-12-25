@@ -26,18 +26,17 @@ import { useShell } from "@/state/shell.ts";
 import { placeOf } from "@/state/workspace.ts";
 import type { Conversation } from "./App.tsx";
 
-/** Opens Preferences when a project's settings page is asked for, and a command for the current project's. */
-/**
- * Loads the studios' screens once, and opens a studio's screen in the main area with a conversation of its project
- * beside it: the one open if it is in that project, else the project's latest, else a new one there.
- */
+/** Loads the studios' screens once, opens a studio's screen in the main area, and offers what studios do as commands. */
 export function StudiosHost({
   conversation,
   onShowChat,
+  stays,
 }: {
   conversation: Conversation;
   /** Opens the chat beside the studio. */
   onShowChat: () => void;
+  /** Set to the studio an agent showed: the chat stays with that agent (StudioStage.tsx). */
+  stays: { current: string | undefined };
 }) {
   const shell = useShell();
   const latest = useRef(conversation);
@@ -47,34 +46,15 @@ export function StudiosHost({
   useEffect(() => void refreshStudios(), []);
   useEffect(() => {
     setStudioNavigator(
-      (view) => {
+      () => {
         shell.closePreferences();
         shell.selectActivity("studios");
-        const current = latest.current;
-        const workspace = current.workspace;
-        const project = workspace?.projects.find(
-          (item) => item.studio === view.studio,
-        );
-        if (workspace === undefined || project === undefined) return;
-        if (placeOf(workspace, current.selected).project?.id === project.id)
-          return;
-        const sections = new Set(
-          workspace.sections
-            .filter((item) => item.projectId === project.id)
-            .map((item) => item.id),
-        );
-        const last = workspace.conversations
-          .filter(
-            (item) =>
-              item.archived !== true &&
-              item.sectionId !== undefined &&
-              sections.has(item.sectionId),
-          )
-          .sort((a, b) => b.updatedAt - a.updatedAt)[0];
-        if (last !== undefined) current.select(last.id);
-        else current.startDraft([...sections][0]);
+        stays.current = undefined;
       },
-      (id) => latest.current.select(id),
+      (id) => {
+        latest.current.select(id);
+        onShowChat();
+      },
     );
     // An agent shows a screen: only where the person is with that agent or in that studio, and their chat stays.
     onStudioShown((view, conversationId) => {
@@ -84,11 +64,12 @@ export function StudiosHost({
       if (!inStudio && latest.current.selected !== conversationId) return;
       setStudioView(view);
       if (inStudio) return;
+      stays.current = view.studio;
       shell.closePreferences();
       shell.selectActivity("studios");
       onShowChat();
     });
-  }, [shell, onShowChat]);
+  }, [shell, onShowChat, stays]);
   const { list, loaded } = useStudios();
   const commands = useMemo<Command[]>(
     () =>
@@ -156,6 +137,7 @@ export function StudiosHost({
   return null;
 }
 
+/** Opens Preferences when a project's settings page is asked for, and a command for the current project's. */
 export function ProjectSettingsHost({
   conversation,
 }: {

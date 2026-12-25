@@ -67,15 +67,23 @@ A studio's data is in `data/<id>/` in the owner's folder, never in its code. Its
 
 So a studio cannot do what only the owner may ([Safety](safety.md)). It can still use the owner's files and the network from its Core part.
 
+## On the screen
+
+A studio has everything between the rail and the status bar, and draws what it likes there, its own navigation included. Workstation adds no title row, side column or theme to it (`app/StudioStage.tsx`). The studio's name in the status bar opens a menu of its screens and the way back to all studios, which works also in a studio with no navigation.
+
+Over it lies a pill (`app/StudioPill.tsx`), the shortest way to its agent. It takes a message, grows with it up to four lines, and says in one line how the agent stands: working, done with the first line of the answer, or what it needs the person for. It never shows the whole answer. It can be dragged anywhere, stays there on this device, and grows away from the edge it is nearest to. Its first button opens the whole chat, its second turns on pointing: a press on any part of the screen then picks that part for the next message, so that "change this" needs no description.
+
+The whole chat is a panel on the left, whose width is kept, and takes the pill's place with what was typed. On a phone it covers the studio. Both are one conversation: the coordinator of the studio's project, each time the studio is opened. The menu at the panel's top changes it to Athena. Where an agent brought the person to the studio with `show`, its own conversation stays. Opening and closing the panel does not load the screen again.
+
 ## Working together
 
 A tool with `action` is something the person can do too, with the same code: a button on a screen (`ctx.actions.Button`), a call from a screen (`ctx.actions.run`), and a command in the palette when it needs no argument. There is no second list of what the person can do, so an agent is never behind. The line at the foot of the window says what came of it.
 
 A tool's answer is text for the model. It can give the same as `data` beside it, so nothing has to read numbers out of a sentence: its card in the chat gets it, a screen's code reads it with `ctx.actions.data`, and a script or a tool made of steps gets it in place of the text when the tool says its shape in `returns`. Core checks each answer against that shape.
 
-The person can also point at anything on a screen themselves ([Agents](agents.md)). A screen tells what is open or selected with `ctx.select({ label, detail })`. The label shows over the message box, where the person can take it off, and goes with the next message once; the agent reads the detail in a notice of its own beside the message, as information. Leaving the screen clears it.
+The person can also point at anything on a screen themselves ([Agents](agents.md)). A screen tells what is open or selected with `ctx.select({ label, detail })`. The label shows in the pill and over the message box, where the person can take it off, and goes with the next message once; the agent reads the detail in a notice of its own beside the message, as information. Leaving the screen clears it.
 
-An agent opens a screen, or moves it with new `params`, with the `studios` tool's `show`. It happens only in a window that has that conversation or that studio in view, and the chat stays beside it.
+An agent opens a screen, or moves it with new `params`, with the `studios` tool's `show`. It happens only in a window that has that conversation or that studio in view, and the chat opens beside it when they were not in the studio yet.
 
 ## Data
 

@@ -1,32 +1,20 @@
-// A studio's screen: the studio owns the centre under a breadcrumb (the studio, the screen), its screens listed in the
-// side column, and its chat beside it on demand.
-
+// A studio's screen, which fills what it is given: moving between its screens is the studio's own to draw.
 import {
   Button,
-  cn,
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-  Hint,
-  PageHeader,
 } from "@workstation/ui";
-import { LayoutGridIcon, MessageSquareIcon } from "lucide-react";
+import { LayoutGridIcon } from "lucide-react";
 import { useEffect } from "react";
 import { undo } from "./actions.tsx";
-import { PointButton } from "./PointButton.tsx";
 import { retryStudio, screensToCome, useStudios } from "./runtime.ts";
 import { StudioFrame } from "./StudioFrame.tsx";
 import { select } from "./selection.ts";
 
-export function StudioMain({
-  chatOpen,
-  onToggleChat,
-}: {
-  chatOpen: boolean;
-  onToggleChat: () => void;
-}) {
+export function StudioMain() {
   const { list, view, loaded } = useStudios();
   const studio = view === undefined ? undefined : loaded[view.studio];
   // An address that names only the studio opens its first screen.
@@ -89,49 +77,20 @@ export function StudioMain({
       </Empty>
     );
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <PageHeader
-        trail={[studio.info.name, screen.title]}
-        actions={
-          <>
-            <PointButton />
-            <Hint
-              label={
-                chatOpen ? "Hide the chat" : "Show the chat beside the studio"
-              }
-              render={
-                <button
-                  type="button"
-                  aria-pressed={chatOpen}
-                  aria-label={chatOpen ? "Hide the chat" : "Show the chat"}
-                  onClick={onToggleChat}
-                  className={cn(
-                    "grid size-7 place-items-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4",
-                    chatOpen && "bg-muted text-foreground",
-                  )}
-                />
-              }
-            >
-              <MessageSquareIcon />
-            </Hint>
-          </>
-        }
+    // This mark, and the one above, are for Core's `studio_screen` tool, which looks at the screen alone.
+    <div
+      data-studio-screen={screen.id}
+      data-studio={view.studio}
+      className="h-full overflow-auto"
+    >
+      <StudioFrame
+        studio={studio}
+        part={{
+          kind: "screen",
+          id: screen.id,
+          props: { params: view.params },
+        }}
       />
-      {/* This mark, and the one above, are for Core's `studio_screen` tool, which looks at the screen alone. */}
-      <div
-        data-studio-screen={screen.id}
-        data-studio={view.studio}
-        className="min-h-0 flex-1 overflow-auto"
-      >
-        <StudioFrame
-          studio={studio}
-          part={{
-            kind: "screen",
-            id: screen.id,
-            props: { params: view.params },
-          }}
-        />
-      </div>
     </div>
   );
 }

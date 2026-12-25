@@ -23,7 +23,13 @@ import {
   useStudios,
   waitsForYes,
 } from "./runtime.ts";
-import { studioCover as cover } from "./StudiosList.tsx";
+
+/** A cover from the studio's name: two hues of the same seed, so each studio keeps its own. */
+function cover(name: string): string {
+  let hash = 0;
+  for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) % 360;
+  return `linear-gradient(135deg, oklch(0.55 0.13 ${hash}), oklch(0.32 0.09 ${(hash + 60) % 360}))`;
+}
 
 export function StudiosGallery() {
   const shell = useShell();
