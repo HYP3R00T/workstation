@@ -35,12 +35,12 @@ function overrides(read: Read): ExtraSettings {
 }
 
 export function harnessSettingsFrom(read: Read): ExtraSettings {
-  const queue = ["one-at-a-time", "all"] as const;
+  // What Durable does by itself is left out, so an engine override of it still counts.
+  const queue = ["all"] as const;
   const chosen = {
     steeringMode: oneOf(read, "queue.steering", queue),
     followUpMode: oneOf(read, "queue.followUp", queue),
     afterFailedRun: oneOf(read, "queue.afterFailedRun", [
-      "keep",
       "continue",
       "withdraw",
     ] as const),
