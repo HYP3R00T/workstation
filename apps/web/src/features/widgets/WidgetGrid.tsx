@@ -376,7 +376,7 @@ function AddWidget({
       <PopoverContent
         align="end"
         aria-label="Add a widget"
-        className="max-h-(--available-height) w-64 gap-0 overflow-y-auto p-1"
+        className="max-h-(--available-height) w-max max-w-(--available-width) min-w-64 gap-0 overflow-y-auto p-1"
       >
         {widgets.map((widget) => (
           <div key={widget.info.id} className="flex items-center">

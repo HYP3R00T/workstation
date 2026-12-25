@@ -116,6 +116,8 @@ export type SettingApplies = "live" | "next-request" | "restart" | "creation";
 
 /** The programs agents can run on. */
 export type RunsOn = "claude-code" | "pi";
+/** The context limit Claude Code goes by itself, in tokens: only for showing where its default stands. */
+export const CLAUDE_USUAL_CONTEXT = "400000";
 
 type Base = {
   key: string;
@@ -694,12 +696,17 @@ export const SETTINGS = [
     default: "default",
     // Claude Code takes no notice of a limit below 100K.
     options: [
-      { value: "default", label: "Claude's default (recommended)" },
-      { value: "100000", label: "100K tokens" },
-      { value: "200000", label: "200K tokens" },
-      { value: "300000", label: "300K tokens" },
-      { value: "500000", label: "500K tokens" },
-      { value: "1000000", label: "1M tokens" },
+      { value: "default", label: "Claude's default" },
+      { value: "100000", label: "100K" },
+      { value: "200000", label: "200K" },
+      { value: "300000", label: "300K" },
+      { value: "400000", label: "400K" },
+      { value: "500000", label: "500K" },
+      { value: "600000", label: "600K" },
+      { value: "700000", label: "700K" },
+      { value: "800000", label: "800K" },
+      { value: "900000", label: "900K" },
+      { value: "1000000", label: "1M" },
     ],
     custom: true,
   },

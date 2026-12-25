@@ -17,6 +17,7 @@ import {
   PageHeaderExample,
   PanelHeaderExample,
   PickersExample,
+  RecommendedMarkExample,
   SectionExample,
   SegmentedExample,
   SettingsRowExample,
@@ -107,6 +108,15 @@ const ENTRIES: readonly GalleryEntry[] = [
     source: `${UI}/InfoTip.tsx`,
     from: "@workstation/ui",
     example: InfoTipExample,
+    width: 420,
+  },
+  {
+    id: "recommended-mark",
+    title: "RecommendedMark",
+    tier: 2,
+    source: `${UI}/RecommendedMark.tsx`,
+    from: "@workstation/ui",
+    example: RecommendedMarkExample,
     width: 420,
   },
   {

@@ -221,7 +221,7 @@ export function ModelControl({
         side="top"
         align="end"
         sideOffset={8}
-        className="w-72 gap-0 p-1"
+        className="w-max max-w-(--available-width) min-w-72 gap-0 p-1"
       >
         <div className="flex max-h-[22rem] flex-col overflow-y-auto">
           {groups.map((group) => (

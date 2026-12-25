@@ -17,6 +17,7 @@ export * from "./components/Onboarding.tsx";
 export * from "./components/PageHeader.tsx";
 export * from "./components/PanelHeader.tsx";
 export * from "./components/pickers.tsx";
+export * from "./components/RecommendedMark.tsx";
 export * from "./components/Reorder.tsx";
 export * from "./components/Section.tsx";
 export * from "./components/Segmented.tsx";

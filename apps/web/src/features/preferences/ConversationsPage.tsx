@@ -3,7 +3,10 @@
 // notices for the agents (Habits), whether file changes can be undone (Files), and how archived conversations go (Archive), with the archived ones listed to restore or delete.
 
 import type { ConversationInfo, Workspace } from "@workstation/protocol";
-import { settingDefinition } from "@workstation/protocol/settings";
+import {
+  CLAUDE_USUAL_CONTEXT,
+  settingDefinition,
+} from "@workstation/protocol/settings";
 import {
   Empty,
   EmptyHeader,
@@ -92,6 +95,16 @@ export function ConversationsPage({
             }
           />
           <SliderSetting
+            settingKey="claudeCode.contextLimit"
+            usual={{
+              value: "default",
+              label: "Claude's default",
+              at: CLAUDE_USUAL_CONTEXT,
+            }}
+            ticks={["100000", CLAUDE_USUAL_CONTEXT, "1000000"]}
+            format={(label) => `${label} tokens`}
+          />
+          <SliderSetting
             settingKey="context.summarizeAt"
             recommended={["80", "85", "90"]}
             recommendedText="Recommended: 80–90%"
@@ -99,7 +112,6 @@ export function ConversationsPage({
           />
           <DeclaredRows
             keys={[
-              "claudeCode.contextLimit",
               "agent.autoCompaction",
               "agent.compactionBackground",
               "agent.compactionKeepRecent",

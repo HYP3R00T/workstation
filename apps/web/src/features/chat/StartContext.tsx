@@ -124,7 +124,10 @@ export function StartContext({
             </span>
             <ChevronDownIcon className="size-3 opacity-60" />
           </PopoverTrigger>
-          <PopoverContent align="start" className="w-64 gap-0 p-1">
+          <PopoverContent
+            align="start"
+            className="w-max max-w-(--available-width) min-w-64 gap-0 p-1"
+          >
             {/* biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: a list of options is the ARIA listbox pattern */}
             <ul className="max-h-64 overflow-y-auto" role="listbox">
               {projects.map((item) => (
@@ -206,7 +209,7 @@ function MachineChip() {
         {LOCAL_MACHINE.name}
         <ChevronDownIcon className="size-3 opacity-60" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-56">
+      <DropdownMenuContent align="start" className="min-w-56">
         <DropdownMenuGroup>
           <DropdownMenuLabel>Run on</DropdownMenuLabel>
           <DropdownMenuRadioGroup value={LOCAL_MACHINE.id}>
@@ -247,7 +250,7 @@ function MoreMenu({
       >
         <MoreHorizontalIcon />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-60">
+      <DropdownMenuContent align="start" className="min-w-60">
         {sections.length > 1 ? (
           <>
             <DropdownMenuGroup>
