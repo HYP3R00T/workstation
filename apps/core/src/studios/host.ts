@@ -411,13 +411,12 @@ export class StudioHost {
 
   /** The bundle of a studio's screens, and their styles: the Tailwind classes they use, and their own CSS. */
   web(id: string): { code: string; css: string } {
-    const { manifest, web } = this.#entry(id);
-    if (web.code === undefined)
-      throw new StudioError(
-        404,
-        web.error ?? `${manifest.name} has no screens built.`,
-      );
-    return { code: web.code, css: web.css };
+    return this.#entry(id).web.bundle();
+  }
+
+  /** The page of a widget it brings as a file. */
+  widgetPage(id: string, widget: string, dark: boolean): Promise<string> {
+    return this.#entry(id).widgets.page(widget, dark);
   }
 
   /** Calls one of a running studio's routes. */

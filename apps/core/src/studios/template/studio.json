@@ -6,5 +6,12 @@
   "api": 1,
   "core": "core/index.ts",
   "web": "web/index.tsx",
-  "widgets": [{ "id": "open", "title": "My studio", "icon": "list" }]
+  "widgets": [
+    {
+      "id": "open",
+      "title": "My studio",
+      "icon": "list",
+      "file": "widgets/open.astro"
+    }
+  ]
 }

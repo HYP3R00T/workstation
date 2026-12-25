@@ -7,10 +7,13 @@ export default function activate(ctx: StudioContext) {
   ctx.db.migrate(TABLES);
 
   ctx.routes.get("/items", () => listItems(ctx.db));
-  ctx.routes.post("/done", (request) => {
+  const done: Parameters<typeof ctx.routes.post>[1] = (request) => {
     const { id, done } = request.body as { id: number; done: boolean };
     setDone(ctx.db, id, done);
-  });
+  };
+  ctx.routes.post("/done", done);
+  // What the person presses in the widget `open` comes here.
+  ctx.routes.post("/widgets/open", done);
 
   ctx.tools.register<{ text: string }>({
     name: "add_item",

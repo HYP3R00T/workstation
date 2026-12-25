@@ -3,10 +3,14 @@
 import type { WidgetInfo } from "@workstation/protocol";
 import type { Component, StudioWidgetProps } from "@workstation/studio-api";
 import { createElement, useMemo } from "react";
+import { readable, studioPath } from "@/features/studios/frame-paths.ts";
 import { useStudios } from "@/features/studios/runtime.ts";
 import { StudioFrame } from "@/features/studios/StudioFrame.tsx";
+import { call } from "@/lib/api.ts";
 import { OwnWidgetView } from "./OwnWidgetView.tsx";
 import { useWidgetState } from "./surfaces.ts";
+import { WidgetPage } from "./WidgetPage.tsx";
+import { isApp } from "./widget-reads.ts";
 
 export type Widget = {
   info: WidgetInfo;
@@ -14,6 +18,7 @@ export type Widget = {
 };
 
 const views = new Map<string, Widget["component"]>();
+const files = new Map<string, Widget["component"]>();
 
 /** One component for each widget of a studio. */
 function studioView(studio: string, id: string): Widget["component"] {
@@ -40,6 +45,34 @@ function studioView(studio: string, id: string): Widget["component"] {
   return view;
 }
 
+/** One component for each widget of a studio that is a file. It needs none of the studio's screens. */
+function fileView(studio: string, id: string): Widget["component"] {
+  const name = id.slice(studio.length + 1);
+  const address = (path: string) =>
+    isApp(path) ? readable(path) : studioPath(studio, path);
+  const view =
+    files.get(id) ??
+    ((props: StudioWidgetProps) => {
+      const info = useStudios().loaded[studio]?.info.widgets?.find(
+        (item) => item.id === id,
+      );
+      if (info?.page === undefined) return null;
+      return createElement(WidgetPage, {
+        id,
+        title: info.title,
+        page: `/api/studios/${studio}/widgets/${name}/page`,
+        version: info.page,
+        projectId: props.projectId,
+        address,
+        studio,
+        onAnswer: (value) =>
+          call("POST", studioPath(studio, `/widgets/${name}`), value),
+      });
+    });
+  files.set(id, view);
+  return view;
+}
+
 /** One component for each of the owner's own widgets, kept so that a change of the list does not start them again. */
 function viewOf(id: string): Widget["component"] {
   const view =
@@ -59,12 +92,13 @@ export function useWidgets(): ReadonlyMap<string, Widget> {
       new Map(
         [
           ...Object.values(loaded).flatMap(({ info, web, error }) =>
-            web === undefined && error === undefined
-              ? []
-              : (info.widgets ?? []).map((item) => ({
-                  info: item,
-                  component: studioView(info.id, item.id),
-                })),
+            (info.widgets ?? []).flatMap((item) =>
+              item.page !== undefined
+                ? [{ info: item, component: fileView(info.id, item.id) }]
+                : web === undefined && error === undefined
+                  ? []
+                  : [{ info: item, component: studioView(info.id, item.id) }],
+            ),
           ),
           ...(made ?? []).map((info) => ({ info, component: viewOf(info.id) })),
         ].map((widget) => [widget.info.id, widget]),

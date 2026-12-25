@@ -3,11 +3,11 @@
 A widget is a card on Home or on a project's page. All are shown in the same way, whoever made them: `packages/protocol/src/widgets.ts` describes one, and `apps/web/src/features/widgets` keeps the list and draws the frame.
 
 - **Files** in the `widgets/` folder of the owner's. Workstation puts its own there too, such as Usage and Git activity, so an agent changes those as it changes one it wrote, without touching Workstation's code: see [One file](#one-file).
-- **A studio's** are named in its `studio.json` and drawn by its web part with `ctx.widgets.add(id, component)`.
+- **A studio's** are named in its `studio.json`: a file in its folder ([A studio's file](#a-studios-file)), or drawn by its web part with `ctx.widgets.add(id, component)`.
 
 A widget has an id that says where it is from (`own/usage`, `reading/queue`), a title, a Lucide icon and a size: its width in twelfths of the page and its height in rows. It draws only its content; the frame with the title is drawn around it, and one that fails says so in its own card. A widget from a file may be idle, as Working now is while nothing works, and then takes no place; it goes on in the background, so that it can come back.
 
-A studio's widget reads the studio's own routes with `ctx.api`, or a few of Workstation's with `ctx.workstation.get`, which only reads (`frame-paths.ts` lists them).
+A widget its web part draws reads the studio's own routes with `ctx.api`, or a few of Workstation's with `ctx.workstation.get`, which only reads (`frame-paths.ts` lists them).
 
 ## Where they sit
 
@@ -51,6 +51,12 @@ The page runs apart, as HTML cards in the chat do: a frame with an origin of its
 They are in `apps/core/src/widgets/shipped`, and Core copies them to the owner's folder when it starts. `widgets/.shipped` there holds the mark of each text it wrote. A file that still has that mark is brought up to date with a new Workstation; a changed one is kept. **Customize** then shows the way back to the original on that widget, in colour when a newer one has come, and the tool has it as the action `original`. The text that was there is kept beside it as `<name>.changed.astro`. One the owner deleted stays away. Changes are not merged: a merge of two pages by lines is right too seldom, and an agent that is asked can read both.
 
 Widgets were HTML files until Workstation 0.2. Core no longer reads those and leaves them where they are, because the version before, to which an update can go back, does.
+
+## A studio's file
+
+A widget in `studio.json` with a `file`, such as `widgets/open.astro`, is the same kind of component, compiled and shown in the same way (`studios/widget-files.ts`). What it is stands in `studio.json`. `widget.read("/items")` reads the studio's own route, and one that starts with `/api/` reads Workstation. An answer goes to the studio's route `POST /widgets/<id>`, not to a conversation. It takes no command and no data file: its studio has both.
+
+It costs less than one the web part draws. That one says every five minutes that someone looks, so a widget on Home would keep its studio's process for as long as Home shows. This one reads when it opens and when the studio says that its data changed, and otherwise lets it rest.
 
 ## In a project and in the chat
 

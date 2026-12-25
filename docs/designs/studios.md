@@ -25,7 +25,7 @@ Beside `core` and `web`, `studio.json` can name these. Each shows up where Works
 
 | Part        | In `studio.json`                                           | Where it goes                                                                                      |
 | ----------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `widgets`   | A title, an icon and a size; the web part draws each       | Home and project pages ([Widgets](widgets.md))                                                     |
+| `widgets`   | A title, an icon, a size and an Astro file, or the web part draws it | Home and project pages ([Widgets](widgets.md))                                                     |
 | `skills`    | A folder with a folder per skill                           | The skills, with their switches                                                                    |
 | `agents`    | A folder of agent profiles                                 | The agents, with their switches                                                                    |
 | `tools`     | A folder of tools made of a script                         | The tools of every conversation. Each waits for the owner's yes to its file                       |

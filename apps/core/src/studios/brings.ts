@@ -50,16 +50,16 @@ export const partsOf = (manifest: StudioManifest): StudioPart[] =>
   );
 
 /** Its widgets, as every page that shows widgets knows them. */
-export const widgetsOf = ({
-  id,
-  name,
-  widgets,
-}: StudioManifest): WidgetInfo[] | undefined =>
-  widgets?.map((widget) => ({
+export const widgetsOf = (
+  { id, name, widgets }: StudioManifest,
+  page: number,
+): WidgetInfo[] | undefined =>
+  widgets?.map(({ file, ...widget }) => ({
     size: WIDGET_SIZE,
     ...widget,
     id: `${id}/${widget.id}`,
     studio: name,
+    ...(file === undefined ? {} : { page }),
   }));
 
 function rootsFrom(on: readonly On[]): StudioRoots["list"] {

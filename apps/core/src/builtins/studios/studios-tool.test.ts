@@ -123,6 +123,7 @@ test("an agent makes a studio, reads its errors and switches it without asking, 
     "core",
     "studio.json",
     "web",
+    "widgets",
   ]);
   assert.match(made.text, new RegExp(folder));
   const again = await studios(here, { action: "create", name: "Video editor" });

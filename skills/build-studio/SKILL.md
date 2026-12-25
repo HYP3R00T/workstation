@@ -2,7 +2,7 @@
 name: build-studio
 description: 'Build or change a studio, a small app inside Workstation for work such as editing videos or tracking reading, or a widget on Home for something to see at a glance.'
 metadata:
-  version: "1.24.0"
+  version: "1.25.0"
 ---
 
 # Build a studio
@@ -66,7 +66,7 @@ What to know:
 A studio can also bring other parts, and can be only those, with no code. Name them in `studio.json`; the types file says how each is written.
 
 - `skills`, `agents`, `hooks`, `tools`, `mcp`: folders in the studio, written as everywhere else (skill `workstation`). Use a skill for knowledge, not a tool.
-- `widgets`: cards for Home and projects' pages, for what the person wants to see without opening the studio. Name each in `studio.json` with a title, a Lucide `icon` and a `size`, and draw it in the web part with `ctx.widgets.add(id, component)`. Then put it on Home with the `widgets` tool.
+- `widgets`: cards for Home and projects' pages, for what the person wants to see without opening the studio. Name each in `studio.json` with a title, a Lucide `icon`, a `size` and its `file`, such as `widgets/open.astro`: an Astro component, written as under "A widget", without the `export const` lines. `await widget.read("/items")` reads the studio's own route, the widget is drawn again when the data changes, and `data-answer` sends its value to the route `POST /widgets/<id>`. Unlike one the web part draws with `ctx.widgets.add(id, component)`, such a file lets the studio shut down while the widget stays on show, so use that way only for what a file cannot do. Then put it on Home with the `widgets` tool.
 - `settings`: what the person sets in Preferences, Studios, such as a size or an account's key (`"type": "secret"`). Read them with `ctx.settings.get`. Never ask for a key in the chat.
 - `commands`: entries in the command palette that open a screen or send a prompt.
 - `schedules`: prompts at a time. They, and hooks, stay off until the person switches them on: say where (Schedules; Preferences, Hooks).

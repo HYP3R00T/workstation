@@ -104,6 +104,11 @@ export type StudioWidget = {
   icon?: string;
   /** Its width in twelfths of the page and its height in rows of about 90 pixels. `[4, 3]` if absent. */
   size?: [number, number];
+  /**
+   * An Astro component in the studio's folder, such as `widgets/now.astro`, that draws it. Absent: the web part draws it
+   * with `ctx.widgets.add`, which keeps the studio awake while the widget shows.
+   */
+  file?: string;
 };
 
 export type StudioSetting = {

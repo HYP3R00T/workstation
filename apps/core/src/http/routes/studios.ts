@@ -104,6 +104,11 @@ export function studiosRoutes({ on, options }: Api): void {
   on("POST", "/api/studios/:id/open", async (_, id) => {
     await studios().open(id);
   });
+  on("GET", "/api/studios/:id/widgets/:widget/page", async (c, id, widget) =>
+    c.sendApart(
+      await studios().widgetPage(String(id), String(widget), c.flag("dark")),
+    ),
+  );
   on("POST", "/api/studios/:id/reload", (_, id) => studios().reload(id));
   on(
     "GET",
