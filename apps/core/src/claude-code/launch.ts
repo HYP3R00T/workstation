@@ -18,6 +18,8 @@ export type Start = {
   model: string;
   effort: string | undefined;
   tools: readonly Tool[];
+  /** What its helpers may use of the tools Claude Code has itself, by Workstation's names. */
+  helpers: ReadonlySet<string>;
   instructions: string;
   /** Its instructions take the place of those the saved session began with. */
   anew: boolean;
@@ -38,9 +40,18 @@ export const signatureOf = (start: Start): string =>
       description,
       parameters,
     ]),
+    [...start.helpers],
     start.servers,
     start.plugins,
   ]);
+
+/** The names of the tools a conversation has itself. */
+export const offeredBy = ({ tools }: Pick<Start, "tools">): Set<string> =>
+  new Set(tools.map(({ name }) => name));
+
+/** Claude Code's own tools for this start: one list for the conversation and its helpers, which the hooks tell apart. */
+export const ownTools = (start: Pick<Start, "tools" | "helpers">): string[] =>
+  toolsFor(new Set([...offeredBy(start), ...start.helpers]));
 
 /** Starts it. `way` is where it finds Workstation (door.ts). */
 export function launch(
@@ -104,10 +115,7 @@ export function launch(
     ...["--output-format", "stream-json"],
     "--verbose",
     "--include-partial-messages",
-    ...[
-      "--tools",
-      toolsFor(new Set(start.tools.map(({ name }) => name))).join(","),
-    ],
+    ...["--tools", ownTools(start).join(",")],
     ...["--settings", settings],
     // The person's own settings, memory files and hooks for Claude Code stay out of Workstation's conversations.
     ...["--setting-sources", ""],

@@ -2,7 +2,7 @@
 // Stands in for the installed Claude Code in tests: the same command line, the same lines in and out, the same questions
 // to Workstation's hooks and MCP server, and a transcript it goes on from. No model answers. A message says what it does:
 // `NAT Bash {"command":"ls"}` takes a step of Claude Code's own, `RUN ask_human {…}` calls one of Workstation's tools,
-// each on a line of its own, and anything else is repeated.
+// each on a line of its own, and anything else is repeated. `NAT Agent {"prompt":"NAT Write {…}"}` has a helper take one.
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import {
@@ -179,8 +179,22 @@ function does(name: string, input: Input): Promise<Result> {
   });
 }
 
-async function step(id: string, name: string, input: Input): Promise<Result> {
-  const about = { tool_name: name, tool_use_id: id, tool_input: input };
+const own = new Set((flag("--tools") ?? "").split(","));
+
+async function step(
+  id: string,
+  name: string,
+  input: Input,
+  agent?: string,
+): Promise<Result> {
+  if (!name.startsWith("mcp__") && !own.has(name))
+    return { content: `No such tool available: ${name}`, is_error: true };
+  const about = {
+    tool_name: name,
+    tool_use_id: id,
+    tool_input: input,
+    ...(agent === undefined ? {} : { agent_id: agent }),
+  };
   const may = await ask("PreToolUse", about);
   if (may.permissionDecision !== "allow")
     return { content: may.permissionDecisionReason ?? "", is_error: true };
@@ -197,7 +211,12 @@ async function step(id: string, name: string, input: Input): Promise<Result> {
     });
     return { content: result?.content, is_error: result?.isError === true };
   }
-  const came = await does(name, may.updatedInput ?? input);
+  const [, inner = "", with_ = "{}"] =
+    /^NAT (\w+) (\{.*\})$/.exec(String(input.prompt)) ?? [];
+  const came =
+    name === "Agent"
+      ? await step(`${id}-1`, inner, JSON.parse(with_) as Input, "helper-1")
+      : await does(name, may.updatedInput ?? input);
   const after = await ask(
     came.is_error ? "PostToolUseFailure" : "PostToolUse",
     {

@@ -4,7 +4,9 @@ import type { ClaudeOps } from "../../claude-code/claude-code.ts";
 import { maskSecrets } from "../../secrets/store.ts";
 import type { ToolCatalog } from "../../tools/catalog.ts";
 import type { ConversationOptions } from "../options.ts";
+import { workerDraft } from "../workspace.ts";
 import type { HostParts } from "./parts.ts";
+import { SIDE_LACKS } from "./tool-switches.ts";
 
 export function claudeOps(
   host: () => HostParts | undefined,
@@ -27,6 +29,22 @@ export function claudeOps(
       folder: folderOf(id),
       secrets: secrets?.values(host()?.store.projectIdOf(id)) ?? {},
     }),
+    // The same as a worker's on pi: a coordinator's own files are off, its helpers' are not.
+    helperTools: (id) => {
+      const { store, tools: switches } = now();
+      const stored = store.find(id);
+      return new Set(
+        (stored === undefined
+          ? []
+          : switches.toolsFor(store.state, workerDraft(stored))
+        )
+          .map(({ name }) => name)
+          .filter(
+            (name) =>
+              stored?.sideOf === undefined || !SIDE_LACKS.includes(name),
+          ),
+      );
+    },
     helperStep: async (id, tool, args) => {
       const said = await now().hooks.run(
         "before-tool",

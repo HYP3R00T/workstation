@@ -85,7 +85,24 @@ export const DONE_THERE: ReadonlySet<string> = new Set([
   OTHER_STEP,
 ]);
 
-/** The tools Claude Code is started with, for a conversation that has these of Workstation's. */
+/** Which of Workstation's switches one of Claude Code's own tools goes by; undefined for one that has none. */
+export const switchOf = (name: string): string | undefined =>
+  name === "NotebookEdit" ? "edit" : STEPS[name]?.ours;
+
+/** The names in Claude Code of the tools in `now` that are not in `before`. */
+export const newNames = (
+  before: ReadonlySet<string>,
+  now: ReadonlySet<string>,
+): string[] =>
+  [...now]
+    .filter((name) => !before.has(name))
+    .map(
+      (name) =>
+        Object.keys(STEPS).find((step) => STEPS[step]?.ours === name) ??
+        OWN + name,
+    );
+
+/** The tools Claude Code is started with, where these of Workstation's are for the conversation or its helpers. */
 export const toolsFor = (offered: ReadonlySet<string>): string[] => [
   ...Object.entries(STEPS).flatMap(([name, { ours }]) =>
     offered.has(ours) ? [name] : [],

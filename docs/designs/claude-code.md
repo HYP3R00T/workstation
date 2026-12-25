@@ -30,6 +30,7 @@ Claude Code is a provider to pi (`claude-code/claude-code.ts`), so Durable keeps
 - **Its steps are Durable's tool calls**, under Workstation's names (`names.ts`). Before a step, Claude Code asks Core through a hook and waits. Durable's own machinery decides: switches, the owner's hooks, cards. Then Claude Code takes the step, and Durable records what came of it (`extension.ts`).
 - **Workstation's own tools** are an MCP server in Core (`door.ts`), open only to that process, with a word that only it has. Tools that are rarely used are named and loaded when needed.
 - **At the end of a round of steps** Claude Code waits until Durable goes on, so a message written meanwhile, or a changed instruction, goes along.
+- **A tool that is switched on** during a turn is there for the next step. One that Claude Code was not started with, it cannot get while it runs: Core ends it after the round and goes on with the saved session.
 - **Instructions** are the ones pi gets, plus a short note on names. A changed paragraph is told as a note, so that the cached beginning stays. Only when something was taken away does a session get its instructions anew.
 - **Core's small questions**, such as a title, are a process each, without tools and with nothing saved (`one-shot.ts`).
 
@@ -39,7 +40,7 @@ Claude Code itself runs outside the fence, as the program the owner installed. W
 
 - Its commands run in the fence: Core puts the fence's own command in place of the one Claude Code was about to run.
 - The files it reads and writes are checked first, and a refusal names `ask_to_change`. The check comes before the step, so a link that changes in between is not caught, as it is with Core's own file tools.
-- Its helpers take the same way, and cannot use Workstation's own tools.
+- Its helpers take the same way, and cannot use Workstation's own tools. Of Claude Code's own they have what a worker has on pi, so a coordinator's helper edits files though the coordinator does not. Claude Code has one list of tools for both, so the check before a step tells them apart.
 - Its settings and sign-in, `~/.claude`, `~/.claude.json` and the other accounts' folders, cannot be changed by an agent.
 - Its MCP servers and plugins run as they do in Claude Code: outside the fence, since the owner put them there.
 
