@@ -81,7 +81,7 @@ export type FromFrame =
   | { say: "drawn" }
   | { say: "height"; height: number }
   | { say: "open"; screen: string; params?: Record<string, string> }
-  | { say: "conversation"; id: number }
+  | { say: "conversation"; id: number; draft?: string }
   | { say: "select"; selection?: { label: string; detail?: string } }
   /** What the person pointed at; nothing when they want to stop. */
   | { say: "picked"; part: PagePart | undefined }

@@ -105,7 +105,7 @@ export const screensToCome = (
 /** How a studio's `open` reaches the shell: the app sets it once. */
 export function setStudioNavigator(
   go: (view: StudioView) => void,
-  conversation: (id: number) => void,
+  conversation: NonNullable<typeof openConversation>,
 ): void {
   navigate = go;
   openConversation = conversation;
@@ -121,7 +121,9 @@ export function onStudioShown(listener: NonNullable<typeof shown>): void {
 /** Puts a view on the screen without going anywhere. */
 export const setStudioView = (view: StudioView) => set({ view });
 
-let openConversation: ((id: number) => void) | undefined;
+let openConversation:
+  | ((studio: string, id: number, draft?: string) => void)
+  | undefined;
 
 export function openStudio(view: StudioView): void {
   set({ view });
@@ -152,7 +154,12 @@ export function studioCard(
   return undefined;
 }
 
-export const openStudioConversation = (id: number) => openConversation?.(id);
+/** Opens a conversation beside a studio, with `draft` in its message box. */
+export const openStudioConversation = (
+  studio: string,
+  id: number,
+  draft?: string,
+) => openConversation?.(studio, id, draft);
 
 /** Hears a studio's events; returns what stops it. */
 export function listen(

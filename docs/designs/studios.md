@@ -93,6 +93,10 @@ A tool's answer is text for the model. It can give the same as `data` beside it,
 
 The person can also point at anything on a screen themselves ([Agents](agents.md)). A screen tells what is open or selected with `ctx.select({ label, detail })`. The label shows in the pill and over the message box, where the person can take it off, and goes with the next message once; the agent reads the detail in a notice of its own beside the message, as information. Leaving the screen clears it.
 
+A button on a screen can have the agent do something in two ways. With `ctx.conversations.send` in the Core part the text goes off at once. With `ctx.openConversation(id, { draft })` in the web part it only waits in the message box, to be changed and sent or not. Which of the two is the studio's choice for each button. At once is the usual one, for a request that is complete as it is and easy to take back or repeat. The box is for a text the person will want to add to, and for work that is long, costly or hard to undo.
+
+A text sent at once stands on the person's side of the conversation, above the answer, with the studio's name under it (`Transcript.tsx`). That is only how it looks. For the agent it stays the studio's message, with `system` trust: agents may have written the studio's code, so its words approve nothing ([Athena and projects](athena-and-projects.md)). A text from the box is the person's own, as they saw it and sent it. So a studio can put one there only in a conversation of its own project, and only by a press in its frame, never while the person types elsewhere. It goes before what is typed there already, of which nothing is lost.
+
 An agent opens a screen, or moves it with new `params`, with the `studios` tool's `show`. It happens only in a window that has that conversation or that studio in view, and the chat opens beside it when they were not in the studio yet.
 
 ## Data

@@ -15,11 +15,15 @@ export function finalAnswer(items: readonly Item[]): Answer | undefined {
     : undefined;
 }
 
-/** Athena handoffs, and what was written in a preview, have their own provenance and should not be hidden in activity. */
-export function visibleHandoff(item: Item): boolean {
+/**
+ * What stands above the answer instead of being folded into its activity, though the owner did not write it: a handoff
+ * from Athena, what a studio's button or a widget sent, and what was written in a preview.
+ */
+export function standsAlone(item: Item): boolean {
   return (
     item.kind === "user" &&
     (item.from?.source.kind === "preview" ||
+      item.from?.source.kind === "studio" ||
       (item.from?.source.kind === "agent" &&
         item.from.trust === "peer" &&
         item.from.wake === "delegation" &&
@@ -32,7 +36,7 @@ export function turns(items: readonly Item[]): Turn[] {
   const out: Turn[] = [];
   for (const item of items) {
     const last = out.at(-1);
-    if (visibleHandoff(item)) {
+    if (standsAlone(item)) {
       out.push({ kind: "item", item });
     } else if (
       item.kind === "user" &&

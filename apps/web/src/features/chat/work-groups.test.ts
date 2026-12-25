@@ -98,3 +98,22 @@ test("initial and follow-up handoffs are visible once, outside activity, without
   assert.equal(first.from?.trust, "peer");
   assert.equal(follow.from?.relatesTo, "first");
 });
+
+test("what a studio sent stands above its answer, and stays the studio's", () => {
+  const sent: Item = {
+    id: 1,
+    kind: "user",
+    text: content,
+    from: {
+      source: { kind: "studio", id: "career", name: "Career" },
+      trust: "system",
+      wake: "studio_event",
+    },
+  };
+  const answer = reply(2);
+  assert.deepEqual(turns([sent, answer, { ...sent, id: 3 }]), [
+    { kind: "item", item: sent },
+    { kind: "agent", items: [answer] },
+    { kind: "item", item: { ...sent, id: 3 } },
+  ]);
+});

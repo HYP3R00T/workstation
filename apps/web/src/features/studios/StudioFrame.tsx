@@ -11,6 +11,7 @@ import {
 } from "react";
 import { call } from "@/lib/api.ts";
 import { DEFAULT_FONT } from "@/lib/fonts.ts";
+import { notify } from "@/state/notice.ts";
 import { usePreferences } from "@/state/preferences.tsx";
 import { connect, FRAME, lookNow } from "./frame.ts";
 import type { FromFrame, StudioPart } from "./frame-words.ts";
@@ -118,7 +119,11 @@ function Frame({
             params: said.params ?? {},
           });
         case "conversation":
-          return openStudioConversation(Number(said.id));
+          return openStudioConversation(
+            id,
+            Number(said.id),
+            draftFrom(said.draft, element),
+          );
         case "select":
           if (kind === "screen") selected(latest.current, said);
           return;
@@ -238,6 +243,21 @@ function Frame({
       />
     </>
   );
+}
+
+/**
+ * What a studio wants in the person's message box. Once sent it is their own word, so it is put there only by a press in
+ * the studio, never while they type elsewhere, as in that very box.
+ */
+function draftFrom(
+  draft: string | undefined,
+  frame: HTMLIFrameElement,
+): string | undefined {
+  if (draft === undefined) return undefined;
+  if (pressing() && document.activeElement === frame)
+    return String(draft).slice(0, 100_000);
+  notify({ text: "Press it again to have its text in the message box." });
+  return undefined;
 }
 
 /** What the person pointed at in it, while they point; a frame cannot say so by itself. */

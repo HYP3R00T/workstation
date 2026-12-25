@@ -1,6 +1,10 @@
 // One item of a transcript, and what shows before there are any.
 
-import type { Item } from "@workstation/protocol";
+import {
+  type Item,
+  type MessageSource,
+  OWN_WIDGET,
+} from "@workstation/protocol";
 import {
   Skeleton,
   StatusIcon,
@@ -12,7 +16,7 @@ import {
   TraceLine,
   TraceTitle,
 } from "@workstation/ui";
-import { ScrollTextIcon } from "lucide-react";
+import { LayoutGridIcon, ScrollTextIcon } from "lucide-react";
 import { Logo } from "@/components/Logo.tsx";
 import { ActivityMessage } from "./ActivityMessage.tsx";
 import { AgentTurn } from "./AgentTurn.tsx";
@@ -24,7 +28,7 @@ import {
   editKey,
   UserMessage,
 } from "./UserMessage.tsx";
-import { visibleHandoff } from "./work-groups.ts";
+import { standsAlone } from "./work-groups.ts";
 
 export function LoadingTranscript() {
   return (
@@ -52,6 +56,21 @@ export function EmptyConversation() {
   );
 }
 
+/** Under a message on the owner's side that a studio or a widget sent: it is no word of theirs, and approves nothing. */
+function SentBy({ source }: { source: MessageSource }) {
+  const kind = source.id?.startsWith(OWN_WIDGET) ? "widget" : "studio";
+  return (
+    <span className="flex min-w-0 items-center gap-1.5 font-normal">
+      <LayoutGridIcon className="size-3.5 shrink-0" />
+      <span className="truncate">
+        {source.name === undefined
+          ? `Sent by a ${kind}`
+          : `Sent by the ${kind} ${source.name}`}
+      </span>
+    </span>
+  );
+}
+
 export function ItemView({
   item,
   conversationId,
@@ -76,12 +95,23 @@ export function ItemView({
               imageUrl(conversationId, item.id, n),
             );
       const files = item.files ?? [];
+      if (item.from?.source.kind === "studio")
+        return (
+          <Carried urls={urls} files={files}>
+            <UserMessage
+              text={item.text.text}
+              cut={item.text.truncated}
+              note={<SentBy source={item.from.source} />}
+            />
+            <More text={item.text} onMore={() => loadFull(item.id)} />
+          </Carried>
+        );
       if (item.from !== undefined && item.from.trust !== "owner")
         return (
           <ActivityMessage
             text={item.text.text}
             from={item.from}
-            visible={visibleHandoff(item)}
+            visible={standsAlone(item)}
           >
             <Carried urls={urls} files={files}>
               {null}

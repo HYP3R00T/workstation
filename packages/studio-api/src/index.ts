@@ -271,7 +271,10 @@ export type StudioConversations = {
    * a video version, a post. An archived or deleted one is not reused.
    */
   open(key: string, title?: string): Promise<{ id: number; created: boolean }>;
-  /** Sends `text` to the conversation under `key`, opening it first if needed; it waits if a run is going. */
+  /**
+   * Sends `text` to the conversation under `key`, opening it first if needed; it waits if a run is going. The person sees
+   * it there as a message the studio sent. For one they may want to change first, use `openConversation` with a `draft`.
+   */
   send(
     key: string,
     text: string,
@@ -565,8 +568,12 @@ export type StudioWebContext = {
    * Call it again when it changes, and with nothing when nothing is selected. Leaving the screen clears it.
    */
   select(selection?: { label: string; detail?: string }): void;
-  /** Opens one of the studio's conversations beside its screen. */
-  openConversation(id: number): void;
+  /**
+   * Opens one of the studio's conversations beside its screen. With `draft`, that text waits in the message box, before
+   * what the person typed there, for them to change and send as their own. That works only right after a press on the
+   * screen, so get the id from `ctx.conversations.open`, without slow work before it.
+   */
+  openConversation(id: number, options?: { draft?: string }): void;
   /** A URL for a video, sound or picture in the studio's data folder or project folders, for `<video src>` or `<img src>`. */
   mediaUrl(path: string): string;
   /** The same file as bytes, for a screen that reads it itself, such as a 3D model. 256 MB at most. */

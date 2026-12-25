@@ -96,6 +96,18 @@ test("a message that did not go out goes before what was typed since", async () 
   assert.equal(messageDraft(HOME).text, "first\n\nsince");
 });
 
+test("a text a studio offers goes before what is typed, once, and drops none of it", async () => {
+  const { changeMessage, messageDraft, offerMessage, HOME } = await openPage(
+    new Storage(),
+  );
+  offerMessage(HOME, "$skill Do this\n");
+  assert.equal(messageDraft(HOME).text, "$skill Do this\n");
+  changeMessage(HOME, () => ({ text: "but shorter" }));
+  offerMessage(HOME, "$skill Do this\n");
+  offerMessage(HOME, "$skill Do this\n");
+  assert.match(messageDraft(HOME).text, /^\$skill Do this\s+but shorter$/);
+});
+
 test("what is typed before the conversation is known goes along to it", async () => {
   const page = await openPage(new Storage());
   const five = page.conversationPlace(5);

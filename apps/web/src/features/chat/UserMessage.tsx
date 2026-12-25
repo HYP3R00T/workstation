@@ -105,7 +105,8 @@ export function UserMessage({
   text: string;
   /** The text is only the beginning of what was sent. */
   cut?: boolean;
-  note?: string;
+  /** A line under it. */
+  note?: ReactNode;
   /** An icon button just left of the bubble, such as Edit. */
   action?: ReactNode;
 }) {
@@ -149,7 +150,10 @@ export function UserMessage({
     </div>
   );
   return (
-    <Message align="end" className="group flex-col items-end gap-1">
+    <Message
+      align="end"
+      className="group items-end gap-1 data-[align=end]:flex-col"
+    >
       {row}
       {note !== undefined ? <MessageFooter>{note}</MessageFooter> : null}
     </Message>
