@@ -128,10 +128,8 @@ export function CoordinatorButton({
       : mood === "calm" && (over || selected)
         ? "attentive"
         : mood;
-  const { body, ink } = faceParts(
-    profile.avatar,
-    useProjectColor(profile.color),
-  ).colors;
+  const body = faceParts(profile.avatar, useProjectColor(profile.color)).colors
+    .body;
   return (
     <div
       ref={box}
@@ -160,11 +158,6 @@ export function CoordinatorButton({
             "mx-1.5 flex h-13.5 w-[calc(100%-0.75rem)] items-center gap-2.5 rounded-lg pr-2.5 pl-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
             "bg-[color-mix(in_oklab,var(--face)_var(--tint),var(--sidebar))] [--tint:28%] dark:[--tint:16%] hover:[--tint:42%] dark:hover:[--tint:25%]",
             (selected || menuOpen) && "[--tint:42%] dark:[--tint:25%]",
-            // A dark face, which has light eyes, tints less, so the words on it stay readable in a light theme.
-            ink === "#ffffff" &&
-              (selected || menuOpen
-                ? "[--tint:22%] hover:[--tint:22%]"
-                : "[--tint:14%] hover:[--tint:22%]"),
           )}
         >
           <LiveFace

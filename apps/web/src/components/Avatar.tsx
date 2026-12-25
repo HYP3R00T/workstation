@@ -2,28 +2,10 @@
 // fetched. Without a colour each face keeps its own; with one, its body takes the profile's colour on the theme on
 // screen. Drawn as an image, so the SVG's ids never clash with the page's or another avatar's.
 // LiveFace draws the same face with parts that move.
-import type { FaceColor } from "@workstation/protocol";
+import type { ProjectColor } from "@workstation/protocol";
 import { cn } from "@workstation/ui";
 import { drawFace } from "./face-parts.ts";
 import { useProjectColor } from "./ProjectIcon.tsx";
-
-/** Ready-made faces, for an agent and for the first look of the coordinator; any seed draws one. */
-export const AVATAR_SEEDS = [
-  "Briar",
-  "Atlas",
-  "Cosmo",
-  "Echo",
-  "Fable",
-  "Gale",
-  "Juno",
-  "Kite",
-  "Lumen",
-  "Moss",
-  "Orbit",
-  "Pebble",
-  "Delta",
-  "Sorrel",
-] as const;
 
 /** A face fills two thirds of its picture. Cut to this, the widest shape just fits, and a small face is still a face. */
 const CUT = "8 8 84 84";
@@ -50,7 +32,7 @@ export function Avatar({
   className,
 }: {
   avatar: string;
-  color: FaceColor;
+  color: ProjectColor;
   className?: string;
 }) {
   const shade = useProjectColor(color);

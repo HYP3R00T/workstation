@@ -5,30 +5,16 @@ import { Instructions } from "./base.ts";
 import { InstructionSection, mergeSections } from "./personalization.ts";
 import { ProjectColor } from "./projects.ts";
 
-/**
- * The coordinator's face, which the web app draws: the seed of a DiceBear "gaze" face, alone or as `seed/shape/eyes`
- * where the owner chose the shape and eyes. The same text is always the same face.
- */
-export const CoordinatorAvatar = z.string().trim().min(1).max(60);
+/** The coordinator's avatar: the seed of a DiceBear "gaze" face, which the web app draws. The same seed is always the same face. */
+export const CoordinatorAvatar = z.string().trim().min(1).max(40);
 
 export type CoordinatorAvatar = z.infer<typeof CoordinatorAvatar>;
-
-/** A colour of the owner's own, as #rrggbb. */
-const OwnColor = z.custom<`#${string}`>(
-  (value) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value),
-  "A colour is #rrggbb.",
-);
-
-/** A face's colour: the seed's own ("default"), a listed one, or one of the owner's own. */
-export const FaceColor = z.union([ProjectColor, OwnColor]);
-
-export type FaceColor = z.infer<typeof FaceColor>;
 
 /** The coordinator's personality: the name it answers to, how it looks, and the owner's instructions in sections. */
 export const CoordinatorProfile = z.object({
   name: z.string(),
   avatar: CoordinatorAvatar,
-  color: FaceColor,
+  color: ProjectColor,
   /** The owner's general instructions for it; the coordinator may rewrite these itself. */
   instructions: z.string().optional(),
   /** Sections the owner added, in order. */
@@ -66,7 +52,7 @@ export function mergeCoordinatorSections(profile: CoordinatorProfile): string {
 export const UpdateCoordinator = z.object({
   name: z.string().trim().min(1, "Give it a name.").max(40).optional(),
   avatar: CoordinatorAvatar.optional(),
-  color: FaceColor.optional(),
+  color: ProjectColor.optional(),
   instructions: Instructions.optional(),
   sections: z.array(InstructionSection).max(20).optional(),
   /** operating.md's new text, whole. */

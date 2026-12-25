@@ -15,7 +15,6 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
   ErrorLine,
-  GlyphChoice,
   IconButton,
   Input,
   PickerGroup,
@@ -30,7 +29,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { AgentFace } from "@/components/AgentFace.tsx";
-import { AVATAR_SEEDS, Avatar } from "@/components/Avatar.tsx";
+import { FacePicker } from "@/components/FacePicker.tsx";
 import { ModelSelect } from "@/features/models/ModelSelect.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { type AgentForm, agentFile, NAME, parseAgent } from "./agent-file.ts";
@@ -361,31 +360,15 @@ export function AgentEditor({
                   hint="Default: a face drawn from its name."
                   wide
                 >
-                  <PickerGroup
-                    label="Face"
-                    value={form.avatar === "" ? form.name : form.avatar}
-                    onChange={(next) => set({ avatar: next })}
-                  >
-                    {AVATAR_SEEDS.map((seed) => (
-                      <GlyphChoice
-                        key={seed}
-                        value={seed}
-                        name={seed}
-                        chosen={(form.avatar || form.name) === seed}
-                        large
-                      >
-                        <Avatar
-                          avatar={seed}
-                          color={
-                            ProjectColor.safeParse(form.color).success
-                              ? (form.color as ProjectColor)
-                              : "default"
-                          }
-                          className="size-9"
-                        />
-                      </GlyphChoice>
-                    ))}
-                  </PickerGroup>
+                  <FacePicker
+                    value={form.avatar || form.name}
+                    color={
+                      ProjectColor.safeParse(form.color).success
+                        ? (form.color as ProjectColor)
+                        : "default"
+                    }
+                    onChange={(avatar) => set({ avatar })}
+                  />
                 </Field>
                 <Field
                   label="Colour"

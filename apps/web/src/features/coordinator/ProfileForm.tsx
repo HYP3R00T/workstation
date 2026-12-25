@@ -30,6 +30,7 @@ import {
 import { useEffect, useState } from "react";
 import { Avatar } from "@/components/Avatar.tsx";
 import { ConfirmDialog, type ConfirmSpec } from "@/components/dialogs.tsx";
+import { FacePicker } from "@/components/FacePicker.tsx";
 import { OpenIn } from "@/components/OpenIn.tsx";
 import { PromptView } from "@/features/setup/PromptView.tsx";
 import { usePreferences } from "@/state/preferences.tsx";
@@ -40,7 +41,6 @@ import {
   type Draft,
   Instructions,
 } from "./CoordinatorInstructions.tsx";
-import { FacePicker } from "./FacePicker.tsx";
 
 export function ProfileForm({
   profile,
@@ -113,7 +113,14 @@ export function ProfileForm({
             <EraserIcon />
           </IconButton>
         </div>
-        <FacePicker profile={profile} save={(patch) => void save(patch)} />
+        <div className="grid gap-2">
+          <Label>Face</Label>
+          <FacePicker
+            value={profile.avatar}
+            color={profile.color}
+            onChange={(avatar) => void save({ avatar })}
+          />
+        </div>
         {problem !== undefined ? (
           <ErrorLine className="text-sm">{problem}</ErrorLine>
         ) : null}

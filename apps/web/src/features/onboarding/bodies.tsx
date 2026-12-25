@@ -25,7 +25,7 @@ import {
   FolderOpenIcon,
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import { AVATAR_SEEDS, Avatar } from "@/components/Avatar.tsx";
+import { FacePicker } from "@/components/FacePicker.tsx";
 import { FolderChooser } from "@/components/FolderChooser.tsx";
 import { setHome, useHome } from "@/features/home/home.ts";
 import { useOwnPicture } from "@/features/home/own-picture.ts";
@@ -333,7 +333,6 @@ export function NameBody({ nickname }: { nickname: string | undefined }) {
 }
 
 const NAMES = ["Athena", "Iris", "Ada", "Juno", "Friday"];
-const FACES = AVATAR_SEEDS.slice(0, 6);
 
 /** The coordinator's name, face, and how every agent talks to the owner. */
 export function CoordinatorBody({
@@ -381,28 +380,11 @@ export function CoordinatorBody({
         </div>
       </Field>
       <Field label="Their face">
-        <div className="flex flex-wrap gap-2">
-          {FACES.map((avatar) => (
-            <button
-              type="button"
-              key={avatar}
-              aria-label={avatar}
-              aria-pressed={avatar === profile.avatar}
-              onClick={() => void workspaceApi.updateCoordinator({ avatar })}
-              className={
-                avatar === profile.avatar
-                  ? "rounded-xl p-1 ring-2 ring-primary"
-                  : "rounded-xl p-1 hover:bg-muted"
-              }
-            >
-              <Avatar
-                avatar={avatar}
-                color={profile.color}
-                className="size-10"
-              />
-            </button>
-          ))}
-        </div>
+        <FacePicker
+          value={profile.avatar}
+          color={profile.color}
+          onChange={(avatar) => void workspaceApi.updateCoordinator({ avatar })}
+        />
       </Field>
       <Field
         label="How agents talk to you"

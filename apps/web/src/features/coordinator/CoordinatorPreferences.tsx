@@ -1,8 +1,9 @@
-// The coordinator's own Preferences page, in two halves. On the left, its settings: who it is (its name and its face: shape, eyes and colour), its
+// The coordinator's own Preferences page, in two halves. On the left, its settings: who it is (avatar and name), its
 // Admin mode, its folder, its persona and operating text (files in that folder), its workspace folders and tools. On the
 // right, the whole prompt it receives, assembled live, which follows what is typed on the left before it is saved.
 // Changes save as they are made, like the rest of Preferences; clearing its conversation is the destructive icon at the
 // top.
+// Its colour is not its own: the app's accent colour is global.
 
 import type { CoordinatorProfile, Workspace } from "@workstation/protocol";
 import type { PreferenceTab } from "@workstation/protocol/settings";

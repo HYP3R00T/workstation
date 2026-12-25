@@ -4,7 +4,7 @@ import type {
   ProjectIcon as IconId,
   ProjectIconName,
 } from "@workstation/protocol";
-import { type FaceColor, ProjectColor } from "@workstation/protocol";
+import { ProjectColor } from "@workstation/protocol";
 import { withAccent } from "@workstation/protocol/themes";
 import { cn } from "@workstation/ui";
 import {
@@ -102,8 +102,8 @@ function useTheme() {
   return activeTheme();
 }
 
-/** A project's or a face's colour on the theme on screen; undefined for "default", which keeps its own. */
-export function useProjectColor(color: FaceColor): string | undefined {
+/** A project colour on the theme on screen; undefined for "default", which keeps the text colour. */
+export function useProjectColor(color: ProjectColor): string | undefined {
   const theme = useTheme();
   return color === "default"
     ? undefined
