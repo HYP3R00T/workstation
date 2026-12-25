@@ -1048,19 +1048,6 @@ export const SETTINGS = [
     ],
   },
   {
-    key: "engine.overrides",
-    tab: "advanced",
-    title: "Engine overrides",
-    description:
-      'Durable settings as JSON, passed on as they are, such as {"retry":{"baseDelayMs":2000},"stream":{"timeoutMs":60000},"restartLimit":5}. Core does not read them: Durable names and checks them. Empty keeps Durable\'s own values; invalid JSON is ignored.',
-    place: "machine",
-    scopes: ["backend"],
-    applies: "next-request",
-    type: "string",
-    default: "",
-    maxLength: 4000,
-  },
-  {
     key: "queue.steering",
     tab: "conversations",
     title: "Steering messages",

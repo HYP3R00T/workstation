@@ -1,6 +1,6 @@
 // Preferences › General, the machine's own page: where Workstation keeps what it makes (Folders), starting at login, backups (Backup), which apps Open in
-// uses (Open in), the browsers signed in to this Core, and the log level and
-// Durable's engine overrides (Advanced).
+// uses (Open in), the browsers signed in to this Core, and the log level
+// (Advanced).
 import type { OpenApp } from "@workstation/protocol";
 import {
   Section,
@@ -52,7 +52,7 @@ export function GeneralPage() {
       </Section>
       <Section title="Advanced">
         <SettingsGroup>
-          <DeclaredRows keys={["logging.level", "engine.overrides"]} />
+          <DeclaredRows keys={["logging.level"]} />
         </SettingsGroup>
       </Section>
     </div>
