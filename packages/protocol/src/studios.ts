@@ -212,10 +212,6 @@ export const StudioList = z.object({
       exists: z.boolean(),
     }),
   ),
-  /** The studios the person took off the list, which are still where they were. */
-  removed: z.array(
-    z.object({ folder: z.string(), id: z.string(), name: z.string() }),
-  ),
   /** Studios left out because `used` has the same one. */
   doubles: z.array(
     z.object({ folder: z.string(), name: z.string(), used: z.string() }),
@@ -358,11 +354,6 @@ export const SetStudioFolders = z.object({
 });
 
 export type SetStudioFolders = z.infer<typeof SetStudioFolders>;
-
-/** `POST /api/studio-folders/back`: lists a removed studio again, switched off. */
-export const PutBackStudio = z.object({ folder: z.string().min(1) });
-
-export type PutBackStudio = z.infer<typeof PutBackStudio>;
 
 /** What a studio's stream sends: its screens were rebuilt, or the studio emitted an event for them. */
 export const StudioStreamEvent = z.discriminatedUnion("kind", [

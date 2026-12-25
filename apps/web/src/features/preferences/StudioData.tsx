@@ -168,7 +168,7 @@ export function StudioData({ studio }: { studio: StudioInfo }) {
                 title: `Remove ${studio.name}?`,
                 description:
                   studio.from === undefined
-                    ? "It is switched off and leaves the list. Nothing is deleted: its folder, data, settings and conversations stay, and Put back lists it again."
+                    ? "It is switched off and leaves the list. Its folder stays on disk, and its data is kept. To have it back, add its folder again."
                     : "Its settings and keys are deleted. Its code and data are put aside, not deleted.",
                 confirm: "Remove",
                 run: remove,

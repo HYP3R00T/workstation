@@ -8,7 +8,9 @@ import { type FoundStudio, readStudio } from "./manifest.ts";
 
 export type Look = {
   found: readonly FoundStudio[];
-} & Pick<StudioList, "places" | "removed" | "doubles">;
+  /** The studios the person took off the list, which are still where they were. */
+  removed: readonly { folder: string; id: string; name: string }[];
+} & Pick<StudioList, "places" | "doubles">;
 
 /** Every studio in `parents`: each may be a studio itself, or hold studio folders. The first of an ID wins. */
 export async function findStudios(

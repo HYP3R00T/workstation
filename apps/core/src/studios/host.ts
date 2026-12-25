@@ -202,11 +202,10 @@ export class StudioHost {
 
   list(): StudioList {
     const entries = [...this.#entries.values()];
-    const { found, places, removed, doubles } = this.#look;
+    const { found, places, doubles } = this.#look;
     return {
       studios: entries.map((entry) => entry.info()),
       places,
-      removed,
       doubles,
       folders: this.#config.folders,
       home: this.#options.home,
@@ -346,7 +345,7 @@ export class StudioHost {
     if (removed !== undefined)
       throw new StudioError(
         409,
-        `The person removed a studio ${id}, in ${removed.folder}. Take another name, or they put it back in Preferences, Studios.`,
+        `The person removed a studio ${id}, in ${removed.folder}. Take another name, or they add that folder again in Preferences, Studios.`,
       );
     await this.#config.putBack(folder);
     await copyTemplate(folder, {
