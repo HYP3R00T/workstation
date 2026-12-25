@@ -9,6 +9,6 @@ A Workstation studio: a folder that adds screens and tools to Workstation. Keep 
 
 A saved change is loaded within a second. When it fails, the last version that worked keeps running and the error is kept: read it with the `studios` tool.
 
-- Import types from `@workstation/studio-api`, always with `import type`. The screens may also import `react`, `lucide-react` and `@workstation/ui`, whose components and theme colors match the app (`bg-card`, `text-muted-foreground`). Style with Tailwind classes. For a board, a calendar, a timeline, an editable table, a text editor, a player, a canvas, a 3D model or a chart, take the part from `@workstation/parts/<name>` instead of writing one.
+- Import types from `@workstation/studio-api`, always with `import type`. The screens may also import `react`, `lucide-react` and `@workstation/ui`. The look is the studio's own: its colors, fonts and structure are yours to choose with the person, and its larger components are written here. `@workstation/ui` and the theme colors (`bg-card`, `text-muted-foreground`) are for a studio that should look like the app. Style with Tailwind classes or your own CSS.
 - Keep no data in a variable: a reload loses it, and undo, which works by itself for the database and `ctx.storage`, does not reach it. Files the studio makes go in `ctx.dataFolder`, never beside its code.
 - A program the studio starts must not hold up a route for more than 30 seconds: make it a job (`ctx.jobs`), which shows in Activity with Stop, says how far it is, and goes on after a restart.

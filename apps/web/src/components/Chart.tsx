@@ -2,7 +2,7 @@
 // keys. A few bars of one series are drawn as a list with their numbers. Series take the app's six colours in order.
 import { cn } from "@workstation/ui";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
-import { labelEvery, shortNumber, ticksFor } from "./scale.ts";
+import { labelEvery, shortNumber, ticksFor } from "./chart-scale.ts";
 
 export type ChartSeries = {
   name: string;
@@ -64,44 +64,6 @@ export function Chart({
       )}
       <Plot {...{ label, labels, series, kind, height }} />
     </div>
-  );
-}
-
-/** A line the size of a word, for the course of a number beside it. */
-export function Sparkline({
-  values,
-  label,
-  className,
-}: {
-  values: readonly number[];
-  label: string;
-  className?: string;
-}) {
-  const low = Math.min(...values);
-  const range = Math.max(...values) - low || 1;
-  const points = values
-    .map(
-      (value, at) =>
-        `${(at / Math.max(1, values.length - 1)) * 100},${22 - ((value - low) / range) * 20}`,
-    )
-    .join(" ");
-  return (
-    <svg
-      role="img"
-      aria-label={label}
-      viewBox="0 0 100 24"
-      preserveAspectRatio="none"
-      className={cn("h-6 w-24", className)}
-    >
-      <polyline
-        points={points}
-        fill="none"
-        stroke={color(0)}
-        strokeWidth={2}
-        strokeLinejoin="round"
-        vectorEffect="non-scaling-stroke"
-      />
-    </svg>
   );
 }
 

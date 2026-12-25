@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { labelEvery, ticksFor } from "./scale.ts";
+import { labelEvery, ticksFor } from "./chart-scale.ts";
 
 test("an axis has round steps that hold every value", () => {
   assert.deepEqual(ticksFor(0, 97), [0, 25, 50, 75, 100]);

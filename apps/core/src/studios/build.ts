@@ -10,29 +10,6 @@ import { PAGE_ENTRY, readPage } from "./page.ts";
 /** Imports the screens may use from the app, which hands them over instead of each studio bundling its own copy. */
 export const SHARED = /^(react|react-dom|@workstation\/ui|lucide-react)(\/|$)/;
 
-/** The larger parts, by the names the app knows them by (apps/web/src/frame/main.tsx). */
-export const PARTS = [
-  "board",
-  "calendar",
-  "canvas",
-  "chart",
-  "editor",
-  "model",
-  "player",
-  "table",
-  "timeline",
-] as const;
-
-/** Whether an import is one of the parts; a name that is none is a mistake to tell about. */
-function isPart(id: string): boolean {
-  const [, name] = /^@workstation\/parts(?:\/(.*))?$/.exec(id) ?? [];
-  if (!id.startsWith("@workstation/parts")) return false;
-  if ((PARTS as readonly string[]).includes(name ?? "")) return true;
-  throw new Error(
-    `There is no part "${id}". They are: ${PARTS.map((part) => `@workstation/parts/${part}`).join(", ")}.`,
-  );
-}
-
 /** The global a studio's screens bundle assigns itself to, which the app reads after loading it. */
 function globalName(id: string): string {
   return `__workstationStudio_${id.replace(/-/g, "_")}`;
@@ -142,8 +119,7 @@ export async function buildWeb(
     write: false,
     logLevel: "silent",
     plugins: [outOfReach(folder)],
-    external: (id) =>
-      SHARED.test(id) || isPart(id) || id === "@workstation/studio-api",
+    external: (id) => SHARED.test(id) || id === "@workstation/studio-api",
     ...(whole ? WHOLE : {}),
     transform: { jsx: "react-jsx" },
     output: {

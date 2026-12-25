@@ -123,13 +123,11 @@ A process of 60 to 90 MB for each studio is much for one that nobody uses, so a 
 
 ## Reloading
 
-Core watches the folder. On a change it loads the new code first. If that fails, the running version stays and the error shows in the studio's status. If it works, the old version is stopped, with everything it registered, and the new one starts; if that fails, the old one starts again. State kept in a module's variables is lost, so a studio keeps its state in storage. Screens are built by Core with React, `@workstation/ui` and `@workstation/parts` taken from the app, and a failed build keeps the last good one.
+Core watches the folder. On a change it loads the new code first. If that fails, the running version stays and the error shows in the studio's status. If it works, the old version is stopped, with everything it registered, and the new one starts; if that fails, the old one starts again. State kept in a module's variables is lost, so a studio keeps its state in storage. Screens are built by Core with React and `@workstation/ui` taken from the app, and a failed build keeps the last good one.
 
-### Parts for screens
+### The look is the studio's own
 
-`@workstation/parts` has the large things many studios need, so that each does not write its own: `board`, `calendar`, `canvas`, `chart`, `editor`, `model`, `player`, `table` and `timeline`. A screen imports one by its path, `import { Board } from "@workstation/parts/board"`, and the frame loads only those that the studio's bundle names: the editor (CodeMirror) and the 3D viewer (three.js) are the only ones with packages of their own, about 170 kB each as sent, and no page loads them otherwise.
-
-A part draws what it is given and tells what the person did, such as `onMove(card, to)`; keeping it is up to the studio, whose database then tells every screen. So undo, an agent's change and a second window work without the part knowing. Dragging works with a mouse, a pen and a finger (`drag.ts`), and what can be dragged can also be moved with Shift and the arrow keys. Colours are the six of the app's charts, by number (`tint.ts`). All of them can be tried in the component gallery.
+A studio brings its own look and structure: colours, fonts, layout and components. Workstation once had a package of large parts for screens, such as a board and a calendar. It is gone, because it made studios look alike and no studio used it. `@workstation/ui` and the app's theme are there for a studio that wants to look like the app, and none has to.
 
 A screen that reads a file itself, such as a 3D model, asks for its bytes with `ctx.file(path)`. The frame's policy lets a page fetch only `blob:` and `data:` addresses, which hold what the page already has, so this opens no way out.
 

@@ -34,9 +34,6 @@ export const studioTools: {
 
 const NAME = "studios";
 const API_TYPES = fileURLToPath(import.meta.resolve("@workstation/studio-api"));
-const PARTS = fileURLToPath(
-  new URL("../../../../../packages/parts/src", import.meta.url),
-);
 
 const text = (value: string): ToolExecutionResult<never> => ({
   output: [{ type: "text" as const, text: value }],
@@ -334,7 +331,7 @@ const studiosTool = defineTool({
           conversationId: Number(api.conversationId),
         });
         return text(
-          `Made and switched on.\n${show(made)}\nIt now holds the template: read its AGENTS.md first, then change it. What a studio may use is typed in ${API_TYPES}, and the parts for screens are in ${PARTS}. The person opens it under Studios. Its own tools are on in the conversations of its project, "${made.name}"; "offer" switches them on elsewhere.`,
+          `Made and switched on.\n${show(made)}\nIt now holds the template: read its AGENTS.md first, then change it. What a studio may use is typed in ${API_TYPES}. The person opens it under Studios. Its own tools are on in the conversations of its project, "${made.name}"; "offer" switches them on elsewhere.`,
         );
       }
       if (args.action === "add")

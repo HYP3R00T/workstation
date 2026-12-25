@@ -5,7 +5,6 @@
 
 /* The classes the shared components use must be generated too. */
 @import "@workstation/ui/styles.css";
-@import "@workstation/parts/styles.css";
 
 @import "@workstation/ui/theme.css";
 
@@ -117,25 +116,54 @@
   }
   html {
     @apply font-sans;
-    scrollbar-color: color-mix(in oklab, var(--foreground) 22%, transparent)
-      transparent;
-    scrollbar-width: thin;
   }
-  *::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-  }
-  *::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  *::-webkit-scrollbar-thumb {
-    background-color: color-mix(in oklab, var(--foreground) 18%, transparent);
-    border: 2px solid transparent;
-    background-clip: content-box;
-    border-radius: 9999px;
-  }
-  *::-webkit-scrollbar-thumb:hover {
-    background-color: color-mix(in oklab, var(--foreground) 32%, transparent);
+}
+
+/*
+ * Scroll bars are narrow, have no arrows and are not seen until the pointer is on their line: lib/scrollbars.ts then
+ * marks what scrolls with `data-scrollbar`. Do not set `scrollbar-color` or `scrollbar-width: thin` anywhere: Chromium,
+ * and so the desktop app, then draws its own wide bar with arrows and leaves these rules out. A touch screen has no
+ * pointer to show them with, and keeps its own.
+ */
+@layer base {
+  @media (hover: hover) {
+    *::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    *::-webkit-scrollbar-button {
+      display: none;
+    }
+    *::-webkit-scrollbar-track,
+    *::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+    *::-webkit-scrollbar-thumb {
+      background-color: transparent;
+      border: 2px solid transparent;
+      background-clip: content-box;
+      border-radius: 9999px;
+    }
+    [data-scrollbar]::-webkit-scrollbar-thumb,
+    [data-scrollbar] > body::-webkit-scrollbar-thumb {
+      background-color: color-mix(in oklab, var(--foreground) 22%, transparent);
+    }
+    *::-webkit-scrollbar-thumb:hover,
+    *::-webkit-scrollbar-thumb:active {
+      background-color: color-mix(in oklab, var(--foreground) 36%, transparent);
+    }
+
+    /* Firefox has only the standard properties, and draws no arrows. */
+    @supports not selector(::-webkit-scrollbar) {
+      * {
+        scrollbar-width: thin;
+        scrollbar-color: transparent transparent;
+      }
+      [data-scrollbar] {
+        scrollbar-color: color-mix(in oklab, var(--foreground) 22%, transparent)
+          transparent;
+      }
+    }
   }
 }
 

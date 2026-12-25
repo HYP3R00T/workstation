@@ -23,6 +23,7 @@ import type {
   ToFrame,
 } from "@/features/studios/frame-words.ts";
 import { useAppliedFonts } from "@/lib/fonts.ts";
+import "@/lib/scrollbars.ts";
 import { type App, contextOf } from "./context.ts";
 import { pageTools } from "./page.ts";
 
@@ -62,36 +63,8 @@ function closeNetwork(): void {
   document.head.append(policy);
 }
 
-/** The larger parts, each loaded only for a studio whose bundle takes it. The names are those of the package's files. */
-const PARTS: Record<string, () => Promise<unknown>> = {
-  board: () => import("@workstation/parts/board"),
-  calendar: () => import("@workstation/parts/calendar"),
-  canvas: () => import("@workstation/parts/canvas"),
-  chart: () => import("@workstation/parts/chart"),
-  editor: () => import("@workstation/parts/editor"),
-  model: () => import("@workstation/parts/model"),
-  player: () => import("@workstation/parts/player"),
-  table: () => import("@workstation/parts/table"),
-  timeline: () => import("@workstation/parts/timeline"),
-};
-
-async function partsOf(code: string): Promise<Record<string, unknown>> {
-  const names = Object.keys(PARTS).filter((name) =>
-    code.includes(`__workstationShared["@workstation/parts/${name}"]`),
-  );
-  return Object.fromEntries(
-    await Promise.all(
-      names.map(async (name) => [
-        `@workstation/parts/${name}`,
-        await PARTS[name]?.(),
-      ]),
-    ),
-  );
-}
-
-async function shared(app: App, code: string): Promise<void> {
-  const [parts, react, jsx, dom, client, ui, icons] = await Promise.all([
-    partsOf(code),
+async function shared(app: App): Promise<void> {
+  const [react, jsx, dom, client, ui, icons] = await Promise.all([
     import("react"),
     import("react/jsx-runtime"),
     import("react-dom"),
@@ -108,7 +81,6 @@ async function shared(app: App, code: string): Promise<void> {
       "@workstation/ui": ui,
       "lucide-react": icons,
       "@workstation/page": pageTools(app),
-      ...parts,
     },
   });
 }
@@ -141,7 +113,7 @@ async function start(
   { studio, code, css, media, look, part }: ToFrame & { say: "start" },
 ): Promise<void> {
   wear(look);
-  await shared(app, code);
+  await shared(app);
   closeNetwork();
   const style = document.createElement("style");
   style.textContent = css;
