@@ -2,7 +2,14 @@
 // project, whatever it asks for; ordinary conversations are never offered the tools.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  realpath,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type {
@@ -22,6 +29,8 @@ import {
   signIn,
   until,
 } from "../../testing/helpers.ts";
+
+import { admin as adminSlot } from "./ops.ts";
 
 describe("admin tools", () => {
   let base: string;
@@ -255,6 +264,57 @@ describe("admin tools", () => {
       ),
       [],
     );
+  });
+
+  test("Athena opens her own files in the owner's editor, and nothing else", async () => {
+    const { coordinator, profile } = await workspace();
+    const folder = profile.folder ?? "";
+    await admin(coordinator, "admin_remember", { text: "Likes tea." });
+    const opened: string[] = [];
+    assert.ok(adminSlot.ops);
+    adminSlot.ops.openFile = async (path) => {
+      opened.push(path);
+      return "Editor";
+    };
+    await writeFile(join(folder, "topics", "tea.md"), "Green\n");
+    await writeFile(join(folder, "run.sh"), "true\n");
+    await writeFile(join(base, "outside.md"), "x\n");
+    await symlink(join(base, "outside.md"), join(folder, "topics", "link.md"));
+    for (const file of [
+      "notes",
+      "persona.md",
+      "topics/tea",
+      join(folder, "notes.md"),
+    ]) {
+      const done = await admin(coordinator, "admin_open", { file });
+      assert.equal(done.isError, false, done.text);
+      assert.match(done.text, /in Editor/);
+    }
+    const real = await realpath(folder);
+    assert.deepEqual(
+      opened,
+      ["notes.md", "persona.md", "topics/tea.md", "notes.md"].map((name) =>
+        join(real, name),
+      ),
+    );
+    for (const file of [
+      "topics/none",
+      "topics/link",
+      "../settings/preferences.json",
+      join(folder, "run.sh"),
+      join(folder, "../../outside.md"),
+      join(base, "outside.md"),
+    ])
+      assert.equal(
+        (await admin(coordinator, "admin_open", { file })).isError,
+        true,
+        file,
+      );
+    const lead = await admin(alphaCoordinator.id, "admin_open", {
+      file: join(folder, "notes.md"),
+    });
+    assert.equal(lead.isError, true);
+    assert.equal(opened.length, 4);
   });
 
   test("a project coordinator cannot reach outside its project", async () => {

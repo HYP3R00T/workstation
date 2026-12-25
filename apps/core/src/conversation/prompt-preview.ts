@@ -54,9 +54,7 @@ export function layerSource(
   });
   switch (level) {
     case "personal":
-      return { source: "Personalization" };
-    case "everyone":
-      return { source: "Preferences, Instructions" };
+      return { source: "Preferences, Appearance" };
     case "coordinator":
       return root === undefined
         ? { source: "Her page" }

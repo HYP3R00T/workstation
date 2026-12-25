@@ -53,8 +53,7 @@ export function partsOf(setup: ConversationSetup): Part[] {
   // The parts of the instructions, in the order the agent reads them.
   const LEVELS: Record<string, string> = {
     workstation: "base",
-    personal: "personalization",
-    everyone: "every conversation",
+    personal: "your name",
     coordinator: "your instructions for it",
     place: "project and folders",
     state: "status, notes and mode",

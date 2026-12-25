@@ -32,20 +32,7 @@ export const PREFERENCE_TABS = [
     place: "machine",
     group: "agents",
   },
-  {
-    id: "personalization",
-    title: "Personalization",
-    place: "machine",
-    group: "agents",
-  },
-  {
-    id: "instructions",
-    title: "Instructions",
-    place: "machine",
-    group: "agents",
-  },
-  /** What is remembered and learned, and how. */
-  { id: "memory", title: "Memory", place: "machine", group: "agents" },
+  { id: "prompts", title: "Saved prompts", place: "machine", group: "agents" },
   {
     id: "conversations",
     title: "Conversations",
@@ -1083,9 +1070,8 @@ export const SETTINGS = [
     scopes: ["backend", "run"],
     applies: "next-request",
     type: "enum",
-    default: "default",
+    default: "one-at-a-time",
     options: [
-      { value: "default", label: "Default (one at a time)" },
       { value: "one-at-a-time", label: "One at a time" },
       { value: "all", label: "All together" },
     ],
@@ -1100,9 +1086,8 @@ export const SETTINGS = [
     scopes: ["backend", "run"],
     applies: "next-request",
     type: "enum",
-    default: "default",
+    default: "one-at-a-time",
     options: [
-      { value: "default", label: "Default (one at a time)" },
       { value: "one-at-a-time", label: "One at a time" },
       { value: "all", label: "All together" },
     ],
@@ -1116,9 +1101,8 @@ export const SETTINGS = [
     scopes: ["backend", "run"],
     applies: "next-request",
     type: "enum",
-    default: "default",
+    default: "keep",
     options: [
-      { value: "default", label: "Default (keep them queued)" },
       { value: "keep", label: "Keep them queued" },
       { value: "continue", label: "Go on with them" },
       { value: "withdraw", label: "Withdraw them" },
@@ -1163,7 +1147,7 @@ export const SETTINGS = [
   },
   {
     key: "coordinator.learning",
-    tab: "memory",
+    tab: "conversations",
     title: "Learn after each turn",
     description:
       "After Athena or a project's Lead answers, a small model keeps facts worth remembering as notes. Each waits in the Inbox, where you keep or undo it.",
@@ -1175,7 +1159,7 @@ export const SETTINGS = [
   },
   {
     key: "learning.review",
-    tab: "memory",
+    tab: "conversations",
     title: "Review past work",
     description:
       "Reads what was said and what failed, and proposes changes to notes, skills and instructions. Nothing changes until you approve it in the Inbox. Spending limits apply.",
@@ -1192,7 +1176,7 @@ export const SETTINGS = [
   },
   {
     key: "learning.model",
-    tab: "memory",
+    tab: "conversations",
     title: "Learning model",
     description:
       "Reads your work to learn from it. Empty: the cheapest small model of your accounts.",
@@ -1218,7 +1202,7 @@ export const SETTINGS = [
   },
   {
     key: "learning.offers",
-    tab: "memory",
+    tab: "conversations",
     title: "Offer to make what repeats",
     description:
       "When you ask for the same thing in three conversations, the Inbox offers to make a skill, a tool or a workflow of it: one offer a week at most. No model is asked.",
@@ -1230,7 +1214,7 @@ export const SETTINGS = [
   },
   {
     key: "habits.corrections",
-    tab: "memory",
+    tab: "conversations",
     title: "Offer to remember a repeated correction",
     description:
       "When you correct the same thing twice, you are offered a hook, a skill or a note for it.",

@@ -67,12 +67,9 @@ const MODES: { id: AppearanceMode; label: string; icon: typeof SunIcon }[] = [
 
 export function AppearanceTab({
   workspace,
-  onPersonalization,
 }: {
   /** For the greeting's preview: the nickname and the assistant's name. */
   workspace?: Workspace | undefined;
-  /** Opens Personalization, where the nickname is changed. */
-  onPersonalization?: () => void;
 }) {
   const preferences = usePreferences();
   const appearance = appearanceFrom(preferences.preferences?.values);
@@ -288,10 +285,7 @@ export function AppearanceTab({
             title="Home screen"
             info="The scene behind Home and the line that greets you. Home's cards are under Customize on Home."
           >
-            <HomeLook
-              nickname={workspace?.personalization?.nickname}
-              onPersonalization={onPersonalization}
-            />
+            <HomeLook nickname={workspace?.personalization?.nickname} />
           </Section>
         </div>
         <div ref={track("fonts")} className="flex flex-col gap-4">

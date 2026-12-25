@@ -1,5 +1,13 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Workspace } from "@workstation/protocol";
+import { onTestFinished, test } from "vitest";
+import { admin } from "../builtins/admin/ops.ts";
+import { type RunningCore, startCore } from "../core.ts";
+import { silentLogger } from "../logging/logger.ts";
+import { client, signIn } from "../testing/helpers.ts";
 import { instructionLayers } from "./instruction-layers.ts";
 import { fromStored } from "./workspace.ts";
 
@@ -12,26 +20,69 @@ const base = {
   thinkingLevel: null,
 };
 
-test("personalization is a layer every conversation gets, the coordinator's too", () => {
-  const state = fromStored({
-    ...base,
-    personalization: {
-      style: "candid",
-      traits: { emoji: "less", structure: "more" },
-      nickname: "Raj",
-      occupation: "developer",
-    },
+test("every conversation is told what to call the owner, the coordinator's too", () => {
+  const state = fromStored({ ...base, personalization: { nickname: "Raj" } });
+  for (const conversation of [state.conversations[0], undefined])
+    assert.equal(
+      instructionLayers(state, conversation).find(
+        ({ level }) => level === "personal",
+      )?.text,
+      "Call the owner Raj.",
+    );
+});
+
+test("what was once saved for every agent goes to the coordinator's persona, once, and the name stays", async () => {
+  const home = await mkdtemp(join(tmpdir(), "workstation-old-texts-"));
+  const cores: RunningCore[] = [];
+  onTestFinished(async () => {
+    for (const core of cores) await core.close();
+    await rm(home, { recursive: true, force: true });
   });
-  for (const conversation of [state.conversations[0], undefined]) {
-    const personal = instructionLayers(state, conversation).find(
-      (layer) => layer.level === "personal",
+  const open = async () => {
+    const core = await startCore({
+      scripted: true,
+      home: join(home, "data"),
+      port: 0,
+      log: silentLogger,
+    });
+    cores.push(core);
+    const cookie = await signIn(core.url, core.home.token);
+    const call = client(() => ({ url: core.url, cookie }));
+    const { body } = await call<Workspace>("GET", "/api/workspace");
+    const persona = await readFile(
+      join(body.profile.folder ?? "", "persona.md"),
+      "utf8",
     );
-    assert.match(personal?.text ?? "", /^## How to talk\nBe direct\./);
-    assert.match(personal?.text ?? "", /Never use emoji\./);
-    assert.match(personal?.text ?? "", /Use headers and lists/);
-    assert.match(
-      personal?.text ?? "",
-      /## About the owner\nCall the owner Raj\./,
-    );
-  }
+    return { core, call, body, persona };
+  };
+
+  const first = await open();
+  await first.call("PATCH", "/api/coordinator", {
+    sections: [{ id: "x1", title: "Mine", text: "Stays first." }],
+  });
+  assert.ok(admin.ops);
+  await admin.ops.host.store.update(
+    async (state) =>
+      ({
+        ...state,
+        instructions: "Answer in Hindi.\n\n## Money\nNever spend any.",
+        personalization: {
+          style: "candid",
+          traits: { emoji: "less" },
+          nickname: "Raj",
+          occupation: "developer",
+          about: "I work late.",
+        },
+      }) as typeof state,
+  );
+  await first.core.close();
+
+  const second = await open();
+  const expected =
+    /## Mine\n\nStays first\.\n\n## How to talk\n\nBe direct\.[^\n]*\nNever use emoji\.\n\n## About the owner\n\nThey work as: developer\.\nI work late\.\n\n## Standing instructions\n\nAnswer in Hindi\.\n\n## Money\nNever spend any\.\n$/;
+  assert.match(second.persona, expected);
+  assert.deepEqual(second.body.personalization, { nickname: "Raj" });
+  assert.ok(!("instructions" in admin.ops.host.store.state));
+  await second.core.close();
+  assert.equal((await open()).persona, second.persona);
 });

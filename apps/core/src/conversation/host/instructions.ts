@@ -1,15 +1,12 @@
-// What a conversation is told: its instruction layers with the briefing and the names of the owner's secrets, and the
-// owner's own words for every conversation.
+// What a conversation is told: its instruction layers with the briefing and the names of the owner's secrets.
 import type {
   Personalization,
-  PromptList,
   UpdatePersonalization,
 } from "@workstation/protocol";
 import { PROFILES } from "../../profiles/profiles.ts";
 import { type BriefingWork, briefing } from "../briefing.ts";
 import { clashNote } from "../coordinator-files.ts";
 import { instructionLayers, instructionsFor } from "../instruction-layers.ts";
-import { BASE } from "../instruction-text.ts";
 import { outcomeRollup, rollupLine } from "../work.ts";
 import {
   profileOf,
@@ -115,48 +112,17 @@ export class Instructions extends HostPart {
     );
   }
 
-  promptList(): PromptList {
-    return {
-      workstation: BASE,
-      everyone: this.store.state.instructions ?? "",
-    };
-  }
-
-  /** Sets the owner's instructions for every conversation; empty removes them. */
-  setInstructions(text: string): Promise<void> {
-    return this.store.update(async (state) => ({
-      ...state,
-      instructions: text.trim() === "" ? undefined : text,
-    }));
-  }
-
-  /** Changes the owner's personalization, every conversation's base: a field given replaces it, empty text removes it. */
+  /** Changes what agents call the owner; empty removes it. */
   updatePersonalization(
     patch: UpdatePersonalization,
   ): Promise<Personalization> {
     return this.store.change(async (state) => {
-      const next: Personalization = { ...state.personalization };
-      if (patch.style !== undefined) {
-        if (patch.style === "default") delete next.style;
-        else next.style = patch.style;
-      }
-      if (patch.traits !== undefined) {
-        const traits = { ...next.traits, ...patch.traits };
-        for (const key of Object.keys(traits) as (keyof typeof traits)[])
-          if (traits[key] === "default") delete traits[key];
-        if (Object.keys(traits).length === 0) delete next.traits;
-        else next.traits = traits;
-      }
-      for (const key of ["nickname", "occupation", "about"] as const) {
-        const value = patch[key];
-        if (value === undefined) continue;
-        if (value.trim() === "") delete next[key];
-        else next[key] = value;
-      }
+      const nickname = patch.nickname ?? state.personalization?.nickname ?? "";
+      const next: Personalization = nickname.trim() === "" ? {} : { nickname };
       return {
         state: {
           ...state,
-          personalization: Object.keys(next).length === 0 ? undefined : next,
+          personalization: next.nickname === undefined ? undefined : next,
         },
         result: next,
       };

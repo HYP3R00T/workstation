@@ -47,7 +47,8 @@ test("words a title does not say find it too, and projects have pages", () => {
   // What a page holds, said nowhere in the nav.
   for (const [query, tab] of [
     ["scenes", "appearance"],
-    ["traits", "personalization"],
+    ["tone", "coordinator"],
+    ["memory", "conversations"],
     ["accounts", "providers"],
     ["sleep", "studios"],
     ["updates", "about"],

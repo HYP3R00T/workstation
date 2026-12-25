@@ -5,9 +5,7 @@ import { dirname } from "node:path";
 import {
   type InstructionLayer,
   mergeCoordinatorSections,
-  mergeSections,
   type Project,
-  personalSections,
 } from "@workstation/protocol";
 import { PROFILES, type Profile, renderProfile } from "../profiles/profiles.ts";
 import { checkoutNote } from "../worktrees/checkouts.ts";
@@ -79,7 +77,7 @@ function profileInstructions(
  * specific and fixed before changing:
  *
  * 1. Base: Workstation's own text, the same for every conversation.
- * 2. Owner: their personalization and their instructions for every conversation.
+ * 2. Owner: what to call them.
  * 3. Profile: who the agent is here (Athena, a coordinator, a worker), from its file. A plain conversation has none.
  * 4. Place: the project and section, its folders and saved commands, then the project's, section's and
  *    conversation's own instructions.
@@ -104,9 +102,11 @@ export function instructionLayers(
     { level: "workstation", text: BASE },
     {
       level: "personal",
-      text: mergeSections(personalSections(state.personalization)),
+      text:
+        state.personalization?.nickname === undefined
+          ? ""
+          : `Call the owner ${state.personalization.nickname}.`,
     },
-    { level: "everyone", text: state.instructions ?? "" },
   ];
   if (profile !== undefined)
     layers.push({

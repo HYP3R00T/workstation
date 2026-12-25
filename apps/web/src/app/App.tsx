@@ -488,7 +488,6 @@ function Workbench({ conversation }: { conversation: Conversation }) {
                 <FirstRun
                   profile={workspace.profile}
                   nickname={workspace.personalization?.nickname}
-                  style={workspace.personalization?.style}
                   providers={conversation.providers}
                 />
               ) : null}

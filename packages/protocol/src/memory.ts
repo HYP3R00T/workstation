@@ -127,9 +127,3 @@ export const Learning = z.object({
 });
 
 export type Learning = z.infer<typeof Learning>;
-
-/** `GET /api/memory/topics`: what Athena wrote down at length, a file each, which she reads when a task needs it. */
-export type MemoryTopic = { name: string; text: string; changedAt: number };
-
-/** `PUT /api/memory/topics/:name`. */
-export const SaveTopic = z.object({ text: z.string().min(1).max(100_000) });

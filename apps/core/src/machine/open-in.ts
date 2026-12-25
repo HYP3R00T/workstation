@@ -4,6 +4,7 @@
 
 import { spawn } from "node:child_process";
 import { stat } from "node:fs/promises";
+import { homedir } from "node:os";
 import { systemProgram } from "../fence/system-programs.ts";
 import { RequestError } from "../shared/errors.ts";
 import { findCommands } from "./commands.ts";
@@ -131,26 +132,55 @@ export async function openIn(
   if (found === undefined || !found.isDirectory())
     throw new OpenInError(400, `There is no folder at ${folder}.`);
   const apps = await findOpenInApps();
-  const choose = (list: OpenApp[], wanted: string) =>
-    list.find((item) => item.id === wanted) ?? list[0];
-  const terminalApp = choose(apps.terminals, terminal);
   if (kind === "terminal") {
+    const terminalApp = choose(apps.terminals, terminal);
     if (terminalApp === undefined)
       throw new OpenInError(404, "No terminal app was found on this machine.");
     const launch = TERMINALS.find((item) => item.id === terminalApp.id);
     start(terminalApp.id, launch?.open(folder) ?? [], folder);
     return terminalApp;
   }
+  return startEditor(apps, folder, app, terminal, (editor) =>
+    editor.open(folder, file),
+  );
+}
+
+/**
+ * Opens one file in the editor, for an agent. Only the file, and from the home folder, which agents cannot write: an
+ * editor given a folder may run what that folder says, such as a task, and an agent could have written it there.
+ */
+export async function openFile(
+  file: string,
+  app: string,
+  terminal: string,
+): Promise<OpenApp> {
+  return startEditor(await findOpenInApps(), homedir(), app, terminal, () => [
+    file,
+  ]);
+}
+
+const choose = (list: OpenApp[], wanted: string) =>
+  list.find((item) => item.id === wanted) ?? list[0];
+
+function startEditor(
+  apps: OpenInApps,
+  folder: string,
+  app: string,
+  terminal: string,
+  argsFor: (editor: Launch) => string[],
+): OpenApp {
   const editor = choose(apps.editors, app);
-  if (editor === undefined)
+  const launch = EDITORS.find((item) => item.id === editor?.id);
+  if (editor === undefined || launch === undefined)
     throw new OpenInError(404, "No editor was found on this machine.");
-  const launch = EDITORS.find((item) => item.id === editor.id);
-  const args = launch?.open(folder, file) ?? [folder];
+  const args = argsFor(launch);
   if (editor.inTerminal !== true) {
     start(editor.id, args, folder);
     return editor;
   }
-  const host = TERMINALS.find((item) => item.id === terminalApp?.id);
+  const host = TERMINALS.find(
+    (item) => item.id === choose(apps.terminals, terminal)?.id,
+  );
   if (host?.run === undefined)
     throw new OpenInError(
       404,

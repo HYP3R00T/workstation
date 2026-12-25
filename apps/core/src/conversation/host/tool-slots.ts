@@ -6,6 +6,7 @@ import { agentDefs, workers } from "../../agents/use.ts";
 import { admin } from "../../builtins/kernel.ts";
 import { DEV_PAGE, devRuns, startDev, stopDev } from "../../dev/programs.ts";
 import { releaseStable, stableCandidate } from "../../lifecycle/stable.ts";
+import { openFile } from "../../machine/open-in.ts";
 import { lastUpdate, nextVersion, startUpdate } from "../../machine/updates.ts";
 import { resolveHome } from "../../storage/home.ts";
 import { workerDecisions } from "../../tools/ask.ts";
@@ -50,6 +51,15 @@ export function connectTools(
     reportProject: (id, report) => host.handoffs.reportProject(id, report),
     isHandoff: (id, handoff) => host.handoffs.isHandoff(id, handoff),
     senderOf: (id) => host.store.senderOf(id),
+    openFile: async (path) => {
+      const set = options.admin?.getSettings() ?? {};
+      const app = await openFile(
+        path,
+        String(set["openIn.editor"] ?? ""),
+        String(set["openIn.terminal"] ?? ""),
+      );
+      return app.name;
+    },
     makeFolder: (path) => host.folders.makeWorkspaceFolder(path),
     checkNewFolder: (path) => void host.folders.newFolder(path),
     proposals: () => host.store.state.proposals ?? [],

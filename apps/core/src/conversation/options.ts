@@ -111,7 +111,7 @@ export type ConversationOptions = {
   subscriptions?: () => string | undefined;
   /** What paid keys cost and the limits on it; nothing is limited without it. */
   spending?: Spending;
-  /** Whether each turn of Athena or a Lead is read for notes (Preferences, Memory). */
+  /** Whether each turn of Athena or a Lead is read for notes (Preferences, Conversations). */
   learning?: () => boolean;
   /** The model that learns from past work, or why there is none. */
   learner?: BackgroundChoice["chosen"];

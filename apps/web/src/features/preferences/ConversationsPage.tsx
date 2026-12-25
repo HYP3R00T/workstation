@@ -1,8 +1,14 @@
 // Preferences › Conversations: how long an answer may go on and what happens to messages sent meanwhile (Answers),
 // how much of the model's window a conversation uses and when older messages become a summary (Context), what Core
-// notices for the agents (Habits), whether file changes can be undone (Files), and how archived conversations go (Archive), with the archived ones listed to restore or delete.
+// notices for the agents (Habits), what is learned from the work and by which model (Learning), how conversations are
+// searched (Search), whether file changes can be undone (Files), and how archived conversations go (Archive), with the
+// archived ones listed to restore or delete.
 
-import type { ConversationInfo, Workspace } from "@workstation/protocol";
+import type {
+  ConversationInfo,
+  ProviderState,
+  Workspace,
+} from "@workstation/protocol";
 import {
   CLAUDE_USUAL_CONTEXT,
   settingDefinition,
@@ -33,15 +39,19 @@ import {
   SliderSetting,
 } from "@/components/settings/DeclaredRows.tsx";
 import { SettingRow } from "@/components/settings/SettingRow.tsx";
+import { MeaningRow } from "@/features/memory/MeaningRow.tsx";
 import { useOnClaudeCode } from "@/state/mode.ts";
 import { usePreferences } from "@/state/preferences.tsx";
 import { workspaceApi } from "@/state/workspace.ts";
+import { LearningModel } from "./LearningModel.tsx";
 
 const DAY = 24 * 60 * 60 * 1000;
 
 export function ConversationsPage({
+  state,
   workspace,
 }: {
+  state: ProviderState | undefined;
   workspace: Workspace | undefined;
 }) {
   const onClaudeCode = useOnClaudeCode();
@@ -125,6 +135,27 @@ export function ConversationsPage({
       >
         <SettingsGroup>
           <DeclaredRows keys={["habits.promises", "habits.failures"]} />
+        </SettingsGroup>
+      </Section>
+      <Section
+        title="Learning"
+        info="What is learned becomes a note, or waits for you in the Inbox. Ask Athena what she knows, or to review past work now."
+      >
+        <SettingsGroup>
+          <DeclaredRows
+            keys={[
+              "coordinator.learning",
+              "habits.corrections",
+              "learning.offers",
+              "learning.review",
+            ]}
+          />
+          <LearningModel state={state} />
+        </SettingsGroup>
+      </Section>
+      <Section title="Search">
+        <SettingsGroup>
+          <MeaningRow />
         </SettingsGroup>
       </Section>
       <Section title="Files">

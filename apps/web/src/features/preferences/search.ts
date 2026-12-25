@@ -32,18 +32,13 @@ const PAGE_WORDS: Record<PreferenceTab, string> = {
   keyboard: "keys shortcuts hotkeys bindings every command",
   application:
     "notifications notify alerts desktop badge tab title count screen",
-  personalization:
-    "personalize personalise style tone voice warm friendly efficient professional candid emoji headers lists about me nickname occupation traits about you",
   coordinator:
-    "assistant profile avatar athena instructions sections name face own",
-  memory:
-    "memory notes remember forget learn learned knows about me review past work corrections undo search meaning",
+    "assistant profile avatar athena instructions sections name face own personality personalization style tone voice memory notes",
   providers:
     "models provider api key sign in login openai anthropic default thinking fast answer length verbosity conversation titles naming retries accounts",
   agentdefs:
     "agents subagents sub-agents personas persona voice tone avatar workers reviewers explorer egm .claude .agents definitions hash be ask built-in your own",
-  instructions:
-    "prompt system named texts agents.md claude.md what every agent is told",
+  prompts: "template snippet reuse message slash",
   skills: "skill folders paths roots SKILL.md reusable instructions",
   tools:
     "tool switch description rtk shorter output command line image generation clis",
@@ -54,7 +49,7 @@ const PAGE_WORDS: Record<PreferenceTab, string> = {
   hooks:
     "hook guard rule before after tool message automatic check stop ask command decision runs",
   conversations:
-    "compaction summary summarize window tokens context limit turns queue steering follow-up archive archived delete answers files folders access permission permissions allow edit read only everything global",
+    "compaction summary summarize window tokens context limit turns queue steering follow-up archive archived delete answers files folders access permission permissions allow edit read only everything global learning learn memory notes review past work corrections search meaning",
   advanced:
     "general logging log level folder workstation open in terminal editor sessions browsers sign out devices security engine overrides folders apps logs backup back up restore daily copy start at login boot systemd service",
   secrets:
@@ -111,22 +106,16 @@ const EXTRAS: readonly (Omit<SearchEntry, "where"> & {
     words: "import export copy custom theme",
   },
   {
-    id: "x.named-texts",
-    title: "Named texts",
-    tab: "instructions",
-    words: "prompts replace workstation",
+    id: "x.name",
+    title: "Your name",
+    tab: "appearance",
+    words: "nickname call me about you personalization",
   },
   {
-    id: "x.everyone",
-    title: "Instructions for every conversation",
-    tab: "instructions",
-    words: "global system prompt",
-  },
-  {
-    id: "x.prompts",
-    title: "Saved prompts",
-    tab: "instructions",
-    words: "template snippet reuse message slash",
+    id: "x.meaning",
+    title: "Search by meaning",
+    tab: "conversations",
+    words: "find other words model",
   },
   {
     id: "x.models",

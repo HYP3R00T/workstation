@@ -4,7 +4,6 @@ import type {
   AboutInfo,
   ClaudeCodeStatus,
   CoordinatorProfile,
-  PersonalStyle,
   ProviderState,
 } from "@workstation/protocol";
 import {
@@ -34,10 +33,6 @@ import { LoginDialog } from "@/features/models/LoginDialog.tsx";
 import { ModelsPanel } from "@/features/models/ModelsPanel.tsx";
 import type { Run } from "@/features/models/model-lists.ts";
 import { ProviderLogo } from "@/features/models/ProviderLogo.tsx";
-import {
-  STYLE_OPTIONS,
-  savePersonalization,
-} from "@/features/personalization/PersonalizationPage.tsx";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { useOnClaudeCode } from "@/state/mode.ts";
@@ -313,8 +308,7 @@ export function NameBody({ nickname }: { nickname: string | undefined }) {
     ready: you.trim() !== "",
     save: async () => {
       if (you.trim() !== (nickname ?? ""))
-        return (await savePersonalization({ nickname: you.trim() })) ===
-          undefined
+        return (await workspaceApi.setNickname(you.trim())) === undefined
           ? undefined
           : false;
     },
@@ -334,16 +328,13 @@ export function NameBody({ nickname }: { nickname: string | undefined }) {
 
 const NAMES = ["Athena", "Iris", "Ada", "Juno", "Friday"];
 
-/** The coordinator's name, face, and how every agent talks to the owner. */
+/** The coordinator's name and face. */
 export function CoordinatorBody({
   profile,
-  style: savedStyle,
 }: {
   profile: CoordinatorProfile | undefined;
-  style: PersonalStyle | undefined;
 }) {
   const [name, setName] = useState(profile?.name ?? "Athena");
-  const [style, setStyle] = useState<PersonalStyle>(savedStyle ?? "default");
   useOnboardingStep({
     ready: name.trim() !== "",
     save: async () => {
@@ -384,21 +375,6 @@ export function CoordinatorBody({
           value={profile.avatar}
           color={profile.color}
           onChange={(avatar) => void workspaceApi.updateCoordinator({ avatar })}
-        />
-      </Field>
-      <Field
-        label="How agents talk to you"
-        info={`${STYLE_OPTIONS.find((option) => option.value === style)?.line ?? ""} For every agent; Preferences › Personalization has more.`}
-      >
-        <Segmented
-          label="How agents talk to you"
-          className="self-start"
-          value={style}
-          options={STYLE_OPTIONS}
-          onChange={(picked) => {
-            setStyle(picked);
-            void savePersonalization({ style: picked });
-          }}
         />
       </Field>
     </>

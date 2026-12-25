@@ -1,11 +1,7 @@
 // The first-run questions, in order: the one list to change to add, remove or reorder a step. Each entry is data for
 // the generic Onboarding walk in @workstation/ui; its body is a component in bodies.tsx that saves its own answers.
 // The folder comes first, because everything after it is saved in that folder.
-import type {
-  CoordinatorProfile,
-  PersonalStyle,
-  ProviderState,
-} from "@workstation/protocol";
+import type { CoordinatorProfile, ProviderState } from "@workstation/protocol";
 import type { OnboardingStep } from "@workstation/ui";
 import {
   CoordinatorBody,
@@ -19,7 +15,6 @@ import {
 type OnboardingContext = {
   profile: CoordinatorProfile | undefined;
   nickname: string | undefined;
-  style: PersonalStyle | undefined;
   providers: ProviderState | undefined;
 };
 
@@ -54,9 +49,9 @@ export function onboardingSteps(context: OnboardingContext): OnboardingStep[] {
       label: "Your coordinator",
       title: you === "" ? "Meet your coordinator." : `Hello, ${you}.`,
       line: "They keep this place running while you work.",
-      info: "The coordinator remembers, routes work to agents and answers for them. Rename them any time in Preferences.",
+      info: "The coordinator remembers, routes work to agents and answers for them. Rename them any time in Preferences, and ask them to change how they talk to you.",
       when: context.profile !== undefined,
-      body: <CoordinatorBody profile={context.profile} style={context.style} />,
+      body: <CoordinatorBody profile={context.profile} />,
     },
     {
       id: "look",

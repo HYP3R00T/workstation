@@ -14,7 +14,6 @@ import { scriptedCore } from "../testing/scripted-core.ts";
 const INSTRUCTION_LEVELS = new Set([
   "workstation",
   "personal",
-  "everyone",
   "profile",
   "coordinator",
   "place",

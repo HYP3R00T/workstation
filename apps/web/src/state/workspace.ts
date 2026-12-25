@@ -65,6 +65,9 @@ export const workspaceApi = {
   clearProjectCoordinator: (projectId: string) =>
     call("POST", `/api/projects/${projectId}/coordinator/clear`, {}),
   clearCoordinator: () => call("POST", "/api/coordinator/clear"),
+  /** What agents call the owner, and Home greets; empty removes it. */
+  setNickname: (nickname: string) =>
+    call("PATCH", "/api/personalization", { nickname }),
   updateCoordinator: (patch: UpdateCoordinator) =>
     call("PATCH", "/api/coordinator", patch),
   deleteProject: (id: string) => call("DELETE", `/api/projects/${id}`),

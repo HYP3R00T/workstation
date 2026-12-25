@@ -31,6 +31,9 @@ test("a link to a page that became part of another lands there", () => {
   for (const [old, tab] of [
     ["notifications", "application"],
     ["runson", "about"],
+    ["instructions", "prompts"],
+    ["personalization", "coordinator"],
+    ["memory", "conversations"],
   ])
     assert.deepEqual(placeOf(`#/preferences/${old}`), {
       kind: "preferences",

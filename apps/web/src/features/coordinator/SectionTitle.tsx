@@ -1,5 +1,5 @@
 // The title of an instruction section, edited in place.
-import { useDraft } from "@/features/personalization/parts.tsx";
+import { useDraft } from "./parts.tsx";
 
 /** An added section's title, saved when the cursor leaves it; an empty one goes back to what it was. */
 export function Title({

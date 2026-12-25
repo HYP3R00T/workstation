@@ -1,4 +1,4 @@
-// Preferences › Instructions, Saved prompts: the messages the owner keeps to send again.
+// Preferences › Saved prompts: the messages the owner keeps to send again.
 import type { SavedPrompts } from "@workstation/protocol";
 import { IconButton, ListRow, Section } from "@workstation/ui";
 import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
@@ -11,7 +11,7 @@ import {
   removePrompt,
 } from "@/state/saved-prompts.ts";
 
-export function SavedPromptList() {
+export function SavedPromptsPage() {
   const prompts = useFetched<SavedPrompts>(
     "/api/saved-prompts",
     0,
@@ -31,6 +31,11 @@ export function SavedPromptList() {
         </IconButton>
       }
     >
+      {prompts?.length === 0 ? (
+        <p className="px-2 text-xs text-muted-foreground">
+          None yet. Save one here, or from a message you sent.
+        </p>
+      ) : null}
       {prompts?.map(({ name, text }) => (
         <ListRow
           key={name}

@@ -25,7 +25,7 @@ Nothing asks before a tool runs. A tool that is on is allowed, and the agent ask
 Durable puts these sections first: the folder's `AGENTS.md` and `CLAUDE.md`, the skills list, the agents list, and a note on tools that are off. Then come the instructions, built by `instructionLayers` in `apps/core/src/conversation/instruction-layers.ts`:
 
 1. **Base.** Workstation's own text, the same for everyone: what Workstation offers in one line per ability, how to work, and how to read a message. The longer text on each ability is the built-in skill `workstation`, read when needed.
-2. **Owner.** Personalization, then the owner's instructions for every conversation.
+2. **Owner.** What to call them, and nothing else: how an agent talks and works is in its own instructions. Until 2026-12-25 there were traits, facts and a text for every agent; what was saved there moved to Athena's `persona.md` (`old-texts.ts`).
 3. **Profile.** Who the agent is, then the role it plays when it was started with one.
 4. **Place.** The project, its folders, where files go; then the project's, the section's and the conversation's own instructions.
 5. **State.** What changes while it runs: status, notes, Athena's briefing.
@@ -72,7 +72,7 @@ A provider's error is put in plain words with a next step by `failures.ts` in th
 
 ## Habits
 
-Core notices three things for the agents. Each has a switch in Preferences: the second in Memory, the others in Conversations.
+Core notices three things for the agents. Each has a switch in Preferences, Conversations.
 
 - An answer promises something for later, and nothing in the run set it up: the agent offers to schedule it.
 - The person corrects the same thing a second time, in the same project or outside every project: the agent offers a hook, a skill or a note for it.

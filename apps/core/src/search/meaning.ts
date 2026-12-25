@@ -1,6 +1,6 @@
 // Finding by meaning, on this computer: a small table of word pieces, each with a vector, from which a text's vector is
 // the average (a "static" model, as Model2Vec makes them). It needs no package and no graphics card, and reads English.
-// The table is not part of Workstation: the owner gets it with a switch in Preferences, Memory (model.ts).
+// The table is not part of Workstation: the owner gets it with a switch in Preferences, Conversations (model.ts).
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";

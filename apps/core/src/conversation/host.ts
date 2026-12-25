@@ -189,6 +189,7 @@ export class ConversationHost implements HostParts {
     this.places.start(machineHome);
     await this.sandboxes.start(machineHome);
     await this.coordinatorFiles.syncCoordinator();
+    await this.coordinatorFiles.takeOldTexts();
     await this.runs.watchBusy();
     await this.work.reconcileStandalone();
     const ended = this.runs.readFailures(

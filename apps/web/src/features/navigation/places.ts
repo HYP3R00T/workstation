@@ -77,7 +77,13 @@ export function placeOf(hash: string): Place | undefined {
         ? "application"
         : second === "runson"
           ? "about"
-          : second;
+          : second === "instructions"
+            ? "prompts"
+            : second === "personalization"
+              ? "coordinator"
+              : second === "memory"
+                ? "conversations"
+                : second;
     const tab = PREFERENCE_TABS.find((item) => item.id === name)?.id;
     return tab === undefined ? undefined : { kind: "preferences", tab };
   }

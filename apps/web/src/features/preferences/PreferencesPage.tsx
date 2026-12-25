@@ -29,8 +29,6 @@ import { AppearanceTab } from "@/features/appearance/AppearanceTab.tsx";
 import { CoordinatorPreferences } from "@/features/coordinator/CoordinatorPreferences.tsx";
 import { MachineTabs } from "@/features/machines/MachineTabs.tsx";
 import { usePreferenceMachine } from "@/features/machines/preference-machine.ts";
-import { MemoryPage } from "@/features/memory/MemoryPage.tsx";
-import { PersonalizationPage } from "@/features/personalization/PersonalizationPage.tsx";
 import type { Status } from "@/state/connection.ts";
 import { countsOn, tabNow, useMode } from "@/state/mode.ts";
 import { usePreferences } from "@/state/preferences.tsx";
@@ -41,11 +39,11 @@ import { ComputersPage } from "./ComputersPage.tsx";
 import { ConversationsPage } from "./ConversationsPage.tsx";
 import { GeneralPage } from "./GeneralPage.tsx";
 import { HooksPage } from "./HooksPage.tsx";
-import { InstructionsPage } from "./InstructionsPage.tsx";
 import { KeyboardTab } from "./KeyboardTab.tsx";
 import { McpPage } from "./McpPage.tsx";
 import { ModelsPage } from "./ModelsPage.tsx";
 import { NAV_TITLES } from "./PreferencesNav.tsx";
+import { SavedPromptsPage } from "./SavedPromptsPage.tsx";
 import { SecretsPage } from "./SecretsPage.tsx";
 import { SkillsPage } from "./SkillsPage.tsx";
 import { SoundPage } from "./SoundPage.tsx";
@@ -163,20 +161,11 @@ function pageFor(
 ): ReactNode {
   switch (tab) {
     case "appearance":
-      return (
-        <AppearanceTab
-          workspace={workspace}
-          onPersonalization={() => onTab("personalization")}
-        />
-      );
+      return <AppearanceTab workspace={workspace} />;
     case "application":
       return <ApplicationPage />;
     case "keyboard":
       return <KeyboardTab />;
-    case "personalization":
-      return <PersonalizationPage workspace={workspace} />;
-    case "memory":
-      return <MemoryPage state={providers} workspace={workspace} />;
     case "coordinator":
       return (
         <CoordinatorPreferences
@@ -189,8 +178,8 @@ function pageFor(
       return <ModelsPage state={providers} />;
     case "agentdefs":
       return <AgentsPage state={providers} onTab={onTab} />;
-    case "instructions":
-      return <InstructionsPage onTab={onTab} />;
+    case "prompts":
+      return <SavedPromptsPage />;
     case "skills":
       return <SkillsPage />;
     case "tools":
@@ -204,7 +193,7 @@ function pageFor(
     case "hooks":
       return <HooksPage />;
     case "conversations":
-      return <ConversationsPage workspace={workspace} />;
+      return <ConversationsPage state={providers} workspace={workspace} />;
     case "advanced":
       return <GeneralPage />;
     case "secrets":

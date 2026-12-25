@@ -8,9 +8,9 @@ const READS: Partial<Record<PreferenceTab, readonly string[]>> = {
   about: ["/api/about", "/api/background-model"],
   providers: ["/api/background-model"],
   coordinator: ["/api/workspace-folders", "/api/workspace", "/api/tools"],
-  memory: ["/api/memory/topics", "/api/search/meaning", "/api/learning"],
+  conversations: ["/api/search/meaning", "/api/learning"],
   agentdefs: ["/api/agent-defs"],
-  instructions: ["/api/prompts", "/api/saved-prompts"],
+  prompts: ["/api/saved-prompts"],
   skills: ["/api/skills"],
   tools: [
     "/api/tools",

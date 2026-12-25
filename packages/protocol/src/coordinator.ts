@@ -29,7 +29,7 @@ export const CoordinatorProfile = z.object({
 
 export type CoordinatorProfile = z.infer<typeof CoordinatorProfile>;
 
-/** The coordinator's own instruction sections, on top of Personalization; an empty one is left out of the merge. */
+/** The coordinator's own instruction sections; an empty one is left out of the merge. */
 export function coordinatorSections(
   profile: CoordinatorProfile,
 ): { id: string; title: string; text: string }[] {

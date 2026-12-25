@@ -7,7 +7,7 @@ import { newId, type WorkspaceState } from "../workspace.ts";
 import { HostPart } from "./part.ts";
 
 export class Proposals extends HostPart {
-  /** Those that wait for the owner; what was decided is on the Memory page (WorkReview.learning). */
+  /** Those that wait for the owner; what was decided stays in the store. */
   shown(state: WorkspaceState): { proposals?: Proposal[] } {
     const open = (state.proposals ?? []).filter(waits);
     return open.length === 0 ? {} : { proposals: open };
