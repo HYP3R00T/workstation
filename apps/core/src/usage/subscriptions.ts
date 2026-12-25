@@ -366,10 +366,14 @@ export class Subscriptions {
   }
 
   #count(message: AssistantMessage): void {
-    const { totalTokens } = message.usage;
+    this.spent(message.provider, message.usage.totalTokens);
+  }
+
+  /** Counts tokens a subscription spent; those of helpers inside Claude Code are told from outside. */
+  spent(provider: string, totalTokens: number): void {
     if (totalTokens <= 0) return;
     const now = this.#now();
-    const record = this.#record(message.provider);
+    const record = this.#record(provider);
     const at = String(Math.floor(now / BUCKET) * BUCKET);
     record.spent[at] = (record.spent[at] ?? 0) + totalTokens;
     for (const key of Object.keys(record.spent))

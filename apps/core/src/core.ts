@@ -365,6 +365,12 @@ export async function startCore(
       return { tokens: total.totalTokens, cost: total.cost, models };
     });
     begun.push(() => usageDays.close());
+    const { answers } = opened.env.record;
+    usageDays.helpersFrom = () => (answers.helped ? answers.since : undefined);
+    opened.answers.onHelpers = (tokens) =>
+      subscriptions.spent(CLAUDE_CODE, tokens);
+    opened.history.settings = () => preferences.get().values;
+    begun.push(preferences.subscribe(() => opened.history.look()));
     // Athena's admin_usage reads the daily totals too.
     if (admin.ops !== undefined)
       admin.ops.usageDays = (count) => usageDays.list(count);

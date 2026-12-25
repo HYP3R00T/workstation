@@ -269,6 +269,7 @@ export class Conversations extends HostPart {
         });
       }
       this.host.changes.forget(id);
+      this.store.afterPublish.push(() => this.host.answers.know());
       this.env.log.info(`deleted conversation ${id}`);
       return {
         ...state,

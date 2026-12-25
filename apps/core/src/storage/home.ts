@@ -96,6 +96,8 @@ export type Home = {
   readonly yeses: string;
   /** What ran, and what the owner agreed to. */
   readonly record: string;
+  /** How the instructions, notes and settings were before: a git repository of Core's own. */
+  readonly history: string;
   /** What each MCP server offered when they agreed to it, and their sign-ins. */
   readonly servers: string;
   readonly serverSignIns: string;
@@ -155,6 +157,7 @@ export function resolveHome(
     widgets: join(core, "widgets.json"),
     yeses: join(core, "yeses.json"),
     record: join(core, "record.sqlite"),
+    history: join(core, "history"),
     servers: join(core, "servers.json"),
     serverSignIns: join(core, "server-sign-ins.json"),
     commands: join(core, "commands"),

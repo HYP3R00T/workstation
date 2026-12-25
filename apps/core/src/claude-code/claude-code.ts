@@ -114,6 +114,8 @@ export class ClaudeCode {
   readonly #options: Options;
   readonly #live = new Map<string, Session>();
   readonly #quiet = new Map<string, NodeJS.Timeout>();
+  /** The session each conversation asked in last. */
+  readonly #keys = new Map<number, string>();
   /** Core closes: what still runs is left alone. */
   #closing = false;
 
@@ -194,6 +196,7 @@ export class ClaudeCode {
       /[^\w-]/g,
       "_",
     );
+    this.#keys.set(conversation, key);
     await this.#goOn({ key, conversation, request, model, options, out });
   }
 
@@ -485,6 +488,12 @@ export class ClaudeCode {
         );
       await sleep(250, undefined, given({ signal }));
     }
+  }
+
+  /** The file Claude Code saves a conversation's session in, once it was asked something there. */
+  transcriptOf(conversation: number): string | undefined {
+    const key = this.#keys.get(conversation);
+    return key === undefined ? undefined : this.#saved.get(key)?.transcript;
   }
 
   // Steps, for extension.ts.

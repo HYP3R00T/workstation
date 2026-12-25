@@ -181,6 +181,28 @@ function does(name: string, input: Input): Promise<Result> {
 
 const own = new Set((flag("--tools") ?? "").split(","));
 
+/** A helper's own session, where Claude Code saves what each of its answers cost: here one, in two lines. */
+function spends(id: string): void {
+  const folder = join(transcript.replace(/\.jsonl$/, ""), "subagents");
+  mkdirSync(folder, { recursive: true });
+  const line = JSON.stringify({
+    type: "assistant",
+    isSidechain: true,
+    timestamp: new Date().toISOString(),
+    message: {
+      id: `msg_${id}`,
+      model: "claude-haiku-5-5-20260101",
+      usage: {
+        input_tokens: 100,
+        output_tokens: 20,
+        cache_read_input_tokens: 1000,
+        cache_creation_input_tokens: 200,
+      },
+    },
+  });
+  appendFileSync(join(folder, `agent-${id}.jsonl`), `${line}\n${line}\n`);
+}
+
 async function step(
   id: string,
   name: string,
@@ -213,6 +235,7 @@ async function step(
   }
   const [, inner = "", with_ = "{}"] =
     /^NAT (\w+) (\{.*\})$/.exec(String(input.prompt)) ?? [];
+  if (name === "Agent") spends(id);
   const came =
     name === "Agent"
       ? await step(`${id}-1`, inner, JSON.parse(with_) as Input, "helper-1")

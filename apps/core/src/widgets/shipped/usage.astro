@@ -15,7 +15,7 @@ const today = days.at(-1)?.tokens ?? 0;
 const most = Math.max(1, ...days.map(({ tokens }) => tokens ?? 0));
 const date = (day) =>
   new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
-const said = ({ date: day, tokens, models = {} }) =>
+const said = ({ date: day, tokens, models = {}, helpersFrom }) =>
   tokens === undefined
     ? `${date(day)}: not counted yet`
     : [
@@ -24,6 +24,7 @@ const said = ({ date: day, tokens, models = {} }) =>
           .sort(([, a], [, b]) => b.totalTokens - a.totalTokens)
           .slice(0, 5)
           .map(([model, { totalTokens }]) => `${model.split("/").at(-1)}: ${short.format(totalTokens)}`),
+        ...(helpersFrom ? ["From this day on, Claude Code's helpers count too"] : []),
       ].join("\n");
 const time = (at) =>
   new Date(at).toLocaleString(undefined, {

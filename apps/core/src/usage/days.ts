@@ -69,6 +69,8 @@ export class UsageDays {
   readonly #file: string;
   readonly #total: () => Promise<Totals>;
   #stored: Stored = { days: {} };
+  /** When helpers inside Claude Code began to count; undefined while none did. Core sets it. */
+  helpersFrom: () => number | undefined = () => undefined;
   #timer: NodeJS.Timeout | undefined;
   #queue: Promise<void> = Promise.resolve();
 
@@ -118,6 +120,8 @@ export class UsageDays {
   async list(count: number, now = Date.now()): Promise<UsageDay[]> {
     await this.look(now);
     const since = this.#stored.since;
+    const helpers = this.helpersFrom();
+    const from = helpers === undefined ? undefined : dayOf(helpers);
     const out: UsageDay[] = [];
     for (let back = count - 1; back >= 0; back--) {
       const date = new Date(now);
@@ -128,6 +132,10 @@ export class UsageDays {
       out.push({
         date: day,
         ...(known ? { tokens: 0, cost: 0, ...spent } : {}),
+        // Days before it were counted without them, so the numbers jump here.
+        ...(day === from && since !== undefined && since < day
+          ? { helpersFrom: true as const }
+          : {}),
       });
     }
     return out;

@@ -111,6 +111,7 @@ export class RunConfig extends HostPart {
           ).project?.id,
     );
     const stored = this.store.stored(this.store.state, conversation.id);
+    this.host.answers.begins(stored);
     await this.host.making.readTools(conversation.id);
     const want = await this.host.activeAgent.withActiveAgent(
       stored,

@@ -419,6 +419,7 @@ function PerDay({
   const known = days.filter((day) => day.tokens !== undefined);
   const most = Math.max(1, ...known.map((day) => day.tokens ?? 0));
   const first = known[0]?.date;
+  const helpers = known.find((day) => day.helpersFrom)?.date;
   const label = (date: string) =>
     new Date(`${date}T12:00:00`).toLocaleDateString(undefined, {
       month: "short",
@@ -477,6 +478,12 @@ function PerDay({
             Counted from {label(first)}, when Core started keeping days.
           </p>
         ) : null}
+        {helpers === undefined ? null : (
+          <p className="text-xs text-muted-foreground">
+            From {label(helpers)} on, the tokens of Claude Code's helpers count
+            too. The days before it were counted without them.
+          </p>
+        )}
       </div>
     </section>
   );
