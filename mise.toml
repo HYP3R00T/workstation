@@ -26,7 +26,7 @@ _.file = ".env"  # Local environment overrides.
 # keeps it, and pitchfork itself, inside the fence (docs/development.md).
 [tasks.dev]
 description = "Start Core and the page of Workstation Dev together, at http://dev.localhost:5174"
-depends = ["dev:web"]
+depends = ["dev:core", "dev:web"]
 
 [tasks."dev:core"]
 description = "Start Core of Workstation Dev"
@@ -37,8 +37,8 @@ run = [
 
 [tasks."dev:web"]
 description = "Start the page of Workstation Dev, at http://dev.localhost:5174, and Core if it does not run"
+depends = ["dev:core"]  # First, and once also in `dev`: started side by side, both would install and start Core.
 run = [
-  "pnpm install --frozen-lockfile --prefer-offline --silent",
   "node apps/core/src/cli/in-dev.ts pitchfork start web",
   "echo Workstation Dev: http://dev.localhost:5174",
 ]

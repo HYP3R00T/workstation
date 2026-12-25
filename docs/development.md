@@ -27,7 +27,7 @@ The Bash shell-entry hook also registers missing Git hooks when mise is activate
 | ---------------------- | ----------------------------------------------------------------------------------------------------- |
 | `mise run dev`         | Starts Core and the page of [Workstation Dev](#workstation-dev) together: the one to use              |
 | `mise run dev:core`    | Starts Core of [Workstation Dev](#workstation-dev) alone                                              |
-| `mise run dev:web`     | Does the same as `mise run dev`                                                                       |
+| `mise run dev:web`     | Starts its page, after `dev:core`                                                                     |
 | `mise run dev:desktop` | Opens its desktop app, and starts Core and the page when they do not run: the app shows the live page |
 | `mise run dev:stop`    | Stops all of Workstation Dev, and nothing of the installed one                                        |
 | `mise run check`       | Runs every prek hook, the type check, the tests and the build, one after another                      |
