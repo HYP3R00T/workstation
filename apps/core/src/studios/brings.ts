@@ -16,7 +16,8 @@ import type { ProviderHost } from "../providers/host.ts";
 import { given } from "../shared/given.ts";
 import type { StudioRoots } from "../shared/studio-roots.ts";
 import { StudioConfig } from "./config.ts";
-import { apiMisfit, findStudios } from "./manifest.ts";
+import { findStudios } from "./find.ts";
+import { apiMisfit } from "./manifest.ts";
 
 type On = { manifest: StudioManifest; folder: string };
 
@@ -88,7 +89,10 @@ export async function firstRoots(
   configPath: string,
 ): Promise<StudioRoots> {
   const config = await StudioConfig.open(configPath);
-  const found = await findStudios([...parents, ...config.folders]);
+  const { found } = await findStudios(
+    [...parents, ...config.folders],
+    config.removed,
+  );
   return {
     list: rootsFrom(
       found.flatMap(({ manifest, folder }) =>

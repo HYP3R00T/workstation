@@ -1,6 +1,5 @@
-// Finding studios: a folder with a studio.json, in each folder Core looks in or one level down.
+// A studio's studio.json: what it may say, and reading it.
 
-import { readdir } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import {
   AbilityCard,
@@ -236,24 +235,4 @@ export function apiMisfit({ api }: StudioManifest): string | undefined {
   return api > STUDIO_API
     ? `It needs studio API ${api}, and this Workstation has ${STUDIO_API}. Update Workstation.`
     : `It is written for studio API ${api}, and this Workstation has ${STUDIO_API}. Update the studio.`;
-}
-
-/** Every studio in `parents`: each may be a studio itself, or hold studio folders. The first of an ID wins. */
-export async function findStudios(
-  parents: readonly string[],
-): Promise<FoundStudio[]> {
-  const found = new Map<string, FoundStudio>();
-  for (const parent of parents) {
-    const names = await readdir(parent).catch(() => []);
-    for (const folder of [
-      parent,
-      ...names.sort().map((name) => join(parent, name)),
-    ]) {
-      const studio = await readStudio(folder);
-      if (studio === undefined) continue;
-      const key = studio.manifest?.id ?? studio.folder;
-      if (!found.has(key)) found.set(key, studio);
-    }
-  }
-  return [...found.values()];
 }

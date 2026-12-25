@@ -28,6 +28,7 @@ import {
   cameTo,
   GO_ON,
   NOT_BEGUN,
+  STARTED_AGAIN,
   TOOL_NAMES,
   UNKNOWN_END,
   written,
@@ -72,6 +73,8 @@ export type ClaudeOps = {
     folder: string;
     secrets: Readonly<Record<string, string>>;
   };
+  /** The tools a helper of this conversation may use, by Workstation's names. */
+  helperTools(conversation: number): ReadonlySet<string>;
   /** The owner's hooks on a step one of Claude Code's own helpers takes: why it may not. */
   helperStep(
     conversation: number,
@@ -223,6 +226,11 @@ export class ClaudeCode {
     if (live !== undefined && !live.dead) {
       const start = await this.#startOf(work, saved);
       if (live.inRound) {
+        if (!live.offer(start)) {
+          const untold = live.untold(start);
+          await this.#leave(key);
+          return this.#resume(work, saved, fresh, news, untold);
+        }
         const said = await this.#duringRound(work, fresh);
         const update = this.#updateFor(saved, start.instructions);
         this.#follow(work, live, () =>
@@ -258,6 +266,8 @@ export class ClaudeCode {
     saved: Saved,
     fresh: Input[],
     news: Block[] | undefined,
+    /** Set where Workstation started it again itself, for a tool: what it was still to be told. */
+    again?: string,
   ): Promise<void> {
     await this.#ended(saved, work.options?.signal);
     const transcript = await readTranscript(saved.transcript);
@@ -283,7 +293,11 @@ export class ClaudeCode {
     start.anew = withdrawn(instructions, saved.told, saved.first);
     const written = fresh.some(({ role }) => role === "user");
     await this.#send(work, this.#open(work, saved, start), start, [
-      ...(cutOff ? [text(CUT_OFF)] : []),
+      ...(again !== undefined
+        ? [STARTED_AGAIN, again].filter(Boolean).map(text)
+        : cutOff
+          ? [text(CUT_OFF)]
+          : []),
       ...(news ?? untold),
       ...(cutOff && !written ? [text(GO_ON)] : []),
     ]);
@@ -299,6 +313,9 @@ export class ClaudeCode {
       model: model.id,
       effort: effortOf(model, options),
       tools: request.tools,
+      helpers: request.tools.some(({ name }) => name === "agent")
+        ? (this.ops as ClaudeOps).helperTools(conversation)
+        : new Set(),
       instructions: `${request.instructions}\n\n${TOOL_NAMES}`,
       anew: this.#live.get(saved.key)?.anew ?? false,
       ...(await this.program.own()),

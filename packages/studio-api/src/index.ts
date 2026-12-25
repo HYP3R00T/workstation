@@ -62,7 +62,7 @@ export type StudioManifest = {
   tools?: string;
   /** A folder of MCP servers, one JSON file each. Each waits for the person's yes. */
   mcp?: string;
-  /** What the person sets in Preferences, Studios. Its Core part reads the values with `ctx.settings`. */
+  /** What the person sets in its menu in Preferences, Studios. Its Core part reads the values with `ctx.settings`. */
   settings?: StudioSetting[];
   /** Entries for the command palette. */
   commands?: StudioCommand[];

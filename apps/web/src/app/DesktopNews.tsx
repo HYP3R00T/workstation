@@ -1,10 +1,13 @@
-// What the desktop app and the page tell each other while it is open: that another version of the app is ready, said once
-// (Preferences, Application keeps saying it), and whether to check spelling.
+// What the desktop app and the page tell each other while it is open: which version of the app waits for it to open
+// again (NewVersion.tsx says so), and whether to check spelling.
 import type { AboutApp } from "@workstation/protocol";
 import { useEffect } from "react";
 import { desktopApp } from "@/lib/desktop-app.ts";
-import { notify } from "@/state/notice.ts";
+import { createStore } from "@/lib/store.ts";
 import { usePreferences } from "@/state/preferences.tsx";
+
+/** Whether another version of the desktop app is ready. */
+export const newerApp = createStore(false);
 
 export function DesktopNews() {
   const spelling = usePreferences().value("appearance.spellCheck") === true;
@@ -12,19 +15,7 @@ export function DesktopNews() {
     desktopApp?.spelling?.(spelling).catch(() => {});
   }, [spelling]);
   useEffect(() => {
-    let said: string | undefined;
-    const tell = ({ newer }: AboutApp) => {
-      if (newer === undefined || newer === said) return;
-      said = newer;
-      notify({
-        // Not "a new version": going back brings the one from before.
-        text: "The desktop app changed with Workstation.",
-        action: {
-          label: "Open again",
-          run: () => void desktopApp?.startAgain(),
-        },
-      });
-    };
+    const tell = ({ newer }: AboutApp) => newerApp.set(newer !== undefined);
     desktopApp?.about().then(tell, () => {});
     desktopApp?.onChange(tell);
   }, []);

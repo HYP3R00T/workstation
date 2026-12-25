@@ -9,7 +9,6 @@ import { setTimeout as delay } from "node:timers/promises";
 import type {
   ServerEvent,
   StudioActionResult,
-  StudioAsks,
   StudioInfo,
   StudioList,
   StudioProblem,
@@ -26,18 +25,14 @@ import { messageOf, RequestError } from "../shared/errors.ts";
 import { given } from "../shared/given.ts";
 import type { Yeses } from "../storage/yeses.ts";
 import { AddOns } from "./add-ons.ts";
-import { askedBy } from "./asks.ts";
 import { type Bringing, bring } from "./brings.ts";
 import { StudioConfig } from "./config.ts";
 import { studioProject } from "./conversations.ts";
 import { copyTemplate, studioId } from "./create.ts";
 import { packData } from "./data-file.ts";
-import {
-  apiMisfit,
-  type FoundStudio,
-  findStudios,
-  readStudio,
-} from "./manifest.ts";
+import { findStudios, type Look } from "./find.ts";
+import { StudioFolders } from "./folders.ts";
+import { apiMisfit, type FoundStudio } from "./manifest.ts";
 import { offer, offeredIn, offerPlace, unoffer } from "./offer.ts";
 import { type SettingValue, StudioSettings } from "./settings.ts";
 import { share } from "./share.ts";
@@ -83,9 +78,11 @@ export class StudioHost {
   readonly #entries = new Map<string, Studio>();
   /** Those from a link. */
   readonly addOns: AddOns;
+  /** Where it looks, and what was taken off the list. */
+  readonly folders: StudioFolders;
   #closed = false;
   /** What the last look found. */
-  #found: readonly FoundStudio[] = [];
+  #look: Look = { found: [], places: [], removed: [], doubles: [] };
   /** Scans one after another, never two at once. */
   #scans: Promise<void> = Promise.resolve();
   #looking: NodeJS.Timeout | undefined;
@@ -106,7 +103,7 @@ export class StudioHost {
         await unoffer(options.conversations, id);
         await options.media.forget(id);
       },
-      enable: (id, on, agreed) => this.setEnabled(id, on, agreed),
+      enable: (id, on, agreed) => this.setEnabled(id, on, { agreed }),
       agree: (id, mark) => this.#entry(id).agree(mark),
       apart: async (id, work) => {
         const turn = this.#scans.then(async () => {
@@ -116,6 +113,18 @@ export class StudioHost {
         this.#scans = turn.catch(() => {});
         await turn.finally(() => this.scan());
       },
+    });
+    const { home, older, yeses } = options;
+    this.folders = new StudioFolders({
+      always: [home, ...(older === undefined ? [] : [older])],
+      config,
+      settings: this.#settings,
+      yeses,
+      addOns: this.addOns,
+      look: () => this.#look,
+      folderOf: (id) => this.#entries.get(id)?.folder,
+      enable: (id, on, agreed) => this.setEnabled(id, on, { agreed }),
+      scan: () => this.scan(),
     });
   }
 
@@ -135,11 +144,8 @@ export class StudioHost {
   #lookLater(): void {
     if (this.#closed) return;
     this.#looking = setTimeout(async () => {
-      const found = await findStudios(this.#parents());
-      if (
-        JSON.stringify(found) !== JSON.stringify(this.#found) &&
-        !this.#closed
-      )
+      const look = await this.#find();
+      if (JSON.stringify(look) !== JSON.stringify(this.#look) && !this.#closed)
         await this.scan().catch((error: unknown) =>
           this.#options.log.warn("could not take the studios", { error }),
         );
@@ -148,20 +154,15 @@ export class StudioHost {
     this.#looking.unref();
   }
 
-  #parents(): string[] {
-    const { home, older } = this.#options;
-    return [
-      home,
-      ...(older === undefined ? [] : [older]),
-      ...this.#config.folders,
-    ];
+  #find(): Promise<Look> {
+    return findStudios(this.folders.all, this.#config.removed);
   }
 
   /** Finds the studios in every folder, starts those switched on, and stops those gone or switched off. */
   scan(): Promise<void> {
     const scan = this.#scans.then(async () => {
-      this.#found = await findStudios(this.#parents());
-      await this.#take(this.#found);
+      this.#look = await this.#find();
+      await this.#take(this.#look.found);
       await this.#bring();
     });
     this.#scans = scan.catch(() => {});
@@ -196,16 +197,20 @@ export class StudioHost {
 
   /** Why the studio.json in a folder cannot be read, if it cannot. */
   #unreadable(folder: string): string | undefined {
-    return this.#found.find((item) => item.folder === folder)?.error;
+    return this.#look.found.find((item) => item.folder === folder)?.error;
   }
 
   list(): StudioList {
     const entries = [...this.#entries.values()];
+    const { found, places, removed, doubles } = this.#look;
     return {
       studios: entries.map((entry) => entry.info()),
+      places,
+      removed,
+      doubles,
       folders: this.#config.folders,
       home: this.#options.home,
-      unreadable: this.#found.flatMap(({ folder, error }) =>
+      unreadable: found.flatMap(({ folder, error }) =>
         error === undefined || entries.some((item) => item.folder === folder)
           ? []
           : [{ folder, error }],
@@ -231,15 +236,22 @@ export class StudioHost {
     return this.#entry(id).info();
   }
 
-  /** `agreed` is the mark of what the person was shown it asks for, when they said yes to that. */
+  /**
+   * `agreed` is the mark of what the person was shown it asks for, when they said yes to that, and `moveTo` where they
+   * were shown its project goes.
+   */
   async setEnabled(
     id: string,
     enabled: boolean,
-    agreed?: string,
+    {
+      agreed,
+      moveTo,
+    }: { agreed?: string | undefined; moveTo?: string | undefined } = {},
   ): Promise<StudioInfo> {
     const entry = this.#entry(id);
     const waited = entry.waits && entry.core.running;
     if (agreed !== undefined) await entry.agree(agreed);
+    if (moveTo !== undefined) await entry.follow(moveTo);
     await this.#config.setOn(id, enabled);
     if (enabled) await entry.start();
     else await entry.stop();
@@ -330,6 +342,13 @@ export class StudioHost {
         409,
         `There is already a studio ${id}, or something at ${folder}.`,
       );
+    const removed = this.#look.removed.find((one) => one.id === id);
+    if (removed !== undefined)
+      throw new StudioError(
+        409,
+        `The person removed a studio ${id}, in ${removed.folder}. Take another name, or they put it back in Preferences, Studios.`,
+      );
+    await this.#config.putBack(folder);
     await copyTemplate(folder, {
       id,
       name: input.name,
@@ -345,58 +364,6 @@ export class StudioHost {
   /** The conversation an agent made the studio in, if one did. */
   madeIn(id: string): number | undefined {
     return this.#config.madeIn(id);
-  }
-
-  /** What a folder kept elsewhere holds, which `add` would bring here. */
-  async at(
-    folder: string,
-  ): Promise<{ id: string; name: string; asks?: StudioAsks | undefined }> {
-    const found = await readStudio(folder);
-    if (found?.manifest === undefined)
-      throw new StudioError(
-        400,
-        found?.error ?? `${folder} is not a studio: it has no studio.json.`,
-      );
-    const known = this.#entries.get(found.manifest.id);
-    if (known !== undefined)
-      throw new StudioError(
-        409,
-        `There is already a studio ${known.manifest.id}, in ${known.folder}.`,
-      );
-    const { id, name } = found.manifest;
-    return {
-      id,
-      name,
-      asks: askedBy(found.manifest, {
-        settings: this.#settings,
-        yeses: this.#options.yeses,
-      }),
-    };
-  }
-
-  /** Runs a studio from where it is: its folder stays there, a repository of its own if it is one. */
-  async add(folder: string, agreed?: string): Promise<StudioInfo> {
-    const { id } = await this.at(folder);
-    await this.setFolders([...this.#config.folders, folder]);
-    return this.setEnabled(id, true, agreed);
-  }
-
-  /** Forgets a studio kept elsewhere. Its folder and its data stay. */
-  async forget(id: string): Promise<void> {
-    const { folder } = this.#entry(id);
-    if (!this.#config.folders.includes(folder))
-      throw new StudioError(
-        400,
-        `${id} is not kept elsewhere: it is in ${folder}. Switch it off instead.`,
-      );
-    await this.setEnabled(id, false);
-    await this.setFolders(this.#config.folders.filter((one) => one !== folder));
-  }
-
-  async setFolders(folders: string[]): Promise<StudioList> {
-    await this.#config.setFolders(folders);
-    await this.scan();
-    return this.list();
   }
 
   /** Someone has one of its screens open: it stays awake for a while. */

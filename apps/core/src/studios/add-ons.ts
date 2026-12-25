@@ -99,6 +99,13 @@ export class AddOns {
     return this.#ready.get(mark)?.look;
   }
 
+  has(id: string): boolean {
+    return (
+      this.#port.config.installed(id) !== undefined &&
+      this.#port.folderOf(id) === join(this.#port.home, id)
+    );
+  }
+
   /** Throws unless it came from a link. */
   check(id: string): void {
     this.#installed(id);
@@ -220,6 +227,7 @@ export class AddOns {
           }
           throw error;
         });
+        await config.putBack(target);
         await config.setInstalled(id, { ...source, commit, tree });
       });
     } finally {

@@ -93,7 +93,7 @@ node apps/desktop/scripts/pack.ts --to <another folder> --core <the package's fi
 - **Signing in.** It runs `workstation login --for desktop --json` and opens the link in its window, which gives it a session of its own. That goes on when the browser version is off, and when Core starts again. When Core answers 401 to the page, or 409 as it asks for its key (`/api/session/page`), it does the same once more. A 403 is not a reason: Core also says that to refuse one thing, and signing in loads the page anew. After the owner signs out it waits for them to ask. No browser can claim that kind of sign-in: only who reads the owner token gets such a link, and agents cannot.
 - **What it keeps** goes in `core/desktop/`, all of it, because its cookies are a sign-in. It opens no debugging port, and starts with none of Chromium's or Node's switches ([Safety](safety.md#the-desktop-app)).
 - **Versions.** The app and Core each state `protocol`. When they differ, the command says which is older and does not open it, and the app says the same when it finds out itself.
-- **Updates.** `workstation update` puts the new version beside the one that runs and moves `current`. The app watches that link, says that a new version is ready, and starts again only when the owner chooses. The one from before stays until the next update, and one that is still open as long as it is, so `back` brings both back. Until the owner opens it again, the older app shows the newer page: so the page takes what was added to the bridge as something the app may not have.
+- **Updates.** `workstation update` puts the new version beside the one that runs and moves `current`. The page in the window goes to the new version by itself ([below](#a-page-that-is-open)). The app watches that link, has the page say in its status bar that a new version of the app is ready for as long as that is so, and starts again only when the owner chooses. The one from before stays until the next update, and one that is still open as long as it is, so `back` brings both back. Until the owner opens it again, the older app shows the newer page: so the page takes what was added to the bridge as something the app may not have.
 
 A missing or broken desktop app is never an error for Core.
 
@@ -128,6 +128,12 @@ Studios that nothing needs have no process: [Studios](studios.md#resting). With 
 `workstation web off` closes 5173, ends every open line and refuses browsers' sign-ins at Core's own address too. The command, the terminal chat, a desktop app and Core's own looks at a studio's screen go on, because each signed in as what it is. The switch stays as it is after a restart.
 
 Core serves the page itself. A web server apart from it would cost a Node of its own, about 50 MB, to save nothing: files are read when they are asked for.
+
+## A page that is open
+
+After an update, or going back, a page that is open in a browser or in the desktop app goes to the version that runs now. Each way to another version starts Core anew, so the page looks when it finds Core again (`state/newer-page.ts` in the page): it reads the page Core serves and compares the names of the built files, which change with what is in them. When they differ it reloads, and is at the same place again.
+
+It reloads by itself only when nothing gets lost by it (`losesNothing` in `state/typed.ts`). The text in the message box is kept and given back, in a browser to the same tab only. It waits while someone types, while a file is attached, a recording runs or a message with files is on its way, while a dialog is open, while a field elsewhere holds something that was typed in it, and while a studio's screen is open that was clicked or typed in, because only the studio knows what is in there. Until then the status bar says that a reload finishes the update, with a button that does it at once. A reload that did not bring the new page is not tried a second time by itself.
 
 ## Cookies and ports
 

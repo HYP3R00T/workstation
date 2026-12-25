@@ -14,8 +14,21 @@ import type {
   McpTool,
   Visitor,
 } from "./door.ts";
-import { launch, type Start, signatureOf } from "./launch.ts";
-import { DONE_THERE, OWN_SERVER, shownAs } from "./names.ts";
+import {
+  launch,
+  offeredBy,
+  ownTools,
+  type Start,
+  signatureOf,
+} from "./launch.ts";
+import {
+  DONE_THERE,
+  newNames,
+  OWN_SERVER,
+  shownAs,
+  switchOf,
+} from "./names.ts";
+import { notForHelpers, notForYou, nowOn } from "./notes.ts";
 import type { Block } from "./request.ts";
 import { beganAt, type Saved, type SavedSessions } from "./saved.ts";
 import { readTranscript, type StepResult, textIn } from "./transcript.ts";
@@ -103,6 +116,11 @@ export class Session implements Visitor {
   readonly #store: SavedSessions;
   readonly #guard: Guard;
   readonly #tools: readonly Tool[];
+  /** Claude Code's own tools it was started with, those only its helpers may use among them. */
+  readonly #started: ReadonlySet<string>;
+  /** What is on for the conversation itself, and for its helpers. */
+  #offered: ReadonlySet<string>;
+  #helpers: ReadonlySet<string>;
   readonly #process: ChildProcess;
   readonly #leave: () => void;
   readonly #log: Logger;
@@ -147,6 +165,9 @@ export class Session implements Visitor {
     this.#store = store;
     this.#guard = guard;
     this.#tools = start.tools;
+    this.#started = new Set(ownTools(start));
+    this.#offered = offeredBy(start);
+    this.#helpers = start.helpers;
     this.#log = log;
     const way = door.admit(this);
     this.#leave = way.leave;
@@ -297,6 +318,34 @@ export class Session implements Visitor {
     this.#remarks.push(text);
   }
 
+  /**
+   * Takes what is switched on now. False where that holds a tool it was not started with: it has to be started again
+   * for that.
+   */
+  offer(start: Start): boolean {
+    const now = offeredBy(start);
+    const had = new Set(this.#tools.map(({ name }) => name));
+    if (
+      ownTools(start).some((name) => !this.#started.has(name)) ||
+      [...now].some((name) => !DONE_THERE.has(name) && !had.has(name))
+    )
+      return false;
+    const added = newNames(this.#offered, now);
+    this.#offered = now;
+    this.#helpers = start.helpers;
+    if (added.length > 0) this.remark(nowOn(added));
+    return true;
+  }
+
+  /** What was still to be said at the end of the round, for the session that takes its place. */
+  untold(start: Start): string {
+    const names = newNames(this.#offered, offeredBy(start));
+    return [
+      ...this.#remarks,
+      ...(names.length === 0 ? [] : [nowOn(names)]),
+    ].join("\n\n");
+  }
+
   /** It answers or takes steps, so it cannot simply be ended. */
   get busy(): boolean {
     return this.inRound || this.#hear !== undefined;
@@ -382,6 +431,9 @@ export class Session implements Visitor {
   #mayRun(id: string, tool: string): Promise<HookSays> | HookSays {
     // Workstation's own tools are decided on where they run, in Core; unseen ones only look for a tool.
     if (shownAs(tool, {})?.own !== false) return allowed();
+    const by = switchOf(tool);
+    if (by !== undefined && !this.#offered.has(by))
+      return refused(notForYou(tool));
     const known = this.#decided.get(id);
     if (known !== undefined) return known;
     return new Promise((resolve) => this.#asking.set(id, resolve));
@@ -395,6 +447,9 @@ export class Session implements Visitor {
       return refused(
         "A helper cannot use Workstation's own tools. Say in your report what should be done with it.",
       );
+    const by = switchOf(tool);
+    if (by !== undefined && !this.#helpers.has(by))
+      return refused(notForHelpers(tool));
     try {
       const why = await this.#guard.helperStep(tool, input);
       return why === undefined

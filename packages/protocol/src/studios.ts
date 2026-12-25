@@ -131,6 +131,19 @@ export const StudioSave = z.object({
 
 export type StudioSave = z.infer<typeof StudioSave>;
 
+/**
+ * Its project still works in the folder the studio had before. With the person's yes it goes to `to`, which its agents may
+ * then change.
+ */
+export const StudioMove = z.object({
+  from: z.array(z.string()),
+  to: z.string(),
+  /** What is changed there can start programs outside Workstation's fence. */
+  starts: z.literal(true).optional(),
+});
+
+export type StudioMove = z.infer<typeof StudioMove>;
+
 /** A studio Core found in its studio folders: `GET /api/studios`. The design note is docs/designs/studios.md. */
 export const StudioInfo = z.object({
   /** Its folder-safe name, from its manifest. */
@@ -170,6 +183,7 @@ export const StudioInfo = z.object({
     )
     .optional(),
   asks: StudioAsks.optional(),
+  move: StudioMove.optional(),
   /** The link it was installed from, for one that was. */
   from: z.string().optional(),
   /** Why it is not running, or why its last change was not taken: a load error or a build error. */
@@ -190,6 +204,22 @@ export const StudioList = z.object({
   folders: z.array(z.string()),
   /** Core's own studio folder, always looked in. */
   home: z.string(),
+  /** Every folder Core looks in, its own first, with how many studios are in it or one level down. */
+  places: z.array(
+    z.object({
+      folder: z.string(),
+      studios: z.number().int(),
+      exists: z.boolean(),
+    }),
+  ),
+  /** The studios the person took off the list, which are still where they were. */
+  removed: z.array(
+    z.object({ folder: z.string(), id: z.string(), name: z.string() }),
+  ),
+  /** Studios left out because `used` has the same one. */
+  doubles: z.array(
+    z.object({ folder: z.string(), name: z.string(), used: z.string() }),
+  ),
   /** Other folders whose studio.json cannot be read, and why. */
   unreadable: z.array(z.object({ folder: z.string(), error: z.string() })),
 });
@@ -306,6 +336,8 @@ export const SetStudio = z.object({
   enabled: z.boolean(),
   /** The mark of what it asks for, as the person saw it: their yes. */
   agreed: z.string().optional(),
+  /** Where its project goes (`move.to`), as the person saw it: their yes. */
+  moveTo: z.string().optional(),
 });
 
 export type SetStudio = z.infer<typeof SetStudio>;
@@ -326,6 +358,11 @@ export const SetStudioFolders = z.object({
 });
 
 export type SetStudioFolders = z.infer<typeof SetStudioFolders>;
+
+/** `POST /api/studio-folders/back`: lists a removed studio again, switched off. */
+export const PutBackStudio = z.object({ folder: z.string().min(1) });
+
+export type PutBackStudio = z.infer<typeof PutBackStudio>;
 
 /** What a studio's stream sends: its screens were rebuilt, or the studio emitted an event for them. */
 export const StudioStreamEvent = z.discriminatedUnion("kind", [

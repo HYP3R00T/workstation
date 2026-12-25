@@ -23,8 +23,10 @@ import { call, compactConversation, create, read, request } from "@/lib/api.ts";
 import { openLine } from "@/lib/live.ts";
 import { holdKey } from "@/lib/page-key.ts";
 import type { Status } from "@/state/connection.ts";
+import { lookForNewer } from "@/state/newer-page.ts";
 import { prefillComposer, unsent } from "@/state/prefill.ts";
 import { showSignIns } from "@/state/sign-ins.ts";
+import { useUnderWay } from "@/state/typed.ts";
 import {
   EMPTY_LIVE,
   loadOutbox,
@@ -73,6 +75,13 @@ export function useConversation(
   useEffect(
     () => saveOutbox(outboxKey, state.outbox),
     [outboxKey, state.outbox],
+  );
+  // Its files may be too large for the browser to keep.
+  useUnderWay(
+    state.outbox.some(
+      (message) =>
+        message.state === "sending" && message.attachments !== undefined,
+    ),
   );
 
   /** Sends a message; resolves to why Core refused it, or undefined. */
@@ -148,6 +157,8 @@ export function useConversation(
       // Before reconnecting, tell "Core is down" from "this browser is signed out".
       const probe = async () => {
         const answer = await request<Session>("GET", "/api/session");
+        // Core is there, perhaps in another version.
+        if (app && (answer.ok || answer.status === 401)) void lookForNewer();
         const held = answer.ok && (await holdKey(answer.value));
         if (stopped) return;
         if (held) return connect();

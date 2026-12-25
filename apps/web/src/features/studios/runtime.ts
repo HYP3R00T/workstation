@@ -298,7 +298,7 @@ async function apply(info: StudioInfo): Promise<void> {
 
 /** Whether its switch must first show what it asks for: that is in Preferences, beside its switch there. */
 export const waitsForYes = (studio: StudioInfo): boolean =>
-  studio.asks?.agreed === false;
+  studio.asks?.agreed === false || studio.move !== undefined;
 
 /** Switches one on or off; answers what went wrong. Off ends its process after it tidied up, and stops its jobs. */
 export async function switchStudio(

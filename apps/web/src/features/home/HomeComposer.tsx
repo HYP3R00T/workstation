@@ -3,7 +3,7 @@
 import type { ProviderState, Workspace } from "@workstation/protocol";
 import { Button, ErrorLine, IconButton } from "@workstation/ui";
 import { ArrowUpIcon, PlusIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Removable } from "@/features/chat/AttachedRow.tsx";
 import { type Attached, readImage } from "@/features/chat/composer-images.ts";
 import { DictateButton } from "@/features/media/DictateButton.tsx";
@@ -13,7 +13,12 @@ import { SelectionChip } from "@/features/studios/SelectionChip.tsx";
 import { dropSelection, useSelection } from "@/features/studios/selection.ts";
 import { call } from "@/lib/api.ts";
 import { takePrefill } from "@/state/prefill.ts";
-import { useHoldsFiles, useKeepTyped } from "@/state/typed.ts";
+import {
+  KEPT_BOX,
+  onGivenBack,
+  useHoldsFiles,
+  useKeepTyped,
+} from "@/state/typed.ts";
 
 /** The composer on the horizon: a message to Athena. Enter hands it to her and opens her conversation. */
 export function HomeComposer({
@@ -27,6 +32,15 @@ export function HomeComposer({
 }) {
   const [text, setText] = useState(() => takePrefill() ?? "");
   useKeepTyped(text);
+  useEffect(
+    () =>
+      onGivenBack(() => {
+        const back = takePrefill();
+        if (back === undefined) return;
+        setText((now) => (now.trim() === "" ? back : `${back}\n\n${now}`));
+      }),
+    [],
+  );
   const [images, setImages] = useState<Attached[]>([]);
   useHoldsFiles(images.length > 0);
   const selection = useSelection();
@@ -62,6 +76,7 @@ export function HomeComposer({
     <div className="w-full max-w-2xl">
       <div className="rounded-2xl bg-background/80 p-2 shadow-2xl ring-1 ring-white/10 backdrop-blur-xl">
         <textarea
+          {...KEPT_BOX}
           aria-label={`Message ${name}`}
           rows={2}
           value={text}

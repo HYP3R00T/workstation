@@ -35,6 +35,8 @@ export type FolderItem = {
   count?: number;
   /** As many small badges as wanted. */
   badges?: readonly string[];
+  /** It always stays: it has no remove. */
+  fixed?: boolean;
   /** Folders with the same group sit under one heading; with `onSwitchGroup` it carries a switch for them all. */
   group?: string;
   /** Buttons for this folder, such as Open in terminal, before its switch and remove. */
@@ -145,7 +147,7 @@ export function Folders({
         )}
         <Popover>
           <PopoverTrigger
-            disabled={folders.length <= minimum}
+            disabled={folder.fixed === true || folders.length <= minimum}
             aria-label={`Remove ${name}`}
             className="flex size-5 shrink-0 items-center justify-center rounded-sm bg-transparent text-muted-foreground opacity-0 outline-none transition-colors hover:text-destructive focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:invisible group-hover/row:opacity-100 data-popup-open:opacity-100 [@media(hover:none)]:opacity-100"
           >

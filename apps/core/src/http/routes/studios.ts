@@ -7,6 +7,7 @@ import {
   DoStudioAction,
   InstallAddOn,
   LookAtLink,
+  PutBackStudio,
   SetStudio,
   SetStudioFolders,
   SetStudioSettings,
@@ -16,6 +17,7 @@ import {
 } from "@workstation/protocol";
 import { staged } from "../../fence/guard.ts";
 import { RequestError } from "../../shared/errors.ts";
+import { given } from "../../shared/given.ts";
 import type { StudioHost } from "../../studios/host.ts";
 import { SeveralAddOns } from "../../studios/link.ts";
 import type { HttpOptions } from "../handler.ts";
@@ -25,9 +27,14 @@ import { readJson } from "../wire.ts";
 export function studiosRoutes({ on, options }: Api): void {
   const studios = () => have(options.studios, "Studios");
   on("GET", "/api/studios", () => studios().list());
-  on("PUT", "/api/studio-folders", async (c) =>
-    studios().setFolders((await c.body(SetStudioFolders)).folders),
-  );
+  on("PUT", "/api/studio-folders", async (c) => {
+    await studios().folders.set((await c.body(SetStudioFolders)).folders);
+    return studios().list();
+  });
+  on("POST", "/api/studio-folders/back", async (c) => {
+    await studios().folders.putBack((await c.body(PutBackStudio)).folder);
+    return studios().list();
+  });
   on("POST", "/api/add-ons/look", async (c) =>
     studios()
       .addOns.look(await c.body(LookAtLink))
@@ -46,11 +53,11 @@ export function studiosRoutes({ on, options }: Api): void {
   on("POST", "/api/studios/:id/update/look", async (_, id) => ({
     look: await studios().addOns.lookForUpdate(id),
   }));
-  on("DELETE", "/api/studios/:id", (_, id) => studios().addOns.remove(id));
+  on("DELETE", "/api/studios/:id", (_, id) => studios().folders.remove(id));
   on("GET", "/api/studios/:id", (_, id) => studios().get(id));
   on("PUT", "/api/studios/:id", async (c, id) => {
-    const { enabled, agreed } = await c.body(SetStudio);
-    return studios().setEnabled(id, enabled, agreed);
+    const { enabled, ...yes } = await c.body(SetStudio);
+    return studios().setEnabled(id, enabled, given(yes));
   });
   on("PUT", "/api/studios/:id/settings", async (c, id) =>
     studios().set(id, (await c.body(SetStudioSettings)).settings, true),

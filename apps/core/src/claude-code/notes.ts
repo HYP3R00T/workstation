@@ -16,6 +16,19 @@ export const GO_ON = "Go on from where you stopped.";
 export const CUT_OFF =
   "<workstation-update>\nYour last steps were cut off, and nothing you started then is running any more. What is done is done: do none of it again. An error from that moment about a hook or a refused connection is part of the same interruption. It is over, so leave it out of your answer.\n</workstation-update>";
 
+/** After it was started again in the middle of a turn, because it cannot be given a tool while it runs. */
+export const STARTED_AGAIN =
+  "<workstation-update>\nYou were started again to get the tools that were just switched on. Your last steps are done: do none of them again. An error from that moment about a hook or a refused connection is part of the same change, so leave it out of your answer.\n</workstation-update>";
+
+export const nowOn = (names: readonly string[]): string =>
+  `Switched on for you now: ${names.join(", ")}.`;
+
+/** Why it may not take a step that only its helpers may. */
+export const notForYou = (tool: string): string =>
+  `${tool} is switched off for you in this conversation. It is there for your helpers: give one the work with Agent.`;
+export const notForHelpers = (tool: string): string =>
+  `${tool} is switched off for helpers here. Say in your report what should be done with it.`;
+
 /** What a call came to that the session never heard of. */
 export const cameTo = (tool: string, content: unknown): string =>
   `<workstation-update>\nYour call of ${tool} came to this:\n${textIn(content)}\n</workstation-update>`;

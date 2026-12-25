@@ -29,6 +29,7 @@ import { useShell } from "@/state/shell.ts";
 import { useSignIns } from "@/state/sign-ins.ts";
 import { MachinePopup } from "./MachinePopup.tsx";
 import { ModeMenu } from "./ModeMenu.tsx";
+import { NewVersion } from "./NewVersion.tsx";
 import { PopupHeader, Readout, SEGMENT } from "./Readout.tsx";
 import { StudioSegment } from "./StudioSegment.tsx";
 import { TokensPopup } from "./TokensPopup.tsx";
@@ -158,6 +159,7 @@ export function StatusBar({
       {studio === undefined ? null : <StudioSegment view={studio} />}
       <div className="flex-1" />
       {newer.dialog}
+      <NewVersion />
       {update?.status === "behind" || update?.running === true ? (
         <Readout
           title="Update"

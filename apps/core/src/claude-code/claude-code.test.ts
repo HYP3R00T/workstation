@@ -405,3 +405,84 @@ test("another account can be added and switched to, and the conversation goes on
   assert.equal(existsSync(join(place, "who")), false);
   assert.equal((await accounts()).length, 1);
 });
+
+/** Sends it, answers the first card with yes, and gives the last answer. */
+async function agreed(id: number, text: string): Promise<string> {
+  const answer = tell(id, text);
+  const callId = await until(
+    async () =>
+      (await request<Workspace>("GET", "/api/workspace")).body.questions?.find(
+        (item) => item.conversationId === id,
+      )?.callId,
+  );
+  await request("POST", `/api/conversations/${id}/answer`, {
+    callId,
+    answer: { outcome: "answered", value: true },
+  });
+  return answer;
+}
+const write = (path: string) =>
+  `NAT Write ${JSON.stringify({ file_path: path, content: "x" })}`;
+const helped = (path: string) =>
+  `NAT Agent ${JSON.stringify({ description: "Write it", prompt: write(path) })}`;
+const switchOn = (name: string) =>
+  `RUN switch_ability ${JSON.stringify({ kind: "tool", name, on: true, why: "To write a file." })}`;
+
+test("a coordinator hands files to a helper, and writes them itself once that is switched on, in the same turn", async () => {
+  const place = join(folder, "site");
+  mkdirSync(place);
+  const project = (
+    await request<{ id: string }>("POST", "/api/projects", {
+      name: "Site",
+      folders: [place],
+    })
+  ).body.id;
+  const { id } = (
+    await request<{ id: number }>(
+      "POST",
+      `/api/projects/${project}/coordinator`,
+      {},
+    )
+  ).body;
+  const file = join(place, "a.txt");
+  assert.ok(id > 0);
+
+  assert.match(await tell(id, write(file)), /switched off for you/);
+  assert.equal(existsSync(file), false);
+  assert.match(await tell(id, helped(file)), /File written/);
+  assert.equal(readFileSync(file, "utf8"), "x");
+
+  const before = starts().length;
+  assert.match(
+    await agreed(id, switchOn("write")),
+    /Switched on for you now: Write\./,
+  );
+  assert.equal(starts().length, before);
+  assert.match(await tell(id, write(join(place, "b.txt"))), /File written/);
+});
+
+test("a helper does not get a tool the owner switched off for the conversation", async () => {
+  const id = await make();
+  await request("PUT", `/api/conversations/${id}/tools`, {
+    tools: { write: false },
+  });
+  const path = join((await info(id))?.folder ?? "", "a.txt");
+  assert.match(await tell(id, helped(path)), /No such tool available: Write/);
+  assert.equal(existsSync(path), false);
+});
+
+test("a tool it was not started with starts it again in the middle of the turn, with its steps kept", async () => {
+  const id = await make();
+  await request("PUT", `/api/conversations/${id}/tools`, {
+    tools: { write: false },
+  });
+  await tell(id, "hello");
+  const before = starts().length;
+  const answer = await agreed(id, switchOn("write"));
+  assert.match(answer, /started again to get the tools/);
+  assert.match(answer, /Switched on for you now: Write\./);
+  assert.doesNotMatch(answer, /cut off/);
+  const [again] = starts().slice(before);
+  assert.ok(again?.includes("--resume"));
+  assert.match(again?.[again.indexOf("--tools") + 1] ?? "", /\bWrite\b/);
+});

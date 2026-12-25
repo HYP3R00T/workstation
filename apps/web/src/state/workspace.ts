@@ -13,13 +13,19 @@ import { call, create } from "@/lib/api.ts";
 
 const SELECTED_KEY = "workstation.conversation";
 
-/** The conversation this browser last opened. */
+/** The conversation this tab last opened, or in a new tab this browser. */
 export function storedSelection(): number | undefined {
-  const value = Number(localStorage.getItem(SELECTED_KEY) ?? "");
+  const value = Number(
+    sessionStorage.getItem(SELECTED_KEY) ??
+      localStorage.getItem(SELECTED_KEY) ??
+      "",
+  );
   return Number.isInteger(value) && value > 0 ? value : undefined;
 }
 
 export function storeSelection(id: number | undefined): void {
+  // An empty one in the tab says that a new conversation is open there.
+  sessionStorage.setItem(SELECTED_KEY, id === undefined ? "" : String(id));
   if (id === undefined) localStorage.removeItem(SELECTED_KEY);
   else localStorage.setItem(SELECTED_KEY, String(id));
 }

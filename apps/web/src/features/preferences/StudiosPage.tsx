@@ -1,7 +1,11 @@
-// Preferences, Studios: the studios Core found, each with its switch, what it is, and why it is not running if it is
-// not; how long an unused one keeps its process; and the folders Core looks in besides its own. A studio's code can use the owner's files, so
+// Preferences, Studios: the folders Core looks in, the studios it found there, each with its switch, what it is, and why
+// it is not running if it is not, those taken off the list, and how long an unused one keeps its process. A studio's code can use the owner's files, so
 // switching one on says so. The design note is docs/designs/studios.md.
-import { STUDIO_PARTS, type StudioInfo } from "@workstation/protocol";
+import {
+  STARTS_PROGRAMS,
+  STUDIO_PARTS,
+  type StudioInfo,
+} from "@workstation/protocol";
 import { settingDefinition } from "@workstation/protocol/settings";
 import {
   Button,
@@ -17,10 +21,12 @@ import {
   Switch,
 } from "@workstation/ui";
 import {
+  FolderInputIcon,
   KeyRoundIcon,
   LayoutGridIcon,
   LinkIcon,
   RefreshCwIcon,
+  RotateCcwIcon,
   SquareArrowOutUpRightIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -32,11 +38,11 @@ import {
   openStudio,
   refreshStudios,
   useStudios,
+  waitsForYes,
 } from "@/features/studios/runtime.ts";
 import { call } from "@/lib/api.ts";
 import { AddOnDialog } from "./AddOnDialog.tsx";
 import { StudioData } from "./StudioData.tsx";
-import { StudioSettings } from "./StudioSettings.tsx";
 
 export function StudiosPage() {
   const { list, loaded } = useStudios();
@@ -53,6 +59,11 @@ export function StudiosPage() {
   };
   if (list === undefined)
     return <p className="text-sm text-muted-foreground">Reading…</p>;
+  // Where studios were kept before is worth a row only while it has some.
+  const places = list.places.filter(
+    ({ folder, studios }) =>
+      studios > 0 || folder === list.home || list.folders.includes(folder),
+  );
   const add = (
     <IconButton label="Add from a link" onClick={() => setAdding(true)}>
       <LinkIcon />
@@ -66,6 +77,34 @@ export function StudiosPage() {
           {`${folder}: ${error}`}
         </ErrorLine>
       ))}
+      <Section
+        title="Folders"
+        info={`Where Workstation looks for studios. A folder may be a studio itself, or have studio folders right in it: nothing deeper is found. ${list.home} is always looked in.`}
+      >
+        <AppFolders
+          folders={places.map(({ folder, studios, exists }) => ({
+            path: folder,
+            exists,
+            fixed: !list.folders.includes(folder),
+            ...(studios > 0
+              ? { count: studios }
+              : exists
+                ? { badges: ["No studios"] }
+                : {}),
+          }))}
+          countLabel="studios found"
+          onAdd={(paths) =>
+            run("PUT", "/api/studio-folders", {
+              folders: [...list.folders, ...paths],
+            })
+          }
+          onRemove={(path) =>
+            void run("PUT", "/api/studio-folders", {
+              folders: list.folders.filter((item) => item !== path),
+            })
+          }
+        />
+      </Section>
       {adding ? <AddOnDialog onClose={() => setAdding(false)} /> : null}
       {list.studios.length === 0 ? (
         <Empty>
@@ -74,7 +113,7 @@ export function StudiosPage() {
               <LayoutGridIcon />
             </EmptyMedia>
             <EmptyTitle>No studios found</EmptyTitle>
-            <EmptyDescription>{`Put a studio folder in ${list.home}, or add a folder that holds studios below.`}</EmptyDescription>
+            <EmptyDescription>{`Put a studio folder in ${list.home}, or add a folder that holds studios above.`}</EmptyDescription>
           </EmptyHeader>
           {add}
         </Empty>
@@ -100,6 +139,9 @@ export function StudiosPage() {
                     ...(enabled && studio.asks !== undefined
                       ? { agreed: studio.asks.mark }
                       : {}),
+                    ...(enabled && studio.move !== undefined
+                      ? { moveTo: studio.move.to }
+                      : {}),
                   })
                 }
                 onReload={() =>
@@ -108,24 +150,42 @@ export function StudiosPage() {
               />
             ))}
           </SettingsGroup>
+          {list.doubles.map(({ folder, name, used }) => (
+            <p key={folder} className="px-1 text-xs text-muted-foreground">
+              {`${name} is also in ${folder}, which is not used: the one in ${used} comes first. Remove that one to use this one.`}
+            </p>
+          ))}
         </Section>
       )}
-      {list.studios
-        .filter(
-          (studio) => studio.enabled && (studio.settings?.length ?? 0) > 0,
-        )
-        .map((studio) => (
-          <Section key={studio.id} title={studio.name}>
-            <StudioSettings
-              studio={studio}
-              onSet={(settings) =>
-                void run("PUT", `/api/studios/${studio.id}/settings`, {
-                  settings,
-                })
-              }
-            />
-          </Section>
-        ))}
+      {list.removed.length === 0 ? null : (
+        <Section
+          title="Removed"
+          info="Studios taken off the list. Their folders, data and settings are still there. One that is put back is off until you switch it on."
+        >
+          <SettingsGroup>
+            {list.removed.map(({ folder, name }) => (
+              <div
+                key={folder}
+                className="flex items-center gap-3 px-4 py-2 text-sm"
+              >
+                <LayoutGridIcon className="size-4 shrink-0 text-muted-foreground" />
+                <span className="shrink-0">{name}</span>
+                <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
+                  {folder}
+                </span>
+                <IconButton
+                  label={`Put back ${name}`}
+                  onClick={() =>
+                    void run("POST", "/api/studio-folders/back", { folder })
+                  }
+                >
+                  <RotateCcwIcon />
+                </IconButton>
+              </div>
+            ))}
+          </SettingsGroup>
+        </Section>
+      )}
       {rest === undefined ? null : (
         <Section title="Memory">
           <SettingsGroup>
@@ -133,24 +193,6 @@ export function StudiosPage() {
           </SettingsGroup>
         </Section>
       )}
-      <Section
-        title="Folders"
-        info={`Core always looks in ${list.home}. A folder here may be a studio itself, or hold studio folders.`}
-      >
-        <AppFolders
-          folders={list.folders}
-          onAdd={(paths) =>
-            run("PUT", "/api/studio-folders", {
-              folders: [...list.folders, ...paths],
-            })
-          }
-          onRemove={(path) =>
-            void run("PUT", "/api/studio-folders", {
-              folders: list.folders.filter((item) => item !== path),
-            })
-          }
-        />
-      </Section>
     </div>
   );
 }
@@ -201,6 +243,12 @@ function StudioRow({
             ))}
           </ul>
         )}
+        {studio.move === undefined ? null : (
+          <p className="my-1 flex items-start gap-1.5 text-xs">
+            <FolderInputIcon className="mt-0.5 size-3 shrink-0 text-muted-foreground" />
+            {`Its agents will work in ${studio.move.to} and may change everything there, instead of ${studio.move.from.join(", ")}.${studio.move.starts ? ` ${STARTS_PROGRAMS}` : ""}`}
+          </p>
+        )}
         {studio.from === undefined ? null : (
           <span className="text-xs break-all text-muted-foreground">
             {studio.from}
@@ -219,7 +267,7 @@ function StudioRow({
         )}
       </div>
       <div className="flex shrink-0 items-center gap-1">
-        {studio.enabled && studio.asks?.agreed === false ? (
+        {studio.enabled && waitsForYes(studio) ? (
           <Button size="sm" onClick={() => onSwitch(true)}>
             Allow
           </Button>

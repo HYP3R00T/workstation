@@ -35,7 +35,7 @@ import type { AgentRef } from "@/state/agents.ts";
 import { usePreferences } from "@/state/preferences.tsx";
 import { onPrefill, takePrefill } from "@/state/prefill.ts";
 import type { SkillRef } from "@/state/skills.ts";
-import { useKeepTyped } from "@/state/typed.ts";
+import { KEPT_BOX, useKeepTyped } from "@/state/typed.ts";
 import { AddMenu } from "./AddMenu.tsx";
 import { AttachedRow } from "./AttachedRow.tsx";
 import { ComposerButtons } from "./ComposerButtons.tsx";
@@ -402,6 +402,7 @@ export function Composer({
   const input = (
     <TokenInput
       ref={box}
+      {...KEPT_BOX}
       data-slot="input-group-control"
       data-focus="chatInput"
       aria-label="Message"

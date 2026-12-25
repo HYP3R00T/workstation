@@ -4,7 +4,7 @@ import { test } from "vitest";
 import type { Message } from "../engine/ai.ts";
 import { Mode } from "./mode.ts";
 import { limitHeaders } from "./models.ts";
-import { inputFrom, shownAs, toolsFor } from "./names.ts";
+import { inputFrom, newNames, shownAs, toolsFor } from "./names.ts";
 import { serversIn } from "./program.ts";
 import {
   atLastAnswer,
@@ -58,6 +58,13 @@ test("a tool that is switched off in Workstation is not given to Claude Code", (
     "Read",
     "ToolSearch",
   ]);
+});
+
+test("a tool that was switched on is told by the name it has in Claude Code", () => {
+  assert.deepEqual(
+    newNames(new Set(["read"]), new Set(["read", "edit", "browser"])),
+    ["Edit", "mcp__ws__browser"],
+  );
 });
 
 test("a session is given what is new, unless what it knows is no longer how the talk begins", () => {

@@ -6,6 +6,7 @@ import { MicIcon, SquareIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { request } from "@/lib/api.ts";
 import { useMedia } from "@/state/media.ts";
+import { useUnderWay } from "@/state/typed.ts";
 import { speechOf } from "./wav.ts";
 
 /** What Core takes at once is a little more. */
@@ -20,6 +21,7 @@ export function DictateButton({
 }) {
   const hears = useMedia()?.using.hears;
   const [state, setState] = useState<"idle" | "recording" | "writing">("idle");
+  useUnderWay(state !== "idle");
   const recorder = useRef<MediaRecorder>(undefined);
   // Leaving the page lets the microphone go, and what was said with it.
   useEffect(
