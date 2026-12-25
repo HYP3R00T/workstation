@@ -53,17 +53,16 @@ function partOfDay(): string {
         : "Good evening";
 }
 
-/** Workstation's mark, a greeting by the hour and what setup is for, over its own photo out of focus and darkened, so light text reads on it. */
+/** Workstation's mark, a greeting by the hour and what setup is for, over its own photo darkened, so light text reads on it. */
 function Backdrop({ nickname }: { nickname: string | undefined }) {
   const you = (nickname ?? "").trim();
   return (
     <>
       <div aria-hidden="true" className="absolute inset-0 overflow-hidden">
-        {/* A little larger than the panel, so the blurred edges stay outside it. */}
         <img
           src={SAND_PICTURE}
           alt=""
-          className="absolute -inset-8 size-[calc(100%+4rem)] max-w-none object-cover blur-sm"
+          className="absolute inset-0 size-full object-cover"
         />
         <div className="absolute inset-0 bg-black/45" />
       </div>

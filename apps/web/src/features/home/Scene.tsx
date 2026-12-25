@@ -124,9 +124,8 @@ export function Scene({ scene }: { scene: SceneId }) {
   if (shown.slot !== slot) setShown({ slot, before: shown.slot });
   return (
     <div className="relative size-full overflow-hidden" aria-hidden>
-      {/* Softly out of focus and a little dimmed, so the greeting and the box over it read; a little larger, so the
-          blurred edges stay outside. */}
-      <div className="absolute -inset-3 blur-[3px]">
+      <div className="absolute inset-0">
+        {/* As sharp as the picture is: what lies over it brings a shadow or a ground of its own to read on. */}
         {scene === "sand" ? (
           <img src={SAND_PICTURE} alt="" className={COVER} />
         ) : scene === "own" ? (

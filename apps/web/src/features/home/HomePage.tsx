@@ -93,12 +93,12 @@ export function HomePage({
           )}
         </Button>
         {home.clock ? (
-          <p className="text-xs text-white/70 drop-shadow">
+          <p className="text-xs font-medium text-white/90 [text-shadow:0_0_2px_#000,0_1px_6px_#000]">
             {dayAndTime(date)}
           </p>
         ) : null}
         {question === undefined ? null : (
-          <h1 className="text-center text-2xl font-semibold tracking-tight text-white drop-shadow-md sm:text-3xl">
+          <h1 className="text-center text-2xl font-semibold tracking-tight text-white [text-shadow:0_1px_3px_#000a,0_2px_12px_#0008] sm:text-3xl">
             {question}
           </h1>
         )}
