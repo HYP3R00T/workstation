@@ -2,27 +2,17 @@
 // own accounts and its own MCP servers.
 import type { ClaudeCodeStatus } from "@workstation/protocol";
 import type { PreferenceTab } from "@workstation/protocol/settings";
-import { BlendIcon, PiIcon, SquareTerminalIcon } from "lucide-react";
 import { usePreferences } from "./preferences.tsx";
 
-export type RunsOn = "claude-code" | "pi" | "both";
+export type RunsOn = "claude-code" | "pi";
 
 /** What there is to choose from, in the switch on About and in the status bar. */
 export const MODES: readonly {
   value: RunsOn;
   label: string;
-  Icon: typeof PiIcon;
-  /** Shown, and not there yet. */
-  soon: boolean;
 }[] = [
-  {
-    value: "claude-code",
-    label: "Claude Code",
-    Icon: SquareTerminalIcon,
-    soon: false,
-  },
-  { value: "pi", label: "pi", Icon: PiIcon, soon: false },
-  { value: "both", label: "Both", Icon: BlendIcon, soon: true },
+  { value: "claude-code", label: "Claude Code" },
+  { value: "pi", label: "pi" },
 ];
 
 const NOT_ON_CLAUDE_CODE: readonly PreferenceTab[] = ["providers", "mcp"];

@@ -26,6 +26,7 @@ import { ExternalLinkIcon, RefreshCwIcon } from "lucide-react";
 import { type ReactNode, version as reactVersion, useState } from "react";
 import { Logo } from "@/components/Logo.tsx";
 import { Fact } from "@/components/settings/DeclaredRows.tsx";
+import { ModeIcon } from "@/features/models/ModeIcon.tsx";
 import { read, request } from "@/lib/api.ts";
 import { here } from "@/lib/here.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
@@ -247,15 +248,14 @@ function RunsOn({ status }: { status: ClaudeCodeStatus | undefined }) {
       <Segmented
         label="Agents run on"
         value={mode}
-        options={MODES.map(({ value, label, soon, Icon }) => ({
+        options={MODES.map(({ value, label }) => ({
           value,
-          label: soon ? `${label} (soon)` : label,
-          icon: <Icon />,
+          label,
+          icon: <ModeIcon mode={value} />,
           disabled:
-            soon ||
-            (value === "claude-code" &&
-              value !== mode &&
-              status?.installed === false),
+            value === "claude-code" &&
+            value !== mode &&
+            status?.installed === false,
         }))}
         onChange={setMode}
       />

@@ -1,6 +1,6 @@
 # Running on Claude Code
 
-One setting says which program all agents run on: pi, with the providers the owner connects, or the Claude Code installed on the computer. A third choice, both at once, is shown as coming soon and does nothing. The setting is for everything: Athena, projects, studios, schedules, titles. It has a switch at the top of Preferences › About, where the state of the installed Claude Code is too, and a menu at the start of the status bar. A running answer ends on the program it began on; the next message goes to the other.
+One setting says which program all agents run on: pi, with the providers the owner connects, or the Claude Code installed on the computer. The setting is for everything: Athena, projects, studios, schedules, titles. It has a switch at the top of Preferences › About, where the state of the installed Claude Code is too, and a menu at the start of the status bar, where the logo of the program in use stands without its name, which is in the tooltip. A running answer ends on the program it began on; the next message goes to the other.
 
 Whatever Claude Code does itself is left to it: its tools for files, commands and the web, its helpers, its summaries, its MCP servers and plugins. Workstation adds what it lacks: Athena, memory, personas, schedules, studios, cards, the fence, and work that goes on after a crash. Its memory, personas, skills and conversations are the same on either program, so the setting can be changed back and forth.
 
@@ -9,6 +9,10 @@ Whatever Claude Code does itself is left to it: its tools for files, commands an
 Workstation starts the `claude` command as it is, the one the owner's terminal finds, with the sign-in it has. It never asks for that sign-in, reads it or keeps it, and it offers no sign-in to a Claude account of its own: in Models & providers, Anthropic takes an API key only. An older sign-in in Core's files is not used. Anthropic allows a product to run an unmodified Claude Code that each person signed in to themselves, and does not allow it to offer a Claude sign-in or to handle its tokens. Ask Anthropic before a public release, and do not name a feature after Claude Code.
 
 When the owner's `claude` picks another account, the next message goes on there with the same conversation.
+
+## The logos
+
+Both programs are shown with their maker's own drawing, unchanged, and only to say which program is meant (`ProviderLogo.tsx`). Pi's comes from the [press kit](https://pi.dev/press-kit), whose guidelines allow that use. Claude Code's is the one on [its page](https://claude.com/product/claude-code). Anthropic's [terms for Claude Code](https://code.claude.com/docs/en/legal-and-compliance) allow its name in plain text, and ask for written permission for any other use of its logos. Workstation does not have that permission: get it before a stable public release, or show a plain icon instead.
 
 ## Several accounts
 

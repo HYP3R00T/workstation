@@ -194,9 +194,12 @@ function DropdownMenuRadioItem({
   className,
   children,
   inset,
+  mark = "check",
   ...props
 }: MenuPrimitive.RadioItem.Props & {
   inset?: boolean;
+  /** What stands on the chosen one: a tick, or a green dot for what is in use now. */
+  mark?: "check" | "dot";
 }) {
   return (
     <MenuPrimitive.RadioItem
@@ -213,7 +216,11 @@ function DropdownMenuRadioItem({
         data-slot="dropdown-menu-radio-item-indicator"
       >
         <MenuPrimitive.RadioItemIndicator>
-          <CheckIcon />
+          {mark === "dot" ? (
+            <span className="m-1 block size-2 rounded-full bg-success" />
+          ) : (
+            <CheckIcon />
+          )}
         </MenuPrimitive.RadioItemIndicator>
       </span>
       {children}
