@@ -29,7 +29,7 @@ const text = (value: string): ToolExecutionResult<never> => ({
   output: [{ type: "text" as const, text: value }],
 });
 
-const PAGE_HELP = `source is an Astro component. Between its two --- lines stand first what it is, each a plain value on one line: export const title = "Rain"; export const icon = "cloud-rain"; (a Lucide icon) export const size = [4, 3]; (3 to 12 twelfths of the page wide, 1 to 12 rows of 84 pixels high), and if a shell command makes its data, export const refresh = "…"; whose output, JSON or text, is the data and which waits for the person's yes, and export const every = 10; for the minutes between two runs. Then comes its code, and under the second --- its markup with {values}, <style> and, only for what a press changes in place, <script>. It runs in its card and not on a server, with no network and no imports, and is drawn again whole when what it shows changes. widget.data is its data, undefined while there is none. const value = await widget.read(path) reads what Workstation knows: /api/workspace (projects, sections, conversations, inbox, questions), /api/activity?count=, /api/schedules, /api/studios, /api/usage/days?count=, /api/usage/subscriptions, /api/machine, /api/git/activity?days=, /api/github/pulls, /api/github/issues, /api/projects/<id>/github; widget.project is the project whose page it is on. On a press, data-open="#/c/<conversation>", or a link from its data, goes there, and data-answer={JSON.stringify(value)} sends the value to this conversation; a script does the same with widget.open(address) and widget.answer(value). widget.ago(ms); widget.idle(true) takes it off the page while it has nothing to say. The theme's colors are CSS variables such as --primary, --muted-foreground, --border, --success and --chart-1; plain text, tables, buttons and inputs are styled; also class big, muted, row, primary. A list row: <button class="item" data-open="…"><i class="dot" style="background: var(--success)" /><span><b>text</b><em>more</em></span><small>note</small></button>.`;
+const PAGE_HELP = `source is an Astro component. Between its two --- lines stand first what it is, each a plain value on one line: export const title = "Rain"; export const icon = "cloud-rain"; (a Lucide icon) export const size = [4, 3]; (3 to 12 twelfths of the page wide, and at most 1 to 12 rows of 84 pixels high: the card is as high as what it shows, so give the rows a full one needs, and use no height of 100% or 100vh), and if a shell command makes its data, export const refresh = "…"; whose output, JSON or text, is the data and which waits for the person's yes, and export const every = 10; for the minutes between two runs. Then comes its code, and under the second --- its markup with {values}, <style> and, only for what a press changes in place, <script>. It runs in its card and not on a server, with no network and no imports, and is drawn again whole when what it shows changes. widget.data is its data, undefined while there is none. const value = await widget.read(path) reads what Workstation knows: /api/workspace (projects, sections, conversations, inbox, questions), /api/activity?count=, /api/schedules, /api/studios, /api/usage/days?count=, /api/usage/subscriptions, /api/machine, /api/git/activity?days=, /api/github/pulls, /api/github/issues, /api/projects/<id>/github; widget.project is the project whose page it is on. On a press, data-open="#/c/<conversation>", or a link from its data, goes there, and data-answer={JSON.stringify(value)} sends the value to this conversation; a script does the same with widget.open(address) and widget.answer(value). widget.ago(ms); widget.idle(true) takes it off the page while it has nothing to say. await widget.icon(name) is an icon as markup, for set:html, by its Lucide name or as a project or studio has it. The theme's colors are CSS variables such as --primary, --muted-foreground, --border, --success and --chart-1, and a project's color is var(--project-<color>); plain text, tables, buttons and inputs are styled; also class big, muted, row, primary. A list row: <button class="item" data-open="…"><i class="dot" style="background: var(--success)" /><span><b>text</b><em>more</em></span><small>note</small></button>.`;
 
 /** A name for its file from its title, one that is free. */
 function nameFor(title: string, taken: (name: string) => boolean): string {
@@ -124,7 +124,12 @@ const widgetsTool = defineTool({
       }),
     ),
     width: opt(int({ description: "place: 3 to 12 twelfths of the page." })),
-    height: opt(int({ description: "place: 1 to 12 rows of 84 pixels." })),
+    height: opt(
+      int({
+        description:
+          "place: 1 to 12 rows of 84 pixels, which it then keeps. Only when the person wants a certain height: without it, it is as high as what it shows.",
+      }),
+    ),
     source: opt(str({ description: "create, update: the .astro file." })),
     data: opt(str({ description: "create, update: as JSON." })),
   }),
@@ -200,7 +205,11 @@ const widgetsTool = defineTool({
           await put(
             host,
             page.surface,
-            { id: info.id, size: sizeOf(args, now?.size ?? info.size) },
+            {
+              id: info.id,
+              size: sizeOf(args, now?.size ?? info.size),
+              fixed: args.height !== undefined || now?.fixed === true,
+            },
             before,
           );
           return text(
@@ -278,11 +287,15 @@ const order = (host: WidgetHost, surface: string) =>
 async function put(
   host: WidgetHost,
   surface: string,
-  { id, size }: Pick<WidgetInfo, "id" | "size">,
+  { id, size, fixed }: Pick<WidgetInfo, "id" | "size"> & { fixed?: boolean },
   before: string | undefined,
 ): Promise<void> {
   const layout = [...host.layout(surface)];
-  const placed: Placed = { widget: id, size };
+  const placed: Placed = {
+    widget: id,
+    size,
+    ...(fixed === true ? { fixed } : {}),
+  };
   const at = layout.findIndex(({ widget }) => widget === id);
   if (before === undefined && at >= 0) layout[at] = placed;
   else {

@@ -139,7 +139,7 @@ export function HomePage({
           </ul>
         )}
       </section>
-      <div className="mx-auto px-6 pb-10 lg:w-2/3">
+      <div className="mx-auto w-full max-w-[max(76rem,66%)] px-6 pb-10">
         <WidgetGrid surface="home" tools={<ScenePopover />} />
       </div>
     </div>

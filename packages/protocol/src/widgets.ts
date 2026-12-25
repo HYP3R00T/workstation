@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { ConversationId } from "./base.ts";
 
-/** Its width in twelfths of the page and its height in rows. */
+/** Its width in twelfths of the page, and the rows it may be high: it is as high as what it shows, up to that. */
 export const WidgetSize = z.tuple([
   z.number().int().min(3).max(12),
   z.number().int().min(1).max(12),
@@ -36,10 +36,12 @@ export const Surface = z
 
 export type Surface = z.infer<typeof Surface>;
 
-/** One widget where it sits. They flow in order, left to right and down, each taking its size. */
+/** One widget where it sits. They flow in order, each to the highest place it fits. */
 export const Placed = z.object({
   widget: z.string().min(1).max(100),
   size: WidgetSize,
+  /** Someone chose its height, so it keeps the rows of `size`. Any other is as high as what it shows. */
+  fixed: z.literal(true).optional(),
 });
 
 export type Placed = z.infer<typeof Placed>;
@@ -120,13 +122,13 @@ export const ArrangeSurface = z.object({
 /** How a surface is before anyone arranged it; one not named here is empty. */
 export const START_LAYOUTS: Readonly<Record<string, readonly Placed[]>> = {
   home: [
-    { widget: "own/working", size: [6, 4] },
-    { widget: "own/usage", size: [6, 2] },
-    { widget: "own/projects", size: [6, 2] },
+    { widget: "own/working", size: [8, 4] },
+    { widget: "own/usage", size: [8, 5] },
+    { widget: "own/projects", size: [4, 5] },
     { widget: "own/git-activity", size: [4, 3] },
-    { widget: "own/pull-requests", size: [4, 3] },
-    { widget: "own/issues", size: [4, 3] },
-    { widget: "own/studios", size: [6, 3] },
-    { widget: "own/schedules", size: [6, 3] },
+    { widget: "own/pull-requests", size: [4, 4] },
+    { widget: "own/issues", size: [4, 4] },
+    { widget: "own/schedules", size: [4, 4] },
+    { widget: "own/studios", size: [4, 4] },
   ],
 };

@@ -1,24 +1,45 @@
 ---
-// Each project, and how many of its conversations run.
+// Each project with its icon, and what goes on in it: the ones at work first, then the last used.
 export const title = "Projects";
 export const icon = "folder";
-export const size = [6, 2];
+export const size = [4, 5];
 
-const SHOWN = 5;
+const SHOWN = 8;
 const { projects, sections, conversations } = await widget.read("/api/workspace");
-const running = (id) =>
-  conversations.filter(
-    (item) =>
-      item.busy && !item.archived && !item.waiting && item.sideOf === undefined &&
-      sections.some((section) => section.id === item.sectionId && section.projectId === id),
-  ).length;
-const shown = projects.slice(0, SHOWN).map(({ id, name }) => ({ id, name, runs: running(id) }));
+const homes = new Map(sections.map(({ id, projectId }) => [id, projectId]));
+const all = projects.map(({ id, name, icon, color }) => {
+  const inside = conversations.filter(
+    (item) => item.sideOf === undefined && (item.coordinatorOf === id || homes.get(item.sectionId) === id),
+  );
+  const open = inside.filter(({ archived }) => !archived);
+  return {
+    id, name, icon, color,
+    asks: open.filter(({ waiting, parked }) => waiting && !parked).length,
+    runs: open.filter(({ busy, waiting }) => busy && !waiting).length,
+    last: Math.max(0, ...inside.map(({ updatedAt }) => updatedAt)),
+  };
+});
+all.sort((a, b) => b.asks - a.asks || b.runs - a.runs || b.last - a.last);
+const shown = await Promise.all(
+  all.slice(0, SHOWN).map(async (project) => ({ ...project, picture: await widget.icon(project.icon) })),
+);
+const rest = all.length - shown.length;
 ---
 {shown.length === 0 && <p class="muted">No projects yet. A folder becomes one.</p>}
-{shown.map(({ id, name, runs }) => (
+{shown.map(({ id, name, color, picture, asks, runs, last }) => (
   <button class="item" data-open={`#/projects/${encodeURIComponent(id)}/overview`}>
-    <i class="dot" style={runs > 0 ? "background: var(--info)" : ""} />
+    <span class="wears" style={`--wears: var(--project-${color})`} set:html={picture} />
     <span><b>{name}</b></span>
-    <small>{runs > 0 ? `${runs} running` : "quiet"}</small>
+    {asks > 0 ? <small class="asks">Needs you</small>
+      : runs > 0 ? <small class="runs">{runs} running</small>
+      : last > 0 && <small title={`Last message: ${new Date(last).toLocaleString()}`}>{widget.ago(last)}</small>}
   </button>
 ))}
+{rest > 0 && <p class="muted">{rest} more</p>}
+<style>
+  .item > .wears { flex: none; align-self: center; display: grid; }
+  .wears :global(.icon) { color: var(--wears); }
+  .item .asks { color: var(--warning); }
+  .item .runs { color: var(--info); }
+  p { margin: 4px 0 0 4px; }
+</style>

@@ -1,44 +1,39 @@
-// The widgets of one page, as a grid of twelve columns that they flow through in order, each taking its size and filling
-// a gap it fits; a narrow page has one column. While arranging, a widget is dragged to where another one sits, resized by
-// its corner, taken off or added, and the same is done with the keys on the one in focus: arrows move it, Shift and
-// arrows resize it, Delete takes it off. What a widget draws scrolls inside it, so none changes the size of the page.
-import { OWN_WIDGET, type Placed } from "@workstation/protocol";
+// The widgets of one page: each as wide as it was given and as high as what it shows, up to a limit, standing close together
+// in order (pack.ts). What is more than the limit scrolls inside its card. While arranging, a widget is dragged to where
+// another one sits, resized by its corner, taken off or added, and the same is done with the keys on the one in focus:
+// arrows move it, Shift and arrows resize it, Delete takes it off. One given a height keeps it, until it is told to fit.
+import type { Placed } from "@workstation/protocol";
+import { Button, cn, IconButton, InfoTip } from "@workstation/ui";
 import {
-  Button,
-  cn,
-  IconButton,
-  InfoTip,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@workstation/ui";
-import {
+  FoldVerticalIcon,
   GripVerticalIcon,
   PlusIcon,
-  RotateCcwIcon,
   SlidersHorizontalIcon,
-  Trash2Icon,
   XIcon,
 } from "lucide-react";
 import {
-  type CSSProperties,
   type ReactNode,
+  useCallback,
   useContext,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
-import { NamedIcon } from "@/components/NamedIcon.tsx";
 import { PointButton } from "@/features/studios/PointButton.tsx";
+import { AddWidget, Original } from "./arranging.tsx";
 import { useIdle } from "./idle.ts";
-import { layoutOf, movedTo, resized, sized } from "./layout.ts";
-import { WidgetPlaceContext } from "./place.ts";
 import {
-  arrange,
-  deleteWidget,
-  originalWidget,
-  useWidgetState,
-} from "./surfaces.ts";
+  layoutOf,
+  movedTo,
+  pixelsOf,
+  ROW,
+  resized,
+  rowsOf,
+  sized,
+} from "./layout.ts";
+import { GAP, pack, widthOn } from "./pack.ts";
+import { WidgetPlaceContext } from "./place.ts";
+import { arrange, useWidgetState } from "./surfaces.ts";
 import { WidgetFrame } from "./WidgetFrame.tsx";
 import { useWidgets, type Widget } from "./widgets.ts";
 
@@ -46,13 +41,12 @@ type Drag = {
   widget: string;
   /** The widget the pointer is over, so that a place is taken once and not back and forth. */
   over?: string | undefined;
-  /** For a resize: where the pointer started, and the size and one column and row then. */
+  /** For a resize: where the pointer started, the size then, and whether that height was chosen already. */
   resize?: {
     x: number;
     y: number;
     from: Placed["size"];
-    column: number;
-    row: number;
+    fixed: boolean;
   };
 };
 
@@ -74,7 +68,22 @@ export function WidgetGrid({
   const [drag, setDrag] = useState<Drag>();
   const [problem, setProblem] = useState<string>();
   const [said, setSaid] = useState("");
+  /** How high the cards are that are as high as what they show. */
+  const [heights, setHeights] = useState<Readonly<Record<string, number>>>({});
+  const [page, setPage] = useState(0);
   const grid = useRef<HTMLDivElement>(null);
+  const measured = useCallback((element: HTMLDivElement | null) => {
+    grid.current = element;
+    if (element === null) return;
+    const measure = () => setPage(element.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => {
+      grid.current = null;
+      observer.disconnect();
+    };
+  }, []);
   const focused = useRef<string>(undefined);
   // Moving an element in the page takes its focus away; the one being moved gets it back.
   useLayoutEffect(() => {
@@ -85,11 +94,28 @@ export function WidgetGrid({
   if (state === undefined)
     return <p className="text-sm text-muted-foreground">Reading…</p>;
   const layout = draft ?? layoutOf(state, surface);
-  const placed = layout.flatMap(({ widget: id, size }) => {
+  const placed = layout.flatMap(({ widget: id, size, fixed = false }) => {
     const widget = widgets.get(id);
     // One whose studio is off keeps its place for when it is back.
-    return widget === undefined ? [] : [{ widget, size }];
+    if (widget === undefined) return [];
+    const most = pixelsOf((fixed ? size : widget.info.size)[1]);
+    const height = fixed ? most : (heights[id] ?? most);
+    return [{ widget, size, fixed, most, height }];
   });
+  const showing = placed.filter(
+    ({ widget: { info } }) => arranging || !idle(info.id),
+  );
+  const spots = pack(
+    showing.map(({ widget: { info }, size, height, fixed }) => ({
+      id: info.id,
+      width: widthOn(page, size[0]),
+      height,
+      fixed,
+    })),
+  );
+  const spotOf = new Map(spots.map((spot) => [spot.id, spot]));
+  const heightNow = (id: string, height: number) =>
+    setHeights((now) => (now[id] === height ? now : { ...now, [id]: height }));
   const others = [...widgets.values()].filter(
     ({ info }) => !layout.some((item) => item.widget === info.id),
   );
@@ -107,7 +133,7 @@ export function WidgetGrid({
   const onKey = (
     event: React.KeyboardEvent,
     at: number,
-    { widget: { info }, size }: { widget: Widget; size: Placed["size"] },
+    { widget: { info }, size, fixed, height }: (typeof placed)[number],
   ) => {
     if (event.target !== event.currentTarget) return;
     if (event.key === "Delete" || event.key === "Backspace") {
@@ -127,9 +153,9 @@ export function WidgetGrid({
     event.preventDefault();
     const [x = 0, y = 0] = step;
     if (event.shiftKey) {
-      const next = sized(size[0] + x, size[1] + y);
+      const next = sized(size[0] + x, rowsOf(height) + y);
       change(
-        resized(layout, info.id, next),
+        resized(layout, info.id, next, fixed || y !== 0),
         info.id,
         `${info.title}: ${next[0]} wide, ${next[1]} high.`,
       );
@@ -147,15 +173,19 @@ export function WidgetGrid({
   const onMove = (event: React.PointerEvent) => {
     if (drag === undefined) return;
     if (drag.resize !== undefined) {
-      const { x, y, from, column, row } = drag.resize;
+      const { x, y, from, fixed } = drag.resize;
+      // A page with fewer columns has no width to choose.
+      const wider =
+        widthOn(page, from[0]) === from[0]
+          ? (event.clientX - x) / ((page + GAP) / 12)
+          : 0;
+      const higher = (event.clientY - y) / ROW;
       setDraft(
         resized(
           layout,
           drag.widget,
-          sized(
-            from[0] + (event.clientX - x) / column,
-            from[1] + (event.clientY - y) / row,
-          ),
+          sized(from[0] + wider, from[1] + higher),
+          fixed || Math.abs(higher) > 0.5,
         ),
       );
       return;
@@ -173,7 +203,7 @@ export function WidgetGrid({
     setDrag(undefined);
   };
   return (
-    <div className="@container flex min-w-0 flex-col gap-3">
+    <div className="flex min-w-0 flex-col gap-3">
       <div className="flex max-w-full flex-wrap items-center gap-1 self-end rounded-lg bg-card/95 p-0.5">
         {problem === undefined ? null : (
           <p role="alert" className="px-2 text-xs text-destructive">
@@ -224,14 +254,18 @@ export function WidgetGrid({
         {said}
       </p>
       <div
-        ref={grid}
-        className="grid auto-rows-[4.5rem] grid-cols-1 gap-3 grid-flow-dense @xl:grid-cols-12"
+        ref={measured}
+        className="relative"
+        style={{
+          height: Math.max(0, ...spots.map(({ y, height }) => y + height)),
+        }}
         onPointerMove={onMove}
         onPointerUp={() => endDrag(true)}
         onPointerCancel={() => endDrag(false)}
       >
         {placed.map((item, at) => {
           const { info } = item.widget;
+          const spot = spotOf.get(info.id);
           return (
             <div
               key={info.id}
@@ -257,23 +291,27 @@ export function WidgetGrid({
                   }
                 : {})}
               className={cn(
-                !arranging && idle(info.id) && "hidden",
-                "relative min-w-0 rounded-xl outline-none [grid-row:span_var(--rows)] @xl:[grid-column:span_var(--columns)]",
+                spot === undefined && "hidden",
+                "absolute rounded-xl outline-none",
                 arranging &&
                   "cursor-grab select-none ring-1 ring-border focus-visible:ring-2 focus-visible:ring-ring",
                 drag?.widget === info.id &&
                   "cursor-grabbing opacity-70 ring-2 ring-ring",
               )}
               style={
-                {
-                  "--columns": item.size[0],
-                  "--rows": item.size[1],
-                } as CSSProperties
+                spot && {
+                  top: spot.y,
+                  left: `calc((100% + ${GAP}px) * ${spot.x / 12})`,
+                  width: `calc((100% + ${GAP}px) * ${spot.width / 12} - ${GAP}px)`,
+                  height: spot.height,
+                }
               }
             >
               <div className="h-full" inert={arranging}>
                 <WidgetFrame
                   widget={item.widget}
+                  most={item.fixed ? undefined : item.most}
+                  onHeight={(height) => heightNow(info.id, height)}
                   {...(projectId === undefined ? {} : { projectId })}
                 />
               </div>
@@ -286,6 +324,16 @@ export function WidgetGrid({
                     >
                       <GripVerticalIcon aria-hidden className="size-3.5" />
                     </span>
+                    {item.fixed ? (
+                      <IconButton
+                        label="As high as what it shows"
+                        onClick={() =>
+                          void save(resized(layout, info.id, item.size, false))
+                        }
+                      >
+                        <FoldVerticalIcon />
+                      </IconButton>
+                    ) : null}
                     <Original widget={item.widget} />
                     <IconButton
                       label={`Take off ${info.title}`}
@@ -299,11 +347,6 @@ export function WidgetGrid({
                     tabIndex={-1}
                     aria-label={`Resize ${info.title}`}
                     onPointerDown={(event) => {
-                      const box = cellOf(
-                        grid.current,
-                        info.id,
-                      )?.getBoundingClientRect();
-                      if (box === undefined) return;
                       event.preventDefault();
                       event.stopPropagation();
                       grid.current?.setPointerCapture(event.pointerId);
@@ -312,15 +355,8 @@ export function WidgetGrid({
                         resize: {
                           x: event.clientX,
                           y: event.clientY,
-                          from: item.size,
-                          // One column has no width to choose.
-                          column:
-                            box.width / item.size[0] >
-                              (grid.current?.clientWidth ?? 0) / 11 &&
-                            item.size[0] < 12
-                              ? Number.POSITIVE_INFINITY
-                              : box.width / item.size[0],
-                          row: box.height / item.size[1],
+                          from: [item.size[0], rowsOf(item.height)],
+                          fixed: item.fixed,
                         },
                       });
                     }}
@@ -336,78 +372,5 @@ export function WidgetGrid({
   );
 }
 
-/** For one of Workstation's own that was changed: the way back to how it came. */
-function Original({ widget: { info } }: { widget: Widget }) {
-  const shipped = useWidgetState()?.own.find(
-    ({ id }) => id === info.id,
-  )?.shipped;
-  if (shipped?.changed !== true) return null;
-  return (
-    <IconButton
-      label={shipped.newer ? "Take the newer one" : "Back to the original"}
-      onClick={() => void originalWidget(info.id)}
-    >
-      <RotateCcwIcon className={shipped.newer ? "text-info" : undefined} />
-    </IconButton>
-  );
-}
-
 const cellOf = (grid: HTMLElement | null, id: string) =>
   grid?.querySelector<HTMLElement>(`[data-cell="${CSS.escape(id)}"]`);
-
-/** The widgets that are not on the page, each added at its end. */
-function AddWidget({
-  widgets,
-  onAdd,
-}: {
-  widgets: readonly Widget[];
-  onAdd: (widget: Widget) => void;
-}) {
-  return (
-    <Popover>
-      <PopoverTrigger
-        render={
-          <Button variant="ghost" size="sm" disabled={widgets.length === 0} />
-        }
-      >
-        <PlusIcon />
-        Add
-      </PopoverTrigger>
-      <PopoverContent
-        align="end"
-        aria-label="Add a widget"
-        className="max-h-(--available-height) w-max max-w-(--available-width) min-w-64 gap-0 overflow-y-auto p-1"
-      >
-        {widgets.map((widget) => (
-          <div key={widget.info.id} className="flex items-center">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="min-w-0 flex-1 justify-start font-normal"
-              onClick={() => onAdd(widget)}
-            >
-              <NamedIcon name={widget.info.icon} />
-              <span className="min-w-0 flex-1 truncate text-left">
-                {widget.info.title}
-              </span>
-              {widget.info.studio === undefined ? null : (
-                <span className="text-xs text-muted-foreground">
-                  {widget.info.studio}
-                </span>
-              )}
-            </Button>
-            {widget.info.id.startsWith(OWN_WIDGET) ? (
-              <IconButton
-                danger
-                label={`Delete ${widget.info.title}`}
-                onClick={() => void deleteWidget(widget.info.id)}
-              >
-                <Trash2Icon />
-              </IconButton>
-            ) : null}
-          </div>
-        ))}
-      </PopoverContent>
-    </Popover>
-  );
-}

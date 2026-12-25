@@ -115,7 +115,7 @@ test("any widget goes on a project's page, moves there and comes off", async () 
   );
   await widgets({ action: "remove", widget: "own/usage", on: "Garden" });
   assert.deepEqual((await state()).surfaces[`project:${project}`], [
-    { widget: "own/weather-in-pune", size: [3, 2] },
+    { widget: "own/weather-in-pune", size: [3, 2], fixed: true },
   ]);
   const refused = async (args: object, why: RegExp) => {
     const { isError, text } = await widgets(args);

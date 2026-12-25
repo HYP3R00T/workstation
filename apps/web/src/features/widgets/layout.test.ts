@@ -20,8 +20,15 @@ test("a widget takes the place of the one it is moved to, forwards and back", ()
 test("a size stays within the grid", () => {
   assert.deepEqual(sized(0.4, -2), [3, 1]);
   assert.deepEqual(sized(40, 3.6), [12, 4]);
-  assert.deepEqual(resized(layout, "b", [6, 2])[1]?.size, [6, 2]);
-  assert.deepEqual(resized(layout, "b", [6, 2])[0]?.size, [4, 3]);
+  const wider = resized(layout, "b", [6, 3], false);
+  assert.deepEqual(wider[1], { widget: "b", size: [6, 3] });
+  assert.deepEqual(wider[0]?.size, [4, 3]);
+  const higher = resized(wider, "b", [6, 5], true);
+  assert.equal(higher[1]?.fixed, true);
+  assert.equal(
+    "fixed" in (resized(higher, "b", [6, 5], false)[1] ?? {}),
+    false,
+  );
 });
 
 test("a surface nobody arranged is as it starts, and one arranged empty stays empty", () => {

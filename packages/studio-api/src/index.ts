@@ -102,7 +102,10 @@ export type StudioWidget = {
   title: string;
   /** The name of a Lucide icon, such as `git-branch`. */
   icon?: string;
-  /** Its width in twelfths of the page and its height in rows of about 90 pixels. `[4, 3]` if absent. */
+  /**
+   * Its width in twelfths of the page and its height in rows of 84 pixels. `[4, 3]` if absent. One with a `file` is as
+   * high as what it shows, and the rows are the most it takes; one the web part draws always takes them.
+   */
   size?: [number, number];
   /**
    * An Astro component in the studio's folder, such as `widgets/now.astro`, that draws it. Absent: the web part draws it

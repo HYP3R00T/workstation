@@ -2,11 +2,12 @@
 // place that shows widgets (Home) asks here and does not know where one came from.
 import type { WidgetInfo } from "@workstation/protocol";
 import type { Component, StudioWidgetProps } from "@workstation/studio-api";
-import { createElement, useMemo } from "react";
+import { createElement, useContext, useMemo } from "react";
 import { readable, studioPath } from "@/features/studios/frame-paths.ts";
 import { useStudios } from "@/features/studios/runtime.ts";
 import { StudioFrame } from "@/features/studios/StudioFrame.tsx";
 import { call } from "@/lib/api.ts";
+import { MostHeightContext } from "./heights.ts";
 import { OwnWidgetView } from "./OwnWidgetView.tsx";
 import { useWidgetState } from "./surfaces.ts";
 import { WidgetPage } from "./WidgetPage.tsx";
@@ -26,20 +27,26 @@ function studioView(studio: string, id: string): Widget["component"] {
     views.get(id) ??
     ((props: StudioWidgetProps) => {
       const loaded = useStudios().loaded[studio];
+      const most = useContext(MostHeightContext);
       if (loaded?.web === undefined)
         return createElement(
           "p",
           { className: "text-xs text-muted-foreground" },
           loaded?.error,
         );
-      return createElement(StudioFrame, {
-        studio: loaded,
-        part: {
-          kind: "widget",
-          id: id.slice(studio.length + 1),
-          props,
-        },
-      });
+      // It fills the height it is given, so where its card would be as high as what it shows, it gets the most.
+      return createElement(
+        "div",
+        { style: { height: most ?? "100%" } },
+        createElement(StudioFrame, {
+          studio: loaded,
+          part: {
+            kind: "widget",
+            id: id.slice(studio.length + 1),
+            props,
+          },
+        }),
+      );
     });
   views.set(id, view);
   return view;

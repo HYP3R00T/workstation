@@ -5,6 +5,7 @@ import {
   type WidgetSize,
   type WidgetState,
 } from "@workstation/protocol";
+import { GAP } from "./pack.ts";
 
 /** What sits on a surface: as arranged, or as it starts. */
 export function layoutOf(
@@ -37,12 +38,24 @@ export const sized = (width: number, height: number): WidgetSize => [
   within(height, 1, 12),
 ];
 
+/** The layout with a widget in another size. `fixed` says whether it keeps that height, or is as high as what it shows. */
 export function resized(
   layout: readonly Placed[],
   widget: string,
   size: WidgetSize,
+  fixed: boolean,
 ): readonly Placed[] {
   return layout.map((item) =>
-    item.widget === widget ? { ...item, size } : item,
+    item.widget === widget
+      ? { widget, size, ...(fixed ? { fixed } : {}) }
+      : item,
   );
 }
+
+/** A row and the gap after it, in pixels. */
+export const ROW = 84;
+
+export const pixelsOf = (rows: number): number => rows * ROW - GAP;
+
+export const rowsOf = (pixels: number): number =>
+  Math.round((pixels + GAP) / ROW);

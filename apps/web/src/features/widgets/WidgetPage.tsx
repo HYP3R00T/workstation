@@ -2,10 +2,11 @@
 // Workstation nor the network (widgets/page.ts and http/apart.ts in Core). The frame is given its data, the theme's
 // colours and what it asks to read (widget-reads.ts), and hands back what the person did in it. An answer or a link counts
 // only while the person is really pressing something, so a page cannot send or open any by itself.
-import { WIDGET_STUDIO } from "@workstation/protocol";
+import { ProjectColor, WIDGET_STUDIO } from "@workstation/protocol";
 import inPage from "@workstation/protocol/in-page?raw";
 import inPagePick from "@workstation/protocol/in-page-pick?raw";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { withAccent } from "@workstation/protocol/themes";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import {
   asPart,
   pick,
@@ -13,6 +14,9 @@ import {
   setPointing,
   usePointing,
 } from "@/features/studios/selection.ts";
+import { activeTheme } from "@/lib/theme.ts";
+import { heightOf, keepHeight, MostHeightContext } from "./heights.ts";
+import { iconMarkup } from "./icons.tsx";
 import { setIdle } from "./idle.ts";
 import { go, useWidgetReads } from "./widget-reads.ts";
 
@@ -36,14 +40,23 @@ const COLORS = [
   "destructive",
   ...[1, 2, 3, 4, 5, 6].map((at) => `chart-${at}`),
 ].map((name) => `--${name}`);
+/** A widget's page asks for icons by such a name, or an emoji. */
+const ICON_NAME = /^([a-z0-9-]{1,40}|emoji:.{1,16})$/u;
 /** The least time between two answers. */
 const APART_MS = 500;
 
 const themeColors = () => {
   const style = getComputedStyle(document.documentElement);
-  return Object.fromEntries(
-    COLORS.map((name) => [name, style.getPropertyValue(name)]),
-  );
+  const theme = activeTheme();
+  return Object.fromEntries([
+    ...COLORS.map((name) => [name, style.getPropertyValue(name)]),
+    ...ProjectColor.options.map((color) => [
+      `--project-${color}`,
+      color === "default"
+        ? style.getPropertyValue("--muted-foreground")
+        : withAccent(theme, color).palette.accent,
+    ]),
+  ]);
 };
 
 const themeNow = () => {
@@ -113,6 +126,8 @@ function Frame({
   const [wanted, setWanted] = useState<readonly string[]>([]);
   const [ready, setReady] = useState(false);
   const [note, setNote] = useState<{ text: string; failed?: true }>();
+  const most = useContext(MostHeightContext);
+  const [height, setHeight] = useState(() => heightOf(id, projectId));
   const loads = useRef(0);
   const [left, setLeft] = useState(false);
   const answered = useRef(0);
@@ -143,12 +158,24 @@ function Frame({
         read?: unknown;
         open?: unknown;
         idle?: unknown;
+        icon?: unknown;
+        height?: unknown;
         part?: unknown;
       };
       if (said.ready) setReady(true);
       if (said.error !== undefined)
         setNote({ text: String(said.error).slice(0, 300), failed: true });
       if (typeof said.idle === "boolean") setIdle(id, projectId, said.idle);
+      if (typeof said.height === "number" && said.height > 0) {
+        setHeight(said.height);
+        keepHeight(id, projectId, said.height);
+      }
+      if (typeof said.icon === "string" && ICON_NAME.test(said.icon)) {
+        const name = said.icon;
+        void iconMarkup(name).then((markup) =>
+          tell({ icon: { name, markup } }),
+        );
+      }
       if (typeof said.read === "string")
         try {
           const path = said.read;
@@ -178,7 +205,7 @@ function Frame({
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [id, projectId, known, address, studio]);
+  }, [id, projectId, known, address, studio, tell]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a change of theme is the reason
   useEffect(() => {
     if (ready) tell({ colors: themeColors(), project: projectId });
@@ -208,19 +235,31 @@ function Frame({
     );
   return (
     <>
-      <iframe
-        ref={frame}
-        title={title}
-        src={`${page}?dark=${dark ? 1 : 0}`}
-        sandbox="allow-scripts"
-        referrerPolicy="no-referrer"
-        className="min-h-0 w-full flex-1"
-        style={{ colorScheme: dark ? "dark" : "light" }}
-        onLoad={() => {
-          loads.current += 1;
-          if (loads.current > 1) setLeft(true);
-        }}
-      />
+      {/* The frame always has the most its card may take, and what it leaves empty is cut off here: were it only as high
+          as its content, a page that says how high it is by its frame would never shrink. */}
+      <div
+        className={
+          most === undefined ? "min-h-0 flex-1" : "shrink-0 overflow-clip"
+        }
+        style={most === undefined ? {} : { height: Math.min(height, most) }}
+      >
+        <iframe
+          ref={frame}
+          title={title}
+          src={`${page}?dark=${dark ? 1 : 0}`}
+          sandbox="allow-scripts"
+          referrerPolicy="no-referrer"
+          className="block w-full"
+          style={{
+            height: most ?? "100%",
+            colorScheme: dark ? "dark" : "light",
+          }}
+          onLoad={() => {
+            loads.current += 1;
+            if (loads.current > 1) setLeft(true);
+          }}
+        />
+      </div>
       {failed === undefined ? null : (
         <p role="status" className="text-xs break-words text-destructive">
           {failed}
