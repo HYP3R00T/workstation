@@ -261,6 +261,18 @@ export const ExtraModels = z.object({
 
 export type ExtraModels = z.infer<typeof ExtraModels>;
 
+/** A Claude account agents can answer with. Its sign-in is Claude Code's. */
+export const ClaudeCodeAccount = z.object({
+  /** Empty for the one the owner's own `claude` has. */
+  id: z.string(),
+  signedIn: z.boolean(),
+  account: z.string().optional(),
+  plan: z.string().optional(),
+  /** The command that signs in to it, while nobody is. */
+  signIn: z.string().optional(),
+});
+export type ClaudeCodeAccount = z.infer<typeof ClaudeCodeAccount>;
+
 /** The installed Claude Code, as Preferences shows it. Its sign-in is its own: Workstation only reads who is signed in. */
 export const ClaudeCodeStatus = z.object({
   installed: z.boolean(),
@@ -271,6 +283,8 @@ export const ClaudeCodeStatus = z.object({
   /** The plan, or how it pays where there is none. */
   plan: z.string().optional(),
   method: z.string().optional(),
+  /** The owner's own first. The fields above are those of the one in use. */
+  accounts: z.array(ClaudeCodeAccount),
   /** Only when asked for: each is started to see whether it answers, which takes seconds. */
   servers: z
     .array(z.object({ name: z.string(), state: z.string() }))

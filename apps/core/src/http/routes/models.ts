@@ -40,6 +40,12 @@ export function modelsRoutes({ on, options }: Api): void {
       servers: c.query("servers") !== undefined,
     }),
   );
+  on("POST", "/api/claude-code/accounts", () => ({
+    id: options.claudeCode.addAccount(),
+  }));
+  on("DELETE", "/api/claude-code/accounts/:id", (_, id) =>
+    options.claudeCode.removeAccount(id),
+  );
   on("PUT", "/api/model", async (c) => {
     await providers.chooseModel(await c.body(ModelRef));
     return providers.state();

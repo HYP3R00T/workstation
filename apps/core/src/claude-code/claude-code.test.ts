@@ -153,6 +153,14 @@ test("Preferences shows the installed program, its account and what it brings", 
       account: "someone@example.com",
       plan: "max",
       method: "claude.ai",
+      accounts: [
+        {
+          id: "",
+          signedIn: true,
+          account: "someone@example.com",
+          plan: "max",
+        },
+      ],
       servers: [{ name: "linear", state: "Connected" }],
       plugins: [{ name: "notes@shop", on: true }],
     },
@@ -333,4 +341,67 @@ test("what is left of the plan is shown, and near its limit work stays on Claude
   ]);
   const id = await make();
   assert.match(await tell(id, "still you?"), /^Heard: [\s\S]*still you\?/);
+});
+
+test("another account can be added and switched to, and the conversation goes on", async () => {
+  const accounts = async () =>
+    (await request<ClaudeCodeStatus>("GET", "/api/claude-code")).body.accounts;
+  const used = async () =>
+    (
+      await request<{ subscriptions: SubscriptionUsage[] }>(
+        "GET",
+        "/api/usage/subscriptions",
+      )
+    ).body.subscriptions
+      .find(({ provider }) => provider === "claude-code")
+      ?.windows.map(({ usedPercent }) => usedPercent);
+  const id = await make();
+  await tell(id, "PLAN 0.5");
+  assert.deepEqual(await until(used), [50, 40]);
+
+  const added = (
+    await request<{ id: string }>("POST", "/api/claude-code/accounts")
+  ).body.id;
+  const place = join(folder, "machine", "claude-accounts", added);
+  const [, fresh] = await accounts();
+  assert.equal(fresh?.signedIn, false);
+  assert.match(fresh?.signIn ?? "", /^CLAUDE_CONFIG_DIR='.+' '.+' auth login$/);
+
+  // Nobody is signed in to it yet: nothing starts, and the saved session stays whole.
+  await set({ "claudeCode.account": added });
+  await send(core.url, cookie, randomUUID(), "anyone?", id);
+  await until(async () =>
+    JSON.stringify(await allItems(core.url, cookie, 100, id)).includes(
+      "Nobody is signed in",
+    )
+      ? true
+      : undefined,
+  );
+  assert.equal(existsSync(join(place, "starts")), false);
+
+  writeFileSync(join(place, "who"), "work@example.com");
+  // What the first account has left is not said of the second, and is known again on the way back.
+  assert.deepEqual(await used(), [undefined, undefined]);
+  assert.match(await tell(id, "who now?"), /who now\?/);
+  const [start] = readFileSync(join(place, "starts"), "utf8")
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line) as string[]);
+  assert.ok(start?.includes("--resume"));
+  assert.ok(start?.includes("--allow-account-switch"));
+  assert.equal((await accounts())[1]?.account, "work@example.com");
+
+  assert.equal(
+    (await request("DELETE", `/api/claude-code/accounts/${added}`)).status,
+    409,
+  );
+  await set({ "claudeCode.account": null });
+  assert.deepEqual(await used(), [50, 40]);
+  assert.match(await tell(id, "and back"), /and back/);
+  assert.equal(
+    (await request("DELETE", `/api/claude-code/accounts/${added}`)).status,
+    200,
+  );
+  assert.equal(existsSync(join(place, "who")), false);
+  assert.equal((await accounts()).length, 1);
 });

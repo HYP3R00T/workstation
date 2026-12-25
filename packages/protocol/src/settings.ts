@@ -208,6 +208,22 @@ export const SETTINGS = [
     custom: true,
   },
   {
+    key: "claudeCode.account",
+    tab: "about",
+    title: "Claude account",
+    description:
+      "The account Claude Code answers with. A running answer ends on the one it began on; the next message goes on with the other.",
+    place: "machine",
+    applies: "next-request",
+    ownerOnly: true,
+    local: true,
+    type: "string",
+    // The one the owner's own `claude` has.
+    default: "",
+    maxLength: 20,
+    custom: true,
+  },
+  {
     key: "claudeCode.command",
     tab: "about",
     title: "Claude Code's program",

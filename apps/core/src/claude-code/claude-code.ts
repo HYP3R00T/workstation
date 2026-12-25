@@ -193,7 +193,7 @@ export class ClaudeCode {
   }
 
   async #command(): Promise<string> {
-    const command = await this.program.command();
+    const command = await this.program.ready();
     if (command === undefined)
       throw new Error(
         "Claude Code is not installed, or not where Workstation looks. Install it, run `claude` in a terminal and sign in, then try again.",

@@ -43,6 +43,8 @@ type Record_ = {
   standIn?: string;
 };
 
+/** Between a provider and one of its accounts that is not in use. */
+const PARKED = "#";
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const BUCKET = 10 * MINUTE;
@@ -232,6 +234,7 @@ export class Subscriptions {
   /** A line for Athena on the subscriptions that are out or nearly so; undefined when there are none. */
   line(): string | undefined {
     const parts = Object.keys(this.#records).flatMap((provider) => {
+      if (provider.includes(PARKED)) return [];
       const { name, windows, out, standIn } = this.#shown(provider);
       const high = windows.find(
         (item) => (item.usedPercent ?? 0) >= this.#options.switchAt(),
@@ -253,6 +256,16 @@ export class Subscriptions {
   /** The provider was signed in to again or disconnected: what was known of its limits may be another account's. */
   forget(provider: string): void {
     delete this.#records[provider];
+    this.#save();
+  }
+
+  /** Another account of the provider answers from now on: what is known of each one's limits is kept apart. */
+  swap(provider: string, from: string, to: string): void {
+    const parked = (account: string) => `${provider}${PARKED}${account}`;
+    const now = this.#records[provider];
+    if (now !== undefined) this.#records[parked(from)] = now;
+    this.#records[provider] = this.#records[parked(to)] ?? { spent: {} };
+    delete this.#records[parked(to)];
     this.#save();
   }
 

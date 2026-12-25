@@ -19,11 +19,13 @@ import { useFetched } from "@/lib/use-fetched.ts";
 import { useSubscriptions } from "@/state/machine.ts";
 import { useOnClaudeCode } from "@/state/mode.ts";
 import { usePreferences } from "@/state/preferences.tsx";
+import { ClaudeAccounts } from "./ClaudeAccounts.tsx";
 
 export function ClaudeCodeSection({
   status,
   failed,
   again,
+  reload,
   asked,
 }: {
   /** Undefined until Core has asked it. */
@@ -31,6 +33,8 @@ export function ClaudeCodeSection({
   failed: boolean;
   /** Has Core ask it anew. */
   again: () => void;
+  /** Reads what Core knows once more. */
+  reload: () => void;
   /** When it was asked anew, so that its servers are too. */
   asked: number;
 }) {
@@ -48,7 +52,9 @@ export function ClaudeCodeSection({
       {failed ? <ErrorLine>Core could not ask Claude Code.</ErrorLine> : null}
       <SettingsGroup>
         <Program status={status} />
-        {status?.installed === true ? <Account status={status} /> : null}
+        {status?.installed === true ? (
+          <ClaudeAccounts accounts={status.accounts} reload={reload} />
+        ) : null}
         {on ? (
           <>
             <PlanLeft />
@@ -112,24 +118,6 @@ function Program({ status }: { status: ClaudeCodeStatus | undefined }) {
         }}
         className="h-8 font-mono text-xs"
       />
-    </SettingsRow>
-  );
-}
-
-function Account({ status }: { status: ClaudeCodeStatus }) {
-  const signedIn = status.signedIn === true;
-  return (
-    <SettingsRow
-      label="Account"
-      hint={
-        signedIn
-          ? status.account
-          : "Run `claude` in a terminal and sign in there."
-      }
-    >
-      <Badge variant={signedIn ? "secondary" : "destructive"}>
-        {signedIn ? (status.plan ?? "API key") : "Not signed in"}
-      </Badge>
     </SettingsRow>
   );
 }

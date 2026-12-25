@@ -57,6 +57,8 @@ export type Home = {
   readonly search: string;
   /** What Core keeps of each conversation's Claude Code session. */
   readonly claudeCode: string;
+  /** The configuration folders of the Claude accounts the owner added, one each. Not in `core/`: Claude Code's own. */
+  readonly claudeAccounts: string;
   /** The table for search by meaning, once the owner got it. */
   readonly meaning: string;
   /** What each project's and each studio's sandbox keeps, one folder each. */
@@ -129,6 +131,7 @@ export function resolveHome(
     computerId: join(core, "computer-id"),
     localPreferences: join(core, "preferences.json"),
     claudeCode: join(core, "claude-code"),
+    claudeAccounts: join(root, "claude-accounts"),
     search: join(core, "search.sqlite"),
     meaning: join(root, "models", "meaning"),
     sandboxes: join(root, "sandbox"),

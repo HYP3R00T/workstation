@@ -10,6 +10,16 @@ Workstation starts the `claude` command as it is, the one the owner's terminal f
 
 When the owner's `claude` picks another account, the next message goes on there with the same conversation.
 
+## Several accounts
+
+The owner can add Claude accounts of their own besides the one their `claude` has, and choose which one answers: in Preferences › About, or in the status bar's first menu. Each added account is a configuration folder of Claude Code's (`CLAUDE_CONFIG_DIR`, which Anthropic documents for this) in `~/.workstation/claude-accounts`, and `claude auth login` signs in to it in the terminal panel. Workstation makes the folder, starts that command and names the folder when it starts Claude Code. It never reads the sign-in (`accounts.ts`, `program.ts`).
+
+- **Not `claude setup-token`.** It prints a token that lasts a year, for Workstation to keep and hand on. Anthropic does not allow a product to collect or store those.
+- **Switching** counts from the next message; a running answer ends on the account it began on. The conversation goes on with the same saved session, which stays in the folder it began in. An account nobody is signed in to is refused before the session is touched.
+- **Only the owner switches.** Agents cannot, and Workstation does not when a plan runs out: another account is for other work, not for getting round a limit. What is left of each plan is kept apart.
+- **MCP servers and plugins** are those of the owner's own `claude`, whichever account answers. A server that Claude Code signed in to itself may need that again on an added account.
+- **Removing** has Claude Code sign out. The folder stays, for the conversations saved in it. The account in use cannot be removed.
+
 The owner's settings of Claude Code are left out (`--setting-sources ""`), and so is its memory, because Workstation brings its own. Its MCP servers for every folder and its plugins are named on the command line instead.
 
 ## How a conversation runs
@@ -30,7 +40,7 @@ Claude Code itself runs outside the fence, as the program the owner installed. W
 - Its commands run in the fence: Core puts the fence's own command in place of the one Claude Code was about to run.
 - The files it reads and writes are checked first, and a refusal names `ask_to_change`. The check comes before the step, so a link that changes in between is not caught, as it is with Core's own file tools.
 - Its helpers take the same way, and cannot use Workstation's own tools.
-- Its settings and sign-in, `~/.claude`, `~/.claude.json` and another account's folder, cannot be changed by an agent.
+- Its settings and sign-in, `~/.claude`, `~/.claude.json` and the other accounts' folders, cannot be changed by an agent.
 - Its MCP servers and plugins run as they do in Claude Code: outside the fence, since the owner put them there.
 
 Secrets are in a command's environment and are taken out of what the model reads, as on pi.

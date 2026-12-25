@@ -15,7 +15,12 @@ import {
   visitor,
   widgetTools,
 } from "./builtins/kernel.ts";
-import { followMode, openClaudeCode } from "./claude-code/open.ts";
+import { CLAUDE_CODE } from "./claude-code/models.ts";
+import {
+  followAccount,
+  followMode,
+  openClaudeCode,
+} from "./claude-code/open.ts";
 import { ActivityLog } from "./conversation/activity-log.ts";
 import { sweepArchives } from "./conversation/archive-sweep.ts";
 import { followed } from "./conversation/followed.ts";
@@ -155,6 +160,7 @@ export async function startCore(
         : rtk.rewrite(command);
     const { claude, mode } = await openClaudeCode({
       folder: home.claudeCode,
+      accounts: home.claudeAccounts,
       preferences,
       shorten,
       env: options.claudeEnv,
@@ -282,6 +288,10 @@ export async function startCore(
         await readChoices();
         await signIns.modeChanged();
         opened.store.publish();
+      }),
+      followAccount(preferences, (from, to) => {
+        subscriptions.swap(CLAUDE_CODE, from, to);
+        void signIns.modeChanged();
       }),
     );
     providers.attach({
