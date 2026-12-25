@@ -32,15 +32,14 @@ import { setProjectOpen, useProjectOpen } from "./project-folds.ts";
 
 export type ProjectSort = "created" | "updated" | "manual";
 
-export const SORTS: {
-  key: ProjectSort;
-  label: string;
-  icon: typeof HistoryIcon;
-}[] = [
-  { key: "created", label: "Date created", icon: CalendarPlusIcon },
-  { key: "updated", label: "Last updated", icon: HistoryIcon },
-  { key: "manual", label: "Manual order", icon: ArrowUpDownIcon },
-];
+export const SORTS: Record<
+  ProjectSort,
+  { label: string; icon: typeof HistoryIcon }
+> = {
+  created: { label: "Date created", icon: CalendarPlusIcon },
+  updated: { label: "Last updated", icon: HistoryIcon },
+  manual: { label: "Manual order", icon: ArrowUpDownIcon },
+};
 
 /** A group's heading: a collapsible title, and its small actions. */
 export function GroupHeading({

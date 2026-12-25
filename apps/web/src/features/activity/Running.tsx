@@ -114,7 +114,7 @@ export function Running({
                         : (info?.title ?? `Conversation ${conversationId}`)}
                     </span>
                     <span className="shrink-0 text-xs font-normal text-muted-foreground">
-                      {project?.name ?? "Loose"}
+                      {project?.name ?? "No project"}
                     </span>
                   </button>
                   <ul className="mt-2 flex flex-col">

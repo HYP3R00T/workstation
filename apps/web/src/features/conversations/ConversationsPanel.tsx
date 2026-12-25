@@ -2,22 +2,7 @@
 // conversations outside every project. Every row has the same menu twice: from its "…" button, and on right-click.
 
 import type { Project, Workspace } from "@workstation/protocol";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-  Hint,
-} from "@workstation/ui";
-import {
-  CheckIcon,
-  FolderPlusIcon,
-  ListFilterIcon,
-  PlusIcon,
-} from "lucide-react";
+import { FolderPlusIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
   ConfirmDialog,
@@ -27,8 +12,9 @@ import {
 } from "@/components/dialogs.tsx";
 import { useUnread } from "@/state/run-state.ts";
 import { openSide } from "@/state/side.ts";
-import { placeOf, workspaceApi } from "@/state/workspace.ts";
+import { workspaceApi } from "@/state/workspace.ts";
 import { ConversationList, Row } from "./ConversationRow.tsx";
+import { HeadingActions } from "./HeadingActions.tsx";
 import { inProject } from "./in-project.ts";
 import { ListHeader } from "./ListHeader.tsx";
 import type { Actions } from "./list-types.ts";
@@ -38,7 +24,6 @@ import {
   GroupHeading,
   type ProjectSort,
   ProjectTree,
-  SORTS,
 } from "./ProjectTree.tsx";
 import { closeProjects } from "./project-folds.ts";
 
@@ -67,7 +52,7 @@ export function ConversationsPanel({
     all?.conversations,
     showing ? selectedId : undefined,
   );
-  // The lists leave out side chats, and archived conversations: each project, and Recents, keeps those under Archived.
+  // The lists leave out side chats, and archived conversations: each project, and No project, keeps those under Archived.
   const workspace = useMemo(
     () =>
       all === undefined
@@ -100,37 +85,28 @@ export function ConversationsPanel({
 
   const newProject = () => setProjectDialog({ project: undefined });
 
-  // "New conversation" goes where you are: the open conversation's section, else outside every project.
-  // With none open, where the latest conversation was.
-  const latest = workspace?.conversations
-    .filter(
-      (item) => item.sectionId !== undefined && item.workerOf === undefined,
-    )
-    .sort((x, y) => y.updatedAt - x.updatedAt)[0];
-  const here =
-    placeOf(workspace, selectedId).section ??
-    workspace?.sections.find((item) => item.id === latest?.sectionId);
+  // Conversations outside every project, with the coordinator's own workers.
+  const [looseSort, setLooseSort] = useState<LooseSort>(() =>
+    localStorage.getItem(LOOSE_SORT_KEY) === "updated" ? "updated" : "created",
+  );
+  const chooseLooseSort = (next: LooseSort) => {
+    setLooseSort(next);
+    localStorage.setItem(LOOSE_SORT_KEY, next);
+  };
   const loose =
     workspace?.conversations
       .filter(
         (item) =>
-          item.sectionId === undefined &&
+          item.pinned !== true &&
           item.id !== workspace.coordinator &&
-          item.workerOf === undefined &&
-          item.pinned !== true,
+          (item.workerOf === workspace.coordinator ||
+            (item.sectionId === undefined && item.workerOf === undefined)),
       )
-      .sort((a, b) => b.createdAt - a.createdAt) ?? [];
-  // Conversations outside every project, with the coordinator's own workers. Its heading hides while there are none.
-  const recents =
-    workspace === undefined
-      ? []
-      : [
-          ...loose,
-          ...workspace.conversations.filter(
-            (item) =>
-              item.workerOf === workspace.coordinator && item.pinned !== true,
-          ),
-        ].sort((a, b) => b.createdAt - a.createdAt);
+      .sort((a, b) =>
+        looseSort === "created"
+          ? b.createdAt - a.createdAt
+          : b.updatedAt - a.updatedAt,
+      ) ?? [];
 
   const looseArchived =
     workspace === undefined
@@ -144,7 +120,7 @@ export function ConversationsPanel({
 
   const [pinnedOpen, setPinnedOpen] = useState(true);
   const [projectsOpen, setProjectsOpen] = useState(true);
-  const [recentsOpen, setRecentsOpen] = useState(true);
+  const [looseOpen, setLooseOpen] = useState(true);
   // Newest project first by default.
   const [sort, setSort] = useState<ProjectSort>(() => {
     const stored = localStorage.getItem(SORT_KEY);
@@ -190,7 +166,6 @@ export function ConversationsPanel({
           workspace={workspace}
           selected={showing && selectedId === workspace.coordinator}
           actions={actions}
-          onNew={() => actions.newConversation(here)}
         />
       )}
       <nav
@@ -221,56 +196,17 @@ export function ConversationsPanel({
           open={projectsOpen}
           onToggle={() => setProjectsOpen(!projectsOpen)}
           actions={
-            <>
-              <DropdownMenu>
-                <Hint
-                  label="Sort and collapse"
-                  render={
-                    <DropdownMenuTrigger
-                      aria-label="Sort and collapse projects"
-                      className="grid size-6 place-items-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-                    />
-                  }
-                >
-                  <ListFilterIcon className="size-3.5" />
-                </Hint>
-                <DropdownMenuContent align="start" className="min-w-44">
-                  <DropdownMenuGroup>
-                    <DropdownMenuLabel>Sort projects</DropdownMenuLabel>
-                  </DropdownMenuGroup>
-                  {SORTS.map(({ key, label, icon: Icon }) => (
-                    <DropdownMenuItem key={key} onClick={() => chooseSort(key)}>
-                      <Icon />
-                      {label}
-                      {sort === key ? <CheckIcon className="ml-auto" /> : null}
-                    </DropdownMenuItem>
-                  ))}
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onClick={() =>
-                      closeProjects(
-                        workspace?.projects.map((item) => item.id) ?? [],
-                      )
-                    }
-                  >
-                    Collapse all projects
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <Hint
-                label="New project"
-                render={
-                  <button
-                    type="button"
-                    aria-label="New project"
-                    onClick={newProject}
-                    className="grid size-6 place-items-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-                  />
-                }
-              >
-                <PlusIcon className="size-3.5" />
-              </Hint>
-            </>
+            <HeadingActions
+              things="projects"
+              sort={sort}
+              sorts={["created", "updated", "manual"]}
+              onSort={chooseSort}
+              onCollapse={() =>
+                closeProjects(workspace?.projects.map((item) => item.id) ?? [])
+              }
+              newLabel="New project"
+              onNew={newProject}
+            />
           }
         />
         {!projectsOpen ? null : (
@@ -299,19 +235,28 @@ export function ConversationsPanel({
                 ))}
           </>
         )}
-        {workspace === undefined ||
-        (recents.length === 0 && looseArchived.length === 0) ? null : (
+        {workspace === undefined ? null : (
           <>
             <GroupHeading
-              title="Recents"
-              open={recentsOpen}
-              onToggle={() => setRecentsOpen(!recentsOpen)}
+              title="No project"
+              open={looseOpen}
+              onToggle={() => setLooseOpen(!looseOpen)}
               className="mt-3"
+              actions={
+                <HeadingActions
+                  things="conversations"
+                  sort={looseSort}
+                  sorts={["created", "updated"]}
+                  onSort={chooseLooseSort}
+                  newLabel="New conversation"
+                  onNew={() => actions.newConversation(undefined)}
+                />
+              }
             />
-            {!recentsOpen ? null : (
+            {!looseOpen ? null : (
               <>
                 <ConversationList
-                  conversations={recents}
+                  conversations={loose}
                   workspace={workspace}
                   selectedId={showing ? selectedId : undefined}
                   actions={actions}
@@ -340,3 +285,7 @@ export function ConversationsPanel({
 }
 
 const SORT_KEY = "workstation.projects.sort";
+
+type LooseSort = "created" | "updated";
+
+const LOOSE_SORT_KEY = "workstation.loose.sort";
