@@ -59,9 +59,7 @@ export function GeneralPage() {
   );
 }
 
-const FIRST = "__first__";
-
-/** Which terminal app or editor Open in uses: one Core found, or the first found. */
+/** Which terminal app or editor Open in uses: the first one Core found, until another is chosen. */
 function OpenInRow({ kind }: { kind: "terminal" | "editor" }) {
   const preferences = usePreferences();
   const apps = useOpenInApps();
@@ -73,23 +71,12 @@ function OpenInRow({ kind }: { kind: "terminal" | "editor" }) {
       : kind === "terminal"
         ? apps.terminals
         : apps.editors;
-  const first = found[0];
-  const items = [
-    {
-      value: FIRST,
-      label:
-        first === undefined
-          ? apps === undefined
-            ? "Looking…"
-            : "None found"
-          : `First found (${first.name})`,
-    },
-    ...found.map((app) => ({
-      value: app.id,
-      label:
-        app.inTerminal === true ? `${app.name} (in the terminal)` : app.name,
-    })),
-  ];
+  // As Core chooses: the first one also when the chosen one is gone.
+  const used = found.find((app) => app.id === value) ?? found[0];
+  const items =
+    used === undefined
+      ? [{ value: "", label: apps === undefined ? "Looking…" : "None found" }]
+      : found.map((app) => ({ value: app.id, label: app.name }));
   const label = kind === "terminal" ? "Terminal" : "Editor";
   return (
     <SettingsRow
@@ -97,7 +84,7 @@ function OpenInRow({ kind }: { kind: "terminal" | "editor" }) {
       label={label}
       info={
         kind === "terminal"
-          ? "Opened by Open in terminal."
+          ? "Opened by Open in terminal. Herdr shows the folder's space, or makes one."
           : "Opened by Open in editor. Editors that run in a terminal open in the terminal above."
       }
       {...(found.length === 0 && apps !== undefined
@@ -111,12 +98,10 @@ function OpenInRow({ kind }: { kind: "terminal" | "editor" }) {
     >
       <SettingSelect
         label={label}
-        value={value === "" ? FIRST : value}
+        value={used?.id ?? ""}
         items={items}
         disabled={found.length === 0}
-        onChange={(next) =>
-          void preferences.set(key, next === FIRST ? null : next)
-        }
+        onChange={(next) => void preferences.set(key, next)}
       />
     </SettingsRow>
   );
