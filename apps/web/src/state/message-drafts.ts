@@ -108,6 +108,15 @@ export function giveBackMessage(
     void addToMessage(place, attachments.images ?? [], attachments.files ?? []);
 }
 
+/**
+ * Puts a text in a box for the person to change and send, before what they typed there: a skill or an agent it names
+ * works only at the start. The same text is not put in twice.
+ */
+export const offerMessage = (place: string, text: string): void =>
+  changeMessage(place, (now) =>
+    now.text.includes(text.trim()) ? {} : { text: joined(text, now.text) },
+  );
+
 export function useMessageDraft(
   place: string,
 ): [MessageDraft, (next: string | ((now: string) => string)) => void] {

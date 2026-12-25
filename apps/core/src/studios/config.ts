@@ -2,7 +2,7 @@
 // conversation each one an agent made came from.
 
 import { copyFile, readFile, stat } from "node:fs/promises";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { z } from "zod";
 import { RequestError } from "../shared/errors.ts";
 import { given } from "../shared/given.ts";
@@ -167,7 +167,7 @@ export class StudioConfig {
     });
   }
 
-  /** A studio that was removed is back when its own folder is added. */
+  /** A studio that was removed is back when its own folder is added, or the one round it. */
   async setFolders(folders: readonly string[]): Promise<void> {
     const paths = [...new Set(folders.map((folder) => resolve(folder)))];
     const fresh = paths.filter((path) => !this.#stored.folders.includes(path));
@@ -177,7 +177,9 @@ export class StudioConfig {
     await this.#save({
       ...this.#stored,
       folders: paths,
-      removed: this.#stored.removed.filter((path) => !fresh.includes(path)),
+      removed: this.#stored.removed.filter(
+        (path) => !fresh.includes(path) && !fresh.includes(dirname(path)),
+      ),
     });
   }
 

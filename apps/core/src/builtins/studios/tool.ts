@@ -317,15 +317,11 @@ const studiosTool = defineTool({
     if (host === undefined) return refusal("Studios are not running.");
     try {
       if (args.action === "list") {
-        const { studios, unreadable, removed, home } = host.list();
+        const { studios, unreadable, home } = host.list();
         return text(
           [
             studios.map(show).join("\n") || "No studios yet.",
             ...unreadable.map(({ folder, error }) => `${folder}: ${error}`),
-            ...removed.map(
-              ({ id, folder }) =>
-                `${id}  removed by the person, who can put it back in Preferences, Studios  ${folder}`,
-            ),
             `New ones are made in ${home}. What a studio may use is typed in ${API_TYPES}.`,
           ].join("\n"),
         );

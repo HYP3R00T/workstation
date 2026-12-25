@@ -6,8 +6,8 @@ import { ErrorBoundary } from "@workstation/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CommandProvider } from "@/commands/CommandProvider.tsx";
 import { HookQuestion } from "@/components/HookQuestion.tsx";
-import { NoticeLine } from "@/components/NoticeLine.tsx";
 import { StopEverythingDialog } from "@/components/StopEverything.tsx";
+import { Toasts } from "@/components/Toasts.tsx";
 import { SignedOut } from "@/features/account/SignedOut.tsx";
 import { SignInAsks } from "@/features/account/SignInAsks.tsx";
 import { ActivityPage } from "@/features/activity/ActivityPage.tsx";
@@ -47,17 +47,18 @@ import { DEFAULT_FONT, useAppliedFonts } from "@/lib/fonts.ts";
 import { appearanceFrom, setAppearance } from "@/lib/theme.ts";
 import { useReadInbox } from "@/state/inbox.ts";
 import { useKeepAwake } from "@/state/keep-awake.ts";
-import { useNotifications } from "@/state/notifications.ts";
 import { PreferencesProvider, usePreferences } from "@/state/preferences.tsx";
 import { closeProjectPage, useProjectPage } from "@/state/project-page.ts";
 import { runState } from "@/state/run-state.ts";
 import { type Shell, useShell } from "@/state/shell.ts";
 import { openSide, sideNow, useSide } from "@/state/side.ts";
 import { placeOf, storedSelection, storeSelection } from "@/state/workspace.ts";
+import { ConversationNews } from "./ConversationNews.tsx";
 import { AppCommands } from "./commands.ts";
 import type { CoordinatorControl } from "./coordinator-control.ts";
 import { DesktopNews } from "./DesktopNews.tsx";
 import { ProjectSettingsHost, StudiosHost } from "./hosts.tsx";
+import { VersionNews } from "./NewVersion.tsx";
 import { Preferences } from "./Preferences.tsx";
 import { Rail } from "./Rail.tsx";
 import { Secondary, setupTarget } from "./Secondary.tsx";
@@ -162,7 +163,6 @@ function Workbench({ conversation }: { conversation: Conversation }) {
   const openThemePicker = useCallback(() => setThemePicker(true), []);
   const [quickPick, setQuickPick] = useState<QuickPick>();
   const workspace = conversation.workspace;
-  useNotifications(workspace?.conversations);
   useKeepAwake(workspace?.conversations);
   useReadInbox(workspace?.inbox, conversation.selected);
   const board = useProjectPage();
@@ -475,8 +475,16 @@ function Workbench({ conversation }: { conversation: Conversation }) {
                 stays={studioStays}
               />
               <WindowCommands conversation={conversation} />
+              <ConversationNews
+                conversations={workspace?.conversations}
+                main={board === undefined ? conversation.selected : undefined}
+                side={board === undefined ? side : undefined}
+                studioChat={studioView && studioChat}
+                onOpen={openThread}
+              />
               <DesktopNews />
-              <NoticeLine />
+              <VersionNews />
+              <Toasts />
               <SignInAsks />
               <HookQuestion />
               <TraceDialog />

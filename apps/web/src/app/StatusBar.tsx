@@ -3,16 +3,26 @@
 // is named only while it does not answer. Nothing here belongs to one conversation: its model and context sit by its
 // message box. A count shows only while there is something to count. No view toggles: the panes are opened from where
 // they belong (the toolbox from the thread's bar, the terminal from the toolbox).
-import type { UpdateCheck, Workspace } from "@workstation/protocol";
-import { cn, ErrorLine, Hint, StatusDot, StatusIcon } from "@workstation/ui";
+import type { Workspace } from "@workstation/protocol";
+import {
+  cn,
+  ErrorLine,
+  Hint,
+  Spinner,
+  StatusDot,
+  StatusIcon,
+} from "@workstation/ui";
 import { ArrowUpCircleIcon, KeyRoundIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { STATUS as CONNECTION } from "@/components/status.ts";
 import { shortClient } from "@/features/account/format.ts";
 import { useNeedsYou } from "@/features/inbox/inbox-entries.ts";
-import { newerText, useUpdate } from "@/features/preferences/use-update.tsx";
+import {
+  newerText,
+  useUpdate,
+  useUpdateCheck,
+} from "@/features/preferences/use-update.tsx";
 import type { StudioView } from "@/features/studios/runtime.ts";
-import { useFetched } from "@/lib/use-fetched.ts";
 import type { Status } from "@/state/connection.ts";
 import {
   CPU_BUSY,
@@ -66,12 +76,8 @@ export function StatusBar({
     (item) => item.archived !== true && runState(item, false).kind === "parked",
   );
   // Core checks for an update every few hours; this reads its last answer now and then.
-  const updates = useFetched<UpdateCheck>(
-    "/api/about/updates",
-    60 * 1000,
-    // Another version may be there after a restart.
-    status,
-  );
+  // Another version may be there after a restart.
+  const updates = useUpdateCheck(status);
   const update = updates.value;
   const newer = useUpdate(update, updates.reload);
   return (
@@ -182,9 +188,11 @@ export function StatusBar({
             </div>
           )}
         >
-          <ArrowUpCircleIcon
-            className={cn("size-3", update.running === true && "animate-pulse")}
-          />
+          {update.running === true ? (
+            <Spinner className="size-3" />
+          ) : (
+            <ArrowUpCircleIcon className="size-3" />
+          )}
           {update.running === true ? "Updating" : "Update"}
         </Readout>
       ) : null}

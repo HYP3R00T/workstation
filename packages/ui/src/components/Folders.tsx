@@ -1,8 +1,7 @@
-// The folder component: one structure everywhere folders are kept. Folders in a list on the left (a folder icon that
-// turns into the remove cross under the pointer, name, path, whatever `meta` adds, and a switch), and on the right one
-// dashed drop area with a button to choose. A path can be dropped or pasted onto the area, or picked in the chooser
-// (several at once); paths already listed are ignored. The area has a fixed shape and the list scrolls inside its own
-// height, so neither grows with the number of folders. The area stacks under the list in a narrow container.
+// The folder component: one structure everywhere folders are kept. Folders in a list (icon, name, path, a remove cross
+// under the pointer, the page's own buttons and a switch), and under it one area to add more, with a button to choose.
+// A path can be dropped or pasted onto it, or picked in the chooser (several at once); paths already listed are
+// ignored. The list scrolls inside its own height, so it does not grow with the number of folders.
 // It has no heading, fold or refresh: the page puts it in a folding Section and adds what it needs there.
 // A browser gives no path for a folder dragged in from the system, so only a path as text or a file link counts.
 
@@ -39,7 +38,7 @@ export type FolderItem = {
   fixed?: boolean;
   /** Folders with the same group sit under one heading; with `onSwitchGroup` it carries a switch for them all. */
   group?: string;
-  /** Buttons for this folder, such as Open in terminal, before its switch and remove. */
+  /** Buttons for this folder, such as Open in terminal, between its remove and its switch. */
   actions?: ReactNode;
 };
 
@@ -97,6 +96,8 @@ export function Folders({
     const failed = await onAdd(fresh);
     if (typeof failed === "string") setHint(failed);
   };
+  const removable =
+    folders.length > minimum && folders.some((folder) => folder.fixed !== true);
   const row = (folder: FolderItem, indent: boolean) => {
     const name = folder.label ?? nameOf(folder.path);
     return (
@@ -104,6 +105,8 @@ export function Folders({
         key={folder.path}
         className={cn(
           "group/row flex h-9 shrink-0 items-center gap-2 rounded-md pr-2 pl-2 hover:bg-muted/40",
+          // A button's icon, not its empty edge, ends where a switch would.
+          folder.actions !== undefined && onSwitch === undefined && "pr-0.5",
           indent && "ml-6",
           folder.active === false && "text-muted-foreground",
         )}
@@ -134,6 +137,32 @@ export function Folders({
             {folder.count}
           </Hint>
         )}
+        {/* Before the buttons and the switch: it shows only under the pointer, and at the end would leave a gap. */}
+        {removable ? (
+          <Popover>
+            <PopoverTrigger
+              disabled={folder.fixed === true}
+              aria-label={`Remove ${name}`}
+              className="flex size-5 shrink-0 items-center justify-center rounded-sm bg-transparent text-muted-foreground opacity-0 outline-none transition-colors hover:text-destructive focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:invisible group-hover/row:opacity-100 data-popup-open:opacity-100 [@media(hover:none)]:opacity-100"
+            >
+              <XIcon className="size-3" />
+            </PopoverTrigger>
+            <PopoverContent
+              side="bottom"
+              align="end"
+              className="w-auto flex-row items-center gap-2"
+            >
+              <span className="max-w-48 truncate text-sm">Remove {name}?</span>
+              <Button
+                size="sm"
+                variant="destructive"
+                onClick={() => onRemove(folder.path)}
+              >
+                Remove
+              </Button>
+            </PopoverContent>
+          </Popover>
+        ) : null}
         {folder.actions === undefined ? null : (
           <span className="flex shrink-0 items-center">{folder.actions}</span>
         )}
@@ -145,29 +174,6 @@ export function Folders({
             onCheckedChange={(on) => onSwitch(folder.path, on)}
           />
         )}
-        <Popover>
-          <PopoverTrigger
-            disabled={folder.fixed === true || folders.length <= minimum}
-            aria-label={`Remove ${name}`}
-            className="flex size-5 shrink-0 items-center justify-center rounded-sm bg-transparent text-muted-foreground opacity-0 outline-none transition-colors hover:text-destructive focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:invisible group-hover/row:opacity-100 data-popup-open:opacity-100 [@media(hover:none)]:opacity-100"
-          >
-            <XIcon className="size-3" />
-          </PopoverTrigger>
-          <PopoverContent
-            side="bottom"
-            align="end"
-            className="w-auto flex-row items-center gap-2"
-          >
-            <span className="max-w-48 truncate text-sm">Remove {name}?</span>
-            <Button
-              size="sm"
-              variant="destructive"
-              onClick={() => onRemove(folder.path)}
-            >
-              Remove
-            </Button>
-          </PopoverContent>
-        </Popover>
       </li>
     );
   };
@@ -248,7 +254,6 @@ export function Folders({
                         onCheckedChange={(next) => onSwitchGroup(group, next)}
                       />
                     )}
-                    <span className="size-5 shrink-0" />
                   </div>
                   {shut ? null : (
                     <ul className="flex flex-col">
@@ -262,7 +267,7 @@ export function Folders({
         )}
         <div
           className={cn(
-            "flex min-h-9 items-center justify-between gap-2 bg-muted/20 px-2.5 py-1.5 text-xs text-muted-foreground",
+            "flex min-h-9 items-center justify-between gap-2 bg-muted/20 py-1.5 px-3 text-xs text-muted-foreground",
             folders.length > 0 && "border-t border-border/60",
           )}
         >
@@ -278,7 +283,7 @@ export function Folders({
                 variant="ghost"
                 size="sm"
                 onClick={() => setPicking(true)}
-                className="h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
+                className="-ml-2 h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
               >
                 <FolderPlusIcon className="size-3.5" />
                 <span>Add folder</span>

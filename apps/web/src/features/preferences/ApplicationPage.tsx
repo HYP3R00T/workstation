@@ -10,7 +10,11 @@ export function ApplicationPage() {
       <Section title="Notifications">
         <SettingsGroup>
           <DeclaredRows
-            keys={["notifications.desktop", "notifications.tabCount"]}
+            keys={[
+              "notifications.inApp",
+              "notifications.desktop",
+              "notifications.tabCount",
+            ]}
           />
         </SettingsGroup>
       </Section>

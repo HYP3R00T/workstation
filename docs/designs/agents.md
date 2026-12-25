@@ -30,7 +30,7 @@ Durable puts these sections first: the folder's `AGENTS.md` and `CLAUDE.md`, the
 4. **Place.** The project, its folders, where files go; then the project's, the section's and the conversation's own instructions.
 5. **State.** What changes while it runs: status, notes, Athena's briefing.
 
-A coordinator's page and a project's settings show the whole prompt live, each part with its source and size, from the same code a turn uses.
+A coordinator's page and a project's settings show the whole prompt live, each part with its source and size, from the same code a turn uses. Each part is a box that opens and closes (`PromptBox`), its text rendered or raw. Athena's page has no fields for her instructions: they are files in her folder, edited there or by asking her.
 
 ## Commands
 

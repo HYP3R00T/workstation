@@ -1,4 +1,4 @@
-// Studios the owner takes off the list and puts back, the same one kept in another folder, and where its project works.
+// Studios the owner takes off the list and adds again, the same one kept in another folder, and where its project works.
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -81,17 +81,17 @@ test("a removed studio is off and gone from the list, and nothing of it is delet
   assert.deepEqual(body, { aside: [] });
   const now = await list();
   assert.deepEqual(now.studios, []);
-  assert.deepEqual(now.removed, [
-    { folder: first, id: "diary", name: "Diary" },
-  ]);
   assert.match(await readFile(join(first, "studio.json"), "utf8"), /Diary/);
   assert.deepEqual(await project(), before);
 });
 
-test("put back, it is off, and has its data again once it is on", async () => {
-  await s.request("POST", "/api/studio-folders/back", { folder: first });
+test("its folder added again, it is off, and has its data again once it is on", async () => {
+  await folders();
+  assert.equal(await find(), undefined);
+  await folders(first);
   assert.equal((await find())?.enabled, false);
-  assert.deepEqual((await list()).removed, []);
+  // Core's own folder round it is looked in already.
+  assert.deepEqual((await list()).folders, []);
   await put("diary", { enabled: true });
   const { body } = await s.request("GET", "/api/studios/diary/api/days");
   assert.deepEqual(body, { days: 1 });
@@ -110,12 +110,6 @@ test("the same studio in another folder is named, and takes over once the first 
   assert.equal(studio?.enabled, false);
   // The folder round it, which it asks to change itself.
   assert.deepEqual(studio?.move, { from: [first], to: engine });
-  const back = await s.request<{ error: string }>(
-    "POST",
-    "/api/studio-folders/back",
-    { folder: first },
-  );
-  assert.equal(back.status, 409);
 });
 
 test("its project moves only to the place the person was shown", async () => {
@@ -145,13 +139,21 @@ test("one that is a listed folder itself takes that folder off, and comes back w
   const other = join(engine, "studio");
   await s.request("DELETE", "/api/studios/diary");
   assert.deepEqual((await list()).folders, []);
-  await s.request("POST", "/api/studio-folders/back", { folder: other });
+  await folders(other);
   assert.deepEqual((await list()).folders, [other]);
   assert.equal((await find())?.folder, other);
+  // So does the folder round it.
   await s.request("DELETE", "/api/studios/diary");
-  // Adding its folder again is a wish to have it back.
-  await folders(other);
+  await folders(engine);
   assert.equal((await find())?.folder, other);
+  // Removed from a folder that stays listed, it does not come back by itself.
+  await s.request("DELETE", "/api/studios/diary");
+  await folders(engine);
+  assert.equal(await find(), undefined);
+  await folders(engine, other);
+  assert.equal((await find())?.folder, other);
+  assert.deepEqual((await list()).folders, [engine]);
+  await folders(other);
 });
 
 test("a folder that is gone does not keep the others from changing", async () => {

@@ -18,7 +18,7 @@ export function SignInAsks() {
     <section
       aria-live="polite"
       aria-label="Browsers that ask to sign in"
-      className="pointer-events-none fixed right-4 bottom-10 z-50 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2"
+      className="pointer-events-none fixed right-4 bottom-10 z-60 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2"
     >
       {asks.map(({ id, code, client }) => (
         <div

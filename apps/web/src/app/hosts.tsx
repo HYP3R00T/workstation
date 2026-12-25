@@ -15,6 +15,7 @@ import {
 } from "@/features/studios/runtime.ts";
 import { runInTerminal } from "@/features/terminal/panel.ts";
 import { request } from "@/lib/api.ts";
+import { conversationPlace, offerMessage } from "@/state/message-drafts.ts";
 import { useMode } from "@/state/mode.ts";
 import { useProjectPage } from "@/state/project-page.ts";
 import {
@@ -26,6 +27,7 @@ import {
 import { useShell } from "@/state/shell.ts";
 import { placeOf } from "@/state/workspace.ts";
 import type { Conversation } from "./App.tsx";
+import { focusChatInput } from "./commands.ts";
 
 /** Loads the studios' screens once, opens a studio's screen in the main area, and offers what studios do as commands. */
 export function StudiosHost({
@@ -52,9 +54,19 @@ export function StudiosHost({
         shell.selectActivity("studios");
         stays.current = undefined;
       },
-      (id) => {
-        latest.current.select(id);
+      (studio, id, draft) => {
+        const { select, workspace } = latest.current;
+        select(id);
         onShowChat();
+        // Only its own conversations get its text: one just made may not be listed yet.
+        const { conversation, project } = placeOf(workspace, id);
+        if (
+          draft === undefined ||
+          (conversation !== undefined && project?.studio !== studio)
+        )
+          return;
+        offerMessage(conversationPlace(id), draft);
+        setTimeout(focusChatInput, 0);
       },
     );
     // An agent shows a screen: only where the person is with that agent or in that studio, and their chat stays.

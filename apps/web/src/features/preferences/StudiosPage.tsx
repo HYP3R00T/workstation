@@ -1,5 +1,5 @@
 // Preferences, Studios: the folders Core looks in, the studios it found there, each with its switch, what it is, and why
-// it is not running if it is not, those taken off the list, and how long an unused one keeps its process. A studio's code can use the owner's files, so
+// it is not running if it is not, and how long an unused one keeps its process. A studio's code can use the owner's files, so
 // switching one on says so. The design note is docs/designs/studios.md.
 import {
   STARTS_PROGRAMS,
@@ -26,7 +26,6 @@ import {
   LayoutGridIcon,
   LinkIcon,
   RefreshCwIcon,
-  RotateCcwIcon,
   SquareArrowOutUpRightIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -155,35 +154,6 @@ export function StudiosPage() {
               {`${name} is also in ${folder}, which is not used: the one in ${used} comes first. Remove that one to use this one.`}
             </p>
           ))}
-        </Section>
-      )}
-      {list.removed.length === 0 ? null : (
-        <Section
-          title="Removed"
-          info="Studios taken off the list. Their folders, data and settings are still there. One that is put back is off until you switch it on."
-        >
-          <SettingsGroup>
-            {list.removed.map(({ folder, name }) => (
-              <div
-                key={folder}
-                className="flex items-center gap-3 px-4 py-2 text-sm"
-              >
-                <LayoutGridIcon className="size-4 shrink-0 text-muted-foreground" />
-                <span className="shrink-0">{name}</span>
-                <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
-                  {folder}
-                </span>
-                <IconButton
-                  label={`Put back ${name}`}
-                  onClick={() =>
-                    void run("POST", "/api/studio-folders/back", { folder })
-                  }
-                >
-                  <RotateCcwIcon />
-                </IconButton>
-              </div>
-            ))}
-          </SettingsGroup>
         </Section>
       )}
       {rest === undefined ? null : (

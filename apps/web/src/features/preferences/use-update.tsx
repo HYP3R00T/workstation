@@ -8,6 +8,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  Spinner,
 } from "@workstation/ui";
 import {
   ArrowUpCircleIcon,
@@ -17,10 +18,28 @@ import {
 import { type ReactNode, useState } from "react";
 import { Markdown } from "@/components/Markdown.tsx";
 import { call } from "@/lib/api.ts";
+import { createStore } from "@/lib/store.ts";
+import { useFetched } from "@/lib/use-fetched.ts";
 
 /** What there is to move to, in a few words. */
 export const newerText = ({ latest }: UpdateCheck) =>
   `${latest ?? "A newer version"} is available.`;
+
+/** Counts the updates started on this page, so that every place that shows one looks at once. */
+const started = createStore(0);
+
+/** What Core last found, read now and then, and often while an update runs; `again` as in `useFetched`. */
+export function useUpdateCheck(again: string) {
+  const [running, setRunning] = useState(false);
+  const check = useFetched<UpdateCheck>(
+    "/api/about/updates",
+    running ? 5_000 : 60_000,
+    `${again} ${started.use()}`,
+  );
+  const now = check.value?.running === true;
+  if (now !== running) setRunning(now);
+  return check;
+}
 
 export function useUpdate(
   update: UpdateCheck | undefined,
@@ -43,11 +62,12 @@ export function useUpdate(
     setBusy(true);
     setProblem(await call("POST", "/api/about/update"));
     setBusy(false);
+    started.set(started.get() + 1);
     reload();
   };
   const updateButton = (
     <Button size="sm" disabled={busy || running} onClick={() => void start()}>
-      <ArrowUpCircleIcon />
+      {busy || running ? <Spinner /> : <ArrowUpCircleIcon />}
       {running ? "Updating" : "Update"}
     </Button>
   );

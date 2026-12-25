@@ -7,7 +7,6 @@ import {
   DoStudioAction,
   InstallAddOn,
   LookAtLink,
-  PutBackStudio,
   SetStudio,
   SetStudioFolders,
   SetStudioSettings,
@@ -29,10 +28,6 @@ export function studiosRoutes({ on, options }: Api): void {
   on("GET", "/api/studios", () => studios().list());
   on("PUT", "/api/studio-folders", async (c) => {
     await studios().folders.set((await c.body(SetStudioFolders)).folders);
-    return studios().list();
-  });
-  on("POST", "/api/studio-folders/back", async (c) => {
-    await studios().folders.putBack((await c.body(PutBackStudio)).folder);
     return studios().list();
   });
   on("POST", "/api/add-ons/look", async (c) =>

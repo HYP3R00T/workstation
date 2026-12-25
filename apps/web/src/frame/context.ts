@@ -111,7 +111,12 @@ export function contextOf(
       app.say({ say: "open", screen, ...(params && { params }) }),
     select: (selection) =>
       app.say({ say: "select", ...(selection && { selection }) }),
-    openConversation: (id) => app.say({ say: "conversation", id }),
+    openConversation: (id, options) =>
+      app.say({
+        say: "conversation",
+        id,
+        ...(options?.draft !== undefined && { draft: options.draft }),
+      }),
     file: (path) => app.ask("file", { path }),
     mediaUrl: (path) => `${media}${encodeURIComponent(path)}`,
   };

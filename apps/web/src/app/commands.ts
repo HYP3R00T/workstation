@@ -18,7 +18,7 @@ import { usePreferences } from "@/state/preferences.tsx";
 import { type Shell, useShell } from "@/state/shell.ts";
 
 /** Focus the chat's message box. */
-function focusChatInput(): void {
+export function focusChatInput(): void {
   document.querySelector<HTMLElement>('[data-focus="chatInput"]')?.focus();
 }
 

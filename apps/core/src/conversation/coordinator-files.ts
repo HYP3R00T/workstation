@@ -60,7 +60,7 @@ export function hashOf(text: string): string {
 // ---- persona.md
 
 const PERSONA_HINT =
-  '<!-- Who she is: her voice, personality and focus. Each "## " heading is a section on her page. -->';
+  '<!-- Who she is: her voice, personality and focus. Each "## " heading is a section. -->';
 
 /** persona.md's text: her name in the frontmatter, then her instructions as sections. */
 export function renderPersona(

@@ -1,6 +1,7 @@
 // Open in terminal / Open in editor: the terminal apps and editors found on Core's PATH, and starting one in a folder.
 // Each app is started directly with its arguments (no shell parses them), detached, so it outlives the request and Core.
-// An editor that runs inside a terminal (Neovim, Helix) is started in the chosen terminal.
+// An editor that runs inside a terminal (Neovim, Helix) is started in the chosen terminal. Herdr is asked for a space in
+// the folder instead (`herdr.ts`).
 
 import { spawn } from "node:child_process";
 import { stat } from "node:fs/promises";
@@ -8,6 +9,7 @@ import { homedir } from "node:os";
 import { systemProgram } from "../fence/system-programs.ts";
 import { RequestError } from "../shared/errors.ts";
 import { findCommands } from "./commands.ts";
+import { HERDR, openInHerdr } from "./herdr.ts";
 
 export type OpenApp = {
   id: string;
@@ -74,6 +76,8 @@ const TERMINALS: readonly (OpenApp & Launch)[] = [
     open: (folder) => ["--workdir", folder],
     run: (folder, command) => ["--workdir", folder, "-e", ...command],
   },
+  // Last, so that it is used without being chosen only where there is no other.
+  { id: HERDR, name: "Herdr", open: () => [] },
 ];
 
 const withFile = (folder: string, file?: string) =>
@@ -131,13 +135,13 @@ export async function openIn(
   const found = await stat(folder).catch(() => undefined);
   if (found === undefined || !found.isDirectory())
     throw new OpenInError(400, `There is no folder at ${folder}.`);
+  needScreen();
   const apps = await findOpenInApps();
   if (kind === "terminal") {
     const terminalApp = choose(apps.terminals, terminal);
     if (terminalApp === undefined)
       throw new OpenInError(404, "No terminal app was found on this machine.");
-    const launch = TERMINALS.find((item) => item.id === terminalApp.id);
-    start(terminalApp.id, launch?.open(folder) ?? [], folder);
+    await startTerminal(terminalApp.id, folder);
     return terminalApp;
   }
   return startEditor(apps, folder, app, terminal, (editor) =>
@@ -154,21 +158,48 @@ export async function openFile(
   app: string,
   terminal: string,
 ): Promise<OpenApp> {
+  needScreen();
   return startEditor(await findOpenInApps(), homedir(), app, terminal, () => [
     file,
   ]);
 }
 
+/** Without a way to the screen every app would end at once, and nobody would know why. */
+function needScreen(): void {
+  const { WAYLAND_DISPLAY, DISPLAY } = process.env;
+  if (process.platform === "linux" && !WAYLAND_DISPLAY && !DISPLAY)
+    throw new OpenInError(
+      409,
+      "Workstation cannot open windows here: it has no way to the screen. Workstation Dev never has one.",
+    );
+}
+
 const choose = (list: OpenApp[], wanted: string) =>
   list.find((item) => item.id === wanted) ?? list[0];
 
-function startEditor(
+/** Opens the terminal app `id` in `folder`, running `command` when there is one. */
+async function startTerminal(
+  id: string,
+  folder: string,
+  command?: readonly string[],
+): Promise<void> {
+  if (id === HERDR)
+    return openInHerdr(folder, command, () => start(HERDR, [], folder));
+  const launch = TERMINALS.find((item) => item.id === id);
+  const args =
+    command === undefined
+      ? launch?.open(folder)
+      : launch?.run?.(folder, command);
+  start(id, args ?? [], folder);
+}
+
+async function startEditor(
   apps: OpenInApps,
   folder: string,
   app: string,
   terminal: string,
   argsFor: (editor: Launch) => string[],
-): OpenApp {
+): Promise<OpenApp> {
   const editor = choose(apps.editors, app);
   const launch = EDITORS.find((item) => item.id === editor?.id);
   if (editor === undefined || launch === undefined)
@@ -178,15 +209,13 @@ function startEditor(
     start(editor.id, args, folder);
     return editor;
   }
-  const host = TERMINALS.find(
-    (item) => item.id === choose(apps.terminals, terminal)?.id,
-  );
-  if (host?.run === undefined)
+  const host = choose(apps.terminals, terminal);
+  if (host === undefined)
     throw new OpenInError(
       404,
       `${editor.name} runs in a terminal, and no terminal app was found.`,
     );
-  start(host.id, host.run(folder, [editor.id, ...args]), folder);
+  await startTerminal(host.id, folder, [editor.id, ...args]);
   return editor;
 }
 

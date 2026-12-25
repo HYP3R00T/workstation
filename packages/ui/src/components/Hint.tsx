@@ -7,7 +7,11 @@
 // The rule for having one: it names an icon that has no word, gives a shortcut, or adds a fact that is not on screen.
 // Never repeat the text it sits on. A text that may be cut short takes `whenCut`: the whole of it shows on hover only
 // while it does not fit. Without a hint, an icon still needs its `aria-label`.
-import type { ReactElement, ReactNode } from "react";
+//
+// It can be a menu's or a popover's trigger: give it as that trigger's `render`. What the trigger adds (its click, its
+// keys, its ref) goes on to the element.
+import { mergeProps } from "@base-ui/react/merge-props";
+import type { HTMLAttributes, ReactElement, ReactNode, Ref } from "react";
 import { cloneElement } from "react";
 import { Kbd } from "../ui/kbd.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.tsx";
@@ -20,7 +24,9 @@ export function Hint({
   disabled = false,
   whenCut = false,
   children,
-}: {
+  ...props
+}: Omit<HTMLAttributes<HTMLElement>, "children"> & {
+  ref?: Ref<HTMLElement>;
   /** What it says. Line breaks show as lines. Nothing at all when empty. */
   label: ReactNode;
   shortcut?: string | undefined;
@@ -33,16 +39,20 @@ export function Hint({
   whenCut?: boolean;
   children?: ReactNode;
 }) {
+  const element =
+    render === undefined
+      ? undefined
+      : cloneElement(render, mergeProps(props, render.props as object));
   if (
     label === undefined ||
     label === null ||
     label === false ||
     label === ""
   ) {
-    if (render === undefined) return children;
+    if (element === undefined) return children;
     return children === undefined
-      ? render
-      : cloneElement(render, undefined, children);
+      ? element
+      : cloneElement(element, undefined, children);
   }
   return (
     <Tooltip
@@ -52,7 +62,13 @@ export function Hint({
       }}
     >
       <TooltipTrigger
-        render={render ?? <span className="inline-flex min-w-0" />}
+        render={
+          element ?? (
+            <span
+              {...mergeProps(props, { className: "inline-flex min-w-0" })}
+            />
+          )
+        }
       >
         {children}
       </TooltipTrigger>

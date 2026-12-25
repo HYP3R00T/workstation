@@ -1,7 +1,7 @@
 // Where Core looks for studios, and which of those there the owner took off the list. Adding, forgetting and removing
 // one never touches its files: only an add-on from a link goes aside when it is removed (add-ons.ts).
 
-import { dirname } from "node:path";
+import { dirname, resolve } from "node:path";
 import type { StudioAsks, StudioInfo } from "@workstation/protocol";
 import { RequestError } from "../shared/errors.ts";
 import type { Yeses } from "../storage/yeses.ts";
@@ -39,8 +39,21 @@ export class StudioFolders {
     return [...this.#port.always, ...this.#port.config.folders];
   }
 
+  /** Sets the extra folders. A new one brings back what was removed from it. */
   async set(folders: readonly string[]): Promise<void> {
-    await this.#port.config.setFolders(folders);
+    const { always, config } = this.#port;
+    const paths = folders.map((folder) => resolve(folder));
+    const looked = [...always, ...paths];
+    // A removed studio's own folder needs no place in the list when the one round it is looked in.
+    const needless = paths.filter(
+      (path) =>
+        config.removed.includes(path) &&
+        !config.folders.includes(path) &&
+        looked.includes(dirname(path)),
+    );
+    await config.setFolders(paths);
+    if (needless.length > 0)
+      await config.setFolders(paths.filter((path) => !needless.includes(path)));
     await this.#port.scan();
   }
 
@@ -63,7 +76,6 @@ export class StudioFolders {
   async add(folder: string, agreed?: string): Promise<StudioInfo> {
     const { config } = this.#port;
     const { id } = await this.at(folder);
-    await config.putBack(folder);
     await this.set([...config.folders, folder]);
     return this.#port.enable(id, true, agreed);
   }
@@ -82,8 +94,8 @@ export class StudioFolders {
   }
 
   /**
-   * The owner takes a studio off the list. Its files, data, settings, project and their yes stay, and `putBack` brings it
-   * back. One from a link goes aside instead; gives where.
+   * The owner takes a studio off the list. Its files, data, settings, project and their yes stay, and adding its folder
+   * again brings it back. One from a link goes aside instead; gives where.
    */
   async remove(id: string): Promise<{ aside: string[] }> {
     const { addOns, config, enable, look } = this.#port;
@@ -97,20 +109,6 @@ export class StudioFolders {
       1;
     await this.set(config.folders.filter((one) => one !== folder || !alone));
     return { aside: [] };
-  }
-
-  /** Lists a removed studio again, switched off. */
-  async putBack(folder: string): Promise<void> {
-    const { config, look } = this.#port;
-    const removed = look().removed.find((one) => one.folder === folder);
-    if (removed === undefined)
-      throw new RequestError(404, `No studio was removed from ${folder}.`);
-    this.#free(removed.id);
-    await config.putBack(folder);
-    const seen = this.all.some(
-      (one) => one === folder || one === dirname(folder),
-    );
-    await this.set(seen ? config.folders : [...config.folders, folder]);
   }
 
   /** Throws when a studio of this id is listed. */
