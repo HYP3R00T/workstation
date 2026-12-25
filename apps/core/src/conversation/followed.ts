@@ -46,6 +46,9 @@ export const followed = (preferences: PreferencesStore, mode: Mode) =>
       autoCompaction: preferences.value("agent.autoCompaction") !== false,
       maxTurns: Number(preferences.value("agent.maxTurns")) || 0,
       retries: Number(preferences.value("agent.retries") ?? 3),
+      // "default" is no number: Claude Code goes by its own.
+      claudeLimit:
+        Number(preferences.value("claudeCode.contextLimit")) || undefined,
       compaction: {
         keepRecentTokens: Number(
           preferences.value("agent.compactionKeepRecent"),

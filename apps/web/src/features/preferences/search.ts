@@ -73,11 +73,19 @@ const MODE_WORDS: Record<RunsOn, Partial<Record<PreferenceTab, string>>> = {
     tools: "web search code mode script sandbox memory timeout",
     conversations: "thresholds workers",
   },
-  "claude-code": { about: "plan account mcp plugins" },
+  "claude-code": {
+    about:
+      "plan account mcp plugins default thinking background model titles naming summaries retries spending limits dollars share",
+  },
 };
 
-/** Their rows are there on Claude Code only with an account that has such a model, so there only the page is found. */
-const MAY_BE_MISSING: readonly string[] = ["tools.imageModel"];
+/** Their rows are there on Claude Code only with an account they are for, so there only the page is found. */
+const MAY_BE_MISSING: readonly string[] = [
+  "tools.imageModel",
+  "spending.day",
+  "spending.month",
+  "spending.share",
+];
 
 /** Parts of pages that are not declared settings. */
 const EXTRAS: readonly (Omit<SearchEntry, "where"> & {
@@ -186,14 +194,18 @@ export function searchEntries(
         countsOn(setting, mode) &&
         !(onClaudeCode && MAY_BE_MISSING.includes(setting.key)),
     )
-    .map((setting) => ({
-      id: `setting.${setting.key}`,
-      title: worded(setting.title),
-      tab: setting.tab,
-      where: titleOf(setting.tab),
-      words: `${setting.description} ${setting.key.replace(/[.]/g, " ")} ${wordsOf(setting.tab)}`,
-      setting: setting.key,
-    }));
+    .map((setting) => {
+      const tab =
+        (onClaudeCode ? setting.tabOnClaudeCode : undefined) ?? setting.tab;
+      return {
+        id: `setting.${setting.key}`,
+        title: worded(setting.title),
+        tab,
+        where: titleOf(tab),
+        words: `${setting.description} ${setting.key.replace(/[.]/g, " ")} ${wordsOf(tab)}`,
+        setting: setting.key,
+      };
+    });
   const extras = EXTRAS.filter((entry) => countsOn(entry, mode)).map(
     ({ runsOn: _runsOn, ...entry }) => ({
       ...entry,

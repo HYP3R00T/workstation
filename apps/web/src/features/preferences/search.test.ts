@@ -65,17 +65,25 @@ test("on Claude Code only what counts there is found", () => {
   const there = searchEntries(projects, "claude-code");
   const has = (id: string) => there.some((entry) => entry.id === id);
   for (const setting of SETTINGS as readonly SettingDefinition[])
-    if (setting.runsOn === "pi" || setting.tab === "providers")
+    if (setting.runsOn === "pi")
       assert.ok(!has(`setting.${setting.key}`), setting.title);
   for (const id of ["page.providers", "page.mcp", "x.models", "x.code-mode"])
     assert.ok(!has(id), id);
   for (const id of [
-    "setting.context.limit",
+    "setting.claudeCode.contextLimit",
     "setting.agent.autoCompaction",
     "setting.agent.maxTurns",
     "setting.claudeCode.model",
+    "setting.models.defaultThinking",
+    "setting.models.background",
+    "setting.models.summaries",
+    "setting.agent.retries",
+    "setting.agent.compactionKeepRecent",
     "page.tools",
   ])
     assert.ok(has(id), id);
   assert.deepEqual(search(there, "code mode sandbox"), []);
+  // The page a result opens is one that is there.
+  assert.equal(search(there, "background model")[0]?.tab, "about");
+  assert.equal(search(entries, "background model")[0]?.tab, "providers");
 });

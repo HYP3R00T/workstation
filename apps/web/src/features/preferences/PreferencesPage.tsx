@@ -214,7 +214,7 @@ function pageFor(
     case "studios":
       return <StudiosPage />;
     case "about":
-      return <AboutPage />;
+      return <AboutPage state={providers} />;
     default:
       return (
         <SettingsGroup>

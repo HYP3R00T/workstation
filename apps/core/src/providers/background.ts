@@ -1,5 +1,5 @@
 // The model Core uses for its own small jobs: naming conversations, keeping notes after a turn, and decisions when no
-// account has a decision model. It is the one picked in Preferences › Models & providers, else a small, cheap one of the
+// account has a decision model. It is the one picked in Preferences, else a small, cheap one of the
 // owner's accounts: from a subscription before a paid key, and from the owner's picker before the rest. Learning has a
 // choice of its own of the same kind, where the lowest price decides among those.
 import type { BackgroundModel } from "@workstation/protocol";
@@ -47,6 +47,8 @@ type BackgroundOptions = {
   builtin: string;
   /** Reads a setting for the program agents run on now: a model of the other one counts as none. */
   mine?: (setting: string) => string;
+  /** The page of Preferences where it is chosen now. */
+  page?: () => string;
   /** Of the small ones, the lowest price is chosen, not the best family. */
   cheapest?: true;
   /** What is used when there is no small one. */
@@ -76,10 +78,10 @@ export class BackgroundChoice {
   /** The model in use, or why there is none. */
   chosen(): { model: ChatModel } | { missing: string } {
     const picked = this.#options.setting().trim();
+    const page = this.#options.page?.() ?? "Models & providers";
     if (picked === BACKGROUND_OFF)
       return {
-        missing:
-          "The background model is off: choose one in Preferences, Models & providers",
+        missing: `The background model is off: choose one in Preferences, ${page}`,
       };
     const find = (ref: string) =>
       this.#reachable.find((model) => refOf(model) === ref);
@@ -87,7 +89,7 @@ export class BackgroundChoice {
       const model = find(picked);
       return model === undefined
         ? {
-            missing: `${picked} is not available any more: choose another background model in Preferences, Models & providers`,
+            missing: `${picked} is not available any more: choose another background model in Preferences, ${page}`,
           }
         : { model };
     }
@@ -108,8 +110,7 @@ export class BackgroundChoice {
     const model = small[0] ?? cheapest;
     return model === undefined
       ? {
-          missing:
-            "Needs an account with a small chat model, or a model in your picker: choose one in Preferences, Models & providers",
+          missing: `Needs an account with a small chat model, or a model in your picker: choose one in Preferences, ${page}`,
         }
       : { model };
   }

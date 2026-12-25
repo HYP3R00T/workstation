@@ -30,7 +30,10 @@ import { SecretsList } from "@/components/settings/SecretsList.tsx";
 import { startChoices } from "@/features/agents/start-choices.ts";
 import { IconPicker } from "@/features/conversations/ProjectDialog.tsx";
 import { pickerChoices } from "@/features/models/ModelPicker.tsx";
-import { THINKING_LABELS } from "@/features/models/thinking.ts";
+import {
+  LESS_THAN_CLAUDE_CODE,
+  THINKING_LABELS,
+} from "@/features/models/thinking.ts";
 import { PromptView } from "@/features/setup/PromptView.tsx";
 import { ThresholdRows } from "@/features/setup/ThresholdRows.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
@@ -45,9 +48,6 @@ import { ProjectNetwork } from "./ProjectNetwork.tsx";
 import { ProjectToolsSkills } from "./ProjectToolsSkills.tsx";
 import { Choice, Group, NameField, TextSetting } from "./project-fields.tsx";
 import { SavedCommands } from "./SavedCommands.tsx";
-
-/** Levels Claude Code does not have: its least is low. */
-const LESS_THAN_CLAUDE_CODE = ["off", "minimal"];
 
 export function ProjectSettings({
   projectId,
@@ -277,13 +277,11 @@ export function ProjectSettings({
                   }
                 />
               </SettingsRow>
-              {onClaudeCode ? null : (
-                <ThresholdRows
-                  page
-                  compaction={project.compaction}
-                  onChange={(change) => patch({ compaction: change })}
-                />
-              )}
+              <ThresholdRows
+                page
+                compaction={project.compaction}
+                onChange={(change) => patch({ compaction: change })}
+              />
             </Group>
 
             <Group title="Safety">

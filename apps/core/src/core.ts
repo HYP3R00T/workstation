@@ -218,6 +218,7 @@ export async function startCore(
         isSubscription: (id) => signIns.isSubscription(id),
         builtin: signIns.defaultModel.provider,
         mine: (setting) => mode.ref(setting),
+        page: () => (mode.claude ? "About" : "Models & providers"),
       },
       (key) => String(preferences.value(key) ?? ""),
     );

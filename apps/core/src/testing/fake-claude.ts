@@ -2,7 +2,7 @@
 // Stands in for the installed Claude Code in tests: the same command line, the same lines in and out, the same questions
 // to Workstation's hooks and MCP server, and a transcript it goes on from. No model answers. A message says what it does:
 // `NAT Bash {"command":"ls"}` takes a step of Claude Code's own, `RUN ask_human {…}` calls one of Workstation's tools,
-// each on a line of its own, and anything else is repeated. `NAT Agent {"prompt":"NAT Write {…}"}` has a helper take one.
+// each on a line of its own, and anything else is repeated. `FAILS 2` has the next two answers fail as a busy service does. `NAT Agent {"prompt":"NAT Write {…}"}` has a helper take one.
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import {
@@ -91,7 +91,7 @@ if (!once) {
   if (resumed === undefined) writeFileSync(transcript, "");
   // What it was started with, for a test to look at.
   appendFileSync(join(home, "starts"), `${JSON.stringify(args)}\n`);
-}
+} else appendFileSync(join(home, "asked"), `${JSON.stringify(args)}\n`);
 
 const post = async (url: string, body: unknown) =>
   (await (
@@ -236,11 +236,32 @@ const words = (content: unknown): string =>
     ? content
     : (content as { text?: string }[]).map(({ text = "" }) => text).join("\n");
 
+/** Whether this answer fails, counted in a file as each try may be a process of its own. */
+function fails(said: string): boolean {
+  const file = join(home, "fails");
+  const asked = /FAILS (\d+)/.exec(said)?.[1];
+  const left = existsSync(file)
+    ? Number(readFileSync(file, "utf8"))
+    : Number(asked ?? 0);
+  if (asked === undefined && !existsSync(file)) return false;
+  if (left === 0) {
+    rmSync(file, { force: true });
+    return false;
+  }
+  writeFileSync(file, String(left - 1));
+  return true;
+}
+
 async function answer(content: unknown): Promise<void> {
   const said = words(content);
   print({ type: "system", subtype: "init", session_id: session });
   await ask("UserPromptSubmit");
   keep("user", content);
+  if (!once && fails(said)) {
+    const result = "API Error: 529 Overloaded";
+    print({ type: "result", is_error: true, result, usage: {} });
+    return;
+  }
   const calls = [...said.matchAll(/^(NAT|RUN) (\w+) (\{.*\})$/gm)].map(
     ([, kind, name = "", input = ""]) => ({
       type: "tool_use",

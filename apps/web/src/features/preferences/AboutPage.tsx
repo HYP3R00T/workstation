@@ -6,6 +6,7 @@ import type {
   AboutInfo,
   ClaudeCodeStatus,
   Licence,
+  ProviderState,
   UpdateCheck,
 } from "@workstation/protocol";
 import { shownVersion } from "@workstation/protocol/names";
@@ -56,7 +57,7 @@ const BUILT_WITH: readonly { name: string; role: string }[] = [
   },
 ];
 
-export function AboutPage() {
+export function AboutPage({ state }: { state: ProviderState | undefined }) {
   const preferences = usePreferences();
   const [asked, setAsked] = useState(0);
   const claude = useFetched<ClaudeCodeStatus>(
@@ -119,6 +120,7 @@ export function AboutPage() {
       {mode === "claude-code" || claude.value?.installed === false ? (
         <ClaudeCodeSection
           status={claude.value}
+          state={state}
           failed={claude.failed}
           again={() => setAsked(Date.now())}
           reload={claude.reload}

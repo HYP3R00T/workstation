@@ -1,6 +1,5 @@
 // What Claude Code is told of the conversations it runs: where each works, its secrets, and the owner's hooks on the
 // steps of its own helpers.
-import { CLAUDE_LEAST_CONTEXT } from "@workstation/protocol/settings";
 import type { ClaudeOps } from "../../claude-code/claude-code.ts";
 import { maskSecrets } from "../../secrets/store.ts";
 import type { ToolCatalog } from "../../tools/catalog.ts";
@@ -38,14 +37,10 @@ export function claudeOps(
         stored === undefined
           ? {}
           : compactionFor(projectOf(store.state, stored).project, stored);
-      const limit = usual.context?.limit ?? 0;
+      const limit = usual.claudeLimit;
       return {
         automatic: own.enabled ?? usual.autoCompaction,
-        // Claude Code takes no notice of a smaller one than its least.
-        window:
-          limit === 0
-            ? window
-            : Math.min(Math.max(limit, CLAUDE_LEAST_CONTEXT), window),
+        ...(limit === undefined ? {} : { window: Math.min(limit, window) }),
       };
     },
     // The same as a worker's on pi: a coordinator's own files are off, its helpers' are not.

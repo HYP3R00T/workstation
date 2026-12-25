@@ -23,8 +23,11 @@ export type Start = {
   instructions: string;
   /** Its instructions take the place of those the saved session began with. */
   anew: boolean;
-  /** Whether Claude Code summarizes older messages by itself, and the context, in tokens, it does that shortly before. */
-  summaries: { automatic: boolean; window: number };
+  /**
+   * Whether Claude Code summarizes older messages by itself, and the context, in tokens, it does that shortly before.
+   * Without one it goes by its own.
+   */
+  summaries: { automatic: boolean; window?: number };
   /** Claude Code's own MCP servers and plugins. */
   servers: string | undefined;
   plugins: readonly string[];
@@ -97,7 +100,9 @@ export function launch(
       cleanupPeriodDays: KEEP_DAYS,
       showThinkingSummaries: true,
       autoCompactEnabled: start.summaries.automatic,
-      autoCompactWindow: start.summaries.window,
+      ...(start.summaries.window === undefined
+        ? {}
+        : { autoCompactWindow: start.summaries.window }),
       crossSessionInbound: "hold",
     }),
   );

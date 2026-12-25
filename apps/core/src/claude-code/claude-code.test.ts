@@ -349,21 +349,27 @@ test("it summarizes where Preferences, the project or the conversation says", as
     const args = starts().at(-1) ?? [];
     const settings = JSON.parse(
       readFileSync(args[args.indexOf("--settings") + 1] ?? "", "utf8"),
-    ) as { autoCompactEnabled: boolean; autoCompactWindow: number };
+    ) as { autoCompactEnabled: boolean; autoCompactWindow?: number };
     return [settings.autoCompactEnabled, settings.autoCompactWindow];
   };
   const id = await make();
   await tell(id, "one");
-  assert.deepEqual(told(), [true, 200_000]);
-  // Less than Claude Code can be told counts as its least.
+  // Its own limit, whatever pi's is.
+  assert.deepEqual(told(), [true, undefined]);
   await set({ "context.limit": "32000" });
+  await tell(id, "one more");
+  assert.deepEqual(told(), [true, undefined]);
+  await set({ "claudeCode.contextLimit": "100000" });
   const before = starts().length;
   await tell(id, "two");
   assert.deepEqual(told(), [true, 100_000]);
   // The same conversation goes on, in a process that knows.
   assert.equal(starts().length, before + 1);
   assert.ok(starts().at(-1)?.includes("--resume"));
-  await set({ "context.limit": "0", "agent.autoCompaction": false });
+  await set({
+    "claudeCode.contextLimit": "1000000",
+    "agent.autoCompaction": false,
+  });
   await tell(id, "three");
   assert.deepEqual(told(), [false, 1_000_000]);
   const { status } = await request("PUT", `/api/conversations/${id}/run`, {
@@ -372,7 +378,11 @@ test("it summarizes where Preferences, the project or the conversation says", as
   assert.equal(status, 200);
   await tell(id, "four");
   assert.deepEqual(told(), [true, 1_000_000]);
-  await set({ "context.limit": null, "agent.autoCompaction": null });
+  await set({
+    "context.limit": null,
+    "claudeCode.contextLimit": null,
+    "agent.autoCompaction": null,
+  });
 });
 
 test("a summary asked for is made, and the conversation goes on from it", async () => {
@@ -402,6 +412,81 @@ test("a level of thinking Claude Code does not have is not offered", async () =>
       "max",
     ]);
   }
+});
+
+test("what Preferences says of thinking, Core's small jobs, summaries and tries counts", async () => {
+  /** What a program was started with for one thing: a conversation, or a small question of Core's. */
+  const last = (file: string, flag: string) => {
+    const args = JSON.parse(
+      readFileSync(join(account, file), "utf8").trim().split("\n").at(-1) ??
+        "[]",
+    ) as string[];
+    return args[args.indexOf(flag) + 1];
+  };
+  for (const [level, effort] of [
+    ["high", "high"],
+    ["xhigh", "xhigh"],
+    ["off", "low"],
+  ]) {
+    await set({ "models.defaultThinking": level });
+    await tell(await make(), "one");
+    assert.equal(last("starts", "--effort"), effort);
+  }
+  await set({ "models.defaultThinking": null });
+
+  const small = async () =>
+    (
+      await request<{ using?: string; missing?: string }>(
+        "GET",
+        "/api/background-model",
+      )
+    ).body;
+  assert.equal((await small()).using, "claude-code/claude-haiku-5-5");
+  await set({ "models.background": "claude-code/claude-opus-5-6" });
+  assert.equal((await small()).using, "claude-code/claude-opus-5-6");
+  await set({ "models.background": "off" });
+  assert.match((await small()).missing ?? "", /Preferences, About$/);
+  await set({ "models.background": null });
+
+  await set({ "models.summaries": "claude-code/claude-fable-5-2" });
+  const id = await make();
+  const long = "A long story about a boat. ".repeat(400);
+  for (const text of [long, long, "And now?"]) await tell(id, text);
+  const summarized = async () =>
+    (
+      await request<{ compacted: boolean }>(
+        "POST",
+        `/api/conversations/${id}/compact`,
+        {},
+      )
+    ).body.compacted;
+  // All of it is within what stays word for word.
+  await set({ "agent.compactionKeepRecent": "80000" });
+  assert.equal(await summarized(), false);
+  await set({ "agent.compactionKeepRecent": "1000" });
+  assert.equal(await summarized(), true);
+  assert.equal(last("asked", "--model"), "claude-fable-5-2");
+  await set({
+    "models.summaries": null,
+    "agent.compactionKeepRecent": null,
+  });
+
+  const tries = async (retries: string) => {
+    await set({ "agent.retries": retries });
+    const chat = await make();
+    await send(core.url, cookie, randomUUID(), "FAILS 1", chat);
+    const end = await until(async () => {
+      const item = (await allItems(core.url, cookie, 100, chat)).at(-1);
+      return item?.kind === "assistant" && (await info(chat))?.busy !== true
+        ? item
+        : undefined;
+    });
+    rmSync(join(account, "fails"), { force: true });
+    return end.stopReason;
+  };
+  assert.equal(await tries("0"), "error");
+  assert.equal(await tries("1"), "stop");
+  await set({ "agent.retries": null });
 });
 
 test("a project's Lead hears nothing of what only pi's workers do", async () => {

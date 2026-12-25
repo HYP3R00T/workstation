@@ -116,8 +116,6 @@ export type SettingApplies = "live" | "next-request" | "restart" | "creation";
 
 /** The programs agents can run on. */
 export type RunsOn = "claude-code" | "pi";
-/** The smallest context Claude Code can be told to summarize at, in tokens: it takes no notice of a smaller one. */
-export const CLAUDE_LEAST_CONTEXT = 100_000;
 
 type Base = {
   key: string;
@@ -140,6 +138,8 @@ type Base = {
    * Its value stays. Absent: it counts on both.
    */
   runsOn?: RunsOn;
+  /** The page it stands on while agents run on Claude Code, for one whose own page is not shown there. */
+  tabOnClaudeCode?: PreferenceTab;
   /** Only the owner changes it, in Preferences: no agent may, whatever its Admin mode. */
   ownerOnly?: boolean;
   /**
@@ -428,6 +428,7 @@ export const SETTINGS = [
     key: "models.background",
     was: "chat.titleModel",
     tab: "providers",
+    tabOnClaudeCode: "about",
     title: "Background model",
     description:
       "Names conversations, and decides when you have no decision model. Empty: a small model of your accounts. Off: none of these ask a model.",
@@ -497,6 +498,7 @@ export const SETTINGS = [
   {
     key: "models.defaultModel",
     tab: "providers",
+    runsOn: "pi",
     title: "Model",
     description:
       "What a new conversation starts with, as provider/model. Empty: the one you used last.",
@@ -511,6 +513,7 @@ export const SETTINGS = [
   {
     key: "models.defaultThinking",
     tab: "providers",
+    tabOnClaudeCode: "about",
     title: "Thinking",
     description:
       "How hard a new conversation's model thinks before answering. Same as last: the level you used last.",
@@ -533,6 +536,7 @@ export const SETTINGS = [
   {
     key: "models.helpers",
     tab: "providers",
+    runsOn: "pi",
     title: "Helpers",
     description:
       "What an agent starts another agent on, as provider/model, unless it or the agent's file names one. Empty: its own.",
@@ -547,6 +551,7 @@ export const SETTINGS = [
   {
     key: "models.summaries",
     tab: "providers",
+    tabOnClaudeCode: "about",
     title: "Summaries",
     description:
       "What summarizes the older messages of a long conversation, as provider/model. Empty: the conversation's own.",
@@ -561,6 +566,7 @@ export const SETTINGS = [
   {
     key: "usage.switchAt",
     tab: "providers",
+    runsOn: "pi",
     title: "Move new work at",
     description:
       "When this much of a subscription is used, new work goes to another signed-in subscription until it resets. Work already on it stays, until its limit is reached.",
@@ -583,6 +589,7 @@ export const SETTINGS = [
   {
     key: "spending.day",
     tab: "providers",
+    tabOnClaudeCode: "about",
     title: "Paid keys, per day",
     description:
       "At this much, work without you waits and your next message asks first. The Inbox lets it go on. Counted from list prices; a model without a price counts as nothing.",
@@ -605,6 +612,7 @@ export const SETTINGS = [
   {
     key: "spending.month",
     tab: "providers",
+    tabOnClaudeCode: "about",
     title: "Paid keys, per month",
     description: "The same for a calendar month.",
     place: "machine",
@@ -626,6 +634,7 @@ export const SETTINGS = [
   {
     key: "spending.share",
     tab: "providers",
+    tabOnClaudeCode: "about",
     title: "Subscriptions, without you",
     description:
       "Once this much of a subscription is used, by you or by agents, work without you waits until it resets. The rest stays for your own messages.",
@@ -651,6 +660,7 @@ export const SETTINGS = [
     title: "Context limit",
     description:
       "The most a conversation keeps before older messages are summarized, up to the model's own window. Bigger costs more per message and answers get slower.",
+    runsOn: "pi",
     place: "machine",
     scopes: ["backend"],
     applies: "next-request",
@@ -660,7 +670,6 @@ export const SETTINGS = [
     options: [
       { value: "32000", label: "32K" },
       { value: "64000", label: "64K" },
-      { value: "100000", label: "100K" },
       { value: "128000", label: "128K" },
       { value: "200000", label: "200K" },
       { value: "272000", label: "272K" },
@@ -668,6 +677,29 @@ export const SETTINGS = [
       { value: "500000", label: "500K" },
       { value: "1000000", label: "1M" },
       { value: "0", label: "Whole window" },
+    ],
+    custom: true,
+  },
+  {
+    key: "claudeCode.contextLimit",
+    tab: "conversations",
+    title: "Context limit",
+    description:
+      "Claude's default: Claude Code decides when to summarize older messages, as it does in a terminal. With a number, it does so about 33K tokens before that. Bigger uses more of your plan per message.",
+    runsOn: "claude-code",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "next-request",
+    type: "enum",
+    default: "default",
+    // Claude Code takes no notice of a limit below 100K.
+    options: [
+      { value: "default", label: "Claude's default (recommended)" },
+      { value: "100000", label: "100K tokens" },
+      { value: "200000", label: "200K tokens" },
+      { value: "300000", label: "300K tokens" },
+      { value: "500000", label: "500K tokens" },
+      { value: "1000000", label: "1M tokens" },
     ],
     custom: true,
   },
@@ -839,8 +871,7 @@ export const SETTINGS = [
     tab: "conversations",
     title: "Recent messages kept word for word",
     description:
-      "About this much of the latest context stays as it was; older messages become the summary.",
-    runsOn: "pi",
+      "About this much of the latest context stays as it was; older messages become the summary. On Claude Code this is for the summaries you ask for with /compact.",
     place: "machine",
     scopes: ["backend", "conversation", "turn"],
     applies: "next-request",
@@ -1003,6 +1034,7 @@ export const SETTINGS = [
   {
     key: "agent.retries",
     tab: "providers",
+    tabOnClaudeCode: "about",
     title: "Retries after a model error",
     description:
       "How often a failed request to the model is tried again, waiting longer each time, before the answer fails.",

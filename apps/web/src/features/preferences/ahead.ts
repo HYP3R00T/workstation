@@ -5,7 +5,7 @@ import type { PreferenceTab } from "@workstation/protocol/settings";
 import { readAhead } from "@/lib/kept.ts";
 
 const READS: Partial<Record<PreferenceTab, readonly string[]>> = {
-  about: ["/api/about"],
+  about: ["/api/about", "/api/background-model"],
   providers: ["/api/background-model"],
   coordinator: ["/api/workspace-folders", "/api/workspace", "/api/tools"],
   memory: ["/api/memory/topics", "/api/search/meaning", "/api/learning"],

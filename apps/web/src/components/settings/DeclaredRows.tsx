@@ -70,18 +70,12 @@ export function Fact({
 /** A declared choice setting drawn as a slider over its options, with the recommended ones marked. */
 export function SliderSetting({
   settingKey,
-  info,
-  least = 0,
   recommended,
   recommendedText,
   ticks,
   format,
 }: {
   settingKey: SettingKey;
-  /** In place of the setting's own description. */
-  info?: string;
-  /** The smallest step offered, besides 0; a smaller value saved counts as this one. */
-  least?: number;
   recommended: readonly string[];
   recommendedText?: string;
   ticks?: readonly string[];
@@ -91,21 +85,17 @@ export function SliderSetting({
   const { mode } = useMode();
   const setting = settingDefinition(settingKey);
   if (setting?.type !== "enum" || !countsOn(setting, mode)) return null;
-  const offered = (step: string) => step === "0" || Number(step) >= least;
-  const saved = String(preferences.value(settingKey));
-  const value = offered(saved) ? saved : String(least);
+  const value = String(preferences.value(settingKey));
   return (
     <SettingsRow
       data-setting={setting.key}
       label={setting.title}
-      info={info ?? setting.description}
+      info={setting.description}
       wide
     >
       <StepSlider
         label={setting.title}
-        steps={choicesWith(setting, value).filter((step) =>
-          offered(step.value),
-        )}
+        steps={choicesWith(setting, value)}
         value={value}
         onChange={(next) => void preferences.set(settingKey, next)}
         recommended={recommended}

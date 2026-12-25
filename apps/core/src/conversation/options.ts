@@ -31,6 +31,8 @@ export type RunDefaults = {
    * are summarized. Each conversation's room for the answer is worked out from them and its model's window.
    */
   context?: { limit: number; summarizeAt: number };
+  /** The context limit Claude Code is given, in tokens; absent, it goes by its own. */
+  claudeLimit?: number | undefined;
 };
 
 export const DEFAULT_RUN: RunDefaults = {

@@ -3,10 +3,7 @@
 // notices for the agents (Habits), whether file changes can be undone (Files), and how archived conversations go (Archive), with the archived ones listed to restore or delete.
 
 import type { ConversationInfo, Workspace } from "@workstation/protocol";
-import {
-  CLAUDE_LEAST_CONTEXT,
-  settingDefinition,
-} from "@workstation/protocol/settings";
+import { settingDefinition } from "@workstation/protocol/settings";
 import {
   Empty,
   EmptyHeader,
@@ -87,17 +84,7 @@ export function ConversationsPage({
           <SliderSetting
             settingKey="context.limit"
             recommended={["200000"]}
-            ticks={[
-              onClaudeCode ? String(CLAUDE_LEAST_CONTEXT) : "32000",
-              "200000",
-              "1000000",
-            ]}
-            {...(onClaudeCode
-              ? {
-                  least: CLAUDE_LEAST_CONTEXT,
-                  info: "Claude Code summarizes older messages a little before this, about 33K tokens, or before the model's own window where that is smaller. Bigger costs more per message and answers get slower.",
-                }
-              : {})}
+            ticks={["32000", "200000", "1000000"]}
             format={(label) =>
               label === "Whole window"
                 ? "The model's whole window"
@@ -112,6 +99,7 @@ export function ConversationsPage({
           />
           <DeclaredRows
             keys={[
+              "claudeCode.contextLimit",
               "agent.autoCompaction",
               "agent.compactionBackground",
               "agent.compactionKeepRecent",
