@@ -24,6 +24,8 @@ export type HookAsk = {
   session_id?: string;
   transcript_path?: string;
   compact_summary?: string;
+  /** What a turn begins with. */
+  prompt?: string;
 };
 export type HookSays = Record<string, unknown>;
 

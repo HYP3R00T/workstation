@@ -65,6 +65,8 @@ export async function readyStep(
     await free(at, { change: path.change, rule });
     return { ...input, [path.name]: at };
   }
+  // Only Workstation moves work to the background, when the person writes (session.ts).
+  if (tool === "Agent") return { ...input, run_in_background: false };
   if (tool !== "Bash") return input;
   const asked = String(input.command ?? "");
   const command = (await given.shorten(asked)) ?? asked;
@@ -78,6 +80,9 @@ export async function readyStep(
     .join(" ");
   return {
     ...input,
+    // What Claude Code calls it when it ends in the background: without one it gives the line below, fence and all.
+    description: input.description ?? asked.trim().split("\n")[0]?.slice(0, 80),
+    run_in_background: false,
     // Claude Code lets nobody change what a failed command printed, so one that could print a secret does not fail.
     command:
       names.length === 0
