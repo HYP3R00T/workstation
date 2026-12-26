@@ -136,7 +136,13 @@ const signedIn = (name: string) => join(home, `signed-in-${name}`);
 // The account's connectors come after the first answers, as with the real one.
 const ofAccount = join(home, "account-connector");
 let looks = 0;
-const control = ({ subtype, serverName }: Input): Input => {
+/** Moves a running command behind the turn, by the id of its step. */
+const movable = new Map<string, () => void>();
+const control = ({ subtype, serverName, tool_use_id }: Input): Input => {
+  if (subtype === "background_tasks") {
+    movable.get(String(tool_use_id))?.();
+    return {};
+  }
   if (subtype === "mcp_authenticate") {
     if (String(serverName).startsWith("claude.ai "))
       return { authUrl: "https://claude.ai/start", callbackExpected: false };
@@ -196,6 +202,7 @@ const post = async (url: string, body: unknown) =>
   (await (
     await fetch(url, { method: "POST", body: JSON.stringify(body) })
   ).json()) as {
+    decision?: string;
     hookSpecificOutput?: {
       permissionDecision?: string;
       permissionDecisionReason?: string;
@@ -209,16 +216,17 @@ const post = async (url: string, body: unknown) =>
       tools?: { name: string }[];
     };
   };
-const ask = async (event: string, more: Input = {}) => {
+const asked = async (event: string, more: Input = {}) => {
   const url = settings?.hooks[event]?.[0]?.hooks[0]?.url;
   if (url === undefined) return {};
-  const said = await post(url, {
+  return post(url, {
     hook_event_name: event,
     transcript_path: transcript,
     ...more,
   });
-  return said.hookSpecificOutput ?? {};
 };
+const ask = async (event: string, more: Input = {}) =>
+  (await asked(event, more)).hookSpecificOutput ?? {};
 const keep = (type: string, content: unknown, stop?: string) => {
   if (!once)
     appendFileSync(
@@ -261,14 +269,46 @@ function say(blocks: Input[], stop: string): void {
   keep("assistant", blocks, stop);
 }
 
-function does(name: string, input: Input): Promise<Result> {
+function does(id: string, name: string, input: Input): Promise<Result> {
   if (name === "Write") {
     writeFileSync(String(input.file_path), String(input.content));
     return Promise.resolve({ content: "File written.", is_error: false });
   }
   return new Promise((resolve) => {
+    const task = `task-${id}`;
+    let behind = false;
+    const tell = (subtype: string, more: Input = {}) =>
+      print({
+        type: "system",
+        subtype,
+        task_id: task,
+        tool_use_id: id,
+        ...more,
+      });
+    // Named a little later, as the real one does.
+    const named = setTimeout(() => {
+      movable.set(id, () => {
+        behind = true;
+        movable.delete(id);
+        tell("task_updated", { patch: { is_backgrounded: true } });
+        resolve({
+          content: `Command was manually backgrounded by user with ID: ${task}.`,
+          is_error: false,
+        });
+      });
+      tell("task_started", { is_backgrounded: false });
+    }, 100);
     execFile("bash", ["-c", String(input.command)], (error, out, errors) => {
+      clearTimeout(named);
+      movable.delete(id);
       const printed = `${out}${errors}`.trimEnd();
+      if (behind) {
+        tell("task_notification");
+        const file = join(home, `${task}.output`);
+        writeFileSync(file, printed);
+        turn = turn.then(() => ownTurn(task, file));
+        return;
+      }
       resolve(
         error === null
           ? { content: printed, is_error: false }
@@ -276,6 +316,17 @@ function does(name: string, input: Input): Promise<Result> {
       );
     });
   });
+}
+
+/** A turn it begins by itself when something behind the turn ended, unless a hook keeps it from it. */
+async function ownTurn(task: string, file: string): Promise<void> {
+  const prompt = `<task-notification>\n<task-id>${task}</task-id>\n<output-file>${file}</output-file>\n<status>completed</status>\n<summary>Background command completed (exit code 0)</summary>\n</task-notification>`;
+  const { decision } = await asked("UserPromptSubmit", { prompt });
+  if (decision === "block") {
+    print({ type: "result", is_error: false, num_turns: 0, result: "" });
+    // It never took it in, so it asks after it when the session goes on.
+    writeFileSync(`${transcript}.unfinished`, task);
+  } else await answer(prompt);
 }
 
 const own = new Set((flag("--tools") ?? "").split(","));
@@ -358,7 +409,7 @@ async function step(
           JSON.parse(with_) as Input,
           type ?? "general-purpose",
         )
-      : await does(name, may.updatedInput ?? input);
+      : await does(id, name, may.updatedInput ?? input);
   const after = await ask(
     came.is_error ? "PostToolUseFailure" : "PostToolUse",
     {
@@ -409,6 +460,19 @@ function limits(used: number): void {
       },
     },
   });
+}
+
+const unfinished = `${resumed}.unfinished`;
+if (resumed !== undefined && existsSync(unfinished)) {
+  print({
+    type: "system",
+    subtype: "task_notification",
+    task_id: readFileSync(unfinished, "utf8"),
+    reason: "unfinished_at_resume",
+  });
+  print({ type: "system", subtype: "init", session_id: session });
+  print({ type: "result", is_error: false, num_turns: 0, result: "" });
+  rmSync(unfinished);
 }
 
 async function answer(content: unknown): Promise<void> {

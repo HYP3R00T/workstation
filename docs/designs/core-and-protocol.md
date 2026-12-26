@@ -35,7 +35,7 @@ Messages come in pages of 30, older ones as the owner scrolls up. Long texts com
 
 The page gives every message an ID of its own and keeps it until Core has it. Sending it again with the same ID returns the first one and never runs it twice. After a crash, Core opens the store again, marks the answer that was cut off, and asks the model again.
 
-A message sent while an agent works waits for the answer, or joins the work under way when it is sent as a steer.
+A message sent while an agent works waits for the answer, or joins the work under way when it is sent as a steer. On Claude Code a steer does not wait for a long step ([How a conversation runs](claude-code.md#how-a-conversation-runs)).
 
 ## Model providers
 

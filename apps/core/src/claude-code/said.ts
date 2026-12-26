@@ -1,0 +1,22 @@
+/** A line Claude Code prints. */
+export type Said = {
+  type: string;
+  subtype?: string;
+  parent_tool_use_id?: string | null;
+  tool_use_id?: string;
+  session_id?: string;
+  event?: Record<string, unknown> & { type: string };
+  message?: { content?: unknown };
+  is_error?: boolean;
+  result?: string;
+  errors?: string[];
+  num_turns?: number;
+  task_id?: string;
+  is_backgrounded?: boolean;
+  patch?: { is_backgrounded?: boolean };
+  description?: string;
+  summary?: string;
+  status?: string;
+  reason?: string;
+  rate_limit_info?: Record<string, unknown>;
+};

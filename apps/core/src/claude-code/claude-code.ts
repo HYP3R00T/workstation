@@ -1,9 +1,3 @@
-// The installed Claude Code as a model of Pi's: Durable asks it as it asks any provider, and it answers with text and
-// with the steps it wants to take. It takes them itself, once Workstation's own machinery (switches, hooks, questions,
-// records) has let each go. See docs/designs/claude-code.md.
-import { randomUUID } from "node:crypto";
-import { writeFile } from "node:fs/promises";
-import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
   type Api,
@@ -15,12 +9,12 @@ import {
   type Provider,
   type SimpleStreamOptions,
 } from "../engine/ai.ts";
-import { pathFor } from "../engine/fenced-env.ts";
 import type { Logger } from "../logging/logger.ts";
 import { given } from "../shared/given.ts";
 import { emptyAnswer, finish, follow, sayWhole } from "./answer.ts";
 import { ClaudeConnections } from "./connections.ts";
 import { Door } from "./door.ts";
+import { duringRound } from "./during-round.ts";
 import { type ClaudeOps, guardFor } from "./guard.ts";
 import { NO_AGENTS } from "./helpers.ts";
 import { type Start, signatureOf } from "./launch.ts";
@@ -34,7 +28,6 @@ import {
   STARTED_AGAIN,
   TOOL_NAMES,
   UNKNOWN_END,
-  written,
 } from "./notes.ts";
 import { answerOnce } from "./one-shot.ts";
 import { hooksFor } from "./own-hooks.ts";
@@ -227,7 +220,10 @@ export class ClaudeCode {
           await this.#leave(key);
           return this.#resume(work, saved, fresh, news, untold);
         }
-        const said = await this.#duringRound(work, fresh);
+        const said = await duringRound(fresh, {
+          folder: (this.ops as ClaudeOps).place(work.conversation).folder,
+          conversation: work.conversation,
+        });
         const update = this.#updateFor(saved, start.instructions);
         this.#follow(work, live, () =>
           live.goOn([update, said].filter(Boolean).join("\n\n")),
@@ -366,32 +362,6 @@ export class ClaudeCode {
     );
   }
 
-  /** What to say at the end of a round: what the person wrote since. A picture cannot go along, so its file is named. */
-  async #duringRound(work: Work, fresh: Input[]): Promise<string> {
-    const said = [];
-    for (const input of fresh) {
-      if (input.role !== "user") continue;
-      for (const block of blocksOf(input)) {
-        if (block.type === "text") {
-          said.push(block.text);
-          continue;
-        }
-        const { folder } = (this.ops as ClaudeOps).place(work.conversation);
-        const kind = block.source.media_type.split("/")[1] ?? "png";
-        const name = join("/tmp", `picture-${randomUUID()}.${kind}`);
-        const { at } = pathFor(name, {
-          folder,
-          conversation: work.conversation,
-        });
-        await writeFile(at, Buffer.from(block.source.data, "base64"), {
-          mode: 0o600,
-        });
-        said.push(`[A picture they sent: read ${at}]`);
-      }
-    }
-    return said.length === 0 ? "" : written(said.join("\n"));
-  }
-
   #given(saved: Saved, { inputs }: Request): void {
     const last = inputs.at(-1);
     saved.inputs = inputs.length;
@@ -404,7 +374,13 @@ export class ClaudeCode {
     const { saved } = session;
     const signal = options?.signal;
     const before = { inputs: saved.inputs, last: saved.last };
-    const following = follow(session, model, out, (reason) => {
+    // Named before it follows, which can end at once with what was said while nobody listened.
+    let following: ReturnType<typeof follow> | undefined;
+    const stop = () => {
+      following?.stop();
+      if (!this.#closing) session.stop();
+    };
+    following = follow(session, model, out, (reason) => {
       signal?.removeEventListener("abort", stop);
       if (reason === "stop" || reason === "length") this.#rest(key);
       else if (reason !== "toolUse" && !session.begun) {
@@ -417,10 +393,6 @@ export class ClaudeCode {
         this.#saved.write(saved);
       }
     });
-    const stop = () => {
-      following.stop();
-      if (!this.#closing) session.stop();
-    };
     if (signal?.aborted === true) {
       stop();
       return;
@@ -434,12 +406,20 @@ export class ClaudeCode {
     this.#given(saved, request);
   }
 
+  /** A message came to a conversation, perhaps to join the work under way there. */
+  makeWay(conversation: number): void {
+    const key = this.#keys.get(conversation);
+    const live = key === undefined ? undefined : this.#live.get(key);
+    if (live?.dead === false) void live.makeWay();
+  }
+
   /** Nothing to do for now: the process ends after a while, and the saved session waits. */
   #rest(key: string): void {
-    const timer = setTimeout(
-      () => void this.#leave(key),
-      this.#options.quietMs ?? QUIET_MS,
-    );
+    const timer = setTimeout(() => {
+      // What it left running would end with it.
+      if (this.#live.get(key)?.leftRunning === true) this.#rest(key);
+      else void this.#leave(key);
+    }, this.#options.quietMs ?? QUIET_MS);
     timer.unref();
     this.#quiet.set(key, timer);
   }

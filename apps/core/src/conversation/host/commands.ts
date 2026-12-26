@@ -27,6 +27,7 @@ export class BackgroundCommands extends HostPart {
       if (modes.includes("steer")) return "next";
       return modes.includes("followUp") ? "after" : undefined;
     };
+    waits.onMessage = (id) => this.env.claude?.code.makeWay(id);
     commands.isAwaited = waits.isAwaited;
     commands.onEnd = (record) => {
       void this.#ended(record);

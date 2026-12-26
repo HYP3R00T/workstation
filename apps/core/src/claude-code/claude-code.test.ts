@@ -283,6 +283,42 @@ test("a question of Workstation's waits for the person, and its answer goes on",
   );
 });
 
+test("a steer reaches it during a command, which goes on behind the turn and is told of when it ends", async () => {
+  const id = await make();
+  const items = () => allItems(core.url, cookie, 100, id);
+  const said = async (what: RegExp) =>
+    until(async () =>
+      (await items()).find(
+        (item) => item.kind === "assistant" && what.test(assistantText(item)),
+      ),
+    );
+  const go = join(folder, "go");
+  await send(
+    core.url,
+    cookie,
+    randomUUID(),
+    `NAT Bash {"command":"until test -e ${go}; do sleep 0.05; done; echo it is through"}`,
+    id,
+  );
+  await until(async () => (await info(id))?.busy === true || undefined);
+  await sleep(500);
+  const { status } = await request(
+    "POST",
+    `/api/conversations/${id}/messages`,
+    { clientId: randomUUID(), text: "why so slow?", mode: "steer" },
+  );
+  assert.ok(status < 300, String(status));
+  await said(/backgrounded[\s\S]*The person wrote this[\s\S]*why so slow\?/);
+  writeFileSync(go, "");
+  await said(/ended[\s\S]*it is through/);
+  // What it was kept from saying does not stand for the next answer.
+  assert.match(await tell(id, "and now?"), /and now\?/);
+  // Nor what it says of it when the session goes on after a restart.
+  await core.close();
+  await start();
+  assert.match(await tell(id, "and after that?"), /and after that\?/);
+});
+
 test("a secret reaches a command, and not what the model reads", async () => {
   await request("PUT", "/api/secrets/MY_KEY", { value: "s3cret-value-99" });
   await request("PUT", "/api/secrets/CLAUDE_KEY", { value: "other-value-88" });

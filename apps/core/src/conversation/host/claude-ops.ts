@@ -1,18 +1,22 @@
 // What Claude Code is told of the conversations it runs: where each works, its secrets, and the owner's hooks on the
 // steps of its own helpers.
+
+import { provenance } from "@workstation/protocol";
 import type { ClaudeOps } from "../../claude-code/guard.ts";
 import { maskSecrets } from "../../secrets/store.ts";
+import { agentInput } from "../../tools/agent/child.ts";
 import type { ToolCatalog } from "../../tools/catalog.ts";
 import type { ConversationOptions } from "../options.ts";
 import { compactionFor, projectOf } from "../workspace.ts";
 import { claudeAgents, helperToolsOf } from "./claude-agents.ts";
 import { placeFor } from "./claude-place.ts";
+import { context } from "./part.ts";
 import type { HostParts } from "./parts.ts";
 import { ran } from "./recording.ts";
 
 export function claudeOps(
   host: () => HostParts | undefined,
-  { secrets }: ConversationOptions,
+  { secrets, log }: ConversationOptions,
   tools: ToolCatalog,
 ): ClaudeOps {
   const now = () => {
@@ -70,6 +74,31 @@ export function claudeOps(
       const parts = host();
       if (parts !== undefined)
         ran(parts, id, { ...step, helper: helper || "helper" });
+    },
+    steered: async (id) => (await tools.waits.message(id)) === "next",
+    ended: (id, task, said) => {
+      const tell = async () => {
+        const { conversation } = await now().channels.channel(id);
+        await conversation.submit(
+          {
+            type: "input",
+            ...agentInput(
+              maskSecrets(
+                `What went on in the background has ended. ${said}`,
+                secrets?.allValues() ?? {},
+              ),
+              provenance({ kind: "system", id: "command" }, "notice"),
+            ),
+            requestId: `claude-ended:${task}`,
+            whenBusy: "followUp",
+          },
+          context,
+        );
+        tools.waits.messageCame(id);
+      };
+      tell().catch((error: unknown) =>
+        log.warn("could not tell what ended in the background", { error }),
+      );
     },
     mask: (text) => maskSecrets(text, secrets?.allValues() ?? {}),
     rare: (name) =>
