@@ -17,6 +17,19 @@ export const isOnHere = ({
 }: Pick<Connection | ClaudePlugin, "computer" | "project">): boolean =>
   project ?? computer;
 
+/** Whether it belongs in a list of what is connected. One that was never signed in to is only on offer, in the dialog to
+ * connect. One that lost its sign-in, or was added and does not start, stays in sight until it is switched off. */
+export const isConnected = (
+  item: Pick<
+    Connection,
+    "state" | "wasReady" | "removable" | "computer" | "project"
+  >,
+): boolean =>
+  item.state === "ready" ||
+  item.state === "starting" ||
+  (isOnHere(item) &&
+    (item.wasReady || (item.state === "failed" && item.removable)));
+
 /** What a switch pressed in a project saves: nothing of its own where that is what the computer says anyway. */
 export const switchedTo = (
   on: boolean,

@@ -11,13 +11,14 @@ import { PlusIcon, RefreshCwIcon } from "lucide-react";
 import { useState } from "react";
 import { ConnectDialog } from "./ConnectDialog.tsx";
 import { ConnectionRows, PluginRows } from "./ConnectionRows.tsx";
-import { type ForProject, useConnections } from "./connections.ts";
+import { type ForProject, isConnected, useConnections } from "./connections.ts";
 
 export function ConnectionsSection({ project }: { project?: ForProject }) {
   const here = useConnections(project?.id);
   const [connecting, setConnecting] = useState(false);
   const [asking, setAsking] = useState(false);
   const { value } = here;
+  const connected = value?.connections.filter(isConnected);
   return (
     <>
       <Section
@@ -53,18 +54,14 @@ export function ConnectionsSection({ project }: { project?: ForProject }) {
         <ErrorLine>
           {here.failed ? "Core could not ask Claude Code." : here.problem}
         </ErrorLine>
-        {value === undefined ? (
+        {connected === undefined ? (
           here.failed ? null : (
             <Spinner />
           )
-        ) : value.connections.length === 0 ? (
+        ) : connected.length === 0 ? (
           <p className="text-sm text-muted-foreground">None yet.</p>
         ) : (
-          <ConnectionRows
-            items={value.connections}
-            here={here}
-            project={project}
-          />
+          <ConnectionRows items={connected} here={here} project={project} />
         )}
       </Section>
       {(value?.plugins.length ?? 0) === 0 ? null : (
@@ -79,6 +76,7 @@ export function ConnectionsSection({ project }: { project?: ForProject }) {
       {connecting ? (
         <ConnectDialog
           project={project}
+          here={here}
           onClose={() => {
             setConnecting(false);
             here.reload();

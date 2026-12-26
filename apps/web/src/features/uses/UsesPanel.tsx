@@ -48,7 +48,7 @@ import { useShell } from "@/state/shell.ts";
 import { placeOf, workspaceApi } from "@/state/workspace.ts";
 import { ConnectDialog } from "./ConnectDialog.tsx";
 import { ConnectionRows, PluginRows } from "./ConnectionRows.tsx";
-import { isOnHere, useConnections } from "./connections.ts";
+import { isConnected, isOnHere, useConnections } from "./connections.ts";
 import { ShowMore } from "./ShowMore.tsx";
 
 type Group = ConversationSetup["groups"][number];
@@ -127,7 +127,9 @@ export function UsesPanel({
   })).filter((item) => looked === "" || matches(looked, item.label));
 
   const connections = here.value?.connections.filter(
-    (item) => looked === "" || matches(looked, item.label, item.from),
+    (item) =>
+      isConnected(item) &&
+      (looked === "" || matches(looked, item.label, item.from)),
   );
   const ready = connections?.filter(
     (item) => item.state === "ready" && isOnHere(item),
@@ -340,6 +342,7 @@ export function UsesPanel({
       {connecting ? (
         <ConnectDialog
           project={project}
+          here={here}
           onClose={() => {
             setConnecting(false);
             here.reload();

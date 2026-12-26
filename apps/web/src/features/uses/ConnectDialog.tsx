@@ -1,6 +1,7 @@
 // Connecting something more: for this computer or for one project. On Claude Code its own install command is pasted,
 // shown with what it adds and where that comes from, and run on the person's yes; then they sign in if it asks for
-// that. On pi it is one of the ready services.
+// that. What is there and was never signed in to waits below, under who would have it. On pi it is one of the ready
+// services.
 import type { CheckedConnection } from "@workstation/protocol";
 import {
   Button,
@@ -20,19 +21,27 @@ import { type ReactNode, useId, useState } from "react";
 import { ProjectIcon } from "@/components/ProjectIcon.tsx";
 import { request } from "@/lib/api.ts";
 import { useOnClaudeCode } from "@/state/mode.ts";
-import { SignIn } from "./ConnectionRows.tsx";
-import { type ForProject, useConnections } from "./connections.ts";
-import { ServicesSection } from "./ServicesSection.tsx";
+import { ConnectionRows, SignIn } from "./ConnectionRows.tsx";
+import {
+  type ConnectionsHere,
+  type ForProject,
+  isConnected,
+  useConnections,
+} from "./connections.ts";
+import { ServiceRows } from "./ServiceRows.tsx";
 
 const COMPUTER = "computer";
 
 export function ConnectDialog({
   project,
+  here,
   onClose,
   onChanged,
 }: {
   /** The project it was opened in, which it can be for alone. */
   project: ForProject | undefined;
+  /** What Claude Code brings there; none on pi. */
+  here?: ConnectionsHere;
   onClose: () => void;
   onChanged: () => void;
 }) {
@@ -40,6 +49,11 @@ export function ConnectDialog({
   const [level, setLevel] = useState<string>(project?.id ?? COMPUTER);
   const [fixed, setFixed] = useState(false);
   const chosen = level === COMPUTER ? undefined : project;
+  const offered = here?.value?.connections.filter(
+    (item) =>
+      !isConnected(item) &&
+      (item.level === "computer") === (level === COMPUTER),
+  );
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
@@ -80,13 +94,24 @@ export function ConnectDialog({
               onChanged();
             }}
             onClose={onClose}
-          />
+          >
+            {here === undefined || (offered ?? []).length === 0 ? null : (
+              <section
+                aria-label="Not connected yet"
+                className="flex flex-col gap-1"
+              >
+                <h3 className="text-sm font-medium">Not connected yet</h3>
+                <ErrorLine>{here.problem}</ErrorLine>
+                <ConnectionRows
+                  items={offered ?? []}
+                  here={here}
+                  project={project}
+                />
+              </section>
+            )}
+          </PasteCommand>
         ) : (
-          <ServicesSection
-            key={level}
-            project={chosen?.id}
-            onChanged={onChanged}
-          />
+          <ServiceRows key={level} project={chosen?.id} onChanged={onChanged} />
         )}
       </DialogContent>
     </Dialog>
@@ -103,10 +128,13 @@ function PasteCommand({
   project,
   onAdded,
   onClose,
+  children,
 }: {
   project: ForProject | undefined;
   onAdded: () => void;
   onClose: () => void;
+  /** Stands below the box until a command is read. */
+  children: ReactNode;
 }) {
   const id = useId();
   const [command, setCommand] = useState("");
@@ -135,36 +163,39 @@ function PasteCommand({
   const found = checked?.project === project?.id ? checked?.of : undefined;
   if (found === undefined)
     return (
-      <form
-        className="flex flex-col gap-3"
-        onSubmit={async (event) => {
-          event.preventDefault();
-          const of = await send("/api/connections/check");
-          if (of !== undefined) setChecked({ of, project: project?.id });
-        }}
-      >
-        <Label htmlFor={id}>Paste the install command for Claude Code</Label>
-        <Textarea
-          id={id}
-          value={command}
-          rows={3}
-          spellCheck={false}
-          autoComplete="off"
-          placeholder={
-            "claude mcp add --transport http github https://…\nclaude plugin install name@marketplace"
-          }
-          className="font-mono text-xs"
-          onChange={(event) => setCommand(event.target.value)}
-        />
-        <ErrorLine>{problem}</ErrorLine>
-        <Button
-          type="submit"
-          className="self-end"
-          disabled={busy || command.trim() === ""}
+      <>
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            const of = await send("/api/connections/check");
+            if (of !== undefined) setChecked({ of, project: project?.id });
+          }}
         >
-          Continue
-        </Button>
-      </form>
+          <Label htmlFor={id}>Paste the install command for Claude Code</Label>
+          <Textarea
+            id={id}
+            value={command}
+            rows={3}
+            spellCheck={false}
+            autoComplete="off"
+            placeholder={
+              "claude mcp add --transport http github https://…\nclaude plugin install name@marketplace"
+            }
+            className="font-mono text-xs"
+            onChange={(event) => setCommand(event.target.value)}
+          />
+          <ErrorLine>{problem}</ErrorLine>
+          <Button
+            type="submit"
+            className="self-end"
+            disabled={busy || command.trim() === ""}
+          >
+            Continue
+          </Button>
+        </form>
+        {children}
+      </>
     );
   return (
     <form

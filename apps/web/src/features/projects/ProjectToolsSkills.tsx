@@ -165,7 +165,7 @@ export function ProjectToolsSkills({ project }: { project: Project }) {
       {onClaudeCode ? (
         <ConnectionsSection project={project} />
       ) : (
-        <ServicesSection project={project.id} onChanged={reload} />
+        <ServicesSection project={project} onChanged={reload} />
       )}
       <Switched
         title="Tools"

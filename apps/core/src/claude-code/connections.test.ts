@@ -127,6 +127,18 @@ test("signing in to a project's own leaves the other project's as it is", async 
   assert.equal(await state("Shop"), "sign-in");
 });
 
+test("one that lost its sign-in is told from one that never had any", async () => {
+  const of = async (project: string) => {
+    const { connections } = await list(idOf(project), true);
+    const found = connections.find(({ level }) => level === "project");
+    return [found?.state, found?.wasReady];
+  };
+  assert.deepEqual(await of("Career"), ["ready", true]);
+  rmSync(join(account, "signed-in-gmail-career"));
+  assert.deepEqual(await of("Career"), ["sign-in", true]);
+  assert.deepEqual(await of("Shop"), ["sign-in", false]);
+});
+
 test("a conversation gets its level's, without what is off there, and hears of a change at its next message", async () => {
   const { sections } = (await request<Workspace>("GET", "/api/workspace")).body;
   const { id } = (

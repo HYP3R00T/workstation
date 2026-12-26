@@ -97,7 +97,7 @@ function ConnectionRow({
       label={`${item.label} details`}
       muted={!on}
       actions={
-        on && item.state === "sign-in" ? (
+        item.state === "sign-in" ? (
           <SignIn name={item.name} here={here} />
         ) : undefined
       }

@@ -21,6 +21,8 @@ export const Connection = Switched.extend({
   /** Where it was added: Claude Code, the Claude account, or a plugin. */
   from: z.string(),
   state: z.enum(["ready", "sign-in", "starting", "failed"]),
+  /** It was ready before: one that needs a sign-in now has lost it. */
+  wasReady: z.boolean(),
   problem: z.string().optional(),
   tools: z.array(z.string()),
   /** Added with `claude mcp add`, so it can be taken away the same way. */

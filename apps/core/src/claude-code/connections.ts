@@ -21,6 +21,7 @@ import type {
 import { RequestError } from "../shared/errors.ts";
 import { given } from "../shared/given.ts";
 import { type AddCommand, readAddCommand } from "./add-command.ts";
+import { OnceReady } from "./once-ready.ts";
 import { Probe, type ServerSaid } from "./probe.ts";
 import type { ClaudeProgram } from "./program.ts";
 
@@ -52,6 +53,10 @@ export type Brought = {
   /** Changes with what they are set to, or when one was signed in to. */
   mark: string;
 };
+
+/** A project's own is another one than the computer's of the same name. */
+const onceKey = (name: string, project: string | undefined) =>
+  project === undefined ? name : `${project}/${name}`;
 
 export const connectionKey = (name: string) => `connection:${name}`;
 export const pluginKey = (id: string) => `plugin:${id}`;
@@ -92,6 +97,7 @@ type Kept = {
 export class ClaudeConnections {
   readonly #program: ClaudeProgram;
   readonly #folder: string;
+  readonly #onceReady: OnceReady;
   readonly #seen = new Map<
     string,
     { at: number; said: Promise<ServerSaid[]> }
@@ -104,6 +110,7 @@ export class ClaudeConnections {
   constructor(program: ClaudeProgram, folder: string) {
     this.#program = program;
     this.#folder = folder;
+    this.#onceReady = new OnceReady(join(folder, "once-ready.names"));
   }
 
   async #kept(): Promise<{ file?: string | undefined; kept: Kept }> {
@@ -206,6 +213,13 @@ export class ClaudeConnections {
       this.#program.plugins(),
     ]);
     const mine = this.#ofProject(kept, place);
+    const once = (name: string) =>
+      onceKey(name, name in mine ? place.project?.id : undefined);
+    this.#onceReady.add(
+      said
+        .filter(({ status }) => STATES[status] === "ready")
+        .map(({ name }) => once(name)),
+    );
     const switches = (key: string) => ({
       key,
       computer: place.switches.computer?.[key] ?? true,
@@ -220,6 +234,7 @@ export class ClaudeConnections {
           ...placeOf(server.name, mine),
           name: server.name,
           state: STATES[server.status] ?? "failed",
+          wasReady: this.#onceReady.has(once(server.name)),
           ...given({
             problem:
               server.status === "failed" ? quiet(server.error) : undefined,
@@ -311,6 +326,9 @@ export class ClaudeConnections {
         name,
       ],
       { cwd },
+    );
+    this.#onceReady.forget(
+      onceKey(name, level === "project" ? place.project?.id : undefined),
     );
     await this.#changed();
   }
