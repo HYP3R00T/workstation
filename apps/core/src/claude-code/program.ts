@@ -308,6 +308,11 @@ export class ClaudeProgram {
         : join(folder, ".claude.json");
   }
 
+  /** Where the account that answers has its sign-ins, also those to MCP servers. */
+  async signInFolder(): Promise<string | undefined> {
+    return this.#account ?? (await this.known())?.auth.configDirectory;
+  }
+
   /** The hooks in the settings of the owner's own `claude`. */
   async hooks(): Promise<ClaudeHooks> {
     const folder = (await this.known())?.auth.configDirectory;

@@ -130,20 +130,32 @@ for (
     (JSON.parse(readFileSync(args[at] ?? "", "utf8")) as Config).mcpServers,
   );
 const signedIn = (name: string) => join(home, `signed-in-${name}`);
+// The account's connectors come after the first answers, as with the real one.
+const ofAccount = join(home, "account-connector");
+let looks = 0;
 const control = ({ subtype, serverName }: Input): Input => {
   if (subtype === "mcp_authenticate") {
+    if (String(serverName).startsWith("claude.ai "))
+      return { authUrl: "https://claude.ai/start", callbackExpected: false };
     // A test cannot open the page, so asking is enough.
     writeFileSync(signedIn(String(serverName)), "");
     return { authUrl: `https://sign-in.example/${serverName}?state=1` };
   }
+  looks += 1;
   return {
-    mcpServers: Object.entries(given).map(([name, config]) => ({
-      name,
-      config,
-      ...(String(config.url).includes("sign-in") && !existsSync(signedIn(name))
-        ? { status: "needs-auth" }
-        : { status: "connected", tools: [{ name: "look" }] }),
-    })),
+    mcpServers: [
+      ...Object.entries(given).map(([name, config]) => ({
+        name,
+        config,
+        ...(String(config.url).includes("sign-in") &&
+        !existsSync(signedIn(name))
+          ? { status: "needs-auth" }
+          : { status: "connected", tools: [{ name: "look" }] }),
+      })),
+      ...(existsSync(ofAccount) && looks > 2
+        ? [{ name: "claude.ai Gmail", status: readFileSync(ofAccount, "utf8") }]
+        : []),
+    ],
   };
 };
 

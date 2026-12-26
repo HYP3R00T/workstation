@@ -96,7 +96,8 @@ export class Probe {
     return (mcpServers ?? []) as ServerSaid[];
   }
 
-  /** Its servers once each has started or failed, or as they are when that takes too long. */
+  /** Its servers once each has started or failed, or as they are when that takes too long. With `only`, once that one
+   * has: those of the Claude account come later than the rest. */
   async settled(only?: string): Promise<ServerSaid[]> {
     const until = Date.now() + PATIENCE;
     for (;;) {
@@ -106,8 +107,17 @@ export class Probe {
           status === "pending" && (only === undefined || only === name),
       );
       // The first look can come before it has read what there is.
-      if ((all.length > 0 && !starting) || Date.now() > until) return all;
-      if (all.length === 0 && Date.now() > until - PATIENCE + 2000) return all;
+      const there =
+        only === undefined
+          ? all.length > 0
+          : all.some(({ name }) => name === only);
+      if ((there && !starting) || Date.now() > until) return all;
+      if (
+        only === undefined &&
+        all.length === 0 &&
+        Date.now() > until - PATIENCE + 2000
+      )
+        return all;
       await new Promise((resolve) => setTimeout(resolve, LOOK_EVERY));
     }
   }

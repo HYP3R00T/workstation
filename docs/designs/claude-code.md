@@ -43,8 +43,9 @@ What Claude Code reaches is its own: MCP servers, the connectors of the Claude a
 - **Preferences › MCPs lists all there are** (Rajesh, 2026-12-26), also those that wait for a sign-in, with a button for it, and those of plugins under their own heading. What a plugin brings is there as soon as the plugin is.
 - **Can use and a project's page show only what is connected** (Rajesh, 2026-12-26). What was never signed in to waits in the dialog that connects, under the level it is at. One that was ready before and lost its sign-in stays in the list until it is switched off, and so does one the owner added that does not start. Core remembers only the names that were once ready (`once-ready.ts`).
 - **State and sign-in** come from control messages to a Claude Code that is started for them alone (`probe.ts`), the same that Anthropic's Agent SDK sends: `mcp_status` and `mcp_authenticate`. No model is asked, so it costs nothing. Claude Code itself waits for the browser and keeps the sign-in. Look at both messages at an update.
+- **Three kinds of sign-in** (`sign-ins.ts`). For a server of its own or a plugin's, Claude Code gives a page, waits for the browser on a local port and keeps the sign-in. A connector of the Claude account is signed in to on claude.ai, which tells nobody here, so the list is asked again when the owner is back in the window. A service that lets in only registered apps, as GitHub's and Asana's do, needs a client ID or token of the owner's, added under Connect; the row says so.
 - **Only the owner** may do any of this: the routes are refused to programs and agents.
-- **In Workstation Dev** the lists and switches work, but Claude Code's files are read-only there, so nothing can be added or signed in to.
+- **In Workstation Dev** the lists and switches work, and so do sign-ins to the Claude account's connectors. Claude Code's own files are read-only there, so nothing can be added, and other sign-ins are refused before a page opens, unless a Claude account added in Dev is in use, whose folder is Dev's own.
 
 ## How a conversation runs
 

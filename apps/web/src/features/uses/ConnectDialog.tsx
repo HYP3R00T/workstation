@@ -332,7 +332,7 @@ function Added({
           message.
         </p>
       )}
-      <ErrorLine>{here.problem}</ErrorLine>
+      <ErrorLine>{here.refused?.why ?? here.problem}</ErrorLine>
       <Button className="self-end" variant="secondary" onClick={onClose}>
         {found?.state === "sign-in" ? "Later" : "Done"}
       </Button>

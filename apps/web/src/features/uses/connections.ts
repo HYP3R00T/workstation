@@ -10,6 +10,9 @@ import { useEffect, useState } from "react";
 import { call, read, request } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 
+/** As long as Core waits for one. */
+const SIGN_IN_MS = 5 * 60_000;
+
 type Switched = Pick<Connection | ClaudePlugin, "computer" | "project"> &
   Pick<Connection, "replacedBy">;
 
@@ -52,6 +55,8 @@ export function useConnections(project: string | undefined, wanted = true) {
   const place = project === undefined ? "" : `project=${project}`;
   /** The one whose sign-in is under way, and its page. */
   const [signing, setSigning] = useState<{ name: string; url?: string }>();
+  /** Why a sign-in could not begin, for the row it was asked at. */
+  const [refused, setRefused] = useState<{ name: string; why: string }>();
   const [problem, setProblem] = useState<string>();
   const { value, failed, reload } = useFetched<Connections>(
     wanted ? `/api/connections?${place}` : undefined,
@@ -74,7 +79,11 @@ export function useConnections(project: string | undefined, wanted = true) {
     if (url === undefined) return;
     const back = () => void again();
     window.addEventListener("focus", back);
-    return () => window.removeEventListener("focus", back);
+    const over = setTimeout(() => setSigning(undefined), SIGN_IN_MS);
+    return () => {
+      window.removeEventListener("focus", back);
+      clearTimeout(over);
+    };
   }, [url]);
   const changed = async (change: Promise<string | undefined>) => {
     const said = await change;
@@ -88,17 +97,25 @@ export function useConnections(project: string | undefined, wanted = true) {
     failed,
     problem,
     signing,
+    refused,
     reload,
     again,
     signIn: async (name: string) => {
       setSigning({ name });
+      setRefused(undefined);
       const answer = await request<{ url: string }>(
         "POST",
         "/api/connections/sign-in",
         { name, ...where },
       );
-      setProblem(answer.ok ? undefined : answer.problem);
-      setSigning(answer.ok ? { name, url: answer.value.url } : undefined);
+      if (answer.ok) {
+        setSigning({ name, url: answer.value.url });
+        // A browser that takes too long over it blocks this, and then the row's button opens the page.
+        window.open(answer.value.url, "_blank", "noopener,noreferrer");
+      } else {
+        setSigning(undefined);
+        setRefused({ name, why: answer.problem });
+      }
     },
     remove: (name: string) =>
       changed(

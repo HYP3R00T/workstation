@@ -26,12 +26,9 @@ import { OnceReady } from "./once-ready.ts";
 import { pluginEntry } from "./plugin-list.ts";
 import { Probe, type ServerSaid } from "./probe.ts";
 import type { ClaudeProgram } from "./program.ts";
+import { ACCOUNT, plainly, SignIns } from "./sign-ins.ts";
 
 const FRESH_MS = 60_000;
-/** How long the owner has for a sign-in. */
-const SIGN_IN_MS = 5 * 60_000;
-const ACCOUNT_PAGE = "https://claude.ai/settings/connectors";
-const ACCOUNT = /^claude\.ai /;
 const PLUGIN = /^plugin:([^:]+):(.+)$/;
 
 type Servers = Record<string, unknown>;
@@ -151,7 +148,7 @@ export class ClaudeConnections {
     string,
     { at: number; said: Promise<ServerSaid[]> }
   >();
-  readonly #signingIn = new Map<string, () => void>();
+  readonly #signIns = new SignIns(() => this.#changed());
   /** Goes up with each change, so that a quiet conversation is started again for it. */
   #changes = 0;
 
@@ -267,11 +264,11 @@ export class ClaudeConnections {
     const mine = this.#ofProject(kept, place);
     const once = (name: string) =>
       onceKey(name, name in mine ? place.project?.id : undefined);
-    this.#onceReady.add(
-      said
-        .filter(({ status }) => STATES[status] === "ready")
-        .map(({ name }) => once(name)),
-    );
+    const ready = said
+      .filter(({ status }) => STATES[status] === "ready")
+      .map(({ name }) => name);
+    this.#onceReady.add(ready.map(once));
+    if (this.#signIns.arrived(ready)) this.#changes += 1;
     const inPlace = replaced(
       said.map(({ name }) => name),
       kept.mcpServers ?? {},
@@ -295,7 +292,7 @@ export class ClaudeConnections {
           wasReady: this.#onceReady.has(once(server.name)),
           ...given({
             problem:
-              server.status === "failed" ? quiet(server.error) : undefined,
+              server.status === "failed" ? plainly(server.error) : undefined,
             replacedBy: inPlace.get(server.name),
           }),
           tools: (server.tools ?? []).map(({ name }) => name).sort(),
@@ -389,58 +386,13 @@ export class ClaudeConnections {
     await this.#changed();
   }
 
-  /** Starts a sign-in, and gives the page for it. Claude Code waits for the owner to come back from there. */
+  /** Starts a sign-in, and gives the page for it. */
   async signIn(name: string, place: Place): Promise<{ url: string }> {
-    this.#signingIn.get(name)?.();
-    const probe = await this.#probe(place);
-    try {
-      const found = (await probe.settled(name)).find(
-        (server) => server.name === name,
-      );
-      if (found === undefined)
-        throw new RequestError(404, `There is no connection ${name}.`);
-      const said = await probe
-        .ask({ subtype: "mcp_authenticate", serverName: name })
-        .catch((error: Error) => {
-          if (ACCOUNT.test(name)) return {};
-          throw new RequestError(502, quiet(error.message) ?? "It failed.");
-        });
-      const url = (said as { authUrl?: string }).authUrl;
-      if (url === undefined || !/^https?:\/\//.test(url)) {
-        if (!ACCOUNT.test(name))
-          throw new RequestError(502, "It gave no page to sign in on.");
-        probe.end();
-        // The account's connectors are signed in to on its own page.
-        this.#seen.clear();
-        return { url: ACCOUNT_PAGE };
-      }
-      this.#follow(name, probe);
-      return { url };
-    } catch (error) {
-      probe.end();
-      throw error;
-    }
-  }
-
-  /** Stays until the owner is back, or long enough. */
-  #follow(name: string, probe: Probe): void {
-    const until = Date.now() + SIGN_IN_MS;
-    const stop = () => {
-      clearInterval(timer);
-      if (this.#signingIn.get(name) === stop) this.#signingIn.delete(name);
-      probe.end();
-    };
-    const look = async () => {
-      if (probe.gone || Date.now() > until) return stop();
-      const all = await probe.servers().catch(() => []);
-      if (!all.some((one) => one.name === name && one.status === "connected"))
-        return;
-      stop();
-      await this.#changed();
-    };
-    const timer = setInterval(() => void look(), 1000);
-    timer.unref();
-    this.#signingIn.set(name, stop);
+    const [probe, folder] = await Promise.all([
+      this.#probe(place),
+      this.#program.signInFolder(),
+    ]);
+    return this.#signIns.start(name, probe, folder);
   }
 
   async #run(
@@ -467,7 +419,7 @@ export class ClaudeConnections {
       .reduce((text, key) => text.replaceAll(key, "••••"), out.trim());
     throw new RequestError(
       502,
-      quiet(said.slice(-400)) || "Claude Code could not do it.",
+      plainly(said.slice(-400)) || "Claude Code could not do it.",
     );
   }
 
@@ -478,7 +430,7 @@ export class ClaudeConnections {
   }
 
   close(): void {
-    for (const stop of [...this.#signingIn.values()]) stop();
+    this.#signIns.close();
   }
 }
 
@@ -488,16 +440,6 @@ const STATES: Record<string, Connection["state"]> = {
   pending: "starting",
 };
 const ORDER: Connection["state"][] = ["ready", "starting", "sign-in", "failed"];
-
-/** An address in an error can hold a key. */
-const quiet = (text: string | undefined): string | undefined =>
-  text?.replace(/(https?:\/\/)[^\s"')]+/g, (url) => {
-    try {
-      return new URL(url).host;
-    } catch {
-      return "its address";
-    }
-  });
 
 function placeOf(
   name: string,

@@ -96,70 +96,78 @@ function ConnectionRow({
     item.replacedBy === undefined
       ? undefined
       : `${project?.name ?? "The project"} has its own, used here in place of this one.`;
+  const refused = here.refused?.name === item.name ? here.refused : undefined;
   return (
-    <ListRow
-      icon={
-        <Hint label={on ? words : "Off here"} render={<span />}>
-          <StatusDot tone={on ? tone : "quiet"} />
-          <span className="sr-only">{on ? words : "Off here"}</span>
-        </Hint>
-      }
-      title={item.label}
-      {...(named ? { meta: item.from.replace(/ plugin$/, "") } : {})}
-      label={`${item.label} details`}
-      muted={!on}
-      actions={
-        item.state === "sign-in" ? (
-          <SignIn name={item.name} here={here} />
-        ) : undefined
-      }
-      trailing={
-        <>
-          {replaced === undefined && item.tools.length === 0 ? null : (
-            <span className="shrink-0 text-xs text-muted-foreground">
-              {replaced === undefined
-                ? countTools(item.tools.length)
-                : "Replaced here"}
+    <>
+      <ListRow
+        icon={
+          <Hint label={on ? words : "Off here"} render={<span />}>
+            <StatusDot tone={on ? tone : "quiet"} />
+            <span className="sr-only">{on ? words : "Off here"}</span>
+          </Hint>
+        }
+        title={item.label}
+        {...(named ? { meta: item.from.replace(/ plugin$/, "") } : {})}
+        label={`${item.label} details`}
+        muted={!on}
+        actions={
+          item.state === "sign-in" ? (
+            <SignIn name={item.name} here={here} />
+          ) : undefined
+        }
+        trailing={
+          <>
+            {replaced === undefined && item.tools.length === 0 ? null : (
+              <span className="shrink-0 text-xs text-muted-foreground">
+                {replaced === undefined
+                  ? countTools(item.tools.length)
+                  : "Replaced here"}
+              </span>
+            )}
+            <LevelMark level={item.level} project={project} />
+          </>
+        }
+      >
+        <div className="flex flex-col gap-2 text-xs text-muted-foreground">
+          <div className="flex min-h-7 items-center gap-2">
+            <span className="min-w-0 flex-1">
+              {replaced ??
+                (item.from === "Claude account" && project !== undefined
+                  ? "From your Claude account: the same sign-in in every project."
+                  : `From ${item.from.replace(/ plugin$/, "")}${fromPlugin(item) ? ", a plugin: on and off with it" : ""}.`)}
             </span>
+            {item.removable &&
+            // Taken away where it was added.
+            (item.level === "project" || project === undefined) ? (
+              <Button size="sm" variant="ghost" onClick={onRemove}>
+                Remove
+              </Button>
+            ) : null}
+            {fromPlugin(item) ? null : (
+              <Switch
+                size="sm"
+                aria-label={`${item.label} ${project === undefined ? "on this computer" : `in ${project.name}`}`}
+                checked={on}
+                onCheckedChange={(next) => void here.turn(item, next)}
+              />
+            )}
+          </div>
+          {item.problem === undefined ? null : (
+            <p className="break-words text-destructive">{item.problem}</p>
           )}
-          <LevelMark level={item.level} project={project} />
-        </>
-      }
-    >
-      <div className="flex flex-col gap-2 text-xs text-muted-foreground">
-        <div className="flex min-h-7 items-center gap-2">
-          <span className="min-w-0 flex-1">
-            {replaced ??
-              (item.from === "Claude account" && project !== undefined
-                ? "From your Claude account: the same sign-in in every project."
-                : `From ${item.from.replace(/ plugin$/, "")}${fromPlugin(item) ? ", a plugin: on and off with it" : ""}.`)}
-          </span>
-          {item.removable &&
-          // Taken away where it was added.
-          (item.level === "project" || project === undefined) ? (
-            <Button size="sm" variant="ghost" onClick={onRemove}>
-              Remove
-            </Button>
-          ) : null}
-          {fromPlugin(item) ? null : (
-            <Switch
-              size="sm"
-              aria-label={`${item.label} ${project === undefined ? "on this computer" : `in ${project.name}`}`}
-              checked={on}
-              onCheckedChange={(next) => void here.turn(item, next)}
-            />
+          {item.tools.length === 0 ? null : (
+            <p className="max-h-40 overflow-y-auto break-words font-mono">
+              {item.tools.join(", ")}
+            </p>
           )}
         </div>
-        {item.problem === undefined ? null : (
-          <p className="break-words text-destructive">{item.problem}</p>
-        )}
-        {item.tools.length === 0 ? null : (
-          <p className="max-h-40 overflow-y-auto break-words font-mono">
-            {item.tools.join(", ")}
-          </p>
-        )}
-      </div>
-    </ListRow>
+      </ListRow>
+      {refused === undefined ? null : (
+        <p role="alert" className="pb-2 pl-14 text-xs text-destructive">
+          {refused.why}
+        </p>
+      )}
+    </>
   );
 }
 
@@ -192,7 +200,7 @@ export function LevelMark({
   );
 }
 
-/** Asks Core for the page to sign in on, then opens it. */
+/** Asks Core for the page to sign in on, then opens it. The button stays, to open it again. */
 export function SignIn({
   name,
   here,
@@ -217,7 +225,7 @@ export function SignIn({
     <Button
       size="xs"
       variant="secondary"
-      disabled={here.signing !== undefined}
+      disabled={here.signing !== undefined && here.signing.url === undefined}
       onClick={() => void here.signIn(name)}
     >
       {mine === undefined ? null : <Spinner className="size-3" />}

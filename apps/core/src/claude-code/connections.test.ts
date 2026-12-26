@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -25,6 +26,7 @@ import { afterAll, beforeAll, test } from "vitest";
 import { type RunningCore, startCore } from "../core.ts";
 import { client, send, signIn, until } from "../testing/helpers.ts";
 import { keptBy, replaced } from "./connections.ts";
+import { plainly } from "./sign-ins.ts";
 
 const folder = realpathSync(mkdtempSync(join(tmpdir(), "ws-connect-")));
 const account = join(folder, "account");
@@ -126,6 +128,46 @@ test("signing in to a project's own leaves the other project's as it is", async 
   assert.match(body.url, /^https:\/\/sign-in\.example\/gmail-career/);
   await until(async () => (await state("Career")) === "ready" || undefined);
   assert.equal(await state("Shop"), "sign-in");
+});
+
+test("one of the Claude account comes late, and its page is claude.ai's own", async () => {
+  const file = join(account, "account-connector");
+  writeFileSync(file, "needs-auth");
+  const { status, body } = await request<{ url: string }>(
+    "POST",
+    "/api/connections/sign-in",
+    { name: "claude.ai Gmail" },
+  );
+  assert.equal(status, 200);
+  assert.equal(body.url, "https://claude.ai/start");
+  rmSync(file);
+});
+
+test("no page is given for a sign-in that could not be kept", async () => {
+  chmodSync(account, 0o500);
+  try {
+    const { status, body } = await request<{ error: string }>(
+      "POST",
+      "/api/connections/sign-in",
+      { name: "gmail-shop", project: idOf("Shop") },
+    );
+    assert.equal(status, 409);
+    assert.match(body.error, /read-only/);
+  } finally {
+    chmodSync(account, 0o700);
+  }
+});
+
+test("what went wrong is told in plain words, without an address", () => {
+  assert.match(
+    plainly("SDK auth failed: does not support dynamic client registration") ??
+      "",
+    /client ID/,
+  );
+  assert.equal(
+    plainly("No answer from https://a.example/mcp?key=1"),
+    "No answer from a.example",
+  );
 });
 
 test("one that lost its sign-in is told from one that never had any", async () => {
