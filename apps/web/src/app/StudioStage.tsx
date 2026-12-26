@@ -24,6 +24,7 @@ import {
 } from "@/state/toolbox.ts";
 import { workspaceApi } from "@/state/workspace.ts";
 import type { Conversation } from "./App.tsx";
+import { useStudioReload } from "./ReloadStudio.tsx";
 import { StudioPill } from "./StudioPill.tsx";
 import { TalkMenu } from "./TalkMenu.tsx";
 import { talkName, talksOf } from "./talks.ts";
@@ -95,6 +96,7 @@ export function StudioStage({
 }) {
   const { narrow } = useShell();
   const { ready, lead, problem } = useStudioTalk(conversation, studio, stays);
+  const reload = useStudioReload(studio);
   const talks = talksOf(
     conversation.workspace,
     { id: studio, name },
@@ -143,10 +145,12 @@ export function StudioStage({
           onToggle={(next) => setView(next ? "uses" : undefined)}
         />
         <PointButton />
+        {reload.button}
         <IconButton label="Close the chat" onClick={() => onOpenChange(false)}>
           <XIcon />
         </IconButton>
       </div>
+      {reload.problem}
       <div className="relative min-h-0 flex-1">
         {/* The chat stays as it is under it, with what is half written. */}
         <div className="h-full" inert={uses || steps}>

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import type { StudioInfo, StudioList } from "@workstation/protocol";
 import { test, vi } from "vitest";
 import {
+  reloadStudio,
   retryStudio,
   screensToCome,
   showStudios,
@@ -13,6 +14,7 @@ const fake = vi.hoisted(() => ({
   runs: [] as string[],
   reads: 0,
   fail: false,
+  reload: {} as object,
 }));
 type Start = () => { studio: { id: string; webVersion: number } };
 vi.mock("./frame.ts", () => ({
@@ -38,7 +40,8 @@ vi.mock("./frame.ts", () => ({
 }));
 vi.mock("@/lib/api.ts", () => ({
   read: async () => undefined,
-  request: async (method: string) => {
+  request: async (method: string, path: string) => {
+    if (path.endsWith("/reload")) return fake.reload;
     if (method === "GET") fake.reads++;
     await new Promise((done) => setTimeout(done, 5));
     return { ok: true, value: { code: "", css: "", media: "" } };
@@ -88,6 +91,20 @@ test("screens that could not be loaded run again when asked", async () => {
   fake.fail = false;
   await retryStudio("plain");
   assert.deepEqual(fake.runs, ["plain 4", "plain 4"]);
+});
+
+test("a reload runs the new build, and says why when there is none", async () => {
+  await showStudios(list(studio(5)));
+  fake.runs.length = 0;
+  fake.reload = { ok: true, value: studio(6) };
+  assert.equal(await reloadStudio("plain"), undefined);
+  assert.deepEqual(fake.runs, ["plain 6"]);
+  // A build that failed keeps the screens there were.
+  fake.reload = { ok: true, value: { ...studio(6), error: "no listen.ts" } };
+  assert.equal(await reloadStudio("plain"), "no listen.ts");
+  fake.reload = { ok: false, problem: "Core is away" };
+  assert.equal(await reloadStudio("plain"), "Core is away");
+  assert.deepEqual(fake.runs, ["plain 6"]);
 });
 
 test("a studio's screens are said to come until they are here, or never will be", () => {
