@@ -1,6 +1,6 @@
 // Updates as Core sees them: whether there is a newer release, and starting an update, to that or, where the app was
 // installed from its source, to a finished commit. The work itself is cli/update.ts, apart from Core.
-import { spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import { openSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
@@ -38,7 +38,15 @@ const FROM_GITHUB =
 const CHECK_EVERY_MS = 60 * 60 * 1000;
 
 const lockOf = (home: Home) => join(home.core, "update.lock");
-const updateRuns = (home: Home): boolean => lockHeld(lockOf(home));
+
+/** The update this Core started last. It takes the lock only a moment after it starts, and it runs from the first. */
+let started: ChildProcess | undefined;
+
+const updateRuns = (home: Home): boolean =>
+  lockHeld(lockOf(home)) ||
+  (started?.pid !== undefined &&
+    started.exitCode === null &&
+    started.signalCode === null);
 
 export const lastUpdate = async (
   home: Home,
@@ -83,10 +91,11 @@ export async function startUpdate(
     ...(release === undefined ? [] : ["--release", release]),
     ...(work === undefined ? [] : ["--work", work]),
   ];
-  spawn(process.execPath, args, {
+  started = spawn(process.execPath, args, {
     ...{ cwd: CODE, detached: true, stdio: ["ignore", log, log] },
     env: { ...process.env, WORKSTATION_HOME: home.root },
-  }).unref();
+  });
+  started.unref();
 }
 
 export class Updates {

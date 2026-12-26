@@ -19,6 +19,7 @@ import { shortClient } from "@/features/account/format.ts";
 import { useNeedsYou } from "@/features/inbox/inbox-entries.ts";
 import {
   newerText,
+  UPDATING,
   useUpdate,
   useUpdateCheck,
 } from "@/features/preferences/use-update.tsx";
@@ -175,11 +176,18 @@ export function StatusBar({
           popup={() => (
             <div className="flex flex-col gap-2">
               <PopupHeader
-                title={update.running === true ? "Updating" : newerText(update)}
+                title={
+                  update.running !== true
+                    ? newerText(update)
+                    : update.latest === undefined
+                      ? "Updating"
+                      : `Updating to ${update.latest}`
+                }
               />
               <p className="text-muted-foreground">
-                It is tried first. Then Workstation restarts, once running
-                answers have ended.
+                {update.running === true
+                  ? UPDATING
+                  : "It is tried first. Then Workstation restarts, once running answers have ended."}
               </p>
               {newer.problem === undefined ? null : (
                 <ErrorLine>{newer.problem}</ErrorLine>
