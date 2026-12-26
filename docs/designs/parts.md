@@ -52,7 +52,7 @@ With `--json` each line it prints is an object. Steps are `{"step":"download","d
 
 | Command                                              | What it gives                                                                          |
 | ---------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `workstation status --json`                          | `protocol`; `core`, `web` and `desktop`: installed, running, process, memory in MB |
+| `workstation status --json`                          | `protocol`; `core`, `web` and `desktop`: installed, running, process, memory in MB; `updating: true` while an update runs, which stops Core for a moment |
 | `workstation start --json`                           | `core`, Core's address, once it answers; also when it ran already                      |
 | `workstation login --for desktop --json`             | `url`, a link that signs the desktop app in, once and within 5 minutes                 |
 | `workstation web on` or `off`                        | The browser version                                                                    |
@@ -88,12 +88,12 @@ node apps/desktop/scripts/pack.ts --to <another folder> --core <the package's fi
 
 - **Opening.** The command starts `program --open`, with `--route=/…` for a page in the app, and `WORKSTATION_HOME` in its environment. A start while it runs hands these to the one that runs, brings its window to the front and ends. The app takes no other argument.
 - **Saying that it runs.** Once it is open it writes `app/desktop/running.json`, `{ "pid": …, "version": … }`, and removes it when it ends. The process with that number must be a program in the app's own folder, or it does not count.
-- **Starting Core.** When it is opened and Core does not run, it runs `workstation start`, as its button does. Core that stops while its page is open stays stopped: the owner may have stopped it, or an update is at work. While an update runs, `start` refuses.
+- **Starting Core.** When it is opened and Core does not run, it runs `workstation start`, as its button does. Core that stops while its page is open stays stopped: the owner may have stopped it. While an update runs, `start` refuses, and the app waits for the end of it.
 - **Closing.** SIGTERM asks it to end: it keeps what is typed and quits without a question, as it does when its last window closes. Nothing of it stays, and Core runs on. After 8 seconds it is ended.
 - **Signing in.** It runs `workstation login --for desktop --json` and opens the link in its window, which gives it a session of its own. That goes on when the browser version is off, and when Core starts again. When Core answers 401 to the page, or 409 as it asks for its key (`/api/session/page`), it does the same once more. A 403 is not a reason: Core also says that to refuse one thing, and signing in loads the page anew. After the owner signs out it waits for them to ask. No browser can claim that kind of sign-in: only who reads the owner token gets such a link, and agents cannot.
 - **What it keeps** goes in `core/desktop/`, all of it, because its cookies are a sign-in. It opens no debugging port, and starts with none of Chromium's or Node's switches ([Safety](safety.md#the-desktop-app)).
 - **Versions.** The app and Core each state `protocol`. When they differ, the command says which is older and does not open it, and the app says the same when it finds out itself.
-- **Updates.** `workstation update` puts the new version beside the one that runs and moves `current`. The page in the window goes to the new version by itself ([below](#a-page-that-is-open)). The app watches that link, has the page say so with a toast that has Restart on it, and in its status bar for as long as that is so, and starts again only when the owner chooses. The one from before stays until the next update, and one that is still open as long as it is, so `back` brings both back. Until the owner opens it again, the older app shows the newer page: so the page takes what was added to the bridge as something the app may not have.
+- **Updates.** `workstation update` gets the app that the new version names before it stops Core, and puts it beside the one that runs. Once the new Core is healthy it only moves `current`. When the app does not come, Core is updated all the same and the outcome says so. The app watches that link and opens again by itself, at the same place, as soon as nothing gets lost by it ([below](#a-page-that-is-open)). That is the one change the owner sees: it brings the new page too. Until then the page says so, with Restart. The one from before stays until the next update, and one that is still open as long as it is, so `back` brings both back. Until the owner opens it again, the older app shows the newer page: so the page takes what was added to the bridge as something the app may not have.
 
 A missing or broken desktop app is never an error for Core.
 
@@ -101,7 +101,7 @@ A release's package says where its desktop app is, which `workstation update` fe
 
 ### Its window
 
-- **Before there is a page** it shows its own first screen: Install when there is no Workstation, Start when it is stopped, and what is wrong with what to do. When Core goes away while the page is open the same screen comes after 15 seconds, and the page comes back by itself with Core.
+- **Before there is a page** it shows its own first screen: Install when there is no Workstation, Start when it is stopped, and what is wrong with what to do. When Core goes away while the page is open the same screen comes after 15 seconds, and the page comes back by itself with Core. During an update it says Updating Workstation instead, with nothing to press, also when the app is opened just then. It waits for the end of the update, and then opens the new app or the page, or says that Workstation is stopped when the update left it so. After 15 minutes it stops waiting.
 - **Keys** a browser would keep for itself reach the page, as commands like any other (`app/window-commands.ts` in the page): a new conversation, the next and the one before, closing what is in front. They exist only in the desktop app.
 - **The page knows the app** through `window.workstationDesktop` (`src/bridge.ts`), which tells the app's version and has three switches: use the graphics card, check spelling, and start again.
 - **Finding text** with Ctrl+F is Chromium's own search, with a bar of the app over the page in the page's colours. The bar is a page of its own, or the search would find what is typed in it, and exists only while it is open.
@@ -133,6 +133,8 @@ Core serves the page itself. A web server apart from it would cost a Node of its
 ## A page that is open
 
 After an update, or going back, a page that is open in a browser or in the desktop app goes to the version that runs now. Each way to another version starts Core anew, so the page looks when it finds Core again (`state/newer-page.ts` in the page): it reads the page Core serves and compares the names of the built files, which change with what is in them. When they differ it reloads, and is at the same place again.
+
+In the desktop app it first waits, for 10 seconds at most, until the update has ended. When the app is new too, that opens again in place of a reload, only once and by the rule below.
 
 It reloads by itself only when nothing gets lost by it (`losesNothing` in `state/typed.ts`). What stands in the message boxes, with their files, and on question cards is kept and is there again ([Drafts](ui-conventions.md#drafts)). It waits while someone types, while a recording runs or a message with files is on its way, while a dialog is open, while a field elsewhere holds something that was typed in it, and while a studio's screen is open that was clicked or typed in, because only the studio knows what is in there. Until then the status bar says that a reload finishes the update, with a button that does it at once. A reload that did not bring the new page is not tried a second time by itself.
 

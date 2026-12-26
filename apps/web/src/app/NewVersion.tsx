@@ -11,10 +11,9 @@ import {
 import { RotateCwIcon } from "lucide-react";
 import { useEffect } from "react";
 import { desktopApp } from "@/lib/desktop-app.ts";
-import { newerPage, openNewer } from "@/state/newer-page.ts";
+import { newerApp, newerPage, openNewer } from "@/state/newer-page.ts";
 import { takeBack } from "@/state/notice.ts";
 import { tell, useWays } from "@/state/notifications.ts";
-import { newerApp } from "./DesktopNews.tsx";
 import { PopupHeader, SEGMENT } from "./Readout.tsx";
 
 /** Opens what is there now. The app opens the page anew too. */

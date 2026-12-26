@@ -160,13 +160,13 @@ export async function removeDesktop(home: Home): Promise<void> {
 export const desktopDownload = (home: Home): Download | undefined =>
   versionAt(appAt(home.app), "current")?.desktop;
 
-/** Installs a version of the app beside what is there, and makes it the one that opens next. */
-export async function installDesktop(
+/** Gets a version of the app and puts it beside what is there. Which one opens next stays as it is. */
+async function putDesktop(
   home: Home,
   from: Download,
-  report: Report = () => {},
+  report: Report,
 ): Promise<Part> {
-  const { root, versions, current } = desktopOf(home);
+  const { root, versions } = desktopOf(home);
   const work = join(root, "download");
   rmSync(work, { recursive: true, force: true });
   const fresh = join(work, "new");
@@ -194,23 +194,76 @@ export async function installDesktop(
     if (!within(program, realpathSync(fresh)))
       throw new Error("The desktop app is not whole.");
     const folder = join(versions, part.version);
-    const before = installedDesktop(home)?.folder;
-    if (folder === before && runningDesktop(home) !== undefined)
+    if (folder === openFolder(home))
       throw new Error("Close the desktop app first.");
     rmSync(folder, { recursive: true, force: true });
     renameSync(fresh, folder);
-    point(current, folder);
-    await launch(home, part);
-    // The one from before is what going back needs, and one that is open may be older still.
-    const left = allLeft(leftOf(appAt(home.app))).map(({ desktop }) => desktop);
-    const keep = [folder, before, openFolder(home)];
-    for (const name of readdirSync(versions))
-      if (!keep.includes(join(versions, name)) && !left.includes(name))
-        rmSync(join(versions, name), { recursive: true, force: true });
     return part;
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
+}
+
+/** Installs a version of the app beside what is there, and makes it the one that opens next. */
+export async function installDesktop(
+  home: Home,
+  from: Download,
+  report: Report = () => {},
+): Promise<Part> {
+  const part = await putDesktop(home, from, report);
+  const { versions, current } = desktopOf(home);
+  point(current, join(versions, part.version));
+  await launch(home, part);
+  pruneDesktop(home);
+  return part;
+}
+
+/** Whether a version of the app is there, whole. */
+const isThere = (home: Home, version: string): boolean =>
+  existsSync(join(desktopOf(home).versions, version, "part.json"));
+
+/**
+ * Before Workstation moves to a version: gets the desktop app that belongs to it, if one is installed, while everything
+ * still runs. Afterwards only the link has to move (`matchDesktop`). Says what is wrong.
+ */
+export async function prepareDesktop(
+  home: Home,
+  wanted: Download | undefined,
+  report: Report = () => {},
+): Promise<string | undefined> {
+  const now = installedDesktop(home);
+  if (now === undefined || wanted === undefined) return undefined;
+  if (isThere(home, wanted.version)) return undefined;
+  try {
+    await putDesktop(home, wanted, report);
+    return undefined;
+  } catch (error) {
+    return staysAt(now, error);
+  }
+}
+
+const staysAt = (now: Part, error: unknown) =>
+  `The desktop app stays at ${now.version}: ${error instanceof Error ? error.message : error}`;
+
+/**
+ * Removes the versions of the app that nothing leads to any more, and what a download that was cut off left. The one
+ * that opens stays, the one going back leads to, and the one that is open, until the update after it was closed.
+ */
+export function pruneDesktop(home: Home): void {
+  const { root, versions } = desktopOf(home);
+  const app = appAt(home.app);
+  rmSync(join(root, "download"), { recursive: true, force: true });
+  if (!existsSync(versions)) return;
+  const keep = new Set([
+    ...[installedDesktop(home)?.folder, openFolder(home)].map(
+      (folder) => folder && basename(folder),
+    ),
+    ...allLeft(leftOf(app)).map(({ desktop }) => desktop),
+    versionAt(app, "previous")?.desktop?.version,
+  ]);
+  for (const name of readdirSync(versions))
+    if (!keep.has(name))
+      rmSync(join(versions, name), { recursive: true, force: true });
 }
 
 function point(link: string, folder: string): void {
@@ -233,13 +286,12 @@ export async function matchDesktop(
   if (now === undefined || version === undefined) return undefined;
   if (now.version === version) return undefined;
   const { versions, current } = desktopOf(home);
-  const there = join(versions, version);
   try {
-    if (existsSync(join(there, "part.json"))) point(current, there);
+    if (isThere(home, version)) point(current, join(versions, version));
     else if (wanted !== undefined) await installDesktop(home, wanted, report);
     else throw new Error(`${version} is no longer here.`);
     return undefined;
   } catch (error) {
-    return `The desktop app stays at ${now.version}: ${error instanceof Error ? error.message : error}`;
+    return staysAt(now, error);
   }
 }

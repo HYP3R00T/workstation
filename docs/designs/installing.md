@@ -38,7 +38,9 @@ There is nothing to install until the first release is published ([Releases](rel
 
 There is one way, `workstation update`. It brings every part that is installed to the newest version, and adds none: an app that was left out or removed stays away, and the browser version stays off. The notice in the desktop app and in the browser starts the same program.
 
-A new version is tried first, and a backup is made. When it does not run well, the one from before comes back by itself. `workstation back` does it by hand.
+A new version is fetched and tried first, with its desktop app, while the one from before runs on. Then Core stops, a backup is made and the new version starts; the desktop app says that it updates, and opens again by itself. When the new version does not run well, the one from before comes back by itself. `workstation back` does it by hand.
+
+Only the version that runs and the one from before are kept, of Core and of the desktop app. An update removes the rest, with what failed or cut-off tries left. One that a program still runs from goes at a later update. Backups of the owner's data are no versions, and are kept by rules of their own.
 
 `workstation channel stable` or `dev`, or the switch at the top of Preferences › System, says which versions count:
 

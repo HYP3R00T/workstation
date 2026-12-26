@@ -1,7 +1,8 @@
 // Moving the installed app to a release: which ones are offered, that only the file that was published is taken, and that
 // the way back is as for any other version. GitHub's list is a file here.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import {
   cpSync,
   existsSync,
@@ -15,11 +16,14 @@ import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, test } from "vitest";
 import { openFence } from "../fence/fence.ts";
-import { packageIn, versionAt } from "../storage/app.ts";
-import { checksum } from "../storage/download.ts";
-import { standIn } from "../testing/stand-in-app.ts";
+import { type Download, packageIn, versionAt } from "../storage/app.ts";
+import { checksum, downloadOf } from "../storage/download.ts";
+import { APP, standIn } from "../testing/stand-in-app.ts";
+import { startApp } from "./app.ts";
+import { installDesktop, installedDesktop } from "./desktop.ts";
 import { updateNewest, updateToRelease } from "./release-update.ts";
 import { channelOf, listReleases, offered } from "./releases.ts";
+import { runningCore } from "./swap.ts";
 import { goBack, update } from "./update.ts";
 
 const state = await openFence();
@@ -37,6 +41,7 @@ function publish(
   folder: string,
   commits: string[],
   change: object = {},
+  desktop?: Download,
 ) {
   const at = join(base, "published", version);
   const name = `workstation-${version}-${process.platform}-${process.arch}`;
@@ -47,6 +52,7 @@ function publish(
     JSON.stringify({
       ...{ ...about, version, release: true },
       ...{ platform: process.platform, arch: process.arch, ...change },
+      ...(desktop && { desktop }),
     }),
   );
   execFileSync("tar", ["-C", at, "-czf", join(at, `${name}.tar.gz`), name]);
@@ -188,5 +194,89 @@ describe("releases", { skip }, () => {
     assert.equal((await updateToRelease(home, "0.2.3")).ok, false);
     assert.equal(versionAt(app, "current")?.folder, was);
     assert.ok(!readdirSync(app.versions).includes("0.2.1"));
+  });
+
+  test("the desktop app is there before Core stops, and only the version before stays", async () => {
+    const script = join(base, "desktop.ts");
+    /** The file of a version of the desktop app. */
+    const packed = (version: string) => {
+      const to = join(base, "desktops", version);
+      writeFileSync(script, APP(version));
+      execFileSync(process.execPath, [script, "--to", to]);
+      return downloadOf(join(to, "app.tar.gz"));
+    };
+    const desktops = () => readdirSync(app.desktop.versions).sort();
+    const opens = () => installedDesktop(home)?.version;
+    await installDesktop(home, packed("a"));
+    assert.equal(await startApp(home), undefined);
+
+    // What a copy and a download that were cut off left.
+    mkdirSync(join(app.versions, "cut-off/bin"), { recursive: true });
+    mkdirSync(join(app.desktop.root, "download/new"), { recursive: true });
+    publish("0.3.0", made, [two, one], {}, packed("b"));
+    const seen: [string, boolean, string | undefined][] = [];
+    const moved = await updateToRelease(home, "0.3.0", (step) =>
+      seen.push([step, runningCore(home) !== undefined, opens()]),
+    );
+    assert.equal(moved.ok, true, moved.detail);
+    // Unpacked while the old version ran and was the one that opens.
+    assert.deepEqual(seen.at(-1), ["unpack", true, "a"]);
+    assert.equal(opens(), "b");
+    assert.deepEqual(desktops(), ["a", "b"]);
+    assert.equal(existsSync(join(app.desktop.root, "download")), false);
+    const kept = () => readdirSync(app.versions).sort();
+    const before = basename(versionAt(app, "previous")?.folder ?? "");
+    assert.deepEqual(kept(), [before, "0.3.0"].sort());
+
+    // One that does not come holds nothing up.
+    const gone = { ...packed("c"), sha256: "0" };
+    publish("0.3.1", made, [two, one], {}, gone);
+    const alone = await updateToRelease(home, "0.3.1");
+    assert.equal(alone.ok, true, alone.detail);
+    assert.match(alone.detail, /desktop app stays at b/);
+    assert.deepEqual(kept(), ["0.3.0", "0.3.1"]);
+    assert.deepEqual(desktops(), ["b"]);
+
+    assert.equal((await goBack(home)).ok, true);
+    assert.equal(opens(), "b");
+    assert.deepEqual(kept(), ["0.3.0", "0.3.1"]);
+  });
+
+  test("a release that does not run leaves nothing behind", async () => {
+    const was = readdirSync(app.versions).sort();
+    const bad = join(base, "bad");
+    cpSync(made, bad, { recursive: true, verbatimSymlinks: true });
+    const main = join(bad, "core/main.js");
+    writeFileSync(
+      main,
+      readFileSync(main, "utf8").replace('NAME = "two"', 'NAME = "no-start"'),
+    );
+    publish("0.3.2", bad, [two, one]);
+    const failed = await updateToRelease(home, "0.3.2");
+    assert.equal(failed.reverted, true, failed.detail);
+    assert.deepEqual(readdirSync(app.versions).sort(), was);
+  });
+
+  test("a version that a program still runs from stays until that ended", async () => {
+    const old = versionAt(app, "current")?.folder ?? "";
+    const runs = spawn(join(old, "bin/node"), [
+      "-e",
+      "setInterval(() => {}, 9e3)",
+    ]);
+    const ended = once(runs, "exit");
+    try {
+      await once(runs, "spawn");
+      for (const next of ["0.3.3", "0.3.4"]) {
+        publish(next, made, [two, one]);
+        assert.equal((await updateToRelease(home, next)).ok, true);
+      }
+      assert.equal(existsSync(old), true);
+    } finally {
+      runs.kill("SIGKILL");
+      await ended;
+    }
+    publish("0.3.5", made, [two, one]);
+    assert.equal((await updateToRelease(home, "0.3.5")).ok, true);
+    assert.equal(existsSync(old), false);
   });
 });
