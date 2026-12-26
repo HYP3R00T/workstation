@@ -36,6 +36,7 @@ export type StoredConversation = Omit<
   | "parked"
   | "failure"
   | "stopped"
+  | "lastAnswer"
   | "model"
   | "thinkingLevel"
   | "thinkingLevels"

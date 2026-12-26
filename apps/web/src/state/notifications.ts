@@ -1,13 +1,21 @@
 // Tells you what happened: a conversation asks you something, fails or finishes, or a new version waits. As a toast in
 // the app, as a notification of the computer, or both by turns (ways.ts), and with a count in the tab title of what
 // waits on you or failed. All follow the notification settings on the Application page.
-import type { ConversationInfo } from "@workstation/protocol";
-import { useEffect, useMemo, useRef } from "react";
+import type { Workspace } from "@workstation/protocol";
+import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { desktopApp } from "@/lib/desktop-app.ts";
 import { NAME } from "@/lib/dev.ts";
 import { worded } from "@/lib/here.ts";
 import { alertsFor, needsYou, type Seen, seenOf, titleWith } from "./alerts.ts";
 import { type Notice, notify, takeBack } from "./notice.ts";
+import {
+  type Listed,
+  list,
+  listOpen,
+  noticeList,
+  settledIn,
+  unlist,
+} from "./notice-list.ts";
 import { usePreferences } from "./preferences.tsx";
 import { type Ways, wayFor } from "./ways.ts";
 
@@ -45,17 +53,24 @@ export function useWays(): Ways | undefined {
   );
 }
 
-/** Tells one piece of news the way the owner chose. `open` is what a click on the computer's notification shows. */
+/** Tells one piece of news the way the owner chose, and lists it under the bell. `open` is what a click on the computer's notification shows. */
 export function tell(
   ways: Ways,
-  news: Notice & { id: string; title: string },
+  news: Notice & Omit<Listed, "at">,
   { open, onScreen = false }: { open?: () => void; onScreen?: boolean } = {},
 ): void {
   const way = wayFor(
     { ...ways, desktop: ways.desktop && canDesktop() },
     { here: document.hasFocus(), onScreen },
   );
-  if (way === "toast") notify(news);
+  if (way === undefined) return;
+  const { id, title, text, icon, opens, question } = news;
+  list({
+    ...{ id, title, text, opens, at: Date.now() },
+    ...(icon === undefined ? {} : { icon }),
+    ...(question === undefined ? {} : { question }),
+  });
+  if (way === "toast" && !listOpen.get()) notify(news);
   if (way !== "desktop") return;
   const note = new Notification(news.title, { body: news.text, tag: news.id });
   note.onclick = () => {
@@ -65,15 +80,29 @@ export function tell(
   };
 }
 
+/** Whether this window is the one in front. */
+const useHere = (): boolean =>
+  useSyncExternalStore(
+    (changed) => {
+      window.addEventListener("focus", changed);
+      window.addEventListener("blur", changed);
+      return () => {
+        window.removeEventListener("focus", changed);
+        window.removeEventListener("blur", changed);
+      };
+    },
+    () => document.hasFocus(),
+  );
+
 const ICONS = {
-  waiting: "warning",
+  question: "warning",
   failed: "error",
+  stopped: "info",
   finished: "success",
 } as const;
-const idOf = (conversation: number) => `conversation-${conversation}`;
 
 export function useNotifications(
-  conversations: readonly ConversationInfo[] | undefined,
+  workspace: Workspace | undefined,
   /** The conversations that this window shows now. */
   shown: readonly (number | undefined)[],
   /** Shows a conversation, from whatever page is open. */
@@ -83,35 +112,48 @@ export function useNotifications(
   onOpen.current = open;
   const ways = useWays();
   const tabCount = usePreferences().value("notifications.tabCount") !== false;
+  const here = useHere();
   const seen = useRef<Seen>(undefined);
-  /** Questions with a toast, which goes when the question does. */
-  const asked = useRef(new Set<number>());
+  /** Toasts about what is open in this window, told while the owner was elsewhere: they run out by themselves. */
+  const overOpen = useRef(new Set<string>());
   useEffect(() => {
-    if (conversations === undefined) return;
-    const alerts = alertsFor(seen.current, conversations);
-    seen.current = seenOf(conversations);
-    for (const id of asked.current)
-      if (seen.current.get(id) !== "waiting" || shown.includes(id)) {
-        asked.current.delete(id);
-        takeBack(idOf(id));
-      }
+    if (workspace === undefined) return;
+    const alerts = alertsFor(seen.current, workspace);
+    const now = seenOf(workspace);
+    seen.current = now;
+    const settled = settledIn(noticeList.get(), {
+      questions: now.questions,
+      conversations: new Set(now.conversations.keys()),
+      looksAt: here ? shown : [],
+    });
+    unlist(settled);
+    for (const id of settled) if (!overOpen.current.delete(id)) takeBack(id);
     if (ways === undefined) return;
-    for (const { id, kind, title, body } of alerts) {
-      const open = () => onOpen.current(id);
-      const waits = kind === "waiting";
-      if (waits) asked.current.add(id);
+    for (const { conversation, kind, question, title, body } of alerts) {
+      const id = question ?? `conversation-${conversation}`;
+      const onScreen = shown.includes(conversation);
+      const open = () => onOpen.current(conversation);
+      if (onScreen) overOpen.current.add(id);
+      else overOpen.current.delete(id);
       tell(
         ways,
         {
-          ...{ id: idOf(id), title, text: body, icon: ICONS[kind] },
-          ...{ stays: waits, action: { label: "Open", run: open } },
+          ...{ id, title, text: body, icon: ICONS[kind] },
+          ...{
+            opens: { conversation },
+            stays: !onScreen && kind === "question",
+          },
+          ...(question === undefined ? {} : { question }),
+          ...(onScreen ? {} : { action: { label: "Open", run: open } }),
         },
-        { open, onScreen: shown.includes(id) },
+        { open, onScreen },
       );
     }
-  }, [conversations, ways, shown]);
+  }, [workspace, ways, shown, here]);
   const count =
-    conversations === undefined || !tabCount ? 0 : needsYou(conversations);
+    workspace === undefined || !tabCount
+      ? 0
+      : needsYou(workspace.conversations);
   useEffect(() => {
     document.title = titleWith(count, NAME);
   }, [count]);

@@ -1,17 +1,17 @@
-// Tells the owner when a conversation that is not on screen asks something, fails or finishes.
+// Tells the owner when a conversation that is not on screen asks something, fails or finishes, and what it says.
 import type { Workspace } from "@workstation/protocol";
 import { useMemo } from "react";
 import { useNotifications } from "@/state/notifications.ts";
 import { useShell } from "@/state/shell.ts";
 
 export function ConversationNews({
-  conversations,
+  workspace,
   main,
   side,
   studioChat,
   onOpen,
 }: {
-  conversations: Workspace["conversations"] | undefined;
+  workspace: Workspace | undefined;
   main: number | undefined;
   side: number | undefined;
   /** The open studio has the main conversation beside it. */
@@ -32,6 +32,6 @@ export function ConversationNews({
             : [],
     [preferencesTab, isChat, activity, studioChat, main, side],
   );
-  useNotifications(conversations, shown, onOpen);
+  useNotifications(workspace, shown, onOpen);
   return null;
 }

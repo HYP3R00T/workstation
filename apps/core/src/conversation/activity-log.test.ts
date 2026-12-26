@@ -72,10 +72,18 @@ test("answers are written down, and a failure once seen stays seen until the nex
   assert.equal(answered.title, "Try it");
   assert.ok((answered.tokens ?? 0) > 0);
   assert.ok(answered.text);
+  // The lists have its words too, for the notification, and keep them when the next run fails.
+  const lastAnswer = async () =>
+    (await call<Workspace>("GET", "/api/workspace")).body.conversations.find(
+      (item) => item.id === id,
+    )?.lastAnswer;
+  const told = await until(lastAnswer);
+  assert.equal(told.text, answered.text);
 
   await say(id, "fail with an error");
   await until(async () => await failure(id));
   await until(async () => (await events())[0]?.outcome === "failed");
+  assert.deepEqual(await lastAnswer(), told);
   // Naming other things leaves it; naming it, or nothing at all, marks it seen.
   await call("POST", "/api/inbox/read", { ids: [] });
   assert.ok(await failure(id));
@@ -97,6 +105,10 @@ test("an answer's line has no Markdown and no code", () => {
   assert.equal(
     oneLine("## Done\n\n- **Two** files\n```ts\nx\n```\nend"),
     "Done - Two files end",
+  );
+  assert.equal(
+    oneLine("Opened [PR 12](https://example.com/12) ![shot](a.png)"),
+    "Opened PR 12 shot",
   );
 });
 

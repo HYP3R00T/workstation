@@ -1,24 +1,16 @@
 // The status bar, on every screen: facts about the machine, left to right, and each opens the screen that explains it.
-// What agents run on, with the menu that changes it; how many agents are running; how many things need you; the open studio; tokens spent; the machine's load. The machine
+// What agents run on, with the menu that changes it; how many agents are running; how many things need you; the open studio; tokens spent; the machine's load; the notifications not cleared yet. The machine
 // is named only while it does not answer. Nothing here belongs to one conversation: its model and context sit by its
 // message box. A count shows only while there is something to count. No view toggles: the panes are opened from where
 // they belong (the toolbox from the thread's bar, the terminal from the toolbox).
 import type { Workspace } from "@workstation/protocol";
-import {
-  cn,
-  ErrorLine,
-  Hint,
-  Spinner,
-  StatusDot,
-  StatusIcon,
-} from "@workstation/ui";
-import { ArrowUpCircleIcon, KeyRoundIcon } from "lucide-react";
+import { cn, Hint, Spinner, StatusDot, StatusIcon } from "@workstation/ui";
+import { KeyRoundIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { STATUS as CONNECTION } from "@/components/status.ts";
 import { shortClient } from "@/features/account/format.ts";
 import { useNeedsYou } from "@/features/inbox/inbox-entries.ts";
 import {
-  newerText,
   UPDATING,
   useUpdate,
   useUpdateCheck,
@@ -40,7 +32,7 @@ import { useShell } from "@/state/shell.ts";
 import { useSignIns } from "@/state/sign-ins.ts";
 import { MachinePopup } from "./MachinePopup.tsx";
 import { ModeMenu } from "./ModeMenu.tsx";
-import { NewVersion } from "./NewVersion.tsx";
+import { Notices } from "./Notices.tsx";
 import { PopupHeader, Readout, SEGMENT } from "./Readout.tsx";
 import { StudioSegment } from "./StudioSegment.tsx";
 import { TokensPopup } from "./TokensPopup.tsx";
@@ -168,8 +160,7 @@ export function StatusBar({
       {studio === undefined ? null : <StudioSegment view={studio} />}
       <div className="flex-1" />
       {newer.dialog}
-      <NewVersion />
-      {update?.status === "behind" || update?.running === true ? (
+      {update?.running === true ? (
         <Readout
           title="Update"
           align="end"
@@ -179,31 +170,17 @@ export function StatusBar({
             <div className="flex flex-col gap-2">
               <PopupHeader
                 title={
-                  update.running !== true
-                    ? newerText(update)
-                    : update.latest === undefined
-                      ? "Updating"
-                      : `Updating to ${update.latest}`
+                  update.latest === undefined
+                    ? "Updating"
+                    : `Updating to ${update.latest}`
                 }
               />
-              <p className="text-muted-foreground">
-                {update.running === true
-                  ? UPDATING
-                  : "It is tried first. Then Workstation restarts, once running answers have ended."}
-              </p>
-              {newer.problem === undefined ? null : (
-                <ErrorLine>{newer.problem}</ErrorLine>
-              )}
-              <div className="flex justify-end">{newer.buttons}</div>
+              <p className="text-muted-foreground">{UPDATING}</p>
             </div>
           )}
         >
-          {update.running === true ? (
-            <Spinner className="size-3" />
-          ) : (
-            <ArrowUpCircleIcon className="size-3" />
-          )}
-          {update.running === true ? "Updating" : "Update"}
+          <Spinner className="size-3" />
+          Updating
         </Readout>
       ) : null}
       {tight.map((item) => (
@@ -248,6 +225,7 @@ export function StatusBar({
           RAM {gigabytes(machine.memoryUsed)}
         </Readout>
       )}
+      <Notices update={update} newer={newer} onOpen={onOpen} />
     </footer>
   );
 }

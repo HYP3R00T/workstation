@@ -28,6 +28,7 @@ export function PlanNews({ news }: { news: News | undefined }) {
         ...planNewsText(news, now),
         icon: news.next === undefined ? "warning" : "info",
         stays: true,
+        opens: "usage",
         action: { label: "Usage", run: open },
       },
       { open },
