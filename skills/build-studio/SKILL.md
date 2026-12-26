@@ -2,7 +2,7 @@
 name: build-studio
 description: 'Build or change a studio, a small app inside Workstation for work such as editing videos or tracking reading, or a widget on Home for something to see at a glance.'
 metadata:
-  version: "1.27.1"
+  version: "1.28.0"
 ---
 
 # Build a studio
@@ -62,6 +62,20 @@ What to know:
 - **Sharing it.** Its code in a git repository can be installed from the link (`studios` with action `install`). When the person asks to publish it, run `studios` with action `check` first, mend what it finds, and tell them what is left. Then ask with `ask_human`: the repository, who can see it, and what the check still says. Only after that yes, copy the files the check named into a new folder, commit them there and push, so that no older version goes along. Raise `version` in `studio.json` with each change they publish. They can also do it without you: Preferences, Studios & widgets, Share.
 - **Agents.** Give the studio a tool where an agent could help, such as making a cut the person described. Its tools are on in the conversations of its own project. When the person wants them elsewhere, such as in the main chat, use `studios` with action `offer`.
 
+### Quick, and an app rather than a website
+
+The person should feel a tool on their own computer, not a website in a window. Build it so from the start; it is hard to add later.
+
+- **A press shows at once**, within 100 ms, before the studio has answered. Ticking, moving, renaming, deleting and choosing change the screen right away, and go back with the reason when the studio refuses. The template's tick does it. Only what truly takes time shows that it is working, at the place that was pressed.
+- **What is there stays until the new is there.** Never empty a list to load it again, and no spinner, grey boxes or "Loading…" for an answer that comes within half a second. `ctx.api.use` keeps the last answer of each route, so moving between screens shows it at once. Read what the first sight needs in one route, not in a chain, and what a row will open when the pointer rests on it.
+- **Answers in under 50 ms.** Never start a program or an interpreter such as Python for each question: that alone costs 100 to 250 ms. Read the data once and keep it, or let one process stay and answer over its input and output, end it when idle, and read again only what changed. Use an index for what is searched, and send the page what it shows, not everything.
+- **Typing never waits.** Filter in the page what is there already, and save a moment after the last key. Of a list of more than a few hundred rows, draw only those in sight, or use `content-visibility: auto`.
+- **Little and quick movement.** Under 200 ms, only `transform` and `opacity`, only to say where something went, and none where the person asked for less (`prefers-reduced-motion`). No blur behind things, no fading in of the page, nothing that loops.
+- **It stays open.** The screens the person used last stay loaded out of sight, and come back as they were left. Stop timers, animation and polling on `visibilitychange`, and do not count on starting anew.
+- **Laid out like an app.** The frame stays still and the parts in it scroll: a list beside what it opens, a toolbar that stays. No hero, no headline that says what the page is, no centered column of cards, no footer, no page-long scroll. Use the width there is. Small text is 13 to 14 px, rows are close, and numbers line up (`tabular-nums`). Selecting shows beside the list instead of on another page.
+- **The keyboard works.** Arrows move in a list, Enter opens, Escape closes, `/` or the first letters search, and the main action has a key. The focus is seen, and goes where the person goes on: into the field that opened, back to the row that was closed. Words on buttons and labels are not selected by a double click (`user-select: none`); the person's own texts are.
+- **Finished in the small things.** One spacing scale, one radius, one accent color. Each control has a look for hover, press, focus and off. Nothing jumps when data or a scrollbar comes. An empty screen offers the first thing to do.
+
 ### More than screens and tools
 
 A studio can also bring other parts, and can be only those, with no code. Name them in `studio.json`; the types file says how each is written.
@@ -76,7 +90,7 @@ A studio can also bring other parts, and can be only those, with no code. Name t
 
 ## 5. Try it
 
-Do with `studio_screen` steps what the person will do first, with a small sample you made yourself (`ffmpeg` can make a test video). Check the result itself, such as the length of the exported file, and not only that no error showed. Then try what goes wrong: a path that is not there, an empty field. Take your samples out again when you are done.
+Do with `studio_screen` steps what the person will do first, with a small sample you made yourself (`ffmpeg` can make a test video). Check the result itself, such as the length of the exported file, and not only that no error showed. `studio_screen` also says how quick each press was and which answers were slow. A press whose first change comes later than 100 ms, or an answer that takes longer than that, is a fault: find out what it waits for and mend it, and try again with as much data as the person will have, not with three rows. Then try what goes wrong: a path that is not there, an empty field. Take your samples out again when you are done.
 
 ## 6. Test it
 
@@ -84,7 +98,7 @@ Put the rules that matter in plain functions with a test beside them, in place o
 
 ## 7. Hand it over
 
-Tell the person in a few plain sentences: it is under Studios by its name, what to do first, what you tried and saw working, and what it does not do yet. Say plainly what you could not check. Offer one next step, not a list.
+Tell the person in a few plain sentences: it is under Studios by its name, what to do first, what you tried and saw working, how quick it was, and what it does not do yet. Say plainly what you could not check. Offer one next step, not a list.
 
 ## A widget
 

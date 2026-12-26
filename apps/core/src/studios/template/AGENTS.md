@@ -8,6 +8,8 @@ A Workstation studio: a folder that adds screens and tools to Workstation. Keep 
 - `widgets/open.astro`: a widget for Home, named in `studio.json`. It reads the studio's routes with `await widget.read("/items")`, is drawn again when the data changes, and what is pressed in it (`data-answer`) comes to the route `POST /widgets/open`.
 - `web/index.tsx`: the screens. They fill the window but for Workstation's rail and status bar, with a message pill floating at the bottom, and draw their own way from one to another (`ctx.open`). They read the data with `ctx.api.use("/items")`, which reads it again when it changes, and `ctx.select` tells the agent what is selected.
 
+The screen should feel like an app on this computer, not like a website: what is pressed shows at once (as the tick here does, before the studio has answered), and what is on screen stays until the new is there.
+
 A saved change is loaded within a second. When it fails, the last version that worked keeps running and the error is kept: read it with the `studios` tool.
 
 - Import types from `@workstation/studio-api`, always with `import type`. The screens may also import `react`, `lucide-react` and `@workstation/ui`. The look is the studio's own: its colors, fonts and structure are yours to choose with the person, and its larger components are written here. `@workstation/ui` and the theme colors (`bg-card`, `text-muted-foreground`) are for a studio that should look like the app. Style with Tailwind classes or your own CSS.
