@@ -1,5 +1,5 @@
 // Preferences › About, the page Preferences opens on: what the agents run on and which releases this computer gets, each
-// a switch; the version with its update, Core and the fence; the installed Claude Code; credit to pi, what the app is
+// a switch; the version with its update, and Core; the installed Claude Code; credit to pi, what the app is
 // built with, and the licence of every package Core and the app run on.
 
 import type {
@@ -101,18 +101,6 @@ export function AboutPage({ state }: { state: ProviderState | undefined }) {
             {about === undefined
               ? "Asking Core…"
               : `${about.app === undefined ? `From a folder of code, on branch ${about.branch ?? "unknown"}` : `From ${about.app}`}, Node ${about.node}.`}
-          </Fact>
-          <Fact
-            title="Fence"
-            action={
-              <Mono>
-                {about === undefined ? "…" : about.unfenced ? "Off" : "On"}
-              </Mono>
-            }
-          >
-            {about?.unfenced
-              ? `Agents could answer for you: ${about.unfenced}.`
-              : "Agents cannot reach your keys or answer for you."}
           </Fact>
         </SettingsGroup>
       </Section>

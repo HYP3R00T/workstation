@@ -4,7 +4,15 @@ An agent works as the owner: it can read their files, change their projects, use
 
 ## The fence
 
-Every program Core starts for an agent, a hook, a widget or a studio runs inside a fence: shell commands in front and in the background, studios' processes with what they start, the agents' browser, and also what Core itself starts on files an agent can change: git and gh, because a repository's settings can name a program to run, `rtk`, the checks of an update or a merge, and the script behind `admin_dev`. The fence is [bubblewrap](https://github.com/containers/bubblewrap), which gives the program its own view of the disk. It is always on and has no setting. It lives in `apps/core/src/fence`.
+Every program Core starts for an agent, a hook, a widget or a studio runs inside a fence: shell commands in front and in the background, studios' processes with what they start, the agents' browser, and also what Core itself starts on files an agent can change: git and gh, because a repository's settings can name a program to run, `rtk`, the checks of an update or a merge, and the script behind `admin_dev`. The fence is [bubblewrap](https://github.com/containers/bubblewrap), which gives the program its own view of the disk. It lives in `apps/core/src/fence`.
+
+**Why it is there.** An agent's program runs on the owner's account. Without the fence it could read the owner token, sign in with it as the owner's browser does, and say yes to its own card.
+
+**Why it has no switch.** Core tries the fence once when it starts, and uses it wherever it works. There is nothing to choose, and a switch would be one more thing for an agent to get at. The switch for the home folder, below, is another one: it widens what agents can change, and the fence stays, with Core's files and keys closed.
+
+**How to see it.** The interface does not show it. Each start of Core writes one line in `~/.workstation/logs/core.log`: `agents run inside the fence`, or a warning, `agents run without a fence, so they could answer for you`, with the reason. In the second case Core still starts and agents still work, unprotected ([What it does not stop](#what-it-does-not-stop)).
+
+**What is not in it.** Core itself, Claude Code itself, and the MCP servers and plugins the owner added to Claude Code ([Reach](claude-code.md#reach)). The commands Claude Code runs for an agent are in it.
 
 Inside, what is there to read is as usual, except as listed here. What can be changed is in the next section.
 
@@ -213,5 +221,5 @@ What this leaves open: without bubblewrap the fence is not there, and an agent's
 - **Other sign-ins of the owner's.** Agents can use git, gh and the keyring, which is what makes them useful.
 - **What the graphics card and the bus still give.** A program on the graphics card shares it with the desktop, and rests on the driver to keep the two apart. The keyring gives any program in the fence every password in it, and notifications can be shown that look like another program's.
 - **Harm that needs no yes,** such as deleting a project's files or stopping Core.
-- **A computer without bubblewrap,** with it only in a folder of the owner's, or where the system forbids it. Programs run without the fence there and can change every file; only the file tools keep to the places above. Preferences, About says so, and so does the log. Without `xdg-dbus-proxy` the fence stands, and the keyring cannot be reached inside it.
+- **A computer without bubblewrap,** with it only in a folder of the owner's, or where the system forbids it. Programs run without the fence there and can change every file; only the file tools keep to the places above. Only the log says so. Without `xdg-dbus-proxy` the fence stands, and the keyring cannot be reached inside it.
 - **X11 programs** on a desktop where the X server listens on an abstract socket.

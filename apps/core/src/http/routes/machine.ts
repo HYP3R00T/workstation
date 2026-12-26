@@ -12,7 +12,6 @@ import {
 } from "@workstation/protocol";
 import { signedInAs } from "../../auth/auth.ts";
 import { givenIn } from "../../conversation/host/recording.ts";
-import { fenceState } from "../../fence/fence.ts";
 import { aboutInfo } from "../../machine/about.ts";
 import { findCommands } from "../../machine/commands.ts";
 import { licences } from "../../machine/licences.ts";
@@ -21,17 +20,11 @@ import { Programs } from "../../machine/programs.ts";
 import { RequestError } from "../../shared/errors.ts";
 import { type Api, ownersYes } from "../router.ts";
 
-const unfenced = () => {
-  const fence = fenceState();
-  return fence.on ? {} : { unfenced: fence.why };
-};
-
 export function machineRoutes({ on, options }: Api): void {
   const { conversation, preferences, updates } = options;
   on("GET", "/api/about", async () => ({
     ...(await aboutInfo()),
     ...(await options.folders?.()),
-    ...unfenced(),
   }));
   on("GET", "/api/licences", async () => ({ licences: await licences() }));
   // Updates: the last check (the status bar's), a check now, and Update now, which runs apart from Core.
