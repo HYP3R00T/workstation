@@ -88,7 +88,9 @@ export function StatusBar({
       // urgent fact, is left to the Activity screen.
       className="flex h-7 min-w-0 shrink-0 items-center gap-0.5 overflow-hidden border-border/70 border-t bg-sidebar px-2 text-xs text-muted-foreground"
     >
-      {status === "live" ? null : (
+      {/* Core is away for a moment during an update, which has its own entry. */}
+      {status === "live" ||
+      (updates.running && status !== "signed-out") ? null : (
         <span role="status" className="flex items-center gap-1.5 px-1.5">
           <StatusDot
             tone={CONNECTION[status].tone}
