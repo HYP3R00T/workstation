@@ -12,7 +12,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { undo } from "./actions.tsx";
 import { putAway, showIn, turnTo } from "./kept.ts";
 import { retryStudio, screensToCome, useStudios } from "./runtime.ts";
-import { select } from "./selection.ts";
+import { dropSelection } from "./selection.ts";
 
 export function StudioMain() {
   const { list, view, loaded } = useStudios();
@@ -22,10 +22,9 @@ export function StudioMain() {
     view?.screen === ""
       ? studio?.added.screens[0]
       : studio?.added.screens.find((item) => item.id === view?.screen);
-  // What was selected on a screen is not selected once another is open. Before the next one shows, as one that stayed
-  // loaded says at once what is selected on it.
+  // What was pointed at on a screen does not go with a message written on another.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the screen is the trigger
-  useLayoutEffect(() => () => select(undefined), [view?.studio, screen?.id]);
+  useLayoutEffect(() => dropSelection, [view?.studio, screen?.id]);
   const id = studio?.info.id;
   // Ctrl+Z takes back the last change to the studio's data; in a field it stays the field's own.
   useEffect(() => {

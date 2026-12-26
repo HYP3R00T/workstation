@@ -25,8 +25,8 @@ import {
   useState,
 } from "react";
 import {
+  dropSelection,
   pick,
-  select,
   usePicks,
   useSelection,
 } from "@/features/studios/selection.ts";
@@ -66,7 +66,7 @@ export function PagePanel({ conversationId }: { conversationId: number }) {
   const here = selection?.studio === PAGE_STUDIO && selection.screen === url;
   // On another page they are not there.
   // biome-ignore lint/correctness/useExhaustiveDependencies: leaving the page is the reason.
-  useEffect(() => () => select(undefined), [url, conversationId]);
+  useEffect(() => dropSelection, [url, conversationId]);
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">

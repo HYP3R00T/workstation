@@ -374,7 +374,7 @@ export const StudioStreamEvent = z.discriminatedUnion("kind", [
 
 export type StudioStreamEvent = z.infer<typeof StudioStreamEvent>;
 
-/** What the person has selected on a studio's screen or pointed at on a page, sent with a message. */
+/** What the person pointed at on a studio's screen, a widget or a page, sent with a message. */
 export const StudioSelection = z.object({
   studio: z.string().max(100),
   /** The studio's screen, or the page's address when `studio` is PAGE_STUDIO. */

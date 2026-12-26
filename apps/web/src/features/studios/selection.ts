@@ -1,13 +1,12 @@
-// What a studio's open screen says is selected, and what the person pointed at on a screen, a widget or a page. It goes with the next message, once; the person can take it off first.
+// What the person pointed at on a studio's screen, a widget or a page, and nothing they did not point at. It goes with
+// the next message, once; the person can take it off first.
 import type { PagePart, StudioSelection } from "@workstation/protocol";
 import { useSyncExternalStore } from "react";
 
 let selection: StudioSelection | undefined;
-/** The one that was sent or taken off: it stays away until something else is selected. */
-let done: string | undefined;
 const listeners = new Set<() => void>();
 
-/** What makes up the selection when the person pointed at it. */
+/** What makes up the selection, one for each press. */
 let picks: readonly PagePart[] = [];
 let pointing = false;
 
@@ -20,28 +19,19 @@ function set(
   for (const listener of listeners) listener();
 }
 
-export function select(next: StudioSelection | undefined): void {
-  const key = JSON.stringify(next);
-  if (key === JSON.stringify(selection)) return;
-  if (key !== undefined && key === done) return;
-  done = undefined;
-  set(next);
-}
-
-/** The person took it off, or it went with a message. */
+/** The person took it off or left the screen, or it went with a message. */
 export function dropSelection(): void {
-  done = JSON.stringify(selection);
-  set(undefined);
+  if (selection !== undefined) set(undefined);
 }
 
-/** Adds what the person pointed at to what they pointed at before, on the same screen. */
+/** Adds what the person pointed at to what they pointed at before, on the same screen. Pointing is then over. */
 export function pick(studio: string, screen: string, part: PagePart): void {
   const same = selection?.studio === studio && selection.screen === screen;
   const all = [
     ...(same ? picks : []).filter(({ detail }) => detail !== part.detail),
     part,
   ];
-  done = undefined;
+  pointing = false;
   set(
     {
       studio,
@@ -58,7 +48,7 @@ export function pick(studio: string, screen: string, part: PagePart): void {
   );
 }
 
-/** Whether a press on a studio's screen or a widget picks what is there. */
+/** Whether the next press on a studio's screen or a widget picks what is there. */
 export function setPointing(next: boolean): void {
   pointing = next;
   for (const listener of listeners) listener();

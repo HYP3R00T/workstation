@@ -1,4 +1,5 @@
-// Turns on pointing: a press on the open screen or on a widget then picks what is there, for the person's next message.
+// Turns on pointing: the next press on the open screen or on a widget picks what is there, for the person's next
+// message, and turns it off again.
 import { IconButton } from "@workstation/ui";
 import { MousePointerClickIcon } from "lucide-react";
 import { useEffect } from "react";

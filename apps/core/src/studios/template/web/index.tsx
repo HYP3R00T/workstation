@@ -28,7 +28,7 @@ export default function activate(ctx: StudioWebContext) {
     useEffect(() => setTicked(undefined), [items]);
     const item = items?.find(({ id }) => id === chosen);
 
-    // "This" in the person's next message is the item they clicked.
+    // When the person points at a part, the agent also hears which item is selected.
     useEffect(() => {
       ctx.select(item && { label: item.text, detail: `item ${item.id}` });
     }, [item]);
