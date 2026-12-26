@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { FOLD_TOGGLED } from "./FoldedText.tsx";
 import type { useConversation } from "./use-conversation.ts";
 
 type Shown = Pick<
@@ -41,13 +42,19 @@ export function useTranscriptScroll({
   };
 
   // Stay at the bottom while the user is there; keep the view still when older messages are added above it.
-  const onScroll = () => {
+  const onScroll = useCallback(() => {
     const element = scroller.current;
     if (!element) return;
     pinned.current =
       element.scrollHeight - element.scrollTop - element.clientHeight < 80;
     setAwayFromEnd(!pinned.current);
-  };
+  }, []);
+  // Opening a long message leaves the newest one further down: what comes in must not take the owner there.
+  useEffect(() => {
+    const element = scroller.current;
+    element?.addEventListener(FOLD_TOGGLED, onScroll);
+    return () => element?.removeEventListener(FOLD_TOGGLED, onScroll);
+  }, [onScroll]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs whenever the content changes size.
   useLayoutEffect(() => {
     const element = scroller.current;

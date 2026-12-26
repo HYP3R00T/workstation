@@ -238,7 +238,7 @@ export function Chat({
                 onScroll={onScroll}
                 className="h-full overflow-x-hidden overflow-y-auto"
               >
-                <div className="mx-auto flex max-w-3xl min-w-0 flex-col gap-6 px-5 pt-6 pb-10">
+                <div className="@container/chat mx-auto flex max-w-3xl min-w-0 flex-col gap-6 px-5 pt-6 pb-10">
                   <div
                     ref={top}
                     className="text-center text-xs text-muted-foreground empty:-mb-6 empty:h-0"
