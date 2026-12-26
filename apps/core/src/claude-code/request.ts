@@ -43,8 +43,9 @@ export function readRequest(messages: Message[]): Request {
     for (const [name, text] of Object.entries(message.sections ?? {}))
       if (text === null) sections.delete(name);
       else sections.set(name, text);
-    for (const tool of message.toolsAdded ?? []) tools.set(tool.name, tool);
+    // A tool that was changed, such as in its description, is in both: removed as it was, and added as it is now.
     for (const tool of message.toolsRemoved ?? []) tools.delete(tool.name);
+    for (const tool of message.toolsAdded ?? []) tools.set(tool.name, tool);
   }
   return {
     instructions: [base, ...sections.values()]
