@@ -47,6 +47,7 @@ import {
   elapsedWork,
   finalAnswer,
   splitActivity,
+  workingFor,
   workTime,
 } from "./work-groups.ts";
 
@@ -67,7 +68,8 @@ export function AgentTurn({
   liveTools = [],
   working = false,
   waiting = false,
-  startedAt,
+  busySince,
+  earlier = [],
   loadFull,
   onBranch,
   onRetry,
@@ -81,7 +83,10 @@ export function AgentTurn({
   liveTools?: Live["tools"];
   working?: boolean;
   waiting?: boolean;
-  startedAt?: number | undefined;
+  /** When the conversation began to work, while it does. */
+  busySince?: number | undefined;
+  /** The conversation's items, to tell this answer's time from that of the one before it. */
+  earlier?: readonly Item[];
   loadFull: (id: number) => Promise<void>;
   onBranch?: (at: number, edited?: string) => void;
 }) {
@@ -323,7 +328,11 @@ export function AgentTurn({
             parts={activity}
             took={elapsedWork(items)}
             status={status}
-            startedAt={startedAt}
+            running={
+              busySince === undefined
+                ? undefined
+                : (now) => workingFor(items, earlier, busySince, now)
+            }
           />
         ) : null}
         {reply.map((part) => (
@@ -369,29 +378,30 @@ function WorkGroup({
   parts,
   took,
   status,
-  startedAt,
+  running,
 }: {
   parts: readonly Part[];
   took: number | undefined;
   status: string;
-  startedAt?: number | undefined;
+  /** How long it has worked at a moment, while it does. */
+  running: ((now: number) => number) | undefined;
 }) {
   const current = parts
     .flatMap((part) => part.work ?? [])
     .findLast((step) => step.running);
   const [now, setNow] = useState(Date.now);
+  const ticking = status === "Working" && running !== undefined;
   useEffect(() => {
-    if (status !== "Working" || startedAt === undefined) return;
+    if (!ticking) return;
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, [status, startedAt]);
+  }, [ticking]);
+  const soFar = ticking ? running(now) : 0;
   const title =
     status === "Worked" && took !== undefined
       ? `Worked for ${workTime(took)}`
-      : status === "Working" &&
-          startedAt !== undefined &&
-          now - startedAt >= 1000
-        ? `Working for ${workTime(now - startedAt)}`
+      : soFar >= 1000
+        ? `Working for ${workTime(soFar)}`
         : status;
   const line = (
     <TraceLine>

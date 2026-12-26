@@ -135,8 +135,10 @@ export class Runs extends HostPart {
           task.signals?.some((signal) => signal.startsWith(ASK_SIGNAL)) ??
           false;
         const known = activity.get(task.conversationId);
+        // Each step of an answer is a task of its own: the work began with the first of them, not with the one that runs.
+        const begun = known ?? this.activity.get(task.conversationId);
         activity.set(task.conversationId, {
-          since: Math.min(known?.since ?? now, task.since),
+          since: Math.min(begun?.since ?? now, task.since),
           waiting: (known?.waiting ?? false) || waiting,
           parked:
             known?.parked === true ||
