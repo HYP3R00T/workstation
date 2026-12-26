@@ -36,11 +36,14 @@ if (args[0] === "--version") {
 // An account added in Workstation is signed in to when a test writes who it is.
 const who = join(home, "who");
 const added = home.includes("claude-accounts");
+/** The owner's own is signed in until this is there. */
+const out = join(home, "signed-out");
 if (args[0] === "auth" && args[1] === "logout") {
-  rmSync(who, { force: true });
+  if (added) rmSync(who, { force: true });
+  else writeFileSync(out, "");
   process.exit(0);
 }
-if (args[0] === "auth" && added && !existsSync(who)) {
+if (args[0] === "auth" && (added ? !existsSync(who) : existsSync(out))) {
   print({ loggedIn: false, authMethod: "none", configDirectory: home });
   process.exit(1);
 }

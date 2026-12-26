@@ -3,13 +3,13 @@
 import {
   AddAccount,
   AddProvider,
-  CheckClaudeAccount,
   type ClaudeAccountsUsage,
   ExtraModelKind,
   LoginAnswer,
   ModelOptions,
   ModelRef,
   NameClaudeAccount,
+  OneClaudeAccount,
   OwnModelChange,
   PreferencesPatch,
   StartLogin,
@@ -44,9 +44,20 @@ export function modelsRoutes({ on, options }: Api): void {
   on("POST", "/api/claude-code/accounts", () => ({
     id: options.claudeCode.addAccount(),
   }));
-  on("DELETE", "/api/claude-code/accounts/:id", (_, id) =>
-    options.claudeCode.removeAccount(id),
-  );
+  on("DELETE", "/api/claude-code/accounts", async (c) => {
+    const { id } = await c.body(OneClaudeAccount);
+    const next = await options.claudeCode.removeAccount(id);
+    if (next !== undefined)
+      await preferences.patch({
+        revision: preferences.get().revision,
+        set: { "claudeCode.account": next === "" ? null : next },
+      });
+    options.subscriptions.forgetAccount(
+      CLAUDE_CODE,
+      id,
+      options.claudeCode.used,
+    );
+  });
   on("PUT", "/api/claude-code/account-name", async (c) => {
     const { id, name } = await c.body(NameClaudeAccount);
     options.claudeCode.nameAccount(id, name);
@@ -69,7 +80,7 @@ export function modelsRoutes({ on, options }: Api): void {
   };
   on("GET", "/api/claude-code/usage", plans);
   on("POST", "/api/claude-code/usage", async (c) => {
-    const { id } = await c.body(CheckClaudeAccount);
+    const { id } = await c.body(OneClaudeAccount);
     const windows = await options.claudeCode.planUse(id);
     // Another one may have been chosen meanwhile, so which is in use is asked now.
     options.subscriptions.told(

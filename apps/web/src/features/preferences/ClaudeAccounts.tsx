@@ -11,6 +11,7 @@ import {
 } from "@workstation/ui";
 import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { ConfirmDialog, type ConfirmSpec } from "@/components/dialogs.tsx";
 import { runInTerminal } from "@/features/terminal/panel.ts";
 import { call } from "@/lib/api.ts";
 import { accountName, useClaudeAccount } from "@/state/mode.ts";
@@ -29,6 +30,7 @@ export function ClaudeAccounts({
   const { account: used, setAccount } = useClaudeAccount();
   const [error, setError] = useState<string>();
   const [naming, setNaming] = useState<string>();
+  const [confirm, setConfirm] = useState<ConfirmSpec>();
   const waiting = accounts.some(({ signIn }) => signIn !== undefined);
   useEffect(() => {
     if (!waiting) return;
@@ -41,6 +43,22 @@ export function ClaudeAccounts({
     setError(await call(method, `/api/claude-code/${path}`, body));
     reload();
   };
+  const remove = (one: ClaudeCodeAccount) =>
+    setConfirm({
+      title: `Sign out of ${accountName(one)}?`,
+      description:
+        one.id === ""
+          ? "Your terminal's `claude` uses this account too and will ask you to sign in again."
+          : "Your conversations stay. To use it again, add it and sign in.",
+      confirm: "Sign out",
+      run: async () => {
+        const problem = await call("DELETE", "/api/claude-code/accounts", {
+          id: one.id,
+        });
+        reload();
+        return problem;
+      },
+    });
   const rename = (one: ClaudeCodeAccount, name: string) => {
     setNaming(undefined);
     if (name.trim() !== (one.name ?? ""))
@@ -56,7 +74,9 @@ export function ClaudeAccounts({
       >
         <IconButton
           label="Add an account"
-          disabled={waiting}
+          disabled={accounts.some(
+            ({ id, signIn }) => id !== "" && signIn !== undefined,
+          )}
           onClick={() => void change("POST", "accounts")}
         >
           <PlusIcon />
@@ -72,7 +92,7 @@ export function ClaudeAccounts({
               ? one.name === undefined
                 ? undefined
                 : one.account
-              : one.id === ""
+              : one.signIn === undefined
                 ? "Run `claude` in a terminal and sign in there."
                 : "Sign in opens Claude Code's own sign-in in the terminal. Pick the other account in the browser."
           }
@@ -128,10 +148,10 @@ export function ClaudeAccounts({
                   Sign in
                 </Button>
               )}
-              {one.id === "" || one.id === used ? null : (
+              {one.id === "" && !one.signedIn ? null : (
                 <IconButton
                   label="Sign out and remove"
-                  onClick={() => void change("DELETE", `accounts/${one.id}`)}
+                  onClick={() => remove(one)}
                 >
                   <Trash2Icon />
                 </IconButton>
@@ -140,6 +160,7 @@ export function ClaudeAccounts({
           )}
         </SettingsRow>
       ))}
+      <ConfirmDialog spec={confirm} onClose={() => setConfirm(undefined)} />
     </>
   );
 }

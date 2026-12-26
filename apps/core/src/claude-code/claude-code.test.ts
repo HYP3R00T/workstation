@@ -627,18 +627,33 @@ test("another account can be added and switched to, and the conversation goes on
     502,
   );
 
-  assert.equal(
-    (await request("DELETE", `/api/claude-code/accounts/${added}`)).status,
-    409,
-  );
+  const remove = async (id: string) =>
+    (await request("DELETE", "/api/claude-code/accounts", { id })).status;
   await set({ "claudeCode.account": null });
   assert.deepEqual(await used(), [12, 34]);
   assert.match(await tell(id, "and back"), /and back/);
-  assert.equal(
-    (await request("DELETE", `/api/claude-code/accounts/${added}`)).status,
-    200,
+
+  // Any can be signed out of, the one in use too: another one answers then, and with none left it asks for a sign-in.
+  const own = join(account, "signed-out");
+  assert.equal(await remove(""), 200);
+  assert.equal(existsSync(own), true);
+  assert.deepEqual(
+    (await accounts()).map((one) => one.account),
+    ["work@example.com"],
   );
+  assert.match(await tell(id, "still here"), /still here/);
+  assert.equal(await remove(added), 200);
+  assert.equal(await remove(added), 404);
   assert.equal(existsSync(join(place, "who")), false);
+  const [left, ...more] = await accounts();
+  assert.equal(left?.signedIn, false);
+  assert.match(left?.signIn ?? "", /^'.+' auth login$/);
+  assert.equal(more.length, 0);
+  assert.equal(await used(), undefined);
+  // Signed in to again, maybe with another account: what was known of the plan is gone.
+  rmSync(own);
+  assert.equal((await accounts())[0]?.signedIn, true);
+  assert.deepEqual(await used(), [undefined, undefined]);
   assert.equal((await accounts()).length, 1);
 });
 

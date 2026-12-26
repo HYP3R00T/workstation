@@ -281,8 +281,11 @@ export const NameClaudeAccount = z.object({
   name: z.string().trim().max(60),
 });
 
-/** `POST /api/claude-code/usage`: asks Claude Code how much of this account's plan is used, which no model answers. */
-export const CheckClaudeAccount = z.object({ id: z.string() });
+/**
+ * `POST /api/claude-code/usage` asks Claude Code how much of this account's plan is used, which no model answers.
+ * `DELETE /api/claude-code/accounts` signs out of it and takes it off the list.
+ */
+export const OneClaudeAccount = z.object({ id: z.string() });
 
 /** The installed Claude Code, as Preferences shows it. Its sign-in is its own: Workstation only reads who is signed in. */
 export const ClaudeCodeStatus = z.object({

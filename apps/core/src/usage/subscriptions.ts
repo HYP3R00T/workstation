@@ -287,6 +287,11 @@ export class Subscriptions {
     this.#seen(keyOf(provider, account, used), windows);
   }
 
+  /** An account was signed out of: another one may come in its place. */
+  forgetAccount(provider: string, account: string, used: string): void {
+    this.forget(keyOf(provider, account, used));
+  }
+
   /** Waits for the last write; for closing. */
   async close(): Promise<void> {
     await this.#saving;

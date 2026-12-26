@@ -21,6 +21,9 @@ const PATIENCE = 20_000;
 /** A plugin may have to be fetched first. */
 const INSTALLING = 120_000;
 
+/** Its programs cannot change the owner's own Claude Code. */
+const IN_DEV = process.env.WORKSTATION_DEV !== undefined;
+
 type Said = { code: number; out: string };
 
 /**
@@ -203,7 +206,7 @@ export class ClaudeProgram {
     return value;
   }
 
-  /** The owner's own account first, then those they added. */
+  /** The owner's own account first, then those they added. Their own is left out while it is signed out and not needed. */
   async #list(
     { command, auth }: Known,
     again: boolean,
@@ -218,7 +221,18 @@ export class ClaudeProgram {
           : { signIn: signInWith(command, folder) }),
       };
     });
-    return [this.#accountOf("", auth), ...(await Promise.all(added))];
+    const others = await Promise.all(added);
+    if (auth.loggedIn !== true && others.length > 0 && this.used !== "")
+      return others;
+    return [
+      {
+        ...this.#accountOf("", auth),
+        ...(auth.loggedIn === true || IN_DEV
+          ? {}
+          : { signIn: signInWith(command) }),
+      },
+      ...others,
+    ];
   }
 
   #accountOf(id: string, auth: Auth): ClaudeCodeAccount {
@@ -269,14 +283,16 @@ export class ClaudeProgram {
     return this.#accounts.add();
   }
 
-  /** Has Claude Code sign out of it, and takes it off the list. */
-  async removeAccount(id: string): Promise<void> {
-    const folder = this.#accounts?.folder(id);
-    if (folder === undefined) throw new RequestError(404, "No such account.");
-    if (folder === this.#account)
+  /**
+   * Has Claude Code sign out of it, and takes it off the list. The owner's own `claude` is signed out in their terminal
+   * too. Gives the account to go on with when it was the one in use: another one somebody is signed in to, if any.
+   */
+  async removeAccount(id: string): Promise<string | undefined> {
+    if (!this.#has(id)) throw new RequestError(404, "No such account.");
+    if (id === "" && IN_DEV)
       throw new RequestError(
         409,
-        "Agents use this account. Switch to another one first.",
+        "Workstation Dev cannot change your terminal's Claude Code. Remove it in the installed Workstation, or run `claude auth logout`.",
       );
     const command = await this.command();
     if (command === undefined)
@@ -284,18 +300,24 @@ export class ClaudeProgram {
         409,
         "Claude Code was not found, so it cannot sign out.",
       );
-    const { loggedIn } = await this.#authOf(command, folder, true);
-    if (loggedIn === true) {
-      const { code } = await this.#run(
-        command,
-        ["auth", "logout"],
-        this.#envOf(folder),
-      );
-      if (code !== 0)
+    const inUse = this.used === id;
+    const env = this.#envOf(this.#accounts?.folder(id));
+    const signedIn = async () =>
+      parsed<Auth>((await this.#run(command, ["auth", "status"], env)).out, {})
+        .loggedIn === true;
+    if (await signedIn()) {
+      await this.#run(command, ["auth", "logout"], env);
+      if (await signedIn())
         throw new RequestError(502, "Claude Code could not sign out of it.");
     }
-    this.#auths.delete(folder);
-    this.#accounts?.remove(id);
+    if (id === "") this.#known = undefined;
+    else {
+      this.#auths.delete(this.#accounts?.folder(id) ?? "");
+      this.#accounts?.remove(id);
+    }
+    if (!inUse) return undefined;
+    const { accounts } = await this.status();
+    return accounts.find((one) => one.signedIn)?.id ?? "";
   }
 
   /** What it says about itself, read again after a minute or when asked. */
@@ -417,6 +439,8 @@ export class ClaudeProgram {
 
   /** For the page. */
   async status({ again = false } = {}): Promise<ClaudeCodeStatus> {
+    // A sign-in may have come since.
+    if (this.#last?.auth.loggedIn === false) this.#known = undefined;
     const known = await this.known(again);
     if (known === undefined) return { installed: false, accounts: [] };
     const accounts = await this.#list(known, again);
@@ -442,8 +466,8 @@ export class ClaudeProgram {
 
 const quoted = (text: string) => `'${text.replaceAll("'", "'\\''")}'`;
 /** Claude Code's own sign-in, for the owner to run in a terminal. */
-const signInWith = (command: string, folder: string) =>
-  `CLAUDE_CONFIG_DIR=${quoted(folder)} ${quoted(command)} auth login`;
+const signInWith = (command: string, folder?: string) =>
+  `${folder === undefined ? "" : `CLAUDE_CONFIG_DIR=${quoted(folder)} `}${quoted(command)} auth login`;
 
 function parsed<T>(text: string, otherwise: T): T {
   try {
