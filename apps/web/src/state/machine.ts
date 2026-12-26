@@ -10,6 +10,7 @@ import type {
 } from "@workstation/protocol";
 import { useSyncExternalStore } from "react";
 import { read as fetchJson } from "@/lib/api.ts";
+import { createStore } from "@/lib/store.ts";
 import { usePreferences } from "./preferences.tsx";
 
 /** The CPU use from which the bar and its pop-up turn to the warning colour. */
@@ -101,6 +102,17 @@ export function useSubscriptions(): SubscriptionUsage[] {
 
 /** Reads them again now, once something changed what they say. */
 export const readSubscriptions = subscriptions.read;
+
+const changes = createStore(0);
+
+/** Counts what Core said of changes in them, for what reads them by itself. */
+export const usePlanChanges = changes.use;
+
+/** Core said that they changed. */
+export function plansChanged(): void {
+  changes.set(changes.get() + 1);
+  void readSubscriptions();
+}
 
 /** The share used from which new work goes to another subscription, or another Claude account. */
 export function useSwitchAt(): number {

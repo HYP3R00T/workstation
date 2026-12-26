@@ -2,8 +2,6 @@
 import type { PlanNews as News } from "@workstation/protocol";
 import { useEffect, useRef } from "react";
 import { planNewsText } from "@/features/usage/usage-text.ts";
-import { readSubscriptions } from "@/state/machine.ts";
-import { useClaudeAccount } from "@/state/mode.ts";
 import { tell, useWays } from "@/state/notifications.ts";
 import { useShell } from "@/state/shell.ts";
 
@@ -15,11 +13,6 @@ export function PlanNews({ news }: { news: News | undefined }) {
   const now = useShell();
   const shell = useRef(now);
   shell.current = now;
-  const { account } = useClaudeAccount();
-  const id = news?.id;
-  // What the page shows of the plans is older than the news, or another account's.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: both ask for a fresh read.
-  useEffect(() => void readSubscriptions(), [id, account]);
   useEffect(() => {
     if (ways === undefined || news === undefined) return;
     if (localStorage.getItem(TOLD) === news.id) return;

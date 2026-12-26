@@ -14,6 +14,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import type {
   ClaudeAccountsUsage,
   ClaudeCodeStatus,
@@ -35,14 +36,18 @@ import {
   allItems,
   assistantText,
   client,
+  EventStream,
   send,
   signIn,
   until,
 } from "../testing/helpers.ts";
 import type { HelperAgent } from "./helpers.ts";
+import { limitHeaders } from "./models.ts";
+import { askOnce } from "./one-shot.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "ws-claude-"));
 const account = join(folder, "account");
+const FAKE = join(import.meta.dirname, "../testing/fake-claude.ts");
 let core: RunningCore;
 let cookie: string;
 const request = client(() => ({ url: core.url, cookie }));
@@ -144,10 +149,7 @@ beforeAll(async () => {
   await start();
   await set({
     "agents.runsOn": "claude-code",
-    "claudeCode.command": join(
-      import.meta.dirname,
-      "../testing/fake-claude.ts",
-    ),
+    "claudeCode.command": FAKE,
   });
 });
 afterAll(async () => {
@@ -371,6 +373,58 @@ test("how much of the plan is used is shown, and near its limit work stays on Cl
   ]);
   const id = await make();
   assert.match(await tell(id, "still you?"), /^Heard: [\s\S]*still you\?/);
+});
+
+test("a page hears of the plan's use while the answer still runs, and not of what did not change", async () => {
+  const used = async () =>
+    (
+      await request<{ subscriptions: SubscriptionUsage[] }>(
+        "GET",
+        "/api/usage/subscriptions",
+      )
+    ).body.subscriptions.find(({ provider }) => provider === "claude-code")
+      ?.windows[0]?.usedPercent;
+  const id = await make();
+  await tell(id, "PLAN 0.21");
+  await sleep(1100);
+  const page = await EventStream.open(core.url, cookie);
+  try {
+    const told = () => page.events.filter(({ type }) => type === "plans");
+    await tell(id, "PLAN 0.21 again");
+    await sleep(1100);
+    assert.equal(told().length, 0);
+    const answer = tell(id, 'SOON 0.5\nNAT Bash {"command":"sleep 3"}');
+    await page.next("plans");
+    assert.equal(await used(), 50);
+    assert.equal((await info(id))?.busy, true);
+    await answer;
+    await until(() => told().length === 2);
+    assert.equal(await used(), 21);
+  } finally {
+    await page.close();
+  }
+});
+
+test("a small question of Core's own tells the plan's use too", async () => {
+  const told: Record<string, unknown>[] = [];
+  await askOnce({
+    command: FAKE,
+    env: { ...process.env, CLAUDE_CONFIG_DIR: account } as Record<
+      string,
+      string
+    >,
+    cwd: folder,
+    model: "opus",
+    effort: undefined,
+    system: "",
+    content: [{ type: "text", text: "SOON 0.7" }],
+    signal: undefined,
+    onLimits: (info) => told.push(info),
+  });
+  assert.equal(
+    limitHeaders(told[0] ?? {})["anthropic-ratelimit-unified-5h-utilization"],
+    "0.7",
+  );
 });
 
 test("it summarizes where Preferences, the project or the conversation says", async () => {

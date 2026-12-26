@@ -6,6 +6,7 @@
 //   on another signed-in subscription, until the limit resets. From `switchAt` percent used, only conversations not
 //   already running on it move. The conversation's chosen model is never changed, and a paid API key is never used instead.
 import { readFile } from "node:fs/promises";
+import { isDeepStrictEqual } from "node:util";
 import {
   baseProvider,
   resetNote,
@@ -55,6 +56,8 @@ const keyOf = (provider: string, account: string, used: string) =>
   account === used ? provider : parked(provider, account);
 const HOUR = 60 * 60_000;
 const BUCKET = 10 * 60_000;
+/** Pages hear of changes this often at most: several conversations can each bring one with every answer. */
+const TELL_EVERY = 1000;
 export type SubscriptionsOptions = {
   path: string;
   models: Pick<MutableModels, "streamSimple" | "getModel" | "getProvider">;
@@ -85,6 +88,10 @@ export class Subscriptions {
   #saving: Promise<void> | undefined;
   /** Whether a write is due that will have what changes now. */
   #due = false;
+  readonly #listeners = new Set<() => void>();
+  /** Runs for a while after they were told; what changes meanwhile is told at its end. */
+  #told: NodeJS.Timeout | undefined;
+  #untold = false;
 
   private constructor(
     options: SubscriptionsOptions,
@@ -103,6 +110,23 @@ export class Subscriptions {
       .then((text) => JSON.parse(text) as Record<string, Record_>)
       .catch(() => ({}));
     return new Subscriptions(options, records);
+  }
+
+  /** Tells of every change in how much is used, until the returned function is called. */
+  subscribe(listener: () => void): () => void {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
+  }
+
+  #tell(): void {
+    this.#untold = this.#told !== undefined;
+    if (this.#untold) return;
+    for (const listener of this.#listeners) listener();
+    this.#told = setTimeout(() => {
+      this.#told = undefined;
+      if (this.#untold) this.#tell();
+    }, TELL_EVERY);
+    this.#told.unref();
   }
 
   /** What the Usage page shows for each of these signed-in providers that is a subscription. */
@@ -168,6 +192,7 @@ export class Subscriptions {
   forget(provider: string): void {
     delete this.#records[provider];
     this.#save();
+    this.#tell();
   }
 
   /** Another account of the provider answers from now on: what is known of each one's limits is kept apart. */
@@ -179,6 +204,7 @@ export class Subscriptions {
     };
     delete this.#records[parked(provider, to)];
     this.#save();
+    this.#tell();
   }
 
   /** One account's plan, with `used` the account that answers now. */
@@ -300,11 +326,13 @@ export class Subscriptions {
     const before = this.#used(provider);
     const record = this.#record(provider);
     const first = (record.windows ?? []).length === 0;
+    const same = isDeepStrictEqual(record.windows, windows);
     record.windows = windows;
     record.checkedAt = this.#now();
     const used = this.#used(provider);
     const high = this.#highOf(provider);
     this.#save();
+    if (!same) this.#tell();
     if (before >= high || used < high) return;
     this.#options.log.warn(
       `${provider}: ${Math.round(used)}% of the plan used`,
@@ -379,6 +407,7 @@ export class Subscriptions {
     }
     record.standIn = ref;
     this.#save();
+    this.#tell();
   }
 
   /** The model a request starts on: another subscription's when its own is out, or nearly and it is not on it yet. */
@@ -470,6 +499,7 @@ export class Subscriptions {
             const news = key === provider && record.out === undefined;
             record.out = limit;
             this.#save();
+            this.#tell();
             if (news)
               this.#options.onHigh?.(provider, { out: true, first: false });
             next = await this.#other(asked, tried, Number.POSITIVE_INFINITY);

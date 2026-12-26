@@ -5,6 +5,7 @@ import { placeOf } from "@/features/navigation/places.ts";
 import { leadsOut } from "@/features/studios/frame-paths.ts";
 import { listen } from "@/features/studios/runtime.ts";
 import { request } from "@/lib/api.ts";
+import { usePlanChanges } from "@/state/machine.ts";
 import { WidgetPlaceContext } from "./place.ts";
 
 const EVERY_MS = 60_000;
@@ -14,6 +15,8 @@ const QUIET_MS = 1_000;
 export const isApp = (path: string) => path.startsWith("/api/");
 /** These follow the workspace, whose changes the page is told of at once. */
 const LIVE = /^\/api\/(workspace|activity)(\?|$)/;
+/** Core says when this one changed. */
+const PLANS = /^\/api\/usage\/subscriptions(\?|$)/;
 
 /**
  * Reads each of `paths` now and as it changes, and tells the frame. Returns what was read, as text, and why nothing may
@@ -96,6 +99,11 @@ export function useWidgetReads(
       for (const path of paths) if (LIVE.test(path)) void read(path);
     }, QUIET_MS);
   }, [live, workspace, paths, read]);
+  const plans = usePlanChanges();
+  useEffect(() => {
+    if (plans === 0) return;
+    for (const path of paths) if (PLANS.test(path)) void read(path);
+  }, [plans, paths, read]);
   return {
     known: useCallback(() => [...texts.current.values()], []),
     refused: paths.every((path) => isApp(path) && path in no)

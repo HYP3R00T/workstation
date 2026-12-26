@@ -176,6 +176,7 @@ export class ClaudeCode {
       return answerOnce(
         await this.#command(),
         this.program.env,
+        this.program.used,
         model,
         request,
         options,

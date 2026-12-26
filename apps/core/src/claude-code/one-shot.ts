@@ -11,7 +11,7 @@ import type {
 } from "../engine/ai.ts";
 import { held } from "../fence/hold.ts";
 import { emptyAnswer, finish, sayWhole, whyFailed } from "./answer.ts";
-import { effortOf } from "./models.ts";
+import { effortOf, tellLimits } from "./models.ts";
 import { type Block, blocksOf, type Request, wordsOf } from "./request.ts";
 
 export type OneShot = {
@@ -23,6 +23,8 @@ export type OneShot = {
   system: string;
   content: Block[];
   signal: AbortSignal | undefined;
+  /** Told what it says of the plan's limits. */
+  onLimits?: (info: Record<string, unknown>) => void;
 };
 export type Reply = {
   text: string;
@@ -66,13 +68,17 @@ export function askOnce(asked: OneShot): Promise<Reply> {
       errors = (errors + part.toString("utf8")).slice(-2000);
     });
     createInterface({ input: child.stdout }).on("line", (line) => {
-      if (!line.startsWith('{"') || !line.includes('"result"')) return;
+      if (!line.startsWith('{"') || !/"(result|rate_limit_event)"/.test(line))
+        return;
       const said = JSON.parse(line) as {
         type: string;
         result?: string;
         is_error?: boolean;
         usage?: Record<string, number>;
+        rate_limit_info?: Record<string, unknown>;
       };
+      if (said.type === "rate_limit_event")
+        asked.onLimits?.(said.rate_limit_info ?? {});
       if (said.type !== "result") return;
       reply = {
         text: said.result ?? "",
@@ -98,6 +104,7 @@ export function askOnce(asked: OneShot): Promise<Reply> {
 export async function answerOnce(
   command: string,
   env: Record<string, string>,
+  account: string,
   model: Model<Api>,
   request: Request,
   options: SimpleStreamOptions | undefined,
@@ -118,6 +125,7 @@ export async function answerOnce(
           : blocksOf(message),
     ),
     signal: options?.signal,
+    onLimits: (info) => void tellLimits(info, account, model, options),
   });
   const answer = emptyAnswer(model);
   const { usage } = answer;

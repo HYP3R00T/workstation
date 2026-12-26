@@ -76,6 +76,8 @@ export const ServerEvent = z.discriminatedUnion("type", [
   z.object({ type: z.literal("providers"), state: ProviderState }),
   z.object({ type: z.literal("preferences"), preferences: Preferences }),
   z.object({ type: z.literal("workspace"), workspace: Workspace }),
+  /** What is used of a subscription changed: read it again. */
+  z.object({ type: z.literal("plans") }),
   /** The studios: at first, and when one comes, goes or is switched. */
   z.object({ type: z.literal("studios"), list: StudioList }),
   /** One studio changed, or its Core part sent its screens an event. */

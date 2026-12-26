@@ -26,6 +26,7 @@ A page hears of changes on live lines, `GET /api/events?conversation=<id>`: one 
 - `live`: busy or idle, running tools, queued messages, questions waiting, why the last answer failed.
 - `text`: the answer as it is written, with the position each piece goes at. A page whose text does not fit asks for a new snapshot.
 - `workspace`, `providers` and the like, whenever they change.
+- `plans`: how much of a subscription is used changed, at most once a second. It carries nothing; the page reads the numbers again, as it also does each minute.
 - `ping` every 10 seconds. A page that hears nothing for 25 seconds connects again. A client more than 4 MB behind is cut off and connects again.
 
 Messages come in pages of 30, older ones as the owner scrolls up. Long texts come cut (a tool's output at 2,000 characters, an answer at 20,000) and are fetched whole on asking.
