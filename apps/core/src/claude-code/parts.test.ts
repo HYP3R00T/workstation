@@ -14,6 +14,7 @@ import {
   marks,
   meanwhile,
   newSince,
+  readRequest,
   withdrawn,
 } from "./request.ts";
 import { neverRan, parseTranscript } from "./transcript.ts";
@@ -70,6 +71,21 @@ test("a tool that was switched on is told by the name it has in Claude Code", ()
     newNames(new Set(["read"]), new Set(["read", "edit", "browser"])),
     ["Edit", "mcp__ws__browser"],
   );
+});
+
+test("a tool whose description changed stays; one that was taken away goes", () => {
+  const tool = (name: string, description: string) => ({ name, description });
+  const messages = [
+    { toolsAdded: [tool("bash", "old"), tool("trace", "old")] },
+    {
+      toolsRemoved: [tool("bash", "old"), tool("trace", "old")],
+      toolsAdded: [tool("bash", "new")],
+    },
+  ].map(
+    (change) =>
+      ({ role: "system", content: "", ...change }) as unknown as Message,
+  );
+  assert.deepEqual(readRequest(messages).tools, [tool("bash", "new")]);
 });
 
 test("a session is given what is new, unless what it knows is no longer how the talk begins", () => {
