@@ -1,6 +1,6 @@
 // The start of the status bar: the logo of what the agents run on, with the menu that changes it, and beside it, with
-// several Claude accounts, the one that answers and a menu of its own. Both settings are in Preferences, Models &
-// providers, too.
+// several Claude accounts, the one that answers and a menu of its own. Preferences, Models & providers has the
+// switch of the program too, and adds and names the accounts.
 import {
   type ClaudeCodeStatus,
   claudeAccountName,
@@ -18,6 +18,7 @@ import {
 } from "@workstation/ui";
 import { ChevronUpIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { AccountPlan } from "@/components/AccountPlan.tsx";
 import { ModeIcon } from "@/features/models/ModeIcon.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
 import {
@@ -95,13 +96,12 @@ export function ModeMenu() {
               disabled={!one.signedIn && one.id !== account}
               className="pr-2 *:data-[slot=dropdown-menu-radio-item-indicator]:hidden"
             >
+              <AccountPlan account={one} />
               <span className="truncate">
                 {claudeAccountName(accounts, one.id)}
               </span>
-              <Aside>
-                {one.id === account ? <ChosenDot /> : null}
-                {one.signedIn ? (one.plan ?? "API key") : "Not signed in"}
-              </Aside>
+              {one.id === account ? <ChosenDot /> : null}
+              <Aside>{one.signedIn ? undefined : "Not signed in"}</Aside>
             </DropdownMenuRadioItem>
           ))}
         </Menu>
@@ -113,7 +113,7 @@ export function ModeMenu() {
 /** At the right edge of a row, so it lines up in all of them. */
 const Aside = ({ children }: { children: ReactNode }) =>
   children === undefined ? null : (
-    <span className="ml-auto flex shrink-0 items-center gap-2 pl-4 font-normal text-muted-foreground text-xs">
+    <span className="ml-auto shrink-0 pl-4 font-normal text-muted-foreground text-xs">
       {children}
     </span>
   );

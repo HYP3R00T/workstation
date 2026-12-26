@@ -1,5 +1,6 @@
-// Preferences › Models & providers › Claude Code: the Claude accounts agents can answer with, one row each, and which one does. Each is
-// signed in to by Claude Code itself, in the terminal panel; Workstation only starts that.
+// Preferences › Models & providers › Claude Code: the Claude accounts agents can answer with, one row each, with a dot on
+// the one that does. The status bar switches between them. Each is signed in to by Claude Code itself, in the terminal
+// panel; Workstation only starts that.
 import {
   type ClaudeCodeAccount,
   claudeAccountName,
@@ -7,6 +8,7 @@ import {
 import {
   Badge,
   Button,
+  ChosenDot,
   ErrorLine,
   IconButton,
   Input,
@@ -20,6 +22,7 @@ import {
   Trash2Icon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { AccountPlan } from "@/components/AccountPlan.tsx";
 import { ConfirmDialog, type ConfirmSpec } from "@/components/dialogs.tsx";
 import { runInTerminal } from "@/features/terminal/panel.ts";
 import { call } from "@/lib/api.ts";
@@ -36,7 +39,7 @@ export function ClaudeAccounts({
   /** Reads them from Core once more, which asks anew about those nobody is signed in to. */
   reload: () => void;
 }) {
-  const { account: used, setAccount } = useClaudeAccount();
+  const { account: used } = useClaudeAccount();
   const [error, setError] = useState<string>();
   const [naming, setNaming] = useState<string>();
   /** Whose email shows: none until asked, as the screen may be shared. */
@@ -80,7 +83,7 @@ export function ClaudeAccounts({
       <SettingsRow
         label={accounts.length > 1 ? "Claude accounts" : "Claude account"}
         data-setting="claudeCode.account"
-        info="Add another account of yours, such as one for work, and switch between them here or in the status bar. Claude Code signs in and keeps the sign-in; Workstation never sees it. Conversations go on when you switch."
+        info="Add another account of yours, such as one for work, and switch between them in the status bar. Claude Code signs in and keeps the sign-in; Workstation never sees it. Conversations go on when you switch."
         hint={<ErrorLine>{error}</ErrorLine>}
       >
         <IconButton
@@ -97,6 +100,7 @@ export function ClaudeAccounts({
         <SettingsRow
           key={one.id}
           indent
+          lead={<AccountPlan account={one} />}
           label={claudeAccountName(accounts, one.id)}
           hint={
             one.signedIn
@@ -108,9 +112,14 @@ export function ClaudeAccounts({
                 : "Sign in opens Claude Code's own sign-in in the terminal. Pick the other account in the browser."
           }
           badges={
-            <Badge variant={one.signedIn ? "secondary" : "destructive"}>
-              {one.signedIn ? (one.plan ?? "API key") : "Not signed in"}
-            </Badge>
+            <>
+              {one.id === used && accounts.length > 1 ? (
+                <ChosenDot label="In use" />
+              ) : null}
+              {one.signedIn ? null : (
+                <Badge variant="destructive">Not signed in</Badge>
+              )}
+            </>
           }
         >
           {naming === one.id ? (
@@ -142,19 +151,6 @@ export function ClaudeAccounts({
               <IconButton label="Rename" onClick={() => setNaming(one.id)}>
                 <PencilIcon />
               </IconButton>
-              {one.id === used ? (
-                <span className="px-3 text-xs text-muted-foreground">
-                  In use
-                </span>
-              ) : one.signedIn ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setAccount(one.id)}
-                >
-                  Use
-                </Button>
-              ) : null}
               {one.signIn === undefined ? null : (
                 <Button
                   size="sm"
