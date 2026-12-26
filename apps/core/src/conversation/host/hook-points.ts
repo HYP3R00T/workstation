@@ -15,6 +15,7 @@ import {
 } from "../../engine/durable.ts";
 import { envelope } from "../../provenance/envelope.ts";
 import { AskSignal, HOOK_SIGNAL } from "../../tools/ask.ts";
+import { shownAlone } from "../../tools/command/about.ts";
 import type { OwnerHooks } from "./owner-hooks.ts";
 
 /** A hook's words reach a model as Core's own: the owner agreed to the hook. */
@@ -97,7 +98,7 @@ export function hookPoints(hooksNow: () => OwnerHooks | undefined) {
             Number(api.conversationId),
             {
               tool: call.name,
-              arguments: call.arguments,
+              arguments: shownAlone(call.name, call.arguments),
               result: (result.output ?? [])
                 .map((part) => (part.type === "text" ? part.text : ""))
                 .join(""),
@@ -191,7 +192,7 @@ async function beforeCall(
   const tool = await hooks.run(
     "before-tool",
     id,
-    { tool: call.name, arguments: call.arguments },
+    { tool: call.name, arguments: shownAlone(call.name, call.arguments) },
     where,
   );
   let args = (tool?.change as Record<string, unknown> | undefined) ?? undefined;

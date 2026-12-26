@@ -1,5 +1,7 @@
 // Claude Code's tools and Workstation's names for them. A step Claude Code takes is shown, switched, recorded and asked
 // about under the name the same step has in Workstation, so a hook on `bash` or a switch for `write` counts in both modes.
+import { shownAlone } from "../tools/command/about.ts";
+
 type Args = Record<string, unknown>;
 
 type Step = {
@@ -116,7 +118,13 @@ export const toolsFor = (offered: ReadonlySet<string>): string[] => [
   "ToolSearch",
 ];
 
-export type Shown = { name: string; args: Args; own: boolean };
+export type Shown = {
+  name: string;
+  args: Args;
+  own: boolean;
+  /** What Claude Code says a command is for: for the owner to read, and no argument of the step. */
+  about?: string;
+};
 
 /** A call as Workstation shows it; undefined for one it does not show. `own`: it is one of Workstation's tools. */
 export function shownAs(name: string, input: Args): Shown | undefined {
@@ -126,14 +134,22 @@ export function shownAs(name: string, input: Args): Shown | undefined {
   const step = STEPS[name];
   return step === undefined
     ? { name: OTHER_STEP, args: { tool: name, input }, own: false }
-    : { name: step.ours, args: step.to(input), own: false };
+    : {
+        name: step.ours,
+        args: step.to(input),
+        own: false,
+        ...(name === "Bash" && typeof input.description === "string"
+          ? { about: input.description }
+          : {}),
+      };
 }
 
 /** Claude Code's input, with the arguments Workstation's hooks left. */
 export function inputFrom(name: string, input: Args, args: Args): Args {
   const step = STEPS[name];
   if (step?.back === undefined) return input;
-  return JSON.stringify(step.to(input)) === JSON.stringify(args)
+  return JSON.stringify(step.to(input)) ===
+    JSON.stringify(shownAlone(step.ours, args))
     ? input
     : step.back(input, args);
 }

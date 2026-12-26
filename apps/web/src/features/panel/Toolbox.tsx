@@ -2,7 +2,7 @@
 // git, a terminal, its processes, its sub-agents, its setup), each row saying what is inside before you
 // click; a row opens its view in the same panel, with a way back. "Start" makes a side chat or a fork in one click.
 
-import type { Item, UsageSummary, Workspace } from "@workstation/protocol";
+import type { UsageSummary } from "@workstation/protocol";
 import { IconButton, PanelHeader } from "@workstation/ui";
 import {
   ActivityIcon,
@@ -16,15 +16,19 @@ import {
   SquareTerminalIcon,
   XIcon,
 } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useContext, useEffect, useRef } from "react";
 import { PagePanel } from "@/features/browser/PagePanel.tsx";
+import {
+  ActivityPanel,
+  type ActivitySource,
+} from "@/features/chat/ActivityPanel.tsx";
 import { FileViewer } from "@/features/files/viewer.tsx";
 import { SetupPanel, type SetupTarget } from "@/features/setup/SetupPanel.tsx";
 import { toggleTerminal, useTerminalOpen } from "@/features/terminal/panel.ts";
 import { UsesPanel } from "@/features/uses/UsesPanel.tsx";
 import { useChangedFiles } from "@/state/changes.ts";
 import { useShell } from "@/state/shell.ts";
-import { type ToolboxView, useToolbox } from "@/state/toolbox.ts";
+import { PaneContext, type ToolboxView, useToolbox } from "@/state/toolbox.ts";
 import { closeFile, useViewedFile } from "@/state/viewed-file.ts";
 import { placeOf } from "@/state/workspace.ts";
 import { AgentsTab } from "./AgentsTab.tsx";
@@ -37,24 +41,22 @@ import { StartCard, Tool } from "./toolbox-parts.tsx";
 type View = ToolboxView;
 
 export function Toolbox({
-  conversationId,
-  workspace,
-  items,
+  conversation,
   setup,
   usage,
   onSideChat,
   onFork,
 }: {
-  conversationId: number | undefined;
-  workspace: Workspace | undefined;
-  items: readonly Item[];
+  conversation: ActivitySource;
   setup: SetupTarget;
   usage: UsageSummary | undefined;
   onSideChat: (() => void) | undefined;
   onFork: (() => void) | undefined;
 }) {
+  const { conversationId, workspace, items } = conversation;
   const shell = useShell();
   const toolbox = useToolbox();
+  const split = useContext(PaneContext) !== undefined;
   const view = toolbox.view;
   const setView = toolbox.setView;
   const viewed = useViewedFile();
@@ -88,6 +90,18 @@ export function Toolbox({
       <XIcon />
     </IconButton>
   );
+  if (view === "activity")
+    return (
+      <ActivityPanel
+        key={conversationId}
+        conversation={conversation}
+        covers={split || shell.narrow}
+        onClose={() => {
+          toolbox.toggle(false);
+          setView(undefined);
+        }}
+      />
+    );
   if (view === "uses" && conversationId !== undefined)
     return (
       <UsesPanel
@@ -259,4 +273,5 @@ const TITLES: Record<View, string> = {
   agents: "Sub-agents",
   setup: "Setup",
   uses: "Can use",
+  activity: "Activity",
 };

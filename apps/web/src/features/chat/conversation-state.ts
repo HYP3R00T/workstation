@@ -65,6 +65,7 @@ type Action =
     }
   | { type: "workspace"; workspace: Workspace }
   | { type: "items"; items: Item[] }
+  | { type: "finished"; items: readonly { id: number; at: number }[] }
   | { type: "live"; live: Live }
   | { type: "text"; text: { generation: string; text: string } }
   | { type: "older"; page: Page }
@@ -106,7 +107,17 @@ export function saveOutbox(key: string, outbox: Outgoing[]): void {
 }
 
 function withItems(items: Map<number, Item>, added: Item[]): Map<number, Item> {
-  const fresh = added.filter((item) => !items.has(item.id));
+  // One that is known is kept, as all of its text may have been loaded, but for when its work ended.
+  const fresh = added.flatMap((item) => {
+    const known = items.get(item.id);
+    if (known === undefined) return [item];
+    return known.kind === "assistant" &&
+      item.kind === "assistant" &&
+      known.workFinishedAt === undefined &&
+      item.workFinishedAt !== undefined
+      ? [{ ...known, workFinishedAt: item.workFinishedAt }]
+      : [];
+  });
   // The same map when there is nothing new, so that the transcript is not sorted and drawn again for it.
   if (fresh.length === 0) return items;
   const next = new Map(items);
@@ -222,6 +233,15 @@ export function reducer(state: State, action: Action): State {
         items,
         outbox: settleOutbox(state.outbox, items.values(), state.live),
       };
+    }
+    case "finished": {
+      const items = new Map(state.items);
+      for (const { id, at } of action.items) {
+        const item = items.get(id);
+        if (item?.kind === "assistant")
+          items.set(id, { ...item, workFinishedAt: at });
+      }
+      return { ...state, items };
     }
     case "live":
       return {

@@ -40,9 +40,7 @@ export function SidePane({
       }}
       toolbox={
         <Toolbox
-          conversationId={id}
-          workspace={conversation.workspace}
-          items={conversation.items}
+          conversation={conversation}
           setup={{ kind: "conversation", id, busy: info?.busy ?? false }}
           usage={conversation.live.usage}
           onSideChat={undefined}

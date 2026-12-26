@@ -14,6 +14,7 @@ import { unsent } from "@/state/prefill.ts";
 import { failureText } from "@/state/run-state.ts";
 import { AgentMessage } from "./AgentTurn.tsx";
 import { AskCard } from "./AskCard.tsx";
+import { LONG_TEXT } from "./activity.ts";
 import { ErrorGroupRow } from "./ErrorGroupRow.tsx";
 import { Notice } from "./transcript-parts.tsx";
 
@@ -92,6 +93,9 @@ export function LiveView({
 }) {
   const [now, setNow] = useState(Date.now());
   const retryAt = live.generation?.retryAt;
+  // Whether a short text is the answer shows only when the turn ends or a step follows. Until then it is in the line
+  // over the answer and in the panel, so that nothing shows here and goes again.
+  const long = (text?.text.length ?? 0) > LONG_TEXT;
   useEffect(() => {
     if (retryAt === undefined) return;
     const timer = setInterval(() => setNow(Date.now()), 500);
@@ -112,10 +116,9 @@ export function LiveView({
             : { onSave: (next: boolean) => onSave(ask.callId, next) })}
         />
       ))}
-      {live.generation !== undefined &&
-      ((text?.text.length ?? 0) > 0 || retryAt !== undefined) ? (
+      {live.generation !== undefined && (long || retryAt !== undefined) ? (
         <AgentMessage>
-          {text === undefined || text.text === "" ? null : (
+          {text === undefined || !long ? null : (
             <div className="streaming">
               <Markdown text={text.text} />
             </div>

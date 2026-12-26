@@ -8,12 +8,19 @@ import {
   ResizablePanelGroup,
 } from "@workstation/ui";
 import { XIcon } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useDefaultLayout } from "react-resizable-panels";
 import { UsesButton } from "@/components/UsesButton.tsx";
+import { ActivityPanel } from "@/features/chat/ActivityPanel.tsx";
 import { PointButton } from "@/features/studios/PointButton.tsx";
 import { UsesPanel } from "@/features/uses/UsesPanel.tsx";
 import { useShell } from "@/state/shell.ts";
+import { showAnswer } from "@/state/shown-answer.ts";
+import {
+  PaneContext,
+  type PaneValue,
+  type ToolboxView,
+} from "@/state/toolbox.ts";
 import { workspaceApi } from "@/state/workspace.ts";
 import type { Conversation } from "./App.tsx";
 import { StudioPill } from "./StudioPill.tsx";
@@ -93,8 +100,27 @@ export function StudioStage({
     lead,
     conversation.selected,
   );
-  /** Whether what the agent can use shows in place of the chat. */
-  const [uses, setUses] = useState(false);
+  /** What shows in place of the chat: what the agent can use, or the steps of an answer. */
+  const [view, setView] = useState<ToolboxView>();
+  const uses = view === "uses";
+  const steps = view === "activity";
+  const pane = useMemo<PaneValue>(
+    () => ({
+      toolbox: {
+        open: view !== undefined,
+        toggle: (next = view === undefined) => {
+          if (!next) setView(undefined);
+        },
+        view,
+        // The other views have no room here.
+        setView: (next) => {
+          if (next === undefined || next === "uses" || next === "activity")
+            setView(next);
+        },
+      },
+    }),
+    [view],
+  );
   const { defaultLayout, onLayoutChanged } = useDefaultLayout({
     id: "workstation.studio.split.v1",
     storage: localStorage,
@@ -111,7 +137,10 @@ export function StudioStage({
           selected={conversation.selected}
           onSelect={conversation.select}
         />
-        <UsesButton open={uses} onToggle={setUses} />
+        <UsesButton
+          open={uses}
+          onToggle={(next) => setView(next ? "uses" : undefined)}
+        />
         <PointButton />
         <IconButton label="Close the chat" onClick={() => onOpenChange(false)}>
           <XIcon />
@@ -119,9 +148,20 @@ export function StudioStage({
       </div>
       <div className="relative min-h-0 flex-1">
         {/* The chat stays as it is under it, with what is half written. */}
-        <div className="h-full" inert={uses}>
-          {ready ? chat : null}
+        <div className="h-full" inert={uses || steps}>
+          <PaneContext.Provider value={pane}>
+            {ready ? chat : null}
+          </PaneContext.Provider>
         </div>
+        {steps ? (
+          <div className="absolute inset-0 z-10 bg-sidebar">
+            <ActivityPanel
+              conversation={conversation}
+              covers
+              onClose={() => setView(undefined)}
+            />
+          </div>
+        ) : null}
         {uses && conversation.selected !== undefined ? (
           <div className="absolute inset-0 z-10 bg-sidebar">
             <UsesPanel
@@ -172,6 +212,12 @@ export function StudioStage({
               problem={problem}
               name={talkName(talks, conversation.selected) ?? name}
               onOpenChat={() => onOpenChange(true)}
+              onOpenSteps={() => {
+                if (conversation.selected !== undefined)
+                  showAnswer(conversation.selected, undefined);
+                setView("activity");
+                onOpenChange(true);
+              }}
             />
           )}
           {open && narrow ? (

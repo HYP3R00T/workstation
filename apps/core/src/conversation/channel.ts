@@ -91,6 +91,8 @@ export class Channel {
   readonly #questions = new Map<string, AskQuestion>();
   /** The background agent each of those calls links its question to, when it names one. */
   readonly #links = new Map<string, number>();
+  /** Answers sent while the run that wrote them still went on, with its tools. */
+  #unfinished: EntryRecord[] = [];
   readonly #askWatch: AskWatch | undefined;
   #asksJson = "";
   /** Tool tasks by call ID in the current round, for delivering answers. */
@@ -127,6 +129,10 @@ export class Channel {
     const value = watch.value;
     this.#lastEntryId = value.entries.at(-1)?.id ?? value.before ?? 0;
     this.#noteQuestions(value.entries);
+    // Its work may go on still. One that ended is told once more, which changes nothing.
+    this.#unfinished = value.entries
+      .filter((entry) => entry.kind === "pi.assistant")
+      .slice(-1);
     this.#updateLive(value, false);
     watch.start(async (call) => {
       if (call.kind === "value") await this.#onView(call.value);
@@ -139,6 +145,9 @@ export class Channel {
 
   async #onView(view: ConversationView): Promise<void> {
     const newest = view.entries.at(-1)?.id ?? view.before ?? 0;
+    const idle =
+      (view.docs["pi.live"] as LiveState | undefined)?.run === undefined;
+    if (newest > this.#lastEntryId || idle) await this.#tellFinished();
     if (newest > this.#lastEntryId) {
       // A window that starts past what was sent means commits were folded together: read the missed ones from storage.
       const fresh =
@@ -148,9 +157,29 @@ export class Channel {
       this.#lastEntryId = newest;
       this.#noteQuestions(fresh);
       const items = await this.#items(fresh);
+      for (const item of items)
+        if (item.kind === "assistant" && item.workFinishedAt === undefined) {
+          const entry = fresh.find(({ id }) => id === item.id);
+          if (entry !== undefined) this.#unfinished.push(entry);
+        }
       if (items.length > 0) this.#broadcast({ type: "items", items });
     }
     this.#updateLive(view, true);
+  }
+
+  /** Tells when the work behind answers that were sent before it ended did end. */
+  async #tellFinished(): Promise<void> {
+    if (this.#unfinished.length === 0) return;
+    const entries = this.#unfinished;
+    const ended = (await this.#items(entries)).flatMap((item) =>
+      item.kind === "assistant" && item.workFinishedAt !== undefined
+        ? [{ id: item.id as number, at: item.workFinishedAt }]
+        : [],
+    );
+    if (ended.length === 0) return;
+    const done = new Set(ended.map(({ id }) => id));
+    this.#unfinished = entries.filter((entry) => !done.has(entry.id));
+    this.#broadcast({ type: "finished", items: ended });
   }
 
   async #items(entries: readonly EntryRecord[], full = false): Promise<Item[]> {
@@ -393,7 +422,8 @@ export class Channel {
     let ready = false;
     const client: Client = (event) => {
       if (ready) send(event);
-      else if (event.type === "items") early.push(event);
+      else if (event.type === "items" || event.type === "finished")
+        early.push(event);
     };
     this.#clients.add(client);
     try {

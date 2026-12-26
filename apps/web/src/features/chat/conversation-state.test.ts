@@ -52,3 +52,38 @@ test("a snapshot with nothing new keeps the messages as they are, and a newer on
   assert.equal(snapshot(page.items).items, opened.items);
   assert.deepEqual([...snapshot([item(4), item(5)]).items.keys()], [3, 4, 5]);
 });
+
+test("an answer that is known learns when its work ended, and keeps the text that was loaded", () => {
+  const known = {
+    kind: "assistant" as const,
+    id: 1,
+    stopReason: "toolUse",
+    blocks: [],
+    workStartedAt: 10,
+  };
+  const start: State = {
+    ...empty,
+    items: new Map([[1, known as unknown as Item]]),
+  };
+  const told = reducer(start, {
+    type: "finished",
+    items: [
+      { id: 1, at: 50 },
+      { id: 9, at: 60 },
+    ],
+  });
+  assert.deepEqual(
+    [...told.items.values()],
+    [{ ...known, workFinishedAt: 50 }],
+  );
+  const again = reducer(start, {
+    type: "items",
+    items: [
+      { ...known, stopReason: "stop", workFinishedAt: 50 } as unknown as Item,
+    ],
+  });
+  assert.deepEqual(
+    [...again.items.values()],
+    [{ ...known, workFinishedAt: 50 }],
+  );
+});

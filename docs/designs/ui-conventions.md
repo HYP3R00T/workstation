@@ -22,6 +22,17 @@ Text stays in menus, in the button that commits a dialog, in answers to an agent
 - A tooltip names an icon that has no word, gives a shortcut, or adds a fact that is not on screen; it never repeats the text it sits on. A text that may be cut short shows whole on hover only while it does not fit (`whenCut` on `Hint`).
 - A title does not repeat the navigation. Pages do not open with a paragraph of introduction; explanations go in tooltips.
 
+## Steps and answers
+
+The chat shows what the owner wrote and what the agent answered. How it got there is one line above the answer, with the time and the number of steps; pressing it opens **Activity** in the side panel. Rajesh asked for this on 2026-12-26: steps, thoughts and remarks between them had made long answers impossible to follow.
+
+- **What is an answer** (`isAnswer` in `features/chat/activity.ts`). The provider's own mark on a text counts first (`phase`, which OpenAI's models send). Without one, a text that ends the turn is the answer, and a text with a step after it says what that step is for: it is the heading of those steps in the panel. A text over 300 characters is always in the chat, whatever follows, and once shown it stays.
+- **While it works** nobody can know yet whether a short text is the answer, so it is not shown in the chat until the turn ends. The line says what happens now, in the agent's words for the step where it gave some.
+- **Always in the chat**: questions, cards, widgets, runs, files made to be looked at, and an error or a stop that ended the turn. When an answer was stopped before it was written, the last thing said stands in its place.
+- **The panel** follows the newest answer until an older one's line is pressed. It groups the steps under what the agent said, and filters them by kind, failures first. A failed step shows the line that says why. Opened, a step has its whole input and output: what the view cuts is loaded from Core, and nothing is dropped from what is stored.
+- **Time** runs from the owner's message to the end of the answer. What of it was spent waiting for the owner is said beside it in the panel. A page that was open learns when each step ended from the event `finished`, since a step is sent while its work still goes on.
+- It stands beside the chat where there is room, and over it, with an arrow back, in a split view, a studio and a narrow window. There it closes by itself when the agent asks something, so that a question is never hidden.
+
 ## Narrow windows
 
 Below 900px a list and the page chosen from it take turns in the main area, never one over the other. The rail opens an area's list, choosing an item shows its page, and the arrow before the page's title (`PageStart`, which every page header draws) goes back to the list. Going to an area any other way shows its page. On a phone, below 640px, the rail lies along the bottom and the status bar shows only while Core is out of reach.

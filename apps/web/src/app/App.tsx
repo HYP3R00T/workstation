@@ -225,9 +225,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
   };
   const toolbox = (
     <Toolbox
-      conversationId={conversation.conversationId}
-      workspace={workspace}
-      items={conversation.items}
+      conversation={conversation}
       setup={setupTarget(conversation)}
       usage={conversation.live.usage}
       onSideChat={

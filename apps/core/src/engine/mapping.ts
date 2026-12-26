@@ -184,7 +184,11 @@ export function toItem(entry: EntryRecord, full = false): Item | undefined {
       const blocks: AssistantBlock[] = [];
       for (const block of message.content) {
         if (block.type === "text")
-          blocks.push({ type: "text", text: clip(block.text, limits.text) });
+          blocks.push({
+            type: "text",
+            text: clip(block.text, limits.text),
+            ...phaseOf(block.textSignature),
+          });
         else if (block.type === "thinking")
           blocks.push({
             type: "thinking",
@@ -262,6 +266,19 @@ export function toItem(entry: EntryRecord, full = false): Item | undefined {
       : noteText(entry.kind, said !== ""),
     ...(said === "" ? {} : { detail: clip(unwrap(said), limits.text) }),
   };
+}
+
+/** What a provider marked a text as, which Pi keeps in the text's signature. */
+export function phaseOf(signature: string | undefined): {
+  phase?: "commentary" | "final_answer";
+} {
+  if (signature?.startsWith("{") !== true) return {};
+  try {
+    const { phase } = JSON.parse(signature) as { phase?: unknown };
+    return phase === "commentary" || phase === "final_answer" ? { phase } : {};
+  } catch {
+    return {};
+  }
 }
 
 /** Whether an entry is the note an agent went on from with `start_afresh`, rather than the owner's reset. */
