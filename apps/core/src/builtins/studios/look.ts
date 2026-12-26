@@ -24,6 +24,9 @@ const LOAD_MS = 20_000;
 const SETTLE_MS = 700;
 const MOST_WORDS = 6_000;
 const MOST_ERRORS = 10;
+/** An answer that takes longer than this is felt as a wait. */
+const SLOW_MS = 100;
+const MOST_SLOW = 8;
 
 const SETUP = "document.querySelector('[data-onboarding-body]')";
 
@@ -42,6 +45,8 @@ export type Sight = {
   close?: boolean;
   /** The frame inside it that has the words and the controls, by its name. */
   frame?: string;
+  /** Says how quick it is, too: each press, and what it asks at addresses that start with this. */
+  timed?: string;
 };
 
 export const refusal = (value: string): ToolExecutionResult<never> => ({
@@ -61,10 +66,12 @@ async function look(
     todo = [],
     close,
     frame,
+    timed,
   }: Sight,
 ): Promise<{
   notes: string[];
   faults: string[];
+  times: string[];
   words: string;
   picture: string;
 }> {
@@ -76,6 +83,7 @@ async function look(
   });
   await page.open(`${visit.url}/${address}`);
   const notes: string[] = [];
+  const times: string[] = [];
   await page.until(`!!(${target} ?? ${instead} ?? ${SETUP})`, LOAD_MS);
   let clip: object | undefined;
   let inside: Page | undefined;
@@ -100,6 +108,7 @@ async function look(
       inside !== undefined
         ? "[document.body]"
         : `[${target}, ...[...document.body.children].filter((item) => item.id !== 'root')].filter(Boolean)`,
+      timed === undefined ? undefined : times,
     );
     if (failed !== undefined) notes.push(failed);
     if (close) {
@@ -109,12 +118,19 @@ async function look(
       await delay(SETTLE_MS);
     }
   } else notes.push(missing);
+  if (timed !== undefined)
+    times.push(
+      ...(await page.run<string[]>(
+        `performance.getEntriesByType('resource').filter(({ name, duration }) => new URL(name).pathname.startsWith(${JSON.stringify(timed)}) && duration > ${SLOW_MS}).sort((a, b) => b.duration - a.duration).slice(0, ${MOST_SLOW}).map(({ name, duration }) => 'answer of ' + new URL(name).pathname.slice(${timed.length}) + ': ' + Math.round(duration) + ' ms')`,
+      )),
+    );
   const { lines, faults } = await (inside ?? page).apart<View>(
     `workstationPage.view(${inside === undefined ? target : "null"} ?? document.querySelector('main') ?? document.body)`,
   );
   return {
     notes,
     faults,
+    times,
     words: linesText(lines),
     picture: await page.picture(clip),
   };
@@ -140,7 +156,7 @@ export async function takeALook(
     try {
       // The app's own files: what they do wrong, and their lines in a stack, are not the studio's.
       const app = `${signedIn.url}/assets/`;
-      const { notes, faults, words, picture, errors } = await withPage(
+      const { notes, faults, times, words, picture, errors } = await withPage(
         { ...SIZE, timeoutMs: LOOK_MS, signal },
         async (page) => ({
           ...(await look(page, signedIn, at)),
@@ -161,6 +177,9 @@ export async function takeALook(
           ? "The page logged no errors."
           : `The page logged ${errors.length === 1 ? "an error" : `${errors.length} errors`}:\n${errors.slice(0, MOST_ERRORS).join("\n")}`,
         ...(faults.length === 0 ? [] : [`Looks broken:\n${faults.join("\n")}`]),
+        ...(times.length === 0
+          ? []
+          : [`How quick it is:\n${times.join("\n")}`]),
         `On the screen:\n${words.slice(0, MOST_WORDS)}`,
       ].join("\n\n");
       return {

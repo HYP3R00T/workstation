@@ -86,7 +86,10 @@ export function workersOf(
         state: !agent.running
           ? { kind: "done" }
           : agent.queued === true
-            ? { kind: "queued" }
+            ? {
+                kind: "queued",
+                ...(agent.waitsForMemory === true ? { forMemory: true } : {}),
+              }
             : waiting
               ? { kind: "waiting" }
               : { kind: "working", since: agent.startedAt },

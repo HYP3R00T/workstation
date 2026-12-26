@@ -114,6 +114,45 @@ describe("scheduler", () => {
     await again.close();
   });
 
+  test("one that is due waits while memory is short, and runs once there is room", async () => {
+    const path = await reset("memory");
+    const scheduler = await open(path);
+    await scheduler.start();
+    await scheduler.create({
+      prompt: "tidy up",
+      when: { kind: "every", amount: 10, unit: "minutes" },
+      where: { kind: "fresh", sectionId: "s1" },
+    });
+    await scheduler.close();
+    clock = T0 + 600_000;
+    let since: number | undefined;
+    runner.admits = (at) => {
+      since = at;
+      return false;
+    };
+    try {
+      const full = await open(path);
+      await full.start();
+      assert.equal(since, clock);
+      assert.deepEqual(sent, []);
+      assert.equal(full.list()[0]?.waitsSince, clock);
+      await full.close();
+    } finally {
+      delete runner.admits;
+    }
+    const again = await open(path);
+    await again.start();
+    // The timer asks again after two seconds.
+    await until(
+      () => (again.list()[0]?.waitsSince === undefined ? true : undefined),
+      5_000,
+      "its next time",
+    );
+    assert.equal(sent.length, 1);
+    assert.equal(again.list()[0]?.nextAt, T0 + 1_200_000);
+    await again.close();
+  });
+
   test("missed: run once late by default, skip when asked, a one-off always runs", async () => {
     const path = await reset("missed");
     const scheduler = await open(path);

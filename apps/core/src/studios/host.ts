@@ -18,6 +18,7 @@ import type {
 } from "@workstation/protocol";
 import type { StudioManifest, StudioRequest } from "@workstation/studio-api";
 import type { ConversationHost } from "../conversation/host.ts";
+import { room } from "../fence/room.ts";
 import type { Logger } from "../logging/logger.ts";
 import type { Media } from "../media/media.ts";
 import type { SecretStore } from "../secrets/store.ts";
@@ -86,6 +87,7 @@ export class StudioHost {
   /** Scans one after another, never two at once. */
   #scans: Promise<void> = Promise.resolve();
   #looking: NodeJS.Timeout | undefined;
+  #untidy = () => {};
   readonly #listeners = new Set<Listener>();
 
   private constructor(options: StudioHostOptions, config: StudioConfig) {
@@ -137,6 +139,9 @@ export class StudioHost {
     // One that is slow to start does not hold up Core.
     await Promise.race([host.scan(), delay(OPEN_MS)]);
     if (options.watch !== false) host.#lookLater();
+    host.#untidy = room.tidies(() => {
+      for (const { core } of host.#entries.values()) core.tidy();
+    });
     return host;
   }
 
@@ -528,6 +533,7 @@ export class StudioHost {
     this.#closed = true;
     for (const entry of this.#entries.values()) entry.close();
     clearTimeout(this.#looking);
+    this.#untidy();
     await Promise.all([...this.#entries.values()].map((it) => it.stop()));
     await this.#scans;
   }

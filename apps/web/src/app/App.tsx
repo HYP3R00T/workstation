@@ -32,6 +32,7 @@ import { ShortcutSheet } from "@/features/palette/ShortcutSheet.tsx";
 import { Toolbox } from "@/features/panel/Toolbox.tsx";
 import { ProjectPage } from "@/features/projects/ProjectPage.tsx";
 import { SchedulesPage } from "@/features/schedules/SchedulesPage.tsx";
+import { KeptStudios } from "@/features/studios/KeptStudios.tsx";
 import {
   openStudio,
   screensToCome,
@@ -324,6 +325,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
   return (
     <CommandProvider userRules={preferences.preferences?.keybindings}>
       <WidgetPlaceContext.Provider value={widgetPlace}>
+        <KeptStudios />
         <ShellLayout
           primary={<Rail needsYou={needsYouCount} />}
           backdrop={(activity, tab) =>

@@ -27,6 +27,7 @@ import {
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { requestAgent } from "@/state/open-agent.ts";
+import { FOR_MEMORY } from "@/state/run-state.ts";
 import { useShell } from "@/state/shell.ts";
 import { useOpenToolbox } from "@/state/toolbox.ts";
 import { type Worker, type WorkerState, workersOf } from "./workers.ts";
@@ -46,7 +47,9 @@ function chipLabel(state: WorkerState): string {
     ? `Failed: ${failureText(state.reason)}`
     : state.kind === "done"
       ? "Done"
-      : STATUS[chipStatus(state)].label;
+      : state.kind === "queued" && state.forMemory === true
+        ? FOR_MEMORY
+        : STATUS[chipStatus(state)].label;
 }
 
 /** This conversation's subagents, read again when a live task starts or ends. */

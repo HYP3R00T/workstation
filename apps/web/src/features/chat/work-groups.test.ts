@@ -6,6 +6,7 @@ import {
   finalAnswer,
   splitActivity,
   turns,
+  workingFor,
   workTime,
 } from "./work-groups.ts";
 
@@ -71,6 +72,25 @@ test("elapsed time combines retries without counting a run twice or inventing ol
   assert.equal(elapsedWork([first, second, { ...second, id: 4 }]), 190_000);
   assert.equal(workTime(190_000), "3m 10s");
   assert.equal(elapsedWork([reply(2)]), undefined);
+});
+
+test("the time of an answer under way goes on through its steps", () => {
+  const step = (id: number, from: number, to: number, stop = "toolUse") => ({
+    ...reply(id, stop),
+    workStartedAt: from,
+    workFinishedAt: to,
+  });
+  const steps = [step(2, 1000, 20_000), step(3, 20_000, 50_000)];
+  assert.equal(workingFor([], [], 1000, 4000), 3000);
+  assert.equal(workingFor(steps, steps, 1000, 61_000), 60_000);
+  // Asked for while the answer before was written: it counts from the end of that one.
+  const before = step(1, 1000, 30_000, "stop");
+  assert.equal(workingFor([], [before], 1000, 32_000), 2000);
+  const own = [step(4, 30_000, 40_000)];
+  assert.equal(workingFor(own, [before, ...own], 1000, 45_000), 15_000);
+  // Stopped, and going on later: the pause between is not work.
+  const stopped = [step(5, 1000, 11_000, "aborted")];
+  assert.equal(workingFor(stopped, stopped, 100_000, 105_000), 15_000);
 });
 
 test("initial and follow-up handoffs are visible once, outside activity, without changing provenance", () => {

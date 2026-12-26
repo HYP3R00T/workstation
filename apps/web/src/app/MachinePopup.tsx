@@ -42,6 +42,23 @@ export function MachinePopup({ machine }: { machine: MachineLoad }) {
         max={machine.memoryTotal}
         text={(value) => gigabytes(value)}
       />
+      {detail?.work === undefined ? null : (
+        <div className="flex flex-col gap-1.5">
+          <Line label="Agents and studios" warn={detail.work.short}>
+            {detail.work.most === undefined
+              ? gigabytes(detail.work.used)
+              : memoryText(detail.work.used, detail.work.most)}
+          </Line>
+          {detail.work.most === undefined ? null : (
+            <ThinBar share={detail.work.used / detail.work.most} />
+          )}
+          {detail.work.short ? (
+            <span className="text-muted-foreground">
+              New background work waits until some is free.
+            </span>
+          ) : null}
+        </div>
+      )}
       {diskUsed === undefined || diskTotal === undefined ? null : (
         <div className="flex flex-col gap-1.5">
           <Line label="Disk">

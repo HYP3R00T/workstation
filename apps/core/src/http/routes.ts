@@ -9,6 +9,7 @@ import { connectionsRoutes } from "./routes/connections.ts";
 import { conversationsRoutes } from "./routes/conversations.ts";
 import { filesRoutes } from "./routes/files.ts";
 import { hooksRoutes } from "./routes/hooks.ts";
+import { limitsRoutes } from "./routes/limits.ts";
 import { machineRoutes } from "./routes/machine.ts";
 import { mediaRoutes } from "./routes/media.ts";
 import { modelsRoutes } from "./routes/models.ts";
@@ -59,6 +60,7 @@ export function apiRoutes(
     studiosRoutes,
     widgetsRoutes,
     machineRoutes,
+    limitsRoutes,
     usageRoutes,
     modelsRoutes,
     mediaRoutes,

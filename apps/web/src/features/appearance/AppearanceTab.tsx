@@ -340,7 +340,7 @@ function ReadingRows() {
       </SettingsRow>
       <SettingsRow
         label="Animations"
-        info="Spinners, the face's eyes, panels sliding, the scene's fade."
+        info="The face's eyes, panels sliding, the scene's fade. Loading icons always turn."
       >
         <Segmented
           label="Animations"

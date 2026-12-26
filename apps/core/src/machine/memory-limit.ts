@@ -2,10 +2,11 @@
 // and can be kept from filling the memory.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { held, isHeld } from "../fence/hold.ts";
 import { systemProgram } from "../fence/system-programs.ts";
 
 /** What a browser an agent opens and all its pages may use together. */
-const MOST_MEMORY = "1500M";
+const MOST_BYTES = 1500 * 1024 ** 2;
 
 /** The command, with what comes before its arguments. `most`: the memory it may use, with all it starts. */
 export function scoped(
@@ -35,6 +36,8 @@ export function scoped(
   ];
 }
 
-/** Runs the browser with a memory limit. */
+/** Runs the browser with a memory limit, inside the one of all that agents run. */
 export const limited = (command: string): [string, string[]] =>
-  scoped(command, MOST_MEMORY);
+  isHeld()
+    ? held([command, []], {}, { memory: MOST_BYTES, whole: true })
+    : scoped(command, `${MOST_BYTES}`);

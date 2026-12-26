@@ -4,14 +4,19 @@
 // bundle, which takes React, the shared UI and the icons from here.
 import type { PagePart, StudioInfo } from "@workstation/protocol";
 import type { Component, StudioWebContext } from "@workstation/studio-api";
-import { ErrorBoundary, errorReports, TooltipProvider } from "@workstation/ui";
+import { ErrorBoundary, errorReports } from "@workstation/ui/error-boundary";
+import * as react from "react";
 import {
   createElement,
+  Fragment,
   type FunctionComponent,
+  type ReactNode,
   useEffect,
   useSyncExternalStore,
 } from "react";
-import { createRoot } from "react-dom/client";
+import * as jsx from "react/jsx-runtime";
+import * as dom from "react-dom";
+import * as client from "react-dom/client";
 import "./storage.ts";
 import "@workstation/protocol/in-page";
 import "@workstation/protocol/in-page-pick";
@@ -62,15 +67,18 @@ function closeNetwork(): void {
   document.head.append(policy);
 }
 
-async function shared(app: App): Promise<void> {
-  const [react, jsx, dom, client, ui, icons] = await Promise.all([
-    import("react"),
-    import("react/jsx-runtime"),
-    import("react-dom"),
-    import("react-dom/client"),
-    import("@workstation/ui"),
-    import("lucide-react"),
+/** What is drawn round a part: the tooltips' own, for a studio that uses the app's components. */
+let Around: FunctionComponent<{ children: ReactNode }> = Fragment;
+
+/** Hands the bundle what it takes from here, and loads nothing it does not name: the components and icons are large. */
+async function shared(app: App, code: string): Promise<void> {
+  const named = (name: string) =>
+    code.includes(`__workstationShared["${name}"]`);
+  const [ui, icons] = await Promise.all([
+    named("@workstation/ui") ? import("@workstation/ui") : undefined,
+    named("lucide-react") ? import("every-icon") : undefined,
   ]);
+  if (ui !== undefined) Around = ui.TooltipProvider;
   Object.assign(window, {
     __workstationShared: {
       react,
@@ -112,7 +120,7 @@ async function start(
   { studio, code, css, media, look, part }: ToFrame & { say: "start" },
 ): Promise<void> {
   wear(look);
-  await shared(app);
+  await shared(app, code);
   closeNetwork();
   const style = document.createElement("style");
   style.textContent = css;
@@ -151,10 +159,16 @@ async function start(
   app.say({ say: "added", ...added });
   if (part === undefined) return;
   draw({ studio, look, part });
-  createRoot(document.getElementById("root") as HTMLElement).render(
-    <Part app={app} />,
-  );
+  client
+    .createRoot(document.getElementById("root") as HTMLElement)
+    .render(<Part app={app} />);
 }
+
+/**
+ * How long the first answers may hold back the first sight of it, so that it shows whole instead of empty and then
+ * full. One that takes longer shows what it draws while it waits.
+ */
+const FIRST_MS = 250;
 
 /** The room each has: a card is as high as what it draws, the others as high as their place. */
 const ROOM = {
@@ -172,7 +186,13 @@ function Part({ app }: { app: App }) {
     () => drawn as Drawn,
   );
   useAppliedFonts(look.uiFont, look.codeFont);
-  useEffect(() => app.say({ say: "drawn" }), [app]);
+  useEffect(() => {
+    let live = true;
+    void app.settled(FIRST_MS).then(() => live && app.say({ say: "drawn" }));
+    return () => {
+      live = false;
+    };
+  }, [app]);
   if (part === undefined) return null;
   const name = `${part.kind} ${part.id}`;
   const component = parts.get(name);
@@ -191,7 +211,7 @@ function Part({ app }: { app: App }) {
         }
       : part.props;
   return (
-    <TooltipProvider>
+    <Around>
       <div className={ROOM[part.kind]}>
         <ErrorBoundary key={name} where={`studio ${studio.name}`}>
           {createElement(
@@ -200,7 +220,7 @@ function Part({ app }: { app: App }) {
           )}
         </ErrorBoundary>
       </div>
-    </TooltipProvider>
+    </Around>
   );
 }
 
@@ -235,7 +255,33 @@ function follow(app: App): void {
   ).observe(root);
 }
 
+let seen = true;
+for (const [name, value] of [
+  ["visibilityState", () => (seen ? "visible" : "hidden")],
+  ["hidden", () => !seen],
+] as const) {
+  // The app may be hidden as a whole, too.
+  const own = Object.getOwnPropertyDescriptor(Document.prototype, name)?.get;
+  Object.defineProperty(document, name, {
+    get: () => (seen ? own?.call(document) : value()),
+  });
+}
+
+/** The person left it, or is back: a page hears that as it does in any browser, and out of sight nothing plays. */
+function see(on: boolean): void {
+  if (seen === on) return;
+  seen = on;
+  if (!on)
+    for (const media of document.querySelectorAll<HTMLMediaElement>(
+      "audio, video",
+    ))
+      media.pause();
+  document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+}
+
 window.addEventListener("message", (event) => {
+  if (event.source === window.parent && event.data === "warm")
+    return void Promise.all([import("@workstation/ui"), import("every-icon")]);
   // The first message brings the port; nobody but the page around the frame may send it.
   const [port] = event.ports;
   if (event.source !== window.parent || port === undefined) return;
@@ -245,15 +291,35 @@ window.addEventListener("message", (event) => {
   >();
   const events = new Set<(type: string, data: unknown) => void>();
   let asked = 0;
+  /** What it still waits for: answers, and a page that is being put up. */
+  let waits = 0;
   const say = (message: FromFrame) => port.postMessage(message);
   const app: App = {
     say,
     ask: (what, args) =>
-      new Promise((resolve, reject) => {
-        const id = ++asked;
-        answers.set(id, { resolve, reject });
-        say({ say: "ask", id, what, ...args } as FromFrame);
-      }),
+      app.during(
+        new Promise((resolve, reject) => {
+          const id = ++asked;
+          answers.set(id, { resolve, reject });
+          say({ say: "ask", id, what, ...args } as FromFrame);
+        }),
+      ),
+    during: async (work) => {
+      waits += 1;
+      try {
+        return await work;
+      } finally {
+        waits -= 1;
+      }
+    },
+    settled: async (most) => {
+      const until = Date.now() + most;
+      // Quiet twice in a row: an answer is drawn, or leads to the next question, a moment after it came.
+      for (let quiet = 0; quiet < 2 && Date.now() < until; ) {
+        await new Promise((done) => setTimeout(done, 4));
+        quiet = waits === 0 ? quiet + 1 : 0;
+      }
+    },
     events,
     studio: () => drawn?.studio,
     onStudio: (listener) => {
@@ -280,6 +346,8 @@ window.addEventListener("message", (event) => {
         return workstationPick(
           data.on ? (part) => say({ say: "picked", part }) : undefined,
         );
+      case "shown":
+        return see(data.on);
       case "look":
         wear(data.look);
         return draw({ look: data.look });

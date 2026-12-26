@@ -234,6 +234,7 @@ export function missedText(schedule: Schedule): string | undefined {
 export function nextText(schedule: Schedule, now: number): string {
   if (schedule.done === true) return "Done";
   if (!schedule.enabled) return "Off";
+  if (schedule.waitsSince !== undefined) return "Waiting for memory";
   if (onEvent(schedule.when)) return "Watching";
   return schedule.nextAt === undefined
     ? "No next time"

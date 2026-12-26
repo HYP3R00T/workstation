@@ -45,6 +45,8 @@ export type ToFrame =
   | { say: "point"; on: boolean }
   | { say: "look"; look: Look }
   | { say: "studio"; studio: StudioInfo }
+  /** Whether the person sees it: one they left stays loaded for when they come back (kept.ts). */
+  | { say: "shown"; on: boolean }
   | { say: "event"; type: string; data: unknown }
   | { say: "answer"; id: number; value?: unknown; problem?: string };
 

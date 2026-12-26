@@ -83,6 +83,35 @@ export function elapsedWork(items: readonly Item[]): number | undefined {
   return spans.length === 0 ? undefined : total;
 }
 
+/**
+ * How long the answer under way, `items` of `all`, has taken. `busySince` is when the conversation started to work: before
+ * this answer, when it was asked for while the one before was still being written. What a stopped answer took before it
+ * went on counts too, as it does once it is done.
+ */
+export function workingFor(
+  items: readonly Item[],
+  all: readonly Item[],
+  busySince: number,
+  now: number,
+): number {
+  const own = new Set(items.map((item) => item.id));
+  const ended = all.flatMap((item) =>
+    item.kind === "assistant" &&
+    item.workFinishedAt !== undefined &&
+    !own.has(item.id)
+      ? [item.workFinishedAt]
+      : [],
+  );
+  const since = Math.max(busySince, ...ended);
+  const earlier = items.filter(
+    (item) =>
+      item.kind === "assistant" &&
+      item.workFinishedAt !== undefined &&
+      item.workFinishedAt <= since,
+  );
+  return Math.max(0, now - since) + (elapsedWork(earlier) ?? 0);
+}
+
 export function workTime(ms: number) {
   const seconds = Math.max(0, Math.round(ms / 1000));
   const minutes = Math.floor(seconds / 60);

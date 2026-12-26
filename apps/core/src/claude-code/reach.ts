@@ -102,3 +102,10 @@ export const aboutFence = (
         where,
       )
     : undefined;
+
+/** Makes the input a step runs with. It may have to wait first, which `say` then tells whoever watches it. */
+export type Prepare = (
+  tool: string,
+  input: Record<string, unknown>,
+  say?: (line: string) => void,
+) => Promise<Record<string, unknown>>;

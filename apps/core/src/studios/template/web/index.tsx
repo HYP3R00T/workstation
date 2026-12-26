@@ -22,6 +22,10 @@ export default function activate(ctx: StudioWebContext) {
     const [text, setText] = useState("");
     const [problem, setProblem] = useState<string>();
     const [chosen, setChosen] = useState<number>();
+    /** A tick shows at the press; the list that comes back takes its place. */
+    const [ticked, setTicked] = useState<{ id: number; done: boolean }>();
+    // biome-ignore lint/correctness/useExhaustiveDependencies: a new list is the trigger
+    useEffect(() => setTicked(undefined), [items]);
     const item = items?.find(({ id }) => id === chosen);
 
     // "This" in the person's next message is the item they clicked.
@@ -44,6 +48,12 @@ export default function activate(ctx: StudioWebContext) {
     const add = async (event: FormEvent) => {
       event.preventDefault();
       if (await run(() => ctx.actions.run("add_item", { text }))) setText("");
+    };
+
+    const tick = async (id: number, done: boolean) => {
+      setTicked({ id, done });
+      if (!(await run(() => ctx.api.post("/done", { id, done }))))
+        setTicked(undefined);
     };
 
     return (
@@ -71,30 +81,32 @@ export default function activate(ctx: StudioWebContext) {
           </Empty>
         ) : (
           <ul className="flex flex-col gap-1">
-            {items?.map(({ id, text, done }) => (
-              <li key={id}>
-                <div
-                  className={`flex items-center gap-3 rounded-lg bg-card px-3 text-sm ${id === chosen ? "ring-2 ring-ring" : ""}`}
-                >
-                  <input
-                    type="checkbox"
-                    aria-label={text}
-                    checked={done}
-                    onChange={() =>
-                      void run(() => ctx.api.post("/done", { id, done: !done }))
-                    }
-                  />
-                  <button
-                    type="button"
-                    aria-pressed={id === chosen}
-                    className={`flex-1 py-2 text-left ${done ? "text-muted-foreground line-through" : ""}`}
-                    onClick={() => setChosen(id === chosen ? undefined : id)}
+            {items
+              ?.map((item) =>
+                item.id === ticked?.id ? { ...item, ...ticked } : item,
+              )
+              .map(({ id, text, done }) => (
+                <li key={id}>
+                  <div
+                    className={`flex items-center gap-3 rounded-lg bg-card px-3 text-sm ${id === chosen ? "ring-2 ring-ring" : ""}`}
                   >
-                    {text}
-                  </button>
-                </div>
-              </li>
-            ))}
+                    <input
+                      type="checkbox"
+                      aria-label={text}
+                      checked={done}
+                      onChange={() => void tick(id, !done)}
+                    />
+                    <button
+                      type="button"
+                      aria-pressed={id === chosen}
+                      className={`flex-1 py-2 text-left ${done ? "text-muted-foreground line-through" : ""}`}
+                      onClick={() => setChosen(id === chosen ? undefined : id)}
+                    >
+                      {text}
+                    </button>
+                  </div>
+                </li>
+              ))}
           </ul>
         )}
       </div>

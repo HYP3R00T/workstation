@@ -100,15 +100,14 @@ export async function take(
   const wanted = step.fill ?? step.click ?? step.scroll;
   if (wanted === undefined) return "a step needs click, fill, press or scroll";
   const fields = step.fill !== undefined;
+  const find = `workstationPage.find(${areas}, ${JSON.stringify(wanted)}, ${fields}, ${JSON.stringify(step.text ?? "")})`;
   const found = await page.apart<
-    | { x: number; y: number }
+    | { x: number; y: number; unfocused?: true }
     | { there: readonly string[] }
     | { choices: readonly string[] }
     | { done: true }
     | { covered: string }
-  >(
-    `workstationPage.find(${areas}, ${JSON.stringify(wanted)}, ${fields}, ${JSON.stringify(step.text ?? "")})`,
-  );
+  >(find);
   if ("there" in found)
     return `there is no ${fields ? "field" : "control"} "${wanted}". There are: ${found.there.join(", ") || "none"}`;
   if ("covered" in found)
@@ -116,6 +115,10 @@ export async function take(
   if ("choices" in found)
     return `"${wanted}" has no choice "${step.text ?? ""}". There are: ${found.choices.join(", ")}`;
   if ("x" in found && step.scroll === undefined) {
+    if (found.unfocused) {
+      await page.click(found.x, found.y);
+      await page.apart(find);
+    }
     if (!fields) await page.click(found.x, found.y);
     else if ((step.text ?? "") === "") await take(page, { press: "Backspace" });
     else await page.send("Input.insertText", { text: step.text });
@@ -124,15 +127,45 @@ export async function take(
   return undefined;
 }
 
-/** Takes the steps in order; stops at the first that cannot be taken and says which. */
+/** How long a press may go on changing the page while it is timed, and how long nothing changes before it is over. */
+const TIMED_MS = 2_000;
+const QUIET_MS = 300;
+
+/** When the page first showed something after the last press, and when it was done, in words. */
+async function timeOf(page: Page): Promise<string | undefined> {
+  for (;;) {
+    const seen = await page.apart<
+      { ago: number; first?: number; last?: number } | undefined
+    >("workstationPage.changed()");
+    // It went to another control or nowhere: there was no press.
+    if (seen === undefined) return undefined;
+    const { ago, first, last = 0 } = seen;
+    if (ago < TIMED_MS && (first === undefined || ago - last < QUIET_MS)) {
+      await delay(50);
+      continue;
+    }
+    if (first === undefined) return "nothing changed";
+    const [from, to] = [Math.round(first), Math.round(last)];
+    return `first change after ${from} ms${to - from < 20 ? "" : ago - last < QUIET_MS ? `, still changing after ${TIMED_MS / 1000} s` : `, last after ${to} ms`}`;
+  }
+}
+
+/** Takes the steps in order; stops at the first that cannot be taken and says which. `times` gets how quick each press was. */
 export async function takeAll(
   page: Page,
   all: readonly Step[],
   areas?: string,
+  times?: string[],
 ): Promise<string | undefined> {
   for (const [index, step] of all.entries()) {
+    const press =
+      step.fill === undefined ? (step.press ?? step.click) : undefined;
+    const timed = times !== undefined && press !== undefined;
+    if (timed) await page.apart("workstationPage.watch()");
     const failed = await take(page, step, areas);
     if (failed !== undefined) return `Stopped at step ${index + 1}: ${failed}.`;
+    const time = timed ? await timeOf(page) : undefined;
+    if (time !== undefined) times?.push(`${press}: ${time}`);
   }
   if (all.length > 0) await page.settle(5_000);
   return undefined;

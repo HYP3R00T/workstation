@@ -74,8 +74,11 @@ export const ActivityEvent = z.object({
   id: z.number().int(),
   /** When it ended. */
   at: z.number(),
-  /** An answer that ended, a studio's job that did, a subscription handing its work to another, or Core starting. */
-  kind: z.enum(["answer", "job", "switch", "started"]),
+  /**
+   * An answer that ended, a studio's job that did, a subscription handing its work to another, Core starting, or a
+   * program that Linux ended because agents and studios had used all their memory.
+   */
+  kind: z.enum(["answer", "job", "switch", "started", "memory"]),
   conversationId: ConversationId.optional(),
   /** The conversation's title then, so a deleted one still says what it was. */
   title: z.string(),

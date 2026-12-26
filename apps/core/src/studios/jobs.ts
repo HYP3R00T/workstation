@@ -13,6 +13,9 @@ const MOST_TRIES = 3;
 const KEEP_ENDED = 20;
 /** How long the screens wait to hear of progress again. */
 const TELL_MS = 250;
+/** What a job says of itself while it waits for memory, and how soon it asks again. */
+const WAITS = "Waiting for memory";
+const ASK_AGAIN_MS = 2_000;
 /** How long jobs get to stop when the studio does. */
 const END_MS = 4_000;
 
@@ -36,14 +39,21 @@ export class Jobs {
   #kept: Kept[] = [];
   #saving: Promise<void> = Promise.resolve();
   #telling: NodeJS.Timeout | undefined;
+  readonly #admits: (since: number) => Promise<boolean>;
+  /** Those that ask whether there is memory to start, and those told yes. */
+  readonly #asking = new Set<number>();
+  readonly #let = new Set<number>();
   /** Before `activate` has run, and once the studio stops, nothing starts. */
   #open = false;
 
   constructor(
     file: string,
     tell: (jobs: StudioJobInfo[], ended?: StudioJobInfo) => void,
+    /** Whether one that has waited since then may start now. */
+    admits: (since: number) => Promise<boolean> = async () => true,
   ) {
     this.#file = file;
+    this.#admits = admits;
     this.#tell = tell;
     try {
       this.#kept = JSON.parse(readFileSync(file, "utf8")) as Kept[];
@@ -132,8 +142,35 @@ export class Jobs {
         const same = this.#kept.filter(
           ({ name, state }) => name === job.name && state === "running",
         );
-        if (same.length < (kind.atOnce ?? 1)) this.#run(job, kind);
+        if (same.length >= (kind.atOnce ?? 1)) continue;
+        if (this.#let.delete(job.id)) this.#run(job, kind);
+        else void this.#ask(job);
       }
+    }
+  }
+
+  /** Asks Core whether there is memory for it, until there is. */
+  async #ask(job: Kept): Promise<void> {
+    if (this.#asking.has(job.id)) return;
+    const since = Date.now();
+    this.#asking.add(job.id);
+    try {
+      while (this.#open && job.state === "waiting") {
+        if (await this.#admits(since)) {
+          this.#let.add(job.id);
+          return;
+        }
+        if (job.text !== WAITS) {
+          job.text = WAITS;
+          this.#say();
+        }
+        await new Promise((resolve) => setTimeout(resolve, ASK_AGAIN_MS));
+      }
+    } catch {
+      // Core is gone, and this process ends with it.
+    } finally {
+      this.#asking.delete(job.id);
+      if (this.#let.has(job.id)) this.#next();
     }
   }
 
@@ -143,6 +180,7 @@ export class Jobs {
     job.tries += 1;
     job.startedAt ??= Date.now();
     delete job.progress;
+    if (job.text === WAITS) delete job.text;
     const work = async () => {
       // Written first: a job that ends the process must not be tried for ever.
       await this.#save();

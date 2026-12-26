@@ -39,7 +39,7 @@ Below 900px a list and the page chosen from it take turns in the main area, neve
 - What came of an action the owner just took, or happened elsewhere meanwhile, is a toast: `notify` in `state/notice.ts`, drawn by `components/Toasts.tsx` over the foot of the window on the right. It has one action at most. It goes after 8 seconds, or stays (`stays`) while it needs the owner.
 - News nobody asked for (a conversation asks something, fails or finishes; a new version waits for a restart) goes through `tell` in `state/notifications.ts`, which follows Preferences, Behaviour: in the app, on the desktop, both or neither. With both on, a toast comes while the window is in front and a notification of the computer while it is not. A conversation on screen tells nothing.
 - A toast is never the only place: the Inbox, the count in the status bar and "App update ready" keep what it said. A question's toast goes when the question is answered or opened.
-- Work that runs and cannot be measured, such as an update, shows the turning `Spinner` in place of its icon wherever it is named.
+- Work that runs and cannot be measured, such as an update, shows the turning `Spinner` in place of its icon wherever it is named. Icons that turn while work runs also turn with Animations set to Reduced: standing still, they would say that nothing happens.
 
 ## The same icon for the same action
 
@@ -79,6 +79,7 @@ Every theme meets WCAG AA: 4.5:1 for text and 3:1 for the accent, the focus ring
 
 - What a click will show is read while the pointer rests on the button (`lib/ahead.ts`): a conversation's row (`threadButton`), an area of the rail, a page of Preferences. A new row or page that opens something does the same. Only read this way what may be read freely: pointing never starts a program, wakes a studio, marks something as seen or costs tokens.
 - A page that is opened again within a minute shows its last answer at once and reads it anew (`lib/kept.ts`, behind `useFetched`). Every change made from the page forgets what was kept.
+- The studios used last stay loaded out of sight ([Studios](studios.md#quick-to-open-and-there-when-you-come-back)). To bring in all icons by name, import `every-icon`, never `lucide-react` as a whole: that would put every icon in the code each page loads first.
 - Nothing that takes longer than a frame or two runs in the page itself: Home's places are painted in a worker, and a language's first highlighting waits for a quiet moment.
 - No live blur anywhere (`backdrop-blur`, a `blur` on a picture), which can be drawn anew in every frame. Behind a dialog or a side panel lies a plain dark layer. Pictures behind Home and the welcome are as sharp as their files, and the words over them bring a shadow or a ground of their own. Where a blurred background is wanted, use a picture that is blurred already.
 

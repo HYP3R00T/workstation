@@ -5,6 +5,7 @@ import type { ChildProcess } from "node:child_process";
 import type { Socket } from "node:net";
 import { createInterface } from "node:readline";
 import type { Tool } from "../engine/ai.ts";
+import { room } from "../fence/room.ts";
 import type { Logger } from "../logging/logger.ts";
 import type {
   Door,
@@ -29,6 +30,7 @@ import {
   switchOf,
 } from "./names.ts";
 import { notForHelpers, notForYou, nowOn } from "./notes.ts";
+import type { Prepare } from "./reach.ts";
 import type { Block } from "./request.ts";
 import { beganAt, type Saved, type SavedSessions } from "./saved.ts";
 import { readTranscript, type StepResult, textIn } from "./transcript.ts";
@@ -36,10 +38,7 @@ import { readTranscript, type StepResult, textIn } from "./transcript.ts";
 /** What Workstation decides for a session: read at each step, so a changed switch or yes counts at once. */
 export type Guard = {
   /** The input a step may run with, such as a command inside the fence. Throws with the reason where it may not run. */
-  prepare(
-    tool: string,
-    input: Record<string, unknown>,
-  ): Promise<Record<string, unknown>>;
+  prepare: Prepare;
   /** What to add to a step's result, such as that the fence was in its way. */
   remark(
     tool: string,
@@ -202,20 +201,20 @@ export class Session implements Visitor {
     stderr?.on("data", (part: Buffer) => {
       this.#errors = (this.#errors + part.toString("utf8")).slice(-2000);
     });
-    const gone = () => {
+    const gone = (why?: string) => {
       if (this.dead) return;
       this.dead = true;
       this.#leave();
       this.#ended.keep();
       void this.#settleWaiting();
       for (const { keep } of this.#arrived.values()) keep();
-      this.#say({ type: "gone", result: this.#errors.trim() });
+      this.#say({ type: "gone", result: why ?? this.#errors.trim() });
     };
     this.#process.on("error", (error) => {
       this.#errors = error.message;
       gone();
     });
-    this.#process.on("close", gone);
+    this.#process.on("close", (code) => gone(room.whyEnded(code)));
   }
 
   /** It ended with steps under way: what it saved of them, or that nobody knows. */
@@ -506,7 +505,7 @@ export class Session implements Visitor {
     const early = this.#results.get(id);
     if (early !== undefined || call === undefined)
       return early ?? { content: "It did not run.", isError: true };
-    const ready = await this.#guard.prepare(call.tool, input);
+    const ready = await this.#guard.prepare(call.tool, input, watch);
     call.startedAt = Date.now();
     this.#store.write(this.saved);
     this.#watchers.set(id, watch);

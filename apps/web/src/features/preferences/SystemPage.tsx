@@ -10,6 +10,7 @@ import {
 } from "@workstation/ui";
 import { useOpenInApps } from "@/components/OpenIn.tsx";
 import { DeclaredRows } from "@/components/settings/DeclaredRows.tsx";
+import { WholeLimits } from "@/components/settings/Limits.tsx";
 import { AccountPanel } from "@/features/account/AccountPanel.tsx";
 import { here } from "@/lib/here.ts";
 import { onCoreMachine } from "@/lib/same-machine.ts";
@@ -38,6 +39,7 @@ export function SystemPage({ nickname }: { nickname: string | undefined }) {
           />
         </SettingsGroup>
       </Section>
+      <WholeLimits />
       <BackupSection />
       <Section
         title="Open in"

@@ -46,12 +46,14 @@ if (studios.find((item) => item.id === id)?.enabled && screen !== 'nope') {
 } else main.innerHTML = '<div data-studio-missing>Choose a screen</div>';
 })();
 `;
-const FRAMED = `<!doctype html><body><p>empty</p><button>Fill</button>
+const FRAMED = `<!doctype html><body><p>empty</p><input placeholder="Title"><button>Fill</button>
 <script src="/framed.js"></script>`;
 const FRAMED_SCRIPT = `
 document.querySelector('button').onclick = () => {
-  document.querySelector('p').textContent = 'filled inside ' + self.origin;
+  document.querySelector('p').textContent = 'filled inside ' + self.origin + ' with ' + document.querySelector('input').value;
   console.error('and complained');
+  // Its second half comes later than the look waits after a step.
+  setTimeout(() => document.body.append('later'), 300);
 };
 `;
 
@@ -120,6 +122,7 @@ test("an agent tries a screen and gets a picture, its words and its errors", {
   assert.equal(seen.isError, false, seen.output.text);
   assert.match(seen.output.text, /Saved One/);
   assert.match(seen.output.text, /logged an error:\nsaving went wrong/);
+  assert.match(seen.output.text, /save: first change after \d+ ms/);
   assert.equal(seen.images, 1);
   const sessions = (
     await request<{ sessions: unknown[] }>("GET", "/api/sessions")
@@ -133,11 +136,15 @@ test("a screen in a frame of its own is tried in the same way", {
   const seen = await call("studio_screen", {
     id: "notes",
     screen: "framed",
-    steps: [{ click: "Fill" }],
+    steps: [{ fill: "Title", text: "One" }, { click: "Fill" }],
   });
   assert.equal(seen.isError, false, seen.output.text);
-  assert.match(seen.output.text, /filled inside null/);
+  assert.match(seen.output.text, /filled inside null with One/);
   assert.match(seen.output.text, /and complained/);
+  assert.match(
+    seen.output.text,
+    /Fill: first change after \d+ ms, last after [34]\d\d ms/,
+  );
 });
 
 test("a control that is not the studio's, and a screen that is not there, are said to be missing", {

@@ -50,7 +50,7 @@ Name a file for the one thing it holds, and begin it with a comment that says wh
 | `pack/`, `lifecycle/`, `cli/`          | Making the package; installing, moving and going back; the command `workstation` ([Parts](parts.md))              |
 | `worktrees/`                           | Dev worktrees and finished work                                                                                   |
 | `dev/`                                 | Workstation Dev: its fence, its desktop window, and starting it for Athena ([Development](../development.md#workstation-dev)) |
-| `fence/`                               | What keeps agents' programs and Core's own file reads away from Core's keys ([Safety](safety.md))                 |
+| `fence/`                               | What keeps agents' programs and Core's own file reads away from Core's keys ([Safety](safety.md)), and to their share of the computer ([Limits](limits.md)) |
 | `shared/`                              | Small things several folders need                                                                                 |
 
 ## The web app

@@ -22,7 +22,8 @@ function set(
 
 export function select(next: StudioSelection | undefined): void {
   const key = JSON.stringify(next);
-  if (key === JSON.stringify(selection) || key === done) return;
+  if (key === JSON.stringify(selection)) return;
+  if (key !== undefined && key === done) return;
   done = undefined;
   set(next);
 }

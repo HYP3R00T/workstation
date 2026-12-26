@@ -116,6 +116,8 @@ export const Schedule = z.object({
   /** The next run, or none for one that is off, finished or starts on an event. */
   nextAt: z.number().optional(),
   lastRunAt: z.number().optional(),
+  /** Its run is due, and has waited for memory since then. */
+  waitsSince: z.number().optional(),
   /** What the last run did: `started`, `queued` (the conversation was busy) or `failed`. */
   lastStatus: z.enum(["started", "queued", "failed"]).optional(),
   lastError: z.string().optional(),

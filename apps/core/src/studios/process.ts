@@ -6,6 +6,8 @@ import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { fenced, fenceState } from "../fence/fence.ts";
+import { held } from "../fence/hold.ts";
+import { room } from "../fence/room.ts";
 import type { Sandbox } from "../fence/sandbox.ts";
 import { LITTLE_MEMORY } from "../shared/little-memory.ts";
 import { type CoreSide, Line, type StudioSide } from "./wire.ts";
@@ -62,11 +64,15 @@ export class StudioProcess {
     this.#uses = uses;
     const inFence = fenceState().on;
     // Its own process group, so what it started ends with it.
-    const [program, before] = fenced(
-      process.execPath,
-      ["--enable-source-maps", ...LITTLE_MEMORY],
-      // A computer that cannot make one runs it as it is, which its yes says.
-      { sandbox: inFence ? sandbox : undefined },
+    const [program, before] = held(
+      fenced(
+        process.execPath,
+        ["--enable-source-maps", ...LITTLE_MEMORY],
+        // A computer that cannot make one runs it as it is, which its yes says.
+        { sandbox: inFence ? sandbox : undefined },
+      ),
+      { project: about.project.id, studio: about.id },
+      room.startsStudio(about.id),
     );
     this.#child = fork(RUNNER, [], {
       cwd: about.dataFolder,
@@ -96,6 +102,13 @@ export class StudioProcess {
     this.#watchStuck(stuckMs);
   }
 
+  #ranOut(): string {
+    const { memory } = room.ofStudio(this.#about.id);
+    return memory === undefined
+      ? "Linux ended it for want of memory."
+      : `Linux ended it for want of memory: it reached its limit of ${Math.round(memory / 1024 ** 2)} MB, or its project or all agents and studios together reached theirs. The limits are in Preferences.`;
+  }
+
   async #watchEnd(): Promise<Error> {
     const child = this.#child;
     let ending = "";
@@ -116,6 +129,13 @@ export class StudioProcess {
       child.once("exit", (code, signal) => {
         clearTimeout(closing);
         ending = signal === null ? `exit code ${code}` : `signal ${signal}`;
+        // The fence round it gives a kill inside as a code.
+        if (
+          this.#why === undefined &&
+          (signal === "SIGKILL" || code === 137) &&
+          room.ranOut()
+        )
+          this.#why = new Error(this.#ranOut());
         this.kill();
         if (!child.connected) done();
       });

@@ -14,6 +14,8 @@ export const SubagentInfo = z.object({
   running: z.boolean(),
   /** It waits for others to end before it starts: only so many run at once. */
   queued: z.boolean().optional(),
+  /** While queued: agents and studios use too much memory for it to start now. */
+  waitsForMemory: z.boolean().optional(),
   /** Background: it outlives the answer that started it. */
   background: z.boolean(),
   /** When it started, in milliseconds since the epoch, when that is known. */

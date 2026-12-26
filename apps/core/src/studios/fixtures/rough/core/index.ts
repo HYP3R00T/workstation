@@ -28,6 +28,14 @@ export default async function activate(ctx: StudioContext) {
   ctx.routes.post("/program", () => {
     spawn("sleep", ["600"], { stdio: "ignore" });
   });
+  ctx.routes.post("/fill", async () => {
+    const kept: Buffer[] = [];
+    for (let mb = 0; mb < 600; mb += 10) {
+      kept.push(Buffer.alloc(10 * 1024 ** 2, 1));
+      await new Promise((done) => setTimeout(done, 1));
+    }
+    return kept.length;
+  });
   ctx.jobs.register<{ hold?: number; crash?: boolean }, number>({
     name: "count",
     label: "Count",

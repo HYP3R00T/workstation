@@ -135,8 +135,10 @@ export class Runs extends HostPart {
           task.signals?.some((signal) => signal.startsWith(ASK_SIGNAL)) ??
           false;
         const known = activity.get(task.conversationId);
+        // Each step of an answer is a task of its own: the work began with the first of them, not with the one that runs.
+        const begun = known ?? this.activity.get(task.conversationId);
         activity.set(task.conversationId, {
-          since: Math.min(known?.since ?? now, task.since),
+          since: Math.min(begun?.since ?? now, task.since),
           waiting: (known?.waiting ?? false) || waiting,
           parked:
             known?.parked === true ||
@@ -367,12 +369,20 @@ export class Runs extends HostPart {
     id: number,
   ): Pick<
     ConversationInfo,
-    "busySince" | "waiting" | "queued" | "failure" | "stopped"
+    | "busySince"
+    | "waiting"
+    | "queued"
+    | "waitsForMemory"
+    | "failure"
+    | "stopped"
   > {
     const activity = this.busy.has(id) ? this.activity.get(id) : undefined;
     const ended = this.busy.has(id) ? undefined : this.failures.get(id);
     return {
       ...(this.host.workerRuns.queued(id) ? { queued: true } : {}),
+      ...(this.host.workerRuns.waitsForMemory(id)
+        ? { waitsForMemory: true }
+        : {}),
       ...(activity === undefined ? {} : { busySince: activity.since }),
       ...(activity?.waiting === true || this.host.spending.waiting(id)
         ? { waiting: true }

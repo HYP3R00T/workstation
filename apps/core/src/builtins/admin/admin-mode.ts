@@ -26,7 +26,13 @@ const NEEDS = {
   admin_review: looksWith("list"),
   // A release asks on a card of its own, whatever the mode.
   admin_dev: looksWith("status", "scheduled", "release"),
-  admin_settings: (args) => (args.action === "list" ? "read" : "settings"),
+  // A limit of the whole computer's asks on a card of its own, whatever the mode.
+  admin_settings: (args) =>
+    args.action === "list" || args.action === "limits"
+      ? "read"
+      : args.action === "limit"
+        ? "organize"
+        : "settings",
   admin_self: (args) =>
     args.action !== "update"
       ? "read"

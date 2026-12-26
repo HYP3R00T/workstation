@@ -345,11 +345,12 @@
   --chat-text: 15px;
 }
 
-/* Motion set to Reduced in Appearance: panels and spinners stop moving, whatever the system says. */
+/* Motion set to Reduced in Appearance: things stop moving, whatever the system says. Icons that turn while work runs
+   (`animate-spin`, and a busy IconButton's) go on: standing still, they say that nothing happens. */
 :root[data-motion="reduced"] {
   --motion-duration: 0ms;
 }
-:root[data-motion="reduced"] *,
+:root[data-motion="reduced"] *:not(.animate-spin, [aria-busy="true"] svg),
 :root[data-motion="reduced"] *::before,
 :root[data-motion="reduced"] *::after {
   /* biome-ignore lint/complexity/noImportantStyles: must win over every animation utility */

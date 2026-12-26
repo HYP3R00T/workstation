@@ -16,7 +16,7 @@ export function NamedIcon({ name = "square" }: { name?: string | undefined }) {
   const [, setRead] = useState(icons !== undefined);
   useEffect(() => {
     if (icons !== undefined) return;
-    reading ??= import("lucide-react").then((module) => {
+    reading ??= import("every-icon").then((module) => {
       icons = module.icons as Record<string, LucideIcon>;
     });
     void reading.then(() => setRead(true));

@@ -85,6 +85,16 @@ Over it lies a pill (`app/StudioPill.tsx`), the shortest way to its agent. The t
 
 The whole chat is a panel on the left, whose width is kept, and takes the pill's place with what was typed and attached, because both show the draft of the same conversation. On a phone it covers the studio. Both are one conversation: the coordinator of the studio's project, each time the studio is opened. The menu at the panel's top (`app/TalkMenu.tsx`) changes it to Athena or to a conversation of the studio's project, whoever started it, and to no other project's. It lists the five used last, and View more stretches it to all of them. Where an agent brought the person to the studio with `show`, its own conversation stays. Opening and closing the panel does not load the screen again.
 
+### Quick to open, and there when you come back
+
+- **The studios used last stay loaded.** On leaving one, its frame moves out of sight instead of closing (`kept.ts`, `KeptStudios.tsx`), so coming back takes a frame or two and finds the scrolling, the typed text and the open row as they were. The browser's `moveBefore` moves a frame without loading it again; where it is missing, studios open and close as before. Three stay besides the one on screen. Preferences, Studios & widgets changes it (`studios.keepLoaded`, none to eight), since each takes the memory of a small web page, about 70 MB. None stays while 90% of the computer's memory is in use.
+- **Out of sight a studio is paused.** Its page hears `visibilitychange` as in any browser, and sound and video stop. What it asks later than two seconds after it was left waits, and what happened meanwhile is told once when it is back, so that its process can rest. One that was built anew, switched off, or missed more than 200 events opens anew. It cannot open pages, select or put text in the message box.
+- **The first opening is prepared.** While the pointer is on Studios or on a studio's card, an empty frame is opened out of sight with the shared components in it (`spare.ts`). It belongs to no studio, and goes after a minute. A frame loads only what the studio's code names: React always, `@workstation/ui` and the icons when used.
+- **It shows whole.** A screen appears when its first answers are drawn, or after 250 ms, so there is no empty page first. `ctx.api.use` keeps the last answer of each route while the frame lives, shows it at once and reads it anew.
+- **Agents measure.** `studio_screen` says for each press when the screen first changed and when it was done, and which of the studio's answers took longer than 100 ms. The skill `build-studio` says what quick means and how a studio is laid out as an app.
+
+Reading a studio's data before its screen opens was left out: the question goes out about 60 ms after the click, and Core cannot know which routes a screen will ask.
+
 ## Working together
 
 A tool with `action` is something the person can do too, with the same code: a button on a screen (`ctx.actions.Button`), a call from a screen (`ctx.actions.run`), and a command in the palette when it needs no argument. There is no second list of what the person can do, so an agent is never behind. The line at the foot of the window says what came of it.
@@ -119,7 +129,7 @@ Every call goes through Core (`sharing.ts`), which checks both files, so neither
 
 Work that takes longer than a call should is a job (`jobs.ts`): the studio registers its kinds with `ctx.jobs.register` and starts one from a route or a tool, which answers at once. Jobs of one kind run one after another unless the kind says how many may run side by side. Each says how far it is; Activity and the studio's own screens (`ctx.jobs.use`) show that with Stop, and one that ended is a line in Activity.
 
-A job is written down before it runs. When the studio is reloaded, crashes or Core restarts, it runs again with the same arguments and what it last gave to `job.save`. One that was cut off three times without getting further, a clean stop not counted, has failed. "Stop everything" stops jobs too. They are not in the file of a studio's data, since they belong to this computer.
+A job is written down before it runs. When the studio is reloaded, crashes or Core restarts, it runs again with the same arguments and what it last gave to `job.save`. One that was cut off three times without getting further, a clean stop not counted, has failed. "Stop everything" stops jobs too. They are not in the file of a studio's data, since they belong to this computer. A new one waits while memory is short.
 
 The pop-up over the status bar's load names each studio that runs, with the programs it started.
 
@@ -134,6 +144,7 @@ Each studio's Core part runs in a Node process of its own (`process.ts` on Core'
 - A studio that crashes shows its error and starts again after 1 s, 5 s, 30 s and 2 minutes. After the fifth crash in a row it stays off until it changes or is reloaded.
 - One that answers nothing for 30 seconds is ended and counts as crashed. One that has not started after 60 seconds is ended.
 - A stop runs its `onStop`, for at most 5 seconds, then ends its process and every program it started. A program that should outlive the studio must be started detached. When Core itself is killed, the studio's process notices within a second and ends the same way.
+- While limits are on, it may use 512 MB and two processor threads, or what was chosen for it, with the programs it starts. At its limit it is ended and starts again ([Limits](limits.md)).
 - What it prints goes to Core's log.
 - Its newest 20 errors since Core started, in building, starting and running, are kept with their place in the code: `GET /api/studios/<id>/problems`.
 
@@ -141,7 +152,7 @@ Each studio's Core part runs in a Node process of its own (`process.ts` on Core'
 
 A process of 60 to 90 MB for each studio is much for one that nobody uses, so a studio that nothing needs has none (`rest.ts`). It counts as running all the same: its tools, jobs and widgets are listed, and whatever comes for it starts it again in about half a second: a call, a screen that shows, another studio it uses that changed, a change of its settings, or its own `ctx.every`.
 
-- It rests ten minutes after it was last used, which Preferences, Studios & widgets changes (`studios.restMinutes`, from six minutes to a day, or never), or a minute after a start that nobody asked for. Ten and not more, because waking takes half a second and an idle process keeps its memory. It is looked at each minute, so a change counts at once. A screen that shows says so every five minutes. A change that can be undone holds it for an hour, because undoing it ends with the process.
+- It rests ten minutes after it was last used, which Preferences, Studios & widgets changes (`studios.restMinutes`, from six minutes to a day, or never), or a minute after a start that nobody asked for. Ten and not more, because waking takes half a second and an idle process keeps its memory. It is looked at each minute, so a change counts at once. A screen that shows says so every five minutes. A change that can be undone holds it for an hour, because undoing it ends with the process. While memory is short it rests sooner ([Limits](limits.md#what-waits-and-what-never-does)).
 - It stays while it has something under way: a job, a call, an answer it waits for, a program it started, a connection, a watched file, or a timer of its own that is not `unref()`ed. So a studio that knows nothing of this behaves as before, and only costs its memory.
 - The studio's list entry says `resting`, which the app shows as asleep. Its switch, on the Studios page and in Preferences, is another thing: off stops it after its code has tidied up, stops its jobs, and takes its tools, widgets and schedules away until it is on again. Nothing starts one that is off. One that asks for something new is only switched on in Preferences, beside what it asks for.
 - `ctx.every(name, ms, work)` is how it does something now and then: Core keeps the time and starts it when the time comes. The first time is a minute after the studio starts, also after a restart of Core, so the work itself looks whether anything is due.

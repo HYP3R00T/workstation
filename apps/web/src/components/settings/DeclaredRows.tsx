@@ -76,6 +76,7 @@ export function Fact({
 /** A declared choice setting drawn as a slider over its options, with the recommended ones marked. */
 export function SliderSetting({
   settingKey,
+  steps,
   usual,
   recommended = [],
   recommendedText,
@@ -83,11 +84,13 @@ export function SliderSetting({
   format,
 }: {
   settingKey: SettingKey;
+  /** In place of the declared options, where they depend on the computer. */
+  steps?: readonly Step[];
   usual?: Usual;
   recommended?: readonly string[];
   recommendedText?: string;
   ticks?: readonly string[];
-  format?: (label: string) => string;
+  format?: (step: Step) => string;
 }) {
   const preferences = usePreferences();
   const { mode } = useMode();
@@ -103,22 +106,20 @@ export function SliderSetting({
     >
       <StepSlider
         label={setting.title}
-        steps={choicesWith(setting, value)}
+        steps={steps ?? choicesWith(setting, value)}
         value={value}
         onChange={(next) => void preferences.set(settingKey, next)}
         recommended={recommended}
         {...(usual === undefined ? {} : { usual })}
         {...(recommendedText === undefined ? {} : { recommendedText })}
         {...(ticks === undefined ? {} : { ticks })}
-        {...(format === undefined
-          ? {}
-          : { format: (step) => format(step.label) })}
+        {...(format === undefined ? {} : { format })}
       />
     </SettingsRow>
   );
 }
 
-type Step = { value: string; label: string };
+export type Step = { value: string; label: string };
 
 /** A choice that is not a step but leaves it to someone else, and is the recommended one. */
 type Usual = {
@@ -134,7 +135,7 @@ type Usual = {
  * when it is a recommended one; the steps named in `ticks` (all when left out) are labelled under it. With `usual`, the
  * track is faded until a step is picked, and a button then goes back.
  */
-function StepSlider({
+export function StepSlider({
   label,
   steps: all,
   value,

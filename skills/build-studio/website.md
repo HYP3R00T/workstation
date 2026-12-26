@@ -41,7 +41,15 @@ Make the studio (`studios`, `create`), then replace the template's `web/` with a
 - No live connections: `ctx.events.emit(…)` in the Core part, and `workstation.events.on(…)` in the page, where `workstation` is what a studio's screens are given.
 - No upload: take a path on this computer.
 
-## 5. Connect it to Workstation
+## 5. Make it an app
+
+Moved as it is, it still feels like a website in a window. Its look stays, unless the person wants another, but go through "Quick, and an app rather than a website" in the main guide:
+
+- Take out what only a site needs: the landing page, the header with the logo and links, the footer, cookie and sign-up notices, loading screens.
+- Its server no longer starts a program for each request. A server in another language becomes one process that stays and answers, or better, routes in the Core part.
+- A click that loaded a page now changes a part of this one, and keeps the old until the new is there.
+
+## 6. Connect it to Workstation
 
 This is why it is worth moving, so do at least the first:
 

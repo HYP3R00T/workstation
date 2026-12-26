@@ -8,6 +8,7 @@ import type { StudioManifest, StudioUse } from "@workstation/studio-api";
 import type { ConversationHost } from "../conversation/host.ts";
 import { closed } from "../fence/fence.ts";
 import { limitNetwork } from "../fence/network.ts";
+import { room } from "../fence/room.ts";
 import { onRefused } from "../fence/sandbox.ts";
 import type { Logger } from "../logging/logger.ts";
 import type { Media } from "../media/media.ts";
@@ -123,7 +124,15 @@ export class CorePart {
 
   /** Someone has it open. */
   async open(): Promise<void> {
-    if (this.running) await this.#awake();
+    if (!this.running) return;
+    this.#rest.show();
+    await this.#awake();
+  }
+
+  /** Memory is short: its process ends now if nobody uses it. */
+  tidy(): void {
+    if (this.#process !== undefined && this.#rest.due(0, true))
+      void this.#sleep(true);
   }
 
   async #wake(): Promise<void> {
@@ -140,7 +149,7 @@ export class CorePart {
   }
 
   /** Ends its process when nothing needs it. */
-  async #sleep(): Promise<void> {
+  async #sleep(short = false): Promise<void> {
     await this.#options.turn(async () => {
       const process = this.#process;
       if (process === undefined || this.#closed) return;
@@ -148,7 +157,7 @@ export class CorePart {
         .rest()
         .catch(() => ({ idle: false, changedAt: 0 }));
       if (process !== this.#process) return;
-      if (!idle || !this.#rest.due(changedAt)) return this.#rest.later();
+      if (!idle || !this.#rest.due(changedAt, short)) return this.#rest.later();
       this.#asleep = true;
       this.#process = undefined;
       await process.stop();
@@ -378,6 +387,7 @@ export class CorePart {
       env,
       core: {
         event: ({ type, data }) => event(type, data),
+        admits: (since) => room.admits(since, project.id),
         jobs: ({ list, ended }) => {
           this.#jobs = list;
           if (ended !== undefined) this.#options.jobEnded(ended);

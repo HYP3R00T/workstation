@@ -9,8 +9,8 @@ export type RunState =
   | { kind: "waiting" }
   /** Waiting on a question the owner set aside for later: it does not count as needing them. */
   | { kind: "parked" }
-  /** A worker that starts once others have ended. */
-  | { kind: "queued" }
+  /** A worker that starts once others have ended, or once there is memory for it. */
+  | { kind: "queued"; forMemory?: boolean }
   | { kind: "failed"; reason: string }
   | { kind: "unread" }
   | { kind: "idle" };
@@ -23,13 +23,20 @@ export function runState(
     return conversation.waiting === true
       ? { kind: conversation.parked === true ? "parked" : "waiting" }
       : { kind: "working", since: conversation.busySince };
-  if (conversation.queued === true) return { kind: "queued" };
+  if (conversation.queued === true)
+    return {
+      kind: "queued",
+      ...(conversation.waitsForMemory === true ? { forMemory: true } : {}),
+    };
   // A worker that ended with open questions has still finished: the questions are its delegator's to settle, and only
   // an ask_human of the delegator's waits on the owner. So `asking` never makes a conversation wait here.
   if (conversation.failure !== undefined)
     return { kind: "failed", reason: conversation.failure };
   return unread ? { kind: "unread" } : { kind: "idle" };
 }
+
+/** What a worker that waits for memory says, in place of waiting its turn. */
+export const FOR_MEMORY = "Waiting for memory";
 
 /** Durable's reasons a run ended without an answer, in words. */
 const FAILURE: Record<string, string> = {

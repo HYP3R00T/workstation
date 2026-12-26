@@ -124,7 +124,7 @@ export function ConversationsPage({
             settingKey="context.limit"
             recommended={["200000"]}
             ticks={["32000", "200000", "1000000"]}
-            format={(label) =>
+            format={({ label }) =>
               label === "Whole window"
                 ? "The model's whole window"
                 : `${label} tokens`
@@ -138,7 +138,7 @@ export function ConversationsPage({
               at: CLAUDE_USUAL_CONTEXT,
             }}
             ticks={["100000", CLAUDE_USUAL_CONTEXT, "1000000"]}
-            format={(label) => `${label} tokens`}
+            format={({ label }) => `${label} tokens`}
           />
           <SliderSetting
             settingKey="context.summarizeAt"

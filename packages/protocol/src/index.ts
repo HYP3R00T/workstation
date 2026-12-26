@@ -16,6 +16,8 @@ export * from "./desktop.ts";
 export * from "./failures.ts";
 export * from "./folders.ts";
 export * from "./hooks.ts";
+export * from "./limit-steps.ts";
+export * from "./limits.ts";
 export * from "./machine.ts";
 export * from "./media.ts";
 export * from "./memory.ts";

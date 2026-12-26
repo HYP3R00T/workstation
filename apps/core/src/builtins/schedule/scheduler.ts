@@ -11,6 +11,7 @@ import type {
 } from "@workstation/protocol";
 import { provenance, Schedule, type ScheduleWhen } from "@workstation/protocol";
 import { z } from "zod";
+import { ASK_AGAIN_MS } from "../../fence/room.ts";
 import type { Logger } from "../../logging/logger.ts";
 import { RequestError } from "../../shared/errors.ts";
 import { given } from "../../shared/given.ts";
@@ -21,6 +22,8 @@ import { checkWhen, nextDue } from "./next.ts";
 
 /** What a schedule needs of Core to run: kept small so tests can stand in for the host. */
 export type ScheduleRunner = {
+  /** Whether a run that has waited since then may start now, by the memory that is left. */
+  admits?(since: number, where: Schedule["where"]): boolean;
   /**
    * Sends the prompt to a conversation as a follow-up, `from` the schedule: it waits if a run is going. Throws if there
    * is none.
@@ -203,14 +206,16 @@ export class Scheduler {
         item.nextAt <= now,
     );
     for (const item of late) {
+      // It was due and only waited for memory: the timer takes it, however late it is.
+      if (item.waitsSince !== undefined) continue;
       // Looking can take a while, on GitHub: the timer does it at once, and Core starts meanwhile.
       if (isEvent(item.when)) {
         if (item.missed === "skip") this.#afresh.add(item.id);
         continue;
       }
-      if (item.when.kind === "once" || item.missed === "run")
-        await this.#fire(item.id);
-      else this.#advance(item, now);
+      if (item.when.kind !== "once" && item.missed !== "run")
+        this.#setNext(item, now);
+      else if (!this.#waits(item, now)) await this.#fire(item.id);
     }
     await this.#save();
     this.#arm();
@@ -461,13 +466,10 @@ export class Scheduler {
   /** Sets `nextAt` from the rule: none when the schedule is off or finished. */
   #setNext(item: Stored, from: number): void {
     delete item.nextAt;
+    delete item.waitsSince;
     if (!item.enabled || item.done === true) return;
     const next = nextDue(item.when, from, item.createdAt);
     if (next !== undefined) item.nextAt = next;
-  }
-
-  #advance(item: Stored, from: number): void {
-    this.#setNext(item, from);
   }
 
   /** One timer, set to the earliest due time, set again after every change. */
@@ -479,7 +481,11 @@ export class Scheduler {
         (item) =>
           item.enabled && item.done !== true && item.nextAt !== undefined,
       )
-      .map((item) => item.nextAt as number);
+      .map((item) =>
+        item.waitsSince === undefined
+          ? (item.nextAt as number)
+          : this.#now() + ASK_AGAIN_MS,
+      );
     if (due.length === 0) return;
     const delay = Math.max(0, Math.min(...due) - this.#now());
     this.#timer = setTimeout(
@@ -489,6 +495,15 @@ export class Scheduler {
       Math.min(delay, LONGEST),
     );
     this.#timer.unref();
+  }
+
+  /** Whether one that is due waits for memory. */
+  #waits(item: Stored, now: number): boolean {
+    const admitted =
+      this.#runner.admits?.(item.waitsSince ?? now, item.where) !== false;
+    if (admitted) delete item.waitsSince;
+    else item.waitsSince ??= now;
+    return !admitted;
   }
 
   async #tick(): Promise<void> {
@@ -502,6 +517,11 @@ export class Scheduler {
         item.nextAt !== undefined &&
         item.nextAt <= now
       ) {
+        const waited = item.waitsSince !== undefined;
+        if (this.#waits(item, now)) {
+          changed ||= !waited;
+          continue;
+        }
         if (isEvent(item.when))
           changed = (await this.#watch(item, item.when)) || changed;
         else {

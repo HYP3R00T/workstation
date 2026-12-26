@@ -40,7 +40,7 @@ function JobRow({
   const { label: name, progress, startedAt, text } = job;
   const facts =
     job.state === "waiting"
-      ? "Waits its turn"
+      ? (text ?? "Waits its turn")
       : [
           progress === undefined ? undefined : `${Math.floor(progress * 100)}%`,
           startedAt === undefined ? undefined : elapsed(now - startedAt),

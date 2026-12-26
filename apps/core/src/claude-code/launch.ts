@@ -2,6 +2,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import type { Tool } from "../engine/ai.ts";
+import { held } from "../fence/hold.ts";
 import { type Brought, toolsOfServer } from "./connections.ts";
 import type { HelperAgents } from "./helpers.ts";
 import { OWN_SERVER, toolsFor } from "./names.ts";
@@ -173,7 +174,7 @@ export function launch(
       : ["--resume", saved.transcript, "--allow-account-switch"]),
     ...(start.anew ? ["--system-prompt-snapshot", "off"] : []),
   ];
-  return spawn(start.command, args, {
+  return spawn(...held([start.command, args], { folder: start.cwd }), {
     cwd: start.cwd,
     env: {
       ...start.env,

@@ -262,11 +262,12 @@ export function Chat({
                           items={turn.items}
                           liveTools={turn === lastTurn ? activeTools : []}
                           working={turn === lastTurn && live.busy}
-                          startedAt={
-                            turn === lastTurn
-                              ? place.conversation?.busySince
-                              : undefined
-                          }
+                          {...(turn === lastTurn
+                            ? {
+                                busySince: place.conversation?.busySince,
+                                earlier: items,
+                              }
+                            : {})}
                           waiting={
                             turn === lastTurn && (live.asks?.length ?? 0) > 0
                           }
@@ -322,7 +323,8 @@ export function Chat({
                       items={[]}
                       liveTools={activeTools}
                       working
-                      startedAt={place.conversation?.busySince}
+                      busySince={place.conversation?.busySince}
+                      earlier={items}
                       waiting={(live.asks?.length ?? 0) > 0}
                       loadFull={loadFull}
                     />

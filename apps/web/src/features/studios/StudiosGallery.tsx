@@ -12,6 +12,7 @@ import {
 import { DownloadIcon, LayoutGridIcon, SettingsIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ConfirmDialog, type ConfirmSpec } from "@/components/dialogs.tsx";
+import { ahead } from "@/lib/ahead.ts";
 import { useShell } from "@/state/shell.ts";
 import {
   openStudio,
@@ -23,6 +24,7 @@ import {
   useStudios,
   waitsForYes,
 } from "./runtime.ts";
+import { prepareFrame } from "./spare.ts";
 
 /** A cover from the studio's name: two hues of the same seed, so each studio keeps its own. */
 function cover(name: string): string {
@@ -35,6 +37,7 @@ export function StudiosGallery() {
   const shell = useShell();
   const { list, loaded } = useStudios();
   useEffect(() => void refreshStudios(), []);
+  useEffect(prepareFrame, []);
   const studios = studiosWithScreens(list);
   const [problem, setProblem] = useState<string>();
   const [asking, setAsking] = useState<ConfirmSpec>();
@@ -115,6 +118,7 @@ export function StudiosGallery() {
                   <button
                     type="button"
                     onClick={open}
+                    {...ahead(prepareFrame)}
                     disabled={coming || to !== undefined}
                     className="group flex size-full flex-col overflow-hidden rounded-xl bg-card text-left outline-none transition-[box-shadow,transform] hover:-translate-y-px hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring"
                   >
