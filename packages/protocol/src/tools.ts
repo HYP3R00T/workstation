@@ -109,6 +109,8 @@ export const ToolGroup = z.object({
   only: z.boolean().optional(),
   /** The MCP server they are from. */
   server: z.string().optional(),
+  /** The plugin that brought that server, as name@marketplace: it is on or off with that. */
+  plugin: z.string().optional(),
   tools: z.array(ToolInfo),
 });
 

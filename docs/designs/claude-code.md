@@ -24,7 +24,7 @@ The owner can add Claude accounts of their own besides the one their `claude` ha
 - **Connections and plugins** are those of the owner's own `claude`, whichever account answers. A server that Claude Code signed in to itself may need that again on an added account.
 - **Removing** has Claude Code sign out. The folder stays, for the conversations saved in it. The account in use cannot be removed.
 
-The owner's settings of Claude Code are left out (`--setting-sources ""`), and so is its memory, because Workstation brings its own. Its MCP servers and its plugins are named on the command line instead.
+The owner's settings of Claude Code are left out (`--setting-sources ""`), and so is its memory, because Workstation brings its own. Its MCP servers, its plugins and the hooks in its settings are named at the start instead, and so are Workstation's own skills. How each kind of ability works here is in [Abilities](abilities.md).
 
 ## Connections
 
@@ -38,6 +38,7 @@ What Claude Code reaches is its own: MCP servers, the connectors of the Claude a
 - **Its own sign-in.** Claude Code keeps a sign-in by the server's name and address, not by its folder. So a server added for one project gets the project's name after its own, such as `gmail-shop`, and two projects can be in two Gmail accounts. Two projects in the same repository share what is kept for it.
 - **The Claude account's connectors** have one sign-in for the whole account. A project can switch one off, but not give it another account. For a Gmail of its own a project needs a server added for it, with an app that the owner registers at Google.
 - **A switch in a project** goes over the computer's, as with tools, and is saved in the same place, as `connection:<name>` and `plugin:<id>`. What is off is not offered to the model (`--disallowedTools`), or, for a plugin, not started. A plugin is always installed for the computer; added for one project, it is switched off for the others.
+- **A project's own takes the place of the computer's** for the same service there ([Abilities](abilities.md#mcp-servers)).
 - **Adding** takes the install command that a service shows. Core reads it (`add-command.ts`) and accepts `claude mcp add`, `claude mcp add-json`, `claude plugin install` and `claude plugin marketplace add`, with the options it knows. The owner sees what it adds, from where and for whom, with keys hidden, and presses Add. It never goes through a shell, and a configuration goes to Claude Code on standard input, so that no key is in the list of processes.
 - **The lists show what is connected** (Rajesh, 2026-12-26): in Can use, on Preferences › Connections and on a project's page. What is there and was never signed in to, such as the servers a plugin brings, waits in the dialog that connects, under the level it is at. One that was ready before and lost its sign-in stays in the list until it is switched off, and so does one the owner added that does not start. Core remembers only the names that were once ready (`once-ready.ts`).
 - **State and sign-in** come from control messages to a Claude Code that is started for them alone (`probe.ts`), the same that Anthropic's Agent SDK sends: `mcp_status` and `mcp_authenticate`. No model is asked, so it costs nothing. Claude Code itself waits for the browser and keeps the sign-in. Look at both messages at an update.
@@ -64,7 +65,8 @@ Claude Code itself runs outside the fence, as the program the owner installed. W
 - The files it reads and writes are checked first, and a refusal names `ask_to_change`. The check comes before the step, so a link that changes in between is not caught, as it is with Core's own file tools.
 - Its helpers take the same way, and cannot use Workstation's own tools. Of Claude Code's own they have what a worker has on pi, so a coordinator's helper edits files though the coordinator does not. Claude Code has one list of tools for both, so the check before a step tells them apart.
 - Its settings and sign-in, `~/.claude`, `~/.claude.json` and the other accounts' folders, cannot be changed by an agent.
-- Its MCP servers and plugins run as they do in Claude Code: outside the fence, since the owner put them there.
+- Its MCP servers, plugins and hooks run as they do in Claude Code: outside the fence, since the owner put them there. A hook in its settings cannot rewrite a step; one of a plugin can ([Abilities](abilities.md#hooks)).
+- Workstation's own skills are given to it without what would start a program outside the fence ([Abilities](abilities.md#skills)).
 
 Secrets are in a command's environment and are taken out of what the model reads, as on pi.
 
@@ -90,7 +92,7 @@ Workstation keeps which steps were let go and when (`saved.ts`), and Claude Code
 ## What is different on Claude Code
 
 - Preferences, project settings and the search show only what does something on the program in use. The rest is left out whole, not greyed out, and keeps its value for when the program is changed back. A setting names its program in its declaration (`runsOn` in `packages/protocol/src/settings.ts`); pages of their own are in `state/mode.ts`.
-- Models & providers is not in Preferences: Claude Code has its own. Connections shows Claude Code's in place of the files in `mcp/`. What of Models & providers counts here too stands beside Claude Code on About (`tabOnClaudeCode`): thinking, the background model, the model for summaries, retries and the spending limits. Retries are Core's, after Claude Code gave up on its own. The limits in dollars show only where a key pays: for Claude Code without a plan, or for pictures.
+- Models & providers is not in Preferences: Claude Code has its own. What of Models & providers counts here too stands beside Claude Code on About (`tabOnClaudeCode`): thinking, the background model, the model for summaries, retries and the spending limits. Retries are Core's, after Claude Code gave up on its own. The limits in dollars show only where a key pays: for Claude Code without a plan, or for pictures.
 - Making pictures, sound and video still uses the providers connected for pi.
 - Code mode and Workstation's own summaries are not there. Claude Code summarizes by itself, by its own limit unless the owner picks one: then Context limit, a setting apart from pi's (`claudeCode.contextLimit`), becomes its `autoCompactWindow`. The switch for automatic summaries, also a project's or a conversation's own, is its `autoCompactEnabled`. It summarizes about 33,000 tokens before the limit, and takes no notice of one below 100,000. In 2.1.358 its own is 400,000 for all four models, though each has a window of a million; `claude -p --model <id> /context` shows it (at an update, check `CLAUDE_USUAL_CONTEXT`). It has nothing for Summarize at or for summarizing ahead. A summary asked for with `/compact` is Core's: the model chosen for summaries writes it, and the recent messages are kept word for word as on pi.
 - Its helpers are its own, also those that run as one of the owner's agents: they take no worktree, and have no limits on their number, time or tokens. A project's Lead is told nothing of those.
@@ -100,4 +102,4 @@ Workstation keeps which steps were let go and when (`saved.ts`), and Claude Code
 
 ## At an update of Claude Code
 
-Check the names and arguments of its tools (`names.ts`), the hooks `PreToolUse`, `PostToolUse` and `PostToolBatch` with `updatedInput` and `updatedToolOutput`, the shape of its transcript (`transcript.ts`), the flags in `launch.ts`, the fields of `--agents` (`helpers.ts`), and its settings `autoCompactEnabled` and `autoCompactWindow`. `--bare` ignores the plan's sign-in, so it must not be used, also when it becomes usual for `-p`.
+Check that a skill of Workstation's still runs (`$name`, `own-skills.ts`), that its front matter has no new field that starts a program, the names and arguments of its tools (`names.ts`), the hooks `PreToolUse`, `PostToolUse` and `PostToolBatch` with `updatedInput` and `updatedToolOutput`, the shape of its transcript (`transcript.ts`), the flags in `launch.ts`, the fields of `--agents` (`helpers.ts`), and its settings `autoCompactEnabled` and `autoCompactWindow`. `--bare` ignores the plan's sign-in, so it must not be used, also when it becomes usual for `-p`.

@@ -88,21 +88,14 @@ describe("agent definitions", () => {
       "---\nname: bad\n---\nNo description.\n",
     );
     await write(
-      join(
-        home,
-        ".claude",
-        "plugins",
-        "marketplaces",
-        "egm",
-        "agents",
-        "style.md",
-      ),
+      join(home, "egm", "agents", "style.md"),
       agent("egm-style", "Copy editor."),
     );
     const roots = await agentRoots({
       folder: project,
       userHome: home,
       owner: join(home, "Workstation"),
+      installed: [{ id: "egm@shop", folder: join(home, "egm") }],
     });
     assert.deepEqual(
       roots.map((root) => [root.label, root.extra]),
@@ -147,6 +140,12 @@ describe("agent definitions", () => {
     const plugin = byPath("egm-style")[0];
     assert.equal(plugin?.scope, "plugin");
     assert.equal(plugin?.label, "egm");
+    const [off] = resolveAgents(
+      plugin === undefined ? [] : [plugin],
+      { defaults: { "egm-style": true } },
+      { defaults: { "plugin:egm@shop": false } },
+    );
+    assert.equal(off?.enabled, false);
     assert.equal(plugin?.editable, false);
     assert.ok((plugin?.listingTokens ?? 0) > 0);
     assert.equal(info.find((r) => r.label === "Your .agents")?.count, 3);
@@ -159,7 +158,7 @@ describe("agent definitions", () => {
       agent("claude-one", "From .claude."),
     );
     await write(
-      join(home, ".claude", "plugins", "marketplaces", "egm", "agents", "p.md"),
+      join(home, "egm", "agents", "p.md"),
       agent("plugin-one", "From a plugin."),
     );
     await write(
@@ -173,6 +172,7 @@ describe("agent definitions", () => {
             userHome: home,
             owner: join(home, "Workstation"),
             sources,
+            installed: [{ id: "egm@shop", folder: join(home, "egm") }],
           }),
         )
       ).agents

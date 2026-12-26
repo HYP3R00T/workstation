@@ -9,6 +9,7 @@ import type {
 import { ADMIN_TOOLS, isAdminTool } from "../../builtins/kernel.ts";
 import type { Profile } from "../../profiles/profiles.ts";
 import { given } from "../../shared/given.ts";
+import { pluginSwitch } from "../../shared/plugins.ts";
 import { currentSwitches, nowNamed } from "../../shared/renamed-tools.ts";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
@@ -99,6 +100,17 @@ export class ToolSwitches extends HostPart {
     );
   }
 
+  /** The tools of plugins that are off: a plugin is on or off as a whole. */
+  #pluginsOff(levels: Parameters<typeof pluginSwitch>[1]) {
+    return Object.fromEntries(
+      this.env.tools.groups.flatMap(({ plugin, tools }) =>
+        plugin === undefined || pluginSwitch(plugin, levels, "tool").enabled
+          ? []
+          : tools.map(({ name }) => [name, false]),
+      ),
+    );
+  }
+
   /** The switch levels with the admin tools taken out of every level and put back as `#adminSwitches` says. */
   #levelsFor(state: WorkspaceState, conversation: StoredConversation) {
     const strip = (switches: Record<string, boolean> | undefined) =>
@@ -126,6 +138,7 @@ export class ToolSwitches extends HostPart {
       conversation: {
         ...strip(levels.conversation),
         ...this.#adminSwitches(state, conversation, levels),
+        ...this.#pluginsOff(levels),
       },
     };
   }

@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, test } from "vitest";
 import { silentLogger } from "../../logging/logger.ts";
+import type { Plugin, Plugins } from "../../shared/plugins.ts";
 import type { StudioRoots } from "../../shared/studio-roots.ts";
 import { Yeses } from "../../storage/yeses.ts";
 import { until } from "../../testing/helpers.ts";
@@ -18,7 +19,7 @@ import { SERVICES, serviceFile } from "./services.ts";
 const NOTES = join(import.meta.dirname, "fixtures/notes.mjs");
 const program = JSON.stringify({ command: process.execPath, args: [NOTES] });
 
-const open = async (studios?: StudioRoots) => {
+const open = async (studios?: StudioRoots, plugins?: Plugins) => {
   const base = await mkdtemp(join(tmpdir(), "servers-"));
   const owner = join(base, "own");
   await mkdir(join(owner, "mcp"), { recursive: true });
@@ -31,6 +32,7 @@ const open = async (studios?: StudioRoots) => {
     owner,
     userHome: base,
     studios,
+    plugins,
     yeses: await Yeses.open(join(base, "yeses.json")),
     catalog,
     files,
@@ -48,6 +50,32 @@ const open = async (studios?: StudioRoots) => {
       .filter((name) => name.startsWith("mcp__"));
   return { base, owner, servers, catalog, files, allow, names };
 };
+
+test("a plugin's server waits for the yes like any other, and goes with the plugin", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "plugin-"));
+  await writeFile(
+    join(folder, ".mcp.json"),
+    JSON.stringify({ mcpServers: { notes: JSON.parse(program) } }),
+  );
+  let there: Plugin[] = [{ id: "shop-notes@shop", folder }];
+  const { servers, catalog, allow, names } = await open(
+    undefined,
+    async () => there,
+  );
+  await servers.read([]);
+  const key = "mcp:plugin:shop-notes@shop/shop-notes-notes";
+  assert.equal(servers.get(key).state, "off");
+  assert.deepEqual(names(), []);
+  await allow(key);
+  assert.equal(names().length, 4);
+  assert.equal(
+    catalog.groups.find(({ id }) => id === key)?.plugin,
+    "shop-notes@shop",
+  );
+  there = [];
+  await servers.read([]);
+  assert.deepEqual(names(), []);
+});
 
 test("a project's server takes the place of the owner's, and a studio's goes with the studio", async () => {
   const studios: StudioRoots = { list: [] };

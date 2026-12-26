@@ -2,6 +2,7 @@
 // skills list the model gets in its prompt under a size budget, and `/skill:name`, which puts a skill into the owner's message. The design note is
 // docs/designs/agents.md
 
+import { basename } from "node:path";
 import type {
   FolderFile,
   SkillSource,
@@ -10,6 +11,7 @@ import type {
 import { defineExtension, type Extension, section } from "../engine/durable.ts";
 import { readOpen } from "../fence/guard.ts";
 import { prompts } from "../prompts/registry.ts";
+import { pluginSwitch } from "../shared/plugins.ts";
 import { shortList } from "../shared/short-list.ts";
 import { switchAt } from "../shared/switches.ts";
 import { folderFilesSection } from "./folder-files.ts";
@@ -34,12 +36,21 @@ type SkillLevels = {
 /** A found skill with its switch for one conversation. */
 type ResolvedSkill = SkillState & { dir: string };
 
-/** Each skill's switch: a found, usable skill the model may call is on unless a level switches it off. */
+/**
+ * Each skill's switch: a found, usable skill the model may call is on unless a level switches it off. A plugin's goes
+ * with its plugin, whose switch is among those of the tools (`plugins`).
+ */
 export function resolveSkills(
   skills: readonly FoundSkill[],
   levels: SkillLevels,
+  plugins: SkillLevels = {},
 ): ResolvedSkill[] {
   return skills.map((skill) => {
+    if (skill.plugin !== undefined && skill.status === "ok")
+      return {
+        ...skill,
+        ...pluginSwitch<SkillSource>(skill.plugin, plugins, "skill"),
+      };
     // A skill that cannot be used has no switch.
     const { enabled, source } = switchAt<SkillSource>(
       skill.name,
@@ -89,6 +100,8 @@ export function skillsList(
 export type ConversationSkills = {
   skills: ResolvedSkill[];
   folderFiles: FolderFile[];
+  /** Those the program that answers lists and runs itself, so the prompt does not name them. */
+  itself: ReadonlySet<string>;
   /** The model's context window, for the list's budget. */
   window: number | undefined;
 };
@@ -99,10 +112,16 @@ type SkillLookup = (
 
 /** A skill's instructions, as `/skill:name` and `$name` give them to the model. */
 export async function skillText(skill: FoundSkill): Promise<string> {
-  const body = await readOpen(skill.path);
-  const files = (await skillFiles(skill.dir)).filter(
-    (file) => file !== "SKILL.md",
-  );
+  const text = await readOpen(skill.path);
+  // What a plugin calls its own folder.
+  const body =
+    skill.plugin === undefined
+      ? text
+      : text.replace(/\$\{CLAUDE_PLUGIN_ROOT\}/g, () => skill.root);
+  const files =
+    basename(skill.path) === "SKILL.md"
+      ? (await skillFiles(skill.dir)).filter((file) => file !== "SKILL.md")
+      : [];
   return [
     `<skill name="${skill.name}" location="${skill.path}">`,
     `References are relative to ${skill.dir}.`,
@@ -113,11 +132,12 @@ export async function skillText(skill: FoundSkill): Promise<string> {
         ]
       : []),
     ...(skill.group === "claude" ||
+    skill.group === "plugin" ||
     skill.group === "codex" ||
     skill.group === "gemini"
       ? [
           "",
-          `This skill comes from ${skill.group}'s own folder and may name tools only that agent has. Follow it yourself with the tools you have. If you cannot do it here, say what is missing and let the person decide.`,
+          `This skill comes from ${skill.plugin === undefined ? `${skill.group}'s own folder` : "a Claude Code plugin"} and may name tools only that agent has. Follow it yourself with the tools you have. If you cannot do it here, say what is missing and let the person decide.`,
         ]
       : []),
     "",
@@ -133,53 +153,72 @@ export async function skillText(skill: FoundSkill): Promise<string> {
   ].join("\n");
 }
 
-/** `/skill:name [text]`: the skill's instructions, then the owner's text. Undefined when the text is not that. */
+/** A skill's name in a message, with the plugin's before it where one brought it. */
+const NAMED = "[A-Za-z0-9](?:[A-Za-z0-9._-]|:(?=[A-Za-z0-9]))*";
+const COMMAND = new RegExp(`^/skill:(${NAMED})(?:\\s+([\\s\\S]*))?$`);
+const MENTION = new RegExp(`(?<![\\w$])\\$(${NAMED})`, "g");
+
+/** What Claude Code calls a skill it runs itself; undefined for one whose text goes along instead. */
+export type CallAs = (skill: FoundSkill) => string | undefined;
+
+/** The skills' texts, or the names Claude Code runs them by, round the owner's text. */
+async function withSkills(
+  skills: readonly FoundSkill[],
+  text: string,
+  callAs: CallAs,
+): Promise<{ text: string }> {
+  const texts = skills.filter((skill) => callAs(skill) === undefined);
+  const calls = skills.flatMap((skill) => callAs(skill) ?? []);
+  const loaded = await Promise.all(texts.map((skill) => skillText(skill)));
+  const parts = [
+    loaded.join("\n"),
+    text,
+    calls.length === 0
+      ? ""
+      : prompts.text("skills.call", {
+          names: `the skill${calls.length === 1 ? "" : "s"} ${calls.join(", ")}`,
+        }),
+  ];
+  return { text: parts.filter((part) => part !== "").join("\n\n") };
+}
+
+/** `/skill:name [text]`: the skill, then the owner's text. Undefined when the text is not that. */
 export async function expandSkillCommand(
   text: string,
   skills: readonly FoundSkill[],
+  callAs: CallAs = () => undefined,
 ): Promise<{ text: string } | { missing: string } | undefined> {
-  const match = /^\/skill:([A-Za-z0-9._-]+)(?:\s+([\s\S]*))?$/.exec(
-    text.trim(),
-  );
+  const match = COMMAND.exec(text.trim());
   if (match === null) return undefined;
   const name = match[1] ?? "";
   const skill = skills.find(
     (item) => item.name === name && item.status === "ok",
   );
   if (skill === undefined) return { missing: name };
-  const rest = match[2]?.trim() ?? "";
-  return {
-    text: [await skillText(skill), ...(rest === "" ? [] : ["", rest])].join(
-      "\n",
-    ),
-  };
+  return withSkills([skill], match[2]?.trim() ?? "", callAs);
 }
 
 /**
  * `$name` anywhere in the owner's text names a skill: each one found gets its instructions put before the text, which
- * stays as typed. A `$` that names no skill (a price, a shell variable) is left alone; with none found, undefined.
+ * stays as typed, or is called by the program that has it. A `$` that names no skill (a price, a shell variable) is
+ * left alone; with none found, undefined.
  */
 export async function expandSkillMentions(
   text: string,
   skills: readonly FoundSkill[],
+  callAs: CallAs = () => undefined,
 ): Promise<{ text: string } | undefined> {
-  const names = [
-    ...new Set(
-      [...text.matchAll(/(?<![\w$])\$([A-Za-z0-9][A-Za-z0-9._-]*)/g)].map(
-        (match) => (match[1] ?? "").replace(/[.-]+$/, ""),
-      ),
+  const names = new Set(
+    [...text.matchAll(MENTION)].map((match) =>
+      (match[1] ?? "").replace(/[.-]+$/, ""),
     ),
-  ];
-  const used = names
+  );
+  const used = [...names]
     .map((name) =>
       skills.find((item) => item.name === name && item.status === "ok"),
     )
     .filter((skill): skill is FoundSkill => skill !== undefined);
-  if (used.length === 0) return undefined;
-  const loaded = await Promise.all(used.map((skill) => skillText(skill)));
-  return {
-    text: [...loaded, "", text.trim()].join("\n"),
-  };
+  return used.length === 0 ? undefined : withSkills(used, text.trim(), callAs);
 }
 
 /**
@@ -204,7 +243,10 @@ export function skillsExtension(lookup: SkillLookup): Extension {
         if (!canRead) return undefined;
         const found = await lookup(input.conversationId);
         if (found === undefined) return undefined;
-        return skillsList(found.skills, found.window).text;
+        return skillsList(
+          found.skills.filter(({ name }) => !found.itself.has(name)),
+          found.window,
+        ).text;
       }),
     ],
   });

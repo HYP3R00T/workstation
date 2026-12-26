@@ -20,8 +20,10 @@ import type {
 } from "@workstation/protocol";
 import { RequestError } from "../shared/errors.ts";
 import { given } from "../shared/given.ts";
-import { type AddCommand, readAddCommand } from "./add-command.ts";
+import { pluginKey } from "../shared/plugins.ts";
+import { type AddCommand, readAddCommand, serviceIn } from "./add-command.ts";
 import { OnceReady } from "./once-ready.ts";
+import { pluginEntry } from "./plugin-list.ts";
 import { Probe, type ServerSaid } from "./probe.ts";
 import type { ClaudeProgram } from "./program.ts";
 
@@ -59,10 +61,57 @@ const onceKey = (name: string, project: string | undefined) =>
   project === undefined ? name : `${project}/${name}`;
 
 export const connectionKey = (name: string) => `connection:${name}`;
-export const pluginKey = (id: string) => `plugin:${id}`;
 
 const isOn = ({ switches }: Place, key: string): boolean =>
   switches.project?.[key] ?? switches.computer?.[key] ?? true;
+
+/** What a server is, whatever it is called: its address, or its command. */
+const reachOf = (config: unknown): string | undefined => {
+  const { url, command, args } = (config ?? {}) as Record<string, unknown>;
+  return typeof url === "string"
+    ? url.replace(/\/+$/, "")
+    : typeof command === "string"
+      ? JSON.stringify([command, args ?? []])
+      : undefined;
+};
+
+/**
+ * The computer's servers that a project has one of its own in place of, by their names: the same address or command,
+ * or the same service by its name (`github-career` for `github` and `claude.ai GitHub`). A switch of the project's own
+ * keeps the computer's there.
+ */
+export function replaced(
+  names: Iterable<string>,
+  usual: Servers,
+  mine: Servers,
+  place: Place,
+): Map<string, string> {
+  const own = Object.entries(mine)
+    .filter(([name]) => isOn(place, connectionKey(name)))
+    .map(([name, config]) => ({
+      name,
+      reach: reachOf(config),
+      service: serviceIn(name, place.project?.name).toLowerCase(),
+    }));
+  return new Map(
+    [...new Set(names)].flatMap((name): [string, string][] => {
+      if (
+        name in mine ||
+        PLUGIN.test(name) ||
+        place.switches.project?.[connectionKey(name)] === true
+      )
+        return [];
+      const reach = reachOf(usual[name]);
+      const service = name.replace(ACCOUNT, "").toLowerCase();
+      const by = own.find(
+        (one) =>
+          one.service === service ||
+          (reach !== undefined && one.reach === reach),
+      );
+      return by === undefined ? [] : [[name, by.name]];
+    }),
+  );
+}
 
 /** How Claude Code names a server's tools, all of them. */
 export const toolsOfServer = (name: string): string =>
@@ -142,6 +191,9 @@ export class ClaudeConnections {
         .map((key) => key.slice("connection:".length)),
     );
     const usual = kept.mcpServers ?? {};
+    const known = [...Object.keys(usual), ...this.#onceReady.names];
+    for (const name of replaced(known, usual, mine, place).keys())
+      switched.add(name);
     return {
       servers: Object.keys(usual).length > 0 ? file : undefined,
       projectServers: Object.fromEntries(
@@ -220,6 +272,12 @@ export class ClaudeConnections {
         .filter(({ status }) => STATES[status] === "ready")
         .map(({ name }) => once(name)),
     );
+    const inPlace = replaced(
+      said.map(({ name }) => name),
+      kept.mcpServers ?? {},
+      mine,
+      place,
+    );
     const switches = (key: string) => ({
       key,
       computer: place.switches.computer?.[key] ?? true,
@@ -238,6 +296,7 @@ export class ClaudeConnections {
           ...given({
             problem:
               server.status === "failed" ? quiet(server.error) : undefined,
+            replacedBy: inPlace.get(server.name),
           }),
           tools: (server.tools ?? []).map(({ name }) => name).sort(),
           removable:
@@ -251,10 +310,7 @@ export class ClaudeConnections {
           a.label.localeCompare(b.label),
       ),
       plugins: plugins
-        .map(({ id }): ClaudePlugin => {
-          const [label = id, from = ""] = id.split("@");
-          return { ...switches(pluginKey(id)), id, label, from };
-        })
+        .map(({ id }): ClaudePlugin => pluginEntry(id, place))
         .sort((a, b) => a.label.localeCompare(b.label)),
     };
   }

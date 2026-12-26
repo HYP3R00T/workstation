@@ -18,6 +18,10 @@ export class OnceReady {
     this.#names = new Set(names);
   }
 
+  get names(): string[] {
+    return [...this.#names];
+  }
+
   has(name: string): boolean {
     return this.#names.has(name);
   }

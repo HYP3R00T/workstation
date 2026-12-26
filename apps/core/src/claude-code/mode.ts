@@ -69,12 +69,13 @@ export class Mode {
   /** Whether a tool has no place in this mode, because Claude Code does its work, or only it has it. */
   lacks(
     tool: string,
-    group: { id: string; server?: string | undefined },
+    group: { id: string; plugin?: string | undefined },
   ): boolean {
     if (group.id === CLAUDE_CODE) return !this.claude;
     return (
       this.claude &&
-      (group.server !== undefined ||
+      // It has the plugins' servers itself. Those from files in `mcp/` it gets from Workstation.
+      (group.plugin !== undefined ||
         GROUPS_OF_PI.has(group.id) ||
         DONE_BY_CLAUDE.has(tool))
     );

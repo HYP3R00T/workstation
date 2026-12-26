@@ -2,6 +2,7 @@
 // the conversation; a found, usable agent is on unless a level switches it off. The design note is
 // docs/designs/agents.md
 import type { AgentDef, AgentSource, AgentState } from "@workstation/protocol";
+import { pluginSwitch } from "../shared/plugins.ts";
 import { switchAt } from "../shared/switches.ts";
 
 /** Agent switches by name, one level of them. */
@@ -12,12 +13,18 @@ type AgentLevels = {
   conversation?: AgentSwitches | undefined;
 };
 
-/** Each agent's switch for one conversation. */
+/** Each agent's switch for one conversation. A plugin's goes with its plugin, whose switch is among the tools'. */
 export function resolveAgents(
   agents: readonly AgentDef[],
   levels: AgentLevels,
+  plugins: AgentLevels = {},
 ): AgentState[] {
   return agents.map((agent) => {
+    if (agent.plugin !== undefined && agent.status === "ok")
+      return {
+        ...agent,
+        ...pluginSwitch<AgentSource>(agent.plugin, plugins, "agent"),
+      };
     // An agent that cannot be used has no switch.
     const { enabled, source } = switchAt<AgentSource>(
       agent.name,

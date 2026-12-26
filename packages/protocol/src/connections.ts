@@ -24,6 +24,8 @@ export const Connection = Switched.extend({
   /** It was ready before: one that needs a sign-in now has lost it. */
   wasReady: z.boolean(),
   problem: z.string().optional(),
+  /** The project's own for the same service, which is used there in its place. */
+  replacedBy: z.string().optional(),
   tools: z.array(z.string()),
   /** Added with `claude mcp add`, so it can be taken away the same way. */
   removable: z.boolean(),
@@ -43,6 +45,36 @@ export const Connections = z.object({
   plugins: z.array(ClaudePlugin),
 });
 export type Connections = z.infer<typeof Connections>;
+
+/** What a plugin holds, by name. */
+export const PluginInfo = ClaudePlugin.extend({
+  skills: z.array(z.string()),
+  agents: z.array(z.string()),
+  servers: z.array(z.string()),
+  /** The moments its hooks act at, with how many there are at each. */
+  hooks: z.record(z.string(), z.number()),
+});
+export type PluginInfo = z.infer<typeof PluginInfo>;
+
+/** One hook in the settings of the owner's own Claude Code. */
+export const ClaudeHook = z.object({
+  /** Claude Code's name for the moment. */
+  event: z.string(),
+  /** The tools it is for; all without one. */
+  matcher: z.string().optional(),
+  /** The command, or what else it runs. */
+  runs: z.string(),
+  /** It also runs in Workstation's conversations. */
+  here: z.boolean(),
+});
+export type ClaudeHook = z.infer<typeof ClaudeHook>;
+
+/** `GET /api/plugins?project=`: read from the files, so nothing is started for it. */
+export const PluginList = z.object({
+  plugins: z.array(PluginInfo),
+  hooks: z.array(ClaudeHook),
+});
+export type PluginList = z.infer<typeof PluginList>;
 
 /** `POST /api/connections/check`: what a pasted command would do. Nothing runs. */
 export const CheckConnection = z.object({

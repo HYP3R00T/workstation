@@ -1,4 +1,6 @@
 // What an MCP tool hands to a script beside its words: the data of its answer, in the shape the server says it has.
+
+import type { ToolExecutionResult } from "../../engine/durable.ts";
 import { createMcpResultSchema, type Tool } from "../../engine/mcp.ts";
 import { compile, type JsonSchema } from "../../engine/schema.ts";
 
@@ -22,3 +24,9 @@ export function shapeOf({ outputSchema }: Tool): Shape | undefined {
     return undefined;
   }
 }
+
+/** The answer of a call that did not work. */
+export const failure = (text: string): ToolExecutionResult<never> => ({
+  output: [{ type: "text" as const, text }],
+  isError: true as const,
+});

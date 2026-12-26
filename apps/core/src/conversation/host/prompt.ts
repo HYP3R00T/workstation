@@ -133,6 +133,7 @@ export class Prompt extends HostPart {
               resolveAgents(
                 (await this.env.agents.scan(folder)).agents,
                 this.host.switches.levels("agents", state, stored),
+                this.host.switches.levels("tools", state, stored),
               ),
             ).filter((def) => listed === "all" || listed.includes(def.name)),
           )
@@ -146,7 +147,10 @@ export class Prompt extends HostPart {
       ...segment(
         "skills",
         offered.has(READ_TOOL) && found !== undefined
-          ? skillsList(found.skills, window).text
+          ? skillsList(
+              found.skills.filter(({ name }) => !found.itself.has(name)),
+              window,
+            ).text
           : undefined,
         "The skills folders",
       ),
@@ -270,6 +274,7 @@ export class Prompt extends HostPart {
           (agent) => agent.status === "ok",
         ),
         this.host.switches.levels("agents", state, stored),
+        this.host.switches.levels("tools", state, stored),
       ),
       folderFiles: found?.folderFiles ?? [],
       instructions: this.host.instructions.instructionsOf(state, stored),

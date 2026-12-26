@@ -27,7 +27,7 @@ export function triggerAt(draft: string, caret: number): Trigger | undefined {
       start: (agent[1] ?? "").length,
       query: agent[2] ?? "",
     };
-  const skill = /(?<![\w$])\$([\w.-]*)$/.exec(before);
+  const skill = /(?<![\w$])\$([\w.:-]*)$/.exec(before);
   if (skill !== null)
     return { kind: "skill", start: skill.index, query: skill[1] ?? "" };
   const quoted = /(?<![\w@])@"([^"\n]*)$/.exec(before);

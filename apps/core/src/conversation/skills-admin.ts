@@ -10,7 +10,7 @@ import type {
   SkillFileContent,
 } from "@workstation/protocol";
 import { WorkspaceError } from "../shared/workspace-error.ts";
-import { fileInSkill, type SkillScan } from "../skills/scan.ts";
+import type { SkillScan } from "../skills/scan.ts";
 import { SkillService } from "../skills/service.ts";
 import { resolveSkills } from "../skills/skills.ts";
 import type { WorkspaceState } from "./workspace.ts";
@@ -68,10 +68,14 @@ export class SkillsAdmin {
       rootChoices(state),
     );
     return {
-      skills: resolveSkills(scan.skills, {
-        defaults: state.skills,
-        project: project?.skills,
-      }).map(({ dir: _dir, ...skill }) => skill),
+      skills: resolveSkills(
+        scan.skills,
+        {
+          defaults: state.skills,
+          project: project?.skills,
+        },
+        { defaults: state.tools, project: project?.tools },
+      ).map(({ dir: _dir, ...skill }) => skill),
       roots: scan.roots,
       defaults: state.skills ?? {},
       removedRoots: (state.removedSkillRoots ?? []).length,

@@ -16,6 +16,7 @@ import { join } from "node:path";
 import type {
   CheckedConnection,
   Connections,
+  PluginList,
   Preferences,
   Project,
   Workspace,
@@ -23,7 +24,7 @@ import type {
 import { afterAll, beforeAll, test } from "vitest";
 import { type RunningCore, startCore } from "../core.ts";
 import { client, send, signIn, until } from "../testing/helpers.ts";
-import { keptBy } from "./connections.ts";
+import { keptBy, replaced } from "./connections.ts";
 
 const folder = realpathSync(mkdtempSync(join(tmpdir(), "ws-connect-")));
 const account = join(folder, "account");
@@ -167,7 +168,10 @@ test("a conversation gets its level's, without what is off there, and hears of a
   };
   assert.deepEqual(Object.keys(own.mcpServers).sort(), ["gmail-career", "ws"]);
   assert.equal(first[at + 2], join(account, ".claude.json"));
-  assert.ok(first.includes("--plugin-dir"));
+  // The plugin, and the skills of Workstation as one.
+  const plugins = (args: readonly string[]) =>
+    args.filter((arg) => arg === "--plugin-dir").length;
+  assert.equal(plugins(first), 2);
   assert.ok(!first.includes("--disallowedTools"));
 
   const off = (key: string) =>
@@ -191,7 +195,7 @@ test("a conversation gets its level's, without what is off there, and hears of a
     second[second.indexOf("--disallowedTools") + 1],
     "mcp__claude_ai_Google_Drive,mcp__github",
   );
-  assert.ok(!second.includes("--plugin-dir"));
+  assert.equal(plugins(second), 1);
   const here = await list(idOf("Career"));
   assert.equal(
     here.connections.find(({ name }) => name === "github")?.project,
@@ -280,4 +284,63 @@ test("Claude Code keeps a folder's servers by its repository, also from a worktr
   assert.equal(keptBy(join(folder, "beside")), repository);
   writeFileSync(join(folder, "plain"), "");
   assert.equal(keptBy(join(folder, "career")), join(folder, "career"));
+});
+
+test("a project's own takes the place of the computer's for the same service", async () => {
+  const of = async (name: string, project?: string) =>
+    (await list(project, true)).connections.find((one) => one.name === name);
+  await add("claude mcp add github https://github.example/mcp", "Shop");
+  const shop = idOf("Shop");
+  assert.equal((await of("github", shop))?.replacedBy, "github-shop");
+  assert.equal((await of("github"))?.replacedBy, undefined);
+  // The project's own switch keeps both.
+  await request("PUT", "/api/connections/switch", {
+    key: "connection:github",
+    on: true,
+    project: shop,
+  });
+  assert.equal((await of("github", shop))?.replacedBy, undefined);
+});
+
+test("the same service is told by its name or its address", () => {
+  const place = {
+    project: { id: "s", name: "Shop", folder: undefined },
+    switches: { computer: {}, project: {} },
+  };
+  const names = ["claude.ai GitHub", "code", "gmail", "plugin:x:github"];
+  const usual = { code: { url: "https://code.example/mcp/" } };
+  const mine = {
+    "github-shop": { url: "https://github.example" },
+    "git-shop": { url: "https://code.example/mcp" },
+  };
+  assert.deepEqual(
+    [...replaced(names, usual, mine, place)],
+    [
+      ["claude.ai GitHub", "github-shop"],
+      ["code", "git-shop"],
+    ],
+  );
+});
+
+test("plugins are listed with what they hold, and the owner's own hooks", async () => {
+  writeFileSync(
+    join(account, "settings.json"),
+    JSON.stringify({
+      hooks: { Stop: [{ hooks: [{ type: "command", command: "true" }] }] },
+    }),
+  );
+  const { body } = await request<PluginList>("GET", "/api/plugins");
+  assert.deepEqual(
+    body.plugins.map(({ id, computer }) => [id, computer]),
+    [
+      ["notes@shop", true],
+      ["review@shop", false],
+    ],
+  );
+  assert.deepEqual(body.hooks, [{ event: "Stop", runs: "true", here: true }]);
+  assert.equal(
+    (await request<PluginList>("GET", `/api/plugins?project=${idOf("Career")}`))
+      .body.plugins[0]?.project,
+    false,
+  );
 });

@@ -10,7 +10,8 @@ export type Mention = {
 };
 
 const NONE: ReadonlySet<string> = new Set();
-const SKILL = /(?<![\w$])\$([A-Za-z0-9][A-Za-z0-9._-]*)/g;
+// A plugin's skill has the plugin's name before its own.
+const SKILL = /(?<![\w$])\$([A-Za-z0-9](?:[A-Za-z0-9._-]|:(?=[A-Za-z0-9]))*)/g;
 const PATH = /(?<![\w@])@(?:"[^"\n]+"|[^\s"@]+)/g;
 const AGENT = /^(\s*)#([A-Za-z0-9][A-Za-z0-9._-]*)/;
 

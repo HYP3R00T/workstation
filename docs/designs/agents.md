@@ -5,7 +5,7 @@ What every agent in Workstation is made of. Athena, a project's coordinator, a w
 ## The five parts
 
 - **Instructions.** Text in layers, general before specific.
-- **Skill.** A folder with a `SKILL.md`. The prompt has one line per skill, and the agent reads the file when a task needs it.
+- **Skill.** A folder with a `SKILL.md`. The prompt has one line per skill, and the agent reads the file when a task needs it. Claude Code runs it as a skill of its own.
 - **Tool.** Something the agent can call. Tools come in groups.
 - **Profile.** A Markdown file that says who the agent is and which tools it starts with.
 - **Conversation.** Where an agent runs. A conversation can start children, which report back to it.
@@ -143,7 +143,7 @@ Claude's tool names are read as Workstation's: `Read`, `Write`, `Edit` and `Bash
 
 A file means the same on pi and on Claude Code ([Claude Code](claude-code.md)): an agent started as a helper has only the tools, the skills and the model its file names, and starts with nothing but its task. None comes with Workstation except the profiles of its own roles. The owner's are files of their own: one put into `agents/` counts within seconds, a set of them is a folder added on the Agents page, such as a repository they cloned, and `make` writes one an agent was asked for.
 
-Files are looked for in the places below, then in `.claude/agents` and the agents of Claude plugins, then among Workstation's own profiles. Workstation writes a new one to `agents/` in the owner's folder, and changes one in `~/.agents/agents` where it is. An owner's file named `athena`, `coordinator` or `worker` replaces that profile; a project's or a plugin's file cannot.
+Files are looked for in the places below, then in `.claude/agents` and the agents of the plugins that are on in Claude Code ([Abilities](abilities.md#plugins)), then among Workstation's own profiles. Workstation writes a new one to `agents/` in the owner's folder, and changes one in `~/.agents/agents` where it is. An owner's file named `athena`, `coordinator` or `worker` replaces that profile; a project's or a plugin's file cannot.
 
 ## Places
 
@@ -198,7 +198,7 @@ The search in `make` names a ready service first, then searches the official reg
 - `#name` at the start of a message turns the conversation into that agent. The history stays. `#` alone turns it back. One agent at a time.
 - An agent with `mode: ask` runs as a child instead and reports back.
 - A model starts a child with the `agent` tool.
-- `$name` loads a skill. Several can be loaded at once.
+- `$name` loads a skill; on Claude Code it calls it ([Abilities](abilities.md#skills)). Several can be named at once.
 
 A new conversation starts as the agent its project names, or else the machine's, or none.
 

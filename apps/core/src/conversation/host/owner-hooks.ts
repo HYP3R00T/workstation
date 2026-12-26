@@ -79,6 +79,8 @@ export class OwnerHooks extends HostPart {
     tool?: string,
     args?: unknown,
   ): Promise<(FoundHook & { hook: Hook })[]> {
+    // Claude Code has hooks of its own (claude-code/own-hooks.ts); these are for pi, which has none.
+    if (this.env.claude?.mode.claude === true) return [];
     const found = await this.env.hooks.scan(this.#place(id, cwd));
     return this.#running(found, this.#levels(id, cwd)).filter(
       (item): item is FoundHook & { hook: Hook } =>

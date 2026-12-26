@@ -35,3 +35,17 @@ test("lists skills from reads of a SKILL.md and the owner's mentions, once each,
   assert.deepEqual(loadedSkills(items, known), ["draft", "audit", "polish"]);
   assert.deepEqual(loadedSkills([], known), []);
 });
+
+test("skills Claude Code ran itself count, and a plugin's go by both names", () => {
+  const known = new Set(["audit", "egm:style"]);
+  const items = [
+    call(
+      1,
+      "claude_step",
+      '{"tool":"Skill","input":{"skill":"ws:audit","args":"x"}}',
+    ),
+    call(2, "claude_step", '{"tool":"Skill","input":{"skill":"other"}}'),
+    user(3, "now $egm:style: go"),
+  ];
+  assert.deepEqual(loadedSkills(items, known), ["audit", "egm:style"]);
+});

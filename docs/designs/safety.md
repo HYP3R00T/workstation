@@ -12,7 +12,7 @@ Every program Core starts for an agent, a hook, a widget or a studio runs inside
 
 **How to see it.** The interface does not show it. Each start of Core writes one line in `~/.workstation/logs/core.log`: `agents run inside the fence`, or a warning, `agents run without a fence, so they could answer for you`, with the reason. In the second case Core still starts and agents still work, unprotected ([What it does not stop](#what-it-does-not-stop)).
 
-**What is not in it.** Core itself, Claude Code itself, and the MCP servers and plugins the owner added to Claude Code ([Reach](claude-code.md#reach)). The commands Claude Code runs for an agent are in it.
+**What is not in it.** Core itself, Claude Code itself, and the MCP servers, plugins and hooks the owner added to Claude Code ([Reach](claude-code.md#reach)). A plugin's hook that rewrites commands can take the fence off there ([Abilities](abilities.md#hooks)). The commands Claude Code runs for an agent are in it.
 
 Inside, what is there to read is as usual, except as listed here. What can be changed is in the next section.
 

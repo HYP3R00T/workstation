@@ -161,6 +161,7 @@ export async function startCore(
         : rtk.rewrite(command);
     const { claude, mode } = await openClaudeCode({
       folder: home.claudeCode,
+      shared: home.staging,
       accounts: home.claudeAccounts,
       preferences,
       shorten,

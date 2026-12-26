@@ -7,8 +7,12 @@ import type {
   SkillFile,
   SkillFileContent,
 } from "@workstation/protocol";
+import { OTHER_STEP } from "../../claude-code/names.ts";
+import { ownSkillName } from "../../claude-code/own-skills.ts";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
+import type { FoundSkill } from "../../skills/scan.ts";
 import {
+  type CallAs,
   type ConversationSkills,
   expandSkillCommand,
   expandSkillMentions,
@@ -16,7 +20,7 @@ import {
   skillText,
 } from "../../skills/skills.ts";
 import { rootChoices, SkillsAdmin } from "../skills-admin.ts";
-import { folderFor } from "../workspace.ts";
+import { folderFor, type StoredConversation } from "../workspace.ts";
 import { HostPart } from "./part.ts";
 
 export class Skills extends HostPart {
@@ -54,14 +58,51 @@ export class Skills extends HostPart {
       this.env.skills.folderFiles(folder),
     ]);
     const model = this.host.models.modelFor(state, stored);
+    const skills = resolveSkills(
+      scan.skills,
+      this.host.switches.levels("skills", state, stored),
+      this.host.switches.levels("tools", state, stored),
+    );
+    const calls = this.#calls(stored);
     return {
-      skills: resolveSkills(
-        scan.skills,
-        this.host.switches.levels("skills", state, stored),
+      skills,
+      itself: new Set(
+        skills.filter((skill) => calls(skill)).map(({ name }) => name),
       ),
       folderFiles,
       window: this.host.models.modelOf(model)?.contextWindow,
     };
+  }
+
+  /**
+   * What Claude Code calls each skill it runs itself here. It has no name for one whose text starts programs
+   * (own-skills.ts), one that only the owner may call, or one that is off: the text of those goes along, as on pi.
+   */
+  #calls(stored: StoredConversation): CallAs {
+    const itself =
+      this.env.claude?.mode.claude === true &&
+      this.host.tools
+        .toolsFor(this.store.state, stored)
+        .some(({ name }) => name === OTHER_STEP);
+    return (skill) =>
+      !itself ||
+      !("enabled" in skill && skill.enabled === true) ||
+      !skill.modelInvocable ||
+      skill.status !== "ok"
+        ? undefined
+        : skill.plugin !== undefined
+          ? skill.name
+          : skill.startsPrograms
+            ? undefined
+            : ownSkillName(skill.name);
+  }
+
+  /** Those Claude Code is given for a conversation; it has the plugins' already. */
+  async runItself(id: number): Promise<FoundSkill[]> {
+    const found = await this.conversationSkills(id);
+    return (found?.skills ?? []).filter(
+      ({ name, plugin }) => plugin === undefined && found?.itself.has(name),
+    );
   }
 
   /** `/skill:name [text]`, or `$name` anywhere in the text: what the model gets instead of it, or undefined for any other text. */
@@ -72,9 +113,11 @@ export class Skills extends HostPart {
     if (!text.trimStart().startsWith("/skill:") && !text.includes("$"))
       return undefined;
     const found = await this.conversationSkills(id);
+    const stored = this.store.find(id);
+    const calls = stored && this.#calls(stored);
     const expanded =
-      (await expandSkillCommand(text, found?.skills ?? [])) ??
-      (await expandSkillMentions(text, found?.skills ?? []));
+      (await expandSkillCommand(text, found?.skills ?? [], calls)) ??
+      (await expandSkillMentions(text, found?.skills ?? [], calls));
     if (expanded === undefined) return undefined;
     if ("missing" in expanded)
       throw new WorkspaceError(404, `No skill is called ${expanded.missing}.`);

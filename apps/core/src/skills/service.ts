@@ -2,6 +2,7 @@
 // share them, and the read-only view of a found skill's file.
 
 import { homedir } from "node:os";
+import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import type {
   FolderFile,
@@ -10,11 +11,13 @@ import type {
 } from "@workstation/protocol";
 import { readOpen } from "../fence/guard.ts";
 import { given } from "../shared/given.ts";
+import type { Plugins } from "../shared/plugins.ts";
 import { rootsOf, type StudioRoots } from "../shared/studio-roots.ts";
 import { folderFiles } from "./folder-files.ts";
 import {
   type FoundSkill,
   MAX_SKILL_BYTES,
+  pluginSkills,
   type RootChoices,
   type SkillScan,
   scanSkills,
@@ -35,6 +38,8 @@ type SkillServiceOptions = {
   builtIn?: string | undefined;
   /** What the studios that are on bring. */
   studios?: StudioRoots | undefined;
+  /** The plugins Claude Code has. */
+  plugins?: Plugins | undefined;
 };
 
 /** The skills that ship with Workstation, found from this file in the repository. */
@@ -45,6 +50,7 @@ export class SkillService {
   readonly workstationHome: string;
   readonly builtIn: string;
   readonly #studios: StudioRoots | undefined;
+  readonly #plugins: Plugins;
   readonly #scans = new Map<string, { at: number; scan: Promise<SkillScan> }>();
   readonly #files = new Map<
     string,
@@ -56,6 +62,7 @@ export class SkillService {
     this.workstationHome = options.workstationHome;
     this.builtIn = options.builtIn ?? SHIPPED;
     this.#studios = options.studios;
+    this.#plugins = options.plugins ?? (async () => []);
   }
 
   /** The skills for a folder (or none), with the owner's choices about roots. */
@@ -81,7 +88,13 @@ export class SkillService {
       builtIn: this.builtIn,
       ...choices,
       studios,
-    }).then(scanSkills);
+    }).then(async (roots) => {
+      const [found, theirs] = await Promise.all([
+        scanSkills(roots),
+        this.#plugins().then(pluginSkills),
+      ]);
+      return { ...found, skills: [...found.skills, ...theirs] };
+    });
     this.#scans.set(key, { at: now, scan });
     if (this.#scans.size > 50) this.#prune(now);
     return scan;
@@ -138,7 +151,9 @@ export class SkillService {
       path: skill.path,
       dir: skill.dir,
       text,
-      files: await skillFiles(skill.dir),
+      // A command is one file among others.
+      files:
+        basename(skill.path) === "SKILL.md" ? await skillFiles(skill.dir) : [],
     };
   }
 

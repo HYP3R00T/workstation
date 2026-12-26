@@ -3,6 +3,7 @@
 import type { Usage } from "@workstation/protocol";
 import { helpersSpent } from "../../claude-code/helper-usage.ts";
 import { OTHER_STEP } from "../../claude-code/names.ts";
+import { plainSkill } from "../../claude-code/own-skills.ts";
 import {
   type ConversationId,
   type EntryRecord,
@@ -83,7 +84,7 @@ export function didIn(
               : part.name === OTHER_STEP && args.tool === "Skill"
                 ? args.input?.skill
                 : undefined;
-          if (typeof skill === "string") skills.add(skill);
+          if (typeof skill === "string") skills.add(plainSkill(skill));
           if (part.name === AGENT_TOOL && typeof args.agent === "string")
             agents.add(args.agent);
         }

@@ -181,6 +181,7 @@ export function connectTools(
       resolveAgents(
         scan.agents,
         host.switches.levels("agents", host.store.state, stored),
+        host.switches.levels("tools", host.store.state, stored),
       ),
     );
   };

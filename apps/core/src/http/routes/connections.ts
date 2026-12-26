@@ -10,9 +10,10 @@ import {
 } from "@workstation/protocol";
 import { signedInAs } from "../../auth/auth.ts";
 import type { AddCommand } from "../../claude-code/add-command.ts";
-import { pluginKey } from "../../claude-code/connections.ts";
+import { pluginList } from "../../claude-code/plugin-list.ts";
 import { placeFor } from "../../conversation/host/claude-place.ts";
 import { changed } from "../../conversation/host/recording.ts";
+import { pluginKey } from "../../shared/plugins.ts";
 import type { Api } from "../router.ts";
 
 /** Without its settings, which can hold keys. */
@@ -48,6 +49,12 @@ export function connectionsRoutes({ on, options, projectOf }: Api): void {
       c.query("again") !== undefined,
     ),
   );
+  on("GET", "/api/plugins", async (c) => {
+    const program = env.claude?.code.program;
+    return program === undefined
+      ? { plugins: [], hooks: [] }
+      : pluginList(program, placeOf(c.query("project")));
+  });
   on("POST", "/api/connections/check", async (c) => {
     const { command, project } = await c.body(CheckConnection);
     return shown(connections.check(command, placeOf(project)));

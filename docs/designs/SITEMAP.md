@@ -8,6 +8,7 @@ How Workstation works and why it is that way. Each page describes what is there 
 | [Core and its protocol](core-and-protocol.md) | Sign-in, the event stream, sends and crashes, model providers, the engine that wraps Pi                 |
 | [Agents](agents.md)                           | What an agent is made of, the prompt, agent files, tools and switches, workers, questions               |
 | [Running on Claude Code](claude-code.md)      | The installed Claude Code in pi's place: its sign-in, its steps, what it may reach, after a crash       |
+| [Abilities](abilities.md)                     | Plugins, skills, agents, MCPs, hooks and tools on either program, and what was agreed about them         |
 | [Athena and projects](athena-and-projects.md) | The coordinators, their files and memory, the work ledger, who said what, developing Workstation        |
 | [Learning](learning.md)                       | Reviews of past work, proposals, undoing, whether a change helped, its model                            |
 | [Answers and history](answers-and-history.md) | The row for each answer, counting helpers inside Claude Code, how instructions and settings were before |

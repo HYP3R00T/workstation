@@ -8,6 +8,8 @@ import { ClaudeProgram, cleanEnv } from "./program.ts";
 
 export async function openClaudeCode(options: {
   folder: string;
+  /** What agents can read and not change (own-skills.ts). */
+  shared: string;
   /** Where the accounts the owner adds are. */
   accounts: string;
   preferences: PreferencesStore;
@@ -16,7 +18,7 @@ export async function openClaudeCode(options: {
   env?: Readonly<Record<string, string>> | undefined;
   log: Logger;
 }): Promise<{ claude: ClaudeCode; mode: Mode }> {
-  const { folder, preferences, shorten, log } = options;
+  const { folder, shared, preferences, shorten, log } = options;
   const program = new ClaudeProgram(
     () => String(preferences.value("claudeCode.command") ?? ""),
     { ...cleanEnv(), ...options.env },
@@ -24,7 +26,7 @@ export async function openClaudeCode(options: {
     () => accountIn(preferences),
   );
   return {
-    claude: await ClaudeCode.open({ folder, program, shorten, log }),
+    claude: await ClaudeCode.open({ folder, shared, program, shorten, log }),
     mode: new Mode(
       () => preferences.value("agents.runsOn"),
       () => preferences.value("claudeCode.model"),

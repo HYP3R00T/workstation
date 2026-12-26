@@ -36,6 +36,7 @@ export function claudeOps(
       const project = stored && projectOf(store.state, stored).project;
       return placeFor(project, switches.levels("tools", store.state, stored));
     },
+    skills: (id) => now().skills.runItself(id),
     summaries: (id, window) => {
       const { store, env } = now();
       const usual = env.runDefaults();

@@ -19,6 +19,14 @@ const PROMPT_DEFAULTS = [
     text: "Skills are folders of instructions for particular tasks, listed below under the folder they are in. When a task matches a skill's description, read `<skill>/SKILL.md` in that folder with the read tool before you start, and follow it. Paths in a skill are relative to its own folder.",
   },
   {
+    id: "skills.call",
+    title: "Calling a skill",
+    where:
+      "After a message that names a skill, where Claude Code runs the skill itself.",
+    text: "(The person calls {names} by name in this message. Run it with your Skill tool first, with what they wrote for it as its arguments.)",
+    variables: ["names"],
+  },
+  {
     id: "compaction.instructions",
     title: "Summary instructions",
     where:

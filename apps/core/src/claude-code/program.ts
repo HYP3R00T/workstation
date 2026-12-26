@@ -10,7 +10,9 @@ import type {
 import { keepKeysIn } from "../fence/guard.ts";
 import { RequestError } from "../shared/errors.ts";
 import { given } from "../shared/given.ts";
+import type { Plugin as Installed } from "../shared/plugins.ts";
 import type { ClaudeAccounts } from "./accounts.ts";
+import { type ClaudeHooks, hooksIn } from "./own-hooks.ts";
 
 /** How long what it said about itself counts. */
 const FRESH_MS = 60_000;
@@ -58,7 +60,11 @@ export class ClaudeProgram {
   readonly #given: () => string;
   readonly #env: Record<string, string>;
   #found: Promise<string | undefined> | undefined;
-  #known: { at: number; value: Promise<Known | undefined> } | undefined;
+  #known:
+    | { at: number; by: string; value: Promise<Known | undefined> }
+    | undefined;
+  /** What it said last, for those who need not wait for news. */
+  #last: Known | undefined;
   readonly #accounts: ClaudeAccounts | undefined;
   readonly #chosen: () => string;
   /** Who is signed in to each added account, by its folder. */
@@ -152,6 +158,7 @@ export class ClaudeProgram {
   async command(): Promise<string | undefined> {
     const own = this.#given().trim();
     if (own !== "") return existsSync(own) ? own : undefined;
+    if (process.env.WORKSTATION_FIND_CLAUDE === "0") return undefined;
     this.#found ??= this.#look();
     const found = await this.#found;
     if (found === undefined || !existsSync(found)) this.#found = undefined;
@@ -248,8 +255,24 @@ export class ClaudeProgram {
   known(again = false): Promise<Known | undefined> {
     const now = Date.now();
     if (again) this.#found = undefined;
-    if (again || this.#known === undefined || now - this.#known.at > FRESH_MS)
-      this.#known = { at: now, value: this.#ask() };
+    // Another program was chosen in Preferences.
+    const by = this.#given();
+    const other = this.#known !== undefined && this.#known.by !== by;
+    if (other) this.#last = undefined;
+    if (
+      again ||
+      other ||
+      this.#known === undefined ||
+      now - this.#known.at > FRESH_MS
+    )
+      this.#known = {
+        at: now,
+        by,
+        value: this.#ask().then((said) => {
+          if (this.#given() === by) this.#last = said;
+          return said;
+        }),
+      };
     return this.#known.value;
   }
 
@@ -285,9 +308,16 @@ export class ClaudeProgram {
         : join(folder, ".claude.json");
   }
 
-  /** The owner's plugins that are on in Claude Code, without those that are part of it. */
-  async plugins(): Promise<{ id: string; folder: string }[]> {
-    return ((await this.known())?.plugins ?? []).flatMap(
+  /** The hooks in the settings of the owner's own `claude`. */
+  async hooks(): Promise<ClaudeHooks> {
+    const folder = (await this.known())?.auth.configDirectory;
+    return folder === undefined ? {} : hooksIn(join(folder, "settings.json"));
+  }
+
+  /** The owner's plugins that are on in Claude Code, without those that are part of it. Those known a minute ago do. */
+  async plugins(): Promise<Installed[]> {
+    const asked = this.known();
+    return ((this.#last ?? (await asked))?.plugins ?? []).flatMap(
       ({ id, enabled, installPath }) =>
         enabled !== false &&
         !id.endsWith("@builtin") &&

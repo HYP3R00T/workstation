@@ -1,5 +1,7 @@
 # Hooks
 
+These are Workstation's own hooks, and they run on pi. Claude Code has hooks of its own, which are used there instead ([Abilities](abilities.md#hooks)).
+
 A hook is a small file that acts at one fixed moment of a conversation, such as before a tool runs. A note tells an agent what to do and it may forget; a hook always happens.
 
 The owner's own are in `hooks/` in their folder, a project's in `.agents/hooks/` of its folder, a studio's in the folder its `studio.json` names (they run in every conversation, a command in the studio's folder). Of two with one name the nearest runs: the project's, then the owner's, then a studio's. One that is off or not agreed to takes no other's place. Each is one Markdown file, and its file name is its name.

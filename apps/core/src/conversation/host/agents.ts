@@ -42,6 +42,9 @@ export class AgentCatalog extends HostPart {
         stored === undefined
           ? { defaults: state.agents, project: project?.agents }
           : this.host.switches.levels("agents", state, stored),
+        stored === undefined
+          ? { defaults: state.tools, project: project?.tools }
+          : this.host.switches.levels("tools", state, stored),
       ),
       roots: scan.roots,
       defaults: state.agents ?? {},

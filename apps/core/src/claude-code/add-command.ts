@@ -73,6 +73,12 @@ const slugOf = (name: string): string =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "") || "project";
 
+/** What a project's connection is called without the project: the service it is for. */
+export const serviceIn = (name: string, project: string | undefined): string =>
+  project !== undefined && name.endsWith(`-${slugOf(project)}`)
+    ? name.slice(0, -slugOf(project).length - 1)
+    : name;
+
 /**
  * A project's connection has a name of its own: Claude Code keeps sign-ins by name and address, so two with the same
  * name would share one account.
