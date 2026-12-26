@@ -209,7 +209,7 @@ export function StatusBar({
         >
           {item.name}{" "}
           {item.out === undefined
-            ? `${Math.max(0, Math.round(100 - (fullest(item) ?? 0)))}% left`
+            ? `${Math.min(100, Math.round(fullest(item) ?? 0))}% used`
             : "at its limit"}
         </Segment>
       ))}

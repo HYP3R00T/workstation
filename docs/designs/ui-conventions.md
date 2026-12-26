@@ -42,7 +42,7 @@ Below 900px a list and the page chosen from it take turns in the main area, neve
 
 - What needs the owner is one list (`useNeedsYou`): the Inbox, its badge on the rail, the count in the status bar and the pills on Home. The status bar leaves its count out on Home, where the pills say it.
 - The computer's load is in the status bar and its pop-up, and nowhere else.
-- What is left of a subscription is drawn by `SubscriptionLeft` everywhere. Cost is always said to be at list prices, because a subscription bills its own price.
+- A subscription shows how much of it is used, never what is left, and `SubscriptionShare` draws it everywhere. Cost is always said to be at list prices, because a subscription bills its own price.
 - A row that names a thread, a project or a schedule opens it.
 - What a live task does is said in the owner's words by `features/tasks/task-text.ts`, never with the engine's names for its phases and states.
 

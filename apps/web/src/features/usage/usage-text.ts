@@ -1,4 +1,4 @@
-// What the numbers of usage say in words: today against the other days, and what is left of a subscription.
+// What the numbers of usage say in words: today against the other days, and how much of a subscription is used.
 import type { SubscriptionUsage, UsageDay } from "@workstation/protocol";
 
 /** The mean of the days before today that Core counted; undefined when there are none, or nothing was spent on them. */
@@ -34,12 +34,12 @@ export function resetTime(at: number, now: number): string {
 
 type Window = SubscriptionUsage["windows"][number];
 
-/** "38% left, resets 8:40 PM"; undefined when the provider has not said what is used. */
-export function leftText(window: Window, now: number): string | undefined {
+/** "62% used, resets 8:40 PM"; undefined when the provider has not said what is used. */
+export function usedText(window: Window, now: number): string | undefined {
   const { usedPercent, resetsAt } = window;
   if (usedPercent === undefined) return undefined;
-  const left = Math.max(0, Math.round(100 - usedPercent));
-  return `${left}% left${resetsAt === undefined ? "" : `, resets ${resetTime(resetsAt, now)}`}`;
+  const used = Math.min(100, Math.round(usedPercent));
+  return `${used}% used${resetsAt === undefined ? "" : `, resets ${resetTime(resetsAt, now)}`}`;
 }
 
 /** "At its limit until 8:40 PM"; undefined while it is not. */

@@ -352,7 +352,7 @@ test("an answer that runs while the program is changed ends where it began", asy
   assert.match(await tell(id, "back again"), /back again/);
 });
 
-test("what is left of the plan is shown, and near its limit work stays on Claude Code", async () => {
+test("how much of the plan is used is shown, and near its limit work stays on Claude Code", async () => {
   await set({ "models.enabled": [`${FAKE_PROVIDER}/${FAKE_MODEL}`] });
   await tell(await make(), "PLAN 0.97");
   const used = async () =>

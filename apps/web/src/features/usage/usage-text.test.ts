@@ -3,8 +3,8 @@ import { test } from "vitest";
 import {
   againstAverage,
   averageBefore,
-  leftText,
   limitText,
+  usedText,
 } from "./usage-text.ts";
 
 const day = (date: string, tokens?: number) => ({
@@ -29,13 +29,13 @@ test("the average leaves out today and the days nobody counted", () => {
   assert.equal(againstAverage(256, 10), "26x your average day");
 });
 
-test("a window says what is left, and nothing when the provider has not said", () => {
+test("a window says what is used, and nothing when the provider has not said", () => {
   assert.match(
-    leftText({ hours: 5, usedPercent: 62.2, resetsAt: at }, now) ?? "",
-    /^38% left, resets 0?8:40/,
+    usedText({ hours: 5, usedPercent: 62.2, resetsAt: at }, now) ?? "",
+    /^62% used, resets 0?8:40/,
   );
-  assert.equal(leftText({ hours: 5, usedPercent: 101 }, now), "0% left");
-  assert.equal(leftText({ hours: 5, tokens: 900 }, now), undefined);
+  assert.equal(usedText({ hours: 5, usedPercent: 101 }, now), "100% used");
+  assert.equal(usedText({ hours: 5, tokens: 900 }, now), undefined);
 });
 
 test("a limit that was reached says until when, or when Core tries again", () => {

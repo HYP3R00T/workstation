@@ -92,7 +92,7 @@ const SHOWS: Readonly<Record<string, RegExp>> = {
   schedules: /Water[\s\S]*Today/,
   studios: /#\/studios\/a[\s\S]*Books/,
   usage:
-    /1\.2K[\s\S]*not counted yet[\s\S]*sonnet: 1\.2K[\s\S]*height: 100%[\s\S]*75% left[\s\S]*value="75"/,
+    /1\.2K[\s\S]*not counted yet[\s\S]*sonnet: 1\.2K[\s\S]*height: 100%[\s\S]*25% used[\s\S]*value="25"/,
   working: /#\/c\/1[\s\S]*Plant[\s\S]*· 2 min/,
 };
 

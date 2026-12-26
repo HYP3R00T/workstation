@@ -1,5 +1,5 @@
 ---
-// Tokens spent on each of the last days, and what is left of each subscription.
+// Tokens spent on each of the last days, and how much of each subscription is used.
 export const title = "Usage";
 export const icon = "activity";
 export const size = [8, 5];
@@ -33,7 +33,7 @@ const time = (at) =>
     minute: "2-digit",
   });
 const span = (hours) => (hours > 48 ? `${Math.round(hours / 24)} days` : `${hours} hours`);
-const left = (usedPercent) => Math.max(0, Math.round(100 - usedPercent));
+const used = (usedPercent) => Math.min(100, Math.round(usedPercent));
 const plans = subscriptions
   .map((plan) => ({ ...plan, windows: plan.windows.filter(({ usedPercent }) => usedPercent !== undefined) }))
   .filter(({ windows, out }) => windows.length > 0 || out);
@@ -69,9 +69,9 @@ const plans = subscriptions
             <>
               <div class="ends muted">
                 <span>{span(hours)}</span>
-                <span title={resetsAt && `Full again ${time(resetsAt)}`}>{left(usedPercent)}% left{resetsAt && `, resets ${time(resetsAt)}`}</span>
+                <span title={resetsAt && `Full again ${time(resetsAt)}`}>{used(usedPercent)}% used{resetsAt && `, resets ${time(resetsAt)}`}</span>
               </div>
-              <progress max="100" value={left(usedPercent)} class:list={{ low: left(usedPercent) <= 10 }} aria-label={`${name}, ${span(hours)}`}></progress>
+              <progress max="100" value={used(usedPercent)} class:list={{ high: used(usedPercent) >= 90 }} aria-label={`${name}, ${span(hours)}`}></progress>
             </>
           ))}
         </div>
@@ -95,7 +95,7 @@ const plans = subscriptions
   .name { font-weight: 500; margin-bottom: 4px; }
   .out { color: var(--warning); font-weight: 400; }
   progress { margin: 4px 0 8px; }
-  progress.low::-webkit-progress-value { background: var(--warning); }
-  progress.low::-moz-progress-bar { background: var(--warning); }
+  progress.high::-webkit-progress-value { background: var(--warning); }
+  progress.high::-moz-progress-bar { background: var(--warning); }
   .plans > div > progress:last-child { margin-bottom: 0; }
 </style>

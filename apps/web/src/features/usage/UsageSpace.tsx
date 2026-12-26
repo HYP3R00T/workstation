@@ -1,4 +1,4 @@
-// Usage, its own space beside Activity: how much of each subscription is left, and what this machine's agents have spent
+// Usage, its own space beside Activity: how much of each subscription is used, and what this machine's agents have spent
 // (UsagePage). For deciding what to change, such as a cheaper model for a role, not for spending less at any cost.
 import { PageHeader } from "@workstation/ui";
 import { PaidKeys } from "./PaidKeys.tsx";

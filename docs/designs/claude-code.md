@@ -20,7 +20,7 @@ The owner can add Claude accounts of their own besides the one their `claude` ha
 
 - **Not `claude setup-token`.** It prints a token that lasts a year, for Workstation to keep and hand on. Anthropic does not allow a product to collect or store those.
 - **Switching** counts from the next message; a running answer ends on the account it began on. The conversation goes on with the same saved session, which stays in the folder it began in. An account nobody is signed in to is refused before the session is touched.
-- **Only the owner switches.** Agents cannot, and Workstation does not when a plan runs out: another account is for other work, not for getting round a limit. What is left of each plan is kept apart.
+- **Only the owner switches.** Agents cannot, and Workstation does not when a plan runs out: another account is for other work, not for getting round a limit. What is used of each plan is kept apart.
 - **Connections and plugins** are those of the owner's own `claude`, whichever account answers. A server that Claude Code signed in to itself may need that again on an added account.
 - **Removing** has Claude Code sign out. The folder stays, for the conversations saved in it. The account in use cannot be removed.
 
@@ -100,7 +100,7 @@ Workstation keeps which steps were let go and when (`saved.ts`), and Claude Code
 - Its helpers are its own, also those that run as one of the owner's agents: they take no worktree, and have no limits on their number, time or tokens. A project's Lead is told nothing of those.
 - It thinks at low or more: there is no level below, and none of its models can be told not to think.
 - A helper shows one line on what it does, and cannot be opened.
-- Spending limits do not count the plan. What is left of the plan is what Claude Code says with its answers.
+- Spending limits do not count the plan. How much of the plan is used is what Claude Code says with its answers.
 
 ## At an update of Claude Code
 

@@ -1,5 +1,5 @@
 // Preferences › Models & providers › Claude Code: the one installed on this computer, with its accounts, and while agents
-// run on it what is left of the plan and its limits.
+// run on it how much of the plan is used and its limits.
 import type { ClaudeCodeStatus, ExtraModels } from "@workstation/protocol";
 import {
   Badge,
@@ -13,7 +13,7 @@ import {
 import { RefreshCwIcon } from "lucide-react";
 import { useState } from "react";
 import { DeclaredRows } from "@/components/settings/DeclaredRows.tsx";
-import { SubscriptionLeft } from "@/features/usage/SubscriptionLeft.tsx";
+import { SubscriptionShare } from "@/features/usage/SubscriptionShare.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { useSubscriptions } from "@/state/machine.ts";
 import { useOnClaudeCode } from "@/state/mode.ts";
@@ -53,7 +53,7 @@ export function ClaudeCodeSection({
         ) : null}
         {on ? (
           <>
-            <PlanLeft />
+            <PlanShare />
             <Limits status={status} />
           </>
         ) : null}
@@ -124,13 +124,13 @@ function Limits({ status }: { status: ClaudeCodeStatus | undefined }) {
   );
 }
 
-function PlanLeft() {
+function PlanShare() {
   const plan = useSubscriptions().find(
     ({ provider }) => provider === "claude-code",
   );
   return plan === undefined ? null : (
     <div className="px-4 py-3">
-      <SubscriptionLeft item={{ ...plan, name: "Left on the plan" }} detailed />
+      <SubscriptionShare item={{ ...plan, name: "Your plan" }} detailed />
     </div>
   );
 }
