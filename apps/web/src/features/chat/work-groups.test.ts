@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import type { Item } from "@workstation/protocol";
 import { test } from "vitest";
+import { reportsTitle } from "./ProjectReports.tsx";
 import {
   elapsedWork,
   finalAnswer,
+  joined,
   turns,
   workingFor,
   workTime,
@@ -119,4 +121,54 @@ test("what a studio sent stands above its answer, and stays the studio's", () =>
     { kind: "agent", items: [answer] },
     { kind: "item", item: { ...sent, id: 3 } },
   ]);
+});
+
+test("reports of finished work that follow each other are one row, and a blocked one stands alone", () => {
+  const report = (
+    id: number,
+    project: string,
+    outcome: "done" | "blocked" = "done",
+  ): Item => ({
+    kind: "note",
+    id,
+    entryKind: "report",
+    text: "",
+    projectUpdate: {
+      project,
+      conversationId: 1,
+      outcome,
+      task: `Task ${id}`,
+      summary: "It works.",
+    },
+  });
+  const all = turns([
+    report(1, "Shop"),
+    report(2, "Shop"),
+    report(3, "Blog", "blocked"),
+    report(4, "Blog"),
+  ]).flatMap((turn) => (turn.kind === "reports" ? [turn.reports] : []));
+  assert.deepEqual(
+    all.map((reports) => reports.map(({ id }) => id)),
+    [[1, 2], [3], [4]],
+  );
+  assert.deepEqual(all.map(reportsTitle), [
+    "Shop finished 2 tasks",
+    "Blog finished: Task 3",
+    "Blog finished: Task 4",
+  ]);
+});
+
+test("a message joined the work when the work was between steps, and not when it had ended", () => {
+  const message: Item = { id: 5, kind: "user", text: content };
+  assert.equal(joined(turns([reply(4, "toolUse"), message]), 1), true);
+  assert.equal(
+    joined(turns([reply(4, "toolUse"), message, reply(6)]), 1),
+    true,
+  );
+  assert.equal(joined(turns([reply(4), message]), 1), false);
+  const later: Item = { ...message, id: 7 };
+  assert.equal(
+    joined(turns([reply(4, "toolUse"), message, reply(6), later]), 1),
+    false,
+  );
 });

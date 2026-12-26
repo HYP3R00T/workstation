@@ -6,7 +6,6 @@ const base: ComposerState = {
   busy: false,
   hasDraft: false,
   canContinue: false,
-  whenBusy: "steer",
 };
 
 test("idle: Send, pressable only with a draft", () => {
@@ -29,20 +28,12 @@ test("running with an empty box: Stop", () => {
   assert.equal(action.enter, "none");
 });
 
-test("running with text: steer by default, queue on the modifier, Stop kept beside", () => {
+test("running with text: it is sent now, after the answer on the modifier, Stop kept beside", () => {
   const action = composerAction({ ...base, busy: true, hasDraft: true });
   assert.equal(action.primary, "steer");
   assert.equal(action.enter, "steer");
   assert.equal(action.alternate, "queue");
   assert.equal(action.stopBeside, true);
-  const queued = composerAction({
-    ...base,
-    busy: true,
-    hasDraft: true,
-    whenBusy: "queue",
-  });
-  assert.equal(queued.primary, "queue");
-  assert.equal(queued.alternate, "steer");
 });
 
 test("after a stopped or failed answer: Continue until something is typed", () => {

@@ -48,7 +48,7 @@ import { ComposerButtons } from "./ComposerButtons.tsx";
 import { ComposerHint, type Mark } from "./ComposerHint.tsx";
 import { useBoxFocus } from "./composer-focus.ts";
 import { listLabel, suggestionRows } from "./composer-options.ts";
-import { composerAction, type WhenBusy } from "./composer-state.ts";
+import { composerAction } from "./composer-state.ts";
 import { lonelyAgent, slashName, triggerAt } from "./composer-tokens.ts";
 import { SuggestionList } from "./SuggestionList.tsx";
 import { TokenInput, type TokenInputHandle } from "./TokenInput.tsx";
@@ -112,7 +112,6 @@ export function Composer({
   /** Given when the last answer stopped or failed and can go on: the empty box's main button continues it. */
   onContinue?: () => void;
 }) {
-  const [whenBusy, setWhenBusy] = useState<WhenBusy>("steer");
   const kept = place ?? NOT_PLACED;
   const [message, setDraft] = useMessageDraft(kept);
   const draft = message.text;
@@ -292,7 +291,6 @@ export function Composer({
     busy,
     hasDraft: draft.trim() !== "" || holds,
     canContinue: onContinue !== undefined,
-    whenBusy,
   });
   const submit = (how: "send" | "steer" | "queue" = "send") => {
     const text = draft.trim();
@@ -451,11 +449,8 @@ export function Composer({
           ? { ...action, disabled: true }
           : action
       }
-      // No room for the choice in a pill on a phone; Alt+Enter makes it.
-      busy={busy && inside === undefined}
-      whenBusy={whenBusy}
       sendKey={sendKey}
-      onWhenBusy={setWhenBusy}
+      onQueue={() => submit("queue")}
       onStop={() => void stop()}
       onContinue={onContinue}
     />

@@ -2,7 +2,7 @@
 // the chat. Pure, so that the chat's one line and the panel beside it (ActivityPanel.tsx) can never disagree.
 // docs/designs/ui-conventions.md, "Steps and answers".
 import type { Item, Live, Text } from "@workstation/protocol";
-import { isHandoffCall } from "./delegate-args.ts";
+import { fieldOf, isHandoffCall } from "./delegate-args.ts";
 import { answeredAfter, type ErrorGroup, groupErrors } from "./error-groups.ts";
 import { kindOfStep, type StepKind, wordsOf } from "./step-words.ts";
 import type { ToolStep } from "./ToolSteps.tsx";
@@ -264,6 +264,19 @@ export const waitedFor = (parts: readonly ActivityPart[]): number =>
       0,
     );
 
+const describes = (call: ToolStep | undefined): boolean =>
+  fieldOf(call?.arguments?.text ?? "", "description") !== undefined;
+
+/** What Claude Code says of a step that went on in the background when the owner wrote. */
+export const wentBehind = (items: readonly Item[]): boolean =>
+  items.some(
+    (item) =>
+      item.kind === "toolResult" &&
+      /^(Command was manually backgrounded by user|Async agent launched)/.test(
+        item.output.text,
+      ),
+  );
+
 /** What the agent does at this moment, for the line in the chat. */
 export function nowDoing(
   parts: readonly ActivityPart[],
@@ -272,6 +285,13 @@ export function nowDoing(
   const step = parts
     .flatMap((part) => part.steps)
     .findLast(({ running }) => running);
+  // A command says what it is for only where the agent said so: else what it said before, never the command itself.
+  if (step?.kind === "command" && !describes(step.call))
+    return (
+      parts
+        .findLast(({ heading }) => heading !== undefined)
+        ?.heading?.split("\n")[0] ?? "Running a command"
+    );
   if (step !== undefined) return step.title;
   if (writing === undefined || writing === "") return "Thinking";
   return writing.length > LONG_TEXT ? "Writing the answer" : "Writing";

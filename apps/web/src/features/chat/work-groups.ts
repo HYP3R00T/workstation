@@ -1,7 +1,11 @@
 import type { Item } from "@workstation/protocol";
+import type { Report } from "./ProjectReports.tsx";
 
 type Answer = Extract<Item, { kind: "assistant" }>;
-type Turn = { kind: "agent"; items: Item[] } | { kind: "item"; item: Item };
+type Turn =
+  | { kind: "agent"; items: Item[] }
+  | { kind: "reports"; reports: Report[] }
+  | { kind: "item"; item: Item };
 
 export function finalAnswer(items: readonly Item[]): Answer | undefined {
   const last = items.findLast((item) => item.kind === "assistant");
@@ -31,12 +35,39 @@ export function standsAlone(item: Item): boolean {
   );
 }
 
+/** Whether it is a message the owner wrote. */
+export const isOwners = (turn: Turn | undefined): boolean =>
+  turn?.kind === "item" &&
+  turn.item.kind === "user" &&
+  (turn.item.from === undefined || turn.item.from.trust === "owner");
+
+/** Whether the owner's message at `index` went into work under way, and that work is still the newest. */
+export function joined(all: readonly Turn[], index: number): boolean {
+  const before = all[index - 1];
+  return (
+    isOwners(all[index]) &&
+    all.slice(index + 1).every((turn) => turn.kind === "agent") &&
+    before?.kind === "agent" &&
+    before.items.findLast((item) => item.kind === "assistant")?.stopReason ===
+      "toolUse"
+  );
+}
+
 /** A retry stays with the interrupted turn. A report after a reply can start a fresh update. */
 export function turns(items: readonly Item[]): Turn[] {
   const out: Turn[] = [];
   for (const item of items) {
     const last = out.at(-1);
-    if (standsAlone(item)) {
+    if (item.kind === "note" && item.projectUpdate !== undefined) {
+      const report = { ...item.projectUpdate, id: item.id };
+      // A blocked one stands alone, so that it is not folded away.
+      if (
+        last?.kind === "reports" &&
+        ![...last.reports, report].some(({ outcome }) => outcome === "blocked")
+      )
+        last.reports.push(report);
+      else out.push({ kind: "reports", reports: [report] });
+    } else if (standsAlone(item)) {
       out.push({ kind: "item", item });
     } else if (
       item.kind === "user" &&

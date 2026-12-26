@@ -163,6 +163,20 @@ test("the line says what runs, then that it writes", () => {
   ] as unknown as Live["tools"];
   assert.equal(nowDoing(activityOf(items, live), undefined), "Read plan.md");
   assert.equal(nowDoing(activityOf(items), undefined), "Thinking");
+  // A command that says nothing of itself is not shown as it is typed.
+  const command = (words: Block[], args: object) => [
+    agent(1, "toolUse", [...words, calls("a", "bash", args)]),
+  ];
+  const doing = (items: Item[]) => nowDoing(activityOf(items, live), undefined);
+  assert.equal(doing(command([], { command: "ls -la" })), "Running a command");
+  assert.equal(
+    doing(command([says("I look at the files.")], { command: "ls -la" })),
+    "I look at the files.",
+  );
+  assert.equal(
+    doing(command([], { command: "ls -la", description: "List the files" })),
+    "List the files",
+  );
   assert.equal(nowDoing([], "Now"), "Writing");
   assert.equal(nowDoing([], "x".repeat(LONG_TEXT + 1)), "Writing the answer");
 });

@@ -6,8 +6,7 @@ import {
   failureWords,
   type Live,
 } from "@workstation/protocol";
-import { Hint, IconButton, Spinner } from "@workstation/ui";
-import { CornerDownRightIcon, ListPlusIcon, XIcon } from "lucide-react";
+import { Button, Spinner } from "@workstation/ui";
 import { useEffect, useState } from "react";
 import { Markdown } from "@/components/Markdown.tsx";
 import { unsent } from "@/state/prefill.ts";
@@ -17,58 +16,48 @@ import { AskCard } from "./AskCard.tsx";
 import { LONG_TEXT } from "./activity.ts";
 import { ErrorGroupRow } from "./ErrorGroupRow.tsx";
 import { Notice } from "./transcript-parts.tsx";
+import { UserMessage } from "./UserMessage.tsx";
 
-/** Messages waiting to go in, just above the box: steering ones join the work, queued ones wait for the answer. */
+/** The owner's messages the agent has not read yet, in the place they will have. */
 export function QueuedMessages({
   queued,
   onWithdraw,
+  onSendNow,
 }: {
   queued: Live["queued"];
   onWithdraw: (submissionId: number) => void;
+  onSendNow: (message: Live["queued"][number]) => void;
 }) {
-  const ownerQueue = unsent(queued);
-  if (ownerQueue.length === 0) return null;
-  return (
-    <ul
-      aria-label="Waiting to be sent"
-      className="mx-auto mb-1.5 flex w-full max-w-3xl flex-col gap-1 px-4"
-    >
-      {ownerQueue.map((item) => (
-        <li
-          key={item.submissionId}
-          className="flex h-9 items-center gap-2.5 rounded-xl bg-muted/60 pr-1 pl-3 text-sm"
-        >
-          <Hint
-            label={
-              item.mode === "steer"
-                ? "Steering: joins after the current step"
-                : "Queued: sent after the answer"
-            }
-            render={
-              <span
-                role="img"
-                aria-label={
-                  item.mode === "steer"
-                    ? "Steering: joins after the current step"
-                    : "Queued: sent after the answer"
-                }
-                className="flex shrink-0 text-foreground/70 [&_svg]:size-4"
-              />
-            }
-          >
-            {item.mode === "steer" ? <CornerDownRightIcon /> : <ListPlusIcon />}
-          </Hint>
-          <span className="min-w-0 flex-1 truncate">{item.text}</span>
-          <IconButton
-            label="Withdraw"
+  // In the order it reads them.
+  const own = unsent(queued);
+  const order = [
+    ...own.filter(({ mode }) => mode === "steer"),
+    ...own.filter(({ mode }) => mode !== "steer"),
+  ];
+  return order.map((item) => (
+    <UserMessage
+      key={item.submissionId}
+      text={item.text || " "}
+      note={
+        <span className="flex items-center gap-1">
+          {item.mode === "steer" ? "On its way" : "After this answer"}
+          {/* Sent anew, it would lose what it carries. */}
+          {item.mode === "steer" || item.carries === true ? null : (
+            <Button variant="ghost" size="xs" onClick={() => onSendNow(item)}>
+              Send now
+            </Button>
+          )}
+          <Button
+            variant="ghost"
+            size="xs"
             onClick={() => onWithdraw(item.submissionId)}
           >
-            <XIcon />
-          </IconButton>
-        </li>
-      ))}
-    </ul>
-  );
+            Take back
+          </Button>
+        </span>
+      }
+    />
+  ));
 }
 
 export function LiveView({

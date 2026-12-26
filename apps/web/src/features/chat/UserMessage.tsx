@@ -32,11 +32,13 @@ export const editKey = (conversation: number | undefined, item: number) =>
 export function EditableUserMessage({
   text,
   draftKey,
+  note,
   onEdit,
   onMore,
 }: {
   text: string;
   draftKey: string;
+  note?: ReactNode;
   /** Absent while it cannot be edited, as while the agent works. */
   onEdit?: ((text: string) => void) | undefined;
   onMore?: (() => void) | undefined;
@@ -51,6 +53,7 @@ export function EditableUserMessage({
     return (
       <UserMessage
         text={text}
+        note={note}
         onMore={onMore}
         action={
           onEdit === undefined ? undefined : (

@@ -2,6 +2,7 @@
 
 import {
   CARD_TOOL,
+  failureOf,
   type Item,
   type Live,
   WIDGETS_TOOL,
@@ -42,9 +43,10 @@ import {
   nowDoing,
   resultsIn,
   stepOf,
+  wentBehind,
 } from "./activity.ts";
 import { fieldOf } from "./delegate-args.ts";
-import { ErrorGroupRow } from "./ErrorGroupRow.tsx";
+import { ErrorGroupRow, PassedLimit } from "./ErrorGroupRow.tsx";
 import { RunCard } from "./RunCard.tsx";
 import { More, Notice } from "./transcript-parts.tsx";
 import {
@@ -76,6 +78,7 @@ export function AgentTurn({
   working = false,
   waiting = false,
   newest = false,
+  steered = false,
   busySince,
   earlier = [],
   loadFull,
@@ -96,6 +99,8 @@ export function AgentTurn({
   waiting?: boolean;
   /** The conversation's newest answer, which the panel follows while it shows it. */
   newest?: boolean;
+  /** The owner wrote while it worked, and it went on with that. */
+  steered?: boolean;
   /** When the conversation began to work, while it does. */
   busySince?: number | undefined;
   /** The conversation's items, to tell this answer's time from that of the one before it. */
@@ -107,7 +112,14 @@ export function AgentTurn({
 }) {
   const answer = working ? undefined : finalAnswer(items);
   const parts = useMemo(() => activityOf(items, liveTools), [items, liveTools]);
-  const reply = replyOf({ items, liveTools, working, loadFull, onRetry });
+  const reply = replyOf({
+    items,
+    liveTools,
+    working,
+    loadFull,
+    onRetry,
+    past: !newest,
+  });
   const words =
     answer?.blocks
       .flatMap((block) => (block.type === "text" ? [block.text.text] : []))
@@ -117,7 +129,7 @@ export function AgentTurn({
     ? STATUS.waiting.label
     : working
       ? "Working"
-      : answer !== undefined
+      : answer !== undefined || (steered && last?.stopReason === "toolUse")
         ? "Worked"
         : // One that was stopped between two steps ends with the step before.
           last?.stopReason === "aborted" || last?.stopReason === "toolUse"
@@ -125,6 +137,14 @@ export function AgentTurn({
           : last?.error !== undefined
             ? STATUS.failed.label
             : "Activity";
+  // Nothing else came of it.
+  if (
+    !newest &&
+    last?.error !== undefined &&
+    failureOf(last.error).kind === "limit" &&
+    items.every((item) => item.kind === "assistant" && item.blocks.length === 0)
+  )
+    return <PassedLimit text={last.error} />;
   return (
     <Message className="group/turn flex-col">
       <MessageContent className="gap-3 text-(length:--chat-text)">
@@ -137,6 +157,7 @@ export function AgentTurn({
             parts={parts}
             writing={writing}
             took={elapsedWork(items)}
+            behind={steered && wentBehind(items)}
             status={status}
             onSteps={onSteps}
             running={
@@ -187,12 +208,15 @@ function replyOf({
   working,
   loadFull,
   onRetry,
+  past,
 }: {
   items: readonly Item[];
   liveTools: Live["tools"];
   working: boolean;
   loadFull: (id: number) => Promise<void>;
   onRetry: (() => void) | undefined;
+  /** Something came after it. */
+  past: boolean;
 }): Part[] {
   const results = resultsIn(items);
   const parts: Part[] = [];
@@ -280,7 +304,12 @@ function replyOf({
   if (error !== undefined && !error.answered && end?.error !== undefined)
     parts.push({
       key: error.group.key,
-      shown: <ErrorGroupRow group={error.group} onRetry={onRetry} />,
+      shown:
+        past && error.group.kind === "limit" ? (
+          <PassedLimit text={error.group.text} />
+        ) : (
+          <ErrorGroupRow group={error.group} onRetry={onRetry} />
+        ),
     });
   return parts;
 }
@@ -302,6 +331,7 @@ function TimeLine({
   parts,
   writing,
   took,
+  behind,
   status,
   running,
   onSteps,
@@ -313,6 +343,8 @@ function TimeLine({
   parts: readonly ActivityPart[];
   writing: string | undefined;
   took: number | undefined;
+  /** A step of it went on in the background. */
+  behind: boolean;
   status: string;
   /** How long it has worked at a moment, while it does. */
   running: ((now: number) => number) | undefined;
@@ -340,14 +372,14 @@ function TimeLine({
       : status === "Stopped" && took !== undefined
         ? `Stopped after ${workTime(took)}`
         : soFar >= 1000
-          ? `Working for ${workTime(soFar)}`
+          ? workTime(soFar)
           : status;
   const steps = countSteps(parts);
   const doing = working
     ? nowDoing(parts, writing)
     : steps === 0
       ? undefined
-      : `· ${steps} ${steps === 1 ? "step" : "steps"}`;
+      : `· ${steps} ${steps === 1 ? "step" : "steps"}${behind ? ", one moved to the background" : ""}`;
   const press = () => {
     if (onSteps !== undefined) return onSteps();
     if (conversationId === undefined) return;

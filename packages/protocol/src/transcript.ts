@@ -151,6 +151,8 @@ export const QueuedMessage = z.object({
   text: z.string(),
   clientId: z.string().optional(),
   mode: SendMode.optional(),
+  /** It has more than its text, such as a picture. */
+  carries: z.boolean().optional(),
   /** Who sent it; absent means the owner. */
   from: Provenance.optional(),
 });
