@@ -37,7 +37,7 @@ Make the studio (`studios`, `create`), then replace the template's `web/` with a
 
 - Nothing loads from the network: keep copies of fonts, pictures and scripts beside the page, if their licence allows it.
 - `onclick="…"` in the HTML does nothing: use `addEventListener`.
-- It is one page. A router must keep its place in memory or after the `#`, not in the path.
+- It is one page. A router must keep its place after the `#` or in `history.pushState(place, "")` without an address, not in the path. In memory alone, the back button of the person's mouse does nothing: see "Back and forward" in the main guide.
 - No live connections: `ctx.events.emit(…)` in the Core part, and `workstation.events.on(…)` in the page, where `workstation` is what a studio's screens are given.
 - No upload: take a path on this computer.
 

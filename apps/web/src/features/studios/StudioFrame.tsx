@@ -32,6 +32,7 @@ import {
   usePointing,
 } from "./selection.ts";
 import { takeFrame } from "./spare.ts";
+import { goBackOrForward, onTurn, trails } from "./trails.ts";
 
 /** How long a frame may stay empty before the app says so. It is drawn all the same when it comes later. */
 const LATE_MS = 10_000;
@@ -125,7 +126,7 @@ function Frame({
       if (!latest.current.shown) {
         // Out of sight it moves nobody anywhere. One that breaks there opens anew.
         if (said.say === "failed") drop(id);
-        if (!["drawn", "height", "error"].includes(said.say)) return;
+        if (!["drawn", "height", "error", "moved"].includes(said.say)) return;
       }
       switch (said.say) {
         case "drawn":
@@ -152,6 +153,18 @@ function Frame({
         case "link":
           if (/^https?:/.test(said.url) && pressing())
             window.open(said.url, "_blank", "noopener,noreferrer");
+          return;
+        case "used":
+          if (kind === "screen") trails.use(id);
+          return;
+        case "side":
+          if (pressing()) goBackOrForward(said.by === 1 ? 1 : -1);
+          return;
+        case "moved":
+          if (kind === "screen") trails.moved(id, Number(said.to));
+          return;
+        case "back":
+          if (kind === "screen") trails.goIn(id, Number(said.by));
           return;
         case "key": {
           if (!pressing() || !(said.ctrlKey || said.metaKey)) return;
@@ -188,12 +201,17 @@ function Frame({
       ready,
     );
     link.current = made;
+    const noTurn =
+      kind === "screen"
+        ? onTurn(id, (to) => made.tell({ say: "go", to }))
+        : undefined;
     setFrame(element);
     const stop = listen(id, (type, data) =>
       made.tell({ say: "event", type, data }),
     );
     return () => {
       stop();
+      noTurn?.();
       made.end();
       element.remove();
     };

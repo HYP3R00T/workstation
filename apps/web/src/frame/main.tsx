@@ -28,7 +28,9 @@ import type {
   ToFrame,
 } from "@/features/studios/frame-words.ts";
 import { useAppliedFonts } from "@/lib/fonts.ts";
+import { onBackOrForward } from "@/lib/side-buttons.ts";
 import { type App, contextOf } from "./context.ts";
+import { ownHistory } from "./history.ts";
 import { pageTools } from "./page.ts";
 
 declare const workstationPick: (
@@ -228,6 +230,12 @@ function Part({ app }: { app: App }) {
 const TAKEN = /^[kijb\\`/,pehsfmt]$/i;
 
 function follow(app: App): void {
+  document.addEventListener(
+    "pointerdown",
+    ({ button }) => button === 0 && app.say({ say: "used" }),
+    true,
+  );
+  onBackOrForward((by) => app.say({ say: "side", by }));
   document.addEventListener("keydown", (event) => {
     if (event.defaultPrevented || !(event.ctrlKey || event.metaKey)) return;
     const typing = (event.target as Element | null)?.closest?.(
@@ -329,6 +337,7 @@ window.addEventListener("message", (event) => {
   };
   errorReports.send = ({ where, message, stack }) =>
     say({ say: "error", where, message, stack });
+  const goTo = ownHistory(say);
   port.onmessage = ({ data }: MessageEvent<ToFrame>) => {
     switch (data.say) {
       case "start":
@@ -342,6 +351,8 @@ window.addEventListener("message", (event) => {
         return;
       case "part":
         return draw({ part: data.part });
+      case "go":
+        return goTo(data.to);
       case "point":
         return workstationPick(
           data.on ? (part) => say({ say: "picked", part }) : undefined,

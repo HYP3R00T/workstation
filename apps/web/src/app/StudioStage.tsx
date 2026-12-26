@@ -13,6 +13,7 @@ import { useDefaultLayout } from "react-resizable-panels";
 import { UsesButton } from "@/components/UsesButton.tsx";
 import { ActivityPanel } from "@/features/chat/ActivityPanel.tsx";
 import { PointButton } from "@/features/studios/PointButton.tsx";
+import { trails } from "@/features/studios/trails.ts";
 import { UsesPanel } from "@/features/uses/UsesPanel.tsx";
 import { useShell } from "@/state/shell.ts";
 import { showAnswer } from "@/state/shown-answer.ts";
@@ -179,6 +180,10 @@ export function StudioStage({
       orientation="horizontal"
       // The studio's frame would take the pointer while the edge between them is dragged over it.
       className="min-h-0 flex-1 has-[[data-separator=active]]:[&_iframe]:pointer-events-none"
+      // The chat and the pill are part of being in the studio; its own frame says so itself.
+      onPointerDownCapture={({ button }) => {
+        if (button === 0) trails.use(studio);
+      }}
       {...(defaultLayout === undefined ? {} : { defaultLayout })}
       onLayoutChanged={onLayoutChanged}
     >

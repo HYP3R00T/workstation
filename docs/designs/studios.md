@@ -85,6 +85,14 @@ Over it lies a pill (`app/StudioPill.tsx`), the shortest way to its agent. The t
 
 The whole chat is a panel on the left, whose width is kept, and takes the pill's place with what was typed and attached, because both show the draft of the same conversation. On a phone it covers the studio. Both are one conversation: the coordinator of the studio's project, each time the studio is opened. The menu at the panel's top (`app/TalkMenu.tsx`) changes it to Athena or to a conversation of the studio's project, whoever started it, and to no other project's. It lists the five used last, and View more stretches it to all of them. Where an agent brought the person to the studio with `show`, its own conversation stays. Opening and closing the panel does not load the screen again.
 
+### Back and forward
+
+A mouse's side buttons and Alt with an arrow go back and forward where the person is (`trail.ts`).
+
+- **In a studio they use**, they go through that studio's pages only, and stop at its first and last. The person uses it from their first press in it, the pill and the chat included, until they go elsewhere. Each studio keeps its own way while the app is open.
+- **Everywhere else**, also in a studio that just opened and was not pressed yet, they go through the places of the app. A studio is one of those, whatever screen it shows, so going back past it takes one press. The browser's own arrows always do this.
+- **A studio's pages** are its screens (`ctx.open`) and what its page puts in `history`. The browser has one history for the app and its frames, so the frame has a `history` of its own (`src/frame/history.ts`): `pushState`, `replaceState`, `back`, `popstate` and links to a `#` work as in a browser. A studio that only changes what it draws has no pages to go back to.
+
 ### Quick to open, and there when you come back
 
 - **The studios used last stay loaded.** On leaving one, its frame moves out of sight instead of closing (`kept.ts`, `KeptStudios.tsx`), so coming back takes a frame or two and finds the scrolling, the typed text and the open row as they were. The browser's `moveBefore` moves a frame without loading it again; where it is missing, studios open and close as before. Three stay besides the one on screen. Preferences, Studios & widgets changes it (`studios.keepLoaded`, none to eight), since each takes the memory of a small web page, about 70 MB. None stays while 90% of the computer's memory is in use.

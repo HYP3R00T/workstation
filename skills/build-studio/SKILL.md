@@ -2,7 +2,7 @@
 name: build-studio
 description: 'Build or change a studio, a small app inside Workstation for work such as editing videos or tracking reading, or a widget on Home for something to see at a glance.'
 metadata:
-  version: "1.28.0"
+  version: "1.29.0"
 ---
 
 # Build a studio
@@ -58,6 +58,7 @@ What to know:
 - **Other studios.** `studios` with action `list` says what each offers. When this one has something others could build on, such as cards with dates, offer it: `"offers": [{ "name": "cards", "description": "what it takes and answers" }]` and `ctx.offers.add("cards", (args) => ...)`, with `"change": true` when it changes data. Never read another studio's files.
 - **Outside services.** The screens can load nothing from other sites. Ask them from the Core part.
 - **Screens.** They fill the window between the rail and the status bar, and Workstation draws nothing around them: a studio with several screens draws its own navigation, with `ctx.open(screen)`. A small message pill floats at the bottom, and the person can move it: let what scrolls end about 80 px early, and keep fixed controls away from the middle of the bottom edge. The look is the studio's own: choose colors, fonts, layout and structure for what it is for, and write its components, such as a board or a calendar, in its folder. `@workstation/ui` and the theme's colors are there when the person wants it to look like the app. Either way it must be readable in light and dark surroundings, and on a narrow screen. Show what is happening, what failed and why, and what to do when there is nothing yet. Prefer a clear icon to a line of explanation, and give every button and field a name (`aria-label`).
+- **Back and forward.** The person's mouse has buttons for it, and in a studio they go through its pages. So whatever feels like going somewhere, such as opening an item, a tab or a step, must be a page: another screen or other `params` with `ctx.open`, or, inside one screen, `history.pushState(place, "")` with a `popstate` listener that draws `event.state` (nothing for the first page). Leave out what is no place, such as a filter, a fold or a tick, and use `history.replaceState` for a change to the place they are at. Try it: open two things, then `history.back()`.
 - **Packages.** Do without where you can. If one is needed, add it with a package.json in the studio's own folder. Someone who installs the studio from a link gets no packages, so commit what the bundle needs, or do without.
 - **Sharing it.** Its code in a git repository can be installed from the link (`studios` with action `install`). When the person asks to publish it, run `studios` with action `check` first, mend what it finds, and tell them what is left. Then ask with `ask_human`: the repository, who can see it, and what the check still says. Only after that yes, copy the files the check named into a new folder, commit them there and push, so that no older version goes along. Raise `version` in `studio.json` with each change they publish. They can also do it without you: Preferences, Studios & widgets, Share.
 - **Agents.** Give the studio a tool where an agent could help, such as making a cut the person described. Its tools are on in the conversations of its own project. When the person wants them elsewhere, such as in the main chat, use `studios` with action `offer`.
