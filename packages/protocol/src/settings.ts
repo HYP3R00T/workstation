@@ -723,6 +723,26 @@ export const SETTINGS = [
     custom: true,
   },
   {
+    key: "studios.keepLoaded",
+    tab: "studios",
+    title: "Studios that stay loaded",
+    description:
+      "The ones you used last open at once and as you left them. Each takes about 70 MB, and all are let go while this computer is short of memory.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "live",
+    type: "enum",
+    default: "3",
+    range: { min: 0, max: 8, unit: "" },
+    options: [
+      { value: "0", label: "None" },
+      { value: "1", label: "1" },
+      { value: "3", label: "3" },
+      { value: "5", label: "5" },
+    ],
+    custom: true,
+  },
+  {
     key: "studios.restMinutes",
     tab: "studios",
     title: "Shut down a studio nobody uses after",
