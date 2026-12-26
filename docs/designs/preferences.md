@@ -25,7 +25,7 @@ Models & providers starts with what agents run on, Claude Code or pi. The rest o
 
 | Page               | On Claude Code                                                                   | On pi                                             |
 | ------------------ | -------------------------------------------------------------------------------- | ------------------------------------------------- |
-| Models & providers | The program, its accounts, what is left of the plan                              | Accounts and models, spending                     |
+| Models & providers | The program, its accounts, how much of the plan is used                          | Accounts and models, spending                     |
 | Skills, Agents     | The same on both: by where they lie, those of plugins without a switch           | The same                                          |
 | MCPs               | Claude Code's, those of plugins, the owner's files                               | The owner's files, those of plugins, the services |
 | Hooks              | A list of Claude Code's own                                                      | Workstation's, with switches and tries            |

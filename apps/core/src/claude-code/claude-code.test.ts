@@ -14,7 +14,9 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import type {
+  ClaudeAccountsUsage,
   ClaudeCodeStatus,
   Preferences,
   ProviderState,
@@ -34,14 +36,18 @@ import {
   allItems,
   assistantText,
   client,
+  EventStream,
   send,
   signIn,
   until,
 } from "../testing/helpers.ts";
 import type { HelperAgent } from "./helpers.ts";
+import { limitHeaders } from "./models.ts";
+import { askOnce } from "./one-shot.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "ws-claude-"));
 const account = join(folder, "account");
+const FAKE = join(import.meta.dirname, "../testing/fake-claude.ts");
 let core: RunningCore;
 let cookie: string;
 const request = client(() => ({ url: core.url, cookie }));
@@ -143,10 +149,7 @@ beforeAll(async () => {
   await start();
   await set({
     "agents.runsOn": "claude-code",
-    "claudeCode.command": join(
-      import.meta.dirname,
-      "../testing/fake-claude.ts",
-    ),
+    "claudeCode.command": FAKE,
   });
 });
 afterAll(async () => {
@@ -352,7 +355,7 @@ test("an answer that runs while the program is changed ends where it began", asy
   assert.match(await tell(id, "back again"), /back again/);
 });
 
-test("what is left of the plan is shown, and near its limit work stays on Claude Code", async () => {
+test("how much of the plan is used is shown, and near its limit work stays on Claude Code", async () => {
   await set({ "models.enabled": [`${FAKE_PROVIDER}/${FAKE_MODEL}`] });
   await tell(await make(), "PLAN 0.97");
   const used = async () =>
@@ -370,6 +373,58 @@ test("what is left of the plan is shown, and near its limit work stays on Claude
   ]);
   const id = await make();
   assert.match(await tell(id, "still you?"), /^Heard: [\s\S]*still you\?/);
+});
+
+test("a page hears of the plan's use while the answer still runs, and not of what did not change", async () => {
+  const used = async () =>
+    (
+      await request<{ subscriptions: SubscriptionUsage[] }>(
+        "GET",
+        "/api/usage/subscriptions",
+      )
+    ).body.subscriptions.find(({ provider }) => provider === "claude-code")
+      ?.windows[0]?.usedPercent;
+  const id = await make();
+  await tell(id, "PLAN 0.21");
+  await sleep(1100);
+  const page = await EventStream.open(core.url, cookie);
+  try {
+    const told = () => page.events.filter(({ type }) => type === "plans");
+    await tell(id, "PLAN 0.21 again");
+    await sleep(1100);
+    assert.equal(told().length, 0);
+    const answer = tell(id, 'SOON 0.5\nNAT Bash {"command":"sleep 3"}');
+    await page.next("plans");
+    assert.equal(await used(), 50);
+    assert.equal((await info(id))?.busy, true);
+    await answer;
+    await until(() => told().length === 2);
+    assert.equal(await used(), 21);
+  } finally {
+    await page.close();
+  }
+});
+
+test("a small question of Core's own tells the plan's use too", async () => {
+  const told: Record<string, unknown>[] = [];
+  await askOnce({
+    command: FAKE,
+    env: { ...process.env, CLAUDE_CONFIG_DIR: account } as Record<
+      string,
+      string
+    >,
+    cwd: folder,
+    model: "opus",
+    effort: undefined,
+    system: "",
+    content: [{ type: "text", text: "SOON 0.7" }],
+    signal: undefined,
+    onLimits: (info) => told.push(info),
+  });
+  assert.equal(
+    limitHeaders(told[0] ?? {})["anthropic-ratelimit-unified-5h-utilization"],
+    "0.7",
+  );
 });
 
 test("it summarizes where Preferences, the project or the conversation says", async () => {
@@ -594,19 +649,133 @@ test("another account can be added and switched to, and the conversation goes on
   assert.ok(start?.includes("--allow-account-switch"));
   assert.equal((await accounts())[1]?.account, "work@example.com");
 
+  // Each has a name, and its plan can be asked about without a message, also while another one is in use.
+  const plans = async (method = "GET", body?: unknown) =>
+    (
+      await request<ClaudeAccountsUsage>(method, "/api/claude-code/usage", body)
+    ).body.accounts.map(({ inUse, usage }) => [
+      usage.name,
+      inUse,
+      ...usage.windows.map(({ usedPercent }) => usedPercent),
+    ]);
+  const name = (id: string, name: string) =>
+    request("PUT", "/api/claude-code/account-name", { id, name });
+  await name(added, " Client A ");
+  assert.equal((await name("77", "Nobody")).status, 404);
+  assert.deepEqual(await plans(), [
+    ["Account 1", false, 50, 40],
+    ["Client A", true, 21, 40],
+  ]);
+  assert.deepEqual(await plans("POST", { id: "" }), [
+    ["Account 1", false, 12, 34],
+    ["Client A", true, 21, 40],
+  ]);
+  assert.deepEqual(await used(), [21, 40]);
+  await plans("POST", { id: added });
+  assert.deepEqual(await used(), [12, 34]);
+  await name(added, "");
+  assert.equal((await accounts())[1]?.name, undefined);
+  writeFileSync(join(place, "no-usage"), "");
   assert.equal(
-    (await request("DELETE", `/api/claude-code/accounts/${added}`)).status,
-    409,
+    (await request("POST", "/api/claude-code/usage", { id: added })).status,
+    502,
   );
+
+  const remove = async (id: string) =>
+    (await request("DELETE", "/api/claude-code/accounts", { id })).status;
   await set({ "claudeCode.account": null });
-  assert.deepEqual(await used(), [50, 40]);
+  assert.deepEqual(await used(), [12, 34]);
   assert.match(await tell(id, "and back"), /and back/);
-  assert.equal(
-    (await request("DELETE", `/api/claude-code/accounts/${added}`)).status,
-    200,
+
+  // Any can be signed out of, the one in use too: another one answers then, and with none left it asks for a sign-in.
+  const own = join(account, "signed-out");
+  assert.equal(await remove(""), 200);
+  assert.equal(existsSync(own), true);
+  assert.deepEqual(
+    (await accounts()).map((one) => one.account),
+    ["work@example.com"],
   );
+  assert.match(await tell(id, "still here"), /still here/);
+  assert.equal(await remove(added), 200);
+  assert.equal(await remove(added), 404);
   assert.equal(existsSync(join(place, "who")), false);
+  const [left, ...more] = await accounts();
+  assert.equal(left?.signedIn, false);
+  assert.match(left?.signIn ?? "", /^'.+' auth login$/);
+  assert.equal(more.length, 0);
+  assert.equal(await used(), undefined);
+  // Signed in to again, maybe with another account: what was known of the plan is gone.
+  rmSync(own);
+  assert.equal((await accounts())[0]?.signedIn, true);
+  assert.deepEqual(await used(), [undefined, undefined]);
   assert.equal((await accounts()).length, 1);
+});
+
+test("at the share the owner set, another account with room answers from then on, and it is said", async () => {
+  const news = async () =>
+    (await request<Workspace>("GET", "/api/workspace")).body.planNews;
+  const inUse = async () =>
+    (
+      await request<ClaudeAccountsUsage>("GET", "/api/claude-code/usage")
+    ).body.accounts.find((one) => one.inUse)?.id;
+  /** Sends it, and gives the news that follows. */
+  const after = async (text: string) => {
+    const before = (await news())?.id;
+    await tell(id, text);
+    return until(async () => {
+      const now = await news();
+      return now?.id === before ? undefined : now;
+    });
+  };
+  const id = await make();
+  // With one account it is only said.
+  const alone = await after("PLAN 0.92");
+  assert.deepEqual(
+    [alone?.usedPercent, alone?.hours, alone?.next, alone?.others],
+    [92, 5, undefined, 0],
+  );
+  await tell(id, "PLAN 0.93");
+  assert.equal((await news())?.id, alone?.id);
+
+  const { body } = await request<{ id: string }>(
+    "POST",
+    "/api/claude-code/accounts",
+  );
+  const other = body.id;
+  const place = join(folder, "machine", "claude-accounts", other);
+  writeFileSync(join(place, "who"), "backup@example.com");
+  await until(async () =>
+    (
+      await request<ClaudeCodeStatus>("GET", "/api/claude-code")
+    ).body.accounts.some((one) => one.account === "backup@example.com")
+      ? true
+      : undefined,
+  );
+  await tell(id, "PLAN 0.2");
+  const moved = await after("PLAN 0.91");
+  assert.equal(moved?.next, "Account 2");
+  assert.equal(await inUse(), other);
+  assert.match(await tell(id, "PLAN 0.3 on the other"), /on the other/);
+
+  // Chosen by hand, the full one keeps answering, until its limit is reached.
+  await set({ "claudeCode.account": null });
+  await tell(id, "PLAN 0.94");
+  assert.equal(await inUse(), "");
+  assert.equal((await news())?.id, moved?.id);
+  await send(core.url, cookie, randomUUID(), "SPENT", id);
+  const out = await until(async () => {
+    const now = await news();
+    return now?.id === moved?.id ? undefined : now;
+  });
+  assert.deepEqual([out?.out, out?.next], [true, "Account 2"]);
+  assert.equal(await inUse(), other);
+
+  // Nobody else has room, or the owner switches by hand: it stays, and is said.
+  await tell(id, "PLAN 0.5");
+  const full = await after("PLAN 0.96");
+  assert.deepEqual([full?.next, full?.others], [undefined, 1]);
+  assert.equal(await inUse(), other);
+  await request("DELETE", "/api/claude-code/accounts", { id: other });
 });
 
 /** Sends it, answers the first card with yes, and gives the last answer. */

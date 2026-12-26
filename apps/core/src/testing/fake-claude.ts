@@ -36,11 +36,14 @@ if (args[0] === "--version") {
 // An account added in Workstation is signed in to when a test writes who it is.
 const who = join(home, "who");
 const added = home.includes("claude-accounts");
+/** The owner's own is signed in until this is there. */
+const out = join(home, "signed-out");
 if (args[0] === "auth" && args[1] === "logout") {
-  rmSync(who, { force: true });
+  if (added) rmSync(who, { force: true });
+  else writeFileSync(out, "");
   process.exit(0);
 }
-if (args[0] === "auth" && added && !existsSync(who)) {
+if (args[0] === "auth" && (added ? !existsSync(who) : existsSync(out))) {
   print({ loggedIn: false, authMethod: "none", configDirectory: home });
   process.exit(1);
 }
@@ -141,6 +144,15 @@ const control = ({ subtype, serverName }: Input): Input => {
     writeFileSync(signedIn(String(serverName)), "");
     return { authUrl: `https://sign-in.example/${serverName}?state=1` };
   }
+  if (subtype === "get_usage")
+    return {
+      rate_limits: existsSync(join(home, "no-usage"))
+        ? null
+        : {
+            five_hour: { utilization: 12, resets_at: null },
+            seven_day: { utilization: 34, resets_at: "2099-01-01T00:00:00Z" },
+          },
+    };
   looks += 1;
   return {
     mcpServers: [
@@ -382,6 +394,23 @@ function fails(said: string): boolean {
   return true;
 }
 
+/** Says how much of the plan is used, as Claude Code does after a model's response that changed it. */
+function limits(used: number): void {
+  const resetsAt = Math.ceil(Date.now() / 3_600_000) * 3600 + 3600;
+  print({
+    type: "rate_limit_event",
+    rate_limit_info: {
+      status: "allowed",
+      rateLimitType: "five_hour",
+      resetsAt,
+      unifiedWindows: {
+        five_hour: { utilization: used, resetsAt },
+        seven_day: { utilization: 0.4, resetsAt },
+      },
+    },
+  });
+}
+
 async function answer(content: unknown): Promise<void> {
   const said = words(content);
   print({ type: "system", subtype: "init", session_id: session });
@@ -389,6 +418,11 @@ async function answer(content: unknown): Promise<void> {
   keep("user", content);
   if (!once && fails(said)) {
     const result = "API Error: 529 Overloaded";
+    print({ type: "result", is_error: true, result, usage: {} });
+    return;
+  }
+  if (!once && said.includes("SPENT")) {
+    const result = "You've hit your session limit · resets 3pm";
     print({ type: "result", is_error: true, result, usage: {} });
     return;
   }
@@ -400,9 +434,12 @@ async function answer(content: unknown): Promise<void> {
       input: JSON.parse(input) as Input,
     }),
   );
+  // "SOON 0.5" in a message: that share is told before its steps, and by a small question of Core's own, such as a title.
+  const soon = Number(/SOON ([\d.]+)/.exec(said)?.[1]);
   let last = once ? "A title" : `Heard: ${said}`;
   if (calls.length > 0) {
     say([{ type: "text", text: "Doing it." }, ...calls], "tool_use");
+    if (soon > 0) limits(soon);
     const results = await Promise.all(
       calls.map(async ({ id, name, input }) => {
         const result = {
@@ -421,19 +458,8 @@ async function answer(content: unknown): Promise<void> {
   say([{ type: "text", text: last }], "end_turn");
   // The plan's use comes with an answer, as Claude Code tells it: "PLAN 0.97" in a message sets the share.
   const used = Number(/PLAN ([\d.]+)/.exec(last)?.[1] ?? 0.21);
-  const resetsAt = Math.floor(Date.now() / 1000) + 3600;
-  print({
-    type: "rate_limit_event",
-    rate_limit_info: {
-      status: "allowed",
-      rateLimitType: "five_hour",
-      resetsAt,
-      unifiedWindows: {
-        five_hour: { utilization: used, resetsAt },
-        seven_day: { utilization: 0.4, resetsAt },
-      },
-    },
-  });
+  if (!once) limits(used);
+  else if (soon > 0) limits(soon);
   print({ type: "result", is_error: false, result: last, usage: {} });
 }
 

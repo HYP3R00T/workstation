@@ -18,7 +18,12 @@ import { here } from "@/lib/here.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { usePreferences } from "@/state/preferences.tsx";
 import { version as ownVersion } from "../../../package.json";
-import { newerText, useUpdate } from "./use-update.tsx";
+import {
+  newerText,
+  UPDATING,
+  useUpdate,
+  useUpdateCheck,
+} from "./use-update.tsx";
 
 /** None on code that no release has. */
 const webVersion = shownVersion(ownVersion);
@@ -88,7 +93,7 @@ function Channel() {
  * itself after the restart.
  */
 function Updates({ version }: { version: string | undefined }) {
-  const fetched = useFetched<UpdateCheck>("/api/about/updates", 5000);
+  const fetched = useUpdateCheck("", 5_000);
   const [check, setCheck] = useState<UpdateCheck>();
   const [busy, setBusy] = useState(false);
   const shown =
@@ -114,7 +119,7 @@ function Updates({ version }: { version: string | undefined }) {
   const running = shown?.running === true;
   const last = shown?.last;
   const text = running
-    ? "Getting the new version ready and trying it. Then Workstation restarts."
+    ? UPDATING
     : shown === undefined || shown.at === 0
       ? "Not checked yet."
       : shown.status === "current"

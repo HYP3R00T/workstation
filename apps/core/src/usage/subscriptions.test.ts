@@ -7,23 +7,26 @@ import {
   type Item,
   type SubscriptionUsage,
 } from "@workstation/protocol";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 import {
   type AssistantMessage,
+  createAssistantMessageEventStream,
   type FauxResponseFactory,
   fauxAssistantMessage,
   fauxProvider,
+  type MutableModels,
   type Provider,
 } from "../engine/ai.ts";
 import { silentLogger } from "../logging/logger.ts";
 import { allItems, signIn, until } from "../testing/helpers.ts";
 import { scriptedCore } from "../testing/scripted-core.ts";
 import {
+  ACCOUNT_HEADER,
   limitReached,
-  Subscriptions,
   windowsInEvent,
   windowsInHeaders,
-} from "./subscriptions.ts";
+} from "./plan-windows.ts";
+import { Subscriptions } from "./subscriptions.ts";
 
 const NOW = Date.UTC(2026, 11, 22, 9);
 const LIMIT = "subscription_sharing_usage_limit_exceeded";
@@ -206,6 +209,7 @@ async function setup(
     ask,
     folder,
     subscriptions,
+    models,
     answers: Object.fromEntries(plans.map((p) => [p.id, p.answers])) as Record<
       string,
       Answers
@@ -225,6 +229,101 @@ test("a reached limit never moves work to another account at the same provider",
     assert.equal((await s.ask()).provider, "far");
     assert.equal(s.answers["main~2"]?.calls.length, 0);
   } finally {
+    await s.close();
+  }
+});
+
+test("what an answer says counts for the account it began on, also after another was chosen", async () => {
+  const s = await setup();
+  try {
+    const high: string[] = [];
+    let used = "";
+    let response = {};
+    const path = join(s.folder, "accounts.json");
+    const answers = {
+      streamSimple: ((model, _context, options) => {
+        const stream = createAssistantMessageEventStream();
+        void (async () => {
+          used = "1";
+          subscriptions.swap("main", "", "1");
+          await options?.onResponse?.(
+            { status: 200, headers: response as Record<string, string> },
+            model,
+          );
+          stream.push({
+            type: "error",
+            reason: "error",
+            error: fauxAssistantMessage([], {
+              stopReason: "error",
+              errorMessage: "You've hit your weekly limit · resets Mon",
+            }),
+          });
+        })();
+        return stream;
+      }) as MutableModels["streamSimple"],
+      getModel: s.models.getModel,
+      getProvider: s.models.getProvider,
+    };
+    const subscriptions = await Subscriptions.open({
+      path,
+      models: answers,
+      picker: () => [],
+      switchAt: () => 90,
+      isSubscription: async () => true,
+      accountOf: () => used,
+      onHigh: (_, { out }) => high.push(out ? "out" : "high"),
+      log: silentLogger,
+      now: () => NOW,
+    });
+    response = {
+      [ACCOUNT_HEADER]: "",
+      "anthropic-ratelimit-unified-5h-utilization": "0.96",
+    };
+    const model = answers.getModel("main", "main-1");
+    assert.ok(model);
+    await answers.streamSimple(model, { messages: [] }).result();
+    const old = subscriptions.ofAccount("main", "", used);
+    assert.equal(old.windows[0]?.usedPercent, 96);
+    assert.ok(old.out);
+    const now = subscriptions.ofAccount("main", "1", used);
+    assert.deepEqual(
+      [now.windows[0]?.usedPercent, now.out],
+      [undefined, undefined],
+    );
+    assert.deepEqual(high, []);
+    await subscriptions.close();
+  } finally {
+    await s.close();
+  }
+});
+
+test("pages are told of a change at once, of more a second later in one go, and of none when nothing changed", async () => {
+  const s = await setup({ main: 40 });
+  let told = 0;
+  const stop = s.subscriptions.subscribe(() => told++);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const say = (usedPercent: number) =>
+      s.subscriptions.told("main", "1", "", [{ hours: 5, usedPercent }]);
+    say(40);
+    assert.equal(told, 1);
+    say(41);
+    say(42);
+    assert.equal(told, 1);
+    vi.advanceTimersByTime(1000);
+    assert.equal(told, 2);
+    vi.advanceTimersByTime(5000);
+    say(42);
+    assert.equal(told, 2);
+    // Another account answers now, so the same page shows another one's numbers.
+    s.subscriptions.swap("main", "", "1");
+    assert.equal(told, 3);
+    stop();
+    vi.advanceTimersByTime(1000);
+    say(50);
+    assert.equal(told, 3);
+  } finally {
+    vi.useRealTimers();
     await s.close();
   }
 });

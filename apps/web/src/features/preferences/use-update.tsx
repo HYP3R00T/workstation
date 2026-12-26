@@ -15,7 +15,7 @@ import {
   ExternalLinkIcon,
   SparklesIcon,
 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Markdown } from "@/components/Markdown.tsx";
 import { call } from "@/lib/api.ts";
 import { createStore } from "@/lib/store.ts";
@@ -25,19 +25,25 @@ import { useFetched } from "@/lib/use-fetched.ts";
 export const newerText = ({ latest }: UpdateCheck) =>
   `${latest ?? "A newer version"} is available.`;
 
-/** Counts the updates started on this page, so that every place that shows one looks at once. */
-const started = createStore(0);
+/** What happens while an update runs. */
+export const UPDATING =
+  "Getting the new version ready and trying it. Then Workstation restarts.";
 
-/** What Core last found, read now and then, and often while an update runs; `again` as in `useFetched`. */
-export function useUpdateCheck(again: string) {
-  const [running, setRunning] = useState(false);
+/** Whether an update runs, for every place that shows one: when one of them learns it, the others look at once. */
+const updating = createStore(false);
+
+/** What Core last found, read every `idle` ms, and often while an update runs; `again` as in `useFetched`. */
+export function useUpdateCheck(again = "", idle = 60_000) {
+  const running = updating.use();
   const check = useFetched<UpdateCheck>(
     "/api/about/updates",
-    running ? 5_000 : 60_000,
-    `${again} ${started.use()}`,
+    running ? Math.min(idle, 5_000) : idle,
+    `${again} ${running}`,
   );
-  const now = check.value?.running === true;
-  if (now !== running) setRunning(now);
+  const { value } = check;
+  useEffect(() => {
+    if (value !== undefined) updating.set(value.running === true);
+  }, [value]);
   return check;
 }
 
@@ -60,9 +66,10 @@ export function useUpdate(
   const { release, notes, latest } = update ?? {};
   const start = async () => {
     setBusy(true);
-    setProblem(await call("POST", "/api/about/update"));
+    const refused = await call("POST", "/api/about/update");
+    setProblem(refused);
     setBusy(false);
-    started.set(started.get() + 1);
+    if (refused === undefined) updating.set(true);
     reload();
   };
   const updateButton = (

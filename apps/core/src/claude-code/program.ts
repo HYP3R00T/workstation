@@ -13,12 +13,16 @@ import { given } from "../shared/given.ts";
 import type { Plugin as Installed } from "../shared/plugins.ts";
 import type { ClaudeAccounts } from "./accounts.ts";
 import { type ClaudeHooks, hooksIn } from "./own-hooks.ts";
+import { askPlan } from "./plan-use.ts";
 
 /** How long what it said about itself counts. */
 const FRESH_MS = 60_000;
 const PATIENCE = 20_000;
 /** A plugin may have to be fetched first. */
 const INSTALLING = 120_000;
+
+/** Its programs cannot change the owner's own Claude Code. */
+const IN_DEV = process.env.WORKSTATION_DEV !== undefined;
 
 type Said = { code: number; out: string };
 
@@ -89,6 +93,11 @@ export class ClaudeProgram {
   /** The added account in use; undefined for the owner's own, also where the chosen one was removed. */
   get #account(): string | undefined {
     return this.#accounts?.folder(this.#chosen());
+  }
+
+  /** Which one that is, empty for the owner's own. */
+  get used(): string {
+    return this.#account === undefined ? "" : this.#chosen();
   }
 
   /** What Claude Code answers in: with the account in use. */
@@ -197,7 +206,7 @@ export class ClaudeProgram {
     return value;
   }
 
-  /** The owner's own account first, then those they added. */
+  /** The owner's own account first, then those they added. Their own is left out while it is signed out and not needed. */
   async #list(
     { command, auth }: Known,
     again: boolean,
@@ -206,13 +215,65 @@ export class ClaudeProgram {
       const folder = this.#accounts?.folder(id) ?? "";
       const found = await this.#authOf(command, folder, again);
       return {
-        ...accountOf(id, found),
+        ...this.#accountOf(id, found),
         ...(found.loggedIn === true
           ? {}
           : { signIn: signInWith(command, folder) }),
       };
     });
-    return [accountOf("", auth), ...(await Promise.all(added))];
+    const others = await Promise.all(added);
+    if (auth.loggedIn !== true && others.length > 0 && this.used !== "")
+      return others;
+    return [
+      {
+        ...this.#accountOf("", auth),
+        ...(auth.loggedIn === true || IN_DEV
+          ? {}
+          : { signIn: signInWith(command) }),
+      },
+      ...others,
+    ];
+  }
+
+  #accountOf(id: string, auth: Auth): ClaudeCodeAccount {
+    return {
+      id,
+      signedIn: auth.loggedIn === true,
+      ...given({
+        name: this.#accounts?.name(id),
+        account: auth.email,
+        plan: auth.subscriptionType,
+      }),
+    };
+  }
+
+  /** What the owner calls it from now on. */
+  nameAccount(id: string, name: string): void {
+    if (this.#accounts === undefined || !this.#has(id))
+      throw new RequestError(404, "No such account.");
+    this.#accounts.rename(id, name);
+  }
+
+  #has(id: string): boolean {
+    return id === "" || this.#accounts?.folder(id) !== undefined;
+  }
+
+  /** How much of an account's plan is used, whether or not it is the one in use. */
+  async planUse(id: string): ReturnType<typeof askPlan> {
+    if (!this.#has(id)) throw new RequestError(404, "No such account.");
+    const known = await this.known();
+    if (known === undefined)
+      throw new RequestError(409, "Claude Code was not found.");
+    const folder = this.#accounts?.folder(id);
+    const auth =
+      folder === undefined
+        ? known.auth
+        : await this.#authOf(known.command, folder);
+    if (auth.loggedIn !== true)
+      throw new RequestError(409, "Nobody is signed in to this account.");
+    if (auth.subscriptionType === undefined)
+      throw new RequestError(409, "This account pays by use and has no plan.");
+    return askPlan(known.command, this.#envOf(folder));
   }
 
   /** One more account, for the owner to sign in to with the command that comes with it. */
@@ -222,14 +283,16 @@ export class ClaudeProgram {
     return this.#accounts.add();
   }
 
-  /** Has Claude Code sign out of it, and takes it off the list. */
-  async removeAccount(id: string): Promise<void> {
-    const folder = this.#accounts?.folder(id);
-    if (folder === undefined) throw new RequestError(404, "No such account.");
-    if (folder === this.#account)
+  /**
+   * Has Claude Code sign out of it, and takes it off the list. The owner's own `claude` is signed out in their terminal
+   * too. Gives the account to go on with when it was the one in use: another one somebody is signed in to, if any.
+   */
+  async removeAccount(id: string): Promise<string | undefined> {
+    if (!this.#has(id)) throw new RequestError(404, "No such account.");
+    if (id === "" && IN_DEV)
       throw new RequestError(
         409,
-        "Agents use this account. Switch to another one first.",
+        "Workstation Dev cannot change your terminal's Claude Code. Remove it in the installed Workstation, or run `claude auth logout`.",
       );
     const command = await this.command();
     if (command === undefined)
@@ -237,18 +300,24 @@ export class ClaudeProgram {
         409,
         "Claude Code was not found, so it cannot sign out.",
       );
-    const { loggedIn } = await this.#authOf(command, folder, true);
-    if (loggedIn === true) {
-      const { code } = await this.#run(
-        command,
-        ["auth", "logout"],
-        this.#envOf(folder),
-      );
-      if (code !== 0)
+    const inUse = this.used === id;
+    const env = this.#envOf(this.#accounts?.folder(id));
+    const signedIn = async () =>
+      parsed<Auth>((await this.#run(command, ["auth", "status"], env)).out, {})
+        .loggedIn === true;
+    if (await signedIn()) {
+      await this.#run(command, ["auth", "logout"], env);
+      if (await signedIn())
         throw new RequestError(502, "Claude Code could not sign out of it.");
     }
-    this.#auths.delete(folder);
-    this.#accounts?.remove(id);
+    if (id === "") this.#known = undefined;
+    else {
+      this.#auths.delete(this.#accounts?.folder(id) ?? "");
+      this.#accounts?.remove(id);
+    }
+    if (!inUse) return undefined;
+    const { accounts } = await this.status();
+    return accounts.find((one) => one.signedIn)?.id ?? "";
   }
 
   /** What it says about itself, read again after a minute or when asked. */
@@ -370,6 +439,8 @@ export class ClaudeProgram {
 
   /** For the page. */
   async status({ again = false } = {}): Promise<ClaudeCodeStatus> {
+    // A sign-in may have come since.
+    if (this.#last?.auth.loggedIn === false) this.#known = undefined;
     const known = await this.known(again);
     if (known === undefined) return { installed: false, accounts: [] };
     const accounts = await this.#list(known, again);
@@ -393,16 +464,10 @@ export class ClaudeProgram {
   }
 }
 
-const accountOf = (id: string, auth: Auth): ClaudeCodeAccount => ({
-  id,
-  signedIn: auth.loggedIn === true,
-  ...given({ account: auth.email, plan: auth.subscriptionType }),
-});
-
 const quoted = (text: string) => `'${text.replaceAll("'", "'\\''")}'`;
 /** Claude Code's own sign-in, for the owner to run in a terminal. */
-const signInWith = (command: string, folder: string) =>
-  `CLAUDE_CONFIG_DIR=${quoted(folder)} ${quoted(command)} auth login`;
+const signInWith = (command: string, folder?: string) =>
+  `${folder === undefined ? "" : `CLAUDE_CONFIG_DIR=${quoted(folder)} `}${quoted(command)} auth login`;
 
 function parsed<T>(text: string, otherwise: T): T {
   try {

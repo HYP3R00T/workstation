@@ -255,6 +255,7 @@ export class ConversationHost implements HostParts {
       ...this.questions.questionsShown(state),
       ...this.work.workShown(state),
       ...this.spending.shown(),
+      ...this.env.claude?.plans?.shown(),
       ...this.proposals.shown(state),
     };
   }

@@ -18,6 +18,8 @@ const LIMIT_SECONDS = 600;
 export type Start = {
   command: string;
   env: Record<string, string>;
+  /** The Claude account it answers with. */
+  account: string;
   cwd: string;
   model: string;
   effort: string | undefined;

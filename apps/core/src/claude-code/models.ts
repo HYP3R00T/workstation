@@ -1,6 +1,7 @@
 // The models Claude Code is offered with, and how hard they think.
 import type { Api, Model, SimpleStreamOptions } from "../engine/ai.ts";
 import { builtinModels } from "../engine/ai-providers.ts";
+import { ACCOUNT_HEADER } from "../usage/plan-windows.ts";
 
 export const CLAUDE_CODE = "claude-code";
 /** The models Claude Code is offered with, best for everyday work first. */
@@ -68,10 +69,10 @@ export function limitHeaders(
 
 export async function tellLimits(
   info: Record<string, unknown>,
+  account: string,
   model: Model<Api>,
   options: SimpleStreamOptions | undefined,
 ): Promise<void> {
-  const headers = limitHeaders(info);
-  if (Object.keys(headers).length > 0)
-    await options?.onResponse?.({ status: 200, headers }, model);
+  const headers = { ...limitHeaders(info), [ACCOUNT_HEADER]: account };
+  await options?.onResponse?.({ status: 200, headers }, model);
 }

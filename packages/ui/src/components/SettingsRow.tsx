@@ -20,6 +20,7 @@ export function SettingsRow({
   htmlFor,
   hint,
   info,
+  lead,
   badges,
   indent = false,
   disabled = false,
@@ -33,6 +34,8 @@ export function SettingsRow({
   hint?: ReactNode;
   /** What the setting does, behind an info button beside the name. */
   info?: ReactNode;
+  /** Before the name. */
+  lead?: ReactNode;
   badges?: ReactNode;
   /** A row that belongs to the one above it. */
   indent?: boolean;
@@ -56,6 +59,7 @@ export function SettingsRow({
         )}
       >
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          {lead}
           <label htmlFor={htmlFor} className="text-sm font-medium">
             {label}
           </label>

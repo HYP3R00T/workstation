@@ -16,13 +16,18 @@ Both programs are shown with their maker's own drawing, unchanged, and only to s
 
 ## Several accounts
 
-The owner can add Claude accounts of their own besides the one their `claude` has, and choose which one answers: in Preferences › Models & providers, or in the status bar's first menu. Each added account is a configuration folder of Claude Code's (`CLAUDE_CONFIG_DIR`, which Anthropic documents for this) in `~/.workstation/claude-accounts`, and `claude auth login` signs in to it in the terminal panel. Workstation makes the folder, starts that command and names the folder when it starts Claude Code. It never reads the sign-in (`accounts.ts`, `program.ts`).
+The owner can add Claude accounts of their own besides the one their `claude` has, in Preferences › Models & providers, and choose which one answers in a menu of the status bar, beside the one for the program. It is switched only there (Rajesh, 2026-12-26). Each added account is a configuration folder of Claude Code's (`CLAUDE_CONFIG_DIR`, which Anthropic documents for this) in `~/.workstation/claude-accounts`, and `claude auth login` signs in to it in the terminal panel. Workstation makes the folder, starts that command and names the folder when it starts Claude Code. It never reads the sign-in (`accounts.ts`, `program.ts`).
 
-- **Not `claude setup-token`.** It prints a token that lasts a year, for Workstation to keep and hand on. Anthropic does not allow a product to collect or store those.
+- **Not `claude setup-token`.** It prints a token that lasts a year, for Workstation to keep and hand on. Anthropic does not allow a product to collect or store those. Such a token may also only ask models, so the plan's use could not be looked up on request.
+- **A name for each**, such as a client's, is Workstation's own and kept in `names.json` beside the folders. It shows wherever the account does, and in the status bar once there are two; one without a name is "Account 1", "Account 2" and so on. The email shows only in Preferences, after a press of the eye, so that a shared screen gives nothing away (Rajesh, 2026-12-26).
+- **What is used of each plan** is on the Usage page, with when it was last said. The account in use tells it whenever a model's response changed it, also in the middle of an answer and for Core's own small questions, and the page shows it at once. What is used elsewhere, as in a terminal or on claude.ai, shows with the next response here. Another one is asked only on a press of its button (`plan-use.ts`): Claude Code is started in that account's folder and asked `get_usage`, the same as its `/usage`. No model answers, so it costs nothing. Anthropic calls that message experimental, so look at it at an update.
 - **Switching** counts from the next message; a running answer ends on the account it began on. The conversation goes on with the same saved session, which stays in the folder it began in. An account nobody is signed in to is refused before the session is touched.
-- **Only the owner switches.** Agents cannot, and Workstation does not when a plan runs out: another account is for other work, not for getting round a limit. What is left of each plan is kept apart.
+- **Workstation switches at a share of the plan** (Rajesh, 2026-12-26), 90% unless the owner sets 95% or switches by hand alone (`claudeCode.switchAt`, `plan-watch.ts`). When the 5 hours or the week of the account in use come to it, the other signed-in accounts are asked what is used of theirs, and the one with the most room answers from the next message on. The same happens when the limit itself is reached; Retry then goes on with the stopped answer. Where no other has room, nothing changes. An account the owner just chose by hand is not left for what was used of it before. Agents cannot switch.
+- **It is said once** in the app or by the computer, as the notification settings have it, also with one account and where nothing was switched (`planNews` in the workspace, `PlanNews.tsx`).
+- **What is used is kept apart** for each account. An answer that still runs after a switch counts for the account it began on.
+- **Anthropic's terms** say nothing on several accounts of one person and usage limits (looked at on 2026-12-26). They do bar getting round its protective measures, and call the limits meant for ordinary, individual use, so switching at a limit is not clearly allowed. Ask Anthropic about it together with this mode, before a public release.
 - **Connections and plugins** are those of the owner's own `claude`, whichever account answers. A server that Claude Code signed in to itself may need that again on an added account.
-- **Removing** has Claude Code sign out. The folder stays, for the conversations saved in it. The account in use cannot be removed.
+- **All are alike** (Rajesh, 2026-12-26): each can be signed out of and removed, also the one in use, after which another one that is signed in answers. Removing the owner's own signs their terminal's `claude` out too, which the question before it says; it is back in the list once somebody signs in there. An added one's folder stays, for the conversations saved in it. Workstation Dev cannot sign the owner's own out.
 
 The owner's settings of Claude Code are left out (`--setting-sources ""`), and so is its memory, because Workstation brings its own. Its MCP servers, its plugins and the hooks in its settings are named at the start instead, and so are Workstation's own skills. How each kind of ability works here is in [Abilities](abilities.md).
 
@@ -100,7 +105,7 @@ Workstation keeps which steps were let go and when (`saved.ts`), and Claude Code
 - Its helpers are its own, also those that run as one of the owner's agents: they take no worktree, and have no limits on their number, time or tokens. A project's Lead is told nothing of those.
 - It thinks at low or more: there is no level below, and none of its models can be told not to think.
 - A helper shows one line on what it does, and cannot be opened.
-- Spending limits do not count the plan. What is left of the plan is what Claude Code says with its answers.
+- Spending limits do not count the plan. How much of the plan is used is what Claude Code says with its answers.
 
 ## At an update of Claude Code
 

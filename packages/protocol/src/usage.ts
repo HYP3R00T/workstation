@@ -98,6 +98,8 @@ export const SubscriptionUsage = z.object({
       resetsAt: z.number().optional(),
     }),
   ),
+  /** When the provider last said what is used. */
+  checkedAt: z.number().optional(),
   /** The limit was reached. `known` is false when the provider gave no reset time and `until` is Core's next try. */
   out: z.object({ until: z.number(), known: z.boolean() }).optional(),
   /** Where its work goes meanwhile, as "provider/model". */
@@ -105,6 +107,34 @@ export const SubscriptionUsage = z.object({
 });
 
 export type SubscriptionUsage = z.infer<typeof SubscriptionUsage>;
+
+/** The plan of each Claude account somebody is signed in to. `GET /api/claude-code/usage`. */
+export const ClaudeAccountsUsage = z.object({
+  accounts: z.array(
+    z.object({ id: z.string(), inUse: z.boolean(), usage: SubscriptionUsage }),
+  ),
+});
+
+export type ClaudeAccountsUsage = z.infer<typeof ClaudeAccountsUsage>;
+
+/** The Claude account in use came to the share the owner set, or to its limit. */
+export const PlanNews = z.object({
+  id: z.string(),
+  /** What it is called. */
+  account: z.string(),
+  /** Its limit is reached. */
+  out: z.boolean(),
+  /** The window that is used most. */
+  hours: z.number().optional(),
+  usedPercent: z.number().optional(),
+  resetsAt: z.number().optional(),
+  /** The account that answers from now on, where it was switched. */
+  next: z.string().optional(),
+  /** How many others somebody is signed in to. */
+  others: z.number().int().nonnegative(),
+});
+
+export type PlanNews = z.infer<typeof PlanNews>;
 
 /** What paid keys cost today and this month, in dollars, and the limits set on it. `GET /api/usage/spending`. */
 export const SpendingState = z.object({

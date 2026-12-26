@@ -247,6 +247,17 @@ export async function retryStudio(id: string): Promise<void> {
   await apply(info);
 }
 
+/**
+ * Starts a studio afresh from its files: its process, and its screens in a new build. Answers why it could not. What
+ * worked before stays on screen then.
+ */
+export async function reloadStudio(id: string): Promise<string | undefined> {
+  const answer = await request<StudioInfo>("POST", `/api/studios/${id}/reload`);
+  if (!answer.ok) return answer.problem;
+  await apply(answer.value);
+  return answer.value.error ?? state.loaded[id]?.error;
+}
+
 /** What Core says of one studio: a new build loads its screens again; its events go to its screens. */
 export function studioSaid(id: string, event: StudioStreamEvent): void {
   if (event.kind === "info") return void apply(event.studio);

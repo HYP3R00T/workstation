@@ -43,7 +43,7 @@ const KINDS: readonly [pattern: RegExp, failure: Failure][] = [
     },
   ],
   [
-    /usage[_ ]limit|quota|(monthly|weekly|daily) .{0,20}(limit|allowance)/i,
+    /usage[_ ]limit|(hit|reached) your (\S+ )?limit|quota|(monthly|weekly|daily) .{0,20}(limit|allowance)/i,
     {
       kind: "limit",
       title: "The account's limit is reached",

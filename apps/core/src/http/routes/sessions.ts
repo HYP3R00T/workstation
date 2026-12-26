@@ -119,6 +119,9 @@ export function sessionsRoutes({
         send({ type: "preferences", preferences: current }),
       ),
     );
+    stream.onClose(
+      options.subscriptions.subscribe(() => send({ type: "plans" })),
+    );
     stream.onClose(options.widgets.subscribe(send));
     const signIns = () => {
       const may = auth.mayAnswer(c.session);

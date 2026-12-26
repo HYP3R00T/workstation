@@ -10,6 +10,7 @@ import type {
 } from "@workstation/protocol";
 import { useSyncExternalStore } from "react";
 import { read as fetchJson } from "@/lib/api.ts";
+import { createStore } from "@/lib/store.ts";
 import { usePreferences } from "./preferences.tsx";
 
 /** The CPU use from which the bar and its pop-up turn to the warning colour. */
@@ -92,14 +93,34 @@ export function useUsageDays(): UsageDay[] | undefined {
 /** Reads the days again now, for a page that shows them beside numbers it has just read. */
 export const readUsageDays = month.read;
 
-/** What each signed-in subscription has used, read from Core each minute. */
+const NONE: SubscriptionUsage[] = [];
+
+/** What each signed-in subscription has used, read from Core each minute: another list after each read. */
 export function useSubscriptions(): SubscriptionUsage[] {
-  return subscriptions()?.subscriptions ?? [];
+  return subscriptions()?.subscriptions ?? NONE;
 }
 
-/** The share used from which new work goes to another subscription. */
-export const useSwitchAt = () =>
-  Number(usePreferences().value("usage.switchAt"));
+/** Reads them again now, once something changed what they say. */
+export const readSubscriptions = subscriptions.read;
+
+const changes = createStore(0);
+
+/** Counts what Core said of changes in them, for what reads them by itself. */
+export const usePlanChanges = changes.use;
+
+/** Core said that they changed. */
+export function plansChanged(): void {
+  changes.set(changes.get() + 1);
+  void readSubscriptions();
+}
+
+/** The share used from which new work goes to another subscription, or another Claude account. */
+export function useSwitchAt(): number {
+  const preferences = usePreferences();
+  return preferences.value("agents.runsOn") === "claude-code"
+    ? Number(preferences.value("claudeCode.switchAt")) || 90
+    : Number(preferences.value("usage.switchAt"));
+}
 
 /** The share of a subscription's fullest window, 100 once its limit is reached; undefined when nobody has said. */
 export function fullest(item: SubscriptionUsage): number | undefined {

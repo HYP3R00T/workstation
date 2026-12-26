@@ -24,6 +24,7 @@ import { forgetAnswers } from "@/lib/kept.ts";
 import { openLine } from "@/lib/live.ts";
 import { holdKey } from "@/lib/page-key.ts";
 import type { Status } from "@/state/connection.ts";
+import { plansChanged } from "@/state/machine.ts";
 import { conversationPlace, giveBackMessage } from "@/state/message-drafts.ts";
 import { lookForNewer } from "@/state/newer-page.ts";
 import { prefillComposer, unsent } from "@/state/prefill.ts";
@@ -208,6 +209,8 @@ export function useConversation(
               return;
             case "providers":
               return dispatch({ type: "providers", state: event.state });
+            case "plans":
+              return plansChanged();
             case "studios":
               return void showStudios(event.list);
             case "studio":

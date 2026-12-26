@@ -14,7 +14,7 @@ import { QuestionInfo } from "./questions.ts";
 import { Session, SignInAsk } from "./sign-in.ts";
 import { StudioList, StudioStreamEvent } from "./studios.ts";
 import { Item, Live, LiveText, Page } from "./transcript.ts";
-import { SpendingWait } from "./usage.ts";
+import { PlanNews, SpendingWait } from "./usage.ts";
 import { WidgetState } from "./widgets.ts";
 import { WorkItem } from "./work.ts";
 
@@ -33,6 +33,8 @@ export const Workspace = z.object({
   inbox: z.array(InboxItem).optional(),
   /** Work that waits at a spending limit; absent while there is none. */
   spending: z.array(SpendingWait).optional(),
+  /** The Claude account in use is nearly full or was, since Core started. */
+  planNews: PlanNews.optional(),
   /** What the coordinators remember, oldest first; absent while there is none. */
   notes: z.array(MemoryNote).optional(),
   /** What agents call the owner; absent while it is not set. */
@@ -74,6 +76,8 @@ export const ServerEvent = z.discriminatedUnion("type", [
   z.object({ type: z.literal("providers"), state: ProviderState }),
   z.object({ type: z.literal("preferences"), preferences: Preferences }),
   z.object({ type: z.literal("workspace"), workspace: Workspace }),
+  /** What is used of a subscription changed: read it again. */
+  z.object({ type: z.literal("plans") }),
   /** The studios: at first, and when one comes, goes or is switched. */
   z.object({ type: z.literal("studios"), list: StudioList }),
   /** One studio changed, or its Core part sent its screens an event. */

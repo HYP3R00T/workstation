@@ -1,50 +1,144 @@
-// The status bar's first icon: the logo of what the agents run on, and the menu that changes it and, with several, the
-// Claude account. The same setting has its switch at the top of Preferences, Models & providers.
-import type { ClaudeCodeStatus } from "@workstation/protocol";
+// The start of the status bar: the logo of what the agents run on, with the menu that changes it, and beside it, with
+// several Claude accounts, the one that answers and a menu of its own. Preferences, Models & providers has the
+// switch of the program too, and adds and names the accounts.
 import {
+  type ClaudeCodeStatus,
+  claudeAccountName,
+} from "@workstation/protocol";
+import {
+  ChosenDot,
   cn,
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
   ErrorLine,
   Hint,
 } from "@workstation/ui";
 import { ChevronUpIcon } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
+import { AccountPlan } from "@/components/AccountPlan.tsx";
 import { ModeIcon } from "@/features/models/ModeIcon.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { MODES, notReady, useClaudeAccount, useMode } from "@/state/mode.ts";
+import {
+  MODES,
+  notReady,
+  type RunsOn,
+  useClaudeAccount,
+  useMode,
+} from "@/state/mode.ts";
 import { usePreferences } from "@/state/preferences.tsx";
 import { SEGMENT } from "./Readout.tsx";
 
 export function ModeMenu() {
-  const preferences = usePreferences();
   const { mode, setMode } = useMode();
   const { account, setAccount } = useClaudeAccount();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<"mode" | "account">();
   const onClaude = mode === "claude-code";
   // Core asks the program, so only while it matters.
   const { value: status } = useFetched<ClaudeCodeStatus>(
-    open || (onClaude && account !== "") ? "/api/claude-code" : undefined,
+    open !== undefined || onClaude ? "/api/claude-code" : undefined,
     0,
     `${account} ${open}`,
   );
   const accounts = status?.accounts ?? [];
-  // The owner's own goes without saying.
-  const other =
-    onClaude && account !== ""
-      ? accounts.find(({ id }) => id === account)?.account
-      : undefined;
+  const used = accounts.find(({ id }) => id === account);
   const now = MODES.find(({ value }) => value === mode);
   if (now === undefined) return null;
-  const label = `Agents run on ${now.label}${other === undefined ? "" : `, as ${other}`}`;
   return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
+    <>
+      <Menu
+        label={`Agents run on ${now.label}`}
+        shown={<ModeIcon mode={mode} />}
+        open={open === "mode"}
+        onOpen={(next) => setOpen(next ? "mode" : undefined)}
+        value={mode}
+        onChange={(next) => setMode(next as RunsOn)}
+      >
+        {MODES.map(({ value, label }) => {
+          const problem = notReady(value, status);
+          return (
+            <DropdownMenuRadioItem
+              key={value}
+              value={value}
+              closeOnClick
+              disabled={value !== mode && problem === "Not found"}
+            >
+              <ModeIcon mode={value} />
+              {label}
+              <Aside>{problem}</Aside>
+            </DropdownMenuRadioItem>
+          );
+        })}
+      </Menu>
+      {/* With one account it goes without saying. */}
+      {onClaude && accounts.length > 1 ? (
+        <Menu
+          label="Claude account"
+          shown={
+            <span className="max-w-40 truncate max-[640px]:max-w-20">
+              {used === undefined
+                ? "Choose an account"
+                : claudeAccountName(accounts, used.id)}
+            </span>
+          }
+          open={open === "account"}
+          onOpen={(next) => setOpen(next ? "account" : undefined)}
+          value={account}
+          onChange={setAccount}
+        >
+          {accounts.map((one) => (
+            <DropdownMenuRadioItem
+              key={one.id}
+              value={one.id}
+              closeOnClick
+              disabled={!one.signedIn && one.id !== account}
+              className="pr-2 *:data-[slot=dropdown-menu-radio-item-indicator]:hidden"
+            >
+              <AccountPlan account={one} />
+              <span className="truncate">
+                {claudeAccountName(accounts, one.id)}
+              </span>
+              {one.id === account ? <ChosenDot /> : null}
+              <Aside>{one.signedIn ? undefined : "Not signed in"}</Aside>
+            </DropdownMenuRadioItem>
+          ))}
+        </Menu>
+      ) : null}
+    </>
+  );
+}
+
+/** At the right edge of a row, so it lines up in all of them. */
+const Aside = ({ children }: { children: ReactNode }) =>
+  children === undefined ? null : (
+    <span className="ml-auto shrink-0 pl-4 font-normal text-muted-foreground text-xs">
+      {children}
+    </span>
+  );
+
+/** One choice in the status bar: what is chosen now, and the menu of the others. */
+function Menu({
+  label,
+  shown,
+  open,
+  onOpen,
+  value,
+  onChange,
+  children,
+}: {
+  label: string;
+  shown: ReactNode;
+  open: boolean;
+  onOpen: (open: boolean) => void;
+  value: string;
+  onChange: (value: string) => void;
+  children: ReactNode;
+}) {
+  const { error } = usePreferences();
+  return (
+    <DropdownMenu open={open} onOpenChange={onOpen}>
       <Hint
         label={label}
         disabled={open}
@@ -55,64 +149,19 @@ export function ModeMenu() {
           />
         }
       >
-        <ModeIcon mode={mode} />
+        {shown}
         <ChevronUpIcon className="size-3 opacity-60" />
       </Hint>
-      <DropdownMenuContent side="top" align="start" className="w-auto max-w-64">
+      <DropdownMenuContent side="top" align="start" className="w-auto max-w-80">
         <DropdownMenuRadioGroup
-          aria-label="Agents run on"
-          value={mode}
-          onValueChange={setMode}
+          aria-label={label}
+          value={value}
+          onValueChange={onChange}
         >
-          {MODES.map(({ value, label }) => {
-            const problem = notReady(value, status);
-            return (
-              <DropdownMenuRadioItem
-                key={value}
-                value={value}
-                closeOnClick
-                disabled={value !== mode && problem === "Not found"}
-              >
-                <ModeIcon mode={value} />
-                {label}
-                {problem === undefined ? null : (
-                  <span className="text-xs text-muted-foreground">
-                    {problem}
-                  </span>
-                )}
-              </DropdownMenuRadioItem>
-            );
-          })}
+          {children}
         </DropdownMenuRadioGroup>
-        {onClaude && accounts.length > 1 ? (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>Claude account</DropdownMenuLabel>
-              <DropdownMenuRadioGroup
-                aria-label="Claude account"
-                value={account}
-                onValueChange={setAccount}
-              >
-                {accounts.map(({ id, account: name, plan, signedIn }) => (
-                  <DropdownMenuRadioItem
-                    key={id}
-                    value={id}
-                    closeOnClick
-                    disabled={!signedIn && id !== account}
-                  >
-                    <span className="truncate">{name ?? "New account"}</span>
-                    <span className="text-xs text-muted-foreground">
-                      {signedIn ? plan : "Not signed in"}
-                    </span>
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuGroup>
-          </>
-        ) : null}
-        {preferences.error === undefined ? null : (
-          <ErrorLine className="px-2 py-1">{preferences.error}</ErrorLine>
+        {error === undefined ? null : (
+          <ErrorLine className="px-2 py-1">{error}</ErrorLine>
         )}
       </DropdownMenuContent>
     </DropdownMenu>

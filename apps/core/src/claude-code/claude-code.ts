@@ -176,6 +176,7 @@ export class ClaudeCode {
       return answerOnce(
         await this.#command(),
         this.program.env,
+        this.program.used,
         model,
         request,
         options,
@@ -306,6 +307,7 @@ export class ClaudeCode {
     return {
       command: await this.#command(),
       env: { ...this.program.env, ...besideClaude(secrets) },
+      account: this.program.used,
       cwd: folder,
       model: model.id,
       effort: effortOf(model, options),
@@ -313,7 +315,7 @@ export class ClaudeCode {
       helpers: helps ? ops.helperTools(conversation) : new Set(),
       agents: helps ? await ops.agents(conversation) : NO_AGENTS,
       instructions: `${request.instructions}\n\n${TOOL_NAMES}`,
-      anew: this.#live.get(saved.key)?.anew ?? false,
+      anew: this.#live.get(saved.key)?.start.anew ?? false,
       summaries: ops.summaries(conversation, model.contextWindow),
       skills: await this.#skills.folder(await ops.skills(conversation)),
       hooks: hooksFor(await this.program.hooks()),
@@ -424,7 +426,10 @@ export class ClaudeCode {
       return;
     }
     signal?.addEventListener("abort", stop, { once: true });
-    session.onLimits = (info) => void tellLimits(info, model, options);
+    session.onLimits = (info) =>
+      void tellLimits(info, session.start.account, model, options);
+    // Also before it says anything: whose limit it is that ends the answer.
+    session.onLimits({});
     say();
     this.#given(saved, request);
   }

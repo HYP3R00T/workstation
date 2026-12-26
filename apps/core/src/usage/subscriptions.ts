@@ -6,6 +6,7 @@
 //   on another signed-in subscription, until the limit resets. From `switchAt` percent used, only conversations not
 //   already running on it move. The conversation's chosen model is never changed, and a paid API key is never used instead.
 import { readFile } from "node:fs/promises";
+import { isDeepStrictEqual } from "node:util";
 import {
   baseProvider,
   resetNote,
@@ -19,24 +20,27 @@ import {
 } from "../engine/ai.ts";
 import type { Logger } from "../logging/logger.ts";
 import { writePrivateFile } from "../storage/home.ts";
+import {
+  ACCOUNT_HEADER,
+  limitReached,
+  type PlanWindow,
+  type Response,
+  WEEK_HOURS,
+  windowsInEvent,
+  windowsInHeaders,
+} from "./plan-windows.ts";
 import type { PlanUse } from "./spending.ts";
 
 type Stream = MutableModels["streamSimple"];
 type Model = Parameters<Stream>[0];
 type Options = NonNullable<Parameters<Stream>[2]>;
-type Response = { status: number; headers: Record<string, string> };
-
-/** A window the provider reported: its length, the share used and when it starts over. */
-type PlanWindow = {
-  hours: number;
-  usedPercent: number;
-  resetsAt?: number;
-};
 type Record_ = {
   name?: string;
   /** Tokens per ten minutes, by the time the ten minutes began. */
   spent: Record<string, number>;
   windows?: PlanWindow[] | undefined;
+  /** When it reported them. */
+  checkedAt?: number;
   /** The limit was reached: until when, and whether the provider said so or it is Core's next try. */
   out?: { until: number; known: boolean };
   /** The model its work went to last, as "provider/model". */
@@ -45,123 +49,33 @@ type Record_ = {
 
 /** Between a provider and one of its accounts that is not in use. */
 const PARKED = "#";
-const MINUTE = 60_000;
-const HOUR = 60 * MINUTE;
-const BUCKET = 10 * MINUTE;
-const WEEK_HOURS = 7 * 24;
-/** Without a reset time from the provider, its next request is tried again after this long. */
-const TRY_AGAIN = 30 * MINUTE;
-/** A provider asking to wait this long is out of allowance, not briefly busy. */
-const LONG_WAIT = 10 * MINUTE;
-
-const number = (value: unknown): number | undefined => {
-  const parsed =
-    typeof value === "string" && value.trim() !== "" ? Number(value) : value;
-  return typeof parsed === "number" && Number.isFinite(parsed)
-    ? parsed
-    : undefined;
-};
-
-function planWindow(
-  hours: number | undefined,
-  usedPercent: number | undefined,
-  resetSeconds: number | undefined,
-): PlanWindow[] {
-  if (hours === undefined || usedPercent === undefined) return [];
-  return [
-    {
-      hours,
-      usedPercent,
-      ...(resetSeconds === undefined ? {} : { resetsAt: resetSeconds * 1000 }),
-    },
-  ];
-}
-
-/** The plan's windows in an answer's headers: Claude's, or ChatGPT's through its Codex sign-in. Empty when absent. */
-export function windowsInHeaders(
-  headers: Record<string, string>,
-): PlanWindow[] {
-  const claude = (["5h", "7d"] as const).flatMap((key) => {
-    const share = number(
-      headers[`anthropic-ratelimit-unified-${key}-utilization`],
-    );
-    return planWindow(
-      key === "5h" ? 5 : WEEK_HOURS,
-      share === undefined ? undefined : share * 100,
-      number(headers[`anthropic-ratelimit-unified-${key}-reset`]),
-    );
-  });
-  const chatgpt = ["primary", "secondary"].flatMap((key) => {
-    const minutes = number(headers[`x-codex-${key}-window-minutes`]);
-    return planWindow(
-      minutes ? minutes / 60 : undefined,
-      number(headers[`x-codex-${key}-used-percent`]),
-      number(headers[`x-codex-${key}-reset-at`]),
-    );
-  });
-  return [...claude, ...chatgpt];
-}
-
-/** The same windows in the rate-limit event ChatGPT's Codex service sends in its stream. */
-export function windowsInEvent(event: unknown): PlanWindow[] {
-  const found = event as {
-    type?: string;
-    rate_limits?: Record<string, Record<string, unknown> | null>;
-  } | null;
-  if (found?.type !== "codex.rate_limits") return [];
-  return ["primary", "secondary"].flatMap((key) => {
-    const item = found.rate_limits?.[key];
-    const minutes = number(item?.window_minutes);
-    return planWindow(
-      minutes ? minutes / 60 : undefined,
-      number(item?.used_percent),
-      number(item?.reset_at),
-    );
-  });
-}
-
-/**
- * When a failed request ran into the subscription's limit: until when it lasts, and whether the provider said so.
- * Undefined for any other failure, a short rate limit included, which the usual retries handle.
- */
-export function limitReached(
-  error: string,
-  response: Response | undefined,
-  now: number,
-): { until: number; known: boolean } | undefined {
-  const headers = response?.headers ?? {};
-  const wait = (number(headers["retry-after"]) ?? 0) * 1000;
-  const refused =
-    response?.status === 429 &&
-    (headers["anthropic-ratelimit-unified-status"] === "rejected" ||
-      wait >= LONG_WAIT);
-  if (!refused && !/usage[_ ]limit/i.test(error)) return undefined;
-  const minutes = number(/try again in ~?(\d+) min/i.exec(error)?.[1]);
-  const full = windowsInHeaders(headers)
-    .filter((window) => window.usedPercent >= 100)
-    .map((window) => window.resetsAt ?? 0);
-  const until = Math.max(
-    (number(headers["anthropic-ratelimit-unified-reset"]) ?? 0) * 1000,
-    wait >= LONG_WAIT ? now + wait : 0,
-    minutes === undefined ? 0 : now + minutes * MINUTE,
-    ...full,
-  );
-  return until > now
-    ? { until, known: true }
-    : { until: now + TRY_AGAIN, known: false };
-}
-
-type SubscriptionsOptions = {
+const parked = (provider: string, account: string) =>
+  `${provider}${PARKED}${account}`;
+/** Where an account's record is, with `used` the one in use. */
+const keyOf = (provider: string, account: string, used: string) =>
+  account === used ? provider : parked(provider, account);
+const HOUR = 60 * 60_000;
+const BUCKET = 10 * 60_000;
+/** Pages hear of changes this often at most: several conversations can each bring one with every answer. */
+const TELL_EVERY = 1000;
+export type SubscriptionsOptions = {
   path: string;
   models: Pick<MutableModels, "streamSimple" | "getModel" | "getProvider">;
   /** The owner's model picker, as "provider/model". */
   picker: () => unknown;
-  /** The share of a plan used, in percent, from which new work goes elsewhere (the `usage.switchAt` setting). */
-  switchAt: () => number;
+  /** The share of a plan used, in percent, from which new work goes elsewhere (the owner's setting for that provider). */
+  switchAt: (provider: string) => number;
   /** Whether the provider is signed in with a subscription, not an API key. */
   isSubscription: (provider: string) => Promise<boolean>;
   /** Told when work starts going to another subscription's model, both as "provider/model". */
   onSwitch?: (from: string, to: string, why: string) => void;
+  /**
+   * Told when the account in use of a provider comes to `switchAt`, or to its limit (`out`). `first`: nothing was known
+   * of its plan before.
+   */
+  onHigh?: (provider: string, how: { out: boolean; first: boolean }) => void;
+  /** Which account of the provider answers now, where it has several. */
+  accountOf?: (provider: string) => string;
   log: Logger;
   now?: () => number;
 };
@@ -174,6 +88,10 @@ export class Subscriptions {
   #saving: Promise<void> | undefined;
   /** Whether a write is due that will have what changes now. */
   #due = false;
+  readonly #listeners = new Set<() => void>();
+  /** Runs for a while after they were told; what changes meanwhile is told at its end. */
+  #told: NodeJS.Timeout | undefined;
+  #untold = false;
 
   private constructor(
     options: SubscriptionsOptions,
@@ -192,6 +110,23 @@ export class Subscriptions {
       .then((text) => JSON.parse(text) as Record<string, Record_>)
       .catch(() => ({}));
     return new Subscriptions(options, records);
+  }
+
+  /** Tells of every change in how much is used, until the returned function is called. */
+  subscribe(listener: () => void): () => void {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
+  }
+
+  #tell(): void {
+    this.#untold = this.#told !== undefined;
+    if (this.#untold) return;
+    for (const listener of this.#listeners) listener();
+    this.#told = setTimeout(() => {
+      this.#told = undefined;
+      if (this.#untold) this.#tell();
+    }, TELL_EVERY);
+    this.#told.unref();
   }
 
   /** What the Usage page shows for each of these signed-in providers that is a subscription. */
@@ -237,7 +172,7 @@ export class Subscriptions {
       if (provider.includes(PARKED)) return [];
       const { name, windows, out, standIn } = this.#shown(provider);
       const high = windows.find(
-        (item) => (item.usedPercent ?? 0) >= this.#options.switchAt(),
+        (item) => (item.usedPercent ?? 0) >= this.#options.switchAt(provider),
       );
       if (out === undefined && high === undefined) return [];
       const state =
@@ -257,16 +192,34 @@ export class Subscriptions {
   forget(provider: string): void {
     delete this.#records[provider];
     this.#save();
+    this.#tell();
   }
 
   /** Another account of the provider answers from now on: what is known of each one's limits is kept apart. */
   swap(provider: string, from: string, to: string): void {
-    const parked = (account: string) => `${provider}${PARKED}${account}`;
     const now = this.#records[provider];
-    if (now !== undefined) this.#records[parked(from)] = now;
-    this.#records[provider] = this.#records[parked(to)] ?? { spent: {} };
-    delete this.#records[parked(to)];
+    if (now !== undefined) this.#records[parked(provider, from)] = now;
+    this.#records[provider] = this.#records[parked(provider, to)] ?? {
+      spent: {},
+    };
+    delete this.#records[parked(provider, to)];
     this.#save();
+    this.#tell();
+  }
+
+  /** One account's plan, with `used` the account that answers now. */
+  ofAccount(provider: string, account: string, used: string) {
+    return this.#shown(keyOf(provider, account, used));
+  }
+
+  /** What was asked about an account outside an answer. */
+  told(provider: string, account: string, used: string, windows: PlanWindow[]) {
+    this.#seen(keyOf(provider, account, used), windows);
+  }
+
+  /** An account was signed out of: another one may come in its place. */
+  forgetAccount(provider: string, account: string, used: string): void {
+    this.forget(keyOf(provider, account, used));
   }
 
   /** Waits for the last write; for closing. */
@@ -293,7 +246,7 @@ export class Subscriptions {
     const lengths = new Set([5, WEEK_HOURS, ...reported.map((w) => w.hours)]);
     const limited =
       record.out !== undefined ||
-      this.#used(provider) >= this.#options.switchAt();
+      this.#used(provider) >= this.#highOf(provider);
     return {
       provider,
       name:
@@ -316,6 +269,9 @@ export class Subscriptions {
                 ),
               }),
         })),
+      ...(record.checkedAt === undefined
+        ? {}
+        : { checkedAt: record.checkedAt }),
       ...(record.out === undefined ? {} : { out: record.out }),
       ...(limited && record.standIn !== undefined
         ? { standIn: record.standIn }
@@ -329,6 +285,19 @@ export class Subscriptions {
       0,
       ...(this.#record(provider).windows ?? []).map((item) => item.usedPercent),
     );
+  }
+
+  #highOf(key: string): number {
+    return this.#options.switchAt(key.split(PARKED)[0] ?? key);
+  }
+
+  /** The record of the account a response came from: another one may have been chosen since its answer began. */
+  #keyFrom(provider: string, response: Response | undefined): string {
+    const account = response?.headers[ACCOUNT_HEADER];
+    const used = this.#options.accountOf?.(provider);
+    return account === undefined || used === undefined
+      ? provider
+      : keyOf(provider, account, used);
   }
 
   #save(): void {
@@ -355,18 +324,25 @@ export class Subscriptions {
   #seen(provider: string, windows: PlanWindow[]): void {
     if (windows.length === 0) return;
     const before = this.#used(provider);
-    this.#record(provider).windows = windows;
+    const record = this.#record(provider);
+    const first = (record.windows ?? []).length === 0;
+    const same = isDeepStrictEqual(record.windows, windows);
+    record.windows = windows;
+    record.checkedAt = this.#now();
     const used = this.#used(provider);
-    const high = this.#options.switchAt();
-    if (before < high && used >= high)
-      this.#options.log.warn(
-        `${provider}: ${Math.round(used)}% of the plan used`,
-      );
+    const high = this.#highOf(provider);
     this.#save();
+    if (!same) this.#tell();
+    if (before >= high || used < high) return;
+    this.#options.log.warn(
+      `${provider}: ${Math.round(used)}% of the plan used`,
+    );
+    if (!provider.includes(PARKED))
+      this.#options.onHigh?.(provider, { out: false, first });
   }
 
-  #count(message: AssistantMessage): void {
-    this.spent(message.provider, message.usage.totalTokens);
+  #count(key: string, message: AssistantMessage): void {
+    this.spent(key, message.usage.totalTokens);
   }
 
   /** Counts tokens a subscription spent; those of helpers inside Claude Code are told from outside. */
@@ -414,7 +390,7 @@ export class Subscriptions {
         // One that is nearly out itself comes after every one that is not.
         score:
           Math.abs(price(other) - price(model)) +
-          (this.#used(provider) >= this.#options.switchAt() ? 100 : 0),
+          (this.#used(provider) >= this.#highOf(provider) ? 100 : 0),
       });
     }
     return found.sort((a, b) => a.score - b.score)[0]?.model;
@@ -431,6 +407,7 @@ export class Subscriptions {
     }
     record.standIn = ref;
     this.#save();
+    this.#tell();
   }
 
   /** The model a request starts on: another subscription's when its own is out, or nearly and it is not on it yet. */
@@ -438,13 +415,15 @@ export class Subscriptions {
     const { out } = this.#record(model.provider);
     const last = context.messages.findLast((item) => item.role === "assistant");
     const high =
-      this.#used(model.provider) >= this.#options.switchAt() &&
+      this.#used(model.provider) >= this.#highOf(model.provider) &&
       (last === undefined || last.provider !== model.provider);
     if (out === undefined && !high) return model;
     const other = await this.#other(
       model,
       new Set(),
-      out === undefined ? this.#options.switchAt() : Number.POSITIVE_INFINITY,
+      out === undefined
+        ? this.#highOf(model.provider)
+        : Number.POSITIVE_INFINITY,
     );
     if (other === undefined) return model;
     this.#movedTo(
@@ -495,7 +474,10 @@ export class Subscriptions {
         ...(model === asked ? options : withLevelFor(model, options)),
         onResponse: async (found, from) => {
           response = found;
-          this.#seen(provider, windowsInHeaders(found.headers));
+          this.#seen(
+            this.#keyFrom(provider, found),
+            windowsInHeaders(found.headers),
+          );
           await options?.onResponse?.(found, from);
         },
         onProviderStreamEvent: async (event, from) => {
@@ -503,17 +485,23 @@ export class Subscriptions {
           await options?.onProviderStreamEvent?.(event, from);
         },
       })) {
-        if (event.type === "done") this.#count(event.message);
+        const key = this.#keyFrom(provider, response);
+        if (event.type === "done") this.#count(key, event.message);
         if (event.type === "error") {
-          this.#count(event.error);
+          this.#count(key, event.error);
           const text = event.error.errorMessage ?? "";
           const limit =
             event.reason === "aborted"
               ? undefined
               : limitReached(text, response, this.#now());
           if (limit !== undefined) {
-            this.#record(provider).out = limit;
+            const record = this.#record(key);
+            const news = key === provider && record.out === undefined;
+            record.out = limit;
             this.#save();
+            this.#tell();
+            if (news)
+              this.#options.onHigh?.(provider, { out: true, first: false });
             next = await this.#other(asked, tried, Number.POSITIVE_INFINITY);
             if (next !== undefined) {
               this.#movedTo(asked, next, "at its limit");

@@ -108,7 +108,15 @@ export type HttpOptions = {
   /** The engines for sound (media/media.ts). */
   media: Media;
   /** The Claude Code installed here, for Preferences. */
-  claudeCode: Pick<ClaudeProgram, "status" | "addAccount" | "removeAccount">;
+  claudeCode: Pick<
+    ClaudeProgram,
+    | "status"
+    | "used"
+    | "addAccount"
+    | "nameAccount"
+    | "removeAccount"
+    | "planUse"
+  >;
   /** What it brings to conversations: its MCP servers and plugins. */
   connections: ClaudeConnections;
   /** The model for Core's own small jobs (providers/background.ts). */

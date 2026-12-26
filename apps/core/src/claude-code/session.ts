@@ -95,7 +95,7 @@ function promised<T>() {
 export class Session implements Visitor {
   readonly saved: Saved;
   readonly signature: string;
-  readonly anew: boolean;
+  readonly start: Start;
   readonly #store: SavedSessions;
   readonly #guard: Guard;
   readonly #tools: readonly Tool[];
@@ -149,7 +149,7 @@ export class Session implements Visitor {
   ) {
     this.saved = saved;
     this.signature = signatureOf(start);
-    this.anew = start.anew;
+    this.start = start;
     this.#store = store;
     this.#guard = guard;
     this.#helping = new HelperSteps(guard.helperDid);

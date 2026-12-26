@@ -1,17 +1,20 @@
-// What is left of one subscription, window by window: the provider's own share, and only where it has said one.
+// How much of one subscription is used, window by window: the provider's own share, and only where it has said one.
 import type { SubscriptionUsage } from "@workstation/protocol";
 import { ThinBar } from "@/components/ThinBar.tsx";
 import { useNow } from "@/lib/use-now.ts";
 import { compactTokens, useSwitchAt } from "@/state/machine.ts";
-import { leftText, limitText, windowName } from "./usage-text.ts";
+import { limitText, usedText, windowName } from "./usage-text.ts";
 
-export function SubscriptionLeft({
+export function SubscriptionShare({
   item,
   detailed = false,
+  unknown = "Known after its next answer",
 }: {
   item: SubscriptionUsage;
   /** Also what Workstation spent in each window, and where work goes meanwhile. */
   detailed?: boolean;
+  /** What stands there while nothing is known. */
+  unknown?: string;
 }) {
   const now = useNow(60_000);
   const switchAt = useSwitchAt();
@@ -26,9 +29,7 @@ export function SubscriptionLeft({
         {limit !== undefined ? (
           <span className="text-warning">{limit}</span>
         ) : item.windows.every((window) => window.usedPercent === undefined) ? (
-          <span className="text-muted-foreground">
-            Known after its next answer
-          </span>
+          <span className="text-muted-foreground">{unknown}</span>
         ) : null}
       </div>
       {known.length === 0 ? null : (
@@ -45,11 +46,11 @@ export function SubscriptionLeft({
                 <span className="text-muted-foreground">
                   {windowName(window.hours)}
                 </span>
-                <span className="tabular-nums">{leftText(window, now)}</span>
+                <span className="tabular-nums">{usedText(window, now)}</span>
               </div>
               {window.usedPercent === undefined ? null : (
                 <ThinBar
-                  share={1 - window.usedPercent / 100}
+                  share={window.usedPercent / 100}
                   warn={window.usedPercent >= switchAt}
                 />
               )}

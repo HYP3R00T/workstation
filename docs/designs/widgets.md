@@ -51,7 +51,7 @@ The page runs apart, as HTML cards in the chat do: a frame with an origin of its
 
 ### Workstation's own
 
-Usage draws the tokens of the last 14 days from `/api/usage/days`, which counts what this Workstation spent, on Claude Code and on pi alike, cached tokens included. A day before Workstation first counted is left empty. What is left of a plan is what the provider says, for every app that uses it. Projects are listed with the ones that need the owner first, then those at work, then by their last message.
+Usage draws the tokens of the last 14 days from `/api/usage/days`, which counts what this Workstation spent, on Claude Code and on pi alike, cached tokens included. A day before Workstation first counted is left empty. How much of a plan is used is what the provider says, for every app that uses it. Projects are listed with the ones that need the owner first, then those at work, then by their last message.
 
 They are in `apps/core/src/widgets/shipped`, and Core copies them to the owner's folder when it starts. `widgets/.shipped` there holds the mark of each text it wrote. A file that still has that mark is brought up to date with a new Workstation; a changed one is kept. **Customize** then shows the way back to the original on that widget, in colour when a newer one has come, and the tool has it as the action `original`. The text that was there is kept beside it as `<name>.changed.astro`. One the owner deleted stays away. Changes are not merged: a merge of two pages by lines is right too seldom, and an agent that is asked can read both.
 

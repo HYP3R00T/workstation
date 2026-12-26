@@ -266,12 +266,39 @@ export const ClaudeCodeAccount = z.object({
   /** Empty for the one the owner's own `claude` has. */
   id: z.string(),
   signedIn: z.boolean(),
+  /** What the owner calls it. */
+  name: z.string().optional(),
+  /** Its email: shown only when the owner asks for it. */
   account: z.string().optional(),
   plan: z.string().optional(),
   /** The command that signs in to it, while nobody is. */
   signIn: z.string().optional(),
 });
 export type ClaudeCodeAccount = z.infer<typeof ClaudeCodeAccount>;
+
+/**
+ * What an account is called wherever it shows: never by its email, which others may see on a shared screen. One without
+ * a name goes by its place in the list.
+ */
+export function claudeAccountName(
+  accounts: readonly Pick<ClaudeCodeAccount, "id" | "name">[],
+  id: string,
+): string {
+  const at = accounts.findIndex((one) => one.id === id);
+  return accounts[at]?.name ?? `Account ${at + 1}`;
+}
+
+/** `PUT /api/claude-code/account-name`: an empty name takes it away. */
+export const NameClaudeAccount = z.object({
+  id: z.string(),
+  name: z.string().trim().max(60),
+});
+
+/**
+ * `POST /api/claude-code/usage` asks Claude Code how much of this account's plan is used, which no model answers.
+ * `DELETE /api/claude-code/accounts` signs out of it and takes it off the list.
+ */
+export const OneClaudeAccount = z.object({ id: z.string() });
 
 /** The installed Claude Code, as Preferences shows it. Its sign-in is its own: Workstation only reads who is signed in. */
 export const ClaudeCodeStatus = z.object({
