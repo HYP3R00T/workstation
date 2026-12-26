@@ -1,5 +1,5 @@
 // Open in terminal and Open in editor: icon buttons that ask Core to open a folder, or a file, in the terminal app and
-// the editor chosen in Preferences › General (the first found when none is chosen). Core starts them on its own machine,
+// the editor chosen in Preferences › System (the first found when none is chosen). Core starts them on its own machine,
 // so from another device they are greyed out and say why.
 import type { OpenInApps } from "@workstation/protocol";
 import { Hint, IconButton } from "@workstation/ui";

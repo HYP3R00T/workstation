@@ -1,44 +1,20 @@
-// Preferences › About, the page Preferences opens on: what the agents run on and which releases this computer gets, each
-// a switch; the version with its update, and Core; the installed Claude Code; credit to pi, what the app is
-// built with, and the licence of every package Core and the app run on.
+// Preferences › About: what Workstation is, credit to pi, what the app is built with, and the licence of every package Core
+// and the app run on. Nothing is set here: the version and its updates are under System.
 
-import type {
-  AboutInfo,
-  ClaudeCodeStatus,
-  Licence,
-  ProviderState,
-  UpdateCheck,
-} from "@workstation/protocol";
-import { shownVersion } from "@workstation/protocol/names";
-import {
-  type SettingKey,
-  settingDefinition,
-} from "@workstation/protocol/settings";
+import type { AboutInfo, Licence } from "@workstation/protocol";
 import {
   Button,
   FilterBox,
-  InfoTip,
   Section,
-  Segmented,
   SettingsGroup,
   SettingsRow,
 } from "@workstation/ui";
-import { ExternalLinkIcon, RefreshCwIcon } from "lucide-react";
-import { type ReactNode, version as reactVersion, useState } from "react";
+import { ExternalLinkIcon } from "lucide-react";
+import { version as reactVersion, useState } from "react";
 import { Logo } from "@/components/Logo.tsx";
 import { Fact } from "@/components/settings/DeclaredRows.tsx";
-import { ModeIcon } from "@/features/models/ModeIcon.tsx";
-import { read, request } from "@/lib/api.ts";
-import { here } from "@/lib/here.ts";
+import { read } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { MODES, notReady, useMode } from "@/state/mode.ts";
-import { usePreferences } from "@/state/preferences.tsx";
-import { version as ownVersion } from "../../../package.json";
-import { ClaudeCodeSection } from "./ClaudeCodeSection.tsx";
-import { newerText, useUpdate } from "./use-update.tsx";
-
-/** None on code that no release has. */
-const webVersion = shownVersion(ownVersion);
 
 const PI_REPO = "https://github.com/earendil-works/pi";
 
@@ -57,16 +33,8 @@ const BUILT_WITH: readonly { name: string; role: string }[] = [
   },
 ];
 
-export function AboutPage({ state }: { state: ProviderState | undefined }) {
-  const preferences = usePreferences();
-  const [asked, setAsked] = useState(0);
-  const claude = useFetched<ClaudeCodeStatus>(
-    asked === 0 ? "/api/claude-code" : `/api/claude-code?again=${asked}`,
-    0,
-    `${preferences.value("claudeCode.command")} ${preferences.value("claudeCode.account")}`,
-  );
+export function AboutPage() {
   const about = useFetched<AboutInfo>("/api/about").value;
-  const { mode } = useMode();
   return (
     <div className="flex flex-col gap-10 py-2">
       <header className="flex items-center gap-4">
@@ -78,42 +46,6 @@ export function AboutPage({ state }: { state: ProviderState | undefined }) {
           </p>
         </div>
       </header>
-      <div className="flex flex-wrap gap-x-12 gap-y-6">
-        <RunsOn status={claude.value} />
-        <Channel />
-      </div>
-      <Section title="Version">
-        <SettingsGroup>
-          <Updates version={about?.version} />
-          <Fact title="Web" action={webVersion && <Mono>{webVersion}</Mono>}>
-            Running in {here}.
-          </Fact>
-          <Fact
-            title="Core"
-            action={
-              <Mono>
-                {about === undefined
-                  ? "…"
-                  : (about.commit ?? about.version ?? "")}
-              </Mono>
-            }
-          >
-            {about === undefined
-              ? "Asking Core…"
-              : `${about.app === undefined ? `From a folder of code, on branch ${about.branch ?? "unknown"}` : `From ${about.app}`}, Node ${about.node}.`}
-          </Fact>
-        </SettingsGroup>
-      </Section>
-      {/* On pi only while it is not found: without its path it could not be switched to. */}
-      {mode === "claude-code" || claude.value?.installed === false ? (
-        <ClaudeCodeSection
-          status={claude.value}
-          state={state}
-          failed={claude.failed}
-          again={() => setAsked(Date.now())}
-          reload={claude.reload}
-        />
-      ) : null}
       <Section
         title="Built on pi"
         info={
@@ -191,154 +123,6 @@ export function AboutPage({ state }: { state: ProviderState | undefined }) {
         <Licences />
       </Section>
     </div>
-  );
-}
-
-function Mono({ children }: { children: string }) {
-  return (
-    <span className="font-mono text-xs text-muted-foreground">{children}</span>
-  );
-}
-
-/** A setting with its switch right under its name, for the two choices the page begins with. */
-function Choice({
-  settingKey,
-  problem,
-  children,
-}: {
-  settingKey: SettingKey;
-  /** What keeps the choice from working now. */
-  problem?: string | undefined;
-  children: ReactNode;
-}) {
-  const setting = settingDefinition(settingKey);
-  if (setting === undefined) return null;
-  return (
-    <div className="flex flex-col items-start gap-2" data-setting={setting.key}>
-      <div className="flex items-center gap-2 text-sm font-medium">
-        {setting.title}
-        <InfoTip label={`About ${setting.title}`}>
-          {setting.description}
-        </InfoTip>
-      </div>
-      {children}
-      {problem === undefined ? null : (
-        <p className="text-xs text-warning">{problem}</p>
-      )}
-    </div>
-  );
-}
-
-/** What agents run on. */
-function RunsOn({ status }: { status: ClaudeCodeStatus | undefined }) {
-  const { mode, setMode } = useMode();
-  const problem = notReady("claude-code", status);
-  return (
-    <Choice
-      settingKey="agents.runsOn"
-      problem={problem && `Claude Code: ${problem.toLowerCase()}`}
-    >
-      <Segmented
-        label="Agents run on"
-        value={mode}
-        options={MODES.map(({ value, label }) => ({
-          value,
-          label,
-          icon: <ModeIcon mode={value} />,
-          disabled:
-            value === "claude-code" &&
-            value !== mode &&
-            status?.installed === false,
-        }))}
-        onChange={setMode}
-      />
-    </Choice>
-  );
-}
-
-/** Which releases this computer gets: Stable or Dev. */
-function Channel() {
-  const preferences = usePreferences();
-  return (
-    <Choice settingKey="updates.channel">
-      <Segmented
-        label="Updates you get"
-        value={String(preferences.value("updates.channel"))}
-        options={[
-          { value: "stable", label: "Stable" },
-          { value: "dev", label: "Dev" },
-        ]}
-        onChange={(next) => void preferences.set("updates.channel", next)}
-      />
-    </Choice>
-  );
-}
-
-/**
- * The version, whether there is a newer version (Core looks every hour; Check looks now), and Update: the app gets a
- * new version, which is tried first, and goes back by itself if it does not run well. The page reconnects by
- * itself after the restart.
- */
-function Updates({ version }: { version: string | undefined }) {
-  const fetched = useFetched<UpdateCheck>("/api/about/updates", 5000);
-  const [check, setCheck] = useState<UpdateCheck>();
-  const [busy, setBusy] = useState(false);
-  const shown =
-    check !== undefined && check.at > (fetched.value?.at ?? 0)
-      ? { ...fetched.value, ...check }
-      : fetched.value;
-  const ask = async (path: string) => {
-    setBusy(true);
-    const answer = await request<UpdateCheck>("POST", path);
-    setBusy(false);
-    setCheck(
-      answer.ok
-        ? answer.value
-        : { at: Date.now(), status: "unknown", message: answer.problem },
-    );
-    fetched.reload();
-  };
-  const reload = () => {
-    setCheck(undefined);
-    fetched.reload();
-  };
-  const update = useUpdate(shown, reload);
-  const running = shown?.running === true;
-  const last = shown?.last;
-  const text = running
-    ? "Getting the new version ready and trying it. Then Workstation restarts."
-    : shown === undefined || shown.at === 0
-      ? "Not checked yet."
-      : shown.status === "current"
-        ? (shown.message ?? "Up to date.")
-        : shown.status === "behind"
-          ? newerText(shown)
-          : (shown.message ?? "Could not tell.");
-  return (
-    <Fact
-      title={version === undefined ? "Updates" : `Version ${version}`}
-      wide
-      action={
-        <span className="inline-flex items-center gap-1">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={busy || running}
-            onClick={() => void ask("/api/about/updates")}
-          >
-            <RefreshCwIcon className={busy ? "animate-spin" : undefined} />
-            Check
-          </Button>
-          {update.buttons}
-        </span>
-      }
-    >
-      {update.problem ?? text}
-      {update.dialog}
-      {last === undefined || running
-        ? null
-        : ` Last update ${new Date(last.at).toLocaleString()}: ${last.ok ? "" : "failed. "}${last.detail}`}
-    </Fact>
   );
 }
 

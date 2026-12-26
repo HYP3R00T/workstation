@@ -656,7 +656,7 @@ describe("admin tools", () => {
     // Global coordinator can inspect and update machine settings, lower adminMode, but never raise it.
     const listed = await admin(global, "admin_settings", {
       action: "list",
-      tab: "advanced",
+      tab: "system",
     });
     assert.equal(listed.isError, false);
     assert.match(listed.text, /logging\.level/);

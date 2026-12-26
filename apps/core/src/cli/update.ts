@@ -1,4 +1,4 @@
-// Moves the installed app to the newest release, or to a finished commit that is named (lifecycle/update.ts): Update now in Preferences, About runs it apart from
+// Moves the installed app to the newest release, or to a finished commit that is named (lifecycle/update.ts): Update now in Preferences, System runs it apart from
 // Core, and so does an agent's request once the owner said yes. By hand it is `workstation update`, or
 // `workstation back`; from the folder of source it installs the app (workstation.ts install).
 //

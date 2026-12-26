@@ -1,6 +1,7 @@
-// Preferences › Skills: the folders Core looks in and the skills found there, for every new conversation.
-// Each folder can be hidden or shown; a folder added by path can be removed. A skill's row opens its files, read-only:
-// the tree on the left, the chosen file on the right. Project switches live on the project's settings page.
+// Preferences › Skills, for every new conversation: Claude Code's, those of plugins, the owner's own and the shared ones, a
+// section each, and the folders Core looks in. Each folder can be hidden or shown; a folder added by path can be removed.
+// A skill's row opens its files, read-only: the tree on the left, the chosen file on the right. A plugin's has no switch
+// (docs/designs/abilities.md). A project's switches are on the project's page.
 
 import type { SkillCatalog, SkillState } from "@workstation/protocol";
 import {
@@ -15,15 +16,42 @@ import {
 import { RefreshCwIcon, RotateCcwIcon } from "lucide-react";
 import { useState } from "react";
 import { AppFolders } from "@/components/AppFolders.tsx";
-import { skillItems } from "@/features/switches/groups.tsx";
 import {
   type SwitchItem,
-  SwitchList,
+  SwitchRows,
 } from "@/features/switches/SwitchList.tsx";
-import { tally } from "@/features/switches/skill-groups.ts";
+import { switchable, tally } from "@/features/switches/skill-groups.ts";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
+import { byPlace } from "./by-place.ts";
+import { PlaceSection, PluginFolds } from "./PlaceSection.tsx";
 import { SkillViewer } from "./SkillViewer.tsx";
+
+const PLACES = [
+  {
+    id: "claude",
+    title: "Claude Code",
+    path: "~/.claude/skills",
+    info: "Skills any Claude Code on this computer has.",
+  },
+  {
+    id: "plugins",
+    title: "From plugins",
+    info: "On and off with their plugin.",
+  },
+  {
+    id: "workstation",
+    title: "Workstation",
+    path: "~/Workstation/skills",
+    info: "Yours, for both programs. Two come with Workstation, and a studio can bring some.",
+  },
+  {
+    id: "shared",
+    title: "Shared",
+    path: "~/.agents/skills",
+    info: "Other agent programs read these too.",
+  },
+] as const;
 
 export function SkillsPage() {
   const {
@@ -49,10 +77,32 @@ export function SkillsPage() {
       skill.name.toLowerCase().includes(needle) ||
       skill.description.toLowerCase().includes(needle),
   );
-  const all = tally(skills);
+  const places = byPlace(
+    skills,
+    (skill) => catalog?.roots.find((root) => root.path === skill.root),
+    PLACES,
+    needle === "" ? ["workstation"] : [],
+  );
+  const item = (skill: SkillState): SwitchItem => ({
+    name: skill.name,
+    key: skill.path,
+    label: skill.name,
+    on: skill.enabled && skill.status === "ok",
+    fixed: !switchable(skill),
+    bare: skill.plugin !== undefined,
+    switchLabel: `${skill.name} in new conversations`,
+    row: skillRow(skill, setError),
+  });
+  const rows = (some: readonly SkillState[]) => (
+    <SwitchRows
+      items={some.map(item)}
+      onChange={(change) => void run("PUT", "/api/skills", { skills: change })}
+    />
+  );
   // A vendor folder that is not on this computer has nothing to switch on.
   const roots = (catalog?.roots ?? []).filter(
-    (root) => root.exists || root.scope !== "other",
+    (root) =>
+      root.scope !== "plugin" && (root.exists || root.scope !== "other"),
   );
   const addRoot = async (path: string) => {
     setError(undefined);
@@ -69,30 +119,44 @@ export function SkillsPage() {
         <ErrorLine className="px-2">Core did not answer.</ErrorLine>
       ) : null}
       <ErrorLine className="px-2">{error}</ErrorLine>
-      <Section
-        foldId="skills-list"
-        title="Skills"
-        count={`${all.on}/${all.of}`}
-        countLabel="skills switched on"
-      >
-        {catalog !== undefined && skills.length === 0 ? (
-          <p className="px-2 text-xs text-muted-foreground">No skills found.</p>
-        ) : null}
-        <SwitchList
-          id="skills"
-          noun="skills"
-          groups={skillItems(skills, (skill) => ({
-            on: skill.enabled && skill.status === "ok",
-            switchLabel: `${skill.name} in new conversations`,
-            row: skillRow(skill, setError),
-          }))}
-          onChange={(change) =>
-            void run("PUT", "/api/skills", { skills: change })
-          }
-        />
-      </Section>
+      {catalog !== undefined && needle !== "" && skills.length === 0 ? (
+        <p className="px-2 text-xs text-muted-foreground">No skills found.</p>
+      ) : null}
+      {catalog === undefined
+        ? null
+        : places.map((place) => {
+            const { on, of } = tally(place.items);
+            return (
+              <PlaceSection
+                key={`${place.id}${needle === "" ? "" : ":looking"}`}
+                id="skills"
+                place={place}
+                looking={needle !== ""}
+                {...(of === 0
+                  ? {}
+                  : {
+                      count: `${on}/${of}`,
+                      countLabel: "skills switched on",
+                    })}
+              >
+                {place.id === "plugins" ? (
+                  <PluginFolds
+                    items={place.items}
+                    one="skill"
+                    isOff={(skill) => !skill.enabled}
+                    looking={needle !== ""}
+                  >
+                    {rows}
+                  </PluginFolds>
+                ) : (
+                  rows(place.items)
+                )}
+              </PlaceSection>
+            );
+          })}
       <Section
         foldId="skills"
+        startOpen={false}
         title="Folders"
         count={`${roots.filter((root) => root.active).length}/${roots.length}`}
         countLabel="Folders that are read"

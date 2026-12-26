@@ -1,9 +1,8 @@
-// Preferences › Agents: the named agents Core found (`.agents/agents`, and the read-only `.claude` and plugin folders
-// Advanced can switch off) with a switch for each, for every new conversation. Typing `#name` makes a conversation one;
-// skills and the `agent` tool start one as a child. The owner's files can be written, copied into and
-// removed here; the rest are read-only. Folders can be added. A new or edited agent
-// opens in AgentEditor (a form, or the raw file). Project switches live on the project's settings page. The design notes
-// are in docs/designs/agents.md.
+// Preferences › Agents, for every new conversation: Workstation's own profiles, the owner's files, Claude Code's, those of
+// plugins, and any folder that was added, a section each, with the folders Core looks in. Typing `#name` makes a
+// conversation one; skills and the `agent` tool start one as a child. The owner's files can be written, copied into and
+// removed here; the rest are read-only. A new or edited agent opens in AgentEditor (a form, or the raw file). A plugin's
+// has no switch (docs/designs/abilities.md). The design notes are in docs/designs/agents.md.
 
 import type {
   AgentDefCatalog,
@@ -17,13 +16,10 @@ import {
   IconButton,
   onePerPath,
   Section,
-  SettingSelect,
-  SettingsRow,
 } from "@workstation/ui";
 import { PlusIcon, RefreshCwIcon, RotateCcwIcon } from "lucide-react";
 import { useState } from "react";
 import { AppFolders } from "@/components/AppFolders.tsx";
-import { startChoices } from "@/features/agents/start-choices.ts";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { useOpenEditor } from "@/state/drafts.ts";
@@ -35,6 +31,34 @@ import {
   NEW_AGENT,
   parseAgent,
 } from "./agent-file.ts";
+import { byPlace } from "./by-place.ts";
+import { PlaceSection, PluginFolds } from "./PlaceSection.tsx";
+
+const PLACES = [
+  {
+    id: "workstation",
+    title: "Yours",
+    path: "~/Workstation/agents",
+    info: "One Markdown file each, for both programs. Type #name to use one. Skills can name one too, and agents choose by the description.",
+  },
+  {
+    id: "shared",
+    title: "Shared",
+    path: "~/.agents/agents",
+    info: "Yours too, where other agent programs may read them.",
+  },
+  {
+    id: "claude",
+    title: "Claude Code",
+    path: "~/.claude/agents",
+    info: "Agents any Claude Code on this computer has.",
+  },
+  {
+    id: "plugins",
+    title: "From plugins",
+    info: "On and off with their plugin.",
+  },
+] as const;
 
 /** A definition's file as text, rebuilt from its fields. */
 function agentText(agent: AgentState): string {
@@ -119,12 +143,19 @@ export function AgentsPage({
   const all = everything.filter((agent) => agent.scope !== "builtin");
   const agents = all.filter(matches);
   const roots = (catalog?.roots ?? []).filter(
-    (root) => root.exists || root.scope === "user" || root.custom,
+    (root) =>
+      root.scope !== "plugin" &&
+      (root.exists || root.scope === "user" || root.custom),
   );
-  const found = all.filter((agent) => agent.status === "ok").length;
-  const enabledCount = all.filter(
-    (agent) => agent.enabled && agent.status === "ok",
-  ).length;
+  const places = byPlace(
+    agents,
+    ({ path, label }) => ({
+      label,
+      path: roots.find((root) => path.startsWith(`${root.path}/`))?.path ?? "",
+    }),
+    PLACES,
+    needle === "" ? ["workstation"] : [],
+  );
   const addRoot = async (path: string) => {
     setError(undefined);
     const failed = await call("PUT", "/api/agent-defs/roots", { add: path });
@@ -132,6 +163,32 @@ export function AgentsPage({
     return failed;
   };
 
+  const row = (agent: AgentState) => (
+    <AgentRow
+      key={agent.path}
+      agent={agent}
+      providers={state}
+      onModel={(model) =>
+        void run("PUT", "/api/agent-defs", {
+          name: agent.name,
+          text: agentFile({ ...formOf(agent), model: model ?? "" }),
+        })
+      }
+      onEdit={() => setEditing({ form: formOf(agent), existing: agent.name })}
+      onCopy={() => setEditing({ form: formOf(agent), existing: undefined })}
+      onToggle={(value) =>
+        void run("PUT", "/api/agent-defs/switches", {
+          agents: { [agent.name]: value },
+        })
+      }
+      onRemove={() =>
+        void run(
+          "DELETE",
+          `/api/agent-defs?name=${encodeURIComponent(agent.name)}`,
+        )
+      }
+    />
+  );
   if (editing !== undefined)
     return (
       <AgentEditor
@@ -182,68 +239,46 @@ export function AgentsPage({
           />
         ))}
       </Section>
-      <Section
-        foldId="agents-list"
-        title="Your agents"
-        info="One Markdown file each, in the agents folder of your Workstation folder: put one there and it is in this list. Type #name to use one. Skills can name one too, and agents choose by the description."
-        count={`${enabledCount}/${found}`}
-        countLabel="agents found, and how many are switched on"
-      >
-        <SettingsRow
-          label="New conversations start as"
-          info="The agent every new conversation starts as, unless its project says otherwise. It is a starting point: type #name in a conversation to change it, or # alone to drop it."
-        >
-          <SettingSelect
-            label="New conversations start as"
-            value={catalog?.startAs ?? "none"}
-            items={[
-              { value: "none", label: "No agent" },
-              ...startChoices(catalog, catalog?.startAs),
-            ]}
-            onChange={(value) =>
-              void run("PUT", "/api/agent-defs/switches", {
-                agents: {},
-                startAs: value === "none" ? null : value,
-              })
-            }
-          />
-        </SettingsRow>
-        {catalog !== undefined && agents.length === 0 ? (
-          <p className="px-2 text-xs text-muted-foreground">No agents found.</p>
-        ) : null}
-        {agents.map((agent) => (
-          <AgentRow
-            key={agent.path}
-            agent={agent}
-            providers={state}
-            onModel={(model) =>
-              void run("PUT", "/api/agent-defs", {
-                name: agent.name,
-                text: agentFile({ ...formOf(agent), model: model ?? "" }),
-              })
-            }
-            onEdit={() =>
-              setEditing({ form: formOf(agent), existing: agent.name })
-            }
-            onCopy={() =>
-              setEditing({ form: formOf(agent), existing: undefined })
-            }
-            onToggle={(value) =>
-              void run("PUT", "/api/agent-defs/switches", {
-                agents: { [agent.name]: value },
-              })
-            }
-            onRemove={() =>
-              void run(
-                "DELETE",
-                `/api/agent-defs?name=${encodeURIComponent(agent.name)}`,
-              )
-            }
-          />
-        ))}
-      </Section>
+      {catalog !== undefined && needle !== "" && agents.length === 0 ? (
+        <p className="px-2 text-xs text-muted-foreground">No agents found.</p>
+      ) : null}
+      {catalog === undefined
+        ? null
+        : places.map((place) => {
+            const usable = place.items.filter(
+              (agent) => agent.status === "ok" && agent.plugin === undefined,
+            );
+            return (
+              <PlaceSection
+                key={`${place.id}${needle === "" ? "" : ":looking"}`}
+                id="agents"
+                place={place}
+                looking={needle !== ""}
+                {...(usable.length === 0
+                  ? {}
+                  : {
+                      count: `${usable.filter((agent) => agent.enabled).length}/${usable.length}`,
+                      countLabel: "agents switched on",
+                    })}
+              >
+                {place.id === "plugins" ? (
+                  <PluginFolds
+                    items={place.items}
+                    one="agent"
+                    isOff={(agent) => !agent.enabled}
+                    looking={needle !== ""}
+                  >
+                    {(some) => some.map(row)}
+                  </PluginFolds>
+                ) : (
+                  place.items.map(row)
+                )}
+              </PlaceSection>
+            );
+          })}
       <Section
         foldId="agents"
+        startOpen={false}
         title="Folders"
         count={`${roots.filter((root) => root.active).length}/${roots.length}`}
         countLabel="Folders that are read"

@@ -26,6 +26,7 @@ import { compact } from "@/features/setup/ContextBreakdown.tsx";
 import { SetupSection } from "@/features/setup/SetupSection.tsx";
 import {
   agentItems,
+  shownGroup,
   skillItems,
   toolItems,
 } from "@/features/switches/groups.tsx";
@@ -93,7 +94,7 @@ export function UsesPanel({
   const isCoordinator =
     id === workspace?.coordinator || stored?.coordinatorOf !== undefined;
   const groups = (setup.value?.groups ?? []).filter(
-    (group) => isCoordinator || group.id !== "admin",
+    (group) => (isCoordinator || group.id !== "admin") && shownGroup(group),
   );
   const toolGroups = (of: readonly Group[]) =>
     toolItems(of, (tool) => ({
@@ -183,13 +184,13 @@ export function UsesPanel({
             <IconButton
               label={
                 project === undefined
-                  ? "Connections in Preferences"
+                  ? "MCPs in Preferences"
                   : `${project.name}'s settings`
               }
               onClick={() =>
                 project === undefined
                   ? shell.openPreferences("mcp")
-                  : openProjectSettings(project.id)
+                  : openProjectSettings(project.id, "abilities")
               }
             >
               <SlidersHorizontalIcon />

@@ -29,7 +29,7 @@ export function unitText({
   program = "",
   path,
 }: Pick<LoginStartOptions, "program" | "path">): string {
-  return `# Written by Workstation (Preferences, General, Start at login). Switch it off there to remove it.
+  return `# Written by Workstation (Preferences, System, Start at login). Switch it off there to remove it.
 [Unit]
 Description=Workstation
 StartLimitIntervalSec=120

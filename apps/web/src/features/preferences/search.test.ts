@@ -51,7 +51,7 @@ test("words a title does not say find it too, and projects have pages", () => {
     ["memory", "conversations"],
     ["accounts", "providers"],
     ["sleep", "studios"],
-    ["updates", "about"],
+    ["updates", "system"],
   ])
     assert.ok(
       search(entries, query ?? "").some((entry) => entry.id === `page.${tab}`),
@@ -68,8 +68,7 @@ test("on Claude Code only what counts there is found", () => {
   for (const setting of SETTINGS as readonly SettingDefinition[])
     if (setting.runsOn === "pi")
       assert.ok(!has(`setting.${setting.key}`), setting.title);
-  for (const id of ["page.providers", "x.models", "x.code-mode"])
-    assert.ok(!has(id), id);
+  for (const id of ["x.models", "x.code-mode"]) assert.ok(!has(id), id);
   for (const id of [
     "setting.claudeCode.contextLimit",
     "setting.agent.autoCompaction",
@@ -80,11 +79,12 @@ test("on Claude Code only what counts there is found", () => {
     "setting.models.summaries",
     "setting.agent.retries",
     "setting.agent.compactionKeepRecent",
+    "page.providers",
     "page.tools",
   ])
     assert.ok(has(id), id);
   assert.deepEqual(search(there, "code mode sandbox"), []);
-  // The page a result opens is one that is there.
-  assert.equal(search(there, "background model")[0]?.tab, "about");
-  assert.equal(search(entries, "background model")[0]?.tab, "providers");
+  // The page a result opens is the same with both programs.
+  for (const all of [there, entries])
+    assert.equal(search(all, "background model")[0]?.tab, "providers");
 });

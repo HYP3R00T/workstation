@@ -28,7 +28,6 @@ export function Preferences({
       tab={tab}
       onTab={shell.openPreferences}
       providers={conversation.providers}
-      status={conversation.status}
       coordinator={conversation.workspace?.profile}
       workspace={conversation.workspace}
     />

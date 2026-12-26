@@ -46,10 +46,15 @@ export function skillItems(
       key: skill.path,
       label: skill.name,
       fixed: !switchable(skill),
+      bare: skill.plugin !== undefined,
       ...look(skill, undefined),
     })),
   }));
 }
+
+/** What the owner is shown of the tools: that Claude Code uses what is set up in it is no choice of theirs. */
+export const shownGroup = ({ id }: Pick<ToolGroup, "id">): boolean =>
+  id !== "claude-code";
 
 /** Agents have no groups. Workstation's own profiles are not switched: a conversation has one by what it is. */
 export function agentItems(
@@ -64,6 +69,7 @@ export function agentItems(
         name: agent.name,
         key: agent.path,
         label: agent.name,
+        bare: agent.plugin !== undefined,
         ...rest,
         row: { icon: <AgentFace agent={agent} className="size-4" />, ...row },
       };

@@ -1,4 +1,4 @@
-// Preferences › Sound & video: the engines that turn speech into text, text into speech and words into videos, each a program here, an address or a service.
+// Preferences › Models & providers › Sound and video: the engines that turn speech into text, text into speech and words into videos, each a program here, an address or a service.
 import type {
   MediaEngine,
   MediaInfo,
@@ -66,7 +66,7 @@ const EMPTY: SaveEngine = { name: "", kind: "program", hears: {} };
 const some = (value: string) =>
   value.trim() === "" ? undefined : value.trim();
 
-export function SoundPage() {
+export function SoundSection() {
   const value = useMedia();
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string>();
@@ -94,10 +94,10 @@ export function SoundPage() {
     able: engines.filter((engine) => engine[job.id] !== undefined),
   })).filter(({ able }) => able.length > 0);
   return (
-    <div className="flex flex-col gap-8 py-2">
+    <div className="flex flex-col gap-8">
       <ErrorLine className="px-2">{error}</ErrorLine>
       <Section
-        title="Engines"
+        title="Sound and video"
         info="For recordings, dictation, narration, reading aloud and video. Those that make videos come with add-ons."
         actions={
           <IconButton label="Add an engine" onClick={() => setAdding(!adding)}>

@@ -1,4 +1,4 @@
-// `run_there`: runs one command on another computer that the owner added in Preferences, Other computers. A project they
+// `run_there`: runs one command on another computer that the owner added in Preferences, Tools. A project they
 // set to use it needs no more; anywhere else a card shows what is sent, where and what runs, each time.
 import type { Context } from "../../engine/chord-context.ts";
 import {
@@ -137,7 +137,7 @@ export function computersGroup({
     blockedBy: () =>
       (computers()?.on.length ?? 0) > 0
         ? undefined
-        : "Needs a computer, added and switched on in Preferences, Other computers",
+        : "Needs a computer, added and switched on in Preferences, Tools",
     tools: [
       {
         name: tool.name,

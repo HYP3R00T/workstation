@@ -1,7 +1,7 @@
 // The models that do something other than chat: image models, which draw a picture, and decision models (pi calls them
 // classifiers), which answer typed questions about some data with probabilities. Pi lists them beside its chat models;
 // here Core keeps which of them the owner's sign-ins reach and which one each tool uses: the one picked in
-// Preferences › Tools, else a sensible one of those there are.
+// Preferences › Models & providers, else a sensible one of those there are.
 import type { ExtraModelKind, ExtraModels } from "@workstation/protocol";
 import { matchModel } from "../agents/be.ts";
 import type { Models, ModelTypeMap } from "../engine/ai.ts";
@@ -87,7 +87,7 @@ export class ExtraModelChoice {
     const model = models.find((item) => refOf(item) === ref);
     return model === undefined
       ? {
-          missing: `${picked} is not available any more: choose another in Preferences, Tools`,
+          missing: `${picked} is not available any more: choose another in Preferences, Models & providers`,
         }
       : { model };
   }

@@ -1,5 +1,5 @@
 // Rows for what Claude Code brings: each connection with its state, the level it is at and its sign-in, and each plugin.
-// The same in the panel beside a conversation, on Preferences' page and on a project's.
+// The connections are the same in the panel beside a conversation, on Preferences' page and on a project's.
 import type { ClaudePlugin, Connection } from "@workstation/protocol";
 import {
   Button,
@@ -17,6 +17,7 @@ import { ProjectIcon } from "@/components/ProjectIcon.tsx";
 import {
   type ConnectionsHere,
   type ForProject,
+  fromPlugin,
   isOnHere,
 } from "./connections.ts";
 import { ShowMore } from "./ShowMore.tsx";
@@ -85,6 +86,10 @@ function ConnectionRow({
 }) {
   const on = isOnHere(item);
   const { tone, words } = STATE[item.state];
+  const replaced =
+    item.replacedBy === undefined
+      ? undefined
+      : `${project?.name ?? "The project"} has its own, used here in place of this one.`;
   return (
     <ListRow
       icon={
@@ -103,9 +108,11 @@ function ConnectionRow({
       }
       trailing={
         <>
-          {item.tools.length === 0 ? null : (
+          {replaced === undefined && item.tools.length === 0 ? null : (
             <span className="shrink-0 text-xs text-muted-foreground">
-              {countTools(item.tools.length)}
+              {replaced === undefined
+                ? countTools(item.tools.length)
+                : "Replaced here"}
             </span>
           )}
           <LevelMark level={item.level} project={project} />
@@ -115,9 +122,10 @@ function ConnectionRow({
       <div className="flex flex-col gap-2 text-xs text-muted-foreground">
         <div className="flex min-h-7 items-center gap-2">
           <span className="min-w-0 flex-1">
-            {item.from === "Claude account" && project !== undefined
-              ? "From your Claude account: the same sign-in in every project."
-              : `From ${item.from.replace(/ plugin$/, "")}${item.from.endsWith(" plugin") ? ", a plugin" : ""}.`}
+            {replaced ??
+              (item.from === "Claude account" && project !== undefined
+                ? "From your Claude account: the same sign-in in every project."
+                : `From ${item.from.replace(/ plugin$/, "")}${fromPlugin(item) ? ", a plugin: on and off with it" : ""}.`)}
           </span>
           {item.removable &&
           // Taken away where it was added.
@@ -126,12 +134,14 @@ function ConnectionRow({
               Remove
             </Button>
           ) : null}
-          <Switch
-            size="sm"
-            aria-label={`${item.label} ${project === undefined ? "on this computer" : `in ${project.name}`}`}
-            checked={on}
-            onCheckedChange={(next) => void here.turn(item, next)}
-          />
+          {fromPlugin(item) ? null : (
+            <Switch
+              size="sm"
+              aria-label={`${item.label} ${project === undefined ? "on this computer" : `in ${project.name}`}`}
+              checked={on}
+              onCheckedChange={(next) => void here.turn(item, next)}
+            />
+          )}
         </div>
         {item.problem === undefined ? null : (
           <p className="break-words text-destructive">{item.problem}</p>

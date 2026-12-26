@@ -77,7 +77,7 @@ async function askUpdate(
       ].join("\n\n"),
       kind: "confirm",
     },
-    "Preferences, About",
+    "Preferences, System",
     api,
     context,
   );

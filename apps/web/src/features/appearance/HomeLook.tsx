@@ -1,5 +1,5 @@
 // Appearance's Home section: the scene behind Home's question (a pixel-art place that follows the time of day, your
-// own picture, or none) and the line that greets you, with your name, which agents use too. The preview
+// own picture, or none) and the line that greets you; your name in it is under System. The preview
 // beside the page shows it on its Home. The cards below the fold stay in Home's own Customize.
 import {
   Button,
@@ -31,8 +31,6 @@ import { slotOf } from "@/features/home/pixel-scene.ts";
 import type { SceneId } from "@/features/home/Scene.tsx";
 import { ScenePicker } from "@/features/home/ScenePicker.tsx";
 import { here } from "@/lib/here.ts";
-import { useSavedText } from "@/state/drafts.ts";
-import { workspaceApi } from "@/state/workspace.ts";
 
 const SLOT_NAMES = {
   dawn: "dawn",
@@ -52,17 +50,8 @@ const GREETING_OPTIONS: { value: Greeting; label: string }[] = [
   { value: "none", label: "None" },
 ];
 
-export function HomeLook({
-  nickname,
-}: {
-  /** What the greeting and agents call the owner. */
-  nickname: string | undefined;
-}) {
+export function HomeLook() {
   const home = useHome();
-  const [nameProblem, setNameProblem] = useState<string>();
-  const name = useSavedText("appearance.name", nickname ?? "", async (text) =>
-    setNameProblem(await workspaceApi.setNickname(text.trim())),
-  );
   const own = useOwnPicture();
   const slot = slotOf(new Date());
   const file = useRef<HTMLInputElement>(null);
@@ -161,29 +150,6 @@ export function HomeLook({
             id="home-clock"
             checked={home.clock}
             onCheckedChange={(clock) => setHome({ ...home, clock })}
-          />
-        </SettingsRow>
-        <SettingsRow
-          label="Your name"
-          htmlFor="your-name"
-          info="What Home greets and agents call you. Core keeps it, so it is the same in every browser."
-          hint={
-            nameProblem === undefined ? undefined : (
-              <ErrorLine>{nameProblem}</ErrorLine>
-            )
-          }
-        >
-          <Input
-            id="your-name"
-            value={name.text}
-            maxLength={60}
-            placeholder="Your first name"
-            onChange={(event) => name.setText(event.target.value)}
-            onFocus={name.onFocus}
-            onBlur={name.onBlur}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") event.currentTarget.blur();
-            }}
           />
         </SettingsRow>
       </SettingsGroup>

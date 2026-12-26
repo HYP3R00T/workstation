@@ -35,6 +35,7 @@ const COMPUTER = "computer";
 export function ConnectDialog({
   project,
   here,
+  plugin = false,
   onClose,
   onChanged,
 }: {
@@ -42,6 +43,8 @@ export function ConnectDialog({
   project: ForProject | undefined;
   /** What Claude Code brings there; none on pi. */
   here?: ConnectionsHere;
+  /** It was asked for to install a plugin, which Claude Code does whichever program answers. */
+  plugin?: boolean;
   onClose: () => void;
   onChanged: () => void;
 }) {
@@ -61,7 +64,7 @@ export function ConnectDialog({
         className="flex max-h-[calc(100dvh-3rem)] flex-col gap-4 overflow-y-auto"
       >
         <DialogHeader>
-          <DialogTitle>Connect</DialogTitle>
+          <DialogTitle>{plugin ? "Install a plugin" : "Connect"}</DialogTitle>
         </DialogHeader>
         {project === undefined ? null : (
           <Segmented
@@ -86,9 +89,10 @@ export function ConnectDialog({
             ]}
           />
         )}
-        {onClaudeCode ? (
+        {plugin || onClaudeCode ? (
           <PasteCommand
             project={chosen}
+            example={plugin ? INSTALL : `${ADD}\n${INSTALL}`}
             onAdded={() => {
               setFixed(true);
               onChanged();
@@ -124,13 +128,19 @@ const KIND: Record<CheckedConnection["kind"], string> = {
   marketplace: "Plugin marketplace",
 };
 
+const ADD = "claude mcp add --transport http github https://…";
+const INSTALL = "claude plugin install name@marketplace";
+
 function PasteCommand({
   project,
+  example,
   onAdded,
   onClose,
   children,
 }: {
   project: ForProject | undefined;
+  /** What such a command looks like. */
+  example: string;
   onAdded: () => void;
   onClose: () => void;
   /** Stands below the box until a command is read. */
@@ -179,9 +189,7 @@ function PasteCommand({
             rows={3}
             spellCheck={false}
             autoComplete="off"
-            placeholder={
-              "claude mcp add --transport http github https://…\nclaude plugin install name@marketplace"
-            }
+            placeholder={example}
             className="font-mono text-xs"
             onChange={(event) => setCommand(event.target.value)}
           />

@@ -2,6 +2,7 @@
 import type { ToolCatalog, ToolGroup, ToolInfo } from "@workstation/protocol";
 import { mayRun, onByDefault } from "@workstation/protocol";
 import { useCallback, useEffect, useState } from "react";
+import { shownGroup } from "@/features/switches/groups.tsx";
 import { request } from "@/lib/api.ts";
 
 export function useToolCatalog() {
@@ -28,7 +29,8 @@ export function useToolCatalog() {
     put,
     /** Those of every project: a project's own are on its page. */
     groups: (catalog?.groups ?? []).filter(
-      (group) => group.scope === undefined && group.only !== true,
+      (group) =>
+        group.scope === undefined && group.only !== true && shownGroup(group),
     ),
     isOn: (tool: ToolInfo, group: ToolGroup) =>
       mayRun(tool) &&

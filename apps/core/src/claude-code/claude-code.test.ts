@@ -474,7 +474,10 @@ test("what Preferences says of thinking, Core's small jobs, summaries and tries 
   await set({ "models.background": "claude-code/claude-opus-5-6" });
   assert.equal((await small()).using, "claude-code/claude-opus-5-6");
   await set({ "models.background": "off" });
-  assert.match((await small()).missing ?? "", /Preferences, About$/);
+  assert.match(
+    (await small()).missing ?? "",
+    /Preferences, Models & providers$/,
+  );
   await set({ "models.background": null });
 
   await set({ "models.summaries": "claude-code/claude-fable-5-2" });

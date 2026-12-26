@@ -1,4 +1,4 @@
-// Preferences › General › Backup: one now, one every day, where they go, and putting one back.
+// Preferences › System › Backup: one now, one every day, where they go, and putting one back.
 import type { BackupState } from "@workstation/protocol";
 import { settingDefinition } from "@workstation/protocol/settings";
 import {

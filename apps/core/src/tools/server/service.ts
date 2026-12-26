@@ -235,7 +235,7 @@ export class McpServers {
   async ask(key: string, tool: string, args: Record<string, unknown>) {
     await this.#again();
     const found = this.list().find((item) => item.key === key);
-    const where = "in Preferences, MCP servers";
+    const where = "in Preferences, MCPs";
     if (found?.state !== "on")
       throw new Error(`Connect ${key.split("/")[1]} first, ${where}.`);
     const line = await this.#line(found, this.#whereOf(found));

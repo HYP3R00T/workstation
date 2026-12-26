@@ -1,5 +1,5 @@
-// Preferences, Studios: the folders Core looks in, the studios it found there, each with its switch, what it is, and why
-// it is not running if it is not, and how long an unused one keeps its process. A studio's code can use the owner's files, so
+// Preferences › Studios & widgets: the studios Core found, each with its switch, what it is, and why it is not running if
+// it is not; the widgets; the folders studios are looked for in; and how long an unused one keeps its process. A studio's code can use the owner's files, so
 // switching one on says so. The design note is docs/designs/studios.md.
 import {
   STARTS_PROGRAMS,
@@ -42,6 +42,7 @@ import {
 import { call } from "@/lib/api.ts";
 import { AddOnDialog } from "./AddOnDialog.tsx";
 import { StudioData } from "./StudioData.tsx";
+import { WidgetsSection } from "./WidgetsSection.tsx";
 
 export function StudiosPage() {
   const { list, loaded } = useStudios();
@@ -69,41 +70,13 @@ export function StudiosPage() {
     </IconButton>
   );
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-10 py-2">
       <ErrorLine className="text-sm">{problem}</ErrorLine>
       {list.unreadable.map(({ folder, error }) => (
         <ErrorLine key={folder} className="text-sm">
           {`${folder}: ${error}`}
         </ErrorLine>
       ))}
-      <Section
-        title="Folders"
-        info={`Where Workstation looks for studios. A folder may be a studio itself, or have studio folders right in it: nothing deeper is found. ${list.home} is always looked in.`}
-      >
-        <AppFolders
-          folders={places.map(({ folder, studios, exists }) => ({
-            path: folder,
-            exists,
-            fixed: !list.folders.includes(folder),
-            ...(studios > 0
-              ? { count: studios }
-              : exists
-                ? { badges: ["No studios"] }
-                : {}),
-          }))}
-          countLabel="studios found"
-          onAdd={(paths) =>
-            run("PUT", "/api/studio-folders", {
-              folders: [...list.folders, ...paths],
-            })
-          }
-          onRemove={(path) =>
-            void run("PUT", "/api/studio-folders", {
-              folders: list.folders.filter((item) => item !== path),
-            })
-          }
-        />
-      </Section>
       {adding ? <AddOnDialog onClose={() => setAdding(false)} /> : null}
       {list.studios.length === 0 ? (
         <Empty>
@@ -112,7 +85,7 @@ export function StudiosPage() {
               <LayoutGridIcon />
             </EmptyMedia>
             <EmptyTitle>No studios found</EmptyTitle>
-            <EmptyDescription>{`Put a studio folder in ${list.home}, or add a folder that holds studios above.`}</EmptyDescription>
+            <EmptyDescription>{`Put a studio folder in ${list.home}, or add a folder that holds studios below.`}</EmptyDescription>
           </EmptyHeader>
           {add}
         </Empty>
@@ -156,6 +129,35 @@ export function StudiosPage() {
           ))}
         </Section>
       )}
+      <WidgetsSection />
+      <Section
+        title="Folders"
+        info={`Where Workstation looks for studios. A folder may be a studio itself, or have studio folders right in it: nothing deeper is found. ${list.home} is always looked in.`}
+      >
+        <AppFolders
+          folders={places.map(({ folder, studios, exists }) => ({
+            path: folder,
+            exists,
+            fixed: !list.folders.includes(folder),
+            ...(studios > 0
+              ? { count: studios }
+              : exists
+                ? { badges: ["No studios"] }
+                : {}),
+          }))}
+          countLabel="studios found"
+          onAdd={(paths) =>
+            run("PUT", "/api/studio-folders", {
+              folders: [...list.folders, ...paths],
+            })
+          }
+          onRemove={(path) =>
+            void run("PUT", "/api/studio-folders", {
+              folders: list.folders.filter((item) => item !== path),
+            })
+          }
+        />
+      </Section>
       {rest === undefined ? null : (
         <Section title="Memory">
           <SettingsGroup>

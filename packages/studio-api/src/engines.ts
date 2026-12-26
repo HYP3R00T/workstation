@@ -9,7 +9,7 @@ export type StudioSound = {
 
 /**
  * A model the studio brings for everyone: for sound it is behind dictation, reading aloud and the agents' tools, for
- * video behind `make_video`. The person picks it in Preferences, Sound & video, and it does nothing until then. Its key is a
+ * video behind `make_video`. The person picks it in Preferences, Models & providers, and it does nothing until then. Its key is a
  * secret setting of the studio, and its service a site under `network`. Throw an error that says what is wrong.
  */
 export type StudioEngine = {

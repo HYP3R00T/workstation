@@ -1,4 +1,4 @@
-// Preferences › About › Claude Code: the Claude accounts agents can answer with, one row each, and which one does. Each is
+// Preferences › Models & providers › Claude Code: the Claude accounts agents can answer with, one row each, and which one does. Each is
 // signed in to by Claude Code itself, in the terminal panel; Workstation only starts that.
 import type { ClaudeCodeAccount } from "@workstation/protocol";
 import {

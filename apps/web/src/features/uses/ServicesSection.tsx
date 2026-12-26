@@ -1,4 +1,4 @@
-// The services connected on pi, as a section of a page: Preferences › Connections for every project, a project's page
+// The services connected on pi, as a section of a page: Preferences › MCPs for every project, a project's page
 // for that one. Its button opens the rest.
 import { Button, Section } from "@workstation/ui";
 import { PlusIcon } from "lucide-react";

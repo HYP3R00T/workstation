@@ -33,4 +33,4 @@ What is private about the owner stays out of projects: every agent is told so, a
 
 ## The model
 
-Learning has a model of its own in Preferences, Conversations. Left empty it is the lowest-priced small model of the owner's accounts, from a subscription before a paid key. It is off when the background model is off and none was picked for it. What it costs counts in Usage as `background: notes` and `background: learning`, and it stops at a spending limit.
+Learning has a model of its own in Preferences, Models & providers. Left empty it is the lowest-priced small model of the owner's accounts, from a subscription before a paid key. It is off when the background model is off and none was picked for it. What it costs counts in Usage as `background: notes` and `background: learning`, and it stops at a spending limit.

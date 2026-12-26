@@ -1,7 +1,7 @@
-// A project's connections, tools, skills, agents and hooks, a section each. What is for every project follows the machine's switch
-// ("Machine (On)") until the project sets its own; what came with the project's folder has a plain switch, and says so
-// when it takes the place of one for every project. The machine's are in Preferences; a conversation can still override
-// them for itself in the sidebar.
+// A project's page › Abilities, in the order of the computer's own pages: plugins, skills, agents, MCPs, on pi hooks,
+// tools, and secrets. What is for every project follows the computer's switch ("Computer (On)") until the project sets its own;
+// what came with the project's folder has a plain switch, and says so when it takes the place of one for every project. A
+// conversation can still override them for itself in the sidebar.
 
 import type {
   AgentDefCatalog,
@@ -12,10 +12,12 @@ import type {
   ToolCatalog,
 } from "@workstation/protocol";
 import { mayRun, onByDefault } from "@workstation/protocol";
-import { Badge, ErrorLine, Hint } from "@workstation/ui";
+import { Badge, ErrorLine, Hint, Section } from "@workstation/ui";
 import { type ReactNode, useState } from "react";
+import { SecretsList } from "@/components/settings/SecretsList.tsx";
 import {
   agentItems,
+  shownGroup,
   skillItems,
   toolItems,
 } from "@/features/switches/groups.tsx";
@@ -33,11 +35,14 @@ import {
   setSwitches,
 } from "@/features/switches/switches.ts";
 import { ToolDetails } from "@/features/switches/ToolDetails.tsx";
+import { toolParts } from "@/features/switches/tool-parts.ts";
 import { ConnectionsSection } from "@/features/uses/ConnectionsSection.tsx";
+import { PluginsSection } from "@/features/uses/PluginsSection.tsx";
 import { ServicesSection } from "@/features/uses/ServicesSection.tsx";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { useOnClaudeCode } from "@/state/mode.ts";
+import { ProjectCoordinator } from "./ProjectCoordinator.tsx";
 
 /** What this project gets: its own switch where it has one, the machine's otherwise. */
 const look = (own: boolean | undefined, machine: boolean) => ({
@@ -91,6 +96,7 @@ export function ProjectToolsSkills({ project }: { project: Project }) {
   const groupsHere = (tools?.groups ?? []).filter(
     (group) =>
       group.scope === undefined &&
+      shownGroup(group) &&
       (group.only !== true || group.projectId === project.id),
   );
   const ownTools = groupsHere
@@ -134,13 +140,16 @@ export function ProjectToolsSkills({ project }: { project: Project }) {
         skills?.defaults[skill.name] ?? true,
       ),
   );
-  const agentRows = agentItems(agents?.agents ?? [], (agent) =>
-    placed(
-      agent,
-      agents?.agents ?? [],
-      project.agents?.[agent.name],
-      agents?.defaults[agent.name] ?? true,
-    ),
+  // A plugin's go with it, so the project's switch is the plugin's.
+  const agentRows = agentItems(
+    (agents?.agents ?? []).filter((agent) => agent.plugin === undefined),
+    (agent) =>
+      placed(
+        agent,
+        agents?.agents ?? [],
+        project.agents?.[agent.name],
+        agents?.defaults[agent.name] ?? true,
+      ),
   );
   const allHooks = hooks.value?.hooks ?? [];
   const hookRows = allHooks
@@ -160,24 +169,9 @@ export function ProjectToolsSkills({ project }: { project: Project }) {
     }
   };
   return (
-    <>
+    <div className="flex flex-col gap-10">
       <ErrorLine className="text-sm">{error}</ErrorLine>
-      {onClaudeCode ? (
-        <ConnectionsSection project={project} />
-      ) : (
-        <ServicesSection project={project} onChanged={reload} />
-      )}
-      <Switched
-        title="Tools"
-        items={toolGroups.flatMap((group) => group.items)}
-      >
-        <SwitchList
-          id="project-tools"
-          noun="tools"
-          groups={toolGroups}
-          onChange={change("tools")}
-        />
-      </Switched>
+      <PluginsSection project={project} />
       {skillGroups.length === 0 ? null : (
         <Switched
           title="Skills"
@@ -198,14 +192,45 @@ export function ProjectToolsSkills({ project }: { project: Project }) {
           </div>
         </Switched>
       )}
-      {hookRows.length === 0 ? null : (
+      {onClaudeCode ? (
+        <ConnectionsSection project={project} />
+      ) : (
+        <ServicesSection project={project} onChanged={reload} />
+      )}
+      {onClaudeCode || hookRows.length === 0 ? null : (
         <Switched title="Hooks" items={hookRows}>
           <div className="flex flex-col">
             <SwitchRows items={hookRows} onChange={switchHook} />
           </div>
         </Switched>
       )}
-    </>
+      {toolParts(onClaudeCode).map(({ id, title, info, has, startOpen }) => {
+        const groups = toolGroups.filter((group) => has(group.id));
+        return (
+          <Switched
+            key={id}
+            title={onClaudeCode ? `Tools: ${title}` : title}
+            info={onClaudeCode ? info : undefined}
+            startOpen={startOpen}
+            items={groups.flatMap((group) => group.items)}
+          >
+            <SwitchList
+              id="project-tools"
+              noun="tools"
+              groups={groups}
+              onChange={change("tools")}
+            />
+          </Switched>
+        );
+      })}
+      <ProjectCoordinator project={project} />
+      <Section
+        title="Secrets"
+        info="Only for this project's conversations. A name that is also set for every project uses this value here."
+      >
+        <SecretsList project={project.id} />
+      </Section>
+    </div>
   );
 }
 
@@ -241,23 +266,28 @@ function hookItem(
 /** A section with how many of its switches are on for this project. */
 function Switched({
   title,
+  info,
+  startOpen = true,
   items,
   children,
 }: {
   title: string;
+  info?: string | undefined;
+  startOpen?: boolean;
   items: readonly SwitchItem[];
   children: ReactNode;
 }) {
   const { on, of } = countOn(items);
   return (
-    <section aria-label={title} className="flex flex-col gap-2">
-      <h3 className="flex items-baseline gap-2 text-sm font-semibold">
-        {title}
-        <span className="text-xs font-normal text-muted-foreground tabular-nums">
-          {on} of {of} on
-        </span>
-      </h3>
+    <Section
+      foldId={`project:${title}`}
+      title={title}
+      info={info}
+      startOpen={startOpen}
+      count={`${on}/${of}`}
+      countLabel="switched on for this project"
+    >
       {children}
-    </section>
+    </Section>
   );
 }

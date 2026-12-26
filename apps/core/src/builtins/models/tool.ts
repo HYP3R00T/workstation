@@ -1,6 +1,6 @@
 // The tools for the models an agent can use: `generate_image` draws a picture into a file, `decide` asks a decision
 // model typed questions about some data (the background model where there is none), and `list_models` says which models
-// there are. The first two use the model picked in Preferences › Tools unless the call names another.
+// there are. The first two use the model picked in Preferences › Models & providers unless the call names another.
 import type { ExtraModelKind } from "@workstation/protocol";
 import type { ClassifierQuestion, ImageContent } from "../../engine/ai.ts";
 import type { Context } from "../../engine/chord-context.ts";

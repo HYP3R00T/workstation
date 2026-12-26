@@ -1,28 +1,13 @@
 // The fields of a project's settings.
 
 import { InfoTip, Input, Textarea } from "@workstation/ui";
-import { type ReactNode, useId, useState } from "react";
+import { useId, useState } from "react";
 import { SettingSelect } from "@/components/settings/layout.tsx";
 import { useSavedText } from "@/state/drafts.ts";
 
 const MACHINE = "machine";
 
-export function Group({
-  title,
-  children,
-}: {
-  title: string;
-  children: ReactNode;
-}) {
-  return (
-    <section aria-label={title} className="flex flex-col gap-2">
-      <h3 className="text-sm font-semibold">{title}</h3>
-      {children}
-    </section>
-  );
-}
-
-/** A select whose first choice follows the machine's value. */
+/** A select whose first choice follows the computer's value. */
 export function Choice({
   label,
   value,
@@ -41,7 +26,7 @@ export function Choice({
       label={label}
       value={value ?? MACHINE}
       items={[
-        { value: MACHINE, label: `Machine (${machine ?? "default"})` },
+        { value: MACHINE, label: `Computer (${machine ?? "default"})` },
         ...options,
       ]}
       onChange={(next) => onChange(next === MACHINE ? null : next)}

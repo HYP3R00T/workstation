@@ -143,7 +143,7 @@ export function StatusBar({
         <Segment
           className="text-warning"
           hint={signIns.map((one) => shortClient(one)).join(", ")}
-          onClick={() => shell.openPreferences("advanced")}
+          onClick={() => shell.openPreferences("system")}
         >
           <KeyRoundIcon className="size-3" />
           {signIns.length === 1
@@ -171,7 +171,7 @@ export function StatusBar({
           title="Update"
           align="end"
           className="text-foreground"
-          onClick={() => shell.openPreferences("about")}
+          onClick={() => shell.openPreferences("system")}
           popup={() => (
             <div className="flex flex-col gap-2">
               <PopupHeader

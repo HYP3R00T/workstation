@@ -29,9 +29,14 @@ test("every place survives the trip to an address and back", () => {
 
 test("a link to a page that became part of another lands there", () => {
   for (const [old, tab] of [
-    ["notifications", "application"],
-    ["runson", "about"],
-    ["instructions", "prompts"],
+    ["application", "behaviour"],
+    ["notifications", "behaviour"],
+    ["advanced", "system"],
+    ["runson", "providers"],
+    ["sound", "providers"],
+    ["prompts", "conversations"],
+    ["computers", "tools"],
+    ["widgets", "studios"],
     ["personalization", "coordinator"],
     ["memory", "conversations"],
   ])

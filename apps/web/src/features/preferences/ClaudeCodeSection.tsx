@@ -1,11 +1,6 @@
-// Preferences › About › Claude Code: the one installed on this computer, with its sign-in, and while agents run on it
-// what is left of the plan, how conversations start, and what Core's own small jobs use. Its MCP servers and plugins
-// are on Connections.
-import type {
-  ClaudeCodeStatus,
-  ExtraModels,
-  ProviderState,
-} from "@workstation/protocol";
+// Preferences › Models & providers › Claude Code: the one installed on this computer, with its accounts, and while agents
+// run on it what is left of the plan and its limits.
+import type { ClaudeCodeStatus, ExtraModels } from "@workstation/protocol";
 import {
   Badge,
   ErrorLine,
@@ -24,23 +19,15 @@ import { useSubscriptions } from "@/state/machine.ts";
 import { useOnClaudeCode } from "@/state/mode.ts";
 import { usePreferences } from "@/state/preferences.tsx";
 import { ClaudeAccounts } from "./ClaudeAccounts.tsx";
-import {
-  BackgroundModelRow,
-  DefaultThinking,
-  ModelRow,
-} from "./model-rows.tsx";
 
 export function ClaudeCodeSection({
   status,
-  state,
   failed,
   again,
   reload,
 }: {
   /** Undefined until Core has asked it. */
   status: ClaudeCodeStatus | undefined;
-  /** The models there are to choose from. */
-  state: ProviderState | undefined;
   failed: boolean;
   /** Has Core ask it anew. */
   again: () => void;
@@ -51,7 +38,7 @@ export function ClaudeCodeSection({
   return (
     <Section
       title="Claude Code"
-      info="Its sign-in is its own: Workstation never sees it. Its MCP servers and plugins are under Connections."
+      info="Its sign-in is its own: Workstation never sees it."
       actions={
         <IconButton label="Look again" onClick={again}>
           <RefreshCwIcon />
@@ -68,17 +55,6 @@ export function ClaudeCodeSection({
           <>
             <PlanLeft />
             <Limits status={status} />
-            <DeclaredRows keys={["claudeCode.model"]} />
-            <DefaultThinking />
-            <BackgroundModelRow state={state} />
-            <ModelRow
-              setting="models.summaries"
-              label="Summaries"
-              none="Same as the conversation"
-              info="For the ones you ask for with /compact. The automatic ones are Claude Code's own."
-              state={state}
-            />
-            <DeclaredRows keys={["agent.retries"]} />
           </>
         ) : null}
       </SettingsGroup>

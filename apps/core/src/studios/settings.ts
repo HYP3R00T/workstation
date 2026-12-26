@@ -1,4 +1,4 @@
-// A studio's settings: declared in its studio.json, set in Preferences, Studios. Plain values are kept with what else
+// A studio's settings: declared in its studio.json, set in Preferences, Studios & widgets. Plain values are kept with what else
 // the owner set about studios; a secret is kept in the secret store under the studio, so no conversation's shell gets it
 // and every tool result has it masked.
 import type { StudioSettingInfo } from "@workstation/protocol";

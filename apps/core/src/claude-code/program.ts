@@ -175,7 +175,7 @@ export class ClaudeProgram {
       (await this.#authOf(command, folder)).loggedIn !== true
     )
       throw new Error(
-        "Nobody is signed in to the chosen Claude account. Sign in to it, or choose another, in Preferences › About.",
+        "Nobody is signed in to the chosen Claude account. Sign in to it, or choose another, in Preferences › Models & providers.",
       );
     return command;
   }

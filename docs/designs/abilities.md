@@ -1,6 +1,6 @@
 # Abilities
 
-What agents can use beside their own judgement: plugins, skills, agents, MCP servers, hooks, tools and secrets. Rajesh settled this on 2026-12-26, after a clickable mock-up of the new Preferences.
+What agents can use beside their own judgement: plugins, skills, agents, MCP servers, hooks, tools and secrets. Rajesh settled this on 2026-12-26, after a clickable mock-up of the new [Preferences](preferences.md).
 
 ## The rule
 

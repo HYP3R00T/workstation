@@ -48,7 +48,7 @@ Core offers the sign-ins that pi's library has. Anthropic lets no other product 
 
 ## In the app
 
-- **The Stable or Dev switch** at the top of Preferences › About says which releases count. It belongs to this computer, and only the owner changes it: there, or with `workstation channel`, which writes the file of settings that no agent can write and has a running Core read it again. `workstation update` in a terminal goes by it too.
+- **The Stable or Dev switch** at the top of Preferences › System says which releases count. It belongs to this computer, and only the owner changes it: there, or with `workstation channel`, which writes the file of settings that no agent can write and has a running Core read it again. `workstation update` in a terminal goes by it too.
 - The code is `lifecycle/releases.ts` (what GitHub lists) and `lifecycle/release-update.ts` (moving to one). A file that does not have the checksum GitHub gives for it is not used. The checksum comes from the same place as the file, so it finds a damaged download, not a stranger with the rights to this repository.
 - Asking GitHub sends nothing about the owner. It needs no sign-in.
 - Changing from Dev to Stable never goes to an older version, which might not read the data. The next stable version ends the dev versions.

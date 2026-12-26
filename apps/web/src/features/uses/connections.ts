@@ -10,19 +10,22 @@ import { useEffect, useState } from "react";
 import { call, read, request } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 
-/** Whether it is on here: the project's own switch, else the computer's. */
+type Switched = Pick<Connection | ClaudePlugin, "computer" | "project"> &
+  Pick<Connection, "replacedBy">;
+
+/** Whether it is on here: the project's own switch, else the computer's, unless the project has its own of the kind. */
 export const isOnHere = ({
   computer,
   project,
-}: Pick<Connection | ClaudePlugin, "computer" | "project">): boolean =>
-  project ?? computer;
+  replacedBy,
+}: Switched): boolean => replacedBy === undefined && (project ?? computer);
 
 /** Whether it belongs in a list of what is connected. One that was never signed in to is only on offer, in the dialog to
  * connect. One that lost its sign-in, or was added and does not start, stays in sight until it is switched off. */
 export const isConnected = (
   item: Pick<
     Connection,
-    "state" | "wasReady" | "removable" | "computer" | "project"
+    "state" | "wasReady" | "removable" | "computer" | "project" | "replacedBy"
   >,
 ): boolean =>
   item.state === "ready" ||
@@ -30,12 +33,20 @@ export const isConnected = (
   (isOnHere(item) &&
     (item.wasReady || (item.state === "failed" && item.removable)));
 
-/** What a switch pressed in a project saves: nothing of its own where that is what the computer says anyway. */
+/** What a switch pressed in a project saves: nothing of its own where that is what the computer says anyway. One that
+ * was replaced there is kept only by a word of the project's. */
 export const switchedTo = (
   on: boolean,
-  item: Pick<Connection | ClaudePlugin, "computer">,
+  item: Pick<Switched, "computer" | "replacedBy">,
   inProject: boolean,
-): boolean | null => (inProject && on === item.computer ? null : on);
+): boolean | null =>
+  inProject && on === item.computer && item.replacedBy === undefined
+    ? null
+    : on;
+
+/** Whether a plugin brought it, which it is on or off with. */
+export const fromPlugin = ({ from }: Pick<Connection, "from">): boolean =>
+  from.endsWith(" plugin");
 
 export function useConnections(project: string | undefined, wanted = true) {
   const place = project === undefined ? "" : `project=${project}`;

@@ -172,5 +172,5 @@ export function readyFor(query: string): string {
   );
   return found.length === 0
     ? ""
-    : `Ready to connect, from the service itself: ${found.map(({ name }) => name).join(", ")}. The person does it in Preferences, MCP servers, with a sign-in and only for reading unless they choose more. Prefer that over the ones below.\n\n`;
+    : `Ready to connect, from the service itself: ${found.map(({ name }) => name).join(", ")}. The person does it in Preferences, MCPs, with a sign-in and only for reading unless they choose more. Prefer that over the ones below.\n\n`;
 }

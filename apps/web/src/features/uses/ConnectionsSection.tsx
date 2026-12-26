@@ -1,5 +1,5 @@
-// The MCP servers and plugins Claude Code brings, as sections of a page: Preferences › Connections for this computer, a
-// project's page for that project.
+// The MCP servers Claude Code brings, as sections of a page: Preferences › MCPs for this computer, those of plugins apart,
+// and a project's page for that project, all in one.
 import {
   Button,
   ErrorLine,
@@ -10,8 +10,13 @@ import {
 import { PlusIcon, RefreshCwIcon } from "lucide-react";
 import { useState } from "react";
 import { ConnectDialog } from "./ConnectDialog.tsx";
-import { ConnectionRows, PluginRows } from "./ConnectionRows.tsx";
-import { type ForProject, isConnected, useConnections } from "./connections.ts";
+import { ConnectionRows } from "./ConnectionRows.tsx";
+import {
+  type ForProject,
+  fromPlugin,
+  isConnected,
+  useConnections,
+} from "./connections.ts";
 
 export function ConnectionsSection({ project }: { project?: ForProject }) {
   const here = useConnections(project?.id);
@@ -19,13 +24,18 @@ export function ConnectionsSection({ project }: { project?: ForProject }) {
   const [asking, setAsking] = useState(false);
   const { value } = here;
   const connected = value?.connections.filter(isConnected);
+  const first =
+    project === undefined
+      ? connected?.filter((item) => !fromPlugin(item))
+      : connected;
+  const plugins = project === undefined ? connected?.filter(fromPlugin) : [];
   return (
     <>
       <Section
-        title="Connections"
+        title={project === undefined ? "Claude Code" : "MCPs"}
         info={
           project === undefined
-            ? "What agents reach in every project. One that is for a single project is on that project's page, with a sign-in of its own."
+            ? "Servers you added to Claude Code, and the connectors of your Claude account. One for a single project is on that project's page, with a sign-in of its own."
             : `What agents reach in ${project.name}. A sign-in for this project alone is separate from every other.`
         }
         actions={
@@ -54,23 +64,22 @@ export function ConnectionsSection({ project }: { project?: ForProject }) {
         <ErrorLine>
           {here.failed ? "Core could not ask Claude Code." : here.problem}
         </ErrorLine>
-        {connected === undefined ? (
+        {first === undefined ? (
           here.failed ? null : (
             <Spinner />
           )
-        ) : connected.length === 0 ? (
+        ) : first.length === 0 ? (
           <p className="text-sm text-muted-foreground">None yet.</p>
         ) : (
-          <ConnectionRows items={connected} here={here} project={project} />
+          <ConnectionRows items={first} here={here} project={project} />
         )}
       </Section>
-      {(value?.plugins.length ?? 0) === 0 ? null : (
-        <Section title="Plugins">
-          <PluginRows
-            items={value?.plugins ?? []}
-            here={here}
-            project={project}
-          />
+      {(plugins ?? []).length === 0 ? null : (
+        <Section
+          title="From plugins"
+          info="On and off with their plugin. One shows here once you are signed in."
+        >
+          <ConnectionRows items={plugins ?? []} here={here} project={project} />
         </Section>
       )}
       {connecting ? (

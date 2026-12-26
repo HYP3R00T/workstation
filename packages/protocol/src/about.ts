@@ -15,7 +15,7 @@ export const AboutInfo = z.object({
   pi: z.string(),
   /** The owner's folder Core uses now. */
   folder: z.string().optional(),
-  /** The owner's folder the next start will use: differs from `folder` after Preferences › General moved it. */
+  /** The owner's folder the next start will use: differs from `folder` after Preferences › System moved it. */
   nextFolder: z.string().optional(),
 });
 
