@@ -16,7 +16,7 @@ export function screenTool(core: {
     name: SCREEN_TOOL,
     deferred: true,
     description:
-      "Look at a studio's screen as the person sees it: opens it in a separate browser, does the steps you give, and returns a picture, the words on it and the errors the page logged. Use it after you change a studio's screens, and to try its main actions. The steps act on the studio's real data. The studio must be on.",
+      "Look at a studio's screen as the person sees it: opens it in a separate browser, does the steps you give, and returns a picture, the words on it, the errors the page logged and how quick each press was. Use it after you change a studio's screens, and to try its main actions. The steps act on the studio's real data. The studio must be on.",
     parameters: obj({
       id: str({ description: "The studio's id." }),
       screen: opt(
@@ -49,6 +49,7 @@ export function screenTool(core: {
             missing:
               "The screen did not open. Either the studio has no screen of that id, or its screens failed to load.",
             frame: "studio-screen",
+            timed: `/api/studios/${studio.id}/api/`,
             todo: args.steps ?? [],
           };
         },

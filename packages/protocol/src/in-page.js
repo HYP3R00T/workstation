@@ -405,7 +405,11 @@
       found.dispatchEvent(new Event("change", { bubbles: true }));
       return { done: true };
     }
-    if (fields) {
+    // A frame nobody has pressed in yet may not take the focus by itself, and the browser logs an error when it tries.
+    if (
+      fields &&
+      (window === parent || navigator.userActivation?.hasBeenActive !== false)
+    ) {
       found.focus();
       found.select?.();
     }
@@ -422,7 +426,9 @@
       top.closest("label")?.control !== found
     )
       return { covered: called(top.closest(KINDS.all) ?? top) };
-    return at;
+    return fields && found.getRootNode().activeElement !== found
+      ? { ...at, unfocused: true }
+      : at;
   };
 
   /** The deepest thing at a point of the window. */
@@ -557,7 +563,50 @@
     };
   };
 
+  /** What changed since a press, to say how quick the page is: when the press came, and the first and last change. */
+  let watched;
+  const watch = () => {
+    watched?.end();
+    const seen = { pressed: undefined, first: undefined, last: undefined };
+    const press = (event) => {
+      seen.pressed ??= event.timeStamp;
+    };
+    const observer = new MutationObserver(() => {
+      if (seen.pressed === undefined) return;
+      seen.last = performance.now();
+      seen.first ??= seen.last;
+    });
+    observer.observe(document, {
+      attributes: true,
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
+    const events = ["pointerdown", "keydown"];
+    for (const name of events) addEventListener(name, press, true);
+    watched = {
+      seen,
+      end: () => {
+        observer.disconnect();
+        for (const name of events) removeEventListener(name, press, true);
+      },
+    };
+  };
+  /** In milliseconds after the press, and how long ago that was; undefined when none came. */
+  const changed = () => {
+    const { pressed, first, last } = watched?.seen ?? {};
+    if (pressed === undefined) return undefined;
+    return {
+      ago: performance.now() - pressed,
+      ...(first === undefined
+        ? {}
+        : { first: first - pressed, last: last - pressed }),
+    };
+  };
+
   globalThis.workstationPage = {
+    watch,
+    changed,
     at,
     inArea,
     boxOf,
