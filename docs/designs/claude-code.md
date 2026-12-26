@@ -16,7 +16,7 @@ Both programs are shown with their maker's own drawing, unchanged, and only to s
 
 ## Several accounts
 
-The owner can add Claude accounts of their own besides the one their `claude` has, and choose which one answers: in Preferences › Models & providers, or in the status bar's first menu. Each added account is a configuration folder of Claude Code's (`CLAUDE_CONFIG_DIR`, which Anthropic documents for this) in `~/.workstation/claude-accounts`, and `claude auth login` signs in to it in the terminal panel. Workstation makes the folder, starts that command and names the folder when it starts Claude Code. It never reads the sign-in (`accounts.ts`, `program.ts`).
+The owner can add Claude accounts of their own besides the one their `claude` has, and choose which one answers: in Preferences › Models & providers, or in a menu of the status bar beside the one for the program. Each added account is a configuration folder of Claude Code's (`CLAUDE_CONFIG_DIR`, which Anthropic documents for this) in `~/.workstation/claude-accounts`, and `claude auth login` signs in to it in the terminal panel. Workstation makes the folder, starts that command and names the folder when it starts Claude Code. It never reads the sign-in (`accounts.ts`, `program.ts`).
 
 - **Not `claude setup-token`.** It prints a token that lasts a year, for Workstation to keep and hand on. Anthropic does not allow a product to collect or store those. Such a token may also only ask models, so the plan's use could not be looked up on request.
 - **A name for each**, such as a client's, is Workstation's own and kept in `names.json` beside the folders. It shows in the lists, and in the status bar once there are two accounts.
