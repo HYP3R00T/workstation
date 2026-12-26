@@ -3,16 +3,20 @@
 import {
   AddAccount,
   AddProvider,
+  CheckClaudeAccount,
+  type ClaudeAccountsUsage,
   ExtraModelKind,
   LoginAnswer,
   ModelOptions,
   ModelRef,
+  NameClaudeAccount,
   OwnModelChange,
   PreferencesPatch,
   StartLogin,
   ThinkingChoice,
 } from "@workstation/protocol";
 import { signedInAs } from "../../auth/auth.ts";
+import { CLAUDE_CODE } from "../../claude-code/models.ts";
 import { changed } from "../../conversation/host/recording.ts";
 import { prunePicker } from "../../providers/picker.ts";
 import { RequestError } from "../../shared/errors.ts";
@@ -43,6 +47,39 @@ export function modelsRoutes({ on, options }: Api): void {
   on("DELETE", "/api/claude-code/accounts/:id", (_, id) =>
     options.claudeCode.removeAccount(id),
   );
+  on("PUT", "/api/claude-code/account-name", async (c) => {
+    const { id, name } = await c.body(NameClaudeAccount);
+    options.claudeCode.nameAccount(id, name);
+  });
+  const plans = async (): Promise<ClaudeAccountsUsage> => {
+    const { accounts } = await options.claudeCode.status();
+    const { used } = options.claudeCode;
+    return {
+      accounts: accounts
+        .filter(({ signedIn, plan }) => signedIn && plan !== undefined)
+        .map(({ id, name, account }) => ({
+          id,
+          inUse: id === used,
+          usage: {
+            ...options.subscriptions.ofAccount(CLAUDE_CODE, id, used),
+            name: name ?? account ?? "Claude account",
+          },
+        })),
+    };
+  };
+  on("GET", "/api/claude-code/usage", plans);
+  on("POST", "/api/claude-code/usage", async (c) => {
+    const { id } = await c.body(CheckClaudeAccount);
+    const windows = await options.claudeCode.planUse(id);
+    // Another one may have been chosen meanwhile, so which is in use is asked now.
+    options.subscriptions.told(
+      CLAUDE_CODE,
+      id,
+      options.claudeCode.used,
+      windows,
+    );
+    return plans();
+  });
   on("PUT", "/api/model", async (c) => {
     await providers.chooseModel(await c.body(ModelRef));
     return providers.state();

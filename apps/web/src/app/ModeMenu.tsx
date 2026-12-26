@@ -18,7 +18,13 @@ import { ChevronUpIcon } from "lucide-react";
 import { useState } from "react";
 import { ModeIcon } from "@/features/models/ModeIcon.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { MODES, notReady, useClaudeAccount, useMode } from "@/state/mode.ts";
+import {
+  accountName,
+  MODES,
+  notReady,
+  useClaudeAccount,
+  useMode,
+} from "@/state/mode.ts";
 import { usePreferences } from "@/state/preferences.tsx";
 import { SEGMENT } from "./Readout.tsx";
 
@@ -30,19 +36,20 @@ export function ModeMenu() {
   const onClaude = mode === "claude-code";
   // Core asks the program, so only while it matters.
   const { value: status } = useFetched<ClaudeCodeStatus>(
-    open || (onClaude && account !== "") ? "/api/claude-code" : undefined,
+    open || onClaude ? "/api/claude-code" : undefined,
     0,
     `${account} ${open}`,
   );
   const accounts = status?.accounts ?? [];
-  // The owner's own goes without saying.
-  const other =
-    onClaude && account !== ""
-      ? accounts.find(({ id }) => id === account)?.account
+  // With one account it goes without saying.
+  const used =
+    onClaude && accounts.length > 1
+      ? accounts.find(({ id }) => id === account)
       : undefined;
+  const as = used === undefined ? undefined : accountName(used);
   const now = MODES.find(({ value }) => value === mode);
   if (now === undefined) return null;
-  const label = `Agents run on ${now.label}${other === undefined ? "" : `, as ${other}`}`;
+  const label = `Agents run on ${now.label}${as === undefined ? "" : `, as ${as}`}`;
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <Hint
@@ -56,6 +63,9 @@ export function ModeMenu() {
         }
       >
         <ModeIcon mode={mode} />
+        {as === undefined ? null : (
+          <span className="max-w-32 truncate max-[640px]:hidden">{as}</span>
+        )}
         <ChevronUpIcon className="size-3 opacity-60" />
       </Hint>
       <DropdownMenuContent side="top" align="start" className="w-auto max-w-64">
@@ -94,19 +104,23 @@ export function ModeMenu() {
                 value={account}
                 onValueChange={setAccount}
               >
-                {accounts.map(({ id, account: name, plan, signedIn }) => (
-                  <DropdownMenuRadioItem
-                    key={id}
-                    value={id}
-                    closeOnClick
-                    disabled={!signedIn && id !== account}
-                  >
-                    <span className="truncate">{name ?? "New account"}</span>
-                    <span className="text-xs text-muted-foreground">
-                      {signedIn ? plan : "Not signed in"}
-                    </span>
-                  </DropdownMenuRadioItem>
-                ))}
+                {accounts.map(
+                  ({ id, name, account: address, plan, signedIn }) => (
+                    <DropdownMenuRadioItem
+                      key={id}
+                      value={id}
+                      closeOnClick
+                      disabled={!signedIn && id !== account}
+                    >
+                      <span className="truncate">
+                        {accountName({ id, name, account: address })}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        {signedIn ? plan : "Not signed in"}
+                      </span>
+                    </DropdownMenuRadioItem>
+                  ),
+                )}
               </DropdownMenuRadioGroup>
             </DropdownMenuGroup>
           </>

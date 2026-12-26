@@ -15,6 +15,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type {
+  ClaudeAccountsUsage,
   ClaudeCodeStatus,
   Preferences,
   ProviderState,
@@ -594,12 +595,44 @@ test("another account can be added and switched to, and the conversation goes on
   assert.ok(start?.includes("--allow-account-switch"));
   assert.equal((await accounts())[1]?.account, "work@example.com");
 
+  // Each has a name, and its plan can be asked about without a message, also while another one is in use.
+  const plans = async (method = "GET", body?: unknown) =>
+    (
+      await request<ClaudeAccountsUsage>(method, "/api/claude-code/usage", body)
+    ).body.accounts.map(({ inUse, usage }) => [
+      usage.name,
+      inUse,
+      ...usage.windows.map(({ usedPercent }) => usedPercent),
+    ]);
+  const name = (id: string, name: string) =>
+    request("PUT", "/api/claude-code/account-name", { id, name });
+  await name(added, " Client A ");
+  assert.equal((await name("77", "Nobody")).status, 404);
+  assert.deepEqual(await plans(), [
+    ["someone@example.com", false, 50, 40],
+    ["Client A", true, 21, 40],
+  ]);
+  assert.deepEqual(await plans("POST", { id: "" }), [
+    ["someone@example.com", false, 12, 34],
+    ["Client A", true, 21, 40],
+  ]);
+  assert.deepEqual(await used(), [21, 40]);
+  await plans("POST", { id: added });
+  assert.deepEqual(await used(), [12, 34]);
+  await name(added, "");
+  assert.equal((await accounts())[1]?.name, undefined);
+  writeFileSync(join(place, "no-usage"), "");
+  assert.equal(
+    (await request("POST", "/api/claude-code/usage", { id: added })).status,
+    502,
+  );
+
   assert.equal(
     (await request("DELETE", `/api/claude-code/accounts/${added}`)).status,
     409,
   );
   await set({ "claudeCode.account": null });
-  assert.deepEqual(await used(), [50, 40]);
+  assert.deepEqual(await used(), [12, 34]);
   assert.match(await tell(id, "and back"), /and back/);
   assert.equal(
     (await request("DELETE", `/api/claude-code/accounts/${added}`)).status,

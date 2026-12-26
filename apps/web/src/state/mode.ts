@@ -1,6 +1,9 @@
 // Which program the agents run on, and what of Preferences counts on it: only that is shown. What the other program
 // alone would do something with is left out whole, and its value stays for when it is that one's turn.
-import type { ClaudeCodeStatus } from "@workstation/protocol";
+import type {
+  ClaudeCodeAccount,
+  ClaudeCodeStatus,
+} from "@workstation/protocol";
 import type { RunsOn } from "@workstation/protocol/settings";
 import { usePreferences } from "./preferences.tsx";
 
@@ -48,6 +51,14 @@ export function useClaudeAccount(): {
       void preferences.set("claudeCode.account", id === "" ? null : id),
   };
 }
+
+/** What an account is called: by the owner, else by its address. */
+export const accountName = ({
+  id,
+  name,
+  account,
+}: Pick<ClaudeCodeAccount, "id" | "name" | "account">): string =>
+  name ?? account ?? (id === "" ? "Your terminal's" : "New account");
 
 /** Why agents could not answer on it now, in two or three words; undefined when they can, or while that is not known. */
 export const notReady = (

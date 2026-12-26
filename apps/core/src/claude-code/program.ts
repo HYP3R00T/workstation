@@ -13,6 +13,7 @@ import { given } from "../shared/given.ts";
 import type { Plugin as Installed } from "../shared/plugins.ts";
 import type { ClaudeAccounts } from "./accounts.ts";
 import { type ClaudeHooks, hooksIn } from "./own-hooks.ts";
+import { askPlan } from "./plan-use.ts";
 
 /** How long what it said about itself counts. */
 const FRESH_MS = 60_000;
@@ -89,6 +90,11 @@ export class ClaudeProgram {
   /** The added account in use; undefined for the owner's own, also where the chosen one was removed. */
   get #account(): string | undefined {
     return this.#accounts?.folder(this.#chosen());
+  }
+
+  /** Which one that is, empty for the owner's own. */
+  get used(): string {
+    return this.#account === undefined ? "" : this.#chosen();
   }
 
   /** What Claude Code answers in: with the account in use. */
@@ -206,13 +212,54 @@ export class ClaudeProgram {
       const folder = this.#accounts?.folder(id) ?? "";
       const found = await this.#authOf(command, folder, again);
       return {
-        ...accountOf(id, found),
+        ...this.#accountOf(id, found),
         ...(found.loggedIn === true
           ? {}
           : { signIn: signInWith(command, folder) }),
       };
     });
-    return [accountOf("", auth), ...(await Promise.all(added))];
+    return [this.#accountOf("", auth), ...(await Promise.all(added))];
+  }
+
+  #accountOf(id: string, auth: Auth): ClaudeCodeAccount {
+    return {
+      id,
+      signedIn: auth.loggedIn === true,
+      ...given({
+        name: this.#accounts?.name(id),
+        account: auth.email,
+        plan: auth.subscriptionType,
+      }),
+    };
+  }
+
+  /** What the owner calls it from now on. */
+  nameAccount(id: string, name: string): void {
+    if (this.#accounts === undefined || !this.#has(id))
+      throw new RequestError(404, "No such account.");
+    this.#accounts.rename(id, name);
+  }
+
+  #has(id: string): boolean {
+    return id === "" || this.#accounts?.folder(id) !== undefined;
+  }
+
+  /** How much of an account's plan is used, whether or not it is the one in use. */
+  async planUse(id: string): ReturnType<typeof askPlan> {
+    if (!this.#has(id)) throw new RequestError(404, "No such account.");
+    const known = await this.known();
+    if (known === undefined)
+      throw new RequestError(409, "Claude Code was not found.");
+    const folder = this.#accounts?.folder(id);
+    const auth =
+      folder === undefined
+        ? known.auth
+        : await this.#authOf(known.command, folder);
+    if (auth.loggedIn !== true)
+      throw new RequestError(409, "Nobody is signed in to this account.");
+    if (auth.subscriptionType === undefined)
+      throw new RequestError(409, "This account pays by use and has no plan.");
+    return askPlan(known.command, this.#envOf(folder));
   }
 
   /** One more account, for the owner to sign in to with the command that comes with it. */
@@ -392,12 +439,6 @@ export class ClaudeProgram {
     };
   }
 }
-
-const accountOf = (id: string, auth: Auth): ClaudeCodeAccount => ({
-  id,
-  signedIn: auth.loggedIn === true,
-  ...given({ account: auth.email, plan: auth.subscriptionType }),
-});
 
 const quoted = (text: string) => `'${text.replaceAll("'", "'\\''")}'`;
 /** Claude Code's own sign-in, for the owner to run in a terminal. */

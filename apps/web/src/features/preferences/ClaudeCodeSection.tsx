@@ -53,7 +53,8 @@ export function ClaudeCodeSection({
         ) : null}
         {on ? (
           <>
-            <PlanShare />
+            {/* With several accounts, the Usage page has each one's. */}
+            {(status?.accounts.length ?? 0) > 1 ? null : <PlanShare />}
             <Limits status={status} />
           </>
         ) : null}

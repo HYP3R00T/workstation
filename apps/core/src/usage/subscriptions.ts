@@ -37,6 +37,8 @@ type Record_ = {
   /** Tokens per ten minutes, by the time the ten minutes began. */
   spent: Record<string, number>;
   windows?: PlanWindow[] | undefined;
+  /** When it reported them. */
+  checkedAt?: number;
   /** The limit was reached: until when, and whether the provider said so or it is Core's next try. */
   out?: { until: number; known: boolean };
   /** The model its work went to last, as "provider/model". */
@@ -45,6 +47,11 @@ type Record_ = {
 
 /** Between a provider and one of its accounts that is not in use. */
 const PARKED = "#";
+const parked = (provider: string, account: string) =>
+  `${provider}${PARKED}${account}`;
+/** Where an account's record is, with `used` the one in use. */
+const keyOf = (provider: string, account: string, used: string) =>
+  account === used ? provider : parked(provider, account);
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const BUCKET = 10 * MINUTE;
@@ -261,12 +268,23 @@ export class Subscriptions {
 
   /** Another account of the provider answers from now on: what is known of each one's limits is kept apart. */
   swap(provider: string, from: string, to: string): void {
-    const parked = (account: string) => `${provider}${PARKED}${account}`;
     const now = this.#records[provider];
-    if (now !== undefined) this.#records[parked(from)] = now;
-    this.#records[provider] = this.#records[parked(to)] ?? { spent: {} };
-    delete this.#records[parked(to)];
+    if (now !== undefined) this.#records[parked(provider, from)] = now;
+    this.#records[provider] = this.#records[parked(provider, to)] ?? {
+      spent: {},
+    };
+    delete this.#records[parked(provider, to)];
     this.#save();
+  }
+
+  /** One account's plan, with `used` the account that answers now. */
+  ofAccount(provider: string, account: string, used: string) {
+    return this.#shown(keyOf(provider, account, used));
+  }
+
+  /** What was asked about an account outside an answer. */
+  told(provider: string, account: string, used: string, windows: PlanWindow[]) {
+    this.#seen(keyOf(provider, account, used), windows);
   }
 
   /** Waits for the last write; for closing. */
@@ -316,6 +334,9 @@ export class Subscriptions {
                 ),
               }),
         })),
+      ...(record.checkedAt === undefined
+        ? {}
+        : { checkedAt: record.checkedAt }),
       ...(record.out === undefined ? {} : { out: record.out }),
       ...(limited && record.standIn !== undefined
         ? { standIn: record.standIn }
@@ -355,7 +376,9 @@ export class Subscriptions {
   #seen(provider: string, windows: PlanWindow[]): void {
     if (windows.length === 0) return;
     const before = this.#used(provider);
-    this.#record(provider).windows = windows;
+    const record = this.#record(provider);
+    record.windows = windows;
+    record.checkedAt = this.#now();
     const used = this.#used(provider);
     const high = this.#options.switchAt();
     if (before < high && used >= high)

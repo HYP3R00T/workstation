@@ -6,13 +6,14 @@ import {
   Button,
   ErrorLine,
   IconButton,
+  Input,
   SettingsRow,
 } from "@workstation/ui";
-import { PlusIcon, Trash2Icon } from "lucide-react";
+import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { runInTerminal } from "@/features/terminal/panel.ts";
 import { call } from "@/lib/api.ts";
-import { useClaudeAccount } from "@/state/mode.ts";
+import { accountName, useClaudeAccount } from "@/state/mode.ts";
 
 /** How often to look whether a new account was signed in to. */
 const LOOK_MS = 4000;
@@ -27,6 +28,7 @@ export function ClaudeAccounts({
 }) {
   const { account: used, setAccount } = useClaudeAccount();
   const [error, setError] = useState<string>();
+  const [naming, setNaming] = useState<string>();
   const waiting = accounts.some(({ signIn }) => signIn !== undefined);
   useEffect(() => {
     if (!waiting) return;
@@ -35,9 +37,14 @@ export function ClaudeAccounts({
     }, LOOK_MS);
     return () => clearInterval(timer);
   }, [waiting, reload]);
-  const change = async (method: string, path = "") => {
-    setError(await call(method, `/api/claude-code/accounts${path}`));
+  const change = async (method: string, path: string, body?: unknown) => {
+    setError(await call(method, `/api/claude-code/${path}`, body));
     reload();
+  };
+  const rename = (one: ClaudeCodeAccount, name: string) => {
+    setNaming(undefined);
+    if (name.trim() !== (one.name ?? ""))
+      void change("PUT", "account-name", { id: one.id, name });
   };
   return (
     <>
@@ -50,7 +57,7 @@ export function ClaudeAccounts({
         <IconButton
           label="Add an account"
           disabled={waiting}
-          onClick={() => void change("POST")}
+          onClick={() => void change("POST", "accounts")}
         >
           <PlusIcon />
         </IconButton>
@@ -59,10 +66,12 @@ export function ClaudeAccounts({
         <SettingsRow
           key={one.id}
           indent
-          label={one.account ?? (one.id === "" ? "Your terminal's" : "New")}
+          label={accountName(one)}
           hint={
             one.signedIn
-              ? undefined
+              ? one.name === undefined
+                ? undefined
+                : one.account
               : one.id === ""
                 ? "Run `claude` in a terminal and sign in there."
                 : "Sign in opens Claude Code's own sign-in in the terminal. Pick the other account in the browser."
@@ -73,41 +82,62 @@ export function ClaudeAccounts({
             </Badge>
           }
         >
-          <div className="flex items-center gap-1">
-            {one.id === used ? (
-              <span className="px-3 text-xs text-muted-foreground">In use</span>
-            ) : one.signedIn ? (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setAccount(one.id)}
-              >
-                Use
-              </Button>
-            ) : null}
-            {one.signIn === undefined ? null : (
-              <Button
-                size="sm"
-                onClick={() =>
-                  runInTerminal({
-                    command: one.signIn ?? "",
-                    title: "Claude sign-in",
-                    cwd: undefined,
-                  })
-                }
-              >
-                Sign in
-              </Button>
-            )}
-            {one.id === "" || one.id === used ? null : (
-              <IconButton
-                label="Sign out and remove"
-                onClick={() => void change("DELETE", `/${one.id}`)}
-              >
-                <Trash2Icon />
+          {naming === one.id ? (
+            <Input
+              aria-label="Name of this account"
+              defaultValue={one.name ?? ""}
+              placeholder={one.account ?? "Client A"}
+              maxLength={60}
+              autoFocus
+              onBlur={(event) => rename(one, event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") event.currentTarget.blur();
+                if (event.key === "Escape") setNaming(undefined);
+              }}
+              className="h-8 text-xs"
+            />
+          ) : (
+            <div className="flex items-center gap-1">
+              <IconButton label="Rename" onClick={() => setNaming(one.id)}>
+                <PencilIcon />
               </IconButton>
-            )}
-          </div>
+              {one.id === used ? (
+                <span className="px-3 text-xs text-muted-foreground">
+                  In use
+                </span>
+              ) : one.signedIn ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setAccount(one.id)}
+                >
+                  Use
+                </Button>
+              ) : null}
+              {one.signIn === undefined ? null : (
+                <Button
+                  size="sm"
+                  onClick={() =>
+                    runInTerminal({
+                      command: one.signIn ?? "",
+                      title: "Claude sign-in",
+                      cwd: undefined,
+                    })
+                  }
+                >
+                  Sign in
+                </Button>
+              )}
+              {one.id === "" || one.id === used ? null : (
+                <IconButton
+                  label="Sign out and remove"
+                  onClick={() => void change("DELETE", `accounts/${one.id}`)}
+                >
+                  <Trash2Icon />
+                </IconButton>
+              )}
+            </div>
+          )}
         </SettingsRow>
       ))}
     </>

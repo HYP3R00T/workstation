@@ -5,10 +5,13 @@ import { join } from "node:path";
 import { keepKeysIn } from "../fence/guard.ts";
 
 const LIST = "accounts.json";
+const NAMES = "names.json";
 
 export class ClaudeAccounts {
   readonly #root: string;
   #ids: string[];
+  /** What the owner calls them, their own `claude`'s too, by ID. */
+  #names: Record<string, string>;
 
   constructor(root: string) {
     this.#root = root;
@@ -16,6 +19,7 @@ export class ClaudeAccounts {
     // As with `~/.claude`: agents read what Claude Code puts down there, and change nothing.
     keepKeysIn(root);
     this.#ids = idsIn(join(root, LIST));
+    this.#names = namesIn(join(root, NAMES));
   }
 
   list(): readonly string[] {
@@ -25,6 +29,20 @@ export class ClaudeAccounts {
   /** The folder of one that is still there. */
   folder(id: string): string | undefined {
     return this.#ids.includes(id) ? join(this.#root, id) : undefined;
+  }
+
+  name(id: string): string | undefined {
+    return this.#names[id];
+  }
+
+  /** An empty name takes it away. */
+  rename(id: string, name: string): void {
+    const { [id]: _, ...others } = this.#names;
+    const names = name === "" ? others : { ...others, [id]: name };
+    writeFileSync(join(this.#root, NAMES), JSON.stringify(names), {
+      mode: 0o600,
+    });
+    this.#names = names;
   }
 
   /** Makes a folder for one more, which nobody is signed in to yet. */
@@ -40,6 +58,7 @@ export class ClaudeAccounts {
   /** Takes it off the list. Its folder stays: conversations that began there go on from what is saved in it. */
   remove(id: string): void {
     this.#write(this.#ids.filter((one) => one !== id));
+    this.rename(id, "");
   }
 
   #write(ids: string[]): void {
@@ -56,5 +75,16 @@ function idsIn(file: string): string[] {
       : [];
   } catch {
     return [];
+  }
+}
+
+function namesIn(file: string): Record<string, string> {
+  try {
+    const names = JSON.parse(readFileSync(file, "utf8")) as object;
+    return Object.fromEntries(
+      Object.entries(names).filter(([, name]) => typeof name === "string"),
+    );
+  } catch {
+    return {};
   }
 }

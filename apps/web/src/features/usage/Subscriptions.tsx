@@ -3,11 +3,13 @@
 import { Section, SettingsGroup } from "@workstation/ui";
 import { useSubscriptions } from "@/state/machine.ts";
 import { useOnClaudeCode } from "@/state/mode.ts";
+import { ClaudePlans, useClaudePlans } from "./ClaudePlans.tsx";
 import { SubscriptionShare } from "./SubscriptionShare.tsx";
 
 export function Subscriptions() {
   const items = useSubscriptions();
   const onClaudeCode = useOnClaudeCode();
+  const { plans, reload } = useClaudePlans(onClaudeCode);
   if (items.length === 0) return null;
   return (
     <Section
@@ -15,11 +17,15 @@ export function Subscriptions() {
       info={`The share used is the provider's own number, for every app on the plan, and appears once it has answered. Tokens are what Workstation spent.${onClaudeCode ? "" : " When one runs out, work moves to another signed-in subscription until it resets; Preferences, Models & providers says from what share new work already moves."}`}
     >
       <SettingsGroup>
-        {items.map((item) => (
-          <div key={item.provider} className="px-4 py-3">
-            <SubscriptionShare item={item} detailed />
-          </div>
-        ))}
+        {items.map((item) =>
+          item.provider === "claude-code" && plans.length > 1 ? (
+            <ClaudePlans key={item.provider} plans={plans} reload={reload} />
+          ) : (
+            <div key={item.provider} className="px-4 py-3">
+              <SubscriptionShare item={item} detailed />
+            </div>
+          ),
+        )}
       </SettingsGroup>
     </Section>
   );

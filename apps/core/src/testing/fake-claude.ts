@@ -141,6 +141,15 @@ const control = ({ subtype, serverName }: Input): Input => {
     writeFileSync(signedIn(String(serverName)), "");
     return { authUrl: `https://sign-in.example/${serverName}?state=1` };
   }
+  if (subtype === "get_usage")
+    return {
+      rate_limits: existsSync(join(home, "no-usage"))
+        ? null
+        : {
+            five_hour: { utilization: 12, resets_at: null },
+            seven_day: { utilization: 34, resets_at: "2099-01-01T00:00:00Z" },
+          },
+    };
   looks += 1;
   return {
     mcpServers: [
