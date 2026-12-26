@@ -1,13 +1,17 @@
 // How much of each subscription is used: the plan's own share where the provider says it, and the tokens Workstation
 // spent, which leave out other apps on the same plan.
+
 import { Section, SettingsGroup } from "@workstation/ui";
-import { useSubscriptions } from "@/state/machine.ts";
+import { useEffect } from "react";
+import { readSubscriptions, useSubscriptions } from "@/state/machine.ts";
 import { useOnClaudeCode } from "@/state/mode.ts";
 import { ClaudePlans, useClaudePlans } from "./ClaudePlans.tsx";
 import { SubscriptionShare } from "./SubscriptionShare.tsx";
 
 export function Subscriptions() {
   const items = useSubscriptions();
+  // The status bar keeps them too, so what is there may be a minute old.
+  useEffect(() => void readSubscriptions(), []);
   const onClaudeCode = useOnClaudeCode();
   const { plans, reload } = useClaudePlans(onClaudeCode);
   if (items.length === 0) return null;

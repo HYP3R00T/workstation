@@ -92,10 +92,15 @@ export function useUsageDays(): UsageDay[] | undefined {
 /** Reads the days again now, for a page that shows them beside numbers it has just read. */
 export const readUsageDays = month.read;
 
-/** What each signed-in subscription has used, read from Core each minute. */
+const NONE: SubscriptionUsage[] = [];
+
+/** What each signed-in subscription has used, read from Core each minute: another list after each read. */
 export function useSubscriptions(): SubscriptionUsage[] {
-  return subscriptions()?.subscriptions ?? [];
+  return subscriptions()?.subscriptions ?? NONE;
 }
+
+/** Reads them again now, once something changed what they say. */
+export const readSubscriptions = subscriptions.read;
 
 /** The share used from which new work goes to another subscription, or another Claude account. */
 export function useSwitchAt(): number {

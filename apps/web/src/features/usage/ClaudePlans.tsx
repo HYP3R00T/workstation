@@ -8,22 +8,25 @@ import { agoInWords } from "@/lib/ago.ts";
 import { request } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { useNow } from "@/lib/use-now.ts";
-import { useClaudeAccount } from "@/state/mode.ts";
+import { readSubscriptions, useSubscriptions } from "@/state/machine.ts";
 import { SubscriptionShare } from "./SubscriptionShare.tsx";
 
 const PATH = "/api/claude-code/usage";
 
 type Plan = ClaudeAccountsUsage["accounts"][number];
 
-/** Undefined until Core has answered. */
+/** Read whenever the subscriptions are, so this page and the status bar say the same. */
 export function useClaudePlans(on: boolean) {
-  const { account } = useClaudeAccount();
-  const { value, reload } = useFetched<ClaudeAccountsUsage>(
+  const subscriptions = useSubscriptions();
+  const { value } = useFetched<ClaudeAccountsUsage>(
     on ? PATH : undefined,
-    60_000,
-    account,
+    0,
+    subscriptions,
   );
-  return { plans: value?.accounts ?? [], reload };
+  return {
+    plans: value?.accounts ?? [],
+    reload: () => void readSubscriptions(),
+  };
 }
 
 export function ClaudePlans({
