@@ -66,8 +66,13 @@ async function call(
 
 test("a new project's folder, and one more, each wait for a yes", async () => {
   const site = at("site");
-  const make = { kind: "project", name: "Site", folder: site };
-  const no = await call("admin_create", make, (question) => {
+  const make = {
+    action: "create",
+    kind: "project",
+    name: "Site",
+    folder: site,
+  };
+  const no = await call("admin_organize", make, (question) => {
     assert.equal(question.title, "Add ~/site to the project Site?");
     assert.match(question.message ?? "", /change everything in this folder/);
     assert.equal(question.cardOnly, true);
@@ -75,14 +80,14 @@ test("a new project's folder, and one more, each wait for a yes", async () => {
   });
   assert.equal(no.isError, true);
   assert.equal((await projects()).length, 0);
-  assert.equal((await call("admin_create", make, () => true)).isError, false);
+  assert.equal((await call("admin_organize", make, () => true)).isError, false);
   assert.deepEqual((await projects())[0]?.folders, [site]);
 
   const more = at("more");
-  const add = { project: "Site", addFolder: more };
-  await call("admin_update_project", add, () => false);
+  const add = { action: "update", project: "Site", addFolder: more };
+  await call("admin_organize", add, () => false);
   assert.deepEqual((await projects())[0]?.folders, [site]);
-  await call("admin_update_project", add, () => true);
+  await call("admin_organize", add, () => true);
   assert.deepEqual((await projects())[0]?.folders, [site, more]);
 });
 
@@ -97,15 +102,16 @@ test("the switch for the whole home folder gives no such yes", async () => {
   });
   const count = (await projects()).length;
   await call(
-    "admin_create",
-    { kind: "project", name: "Open", folder: at("open") },
+    "admin_organize",
+    { action: "create", kind: "project", name: "Open", folder: at("open") },
     () => false,
   );
   assert.equal((await projects()).length, count);
 });
 
 test("a folder that is open for good already needs none", async () => {
-  const said = await call("admin_create", {
+  const said = await call("admin_organize", {
+    action: "create",
     kind: "project",
     name: "Part",
     folder: at("site/part"),
@@ -115,15 +121,21 @@ test("a folder that is open for good already needs none", async () => {
 
 test("a folder that starts programs is named as one, and what stays closed is refused", async () => {
   await call(
-    "admin_create",
-    { kind: "project", name: "Desk", folder: at(".config/hypr") },
+    "admin_organize",
+    {
+      action: "create",
+      kind: "project",
+      name: "Desk",
+      folder: at(".config/hypr"),
+    },
     (question) => {
       assert.match(question.message ?? "", /can start programs outside/);
       return false;
     },
   );
   for (const folder of [home, at(".ssh"), "/etc", "site"]) {
-    const said = await call("admin_create", {
+    const said = await call("admin_organize", {
+      action: "create",
       kind: "project",
       name: "No",
       folder,
@@ -135,8 +147,8 @@ test("a folder that starts programs is named as one, and what stays closed is re
 test("a yes does not follow a link put in the folder's way", async () => {
   const swapped = at("swapped");
   const said = await call(
-    "admin_create",
-    { kind: "project", name: "Swapped", folder: swapped },
+    "admin_organize",
+    { action: "create", kind: "project", name: "Swapped", folder: swapped },
     () => {
       renameSync(swapped, join(home, "aside"));
       symlinkSync(at("Documents"), swapped);
@@ -154,12 +166,12 @@ test("a yes does not follow a link put in the folder's way", async () => {
 test("a folder to be made is made only after the yes", async () => {
   await s.request("PUT", "/api/workspace-folders", { add: at("work") });
   const make = {
-    ...{ kind: "project", name: "New", makeFolder: true },
+    ...{ action: "create", kind: "project", name: "New", makeFolder: true },
     folder: join(home, "work/new"),
   };
-  await call("admin_create", make, () => false);
+  await call("admin_organize", make, () => false);
   assert.equal(existsSync(make.folder), false);
-  assert.equal((await call("admin_create", make, () => true)).isError, false);
+  assert.equal((await call("admin_organize", make, () => true)).isError, false);
   assert.equal(existsSync(make.folder), true);
 });
 

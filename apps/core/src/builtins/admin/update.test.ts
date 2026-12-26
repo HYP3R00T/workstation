@@ -111,7 +111,7 @@ test("a no starts nothing", async () => {
 });
 
 test("one yes is for a merge and the update to it, of the commit on the card", async () => {
-  call = 'admin_merge {"action":"now","update":true,"changed":"Names wrap."}';
+  call = 'admin_dev {"action":"merge","update":true,"changed":"Names wrap."}';
   assert.match(await ask(false), /did not agree/);
   assert.equal(merged.length, 0);
   const said = await ask(true, ({ question }) => {

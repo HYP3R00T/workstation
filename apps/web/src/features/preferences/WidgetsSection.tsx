@@ -1,4 +1,4 @@
-// Preferences › Widgets: every widget there is, whether it is on Home, its file, and the command that fills it.
+// Preferences › Studios & widgets › Widgets: every widget there is, whether it is on Home, its file, and the command that fills it.
 import type { OwnWidget, WidgetInfo } from "@workstation/protocol";
 import {
   Badge,
@@ -25,7 +25,7 @@ import { useWidgets } from "@/features/widgets/widgets.ts";
 
 const HOME = "home";
 
-export function WidgetsPage() {
+export function WidgetsSection() {
   const state = useWidgetState();
   const widgets = [...useWidgets().values()].map(({ info }) => info);
   const [problem, setProblem] = useState<string>();
@@ -87,7 +87,7 @@ export function WidgetsPage() {
     );
   };
   return (
-    <div className="flex flex-col gap-3 py-2">
+    <div className="flex flex-col gap-3">
       <ErrorLine className="px-2">{problem}</ErrorLine>
       <Section
         title="Widgets"

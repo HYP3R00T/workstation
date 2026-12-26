@@ -5,7 +5,7 @@ What every agent in Workstation is made of. Athena, a project's coordinator, a w
 ## The five parts
 
 - **Instructions.** Text in layers, general before specific.
-- **Skill.** A folder with a `SKILL.md`. The prompt has one line per skill, and the agent reads the file when a task needs it.
+- **Skill.** A folder with a `SKILL.md`. The prompt has one line per skill, and the agent reads the file when a task needs it. Claude Code runs it as a skill of its own.
 - **Tool.** Something the agent can call. Tools come in groups.
 - **Profile.** A Markdown file that says who the agent is and which tools it starts with.
 - **Conversation.** Where an agent runs. A conversation can start children, which report back to it.
@@ -143,7 +143,7 @@ Claude's tool names are read as Workstation's: `Read`, `Write`, `Edit` and `Bash
 
 A file means the same on pi and on Claude Code ([Claude Code](claude-code.md)): an agent started as a helper has only the tools, the skills and the model its file names, and starts with nothing but its task. None comes with Workstation except the profiles of its own roles. The owner's are files of their own: one put into `agents/` counts within seconds, a set of them is a folder added on the Agents page, such as a repository they cloned, and `make` writes one an agent was asked for.
 
-Files are looked for in the places below, then in `.claude/agents` and the agents of Claude plugins, then among Workstation's own profiles. Workstation writes a new one to `agents/` in the owner's folder, and changes one in `~/.agents/agents` where it is. An owner's file named `athena`, `coordinator` or `worker` replaces that profile; a project's or a plugin's file cannot.
+Files are looked for in the places below, then in `.claude/agents` and the agents of the plugins that are on in Claude Code ([Abilities](abilities.md#plugins)), then among Workstation's own profiles. Workstation writes a new one to `agents/` in the owner's folder, and changes one in `~/.agents/agents` where it is. An owner's file named `athena`, `coordinator` or `worker` replaces that profile; a project's or a plugin's file cannot.
 
 ## Places
 
@@ -179,6 +179,8 @@ The chat shows a run as one card with its steps, and the agent behind each is on
 
 ## MCP servers
 
+This is how they are on pi. Those of Claude Code are its own: [Connections](claude-code.md#connections). Preferences and the panel Can use call both connections.
+
 A file `mcp/<name>.json` is one entry of the `mcpServers` shape other programs share: a program on this computer, or an address. Rajesh had turned MCP down on 2026-12-13 and asked for it on 2026-12-22, for each project and studio, with agents that find, research and add a server on his yes.
 
 - **The yes is for the file and for the tools** the server offered then (`tools/server/service.ts`). When either changes, all its tools wait for a new yes, and the card says which are new, changed or gone. A package without a version can still change inside: the card points that out.
@@ -187,22 +189,30 @@ A file `mcp/<name>.json` is one entry of the `mcpServers` shape other programs s
 - **It gets little.** A program runs inside the fence, as a studio does, with a short environment and only the secrets its file names as `${NAME}`. It starts at the first call and ends after some minutes without one. Its sign-in is in the machine folder, which agents cannot read, and goes when the yes is taken back.
 - **What it can still do:** a program can read what an agent's shell can read and use the network, and a server on the network keeps what agents send it.
 
-**Ready services** (`tools/server/services.ts`, asked for on 2026-12-22): Gmail, Google Calendar and Drive, GitHub, Slack, Notion, Linear, and Jira with Confluence, each with its maker's own server. Connecting one writes its file with the rights for only reading, unless Rajesh allows changes, and his click is the yes. The rights are fixed in the code because a server offers every one it has when asked. Google and Slack take only apps they know, so he registers one of his own there; its secret is kept with his secrets. A server that is set up with an app is signed in to before it is used, since Google's lets anyone connect and refuses only the calls.
+**Ready services** (`tools/server/services.ts`, asked for on 2026-12-22): Gmail, Google Calendar and Drive, GitHub, Slack, Notion, Linear, and Jira with Confluence, each with its maker's own server. Connecting one writes its file with the rights for only reading, unless Rajesh allows changes, and his click is the yes. The rights are fixed in the code because a server offers every one it has when asked. Google and Slack take only apps they know, so he registers one of his own there; its secret is kept with his secrets. Connected for one project, a service has its file in the project's folder and a sign-in of its own, so each project can be in another account. A server that is set up with an app is signed in to before it is used, since Google's lets anyone connect and refuses only the calls.
 
-`find_mcp_servers` names a ready service first, then searches the official registry; how to look into one is in `mcp.md` of the skill `workstation`.
+The search in `make` names a ready service first, then searches the official registry; how to look into one is in `mcp.md` of the skill `workstation`.
 
 ## Be and ask
 
 - `#name` at the start of a message turns the conversation into that agent. The history stays. `#` alone turns it back. One agent at a time.
 - An agent with `mode: ask` runs as a child instead and reports back.
 - A model starts a child with the `agent` tool.
-- `$name` loads a skill. Several can be loaded at once.
+- `$name` loads a skill; on Claude Code it calls it ([Abilities](abilities.md#skills)). Several can be named at once.
 
 A new conversation starts as the agent its project names, or else the machine's, or none.
 
 ## Switches
 
 Tools, skills, agents and hooks are switched at three levels: the machine, a project, a conversation. The most specific level that says something wins, and clearing it goes back to the level below. All three are read by `apps/core/src/shared/switches.ts`.
+
+A profile's own defaults come between the project and the conversation: a project's Lead has reading, commands and helpers on, and file editing off. What is switched off for a project is off for its Lead too; editing switched on for a project stays off for the Lead, which hands that work out. Only the Lead's own switch goes over both.
+
+**One tool for what belongs together.** A tool has several actions where they are about one thing: `admin_organize` for projects, sections and conversations, `admin_settings`, `admin_self` for a coordinator's own notes and files, `admin_work` for the ledger and the questions, `admin_dev` for Workstation's own development, `make` for everything that is a file, and `trace` also for what was spent. Until 2026-12-25 these were 17 more tools. What a call needs is still decided by its action: the Admin mode, a card, or being Athena. The cost is that actions of one tool share one switch.
+
+The old names still count where someone wrote them down (`shared/renamed-tools.ts`): a switch that was off keeps the whole tool it went into off until someone switches that one, a switch that was on gives nothing more, a hook for an old tool still runs on its calls alone, and an agent whose own instructions name one is told what it is called now.
+
+**What a list shows.** A conversation's tools, on its setup, leave out what no switch makes work there: tools only for workers or only for Athena, those that wait for something to be set up in Preferences, and on Claude Code those whose work it does itself. The test tool `stub_report` is there only with the scripted model.
 
 ## Cards and the search
 
@@ -237,7 +247,7 @@ A child sees none of its parent's conversation, has the tools its parent's switc
 
 ## Starting afresh
 
-`start_afresh` clears an agent's context in the middle of its work and goes on from a note it writes. It is pi Durable's handoff, so the run does not end and the older messages stay in the transcript. Core marks the note as the agent's own words and puts its quote of the owner's request beside it, and forwarding that request to a worker still works after it.
+On pi, `start_afresh` clears an agent's context in the middle of its work and goes on from a note it writes. It is pi Durable's handoff, so the run does not end and the older messages stay in the transcript. Core marks the note as the agent's own words and puts its quote of the owner's request beside it, and forwarding that request to a worker still works after it.
 
 ## Forms and cards
 

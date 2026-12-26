@@ -1,4 +1,4 @@
-// The signed-in browsers (Preferences › General), with sign-out for each and for all the others at once.
+// The signed-in browsers (Preferences › System), with sign-out for each and for all the others at once.
 
 import type { Session, SessionList } from "@workstation/protocol";
 import { Badge, Button, Hint, IconButton, Skeleton } from "@workstation/ui";

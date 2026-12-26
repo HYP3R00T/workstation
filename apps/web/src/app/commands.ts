@@ -214,7 +214,7 @@ export function AppCommands({
         choices: () => quickPickChoices.current?.("thinking") ?? [],
         run: () => onQuickPick("thinking"),
       },
-      // Claude Code has accounts of its own, and no page for others.
+      // Claude Code has accounts of its own.
       ...(onClaudeCode
         ? []
         : [
@@ -231,7 +231,7 @@ export function AppCommands({
         keywords: "sessions devices security",
         title: "Show signed-in browsers",
         category: "Account",
-        run: () => shellRef.current?.openPreferences("advanced"),
+        run: () => shellRef.current?.openPreferences("system"),
       },
       {
         id: "account.signOut",

@@ -10,7 +10,9 @@ import {
 import { XIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useDefaultLayout } from "react-resizable-panels";
+import { UsesButton } from "@/components/UsesButton.tsx";
 import { PointButton } from "@/features/studios/PointButton.tsx";
+import { UsesPanel } from "@/features/uses/UsesPanel.tsx";
 import { useShell } from "@/state/shell.ts";
 import { workspaceApi } from "@/state/workspace.ts";
 import type { Conversation } from "./App.tsx";
@@ -91,6 +93,8 @@ export function StudioStage({
     lead,
     conversation.selected,
   );
+  /** Whether what the agent can use shows in place of the chat. */
+  const [uses, setUses] = useState(false);
   const { defaultLayout, onLayoutChanged } = useDefaultLayout({
     id: "workstation.studio.split.v1",
     storage: localStorage,
@@ -107,12 +111,27 @@ export function StudioStage({
           selected={conversation.selected}
           onSelect={conversation.select}
         />
+        <UsesButton open={uses} onToggle={setUses} />
         <PointButton />
         <IconButton label="Close the chat" onClick={() => onOpenChange(false)}>
           <XIcon />
         </IconButton>
       </div>
-      <div className="min-h-0 flex-1">{ready ? chat : null}</div>
+      <div className="relative min-h-0 flex-1">
+        {/* The chat stays as it is under it, with what is half written. */}
+        <div className="h-full" inert={uses}>
+          {ready ? chat : null}
+        </div>
+        {uses && conversation.selected !== undefined ? (
+          <div className="absolute inset-0 z-10 bg-sidebar">
+            <UsesPanel
+              key={conversation.selected}
+              conversationId={conversation.selected}
+              workspace={conversation.workspace}
+            />
+          </div>
+        ) : null}
+      </div>
     </aside>
   );
   return (

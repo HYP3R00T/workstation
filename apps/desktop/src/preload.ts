@@ -9,6 +9,7 @@ import {
   type Screen,
   type ScreenBridge,
 } from "./bridge.ts";
+import { scrollAroundFrames } from "./scroll-around.ts";
 
 if (location.protocol === "file:" && location.pathname.endsWith("/find.html")) {
   const bridge: FindBridge = {
@@ -48,4 +49,5 @@ if (location.protocol === "file:" && location.pathname.endsWith("/find.html")) {
     },
   };
   contextBridge.exposeInMainWorld("workstationDesktop", bridge);
+  scrollAroundFrames();
 }

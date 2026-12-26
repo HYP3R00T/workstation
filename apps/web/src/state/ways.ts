@@ -1,6 +1,6 @@
 // Which way news reaches the owner: a toast inside the app, a notification of the computer, or none.
 
-/** What Preferences, Application says. */
+/** What Preferences, Behaviour says. */
 export type Ways = { inApp: boolean; desktop: boolean };
 
 /**

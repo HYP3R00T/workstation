@@ -1,5 +1,6 @@
 // The three levels of switches (defaults, project, conversation) that tools, skills, agents and hooks share.
 import type { Project } from "@workstation/protocol";
+import { currentSwitches, replacedBy } from "../../shared/renamed-tools.ts";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { applySwitches } from "../../tools/catalog.ts";
 import { replaced } from "../edits.ts";
@@ -13,6 +14,12 @@ import { HostPart } from "./part.ts";
 /** What can be switched on or off at the three levels. */
 export type SwitchKind = "tools" | "skills" | "agents" | "hooks";
 
+/** A change with what it does away with: a tool's switch takes the place of those of the tools it was made from. */
+const whole = (
+  kind: SwitchKind,
+  change: Readonly<Record<string, boolean | null>>,
+) => (kind === "tools" ? { ...replacedBy(change), ...change } : change);
+
 export class Switches extends HostPart {
   /** Sets one level's switches; `null` removes a switch so the level below decides again. */
   setDefaultSwitches(
@@ -21,7 +28,7 @@ export class Switches extends HostPart {
   ): Promise<void> {
     return this.store.update(async (state) => ({
       ...state,
-      [kind]: applySwitches(state[kind], change),
+      [kind]: applySwitches(state[kind], whole(kind, change)),
     }));
   }
 
@@ -32,7 +39,7 @@ export class Switches extends HostPart {
   ): Promise<Project> {
     return this.store.change(async (state) => {
       const { [kind]: current, ...rest } = this.store.project(state, id);
-      const switches = applySwitches(current, change);
+      const switches = applySwitches(current, whole(kind, change));
       const project: Project =
         switches === undefined ? rest : { ...rest, [kind]: switches };
       return {
@@ -52,7 +59,7 @@ export class Switches extends HostPart {
   ): Promise<void> {
     return this.store.update(async (state) => {
       const { [kind]: current, ...rest } = this.store.stored(state, id);
-      const switches = applySwitches(current, change);
+      const switches = applySwitches(current, whole(kind, change));
       const conversation: StoredConversation =
         switches === undefined ? rest : { ...rest, [kind]: switches };
       return {
@@ -67,10 +74,14 @@ export class Switches extends HostPart {
     state: WorkspaceState,
     conversation: StoredConversation | undefined,
   ) {
+    const now = (switches: Readonly<Record<string, boolean>> | undefined) =>
+      switches !== undefined && kind === "tools"
+        ? currentSwitches(switches)
+        : switches;
     return {
-      defaults: state[kind],
-      project: projectOf(state, conversation).project?.[kind],
-      conversation: conversation?.[kind],
+      defaults: now(state[kind]),
+      project: now(projectOf(state, conversation).project?.[kind]),
+      conversation: now(conversation?.[kind]),
     };
   }
 

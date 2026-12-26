@@ -44,8 +44,8 @@ npx prettier --check . >/dev/null 2>&1 || echo "Some files are not formatted: ru
 
 ## The steps
 
-1. `hooks` with `create`. It is off. Say `project: true` for one that belongs to this project.
-2. `test` it with an `input` it should act on, and one it should let pass.
+1. `make` with `create`, kind `hook`. It is off. Say `level: project` for one that belongs to this project.
+2. `test` it, by its key from `list`, with an `input` it should act on, and one it should let pass.
 3. `on`, with `where` for this conversation or its project alone, and everywhere without it. The person sees the file and says yes or no. If they say no, leave it.
 
 A hook that is on cannot be written over. Ask to switch it off, change it, and ask again.

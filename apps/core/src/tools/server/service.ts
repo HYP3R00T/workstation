@@ -17,24 +17,30 @@ import {
   McpOAuthAuthorizationRequiredError,
   mcpNamespace,
   normalizeMcpInputSchema,
-  type Tool,
   toMcpModelContent,
 } from "../../engine/mcp.ts";
 import { unsafe } from "../../engine/schema.ts";
-import { readOpen } from "../../fence/guard.ts";
 import { sandboxOf } from "../../fence/sandbox.ts";
 import type { Logger } from "../../logging/logger.ts";
+import { messageOf } from "../../shared/errors.ts";
 import { fingerprint, sha256 } from "../../shared/fingerprint.ts";
 import { given } from "../../shared/given.ts";
+import type { Plugins } from "../../shared/plugins.ts";
 import type { StudioRoots } from "../../shared/studio-roots.ts";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { writePrivateFile } from "../../storage/home.ts";
 import type { Yeses } from "../../storage/yeses.ts";
 import type { ToolCatalog, ToolGroupEntry } from "../catalog.ts";
-import { type Scope, scopes, type ToolProject } from "../made/scopes.ts";
-import { type Shape, shapeOf } from "./data.ts";
-import { parseServer, reach, type ServerFile, secretsOf } from "./file.ts";
-import { connect, type Line } from "./line.ts";
+import { scopes, type ToolProject } from "../made/scopes.ts";
+import { failure, type Shape, shapeOf } from "./data.ts";
+import { parseServer, reach, secretsOf } from "./file.ts";
+import {
+  type FoundServer,
+  pluginScopes,
+  type ServerScope,
+  textOf,
+} from "./found.ts";
+import { connect, type Line, type Where } from "./line.ts";
 import { difference, type Kept, listMark, marks } from "./marks.ts";
 import { SignIns } from "./sign-in.ts";
 
@@ -45,6 +51,8 @@ type Options = {
   owner: string;
   userHome?: string | undefined;
   studios?: StudioRoots | undefined;
+  /** The plugins Claude Code has: their servers are here for pi. */
+  plugins?: Plugins | undefined;
   yeses: Yeses;
   catalog: ToolCatalog;
   /** Where the lists of tools and the sign-ins are kept; in memory only when left out. */
@@ -56,23 +64,6 @@ type Options = {
   ) => Readonly<Record<string, string>>;
   log: Logger;
 };
-
-type FoundServer = MadeTool & {
-  name: string;
-  file?: ServerFile;
-  tools: Tool[];
-  scope: Scope;
-};
-
-type Where = { cwd: string; secrets: Readonly<Record<string, string>> };
-
-const failure = (text: string): ToolExecutionResult<never> => ({
-  output: [{ type: "text" as const, text }],
-  isError: true as const,
-});
-
-const why = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
 
 export class McpServers {
   readonly #options: Options;
@@ -116,10 +107,11 @@ export class McpServers {
     for (const project of projects) this.#projects.set(project.id, project);
     const { owner, userHome = homedir(), studios } = this.#options;
     const here = await scopes("mcp", { owner, userHome, studios }, projects);
+    const plugins = await pluginScopes(this.#options.plugins);
     for (const from of this.#found.keys())
       if (
-        from.startsWith("studio:") &&
-        !here.some((scope) => scope.from === from)
+        /^(studio|plugin):/.test(from) &&
+        ![...here, ...plugins].some((scope) => scope.from === from)
       )
         this.#offer(from, []);
     for (const scope of here) {
@@ -135,9 +127,18 @@ export class McpServers {
         }
       this.#offer(scope.from, servers);
     }
+    for (const scope of plugins)
+      this.#offer(
+        scope.from,
+        await Promise.all(
+          scope.names.map((name) =>
+            this.#one(scope, name, join(scope.plugin.folder, ".mcp.json")),
+          ),
+        ),
+      );
   }
 
-  /** The owner's, those studios bring, and a project's. */
+  /** The owner's, those studios and plugins bring, and a project's. */
   list(projectId?: string): FoundServer[] {
     return [...this.#found].flatMap(([from, { servers }]) =>
       from.startsWith("project:") && from !== `project:${projectId}`
@@ -201,13 +202,13 @@ export class McpServers {
       if (!(error instanceof McpOAuthAuthorizationRequiredError))
         throw error instanceof WorkspaceError
           ? error
-          : new WorkspaceError(502, `It did not start: ${why(error)}`);
+          : new WorkspaceError(502, `It did not start: ${messageOf(error)}`);
     }
     if (file.kind !== "http") return {};
     const { page, done } = await this.#signIns
       .start(key, file, { ...where.secrets }, where.cwd)
       .catch((problem) => {
-        throw new WorkspaceError(502, `Sign-in failed: ${why(problem)}`);
+        throw new WorkspaceError(502, `Sign-in failed: ${messageOf(problem)}`);
       });
     const then = done.then(() => this.#agree(found, where));
     if (page === undefined) {
@@ -215,7 +216,7 @@ export class McpServers {
       return {};
     }
     then.catch((problem) => {
-      this.#failed.set(key, `Sign-in did not finish: ${why(problem)}`);
+      this.#failed.set(key, `Sign-in did not finish: ${messageOf(problem)}`);
       this.#options.log.warn("a server's sign-in failed", { server: key });
     });
     return { signIn: page };
@@ -234,7 +235,7 @@ export class McpServers {
   async ask(key: string, tool: string, args: Record<string, unknown>) {
     await this.#again();
     const found = this.list().find((item) => item.key === key);
-    const where = "in Preferences, MCP servers";
+    const where = "in Preferences, MCPs";
     if (found?.state !== "on")
       throw new Error(`Connect ${key.split("/")[1]} first, ${where}.`);
     const line = await this.#line(found, this.#whereOf(found));
@@ -368,7 +369,7 @@ export class McpServers {
         await this.#again();
         return failure(`The person has to sign in to ${name} again. ${ask}`);
       }
-      return failure(why(error));
+      return failure(messageOf(error));
     }
   }
 
@@ -449,8 +450,12 @@ export class McpServers {
     return this.#saving;
   }
 
-  async #one(scope: Scope, name: string, path: string): Promise<FoundServer> {
-    const text = await readOpen(path).catch(() => "");
+  async #one(
+    scope: ServerScope,
+    name: string,
+    path: string,
+  ): Promise<FoundServer> {
+    const text = await textOf(scope, name, path);
     const file = parseServer(name, text);
     const key = `mcp:${scope.from}/${name}`;
     const kept = this.#kept[key];
@@ -553,6 +558,7 @@ export class McpServers {
       id: key,
       name: scope.name === undefined ? name : `${name} (${scope.name})`,
       server: name,
+      ...given({ plugin: scope.plugin?.id }),
       description,
       kind: "made",
       needsFolder: false,

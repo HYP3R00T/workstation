@@ -1,10 +1,10 @@
-// Preferences › Conversations: how long an answer may go on and what happens to messages sent meanwhile (Answers),
-// how much of the model's window a conversation uses and when older messages become a summary (Context), what Core
-// notices for the agents (Habits), what is learned from the work and by which model (Learning), how conversations are
-// searched (Search), whether file changes can be undone (Files), and how archived conversations go (Archive), with the
-// archived ones listed to restore or delete.
+// Preferences › Conversations: what a new one starts with, how long an answer may go on and what happens to messages sent
+// meanwhile (Answers), how much of the model's window a conversation uses and when older messages become a summary
+// (Context), what Core notices and learns from the work (Learning), the messages kept to send again (Saved prompts), how
+// conversations are searched (Search), and how archived ones go (Archive), with those listed to restore or delete.
 
 import type {
+  AgentDefCatalog,
   ConversationInfo,
   ProviderState,
   Workspace,
@@ -17,9 +17,12 @@ import {
   Empty,
   EmptyHeader,
   EmptyTitle,
+  ErrorLine,
   IconButton,
   Section,
+  SettingSelect,
   SettingsGroup,
+  SettingsRow,
 } from "@workstation/ui";
 import {
   ArchiveRestoreIcon,
@@ -39,11 +42,15 @@ import {
   SliderSetting,
 } from "@/components/settings/DeclaredRows.tsx";
 import { SettingRow } from "@/components/settings/SettingRow.tsx";
+import { startChoices } from "@/features/agents/start-choices.ts";
 import { MeaningRow } from "@/features/memory/MeaningRow.tsx";
+import { call } from "@/lib/api.ts";
+import { useFetched } from "@/lib/use-fetched.ts";
 import { useOnClaudeCode } from "@/state/mode.ts";
 import { usePreferences } from "@/state/preferences.tsx";
 import { workspaceApi } from "@/state/workspace.ts";
-import { LearningModel } from "./LearningModel.tsx";
+import { DefaultThinking, ModelRow } from "./model-rows.tsx";
+import { SavedPromptsSection } from "./SavedPromptsSection.tsx";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -58,6 +65,25 @@ export function ConversationsPage({
   const archiveDays = settingDefinition("conversations.archiveDays");
   return (
     <div className="flex flex-col gap-10 py-2">
+      <Section
+        title="New conversations"
+        info="What a new one starts with. A project can have its own."
+      >
+        <SettingsGroup>
+          <DeclaredRows keys={["claudeCode.model"]} />
+          {onClaudeCode ? null : (
+            <ModelRow
+              setting="models.defaultModel"
+              label="Model"
+              none="Same as last"
+              info="Same as last: the model you used most recently."
+              state={state}
+            />
+          )}
+          <DefaultThinking />
+          <StartAs />
+        </SettingsGroup>
+      </Section>
       <Section
         title="Answers"
         info="How long an agent may keep going, and what happens to messages you send while it works."
@@ -130,14 +156,6 @@ export function ConversationsPage({
         </SettingsGroup>
       </Section>
       <Section
-        title="Habits"
-        info="Core notices these itself. An ordinary answer costs no extra model call."
-      >
-        <SettingsGroup>
-          <DeclaredRows keys={["habits.promises", "habits.failures"]} />
-        </SettingsGroup>
-      </Section>
-      <Section
         title="Learning"
         info="What is learned becomes a note, or waits for you in the Inbox. Ask Athena what she knows, or to review past work now."
       >
@@ -146,21 +164,18 @@ export function ConversationsPage({
             keys={[
               "coordinator.learning",
               "habits.corrections",
+              "habits.promises",
+              "habits.failures",
               "learning.offers",
               "learning.review",
             ]}
           />
-          <LearningModel state={state} />
         </SettingsGroup>
       </Section>
+      <SavedPromptsSection />
       <Section title="Search">
         <SettingsGroup>
           <MeaningRow />
-        </SettingsGroup>
-      </Section>
-      <Section title="Files">
-        <SettingsGroup>
-          <DeclaredRows keys={["agents.wholeHome", "undo.keep"]} />
         </SettingsGroup>
       </Section>
       <Section
@@ -175,6 +190,39 @@ export function ConversationsPage({
         </SettingsGroup>
       </Section>
     </div>
+  );
+}
+
+/** The agent a new conversation is, until it is told otherwise. */
+function StartAs() {
+  const { value, reload } = useFetched<AgentDefCatalog>("/api/agent-defs");
+  const [problem, setProblem] = useState<string>();
+  return (
+    <SettingsRow
+      label="Start as"
+      info="The agent every new conversation starts as, unless its project says otherwise. It is a starting point: type #name in a conversation to change it, or # alone to drop it."
+      hint={
+        problem === undefined ? undefined : <ErrorLine>{problem}</ErrorLine>
+      }
+    >
+      <SettingSelect
+        label="Start as"
+        value={value?.startAs ?? "none"}
+        items={[
+          { value: "none", label: "No agent" },
+          ...startChoices(value, value?.startAs),
+        ]}
+        onChange={async (next) => {
+          setProblem(
+            await call("PUT", "/api/agent-defs/switches", {
+              agents: {},
+              startAs: next === "none" ? null : next,
+            }),
+          );
+          reload();
+        }}
+      />
+    </SettingsRow>
   );
 }
 

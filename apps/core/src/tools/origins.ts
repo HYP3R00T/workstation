@@ -1,4 +1,4 @@
-// Where each built-in tool's code lives, for Preferences › Advanced › Tools: Durable's package and version with the
+// Where each built-in tool's code lives, for Preferences › Tools: Durable's package and version with the
 // file of its built code, or a file of Core's own. The owner can read the file there; nothing edits it.
 import { stat } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";

@@ -12,6 +12,7 @@ export const SkillScope = z.enum([
   "user",
   "custom",
   "studio",
+  "plugin",
   "other",
 ]);
 export type SkillScope = z.infer<typeof SkillScope>;
@@ -24,6 +25,7 @@ export const SkillGroup = z.enum([
   "project",
   "agnostic",
   "claude",
+  "plugin",
   "codex",
   "gemini",
   "pi",
@@ -38,6 +40,7 @@ export const SKILL_GROUPS: readonly { id: SkillGroup; title: string }[] = [
   { id: "project", title: "This project" },
   { id: "agnostic", title: "Every project" },
   { id: "claude", title: "Claude Code" },
+  { id: "plugin", title: "Plugins" },
   { id: "codex", title: "Codex" },
   { id: "gemini", title: "Gemini" },
   { id: "pi", title: "Pi" },
@@ -74,6 +77,8 @@ export const SkillInfo = z.object({
   group: SkillGroup,
   /** The name of the studio that brought it. */
   studio: z.string().optional(),
+  /** The plugin that brought it, as name@marketplace: it is on or off with that. Its name begins with the plugin's. */
+  plugin: z.string().optional(),
   /** Size of `SKILL.md` in bytes. */
   bytes: z.number().int().nonnegative(),
   /** Tokens its line in the skills list costs, estimated at four characters a token. */

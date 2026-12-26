@@ -8,7 +8,7 @@ A command line tool or a plain API that does the job is better: `gh` for GitHub,
 
 ## 2. Find
 
-`find_mcp_servers` searches the official registry, by a word of the name. `web_search` finds the rest: look for the service's own server first. Compare two or three, and prefer the one the service itself makes.
+`make` with `search`, kind `server`, searches the official registry, by a word of the `name`. `web_search` finds the rest: look for the service's own server first. Compare two or three, and prefer the one the service itself makes.
 
 ## 3. Look into it
 

@@ -102,6 +102,7 @@ export class ActiveAgents extends HostPart {
       resolveAgents(
         scan.agents,
         this.host.switches.levels("agents", state, stored),
+        this.host.switches.levels("tools", state, stored),
       ),
     ).find((agent) => agent.name === stored.agent);
     if (def === undefined) return undefined;

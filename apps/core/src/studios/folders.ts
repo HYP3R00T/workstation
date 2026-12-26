@@ -87,7 +87,7 @@ export class StudioFolders {
     if (!config.folders.includes(folder))
       throw new RequestError(
         400,
-        `${id} is not kept elsewhere: it is in ${folder}. Switch it off instead, or the person removes it in Preferences, Studios.`,
+        `${id} is not kept elsewhere: it is in ${folder}. Switch it off instead, or the person removes it in Preferences, Studios & widgets.`,
       );
     await this.#port.enable(id, false);
     await this.set(config.folders.filter((one) => one !== folder));

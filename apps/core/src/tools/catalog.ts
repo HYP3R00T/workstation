@@ -7,7 +7,6 @@ import {
   onByDefault,
   SWITCH_TOOL,
   type ToolGroup,
-  type ToolInfo,
   type ToolSource,
   type ToolState,
 } from "@workstation/protocol";
@@ -39,6 +38,7 @@ import { commandTask } from "./command/task.ts";
 import { commandsGroup } from "./command/tool.ts";
 import { madeGroup } from "./made/service.ts";
 import { readTool } from "./read.ts";
+import { type ShownGroup, usable, waits } from "./usable.ts";
 import { waitGroup } from "./wait/tool.ts";
 import { Waits } from "./wait/waits.ts";
 
@@ -336,6 +336,10 @@ export class ToolCatalog {
     return this.#byName.has(name);
   }
 
+  /** The groups as the owner sees them for one conversation, without the tools no switch makes work there. */
+  usable = <T extends ShownGroup>(groups: readonly T[]): T[] =>
+    usable(groups, this.#groups);
+
   /** The tool names of the group with this ID, as a profile's tool list names a whole group; undefined when none has it. */
   groupTools = (id: string): readonly string[] | undefined =>
     this.#groups
@@ -418,15 +422,6 @@ export class ToolCatalog {
     });
   }
 }
-
-/** Why a tool from a file does not run yet. */
-const waits = ({ made }: Pick<ToolInfo, "made">): string | undefined =>
-  made === undefined || made.state === "on"
-    ? undefined
-    : (made.problem ??
-      (made.state === "changed"
-        ? "Its file changed: waits for your yes"
-        : "Waits for your yes"));
 
 /** Applies a change: `null` removes a tool's switch at this level, so the level below decides again. */
 export function applySwitches(
@@ -561,12 +556,12 @@ export function createToolCatalog(
   options: CatalogOptions = {},
 ) {
   const commands = options.commands ?? new Commands();
-  const waits = new Waits();
+  const waiting = new Waits();
   const pages = new Pages();
   const running = {
     env: (id: number) => options.secrets?.values(id) ?? {},
     mask: (text: string) => maskSecrets(text, options.secrets?.all() ?? {}),
-    told: (id: number) => waits.messageCame(id),
+    told: (id: number) => waiting.messageCame(id),
     shorten: options.shorten,
   };
   const command = commandTask(commands, running);
@@ -574,7 +569,7 @@ export function createToolCatalog(
     [
       ...folderGroups(options.images),
       commandsGroup(commands, running, command),
-      waitGroup(waits, commands),
+      waitGroup(waiting, commands),
       askGroup(),
       agentsGroup(),
       ...BUILTINS.map((builtin) => builtin.group({ pages, command })),
@@ -593,7 +588,7 @@ export function createToolCatalog(
         : [createSecretsExtension(options.secrets.all)]),
     ],
     commands,
-    waits,
+    waiting,
     pages,
   );
 }

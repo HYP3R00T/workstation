@@ -1,4 +1,5 @@
-// Preferences › MCP servers: the services with an official server, each a click and a sign-in away.
+// The services with an official MCP server, each a click and a sign-in away: all of them in the dialog to connect, the
+// connected ones on a page.
 import type { ServiceInfo } from "@workstation/protocol";
 import {
   Badge,
@@ -7,7 +8,6 @@ import {
   Input,
   Label,
   ListRow,
-  Section,
   Switch,
 } from "@workstation/ui";
 import { CloudIcon } from "lucide-react";
@@ -15,46 +15,63 @@ import { useEffect, useId, useState } from "react";
 import { call, request } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 
-export function ServicesSection({ onChanged }: { onChanged: () => void }) {
-  const { value, reload } = useFetched<ServiceInfo[]>("/api/services");
+/** Every project's without a project. */
+const useServices = (project: string | undefined) =>
+  useFetched<ServiceInfo[]>(
+    `/api/services${project === undefined ? "" : `?project=${project}`}`,
+  );
+
+export function ServiceRows({
+  project,
+  connected = false,
+  onChanged,
+}: {
+  /** The project they are for alone, each with a sign-in of its own; every project without one. */
+  project?: string | undefined;
+  /** Only those that are. */
+  connected?: boolean;
+  onChanged: () => void;
+}) {
+  const { value, reload } = useServices(project);
+  const shown = value?.filter((service) => service.connected || !connected);
+  if (connected && shown?.length === 0)
+    return <p className="text-sm text-muted-foreground">None yet.</p>;
   return (
-    <Section
-      title="Services"
-      info="The services' own servers. Agents can only read there unless you allow more."
-    >
-      <div className="flex flex-col">
-        {(value ?? []).map((service) => (
-          <ListRow
-            key={service.id}
-            icon={<CloudIcon />}
-            title={service.name}
-            label={`${service.name} details`}
-            muted={!service.connected}
-            status={
-              service.connected ? (
-                <Badge variant="secondary">Added</Badge>
-              ) : null
-            }
-          >
-            <Service
-              service={service}
-              onChanged={() => {
-                reload();
-                onChanged();
-              }}
-            />
-          </ListRow>
-        ))}
-      </div>
-    </Section>
+    <div className="flex flex-col">
+      {(shown ?? []).map((service) => (
+        <ListRow
+          key={service.id}
+          icon={<CloudIcon />}
+          title={service.name}
+          label={`${service.name} details`}
+          muted={!service.connected}
+          status={
+            service.connected && !connected ? (
+              <Badge variant="secondary">Added</Badge>
+            ) : null
+          }
+        >
+          <Service
+            service={service}
+            project={project}
+            onChanged={() => {
+              reload();
+              onChanged();
+            }}
+          />
+        </ListRow>
+      ))}
+    </div>
   );
 }
 
 function Service({
   service,
+  project,
   onChanged,
 }: {
   service: ServiceInfo;
+  project: string | undefined;
   onChanged: () => void;
 }) {
   const id = useId();
@@ -79,6 +96,7 @@ function Service({
       `/api/services/${service.id}`,
       {
         changes: changes || service.always === true,
+        ...(project === undefined ? {} : { project }),
         ...(clientId.trim() === "" ? {} : { clientId }),
         ...(secret.trim() === "" ? {} : { secret }),
       },
@@ -91,7 +109,12 @@ function Service({
   };
   const remove = async () => {
     setBusy(true);
-    setError(await call("DELETE", `/api/services/${service.id}`));
+    setError(
+      await call(
+        "DELETE",
+        `/api/services/${service.id}${project === undefined ? "" : `?project=${project}`}`,
+      ),
+    );
     setSignIn(undefined);
     setBusy(false);
     onChanged();

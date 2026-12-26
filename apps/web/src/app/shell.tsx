@@ -195,7 +195,7 @@ function ShellInner({
   const [activity, setActivity] = useState<Activity>(startActivity);
   /** The Preferences category last shown, kept while another item is selected. */
   const [preferencesCategory, setPreferencesCategory] =
-    useState<PreferenceTab>("about");
+    useState<PreferenceTab>("providers");
   const preferencesTab =
     activity === "preferences" ? preferencesCategory : undefined;
   const { defaultLayout, onLayoutChanged } = useDefaultLayout({

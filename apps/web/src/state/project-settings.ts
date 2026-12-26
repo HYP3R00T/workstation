@@ -3,7 +3,12 @@
 import type { PreferenceTab } from "@workstation/protocol/settings";
 import { useSyncExternalStore } from "react";
 
+/** The parts of a project's page, as the computer's own pages are grouped. */
+export type ProjectSettingsTab = "general" | "conversations" | "abilities";
+
 let current: string | undefined;
+/** The part shown, which stays when going from one project to the next. */
+let tab: ProjectSettingsTab = "general";
 /** Counts the asks, so asking again for the page already chosen still opens Preferences. */
 let asked = 0;
 const listeners = new Set<() => void>();
@@ -11,8 +16,12 @@ const emit = () => {
   for (const listener of listeners) listener();
 };
 
-export function openProjectSettings(projectId: string) {
+export function openProjectSettings(
+  projectId: string,
+  at: ProjectSettingsTab = tab,
+) {
   current = projectId;
+  tab = at;
   asked += 1;
   emit();
 }
@@ -49,4 +58,14 @@ export function useProjectSettingsTarget(): string | undefined {
     listeners.add(listener);
     return () => listeners.delete(listener);
   }, projectSettingsTarget);
+}
+
+export function useProjectSettingsTab(): ProjectSettingsTab {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => tab,
+  );
 }

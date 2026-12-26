@@ -52,7 +52,8 @@ describe("the whole home folder", {
   test("is off at first, and only the owner's sign-in turns it", async () => {
     assert.equal(await writes("Documents/a"), false);
     const { coordinator } = await s.workspace();
-    const said = await s.tool(coordinator, "admin_set_setting", {
+    const said = await s.tool(coordinator, "admin_settings", {
+      action: "set",
       key: KEY,
       value: "true",
     });

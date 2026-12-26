@@ -1,5 +1,5 @@
 // Finding any setting by name: every Preferences page, every declared setting, the parts of pages that are not plain
-// settings (skill folders, tool rules, themes…) and each project's settings page, each with words it is also known by.
+// settings (skill folders, saved prompts, themes…) and each project's settings page, each with words it is also known by.
 // Used by the search box in Preferences and by the command palette; choosing one opens its page and highlights it.
 import type { Project } from "@workstation/protocol";
 import {
@@ -8,8 +8,9 @@ import {
   SETTINGS,
   type SettingDefinition,
 } from "@workstation/protocol/settings";
-import { HERE, worded } from "@/lib/here.ts";
-import { countsOn, type RunsOn, tabNow } from "@/state/mode.ts";
+import { worded } from "@/lib/here.ts";
+import { countsOn, type RunsOn } from "@/state/mode.ts";
+import { GROUP_TITLES } from "./group-titles.ts";
 
 export type SearchEntry = {
   id: string;
@@ -28,38 +29,34 @@ export type SearchEntry = {
 /** Words people use for things the titles do not say. */
 const PAGE_WORDS: Record<PreferenceTab, string> = {
   appearance:
-    "theme colour color accent dark light font fonts typeface look spell check send enter start home themes scenes reading",
+    "theme colour color accent dark light font fonts typeface look home themes scenes reading",
+  behaviour:
+    "application notifications notify alerts toast desktop badge tab title count screen window typing spell check send enter start",
   keyboard: "keys shortcuts hotkeys bindings every command",
-  application:
-    "notifications notify alerts toast desktop badge tab title count screen",
-  coordinator:
-    "assistant profile avatar athena instructions sections name face own personality personalization style tone voice memory notes",
+  system:
+    "general advanced version update updates releases stable dev logging log level folder workstation open in terminal editor sessions browsers sign out devices security folders apps logs backup back up restore daily copy start at login boot systemd service name access permission edit everything undo",
   providers:
-    "models provider api key sign in login openai anthropic default thinking fast answer length verbosity conversation titles naming retries accounts",
+    "models provider api key sign in login openai anthropic thinking fast titles naming retries accounts claude code pi engine backend program mode both runs on switch background summaries learning image sound video",
+  conversations:
+    "compaction summary summarize window tokens context limit turns queue steering follow-up archive archived delete answers default model thinking start as global learning learn memory notes review past work corrections search meaning saved prompts",
+  plugins:
+    "plugin marketplace package bundle extension install claude code skills agents servers hooks",
+  skills: "skill folders paths roots SKILL.md reusable instructions",
   agentdefs:
     "agents subagents sub-agents personas persona voice tone avatar workers reviewers explorer egm .claude .agents definitions hash be ask built-in your own",
-  prompts: "template snippet reuse message slash",
-  skills: "skill folders paths roots SKILL.md reusable instructions",
-  tools:
-    "tool switch description rtk shorter output command line image generation clis",
-  mcp: "mcp server model context protocol service connection sign in tools",
-  sound:
-    "sound speech to text to speech read aloud narration voice transcribe recording call dictate dictation microphone whisper video film clip elevenlabs engine",
-  widgets: "widget card home dashboard glance refresh command file",
+  mcp: "mcp server model context protocol service connection connections connector sign in tools gmail calendar drive github",
   hooks:
     "hook guard rule before after tool message automatic check stop ask command decision runs",
-  conversations:
-    "compaction summary summarize window tokens context limit turns queue steering follow-up archive archived delete answers files folders access permission permissions allow edit read only everything global learning learn memory notes review past work corrections search meaning",
-  advanced:
-    "general logging log level folder workstation open in terminal editor sessions browsers sign out devices security folders apps logs backup back up restore daily copy start at login boot systemd service",
+  tools:
+    "tool switch description rtk shorter output command line clis other computers",
   secrets:
     "secret token key password env environment variable credential api keys agents may use",
-  computers:
-    "computer machine server remote ssh heavy work build run elsewhere laptop host",
+  coordinator:
+    "assistant coordinator profile avatar athena instructions sections name face own personality personalization style tone voice memory notes",
   studios:
-    "studio plugin extension screens folder video sleep shut down memory limits folders remove uninstall delete put back restore",
+    "studio plugin extension screens folder video sleep shut down memory limits folders remove uninstall delete put back restore widget widgets card home dashboard glance",
   about:
-    "version update licences licenses credits built with updates releases stable dev claude code pi engine backend program mode both runs on switch",
+    "version licence licences licenses credits built with photography product",
 };
 
 /** The same for what a page has only while agents run on that program. */
@@ -69,14 +66,14 @@ const MODE_WORDS: Record<RunsOn, Partial<Record<PreferenceTab, string>>> = {
     conversations: "thresholds workers",
   },
   "claude-code": {
-    about:
-      "plan account mcp plugins default thinking background model titles naming summaries retries spending limits dollars share",
+    providers: "plan account spending limits dollars share",
   },
 };
 
 /** Their rows are there on Claude Code only with an account they are for, so there only the page is found. */
 const MAY_BE_MISSING: readonly string[] = [
   "tools.imageModel",
+  "tools.decisionModel",
   "spending.day",
   "spending.month",
   "spending.share",
@@ -108,7 +105,7 @@ const EXTRAS: readonly (Omit<SearchEntry, "where"> & {
   {
     id: "x.name",
     title: "Your name",
-    tab: "appearance",
+    tab: "system",
     words: "nickname call me about you personalization",
   },
   {
@@ -122,11 +119,12 @@ const EXTRAS: readonly (Omit<SearchEntry, "where"> & {
     title: "Models",
     tab: "providers",
     words: "enable model list sign in",
+    runsOn: "pi",
   },
   {
     id: "x.browsers",
     title: "Signed-in browsers",
-    tab: "advanced",
+    tab: "system",
     words: "sessions devices sign out security account",
   },
   {
@@ -149,6 +147,38 @@ const EXTRAS: readonly (Omit<SearchEntry, "where"> & {
     words: "restore delete archive",
   },
   {
+    id: "x.prompts",
+    title: "Saved prompts",
+    tab: "conversations",
+    words: "template snippet reuse message slash",
+  },
+  {
+    id: "x.sound",
+    title: "Sound and video",
+    tab: "providers",
+    words:
+      "speech to text to speech read aloud narration voice transcribe recording call dictate dictation microphone whisper film clip elevenlabs engine",
+  },
+  {
+    id: "x.widgets",
+    title: "Widgets",
+    tab: "studios",
+    words: "card home dashboard glance refresh command file",
+  },
+  {
+    id: "x.computers",
+    title: "Other computers",
+    tab: "tools",
+    words:
+      "machine server remote ssh heavy work build run elsewhere laptop host",
+  },
+  {
+    id: "x.updates",
+    title: "Updates",
+    tab: "system",
+    words: "version new release check",
+  },
+  {
     id: "x.licences",
     title: "Open-source licences",
     tab: "about",
@@ -157,9 +187,7 @@ const EXTRAS: readonly (Omit<SearchEntry, "where"> & {
 ];
 
 const titleOf = (tab: PreferenceTab) =>
-  tab === "advanced"
-    ? "General"
-    : (PREFERENCE_TABS.find((item) => item.id === tab)?.title ?? tab);
+  PREFERENCE_TABS.find((item) => item.id === tab)?.title ?? tab;
 
 /** All that can be found while agents run on this program: nothing that leads to what is not shown. */
 export function searchEntries(
@@ -171,9 +199,9 @@ export function searchEntries(
     [PAGE_WORDS[tab], MODE_WORDS[mode][tab]].filter(Boolean).join(" ");
   const pages: SearchEntry[] = PREFERENCE_TABS.map((page) => ({
     id: `page.${page.id}`,
-    title: page.id === "advanced" ? "General" : page.title,
+    title: page.title,
     tab: page.id,
-    where: page.place === "client" ? HERE : "Machine",
+    where: GROUP_TITLES[page.group === "about" ? "app" : page.group],
     words: wordsOf(page.id),
   }));
   const settings: SearchEntry[] = (SETTINGS as readonly SettingDefinition[])
@@ -183,18 +211,14 @@ export function searchEntries(
         countsOn(setting, mode) &&
         !(onClaudeCode && MAY_BE_MISSING.includes(setting.key)),
     )
-    .map((setting) => {
-      const tab =
-        (onClaudeCode ? setting.tabOnClaudeCode : undefined) ?? setting.tab;
-      return {
-        id: `setting.${setting.key}`,
-        title: worded(setting.title),
-        tab,
-        where: titleOf(tab),
-        words: `${setting.description} ${setting.key.replace(/[.]/g, " ")} ${wordsOf(tab)}`,
-        setting: setting.key,
-      };
-    });
+    .map((setting) => ({
+      id: `setting.${setting.key}`,
+      title: worded(setting.title),
+      tab: setting.tab,
+      where: titleOf(setting.tab),
+      words: `${setting.description} ${setting.key.replace(/[.]/g, " ")} ${wordsOf(setting.tab)}`,
+      setting: setting.key,
+    }));
   const extras = EXTRAS.filter((entry) => countsOn(entry, mode)).map(
     ({ runsOn: _runsOn, ...entry }) => ({
       ...entry,
@@ -208,9 +232,7 @@ export function searchEntries(
     where: "Project",
     words: "project model thinking hooks instructions tools skills",
   }));
-  return [...pages, ...settings, ...extras, ...projectPages].filter(
-    ({ tab }) => tab === undefined || tabNow(tab, onClaudeCode) === tab,
-  );
+  return [...pages, ...settings, ...extras, ...projectPages];
 }
 
 /** The entries whose title or words hold every word of the query, titles first. */

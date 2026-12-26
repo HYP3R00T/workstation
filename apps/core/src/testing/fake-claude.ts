@@ -55,11 +55,56 @@ if (args[0] === "auth") {
   process.exit(0);
 }
 if (args[0] === "plugin") {
-  print([{ id: "notes@shop", enabled: true }, { id: "core@builtin" }]);
+  const added = join(home, "plugins-added");
+  if (args[1] === "install") {
+    appendFileSync(added, `${args[2]}\n`);
+    process.exit(0);
+  }
+  const ids = existsSync(added)
+    ? readFileSync(added, "utf8").trim().split("\n")
+    : [];
+  print([
+    { id: "notes@shop", enabled: true, installPath: home },
+    ...ids.map((id) => ({ id, enabled: true, installPath: home })),
+    { id: "core@builtin" },
+  ]);
   process.exit(0);
 }
+type Servers = Record<string, Input>;
+type Config = {
+  mcpServers?: Servers;
+  projects?: Record<string, { mcpServers?: Servers }>;
+};
+const configFile = join(home, ".claude.json");
 if (args[0] === "mcp") {
-  console.log("Checking…\n\nlinear: https://example.com/mcp - ✓ Connected");
+  const config: Config = existsSync(configFile)
+    ? (JSON.parse(readFileSync(configFile, "utf8")) as Config)
+    : {};
+  const local = flag("--scope") === "local";
+  const all = local
+    ? (config.projects?.[process.cwd()]?.mcpServers ?? {})
+    : (config.mcpServers ?? {});
+  if (args[1] === "add-json") {
+    const name = args.at(-2) ?? "";
+    const given = readFileSync(0, "utf8");
+    if (given.includes("refuse-me")) {
+      console.error(`Cannot add ${given}`);
+      process.exit(1);
+    }
+    all[name] = JSON.parse(given) as Input;
+    appendFileSync(
+      join(home, "secrets-given"),
+      `${name} ${process.env.MCP_CLIENT_SECRET ?? ""}\n`,
+    );
+  }
+  if (args[1] === "remove") delete all[args.at(-1) ?? ""];
+  if (local)
+    config.projects = {
+      ...config.projects,
+      [process.cwd()]: { mcpServers: all },
+    };
+  else config.mcpServers = all;
+  writeFileSync(configFile, JSON.stringify(config));
   process.exit(0);
 }
 
@@ -73,6 +118,47 @@ if (resumed !== undefined && !existsSync(resumed)) {
   });
   process.exit(1);
 }
+// The servers it was given, for the control messages: one whose address says so wants a sign-in, until a page is opened.
+const given: Servers = {};
+for (
+  let at = args.indexOf("--mcp-config") + 1;
+  at > 0 && args[at] !== undefined && !args[at]?.startsWith("--");
+  at++
+)
+  Object.assign(
+    given,
+    (JSON.parse(readFileSync(args[at] ?? "", "utf8")) as Config).mcpServers,
+  );
+const signedIn = (name: string) => join(home, `signed-in-${name}`);
+// The account's connectors come after the first answers, as with the real one.
+const ofAccount = join(home, "account-connector");
+let looks = 0;
+const control = ({ subtype, serverName }: Input): Input => {
+  if (subtype === "mcp_authenticate") {
+    if (String(serverName).startsWith("claude.ai "))
+      return { authUrl: "https://claude.ai/start", callbackExpected: false };
+    // A test cannot open the page, so asking is enough.
+    writeFileSync(signedIn(String(serverName)), "");
+    return { authUrl: `https://sign-in.example/${serverName}?state=1` };
+  }
+  looks += 1;
+  return {
+    mcpServers: [
+      ...Object.entries(given).map(([name, config]) => ({
+        name,
+        config,
+        ...(String(config.url).includes("sign-in") &&
+        !existsSync(signedIn(name))
+          ? { status: "needs-auth" }
+          : { status: "connected", tools: [{ name: "look" }] }),
+      })),
+      ...(existsSync(ofAccount) && looks > 2
+        ? [{ name: "claude.ai Gmail", status: readFileSync(ofAccount, "utf8") }]
+        : []),
+    ],
+  };
+};
+
 const session = randomUUID();
 const transcript = resumed ?? join(home, "sessions", `${session}.jsonl`);
 const settings = once
@@ -354,7 +440,19 @@ async function answer(content: unknown): Promise<void> {
 let turn = Promise.resolve();
 createInterface({ input: process.stdin })
   .on("line", (line) => {
-    const { message } = JSON.parse(line) as { message: { content: unknown } };
+    const { message, request, request_id } = JSON.parse(line) as {
+      message: { content: unknown };
+      request?: Input;
+      request_id?: string;
+    };
+    if (request !== undefined) {
+      const response = control(request);
+      print({
+        type: "control_response",
+        response: { subtype: "success", request_id, response },
+      });
+      return;
+    }
     turn = turn.then(() => answer(message.content));
   })
   .on("close", () => void turn.then(() => process.exit(0)));

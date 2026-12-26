@@ -285,11 +285,6 @@ export const ClaudeCodeStatus = z.object({
   method: z.string().optional(),
   /** The owner's own first. The fields above are those of the one in use. */
   accounts: z.array(ClaudeCodeAccount),
-  /** Only when asked for: each is started to see whether it answers, which takes seconds. */
-  servers: z
-    .array(z.object({ name: z.string(), state: z.string() }))
-    .optional(),
-  plugins: z.array(z.object({ name: z.string(), on: z.boolean() })),
 });
 export type ClaudeCodeStatus = z.infer<typeof ClaudeCodeStatus>;
 

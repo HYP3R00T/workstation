@@ -1,4 +1,4 @@
-// Preferences › Application › Desktop app: only in the desktop app, on the owner's own Workstation.
+// Preferences › Behaviour › Desktop app: only in the desktop app, on the owner's own Workstation.
 import type { AboutApp } from "@workstation/protocol";
 import { shownVersion } from "@workstation/protocol/names";
 import {

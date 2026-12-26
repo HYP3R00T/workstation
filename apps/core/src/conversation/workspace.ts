@@ -24,6 +24,7 @@ import {
   type JsonObject,
 } from "../engine/durable.ts";
 import { PROFILES, type Profile } from "../profiles/profiles.ts";
+import type { StudioAnswer } from "./briefing.ts";
 
 /** A conversation as stored: the protocol's, less what Core works out live. */
 export type StoredConversation = Omit<
@@ -58,6 +59,8 @@ export type StoredConversation = Omit<
   mayChange?: { path: string; until: number }[];
   /** The owner has seen that its last run failed: it no longer needs them. Cleared when it runs again. */
   failureSeen?: boolean;
+  /** A studio opened it or wrote in it; and how its last answer ended (host/studio-work.ts). */
+  ofStudio?: { answer?: StudioAnswer };
 };
 
 /** The model picker's provider controls, where set. */

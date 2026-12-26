@@ -1,6 +1,6 @@
 // The one list of switches, for tools, skills and agents at every level: folding groups with a switch for all of each,
 // and a row for each thing with its own. A row is a plain switch, or, at a level that can also follow the machine (a
-// project), a choice of Machine, On and Off. switches.ts says where a change goes.
+// project), a choice of Computer, On and Off. switches.ts says where a change goes.
 import { ListRow, SettingSelect, SwitchGroup } from "@workstation/ui";
 import type { ComponentProps, ReactNode } from "react";
 import type { SwitchChange } from "./switches.ts";
@@ -15,6 +15,8 @@ export type SwitchItem = {
   on: boolean;
   /** It has no working switch: it is shown, but its group neither counts nor changes it. */
   fixed?: boolean;
+  /** It is on or off with what brought it, such as a plugin: no switch, and not counted. */
+  bare?: boolean;
   /** The level's own value beside the machine's: the row offers to follow the machine. */
   follow?: { own: boolean | undefined; machine: boolean };
   /** What the switch is called for screen readers, when the label is not enough. */
@@ -39,7 +41,7 @@ export function countOn(items: readonly SwitchItem[]): {
   on: number;
   of: number;
 } {
-  const own = items.filter((item) => item.fixed !== true);
+  const own = items.filter((item) => item.fixed !== true && item.bare !== true);
   return { on: own.filter((item) => item.on).length, of: own.length };
 }
 
@@ -72,15 +74,20 @@ export function SwitchList({
           {...countOn(group.items)}
           label={`${group.title} ${noun}`}
           switchLabel={`All ${group.title} ${noun}${where}`}
-          onToggle={(on) =>
-            onChange(
-              Object.fromEntries(
-                group.items
-                  .filter((item) => item.fixed !== true)
-                  .map((item) => [item.name, on]),
-              ),
-            )
-          }
+          {...(group.items.length > 0 && group.items.every((item) => item.bare)
+            ? {}
+            : {
+                onToggle: (on: boolean) =>
+                  onChange(
+                    Object.fromEntries(
+                      group.items
+                        .filter(
+                          (item) => item.fixed !== true && item.bare !== true,
+                        )
+                        .map((item) => [item.name, on]),
+                    ),
+                  ),
+              })}
         >
           <SwitchRows
             items={group.shown ?? group.items}
@@ -111,24 +118,26 @@ export function SwitchRows({
         indent={indent}
         {...item.row}
         title={item.label}
-        {...(follow === undefined
-          ? {
-              switchProps: {
-                checked: item.on,
-                disabled: item.fixed === true,
-                label: item.switchLabel ?? item.label,
-                onChange: (on) => onChange({ [item.name]: on }),
-              },
-            }
-          : {
-              trailing: (
-                <FollowSelect
-                  label={item.label}
-                  {...follow}
-                  onChange={(value) => onChange({ [item.name]: value })}
-                />
-              ),
-            })}
+        {...(item.bare === true
+          ? {}
+          : follow === undefined
+            ? {
+                switchProps: {
+                  checked: item.on,
+                  disabled: item.fixed === true,
+                  label: item.switchLabel ?? item.label,
+                  onChange: (on) => onChange({ [item.name]: on }),
+                },
+              }
+            : {
+                trailing: (
+                  <FollowSelect
+                    label={item.label}
+                    {...follow}
+                    onChange={(value) => onChange({ [item.name]: value })}
+                  />
+                ),
+              })}
       />
     );
   });
@@ -153,7 +162,7 @@ function FollowSelect({
         label={label}
         value={own === undefined ? MACHINE : String(own)}
         items={[
-          { value: MACHINE, label: `Machine (${machine ? "On" : "Off"})` },
+          { value: MACHINE, label: `Computer (${machine ? "On" : "Off"})` },
           { value: "true", label: "On" },
           { value: "false", label: "Off" },
         ]}

@@ -3,6 +3,7 @@
 // agent. An agent's tools only narrow the conversation's: a tool that is switched off stays off.
 import type { AgentToolProblem } from "@workstation/protocol";
 import { expandTools } from "../profiles/profiles.ts";
+import { nowNamed } from "../shared/renamed-tools.ts";
 
 /**
  * Claude Code's tool names, lower-cased, and ours. Grep and Glob only read files here, so they map to `read`: a
@@ -33,7 +34,7 @@ export const ruledOut = (
     names?.flatMap((name) => {
       const claude = name.trim().toLowerCase();
       if (claude === "grep" || claude === "glob") return [];
-      return CLAUDE_TOOLS[claude] ?? [name];
+      return CLAUDE_TOOLS[claude] ?? [nowNamed(name)];
     }),
     groupTools,
   );

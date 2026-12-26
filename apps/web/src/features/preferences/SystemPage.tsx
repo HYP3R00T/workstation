@@ -1,6 +1,6 @@
-// Preferences › General, the machine's own page: where Workstation keeps what it makes (Folders), starting at login, backups (Backup), which apps Open in
-// uses (Open in), the browsers signed in to this Core, and the log level
-// (Advanced).
+// Preferences › System, Workstation itself on this computer: its version and updates, your name, starting at login, where
+// it keeps what it makes and what agents may change there (Files), backups, which apps Open in uses, the browsers signed
+// in to this Core, and the log level (Advanced).
 import type { OpenApp } from "@workstation/protocol";
 import {
   Section,
@@ -17,21 +17,27 @@ import { usePreferences } from "@/state/preferences.tsx";
 import { BackupSection } from "./BackupSection.tsx";
 import { FolderRow } from "./FolderRow.tsx";
 import { LoginStartSection } from "./LoginStartSection.tsx";
+import { UpdatesSection } from "./UpdatesSection.tsx";
+import { YouSection } from "./YouSection.tsx";
 
-export function GeneralPage() {
+export function SystemPage({ nickname }: { nickname: string | undefined }) {
   return (
     <div className="flex flex-col gap-10 py-2">
-      <Section title="Folders" info="Where Workstation keeps what it makes.">
+      <UpdatesSection />
+      <YouSection nickname={nickname} />
+      <LoginStartSection />
+      <Section title="Files" info="Where Workstation keeps what it makes.">
         <SettingsGroup>
           <FolderRow
             settingKey="workstation.folder"
             placeholder="~/Workstation"
             info="Your own folder: the coordinator's files, projects, outputs, settings, setup notes and conversations. Name it and keep it anywhere; track it with git or back it up. Only this computer remembers where it is. Takes effect when Core restarts."
           />
-          <DeclaredRows keys={["workstation.versions"]} />
+          <DeclaredRows
+            keys={["workstation.versions", "undo.keep", "agents.wholeHome"]}
+          />
         </SettingsGroup>
       </Section>
-      <LoginStartSection />
       <BackupSection />
       <Section
         title="Open in"

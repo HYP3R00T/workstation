@@ -199,10 +199,7 @@ describe("the image and decision tools", () => {
 
   test("neither is offered until an account has such models", async () => {
     const { id } = await start();
-    assert.match(
-      (await toolState(id, "decide"))?.unavailable ?? "",
-      /connect one/,
-    );
+    assert.equal(await toolState(id, "decide"), undefined);
     const none = await call<ExtraModels>("GET", "/api/extra-models/image");
     assert.deepEqual(none.models, []);
     assert.match(none.missing ?? "", /OpenRouter/);

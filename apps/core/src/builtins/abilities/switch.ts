@@ -11,8 +11,8 @@ import {
 } from "../../engine/durable.ts";
 import { bool, obj, oneOf, opt, str } from "../../engine/schema.ts";
 import { type AdminOps, admin } from "../admin/ops.ts";
-import { askPerson, projectHere, WAITING } from "../agree.ts";
-import { switchHook } from "../hooks/tool.ts";
+import { askPerson, finder, projectHere, WAITING } from "../agree.ts";
+import { switchHook } from "../hooks/hooks.ts";
 import { switchStudio } from "../studios/tool.ts";
 
 const text = (value: string): ToolExecutionResult<never> => ({
@@ -85,11 +85,15 @@ async function flip(
 }
 
 /** What the agent can do with it now, once it is on. */
-const next = (kind: Kind, path: string | undefined): string =>
+const next = (
+  { host }: AdminOps,
+  kind: Kind,
+  path: string | undefined,
+): string =>
   kind === "skill"
     ? `Read ${path} and follow it.`
     : kind === "tool"
-      ? "Load it with `abilities`, by its name, unless you see it already."
+      ? `Load it with ${finder(host)}, by its name, unless you see it already.`
       : "Name it when you start a helper.";
 
 export const switchTool = defineTool({
@@ -132,7 +136,7 @@ export const switchTool = defineTool({
       const what = `${KINDS[kind]} ${name}`;
       if (found === undefined)
         return refusal(
-          `There is no ${what} here. abilities finds what there is.`,
+          `There is no ${what} here.${ops.host.env.claude?.mode.claude === true ? "" : " abilities finds what there is."}`,
         );
       if (found.unavailable !== undefined)
         return refusal(
@@ -143,7 +147,7 @@ export const switchTool = defineTool({
         return refusal("This conversation is in no project.");
       if (where === "conversation" && found.enabled === on)
         return text(
-          `The ${what} is ${on ? "on" : "off"} already. ${on ? next(kind, found.path) : ""}`.trim(),
+          `The ${what} is ${on ? "on" : "off"} already. ${on ? next(ops, kind, found.path) : ""}`.trim(),
         );
       const place = {
         conversation: "in this conversation",
@@ -177,7 +181,7 @@ export const switchTool = defineTool({
         await host.config.prepare(channel.conversation);
       }
       return text(
-        `The ${what} is ${on ? "on" : "off"} ${place}. ${on ? next(kind, found.path) : ""}`.trim(),
+        `The ${what} is ${on ? "on" : "off"} ${place}. ${on ? next(ops, kind, found.path) : ""}`.trim(),
       );
     } catch (error) {
       return refusal(error instanceof Error ? error.message : String(error));

@@ -6,18 +6,19 @@ How the web app looks and behaves, so new work matches. How to build controls an
 
 Use text only when no commonly accepted icon exists. Otherwise a button shows its icon, with an `aria-label` and a tooltip that names the action and its key. `IconButton` takes a required `label` and does both; `components/icon-buttons.test.ts` fails on an icon-sized button without one.
 
-Text stays in menus, in the button that commits a dialog, in answers to an agent's question, in navigation rows, and on the open tab of the toolbox. A settings page's scope (This browser, Machine, Project, Conversation) is also written out, because no common icon names it.
+Text stays in menus, in the button that commits a dialog, in answers to an agent's question, in navigation rows, and on the open tab of the toolbox. Where a settings page is (App, This computer, a project) is also written out, because no common icon names it.
 
 ## Wayfinding
 
 - One icon per area, the same in its navigation entry, its page header and its search results (`TAB_ICONS` in `PreferencesNav.tsx`, `tool-icons.ts` in `features/switches`).
-- Preferences opens on About: what agents run on, which releases this computer gets, and the version. The pages stand from what is set first to what is set seldom.
+- Preferences opens on Models & providers: what agents run on. Its groups, and where a new setting goes, are in [Preferences](preferences.md).
 - Every setting is found by its title in the Preferences search and the command palette.
 - A recommended choice has the `RecommendedMark` icon beside it, never the word.
 - An open list is as wide as its longest option, also where the closed field cuts it off: give a menu a least width (`min-w-…`), never a fixed one. It opens under its field, at the right edge of one that stands on the right (`align="end"`), so it grows into the page.
 - What is chosen in a list where one thing is has the green `ChosenDot` and heavier words, never a tick. Where several can be on, each row has a checkbox. The fill of a row is only for the one the pointer or the keyboard is on.
 - Only what works is shown. A setting that does nothing on the program the agents run on (pi or Claude Code) is left out whole, with its section when that is empty and with its search result; it is not greyed out. Find out in the code what a setting does on each before showing it.
-- Agents, skills, tools, MCP servers, hooks, widgets and studios have one Preferences page each, under Abilities. A thing made from a file shows where the file is and opens it in the editor (`PlaceLine` in `components/OpenIn.tsx`).
+- **Can use**, the plug at the top of a chat, is the one list of what a conversation has: connections, folders, plugins, skills, agents and tools, ten of a kind and then the rest (`features/uses/UsesPanel.tsx`). In a studio it stands over the chat, which keeps what is half written. A new conversation has no plug until its first message; its project's page has the same switches. The setup panel shows only the context and the instructions.
+- Plugins, skills, agents, MCPs, hooks, tools and secrets have one Preferences page each, under Abilities. A thing made from a file shows where the file is and opens it in the editor (`PlaceLine` in `components/OpenIn.tsx`).
 - A tooltip names an icon that has no word, gives a shortcut, or adds a fact that is not on screen; it never repeats the text it sits on. A text that may be cut short shows whole on hover only while it does not fit (`whenCut` on `Hint`).
 - A title does not repeat the navigation. Pages do not open with a paragraph of introduction; explanations go in tooltips.
 
@@ -36,7 +37,7 @@ Below 900px a list and the page chosen from it take turns in the main area, neve
 ## Telling the owner something
 
 - What came of an action the owner just took, or happened elsewhere meanwhile, is a toast: `notify` in `state/notice.ts`, drawn by `components/Toasts.tsx` over the foot of the window on the right. It has one action at most. It goes after 8 seconds, or stays (`stays`) while it needs the owner.
-- News nobody asked for (a conversation asks something, fails or finishes; a new version waits for a restart) goes through `tell` in `state/notifications.ts`, which follows Preferences, Application: in the app, on the desktop, both or neither. With both on, a toast comes while the window is in front and a notification of the computer while it is not. A conversation on screen tells nothing.
+- News nobody asked for (a conversation asks something, fails or finishes; a new version waits for a restart) goes through `tell` in `state/notifications.ts`, which follows Preferences, Behaviour: in the app, on the desktop, both or neither. With both on, a toast comes while the window is in front and a notification of the computer while it is not. A conversation on screen tells nothing.
 - A toast is never the only place: the Inbox, the count in the status bar and "App update ready" keep what it said. A question's toast goes when the question is answered or opened.
 - Work that runs and cannot be measured, such as an update, shows the turning `Spinner` in place of its icon wherever it is named.
 

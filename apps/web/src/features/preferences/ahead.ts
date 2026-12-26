@@ -5,25 +5,31 @@ import type { PreferenceTab } from "@workstation/protocol/settings";
 import { readAhead } from "@/lib/kept.ts";
 
 const READS: Partial<Record<PreferenceTab, readonly string[]>> = {
-  about: ["/api/about", "/api/background-model"],
-  providers: ["/api/background-model"],
+  about: ["/api/about"],
+  providers: [
+    "/api/background-model",
+    "/api/learning",
+    "/api/extra-models/image",
+    "/api/extra-models/decision",
+  ],
   coordinator: ["/api/workspace-folders", "/api/workspace", "/api/tools"],
-  conversations: ["/api/search/meaning", "/api/learning"],
+  conversations: [
+    "/api/search/meaning",
+    "/api/agent-defs",
+    "/api/saved-prompts",
+  ],
+  plugins: ["/api/plugins"],
   agentdefs: ["/api/agent-defs"],
-  prompts: ["/api/saved-prompts"],
   skills: ["/api/skills"],
   tools: [
     "/api/tools",
     "/api/tools/rtk",
     "/api/machine/commands",
-    "/api/background-model",
-    "/api/extra-models/image",
-    "/api/extra-models/decision",
+    "/api/computers",
   ],
   mcp: ["/api/services", "/api/tools"],
-  hooks: ["/api/hooks"],
-  advanced: ["/api/login-start", "/api/backups", "/api/sessions"],
-  computers: ["/api/computers"],
+  hooks: ["/api/hooks", "/api/plugins"],
+  system: ["/api/about", "/api/login-start", "/api/backups", "/api/sessions"],
 };
 
 export const readPreferences = (tab: PreferenceTab): void =>
@@ -37,4 +43,5 @@ export const readProjectSettings = (id: string): void =>
     `/api/agent-defs?project=${id}`,
     `/api/skills?project=${id}`,
     `/api/hooks?project=${id}`,
+    `/api/plugins?project=${id}`,
   ]);

@@ -16,6 +16,7 @@ import type {
 import { readBytes, readOpen } from "../fence/guard.ts";
 import { given } from "../shared/given.ts";
 import { ownerPlaces, projectPlaces } from "../shared/places.ts";
+import { type Plugin, partName, partsOf } from "../shared/plugins.ts";
 import { parseFrontmatter, truthy } from "./frontmatter.ts";
 
 /** A root to look in. */
@@ -32,7 +33,12 @@ type RootSpec = {
 /** Which group a root's skills are listed under. */
 export function groupOf(root: Pick<RootSpec, "label" | "scope">): SkillGroup {
   if (root.scope === "project") return "project";
-  if (root.scope === "custom" || root.scope === "studio") return root.scope;
+  if (
+    root.scope === "custom" ||
+    root.scope === "studio" ||
+    root.scope === "plugin"
+  )
+    return root.scope;
   if (root.label.startsWith("Claude")) return "claude";
   const byLabel: Record<string, SkillGroup> = {
     Workstation: "agnostic",
@@ -47,7 +53,11 @@ export function groupOf(root: Pick<RootSpec, "label" | "scope">): SkillGroup {
 }
 
 /** A found skill, with the folder it lives in. */
-export type FoundSkill = SkillInfo & { dir: string };
+export type FoundSkill = SkillInfo & {
+  dir: string;
+  /** Its text has commands Claude Code would run by itself, outside the fence (claude-code/own-skills.ts). */
+  startsPrograms?: boolean;
+};
 
 export type SkillScan = { skills: FoundSkill[]; roots: SkillRoot[] };
 
@@ -77,7 +87,13 @@ export function listingLine(
   description = skill.description,
 ): string {
   const folder = basename(dirname(skill.path));
-  return `- ${skill.name}: ${oneLine(description)}${folder === skill.name ? "" : ` (in ${folder}/)`}`;
+  const where =
+    basename(skill.path) !== "SKILL.md"
+      ? ` (${folder}/${basename(skill.path)})`
+      : folder === skill.name
+        ? ""
+        : ` (in ${folder}/)`;
+  return `- ${skill.name}: ${oneLine(description)}${where}`;
 }
 
 /** The folder a skill's own folder is in: the heading its line goes under. */
@@ -277,9 +293,16 @@ function cardOf(fields: Record<string, string>): AbilityCard | undefined {
   return Object.keys(card).length === 0 ? undefined : card;
 }
 
+/** Whether its text has a command in the form that Claude Code runs before the model sees it, or anything close. */
+export const startsPrograms = (text: string): boolean =>
+  /!\s*`|`{3,}\s*!/.test(text);
+
 /** Reads one skill's `SKILL.md`; a skill that cannot be used comes back with a problem. */
-async function readSkill(dir: string, root: RootSpec): Promise<FoundSkill> {
-  const path = join(dir, "SKILL.md");
+async function readSkill(
+  dir: string,
+  root: RootSpec,
+  path = join(dir, "SKILL.md"),
+): Promise<FoundSkill> {
   const base: FoundSkill = {
     name: basename(dir),
     description: "",
@@ -325,6 +348,7 @@ async function readSkill(dir: string, root: RootSpec): Promise<FoundSkill> {
     modelInvocable: !truthy(parsed.fields["disable-model-invocation"]),
     ...(parsed.fields.context?.trim() === "fork" ? { fork: true } : {}),
     ...given({ card: cardOf(parsed.fields) }),
+    ...(startsPrograms(text) ? { startsPrograms: true } : {}),
     ...(parsed.fields.agent?.trim()
       ? { agent: parsed.fields.agent.trim() }
       : {}),
@@ -388,6 +412,48 @@ export async function scanSkills(
     }
   }
   return { skills, roots: rootInfo };
+}
+
+/** The skills of the plugins there are, each under its plugin's name, so that none hides another. */
+export async function pluginSkills(
+  plugins: readonly Plugin[],
+): Promise<FoundSkill[]> {
+  const all = await Promise.all(
+    plugins.map(async (plugin) => {
+      const { skills, commands } = await partsOf(plugin);
+      const root: RootSpec = {
+        path: plugin.folder,
+        scope: "plugin",
+        label: plugin.id,
+        active: true,
+      };
+      const read = async (dir: string, path?: string) => {
+        const found = await readSkill(dir, root, path);
+        const name = partName(plugin.id, path ?? dir);
+        // Claude Code's commands need neither front matter nor a description.
+        const command = path !== undefined && found.bytes <= MAX_SKILL_BYTES;
+        return {
+          ...found,
+          name,
+          plugin: plugin.id,
+          ...(command
+            ? {
+                status: "ok" as const,
+                problem: undefined,
+                description: found.description || name,
+              }
+            : {}),
+        };
+      };
+      const found = await Promise.all([
+        ...skills.map((dir) => read(dir)),
+        ...commands.map((path) => read(dirname(path), path)),
+      ]);
+      const taken = new Set<string>();
+      return found.filter(({ name }) => !taken.has(name) && taken.add(name));
+    }),
+  );
+  return all.flat();
 }
 
 /** The files in a skill's folder, relative to it, for the Skills page. */

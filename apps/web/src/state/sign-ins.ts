@@ -1,5 +1,5 @@
 // New sign-ins that wait until the owner allows them here, and browsers that ask to be signed in, as Core's live line
-// tells them (Preferences › General, and features/account/SignInAsks.tsx).
+// tells them (Preferences › System, and features/account/SignInAsks.tsx).
 import type { Session, SignInAsk } from "@workstation/protocol";
 import { useSyncExternalStore } from "react";
 

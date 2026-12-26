@@ -40,7 +40,7 @@ There is one way, `workstation update`. It brings every part that is installed t
 
 A new version is tried first, and a backup is made. When it does not run well, the one from before comes back by itself. `workstation back` does it by hand.
 
-`workstation channel stable` or `dev`, or the switch at the top of Preferences › About, says which versions count:
+`workstation channel stable` or `dev`, or the switch at the top of Preferences › System, says which versions count:
 
 - **Stable**: the ones that proved themselves.
 - **Dev**: every change once it is merged.
@@ -53,7 +53,7 @@ Both come from GitHub. An app that was installed from its source goes over to th
 2. When the owner is content they tell Athena, who asks for the merge into `main` on one card.
 3. The merge has GitHub make a dev version: every part, with one version and its notes.
 4. Whoever chose Dev gets the notice, updates, and uses it with their real work.
-5. When it proves itself, the owner tells Athena, who asks on a card whether it is a patch, a minor or a major version (`admin_release`). GitHub then makes the stable version from the same commit, and everyone gets it.
+5. When it proves itself, the owner tells Athena, who asks on a card whether it is a patch, a minor or a major version (`admin_dev`, release). GitHub then makes the stable version from the same commit, and everyone gets it.
 
 ## What only a developer has
 

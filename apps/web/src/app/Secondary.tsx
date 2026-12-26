@@ -78,6 +78,7 @@ export function Secondary({
         <PreferencesNav
           coordinator={conversation.workspace?.profile}
           tab={tab}
+          status={conversation.status}
           projects={conversation.workspace?.projects ?? []}
           onTab={(next) => {
             shell.openPreferences(next);

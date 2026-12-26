@@ -175,6 +175,11 @@ export class Runs extends HostPart {
         void this.readFailures(stopped).then((found) => {
           for (const [id, failure] of found) {
             void this.#logAnswer(id, failure, before.get(id)?.since);
+            void this.host.studioWork.ended(id, failure).catch((error) =>
+              this.env.log.warn("could not keep how a studio's work ended", {
+                error,
+              }),
+            );
             this.onEnded(
               id,
               failure === undefined || failure.reason === "aborted"

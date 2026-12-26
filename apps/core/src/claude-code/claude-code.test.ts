@@ -155,10 +155,7 @@ afterAll(async () => {
 });
 
 test("Preferences shows the installed program, its account and what it brings", async () => {
-  const { body } = await request<ClaudeCodeStatus>(
-    "GET",
-    "/api/claude-code?servers",
-  );
+  const { body } = await request<ClaudeCodeStatus>("GET", "/api/claude-code");
   assert.deepEqual(
     { ...body, command: undefined },
     {
@@ -177,8 +174,6 @@ test("Preferences shows the installed program, its account and what it brings", 
           plan: "max",
         },
       ],
-      servers: [{ name: "linear", state: "Connected" }],
-      plugins: [{ name: "notes@shop", on: true }],
     },
   );
 });
@@ -222,10 +217,28 @@ test("it is told of the skills that ship with Workstation, with nothing set up i
     started[started.indexOf("--append-system-prompt-file") + 1] ?? "",
     "utf8",
   );
-  const shipped = join(CODE, "skills");
-  assert.ok(told.includes(`In ${shipped}:\n`));
-  for (const name of readdirSync(shipped))
-    assert.ok(told.includes(`\n- ${name}: `), name);
+  // As skills of its own, which it lists by itself.
+  const shipped = readdirSync(join(CODE, "skills"));
+  for (const name of shipped) assert.ok(!told.includes(`\n- ${name}: `), name);
+  const given = started[started.lastIndexOf("--plugin-dir") + 1] ?? "";
+  assert.deepEqual(readdirSync(join(given, "skills")).sort(), shipped.sort());
+});
+
+test("a skill named in a message is called, and one that is off is given as its text", async () => {
+  const id = await make();
+  const called = await tell(id, "Use $workstation for this.");
+  assert.match(called, /Use \$workstation for this\./);
+  assert.match(called, /the skill ws:workstation by name/);
+  assert.doesNotMatch(called, /<skill/);
+  await request("PUT", `/api/conversations/${id}/skills`, {
+    skills: { workstation: false },
+  });
+  const pasted = await tell(id, "And $workstation again.");
+  assert.doesNotMatch(pasted, /ws:workstation/);
+  assert.match(pasted, /<skill/);
+  const given = starts().at(-1) ?? [];
+  const plugin = given[given.lastIndexOf("--plugin-dir") + 1] ?? "";
+  assert.ok(!readdirSync(join(plugin, "skills")).includes("workstation"));
 });
 
 test("a file outside the folders agents may change is refused, and stays as it was", async () => {
@@ -461,7 +474,10 @@ test("what Preferences says of thinking, Core's small jobs, summaries and tries 
   await set({ "models.background": "claude-code/claude-opus-5-6" });
   assert.equal((await small()).using, "claude-code/claude-opus-5-6");
   await set({ "models.background": "off" });
-  assert.match((await small()).missing ?? "", /Preferences, About$/);
+  assert.match(
+    (await small()).missing ?? "",
+    /Preferences, Models & providers$/,
+  );
   await set({ "models.background": null });
 
   await set({ "models.summaries": "claude-code/claude-fable-5-2" });

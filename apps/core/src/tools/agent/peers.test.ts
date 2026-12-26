@@ -85,7 +85,7 @@ test("a worker messages one beside it, and only one that runs", async () => {
     ).body.groups
       .flatMap((group) => group.tools)
       .find((tool) => tool.name === "message_worker");
-    assert.equal(own?.unavailable, "Only for workers");
+    assert.equal(own, undefined);
   } finally {
     await s.close();
   }

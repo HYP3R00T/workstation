@@ -161,6 +161,7 @@ export async function startCore(
         : rtk.rewrite(command);
     const { claude, mode } = await openClaudeCode({
       folder: home.claudeCode,
+      shared: home.staging,
       accounts: home.claudeAccounts,
       preferences,
       shorten,
@@ -218,7 +219,6 @@ export async function startCore(
         isSubscription: (id) => signIns.isSubscription(id),
         builtin: signIns.defaultModel.provider,
         mine: (setting) => mode.ref(setting),
-        page: () => (mode.claude ? "About" : "Models & providers"),
       },
       (key) => String(preferences.value(key) ?? ""),
     );
@@ -263,7 +263,10 @@ export async function startCore(
       defaultModel: providers.defaultModel,
       subscriptions: () => subscriptions.line(),
       spending,
-      stubToolLineDelayMs: options.stubToolLineDelayMs ?? 15,
+      stubToolLineDelayMs:
+        options.scripted === true
+          ? (options.stubToolLineDelayMs ?? 15)
+          : undefined,
       background: () => background.chosen(),
       decisions: extras,
       learner: () => learner.chosen(),
@@ -371,7 +374,7 @@ export async function startCore(
       subscriptions.spent(CLAUDE_CODE, tokens);
     opened.history.settings = () => preferences.get().values;
     begun.push(preferences.subscribe(() => opened.history.look()));
-    // Athena's admin_usage reads the daily totals too.
+    // Athena's trace (usage) reads the daily totals too.
     if (admin.ops !== undefined)
       admin.ops.usageDays = (count) => usageDays.list(count);
     const widgets = await WidgetHost.open({
@@ -439,6 +442,7 @@ export async function startCore(
       extras,
       media,
       claudeCode: claude.program,
+      connections: claude.connections,
       background,
       terminals,
       secrets,

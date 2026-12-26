@@ -2,7 +2,7 @@
 name: build-studio
 description: 'Build or change a studio, a small app inside Workstation for work such as editing videos or tracking reading, or a widget on Home for something to see at a glance.'
 metadata:
-  version: "1.27.0"
+  version: "1.27.1"
 ---
 
 # Build a studio
@@ -59,7 +59,7 @@ What to know:
 - **Outside services.** The screens can load nothing from other sites. Ask them from the Core part.
 - **Screens.** They fill the window between the rail and the status bar, and Workstation draws nothing around them: a studio with several screens draws its own navigation, with `ctx.open(screen)`. A small message pill floats at the bottom, and the person can move it: let what scrolls end about 80 px early, and keep fixed controls away from the middle of the bottom edge. The look is the studio's own: choose colors, fonts, layout and structure for what it is for, and write its components, such as a board or a calendar, in its folder. `@workstation/ui` and the theme's colors are there when the person wants it to look like the app. Either way it must be readable in light and dark surroundings, and on a narrow screen. Show what is happening, what failed and why, and what to do when there is nothing yet. Prefer a clear icon to a line of explanation, and give every button and field a name (`aria-label`).
 - **Packages.** Do without where you can. If one is needed, add it with a package.json in the studio's own folder. Someone who installs the studio from a link gets no packages, so commit what the bundle needs, or do without.
-- **Sharing it.** Its code in a git repository can be installed from the link (`studios` with action `install`). When the person asks to publish it, run `studios` with action `check` first, mend what it finds, and tell them what is left. Then ask with `ask_human`: the repository, who can see it, and what the check still says. Only after that yes, copy the files the check named into a new folder, commit them there and push, so that no older version goes along. Raise `version` in `studio.json` with each change they publish. They can also do it without you: Preferences, Studios, Share.
+- **Sharing it.** Its code in a git repository can be installed from the link (`studios` with action `install`). When the person asks to publish it, run `studios` with action `check` first, mend what it finds, and tell them what is left. Then ask with `ask_human`: the repository, who can see it, and what the check still says. Only after that yes, copy the files the check named into a new folder, commit them there and push, so that no older version goes along. Raise `version` in `studio.json` with each change they publish. They can also do it without you: Preferences, Studios & widgets, Share.
 - **Agents.** Give the studio a tool where an agent could help, such as making a cut the person described. Its tools are on in the conversations of its own project. When the person wants them elsewhere, such as in the main chat, use `studios` with action `offer`.
 
 ### More than screens and tools
@@ -68,11 +68,11 @@ A studio can also bring other parts, and can be only those, with no code. Name t
 
 - `skills`, `agents`, `hooks`, `tools`, `mcp`: folders in the studio, written as everywhere else (skill `workstation`). Use a skill for knowledge, not a tool.
 - `widgets`: cards for Home and projects' pages, for what the person wants to see without opening the studio. Name each in `studio.json` with a title, a Lucide `icon`, a `size` and its `file`, such as `widgets/open.astro`: an Astro component, written as under "A widget", without the `export const` lines. `await widget.read("/items")` reads the studio's own route, the widget is drawn again when the data changes, and `data-answer` sends its value to the route `POST /widgets/<id>`. Unlike one the web part draws with `ctx.widgets.add(id, component)`, such a file lets the studio shut down while the widget stays on show, so use that way only for what a file cannot do. Then put it on Home with the `widgets` tool.
-- `settings`: what the person sets in Preferences, Studios, such as a size or an account's key (`"type": "secret"`). Read them with `ctx.settings.get`. Never ask for a key in the chat.
+- `settings`: what the person sets in Preferences, Studios & widgets, such as a size or an account's key (`"type": "secret"`). Read them with `ctx.settings.get`. Never ask for a key in the chat.
 - `commands`: entries in the command palette that open a screen or send a prompt.
 - `schedules`: prompts at a time. They, and hooks, stay off until the person switches them on: say where (Schedules; Preferences, Hooks).
 - `providers`: models at an address that speaks OpenAI's format.
-- Models for speech or video, in code: `ctx.engines.add({ id, name, hears, speaks, films })`, with the service under `network` and its key as a secret setting. They serve all of Workstation once the person picks them in Preferences, Sound & video: tell them. Give the real price, which they see before a video is made.
+- Models for speech or video, in code: `ctx.engines.add({ id, name, hears, speaks, films })`, with the service under `network` and its key as a secret setting. They serve all of Workstation once the person picks them in Preferences, Models & providers: tell them. Give the real price, which they see before a video is made.
 
 ## 5. Try it
 

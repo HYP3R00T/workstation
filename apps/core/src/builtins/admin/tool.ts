@@ -28,15 +28,21 @@ export const refusal = (value: string): ToolExecutionResult<never> => ({
   isError: true as const,
 });
 
+/** An argument this action cannot do without. */
+export function need<T>(value: T | undefined, what: string): T {
+  if (value === undefined) throw new Error(`Give ${what}.`);
+  return value;
+}
+
 type ToolArgs<Params extends object> = Parameters<
   ToolRegistration<Params>["execute"]
 >[0];
 
-type ToolApi = Parameters<ToolRegistration["execute"]>[1];
+export type ToolApi = Parameters<ToolRegistration["execute"]>[1];
 
-type ToolContext = Parameters<ToolRegistration["execute"]>[2];
+export type ToolContext = Parameters<ToolRegistration["execute"]>[2];
 
-type ToolResult = Awaited<ReturnType<ToolRegistration["execute"]>>;
+export type ToolResult = Awaited<ReturnType<ToolRegistration["execute"]>>;
 
 /** An admin tool as this file writes one: how the Tools page lists it, and what it does once the call may go on. */
 type AdminTool<Args extends object> = Omit<
@@ -124,7 +130,7 @@ export function adminTool<Args extends object>({
 }
 
 /** Why Admin mode stops this call, or undefined when it may go on. Too low, it parks and asks the owner on a card. */
-async function blockedByMode(
+export async function blockedByMode(
   required: Exclude<AdminMode, "off">,
   ops: AdminOps,
   api: ToolApi,

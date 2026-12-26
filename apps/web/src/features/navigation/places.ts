@@ -31,6 +31,21 @@ const AREAS = [
 ] as const;
 const enc = encodeURIComponent;
 
+/** Older links still land: these pages got another name or became part of another. */
+const MOVED: Readonly<Record<string, PreferenceTab>> = {
+  application: "behaviour",
+  notifications: "behaviour",
+  advanced: "system",
+  runson: "providers",
+  sound: "providers",
+  prompts: "conversations",
+  instructions: "conversations",
+  memory: "conversations",
+  personalization: "coordinator",
+  computers: "tools",
+  widgets: "studios",
+};
+
 export function hashOf(place: Place): string {
   switch (place.kind) {
     case "area":
@@ -71,19 +86,7 @@ export function placeOf(hash: string): Place | undefined {
   if (first === "preferences") {
     if (second === "project" && third !== undefined)
       return { kind: "preferences", tab: "appearance", project: third };
-    // Older links still land: these pages became part of others.
-    const name =
-      second === "notifications"
-        ? "application"
-        : second === "runson"
-          ? "about"
-          : second === "instructions"
-            ? "prompts"
-            : second === "personalization"
-              ? "coordinator"
-              : second === "memory"
-                ? "conversations"
-                : second;
+    const name = MOVED[second ?? ""] ?? second;
     const tab = PREFERENCE_TABS.find((item) => item.id === name)?.id;
     return tab === undefined ? undefined : { kind: "preferences", tab };
   }

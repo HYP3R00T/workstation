@@ -4,67 +4,44 @@
 import { checkTheme, validAccent } from "./themes.ts";
 
 /**
- * The Preferences categories, in order. `client` ones are about this client (a browser, later the desktop app)
- * and stay in it; `machine` ones are about one machine's Core and are stored there, so each machine has its own.
+ * The pages of Preferences, in order. `client` ones are about this app (a browser, or the desktop app) and stay in it;
+ * `machine` ones are about one computer's Core and are stored there, so each computer has its own. The app names no
+ * computer, and About is the product. The design note is docs/designs/preferences.md.
  */
 export const PREFERENCE_TABS = [
-  /** The page Preferences opens on, above the groups; machine-wide, since it names Core's version. */
-  { id: "about", title: "About", place: "machine", group: "top" },
-  { id: "appearance", title: "Appearance", place: "client", group: "client" },
-  /** The app itself: notifications, and the screen while agents work. */
-  {
-    id: "application",
-    title: "Application",
-    place: "client",
-    group: "client",
-  },
-  { id: "keyboard", title: "Shortcuts", place: "client", group: "client" },
+  { id: "appearance", title: "Appearance", place: "client", group: "app" },
+  { id: "behaviour", title: "Behaviour", place: "client", group: "app" },
+  { id: "keyboard", title: "Shortcuts", place: "client", group: "app" },
+  { id: "system", title: "System", place: "machine", group: "computer" },
   {
     id: "providers",
     title: "Models & providers",
     place: "machine",
-    group: "agents",
+    group: "computer",
   },
-  /** Shown under the coordinator's own name. */
-  {
-    id: "coordinator",
-    title: "Coordinator",
-    place: "machine",
-    group: "agents",
-  },
-  { id: "prompts", title: "Saved prompts", place: "machine", group: "agents" },
   {
     id: "conversations",
     title: "Conversations",
     place: "machine",
-    group: "agents",
+    group: "computer",
   },
-  /** One page for each kind of thing that is made or added, with its files and switches. */
-  { id: "agentdefs", title: "Agents", place: "machine", group: "abilities" },
+  /** What agents can use, a page for each kind: docs/designs/abilities.md. */
+  { id: "plugins", title: "Plugins", place: "machine", group: "abilities" },
   { id: "skills", title: "Skills", place: "machine", group: "abilities" },
-  { id: "tools", title: "Tools", place: "machine", group: "abilities" },
-  { id: "mcp", title: "MCP servers", place: "machine", group: "abilities" },
+  { id: "agentdefs", title: "Agents", place: "machine", group: "abilities" },
+  { id: "mcp", title: "MCPs", place: "machine", group: "abilities" },
   { id: "hooks", title: "Hooks", place: "machine", group: "abilities" },
-  { id: "sound", title: "Sound & video", place: "machine", group: "abilities" },
-  { id: "widgets", title: "Widgets", place: "machine", group: "abilities" },
-  { id: "studios", title: "Studios", place: "machine", group: "abilities" },
-  /** "advanced" is the General page of the machine. */
-  { id: "advanced", title: "General", place: "machine", group: "machine" },
-  { id: "secrets", title: "Secrets", place: "machine", group: "machine" },
+  { id: "tools", title: "Tools", place: "machine", group: "abilities" },
+  { id: "secrets", title: "Secrets", place: "machine", group: "abilities" },
+  /** Shown under the coordinator's own name. */
+  { id: "coordinator", title: "Athena", place: "machine", group: "computer" },
   {
-    id: "computers",
-    title: "Other computers",
+    id: "studios",
+    title: "Studios & widgets",
     place: "machine",
-    group: "machine",
+    group: "computer",
   },
-] as const;
-/** The nav's groups, by what the person is doing: this browser, shaping the agents, what they have to work
- * with, or running this machine. */
-export const PREFERENCE_GROUPS = [
-  { id: "client", title: "This browser" },
-  { id: "agents", title: "Agents" },
-  { id: "abilities", title: "Abilities" },
-  { id: "machine", title: "Machine" },
+  { id: "about", title: "About", place: "product", group: "about" },
 ] as const;
 export type PreferenceTab = (typeof PREFERENCE_TABS)[number]["id"];
 
@@ -127,8 +104,6 @@ type Base = {
    * Its value stays. Absent: it counts on both.
    */
   runsOn?: RunsOn;
-  /** The page it stands on while agents run on Claude Code, for one whose own page is not shown there. */
-  tabOnClaudeCode?: PreferenceTab;
   /** Only the owner changes it, in Preferences: no agent may, whatever its Admin mode. */
   ownerOnly?: boolean;
   /**
@@ -172,7 +147,7 @@ export const BACKGROUND_OFF = "off";
 export const SETTINGS = [
   {
     key: "agents.runsOn",
-    tab: "about",
+    tab: "providers",
     title: "Agents run on",
     description:
       "Claude Code: the one installed here, with its own sign-in. pi: the providers you connect. A running answer ends where it began; the next message goes to the other.",
@@ -190,7 +165,7 @@ export const SETTINGS = [
   },
   {
     key: "claudeCode.model",
-    tab: "about",
+    tab: "conversations",
     title: "Model for new conversations",
     description:
       "What a new conversation starts with on Claude Code. Each conversation can have another.",
@@ -209,7 +184,7 @@ export const SETTINGS = [
   },
   {
     key: "claudeCode.account",
-    tab: "about",
+    tab: "providers",
     title: "Claude account",
     description:
       "The account Claude Code answers with. A running answer ends on the one it began on; the next message goes on with the other.",
@@ -226,7 +201,7 @@ export const SETTINGS = [
   },
   {
     key: "claudeCode.command",
-    tab: "about",
+    tab: "providers",
     title: "Claude Code's program",
     description:
       "The path of the `claude` command. Empty: the one your terminal starts.",
@@ -242,7 +217,7 @@ export const SETTINGS = [
   },
   {
     key: "notifications.inApp",
-    tab: "application",
+    tab: "behaviour",
     title: "In the app",
     description:
       "A short message in the corner of the window when another conversation asks you something, fails or finishes, or a new version needs a restart.",
@@ -252,7 +227,7 @@ export const SETTINGS = [
   },
   {
     key: "notifications.desktop",
-    tab: "application",
+    tab: "behaviour",
     title: "On the desktop",
     description:
       "The same news as a notification of your computer. With both on, it comes only while you are in another window.",
@@ -262,7 +237,7 @@ export const SETTINGS = [
   },
   {
     key: "notifications.tabCount",
-    tab: "application",
+    tab: "behaviour",
     title: "Count in the tab title",
     description:
       'Shows how many conversations wait on you or failed, as in "(2) Workstation".',
@@ -272,7 +247,7 @@ export const SETTINGS = [
   },
   {
     key: "application.keepAwake",
-    tab: "application",
+    tab: "behaviour",
     title: "Keep the screen awake",
     description:
       "While an agent works, the screen stays on. It holds only while this tab is visible.",
@@ -298,7 +273,7 @@ export const SETTINGS = [
   },
   {
     key: "appearance.composerHint",
-    tab: "appearance",
+    tab: "behaviour",
     title: "Hint under the message box",
     description:
       "While the box is empty: how to send, and the symbols that open commands, agents, skills and files.",
@@ -342,7 +317,7 @@ export const SETTINGS = [
   },
   {
     key: "appearance.openAtStart",
-    tab: "appearance",
+    tab: "behaviour",
     title: "Open at start",
     description:
       "What this browser shows when Workstation opens without an address: Home, or the place you were last.",
@@ -357,7 +332,7 @@ export const SETTINGS = [
   },
   {
     key: "appearance.sendWith",
-    tab: "appearance",
+    tab: "behaviour",
     title: "Send with",
     description: "The other one adds a new line.",
     place: "client",
@@ -371,7 +346,7 @@ export const SETTINGS = [
   },
   {
     key: "appearance.spellCheck",
-    tab: "appearance",
+    tab: "behaviour",
     title: "Spell check",
     description:
       "Underlines misspellings while you type. Inline code, code blocks and chips are never checked.",
@@ -427,7 +402,6 @@ export const SETTINGS = [
     key: "models.background",
     was: "chat.titleModel",
     tab: "providers",
-    tabOnClaudeCode: "about",
     title: "Background model",
     description:
       "Names conversations, and decides when you have no decision model. Empty: a small model of your accounts. Off: none of these ask a model.",
@@ -467,7 +441,7 @@ export const SETTINGS = [
   },
   {
     key: "tools.imageModel",
-    tab: "tools",
+    tab: "providers",
     title: "Draw pictures with",
     description:
       "The image model generate_image uses, as provider/model. Empty: Core picks one your accounts have.",
@@ -481,7 +455,7 @@ export const SETTINGS = [
   },
   {
     key: "tools.decisionModel",
-    tab: "tools",
+    tab: "providers",
     title: "Decide with",
     description:
       "The decision model decide uses, as provider/model. Empty: Core picks one your accounts have.",
@@ -496,7 +470,7 @@ export const SETTINGS = [
   },
   {
     key: "models.defaultModel",
-    tab: "providers",
+    tab: "conversations",
     runsOn: "pi",
     title: "Model",
     description:
@@ -511,8 +485,7 @@ export const SETTINGS = [
   },
   {
     key: "models.defaultThinking",
-    tab: "providers",
-    tabOnClaudeCode: "about",
+    tab: "conversations",
     title: "Thinking",
     description:
       "How hard a new conversation's model thinks before answering. Same as last: the level you used last.",
@@ -550,7 +523,6 @@ export const SETTINGS = [
   {
     key: "models.summaries",
     tab: "providers",
-    tabOnClaudeCode: "about",
     title: "Summaries",
     description:
       "What summarizes the older messages of a long conversation, as provider/model. Empty: the conversation's own.",
@@ -588,7 +560,6 @@ export const SETTINGS = [
   {
     key: "spending.day",
     tab: "providers",
-    tabOnClaudeCode: "about",
     title: "Paid keys, per day",
     description:
       "At this much, work without you waits and your next message asks first. The Inbox lets it go on. Counted from list prices; a model without a price counts as nothing.",
@@ -611,7 +582,6 @@ export const SETTINGS = [
   {
     key: "spending.month",
     tab: "providers",
-    tabOnClaudeCode: "about",
     title: "Paid keys, per month",
     description: "The same for a calendar month.",
     place: "machine",
@@ -633,7 +603,6 @@ export const SETTINGS = [
   {
     key: "spending.share",
     tab: "providers",
-    tabOnClaudeCode: "about",
     title: "Subscriptions, without you",
     description:
       "Once this much of a subscription is used, by you or by agents, work without you waits until it resets. The rest stays for your own messages.",
@@ -789,7 +758,7 @@ export const SETTINGS = [
   },
   {
     key: "workstation.folder",
-    tab: "advanced",
+    tab: "system",
     title: "Workstation folder",
     description:
       "Your own folder: the coordinator's files, projects, conversations' outputs, settings, setup notes and the conversation store. Name it and keep it anywhere, track it with git or back it up; this computer only remembers where it is. WORKSTATION_DATA overrides it. Takes effect when Core restarts.",
@@ -804,7 +773,7 @@ export const SETTINGS = [
   },
   {
     key: "workstation.versions",
-    tab: "advanced",
+    tab: "system",
     title: "Keep versions",
     description:
       "Commits what agents change in your folder with git, after each turn. Makes the folder a repository if it is not one. On this computer only; nothing is pushed.",
@@ -818,7 +787,7 @@ export const SETTINGS = [
   },
   {
     key: "onboarding.done",
-    tab: "advanced",
+    tab: "system",
     title: "Onboarding finished",
     description:
       "Whether this computer's first-run questions were answered or skipped. Off: they show the next time Workstation opens.",
@@ -832,7 +801,7 @@ export const SETTINGS = [
   },
   {
     key: "openIn.terminal",
-    tab: "advanced",
+    tab: "system",
     title: "Terminal",
     description: "Opened by Open in terminal. Empty: the first one found.",
     place: "machine",
@@ -846,7 +815,7 @@ export const SETTINGS = [
   },
   {
     key: "openIn.editor",
-    tab: "advanced",
+    tab: "system",
     title: "Editor",
     description: "Opened by Open in editor. Empty: the first one found.",
     place: "machine",
@@ -1038,7 +1007,6 @@ export const SETTINGS = [
   {
     key: "agent.retries",
     tab: "providers",
-    tabOnClaudeCode: "about",
     title: "Retries after a model error",
     description:
       "How often a failed request to the model is tried again, waiting longer each time, before the answer fails.",
@@ -1107,7 +1075,7 @@ export const SETTINGS = [
   },
   {
     key: "logging.level",
-    tab: "advanced",
+    tab: "system",
     title: "Log level",
     description: "Core's log, in ~/.workstation/logs.",
     place: "machine",
@@ -1173,7 +1141,7 @@ export const SETTINGS = [
   },
   {
     key: "learning.model",
-    tab: "conversations",
+    tab: "providers",
     title: "Learning model",
     description:
       "Reads your work to learn from it. Empty: the cheapest small model of your accounts.",
@@ -1235,7 +1203,7 @@ export const SETTINGS = [
   },
   {
     key: "backup.daily",
-    tab: "advanced",
+    tab: "system",
     title: "Daily backup",
     description: "How many are kept. Ones you make yourself always stay.",
     place: "machine",
@@ -1255,7 +1223,7 @@ export const SETTINGS = [
   },
   {
     key: "backup.folder",
-    tab: "advanced",
+    tab: "system",
     title: "Backup folder",
     description: "Empty: ~/.workstation/backups. Another disk is safer.",
     place: "machine",
@@ -1269,7 +1237,7 @@ export const SETTINGS = [
   },
   {
     key: "agents.wholeHome",
-    tab: "conversations",
+    tab: "system",
     title: "Agents may change my whole home folder",
     description:
       "Without asking. They could then also change files that start programs outside Workstation's fence.",
@@ -1283,7 +1251,7 @@ export const SETTINGS = [
   },
   {
     key: "undo.keep",
-    tab: "conversations",
+    tab: "system",
     title: "Undo what agents change",
     description:
       "Keeps copies of changed files for two weeks, on this computer. Not files your project ignores, or over 10 MB.",
@@ -1295,7 +1263,7 @@ export const SETTINGS = [
   },
   {
     key: "updates.channel",
-    tab: "about",
+    tab: "system",
     title: "Updates you get",
     description:
       "Stable: versions that proved themselves. Dev: every change, often several a day. From Dev, Stable begins with the next stable version.",

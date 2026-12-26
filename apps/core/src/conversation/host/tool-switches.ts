@@ -9,6 +9,8 @@ import type {
 import { ADMIN_TOOLS, isAdminTool } from "../../builtins/kernel.ts";
 import type { Profile } from "../../profiles/profiles.ts";
 import { given } from "../../shared/given.ts";
+import { pluginSwitch } from "../../shared/plugins.ts";
+import { currentSwitches, nowNamed } from "../../shared/renamed-tools.ts";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
 import { readOrigin, toolOrigin } from "../../tools/origins.ts";
@@ -27,6 +29,8 @@ export const SIDE_LACKS: readonly string[] = [
   "generate_image",
 ];
 
+type Switched = Readonly<Record<string, boolean>> | undefined;
+
 export class ToolSwitches extends HostPart {
   /**
    * Which admin tools are on for a conversation. A profile that switches them on has them by default (Athena, and a
@@ -38,9 +42,10 @@ export class ToolSwitches extends HostPart {
   #adminSwitches(
     state: WorkspaceState,
     conversation: StoredConversation,
+    levels: { project?: Switched; conversation?: Switched },
   ): Record<string, boolean> {
     const own = Object.fromEntries(
-      Object.entries(conversation.tools ?? {}).filter(([name]) =>
+      Object.entries(levels.conversation ?? {}).filter(([name]) =>
         isAdminTool(name),
       ),
     );
@@ -55,7 +60,7 @@ export class ToolSwitches extends HostPart {
     );
     if (this.#profileOn(profile).has(ADMIN_TOOLS[0] as string)) {
       const projects = Object.fromEntries(
-        Object.entries(project?.tools ?? {}).filter(([name]) =>
+        Object.entries(levels.project ?? {}).filter(([name]) =>
           isAdminTool(name),
         ),
       );
@@ -90,7 +95,18 @@ export class ToolSwitches extends HostPart {
   #profileOff(profile: Profile | undefined): Set<string> {
     return new Set(
       (profile?.off ?? []).flatMap(
-        (name) => this.env.tools.groupTools(name) ?? [name],
+        (name) => this.env.tools.groupTools(name) ?? [nowNamed(name)],
+      ),
+    );
+  }
+
+  /** The tools of plugins that are off: a plugin is on or off as a whole. */
+  #pluginsOff(levels: Parameters<typeof pluginSwitch>[1]) {
+    return Object.fromEntries(
+      this.env.tools.groups.flatMap(({ plugin, tools }) =>
+        plugin === undefined || pluginSwitch(plugin, levels, "tool").enabled
+          ? []
+          : tools.map(({ name }) => [name, false]),
       ),
     );
   }
@@ -111,10 +127,18 @@ export class ToolSwitches extends HostPart {
       athena: conversation.id === this.store.coordinatorId,
       defaults: strip(levels.defaults),
       project: strip(levels.project),
-      profile: strip(this.#profileDefaults(profile)),
+      // What the owner switched off for the project is off for its Lead too.
+      profile: strip(
+        Object.fromEntries(
+          Object.entries(this.#profileDefaults(profile)).filter(
+            ([name, on]) => !(on && levels.project?.[name] === false),
+          ),
+        ),
+      ),
       conversation: {
         ...strip(levels.conversation),
-        ...this.#adminSwitches(state, conversation),
+        ...this.#adminSwitches(state, conversation, levels),
+        ...this.#pluginsOff(levels),
       },
     };
   }
@@ -133,7 +157,7 @@ export class ToolSwitches extends HostPart {
     const defaults = this.#profileDefaults(profile);
     // A worker starts with a copy of its parent's switches, except where its profile sets a default.
     const inherited = Object.fromEntries(
-      Object.entries(parent?.tools ?? {}).filter(
+      Object.entries(currentSwitches(parent?.tools ?? {})).filter(
         ([name]) => !(name in defaults),
       ),
     );
@@ -187,7 +211,7 @@ export class ToolSwitches extends HostPart {
             }),
           }),
         ),
-      defaults: this.store.state.tools ?? {},
+      defaults: currentSwitches(this.store.state.tools ?? {}),
     };
   }
 

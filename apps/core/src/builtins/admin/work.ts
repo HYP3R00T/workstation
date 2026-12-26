@@ -1,7 +1,8 @@
-// admin_work: the work ledger and the Inbox.
+// admin_work: the work ledger, the Inbox and the questions that wait for the owner.
 
 import { WorkKind, WorkOutcome, WorkState } from "@workstation/protocol";
 import { bool, obj, oneOf, opt, str } from "../../engine/schema.ts";
+import { QUESTION_ACTIONS, settleQuestion } from "./questions.ts";
 import { projectFor } from "./scope.ts";
 import { adminTool } from "./tool.ts";
 
@@ -14,11 +15,14 @@ export const adminWork = adminTool({
   },
   label: "Work ledger",
   summary:
-    "List the work handed out and where it stands, add a row by hand, move one along, or clear the owner's Inbox.",
+    "List the work handed out and where it stands, add a row by hand, move one along, clear the owner's Inbox, and list, save for later, reopen or answer the owner's questions from projects.",
   description:
-    "The work ledger: one row per piece of work, who has it and where it stands. Delegation, workers, reports and questions keep it current on their own. Use list to see it; add to track something by hand (a backlog item, or work the owner does); update to move a row along or record its result; clear_inbox to mark every failure and report in the owner's Inbox as seen, when the owner drops the work they are about (such as asking to stop everything). A project's coordinator sees and changes its own project's rows only.",
+    "The work ledger: one row per piece of work, who has it and where it stands. Delegation, workers, reports and questions keep it current on their own. Use list to see it; add to track something by hand (a backlog item, or work the owner does); update to move a row along or record its result; clear_inbox to mark every failure and report in the owner's Inbox as seen, when the owner drops the work they are about (such as asking to stop everything). A project's coordinator sees and changes its own project's rows only. The owner's questions from projects and workers, shared with their cards, are only for the global coordinator. questions: the waiting and saved ones with their keys. save: set one aside when the owner says they will answer later (nothing reaches the work). reopen: bring a saved one back. answer: submit the owner's explicit answer from their current message, only when both the question and the answer are unambiguous; with several plausible questions, list them and let the owner choose. A vague acknowledgement is not an answer.",
   parameters: obj({
-    action: oneOf(["list", "add", "update", "clear_inbox"] as const),
+    action: oneOf([
+      ...(["list", "add", "update", "clear_inbox"] as const),
+      ...QUESTION_ACTIONS,
+    ]),
     state: opt(
       oneOf(WorkState.options, {
         description:
@@ -53,9 +57,29 @@ export const adminWork = adminTool({
       }),
     ),
     all: opt(bool({ description: "With list, include finished rows." })),
+    key: opt(
+      str({ description: "With save, reopen or answer, the question's key." }),
+    ),
+    value: opt(
+      str({
+        description:
+          "With answer: an option's id or label, yes or no, or the written answer, as the owner gave it.",
+      }),
+    ),
   }),
   replay: "safe",
-  act: async (args, w, ops) => {
+  act: async (args, w, ops, api, context) => {
+    const { action } = args;
+    if (
+      action === "questions" ||
+      action === "save" ||
+      action === "reopen" ||
+      action === "answer"
+    ) {
+      if (w.scope.kind !== "global")
+        throw new Error("Only the global coordinator can do this.");
+      return settleQuestion({ ...args, action }, w, ops, api, context);
+    }
     const own = w.scope.kind === "project" ? w.scope.projectId : undefined;
     if (args.action === "clear_inbox") {
       if (own !== undefined)

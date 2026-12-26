@@ -18,6 +18,8 @@ export default defineConfig({
       {
         test: {
           name: "core",
+          // No test asks the Claude Code installed on this computer: those about it bring a stand-in.
+          env: { WORKSTATION_FIND_CLAUDE: "0" },
           root: at("apps/core"),
           include: ["{src,live}/**/*.test.ts"],
           // Tests that a new studio starts with: src/studios/template.test.ts runs them, as its maker does.

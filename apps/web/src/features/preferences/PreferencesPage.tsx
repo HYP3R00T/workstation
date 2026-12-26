@@ -1,6 +1,5 @@
-// The Preferences page, shown in the main area; its categories are in the secondary sidebar (PreferencesNav): About, then
-// four groups, This browser, Agents, Abilities and Machine. Most tabs have a page of their own made of the shared settings parts; a
-// tab without one lists the settings declared for it. The Reset button resets the declared settings the page draws.
+// The Preferences page, shown in the main area; its categories are in the secondary sidebar (PreferencesNav). Every page
+// is made of the shared settings parts. The Reset button resets the declared settings the page draws.
 import type {
   CoordinatorProfile,
   ProviderState,
@@ -12,65 +11,47 @@ import {
   SETTINGS,
   type SettingDefinition,
 } from "@workstation/protocol/settings";
-import {
-  ErrorLine,
-  IconButton,
-  PageStart,
-  ScrollArea,
-  SettingsGroup,
-} from "@workstation/ui";
-import { MonitorIcon, RotateCcwIcon } from "lucide-react";
+import { ErrorLine, IconButton, ScrollArea } from "@workstation/ui";
+import { RotateCcwIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { ConfirmDialog, type ConfirmSpec } from "@/components/dialogs.tsx";
-import { SCOPES } from "@/components/scopes.tsx";
-import { DeclaredRows } from "@/components/settings/DeclaredRows.tsx";
 import { PAGE_WIDTH, PageWidth } from "@/components/settings/layout.tsx";
 import { AppearanceTab } from "@/features/appearance/AppearanceTab.tsx";
 import { CoordinatorPreferences } from "@/features/coordinator/CoordinatorPreferences.tsx";
-import { MachineTabs } from "@/features/machines/MachineTabs.tsx";
-import { usePreferenceMachine } from "@/features/machines/preference-machine.ts";
-import type { Status } from "@/state/connection.ts";
-import { countsOn, tabNow, useMode } from "@/state/mode.ts";
+import { countsOn, useMode } from "@/state/mode.ts";
 import { usePreferences } from "@/state/preferences.tsx";
 import { AboutPage } from "./AboutPage.tsx";
 import { AgentsPage } from "./AgentsPage.tsx";
-import { ApplicationPage } from "./ApplicationPage.tsx";
-import { ComputersPage } from "./ComputersPage.tsx";
+import { BehaviourPage } from "./BehaviourPage.tsx";
 import { ConversationsPage } from "./ConversationsPage.tsx";
-import { GeneralPage } from "./GeneralPage.tsx";
+import { Crumbs, crumbsOf } from "./Crumbs.tsx";
 import { HooksPage } from "./HooksPage.tsx";
 import { KeyboardTab } from "./KeyboardTab.tsx";
 import { McpPage } from "./McpPage.tsx";
 import { ModelsPage } from "./ModelsPage.tsx";
-import { NAV_TITLES } from "./PreferencesNav.tsx";
-import { SavedPromptsPage } from "./SavedPromptsPage.tsx";
+import { PluginsPage } from "./PluginsPage.tsx";
 import { SecretsPage } from "./SecretsPage.tsx";
 import { SkillsPage } from "./SkillsPage.tsx";
-import { SoundPage } from "./SoundPage.tsx";
 import { StudiosPage } from "./StudiosPage.tsx";
+import { SystemPage } from "./SystemPage.tsx";
 import { ToolsPage } from "./ToolsPage.tsx";
-import { WidgetsPage } from "./WidgetsPage.tsx";
 
 export function PreferencesPage({
-  tab: asked,
+  tab,
   onTab,
   providers,
-  status,
   coordinator,
   workspace,
 }: {
   tab: PreferenceTab;
   onTab: (tab: PreferenceTab) => void;
   providers: ProviderState | undefined;
-  status: Status;
   coordinator: CoordinatorProfile | undefined;
   workspace?: Workspace | undefined;
 }) {
   const preferences = usePreferences();
   const { mode } = useMode();
-  const tab = tabNow(asked, mode === "claude-code");
   const [confirm, setConfirm] = useState<ConfirmSpec>();
-  const [machine, setMachine] = usePreferenceMachine();
   const settings = (SETTINGS as readonly SettingDefinition[]).filter(
     (setting) =>
       setting.tab === tab && setting.custom !== true && countsOn(setting, mode),
@@ -80,18 +61,7 @@ export function PreferencesPage({
   return (
     <section aria-label="Preferences" className="flex h-full min-h-0 flex-col">
       <div className="flex h-11 shrink-0 items-center gap-2 pr-2 pl-4">
-        <PageStart />
-        <span className="text-sm text-muted-foreground max-[900px]:hidden">
-          Preferences
-        </span>
-        <span className="text-sm text-muted-foreground/60 max-[900px]:hidden">
-          /
-        </span>
-        <h1 className="truncate text-sm font-medium">
-          {tab === "coordinator"
-            ? (coordinator?.name ?? current?.title)
-            : NAV_TITLES[tab]}
-        </h1>
+        <Crumbs items={crumbsOf(tab, coordinator?.name)} />
         <div className="ml-auto flex shrink-0 items-center gap-2">
           {settings.some((setting) =>
             preferences.isSet(setting.key as never),
@@ -116,19 +86,6 @@ export function PreferencesPage({
               <RotateCcwIcon />
             </IconButton>
           ) : null}
-          {current?.place === "client" ? (
-            <span className="flex items-center gap-1.5 text-xs text-muted-foreground [&_svg]:size-3.5">
-              <MonitorIcon />
-              {SCOPES.client.label}
-            </span>
-          ) : null}
-          {current?.place === "machine" ? (
-            <MachineTabs
-              machine={machine}
-              onMachine={setMachine}
-              status={status}
-            />
-          ) : null}
         </div>
       </div>
       {preferences.error !== undefined && tab !== "keyboard" ? (
@@ -144,7 +101,7 @@ export function PreferencesPage({
   );
 }
 
-/** Each tab's page; a tab without its own draws the settings declared for it. */
+/** Each tab's page. */
 function pageFor(
   tab: PreferenceTab,
   {
@@ -162,10 +119,30 @@ function pageFor(
   switch (tab) {
     case "appearance":
       return <AppearanceTab workspace={workspace} />;
-    case "application":
-      return <ApplicationPage />;
+    case "behaviour":
+      return <BehaviourPage />;
     case "keyboard":
       return <KeyboardTab />;
+    case "system":
+      return <SystemPage nickname={workspace?.personalization?.nickname} />;
+    case "providers":
+      return <ModelsPage state={providers} />;
+    case "conversations":
+      return <ConversationsPage state={providers} workspace={workspace} />;
+    case "plugins":
+      return <PluginsPage />;
+    case "skills":
+      return <SkillsPage />;
+    case "agentdefs":
+      return <AgentsPage state={providers} onTab={onTab} />;
+    case "mcp":
+      return <McpPage />;
+    case "hooks":
+      return <HooksPage />;
+    case "tools":
+      return <ToolsPage />;
+    case "secrets":
+      return <SecretsPage workspace={workspace} />;
     case "coordinator":
       return (
         <CoordinatorPreferences
@@ -174,41 +151,9 @@ function pageFor(
           onTab={onTab}
         />
       );
-    case "providers":
-      return <ModelsPage state={providers} />;
-    case "agentdefs":
-      return <AgentsPage state={providers} onTab={onTab} />;
-    case "prompts":
-      return <SavedPromptsPage />;
-    case "skills":
-      return <SkillsPage />;
-    case "tools":
-      return <ToolsPage />;
-    case "mcp":
-      return <McpPage />;
-    case "sound":
-      return <SoundPage />;
-    case "widgets":
-      return <WidgetsPage />;
-    case "hooks":
-      return <HooksPage />;
-    case "conversations":
-      return <ConversationsPage state={providers} workspace={workspace} />;
-    case "advanced":
-      return <GeneralPage />;
-    case "secrets":
-      return <SecretsPage workspace={workspace} />;
-    case "computers":
-      return <ComputersPage />;
     case "studios":
       return <StudiosPage />;
     case "about":
-      return <AboutPage state={providers} />;
-    default:
-      return (
-        <SettingsGroup>
-          <DeclaredRows tab={tab} />
-        </SettingsGroup>
-      );
+      return <AboutPage />;
   }
 }

@@ -8,6 +8,7 @@ import {
   type Project,
 } from "@workstation/protocol";
 import { PROFILES, type Profile, renderProfile } from "../profiles/profiles.ts";
+import { renamedNote } from "../shared/renamed-tools.ts";
 import { checkoutNote } from "../worktrees/checkouts.ts";
 import {
   BASE,
@@ -63,13 +64,17 @@ function memoryText(state: WorkspaceState, scope: string): string {
   return `${head}\n${notes.map((note) => `- [${note.id}] ${note.text}`).join("\n")}${full}`;
 }
 
+/** Instructions someone wrote, and what the tools in them are called now. */
+const withNames = (text: string): string =>
+  [text, renamedNote(text)].filter(Boolean).join("\n\n");
+
 /** A profile's own instructions for one conversation: its file, with the variables filled in. */
 function profileInstructions(
   state: WorkspaceState,
   profile: Profile,
   project?: Project,
 ): string {
-  return renderProfile(profile, profileVariables(state, project));
+  return withNames(renderProfile(profile, profileVariables(state, project)));
 }
 
 /**
@@ -122,7 +127,11 @@ export function instructionLayers(
     profile === PROFILES.coordinator &&
     project?.lead !== undefined
   )
-    layers.push({ level: "profile", name: "lead", text: project.lead });
+    layers.push({
+      level: "profile",
+      name: "lead",
+      text: withNames(project.lead),
+    });
   // The owner's own words for Athena, which they edit as her instructions.
   if (profile === PROFILES.athena)
     layers.push({

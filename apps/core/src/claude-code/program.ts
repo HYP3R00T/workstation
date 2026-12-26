@@ -1,7 +1,7 @@
 // The `claude` command the owner installed and signed in to: where it is, whose account it uses, and what it has of its
 // own. Workstation never reads, asks for or keeps the sign-in: Claude Code does all of that.
 import { execFile } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type {
   ClaudeCodeAccount,
@@ -10,11 +10,15 @@ import type {
 import { keepKeysIn } from "../fence/guard.ts";
 import { RequestError } from "../shared/errors.ts";
 import { given } from "../shared/given.ts";
+import type { Plugin as Installed } from "../shared/plugins.ts";
 import type { ClaudeAccounts } from "./accounts.ts";
+import { type ClaudeHooks, hooksIn } from "./own-hooks.ts";
 
 /** How long what it said about itself counts. */
 const FRESH_MS = 60_000;
 const PATIENCE = 20_000;
+/** A plugin may have to be fetched first. */
+const INSTALLING = 120_000;
 
 type Said = { code: number; out: string };
 
@@ -56,7 +60,11 @@ export class ClaudeProgram {
   readonly #given: () => string;
   readonly #env: Record<string, string>;
   #found: Promise<string | undefined> | undefined;
-  #known: { at: number; value: Promise<Known | undefined> } | undefined;
+  #known:
+    | { at: number; by: string; value: Promise<Known | undefined> }
+    | undefined;
+  /** What it said last, for those who need not wait for news. */
+  #last: Known | undefined;
   readonly #accounts: ClaudeAccounts | undefined;
   readonly #chosen: () => string;
   /** Who is signed in to each added account, by its folder. */
@@ -94,19 +102,41 @@ export class ClaudeProgram {
       : { ...this.#env, CLAUDE_CONFIG_DIR: folder };
   }
 
-  #run(command: string, args: string[], env = this.#env): Promise<Said> {
+  #run(
+    command: string,
+    args: string[],
+    env = this.#env,
+    {
+      cwd,
+      input,
+      patience = PATIENCE,
+      errors = false,
+    }: {
+      cwd?: string;
+      input?: string;
+      patience?: number;
+      /** With what it says of what went wrong. */
+      errors?: boolean;
+    } = {},
+  ): Promise<Said> {
     return new Promise((resolve) => {
       const child = execFile(
         command,
         args,
-        { env, timeout: PATIENCE, maxBuffer: 4 * 1024 * 1024 },
-        (error, out) =>
+        {
+          env,
+          timeout: patience,
+          maxBuffer: 4 * 1024 * 1024,
+          ...given({ cwd }),
+        },
+        (error, out, wrong) =>
           resolve({
             code: error === null ? 0 : Number(error.code) || 1,
-            out,
+            out: errors ? `${out}\n${wrong}`.trim() : out,
           }),
       );
-      child.stdin?.end();
+      child.stdin?.on("error", () => {});
+      child.stdin?.end(input);
     });
   }
 
@@ -128,6 +158,7 @@ export class ClaudeProgram {
   async command(): Promise<string | undefined> {
     const own = this.#given().trim();
     if (own !== "") return existsSync(own) ? own : undefined;
+    if (process.env.WORKSTATION_FIND_CLAUDE === "0") return undefined;
     this.#found ??= this.#look();
     const found = await this.#found;
     if (found === undefined || !existsSync(found)) this.#found = undefined;
@@ -144,7 +175,7 @@ export class ClaudeProgram {
       (await this.#authOf(command, folder)).loggedIn !== true
     )
       throw new Error(
-        "Nobody is signed in to the chosen Claude account. Sign in to it, or choose another, in Preferences › About.",
+        "Nobody is signed in to the chosen Claude account. Sign in to it, or choose another, in Preferences › Models & providers.",
       );
     return command;
   }
@@ -224,8 +255,24 @@ export class ClaudeProgram {
   known(again = false): Promise<Known | undefined> {
     const now = Date.now();
     if (again) this.#found = undefined;
-    if (again || this.#known === undefined || now - this.#known.at > FRESH_MS)
-      this.#known = { at: now, value: this.#ask() };
+    // Another program was chosen in Preferences.
+    const by = this.#given();
+    const other = this.#known !== undefined && this.#known.by !== by;
+    if (other) this.#last = undefined;
+    if (
+      again ||
+      other ||
+      this.#known === undefined ||
+      now - this.#known.at > FRESH_MS
+    )
+      this.#known = {
+        at: now,
+        by,
+        value: this.#ask().then((said) => {
+          if (this.#given() === by) this.#last = said;
+          return said;
+        }),
+      };
     return this.#known.value;
   }
 
@@ -249,31 +296,65 @@ export class ClaudeProgram {
     };
   }
 
-  /**
-   * The file its MCP servers for every folder are written in, and the folders of the plugins that are on: those of the
-   * owner's own `claude`, whichever account answers.
-   */
-  async own(): Promise<{ servers: string | undefined; plugins: string[] }> {
-    const known = await this.known();
-    const folder = known?.auth.configDirectory;
-    const usual = join(this.#env.HOME ?? "", ".claude");
-    const servers =
-      folder === undefined
-        ? undefined
-        : folder === usual && this.#env.CLAUDE_CONFIG_DIR === undefined
-          ? join(this.#env.HOME ?? "", ".claude.json")
-          : join(folder, ".claude.json");
-    return {
-      servers:
-        servers !== undefined && hasServers(servers) ? servers : undefined,
-      plugins: (known?.plugins ?? []).flatMap(({ enabled, installPath }) =>
+  /** The file the owner's own `claude` keeps its MCP servers in, whichever account answers. */
+  async serversFile(): Promise<string | undefined> {
+    const folder = (await this.known())?.auth.configDirectory;
+    const home = this.#env.HOME ?? "";
+    return folder === undefined
+      ? undefined
+      : folder === join(home, ".claude") &&
+          this.#env.CLAUDE_CONFIG_DIR === undefined
+        ? join(home, ".claude.json")
+        : join(folder, ".claude.json");
+  }
+
+  /** Where the account that answers has its sign-ins, also those to MCP servers. */
+  async signInFolder(): Promise<string | undefined> {
+    return this.#account ?? (await this.known())?.auth.configDirectory;
+  }
+
+  /** The hooks in the settings of the owner's own `claude`. */
+  async hooks(): Promise<ClaudeHooks> {
+    const folder = (await this.known())?.auth.configDirectory;
+    return folder === undefined ? {} : hooksIn(join(folder, "settings.json"));
+  }
+
+  /** The owner's plugins that are on in Claude Code, without those that are part of it. Those known a minute ago do. */
+  async plugins(): Promise<Installed[]> {
+    const asked = this.known();
+    return ((this.#last ?? (await asked))?.plugins ?? []).flatMap(
+      ({ id, enabled, installPath }) =>
         enabled !== false &&
+        !id.endsWith("@builtin") &&
         installPath !== undefined &&
         existsSync(installPath)
-          ? [installPath]
+          ? [{ id, folder: installPath }]
           : [],
-      ),
-    };
+    );
+  }
+
+  /** Runs one of its commands that change what the owner's own `claude` has. `out` is all it said. */
+  async runOwn(
+    args: readonly string[],
+    options: {
+      cwd?: string;
+      input?: string;
+      env?: Record<string, string>;
+    } = {},
+  ): Promise<Said> {
+    const command = await this.command();
+    if (command === undefined)
+      throw new RequestError(409, "Claude Code was not found.");
+    return this.#run(
+      command,
+      [...args],
+      { ...this.#env, ...options.env },
+      {
+        ...options,
+        patience: INSTALLING,
+        errors: true,
+      },
+    );
   }
 
   /** Whether it is signed in to a plan, not with a key paid by use. */
@@ -287,23 +368,16 @@ export class ClaudeProgram {
     return auth?.loggedIn === true && auth.subscriptionType !== undefined;
   }
 
-  /** For the page. `servers` starts each MCP server to see whether it answers, so only what shows them asks for it. */
-  async status({
-    again = false,
-    servers = false,
-  } = {}): Promise<ClaudeCodeStatus> {
+  /** For the page. */
+  async status({ again = false } = {}): Promise<ClaudeCodeStatus> {
     const known = await this.known(again);
-    if (known === undefined)
-      return { installed: false, accounts: [], plugins: [] };
+    if (known === undefined) return { installed: false, accounts: [] };
     const accounts = await this.#list(known, again);
     const folder = this.#account;
     const auth =
       folder === undefined
         ? known.auth
         : await this.#authOf(known.command, folder);
-    const list = servers
-      ? await this.#run(known.command, ["mcp", "list"])
-      : undefined;
     return {
       installed: true,
       command: known.command,
@@ -313,13 +387,8 @@ export class ClaudeProgram {
         account: auth.email,
         plan: auth.subscriptionType,
         method: auth.authMethod,
-        servers: list && (list.code === 0 ? serversIn(list.out) : []),
       }),
       accounts,
-      // Those that are part of Claude Code itself are not the owner's.
-      plugins: known.plugins
-        .filter(({ id }) => !id.endsWith("@builtin"))
-        .map(({ id, enabled }) => ({ name: id, on: enabled !== false })),
     };
   }
 }
@@ -335,18 +404,6 @@ const quoted = (text: string) => `'${text.replaceAll("'", "'\\''")}'`;
 const signInWith = (command: string, folder: string) =>
   `CLAUDE_CONFIG_DIR=${quoted(folder)} ${quoted(command)} auth login`;
 
-/** Claude Code refuses a list of servers that is not there. */
-function hasServers(file: string): boolean {
-  try {
-    const { mcpServers } = JSON.parse(readFileSync(file, "utf8")) as {
-      mcpServers?: object;
-    };
-    return Object.keys(mcpServers ?? {}).length > 0;
-  } catch {
-    return false;
-  }
-}
-
 function parsed<T>(text: string, otherwise: T): T {
   try {
     return JSON.parse(text) as T;
@@ -354,20 +411,3 @@ function parsed<T>(text: string, otherwise: T): T {
     return otherwise;
   }
 }
-
-/** The lines `claude mcp list` prints: "name: address - state". */
-export const serversIn = (text: string): ClaudeCodeStatus["servers"] =>
-  text.split("\n").flatMap((line) => {
-    const found = /^(\S[^:]*(?::[^\s:]+)*): .+ - (.+)$/.exec(line.trim());
-    return found === null
-      ? []
-      : [
-          {
-            name: found[1] as string,
-            // Without the sign before it and the advice after it, which is for a terminal.
-            state: (found[2] as string)
-              .replace(/^[^\p{L}]+/u, "")
-              .replace(/ \(.*\)$/, ""),
-          },
-        ];
-  });

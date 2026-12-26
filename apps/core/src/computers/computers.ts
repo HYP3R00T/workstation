@@ -175,7 +175,7 @@ echo "$(uname -s), $(getconf _NPROCESSORS_ONLN) processors"
     if (now !== to)
       throw new WorkspaceError(
         409,
-        `${name} now leads to ${now}, not ${to} as when the person switched it on. If that is right, they switch it off and on again in Preferences, Other computers.`,
+        `${name} now leads to ${now}, not ${to} as when the person switched it on. If that is right, they switch it off and on again in Preferences, Tools.`,
       );
     const { host, port } = parts(address);
     return ["bash", THERE, name, host, port, folder, randomUUID(), command]

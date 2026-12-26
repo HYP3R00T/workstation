@@ -2,7 +2,7 @@
 name: workstation
 description: 'How Workstation works, and how to add to it. Read before you explain it, or make a skill, hook, tool, workflow, persona, schedule or MCP server, or choose which of them fits a wish.'
 metadata:
-  version: "2.0.0"
+  version: "2.0.2"
 ---
 
 # Workstation, for agents
@@ -49,7 +49,7 @@ When the wish does not say, take the narrowest that serves it. Of two with one n
 - A hook acts at a set moment: before a message goes out, before or after a tool, when a turn ends. A note can be forgotten, a hook cannot. It runs after the person's yes.
 - A tool is a script any agent can call, or a workflow: steps by agents, commands and tools. It runs after the person's yes to its file, and a change in the file asks again.
 - An MCP server brings the tools of a service or program of others, after the person's yes to it.
-- A studio is a small app inside Workstation with screens of its own, a project for its conversations and tools for its agents. It fits work the person comes back to and wants to see and handle: editing videos, tracking reading, sorting photos. It does not fit a question or a one-time job. `studios` lists them, makes one, switches them and reads their errors, and `studio_screen` shows you a screen. The person opens it under Studios in the bar at the side. Preferences, Studios has the switches.
+- A studio is a small app inside Workstation with screens of its own, a project for its conversations and tools for its agents. It fits work the person comes back to and wants to see and handle: editing videos, tracking reading, sorting photos. It does not fit a question or a one-time job. `studios` lists them, makes one, switches them and reads their errors, and `studio_screen` shows you a screen. The person opens it under Studios in the bar at the side. Preferences, Studios & widgets has the switches.
 
 ## Schedules
 

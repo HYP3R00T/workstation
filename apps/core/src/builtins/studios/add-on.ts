@@ -54,7 +54,7 @@ export function lookText(look: AddOnLook): string {
     ]),
     ...(update === undefined
       ? []
-      : ["", "Every changed line is in Preferences, Studios."]),
+      : ["", "Every changed line is in Preferences, Studios & widgets."]),
     ...list("To know:", look.notes),
   ].join("\n");
 }
@@ -77,7 +77,7 @@ export async function installAddOn(
         ? await addOns.look(from, reach).catch((error) => {
             // Not there without a sign-in.
             if (error instanceof RequestError && error.status === 404)
-              return `${error.message} If it is private, the person can add it in Preferences, Studios, with their own git sign-in.`;
+              return `${error.message} If it is private, the person can add it in Preferences, Studios & widgets, with their own git sign-in.`;
             throw error;
           })
         : await addOns.lookForUpdate(from.id, reach);
@@ -93,7 +93,7 @@ export async function installAddOn(
       kind: "confirm",
       cardOnly: true,
     },
-    "Preferences, Studios",
+    "Preferences, Studios & widgets",
     api,
     context,
   );
@@ -117,7 +117,7 @@ export async function removeAddOn(
       kind: "confirm",
       cardOnly: true,
     },
-    "Preferences, Studios",
+    "Preferences, Studios & widgets",
     api,
     context,
   );

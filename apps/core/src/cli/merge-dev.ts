@@ -1,5 +1,5 @@
 // Merges Workstation's dev branch (dev) into its main branch, safely. This is tooling for developing Workstation, not
-// part of what a user runs: Athena starts it with admin_merge once the owner says so, from the installed app, which no agent
+// part of what a user runs: Athena starts it with admin_dev once the owner says so, from the installed app, which no agent
 // can change. By hand:
 //
 //   node apps/core/src/cli/merge-dev.ts [--repo <development folder>] [--home <machine folder>] [--work <ledger row>]

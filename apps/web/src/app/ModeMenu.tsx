@@ -1,5 +1,5 @@
 // The status bar's first icon: the logo of what the agents run on, and the menu that changes it and, with several, the
-// Claude account. The same setting has its switch at the top of Preferences, About.
+// Claude account. The same setting has its switch at the top of Preferences, Models & providers.
 import type { ClaudeCodeStatus } from "@workstation/protocol";
 import {
   cn,

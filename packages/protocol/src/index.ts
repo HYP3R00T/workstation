@@ -9,6 +9,7 @@ export * from "./base.ts";
 export * from "./cards.ts";
 export * from "./changes.ts";
 export * from "./computers.ts";
+export * from "./connections.ts";
 export * from "./conversations.ts";
 export * from "./coordinator.ts";
 export * from "./desktop.ts";

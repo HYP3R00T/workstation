@@ -1,5 +1,5 @@
 // The shortcut sheet (Mod+/): every command that has a key and the keys of single pages, grouped by area, with the keys in effect now (yours where
-// you changed them). A box finds one by name or key; "Change shortcuts" opens Preferences › Keyboard.
+// you changed them). A box finds one by name or key; "Change shortcuts" opens Preferences › Shortcuts.
 import {
   Button,
   Dialog,

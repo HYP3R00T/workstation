@@ -6,6 +6,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import type { SaveAgentDef } from "@workstation/protocol";
 import { replaceProfiles } from "../profiles/profiles.ts";
+import type { Plugins } from "../shared/plugins.ts";
 import { rootsOf, type StudioRoots } from "../shared/studio-roots.ts";
 import { WorkspaceError } from "../shared/workspace-error.ts";
 import { parseFrontmatter } from "../skills/frontmatter.ts";
@@ -28,6 +29,7 @@ export class AgentService {
     removed: string[];
   };
   readonly #studios: StudioRoots | undefined;
+  readonly #plugins: Plugins;
   readonly #scans = new Map<string, { at: number; scan: Promise<AgentScan> }>();
 
   constructor(options: {
@@ -39,6 +41,8 @@ export class AgentService {
     folders?: () => { custom: string[]; hidden: string[]; removed: string[] };
     /** What the studios that are on bring. */
     studios?: StudioRoots | undefined;
+    /** The plugins Claude Code has. */
+    plugins?: Plugins | undefined;
   }) {
     this.userHome = options.userHome ?? homedir();
     this.#owner = options.owner;
@@ -46,6 +50,7 @@ export class AgentService {
       options.folders ?? (() => ({ custom: [], hidden: [], removed: [] }));
     this.#sources = options.sources ?? (() => ({}));
     this.#studios = options.studios;
+    this.#plugins = options.plugins ?? (async () => []);
   }
 
   scan(folder: string | undefined): Promise<AgentScan> {
@@ -56,16 +61,20 @@ export class AgentService {
     const cached = this.#scans.get(key);
     const now = Date.now();
     if (cached !== undefined && now - cached.at < FRESH_MS) return cached.scan;
-    const scan = agentRoots({
-      folder,
-      userHome: this.userHome,
-      owner: this.#owner,
-      sources,
-      custom,
-      studios,
-      hidden,
-      removed,
-    })
+    const scan = this.#plugins()
+      .then((installed) =>
+        agentRoots({
+          installed,
+          folder,
+          userHome: this.userHome,
+          owner: this.#owner,
+          sources,
+          custom,
+          studios,
+          hidden,
+          removed,
+        }),
+      )
       .then(scanAgents)
       .then((found) => {
         // A file of the owner's own with a built-in profile's name replaces it.

@@ -72,6 +72,11 @@ function open(
   });
 }
 
+/** Where a call comes from. */
+export type Where = {
+  cwd: string;
+  secrets: Readonly<Record<string, string>>;
+};
 export type Line = { client: McpClient; tools: Tool[]; timeoutMs: number };
 
 export async function connect(

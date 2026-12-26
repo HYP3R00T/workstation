@@ -180,6 +180,10 @@ describe("tools and a conversation's setup", () => {
         {},
       )
     ).body;
+    // Off for the project is off for it too, so the switches of the test above are taken away, and put back at the end.
+    await request("PUT", `/api/projects/${project.id}/tools`, {
+      tools: { bash: null, read: null },
+    });
     await request("PUT", "/api/tools", { tools: { write: true } });
     // Off by default for it, whatever the machine's switch says, and never locked.
     let current = await setup(coordinator);
@@ -197,6 +201,11 @@ describe("tools and a conversation's setup", () => {
     });
     current = await setup(coordinator);
     assert.equal(tool(current, "write")?.enabled, false);
+    await request("PUT", `/api/projects/${project.id}/tools`, {
+      tools: { bash: false, read: false },
+    });
+    current = await setup(coordinator);
+    assert.equal(tool(current, "read")?.enabled, false);
   });
 
   test("shows where the context goes", async () => {

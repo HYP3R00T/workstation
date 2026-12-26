@@ -1,4 +1,4 @@
-// Preferences › Other computers: the ones heavy work can run on, over ssh, each with a check and a switch.
+// Preferences › Tools › Run on other computers: the ones heavy work can run on, over ssh, each with a check and a switch.
 import type {
   AddComputer,
   Computer,
@@ -19,7 +19,7 @@ import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { request } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 
-export function ComputersPage() {
+export function ComputersSection() {
   const { value, reload } = useFetched<Computer[]>("/api/computers");
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string>();
@@ -30,10 +30,10 @@ export function ComputersPage() {
     return answer.ok;
   };
   return (
-    <div className="flex flex-col gap-8 py-2">
+    <div className="flex flex-col gap-8">
       <ErrorLine className="px-2">{error}</ErrorLine>
       <Section
-        title="Other computers"
+        title="Run on other computers"
         info="Agents can run heavy commands there. Each run asks you first, except in a project you set to use it."
         actions={
           <IconButton label="Add a computer" onClick={() => setAdding(!adding)}>

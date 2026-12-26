@@ -123,6 +123,7 @@ export async function openMade(
   const secrets = (project?: string) => options.secrets?.values(project) ?? {};
   const projectOf = (id: number) => host()?.store.projectIdOf(id);
   const yeses = await Yeses.open(home?.yeses, record);
+  const program = options.claude?.code.program;
   const shared = {
     owner: ownerFolder(options),
     userHome: options.userHome,
@@ -143,6 +144,7 @@ export async function openMade(
     made: new MadeTools({ ...shared, secrets: (id) => secrets(projectOf(id)) }),
     servers: await McpServers.open({
       ...shared,
+      plugins: program && (() => program.plugins()),
       files:
         home === undefined
           ? undefined
@@ -173,6 +175,8 @@ export function hostEnv(
 ): HostEnv {
   const userHome =
     options.userHome === undefined ? {} : { userHome: options.userHome };
+  const program = options.claude?.code.program;
+  const plugins = program && (() => program.plugins());
   return {
     ...opened,
     log: options.log,
@@ -201,11 +205,13 @@ export function hostEnv(
     workerLimits: options.workerLimits ?? (() => NO_WORKER_LIMITS),
     skills: new SkillService({
       ...userHome,
+      plugins,
       workstationHome: ownerFolder(options),
       studios: options.studioRoots,
     }),
     agents: new AgentService({
       ...userHome,
+      plugins,
       owner: ownerFolder(options),
       studios: options.studioRoots,
       folders: () => ({

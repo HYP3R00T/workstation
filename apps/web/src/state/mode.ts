@@ -1,12 +1,12 @@
 // Which program the agents run on, and what of Preferences counts on it: only that is shown. What the other program
 // alone would do something with is left out whole, and its value stays for when it is that one's turn.
 import type { ClaudeCodeStatus } from "@workstation/protocol";
-import type { PreferenceTab, RunsOn } from "@workstation/protocol/settings";
+import type { RunsOn } from "@workstation/protocol/settings";
 import { usePreferences } from "./preferences.tsx";
 
 export type { RunsOn };
 
-/** What there is to choose from, in the switch on About and in the status bar. */
+/** What there is to choose from, in the switch on Models & providers and in the status bar. */
 export const MODES: readonly {
   value: RunsOn;
   label: string;
@@ -14,9 +14,6 @@ export const MODES: readonly {
   { value: "claude-code", label: "Claude Code" },
   { value: "pi", label: "pi" },
 ];
-
-/** Claude Code has accounts and MCP servers of its own. */
-const NOT_ON_CLAUDE_CODE: readonly PreferenceTab[] = ["providers", "mcp"];
 
 export const useOnClaudeCode = (): boolean =>
   usePreferences().value("agents.runsOn") === "claude-code";
@@ -64,10 +61,3 @@ export const notReady = (
       : status.signedIn === true
         ? undefined
         : "Not signed in";
-
-/** The page to show for a tab: About, with Claude Code on it, stands in for those Claude Code sees to itself. */
-export const tabNow = (
-  tab: PreferenceTab,
-  onClaudeCode: boolean,
-): PreferenceTab =>
-  onClaudeCode && NOT_ON_CLAUDE_CODE.includes(tab) ? "about" : tab;

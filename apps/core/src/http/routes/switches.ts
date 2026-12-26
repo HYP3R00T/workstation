@@ -79,12 +79,14 @@ export function switchesRoutes({ on, options }: Api): void {
   on("PUT", "/api/tools/allow", async (c) =>
     conversation.tools.allowTool(await c.body(AllowTool)),
   );
-  on("GET", "/api/services", () => conversation.making.services());
+  on("GET", "/api/services", (c) =>
+    conversation.making.services(c.query("project")),
+  );
   on("POST", "/api/services/:id", async (c, id) =>
     conversation.making.connectService(id, await c.body(ConnectService)),
   );
-  on("DELETE", "/api/services/:id", (_, id) =>
-    conversation.making.disconnectService(id),
+  on("DELETE", "/api/services/:id", (c, id) =>
+    conversation.making.disconnectService(id, c.query("project")),
   );
   on("PUT", "/api/tools", async (c) =>
     conversation.tools.setDefaultTools(await c.body(SetTools)),

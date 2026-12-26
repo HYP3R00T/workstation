@@ -2,8 +2,10 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import type { Tool } from "../engine/ai.ts";
+import { type Brought, toolsOfServer } from "./connections.ts";
 import type { HelperAgents } from "./helpers.ts";
 import { OWN_SERVER, toolsFor } from "./names.ts";
+import type { ClaudeHooks } from "./own-hooks.ts";
 import type { Saved, SavedSessions } from "./saved.ts";
 
 const DAY_SECONDS = 24 * 60 * 60;
@@ -31,10 +33,11 @@ export type Start = {
    * Without one it goes by its own.
    */
   summaries: { automatic: boolean; window?: number };
-  /** Claude Code's own MCP servers and plugins. */
-  servers: string | undefined;
-  plugins: readonly string[];
-};
+  /** The plugin folder with the skills that are on in Workstation (own-skills.ts). */
+  skills: string | undefined;
+  /** The hooks of the owner's own Claude Code (own-hooks.ts). */
+  hooks: ClaudeHooks;
+} & Brought;
 
 export const signatureOf = (start: Start): string =>
   JSON.stringify([
@@ -51,8 +54,11 @@ export const signatureOf = (start: Start): string =>
     [...start.helpers],
     start.agents,
     start.summaries,
-    start.servers,
+    start.skills,
+    start.hooks,
     start.plugins,
+    start.withheld,
+    start.mark,
   ]);
 
 /** The names of the tools a conversation has itself. */
@@ -83,6 +89,15 @@ export function launch(
       ],
     },
   ];
+  const own = {
+    // Only to hear where it saves the session.
+    UserPromptSubmit: hook,
+    PreToolUse: hook,
+    PostToolUse: hook,
+    PostToolUseFailure: hook,
+    PostToolBatch: hook,
+    PostCompact: hook,
+  };
   const file = (name: string, text: string) => {
     const path = store.path(`${saved.key}.${name}`);
     writeFileSync(path, text, { mode: 0o600 });
@@ -93,13 +108,13 @@ export function launch(
     "settings",
     JSON.stringify({
       hooks: {
-        // Only to hear where it saves the session.
-        UserPromptSubmit: hook,
-        PreToolUse: hook,
-        PostToolUse: hook,
-        PostToolUseFailure: hook,
-        PostToolBatch: hook,
-        PostCompact: hook,
+        ...start.hooks,
+        ...Object.fromEntries(
+          Object.entries(own).map(([event, ours]) => [
+            event,
+            [...ours, ...(start.hooks[event] ?? [])],
+          ]),
+        ),
       },
       cleanupPeriodDays: KEEP_DAYS,
       showThinkingSummaries: true,
@@ -114,6 +129,7 @@ export function launch(
     "mcp",
     JSON.stringify({
       mcpServers: {
+        ...start.projectServers,
         [OWN_SERVER]: {
           type: "http",
           url: way.mcp,
@@ -133,14 +149,21 @@ export function launch(
     ...["--tools", ownTools(start).join(",")],
     ...["--settings", settings],
     ...["--agents", agents],
-    // The person's own settings, memory files and hooks for Claude Code stay out of Workstation's conversations.
+    // The person's own settings and memory files for Claude Code stay out of Workstation's conversations; their hooks
+    // are in the file above.
     ...["--setting-sources", ""],
     ...[
       "--mcp-config",
       mcp,
       ...(start.servers === undefined ? [] : [start.servers]),
     ],
-    ...start.plugins.flatMap((folder) => ["--plugin-dir", folder]),
+    ...[
+      ...start.plugins,
+      ...(start.skills === undefined ? [] : [start.skills]),
+    ].flatMap((folder) => ["--plugin-dir", folder]),
+    ...(start.withheld.length === 0
+      ? []
+      : ["--disallowedTools", start.withheld.map(toolsOfServer).join(",")]),
     ...["--permission-mode", "dontAsk"],
     ...["--append-system-prompt-file", prompt],
     ...["--model", start.model],

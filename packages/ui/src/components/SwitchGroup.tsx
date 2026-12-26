@@ -39,7 +39,8 @@ export function SwitchGroup({
   /** What the fold button is called, for screen readers; by default the title with the count. */
   label?: string;
   switchLabel: string;
-  onToggle: (value: boolean) => void;
+  /** Without one its rows have no switches, and it has neither a count nor a switch. */
+  onToggle?: (value: boolean) => void;
   children: ReactNode;
   muted?: boolean | undefined;
   disabled?: boolean | undefined;
@@ -72,17 +73,21 @@ export function SwitchGroup({
             </span>
           )}
           <span className="min-w-0 truncate text-sm font-medium">{title}</span>
-          <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
-            {on}/{of}
-          </span>
+          {onToggle === undefined ? null : (
+            <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
+              {on}/{of}
+            </span>
+          )}
         </CollapsibleTrigger>
-        <Switch
-          size="sm"
-          aria-label={switchLabel}
-          disabled={disabled === true || of === 0}
-          checked={of > 0 && on === of}
-          onCheckedChange={onToggle}
-        />
+        {onToggle === undefined ? null : (
+          <Switch
+            size="sm"
+            aria-label={switchLabel}
+            disabled={disabled === true || of === 0}
+            checked={of > 0 && on === of}
+            onCheckedChange={onToggle}
+          />
+        )}
       </Hint>
       <CollapsibleContent>
         <div className="flex flex-col pb-1">{children}</div>

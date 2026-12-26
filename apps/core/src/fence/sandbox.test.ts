@@ -177,7 +177,8 @@ describe("a project's sandbox", { skip: !state.on }, () => {
 
   test("does not grow by an agent's say", async () => {
     const { body } = await s.request<Workspace>("GET", "/api/workspace");
-    const said = await s.tool(body.coordinator, "admin_update_project", {
+    const said = await s.tool(body.coordinator, "admin_organize", {
+      action: "update",
       project: "Site",
       addFolder: other,
     });

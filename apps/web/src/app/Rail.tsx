@@ -22,7 +22,7 @@ import { type Activity, useShell } from "@/state/shell.ts";
 
 /** What an area asks Core for when it opens. */
 function readArea(activity: Activity): void {
-  if (activity === "preferences") readPreferences("about");
+  if (activity === "preferences") readPreferences("providers");
   if (activity === "activity") readAhead(["/api/activity?count=500"]);
   if (activity === "usage") readAhead(["/api/usage/breakdown"]);
   if (activity === "schedules") readAhead(["/api/schedules"]);

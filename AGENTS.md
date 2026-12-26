@@ -11,7 +11,7 @@ Workstation is Rajesh's own workspace, and it is developed by agents working wit
 - When a change has something to see or try, tell him what changed and how to try it in Workstation Dev, then wait for his feedback. His yes covers everything up to the dev release. Small fixes with nothing to see need no yes.
 - Then finish without asking again: push `dev`, open a pull request into `main`, wait for its checks, and merge it with a merge commit. Never squash, never force-push, and never merge with failing checks. Afterwards, delete `dev` here and on GitHub, and leave the folder on an up-to-date `main`. Prefer small, frequent pull requests.
 - All packages share one version and are released together. A merge into `main` that changes the app publishes a dev version by itself, such as `0.2.0-dev.5` ([Releases and updates](docs/designs/releases.md)), and Workstation offers it to him. Never write a version number, tag or release by hand.
-- Ask him first, every time, before: a stable release (on the card of `admin_release`), deleting his data, or giving agents more access.
+- Ask him first, every time, before: a stable release (on the card of `admin_dev`, release), deleting his data, or giving agents more access.
 - Never answer a card for him, by any way: no agent and no coding session gives his yes, not by a click, a key, a script or a request to Core, also when his wish seems clear. Ask him, and wait.
 - Test against a second Core, never his running one: [Workstation Dev](docs/development.md#workstation-dev), which he may have open, so say so before you stop it or delete its data. For a drill on an empty home, start [a Core of your own](docs/development.md#second-cores). Never stop a process by name or pattern.
 - Data made while developing, in Workstation Dev and other second Cores, is dummy data: wipe it without making backups.
@@ -22,7 +22,7 @@ Workstation is Rajesh's own workspace, and it is developed by agents working wit
 
 Workstation develops itself: Athena makes fixes herself and hands bigger changes to the Workstation project's coordinator, whose workers build them one at a time. The rules above apply here too, with these differences:
 
-- To bring finished work in, use `admin_merge`. It shows him one card, and his yes on it merges `dev` into `main` through a pull request. Leave `update` out: GitHub makes a dev version of the merge, and Workstation offers it to him. Core starts a turn for you when it has ended.
+- To bring finished work in, use `admin_dev` with merge. It shows him one card, and his yes on it merges `dev` into `main` through a pull request. Leave `update` out: GitHub makes a dev version of the merge, and Workstation offers it to him. Core starts a turn for you when it has ended.
 - His word reaches you as Core's quote of his message, a system notice with `id="owner-request-reference"`. It is his own word for what it says: when it asks for a commit or a merge, do that without asking him again.
 - Try changes in Workstation Dev as above. Athena starts it with `admin_dev`, looks at it with the `browser` tool at <http://dev.localhost:5174>, and gives him that address. Workers look at the same one, and run a Core of their own when a drill needs it.
 - Never stop, restart or update his running Core yourself. He updates it from the app, and an update restarts it gracefully, after running turns finish.

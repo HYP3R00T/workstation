@@ -1,5 +1,5 @@
 // `make_video`: the person sees what it is and what it costs, and says yes; then the engine makes it while the call
-// sleeps, which it also does over a restart. Which engine is the owner's choice, in Preferences, Sound & video.
+// sleeps, which it also does over a restart. Which engine is the owner's choice, in Preferences, Models & providers.
 import { randomUUID } from "node:crypto";
 import type { Context } from "../../engine/chord-context.ts";
 import { defineTool, type ToolExecutionApi } from "../../engine/durable.ts";

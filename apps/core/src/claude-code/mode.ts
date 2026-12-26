@@ -5,8 +5,16 @@ import type { ModelRef } from "@workstation/protocol";
 import type { MutableModels } from "../engine/ai.ts";
 import { CLAUDE_CODE, MODELS } from "./models.ts";
 
-/** Tools of Workstation's whose work Claude Code does itself: it finds and loads tools, and runs no commands on the side. */
-const DONE_BY_CLAUDE = new Set(["abilities", "commands", "list_models"]);
+/**
+ * Tools of Workstation's whose work Claude Code does itself: it finds and loads tools, runs no commands on the side, and
+ * sums up a long conversation.
+ */
+const DONE_BY_CLAUDE = new Set([
+  "abilities",
+  "commands",
+  "list_models",
+  "start_afresh",
+]);
 const GROUPS_OF_PI = new Set(["codemode"]);
 
 export class Mode {
@@ -61,12 +69,13 @@ export class Mode {
   /** Whether a tool has no place in this mode, because Claude Code does its work, or only it has it. */
   lacks(
     tool: string,
-    group: { id: string; server?: string | undefined },
+    group: { id: string; plugin?: string | undefined },
   ): boolean {
     if (group.id === CLAUDE_CODE) return !this.claude;
     return (
       this.claude &&
-      (group.server !== undefined ||
+      // It has the plugins' servers itself. Those from files in `mcp/` it gets from Workstation.
+      (group.plugin !== undefined ||
         GROUPS_OF_PI.has(group.id) ||
         DONE_BY_CLAUDE.has(tool))
     );

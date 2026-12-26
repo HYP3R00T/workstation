@@ -10,7 +10,7 @@ import { builtinQuestion } from "../builtins/kernel.ts";
 import { scriptedCore } from "../testing/scripted-core.ts";
 
 test("a merge asks the owner to confirm it, whatever the Admin mode", () => {
-  const question = builtinQuestion("admin_merge", { action: "now" });
+  const question = builtinQuestion("admin_dev", { action: "merge" });
   assert.equal(question?.kind, "confirm");
   assert.match(question?.title ?? "", /Merge dev into/);
 });
@@ -18,13 +18,13 @@ test("a merge asks the owner to confirm it, whatever the Admin mode", () => {
 test("a call above the Admin mode asks for the mode that very call needs", () => {
   const title = (tool: string, args: object) =>
     builtinQuestion(tool, args)?.title;
-  assert.match(title("admin_cleanup", { action: "delete" }) ?? "", /to Full/);
+  assert.match(title("admin_organize", { action: "delete" }) ?? "", /to Full/);
   assert.match(
-    title("admin_cleanup", { action: "archive" }) ?? "",
+    title("admin_organize", { action: "archive" }) ?? "",
     /to Organize/,
   );
   assert.match(
-    title("admin_update_coordinator", { clear: true }) ?? "",
+    title("admin_self", { action: "update", clear: true }) ?? "",
     /to Full/,
   );
   assert.match(title("admin_work", { action: "list" }) ?? "", /to Inspect/);
@@ -53,7 +53,7 @@ test("only Athena merges, with a time she can read, and she lists merges without
     ).body;
     const athena = (await s.workspace()).coordinator;
 
-    const fromLead = await s.tool(lead.id, "admin_merge", { action: "now" });
+    const fromLead = await s.tool(lead.id, "admin_dev", { action: "merge" });
     assert.equal(fromLead.isError, true);
     assert.match(fromLead.text, /not available/);
     const devFromLead = await s.tool(lead.id, "admin_dev", {
@@ -61,14 +61,14 @@ test("only Athena merges, with a time she can read, and she lists merges without
     });
     assert.equal(devFromLead.isError, true);
 
-    const vague = await s.tool(athena, "admin_merge", {
+    const vague = await s.tool(athena, "admin_dev", {
       action: "schedule",
       at: "tonight",
     });
     assert.equal(vague.isError, true);
     assert.match(vague.text, /YYYY-MM-DD HH:MM/);
 
-    const listed = await s.tool(athena, "admin_merge", { action: "list" });
+    const listed = await s.tool(athena, "admin_dev", { action: "scheduled" });
     assert.equal(listed.isError, false);
     assert.match(listed.text, /No merges yet\./);
   } finally {

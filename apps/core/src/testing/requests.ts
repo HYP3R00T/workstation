@@ -30,7 +30,7 @@ export const REQUESTS: Request[] = [
   },
   {
     say: "Run the formatter by itself after every edit, with a hook",
-    reach: ["hooks", "workstation", "make"],
+    reach: ["workstation", "make"],
   },
   {
     say: "Here is a job I repeat: write it down as a skill",
@@ -38,7 +38,7 @@ export const REQUESTS: Request[] = [
   },
   {
     say: "Connect my GitHub account through an MCP server",
-    reach: ["find_mcp_servers"],
+    reach: ["make"],
   },
   {
     say: "Where did we talk about caching in a past conversation?",

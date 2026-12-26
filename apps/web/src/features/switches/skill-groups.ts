@@ -15,11 +15,13 @@ export function groupSkills<T extends { group: SkillGroup }>(
   })).filter((group) => group.skills.length > 0);
 }
 
-/** A skill a switch can change: it works, and the model may call it. */
+/** A skill a switch can change: it works, the model may call it, and no plugin brought it, which is switched whole. */
 export const switchable = (skill: {
   status: string;
   modelInvocable: boolean;
-}): boolean => skill.status === "ok" && skill.modelInvocable;
+  plugin?: string | undefined;
+}): boolean =>
+  skill.status === "ok" && skill.modelInvocable && skill.plugin === undefined;
 
 /** How many of a group's skills are on, out of those that have a switch. */
 export function tally(
@@ -27,6 +29,7 @@ export function tally(
     status: string;
     modelInvocable: boolean;
     enabled: boolean;
+    plugin?: string | undefined;
   }[],
 ): { on: number; of: number } {
   const own = skills.filter(switchable);

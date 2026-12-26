@@ -19,6 +19,7 @@ import { pathFor } from "../engine/fenced-env.ts";
 import type { Logger } from "../logging/logger.ts";
 import { given } from "../shared/given.ts";
 import { emptyAnswer, finish, follow, sayWhole } from "./answer.ts";
+import { ClaudeConnections } from "./connections.ts";
 import { Door } from "./door.ts";
 import { type ClaudeOps, guardFor } from "./guard.ts";
 import { NO_AGENTS } from "./helpers.ts";
@@ -36,6 +37,8 @@ import {
   written,
 } from "./notes.ts";
 import { answerOnce } from "./one-shot.ts";
+import { hooksFor } from "./own-hooks.ts";
+import { OwnSkills } from "./own-skills.ts";
 import type { ClaudeProgram } from "./program.ts";
 import { besideClaude, failedIn } from "./reach.ts";
 import {
@@ -70,6 +73,8 @@ const LEFT_BEHIND_MS = 2 * 60 * 60_000;
 
 type Options = {
   folder: string;
+  /** A folder agents can read and not change, for the skills it is given. */
+  shared: string;
   program: ClaudeProgram;
   shorten: (command: string) => Promise<string | undefined>;
   log: Logger;
@@ -89,9 +94,11 @@ const text = (value: string): Block => ({ type: "text", text: value });
 export class ClaudeCode {
   readonly provider: Provider;
   readonly program: ClaudeProgram;
+  readonly connections: ClaudeConnections;
   ops: ClaudeOps | undefined;
   readonly #door: Door;
   readonly #saved: SavedSessions;
+  readonly #skills: OwnSkills;
   readonly #options: Options;
   readonly #live = new Map<string, Session>();
   readonly #quiet = new Map<string, NodeJS.Timeout>();
@@ -103,8 +110,10 @@ export class ClaudeCode {
   private constructor(options: Options, door: Door) {
     this.#options = options;
     this.program = options.program;
+    this.connections = new ClaudeConnections(options.program, options.folder);
     this.#door = door;
     this.#saved = new SavedSessions(options.folder);
+    this.#skills = new OwnSkills(options.shared);
     const stream = (
       model: Model<Api>,
       context: ModelContext,
@@ -306,7 +315,9 @@ export class ClaudeCode {
       instructions: `${request.instructions}\n\n${TOOL_NAMES}`,
       anew: this.#live.get(saved.key)?.anew ?? false,
       summaries: ops.summaries(conversation, model.contextWindow),
-      ...(await this.program.own()),
+      skills: await this.#skills.folder(await ops.skills(conversation)),
+      hooks: hooksFor(await this.program.hooks()),
+      ...(await this.connections.brought(ops.brings(conversation))),
     };
   }
 
@@ -567,6 +578,7 @@ export class ClaudeCode {
     await Promise.all(
       all.map((session) => (session.busy ? session.letGo() : session.end())),
     );
+    this.connections.close();
     this.#door.close();
   }
 }

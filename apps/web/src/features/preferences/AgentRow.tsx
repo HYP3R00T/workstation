@@ -23,15 +23,6 @@ import { PlaceLine } from "@/components/OpenIn.tsx";
 import { ModelSelect } from "@/features/models/ModelSelect.tsx";
 import { useOnClaudeCode } from "@/state/mode.ts";
 
-const SCOPES: Record<AgentState["scope"], string> = {
-  project: "Project",
-  user: "Yours",
-  plugin: "Plugin",
-  studio: "Studio",
-  custom: "Added",
-  builtin: "Workstation",
-};
-
 export function AgentRow({
   agent,
   providers,
@@ -66,14 +57,9 @@ export function AgentRow({
       muted={!usable}
       status={
         <>
-          <Hint
-            label={
-              agent.label === SCOPES[agent.scope] ? undefined : agent.label
-            }
-            render={<Badge variant="secondary" />}
-          >
-            {SCOPES[agent.scope]}
-          </Hint>
+          {agent.scope === "studio" ? (
+            <Badge variant="secondary">{agent.label}</Badge>
+          ) : null}
           {agent.mode === "ask" ? (
             <Hint
               label="Always runs as a subagent"
@@ -146,7 +132,7 @@ export function AgentRow({
           </>
         )
       }
-      {...(own
+      {...(own || agent.plugin !== undefined
         ? {}
         : {
             switchProps: {

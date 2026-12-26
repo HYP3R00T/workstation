@@ -1,4 +1,4 @@
-// Checks spelling in the owner's page, once the page says that they want it (Preferences, Appearance). Chromium brings
+// Checks spelling in the owner's page, once the page says that they want it (Preferences, Behaviour). Chromium brings
 // no dictionary: it gets the one for the computer's language from Google (redirector.gvt1.com) the first time.
 import type {
   ContextMenuParams,

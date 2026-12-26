@@ -1,4 +1,4 @@
-// Preferences › General › Start at login: shown only where this Core can have a login service.
+// Preferences › System › Start at login: shown only where this Core can have a login service.
 import type { LoginStartState } from "@workstation/protocol";
 import {
   ErrorLine,

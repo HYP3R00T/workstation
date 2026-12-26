@@ -47,8 +47,6 @@ type BackgroundOptions = {
   builtin: string;
   /** Reads a setting for the program agents run on now: a model of the other one counts as none. */
   mine?: (setting: string) => string;
-  /** The page of Preferences where it is chosen now. */
-  page?: () => string;
   /** Of the small ones, the lowest price is chosen, not the best family. */
   cheapest?: true;
   /** What is used when there is no small one. */
@@ -78,10 +76,9 @@ export class BackgroundChoice {
   /** The model in use, or why there is none. */
   chosen(): { model: ChatModel } | { missing: string } {
     const picked = this.#options.setting().trim();
-    const page = this.#options.page?.() ?? "Models & providers";
     if (picked === BACKGROUND_OFF)
       return {
-        missing: `The background model is off: choose one in Preferences, ${page}`,
+        missing: `The background model is off: choose one in Preferences, Models & providers`,
       };
     const find = (ref: string) =>
       this.#reachable.find((model) => refOf(model) === ref);
@@ -89,7 +86,7 @@ export class BackgroundChoice {
       const model = find(picked);
       return model === undefined
         ? {
-            missing: `${picked} is not available any more: choose another background model in Preferences, ${page}`,
+            missing: `${picked} is not available any more: choose another background model in Preferences, Models & providers`,
           }
         : { model };
     }
@@ -110,7 +107,7 @@ export class BackgroundChoice {
     const model = small[0] ?? cheapest;
     return model === undefined
       ? {
-          missing: `Needs an account with a small chat model, or a model in your picker: choose one in Preferences, ${page}`,
+          missing: `Needs an account with a small chat model, or a model in your picker: choose one in Preferences, Models & providers`,
         }
       : { model };
   }

@@ -133,6 +133,34 @@ test("a project's coordinator sees only its own project, and no Inbox", () => {
   assert.doesNotMatch(text, /work:w2/);
 });
 
+test("a project's coordinator hears how the newest work of a studio's buttons ended, for a week", () => {
+  const ended = (id: number, minutes: number, how: "answered" | "failed") => ({
+    id,
+    title: `Button ${id}`,
+    answer: {
+      at: now - minutes * 60_000,
+      how,
+      text: how === "answered" ? "Nothing is due.\n\nToday:" : "",
+    },
+  });
+  const text = briefing(workspace, {
+    caller: 2,
+    projectId: "p1",
+    now,
+    studioWork: [
+      ended(20, 8 * 24 * 60, "answered"),
+      ended(21, 60, "failed"),
+      ended(22, 5, "answered"),
+      ...[23, 24, 25, 26].map((id) => ended(id, id * 10, "answered")),
+    ],
+  });
+  assert.match(
+    text,
+    /- \[conversation:22\] Button 22: answered 5m ago, "Nothing is due\. Today:"\n- \[conversation:21\] Button 21: failed 1h ago\n/,
+  );
+  assert.doesNotMatch(text, /Button 20|Button 26/);
+});
+
 test("the briefing is capped and empty when there is nothing to say", () => {
   const many = {
     ...workspace,

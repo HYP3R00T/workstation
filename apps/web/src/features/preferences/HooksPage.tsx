@@ -1,5 +1,6 @@
-// Preferences › Hooks: the owner's hooks and each project's, with a switch, what each did last, and a try on something
-// that happened before. Switching one on is a yes to its file as it is shown here. The design is docs/designs/hooks.md.
+// Preferences › Hooks. On Claude Code its own, only listed (ClaudeHooks.tsx). On pi Workstation's: the owner's and each
+// project's, with a switch, what each did last, and a try on something that happened before. Switching one on is a yes to
+// its file as it is shown here. The design is docs/designs/hooks.md.
 import type { HookInfo, HookList } from "@workstation/protocol";
 import {
   Button,
@@ -15,6 +16,8 @@ import { ConfirmDialog, type ConfirmSpec } from "@/components/dialogs.tsx";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { useFormDraft, useOpenEditor } from "@/state/drafts.ts";
+import { useOnClaudeCode } from "@/state/mode.ts";
+import { ClaudeHooks } from "./ClaudeHooks.tsx";
 import { HookRow } from "./HookRow.tsx";
 
 const TEMPLATE = `---
@@ -32,6 +35,10 @@ type HookFile = { name?: string; text: string };
 const hookDraftKey = ({ name }: HookFile) => `hook:${name ?? ""}`;
 
 export function HooksPage() {
+  return useOnClaudeCode() ? <ClaudeHooks /> : <OwnHooks />;
+}
+
+function OwnHooks() {
   const { value, failed, reload } = useFetched<HookList>("/api/hooks", 5000);
   const [problem, setProblem] = useState<string>();
   const [confirm, setConfirm] = useState<ConfirmSpec>();

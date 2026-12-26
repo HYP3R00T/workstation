@@ -19,6 +19,9 @@ import type { ToolStep } from "./ToolSteps.tsx";
 
 const ACTIONS: Record<string, { label: string; Icon: typeof ListIcon }> = {
   admin_list: { label: "List", Icon: ListIcon },
+  admin_organize: { label: "Organize", Icon: SettingsIcon },
+  admin_settings: { label: "Inspect settings", Icon: ListIcon },
+  // By the names they had until 2026-12-25.
   admin_rename: { label: "Rename", Icon: PencilIcon },
   admin_delete: { label: "Delete", Icon: Trash2Icon },
   admin_create: { label: "Create", Icon: PlusIcon },
@@ -32,24 +35,48 @@ const ACTIONS: Record<string, { label: string; Icon: typeof ListIcon }> = {
   },
 };
 
-/** The admin tools drawn as cards; the others show as ordinary steps. */
-export const ADMIN_STEPS = new Set(Object.keys(ACTIONS));
+/** The action of a tool that has several, by the name each had as a tool, which older conversations still hold. */
+const NOW: Record<string, string> = {
+  create: "admin_create",
+  rename: "admin_rename",
+  update: "admin_update_project",
+  delete: "admin_delete",
+  set: "admin_set_setting",
+};
+
+type Called = { kind?: unknown; action?: unknown };
+
+function argsOf(step: Pick<ToolStep, "arguments">): Called {
+  try {
+    return (JSON.parse(step.arguments?.text ?? "{}") ?? {}) as Called;
+  } catch {
+    return {};
+  }
+}
+
+/** What a step did, by the name that had as a tool of its own. */
+function nameOf(step: Pick<ToolStep, "name" | "arguments">): string {
+  const { action } = argsOf(step);
+  if (step.name === "admin_self")
+    return action === "update" ? "admin_update_coordinator" : step.name;
+  return step.name === "admin_organize" || step.name === "admin_settings"
+    ? (NOW[String(action)] ?? step.name)
+    : step.name;
+}
+
+/** Whether a step is drawn as a card: the others show as ordinary steps. */
+export const isAdminStep = (
+  step: Pick<ToolStep, "name" | "arguments">,
+): boolean => Object.hasOwn(ACTIONS, nameOf(step));
 
 export function AdminCard({ step }: { step: ToolStep }) {
   const shell = useShell();
-  const action = ACTIONS[step.name] ?? { label: step.name, Icon: SettingsIcon };
   const running = step.running === true;
   const failed = step.result?.isError === true;
-  const kind = (() => {
-    try {
-      const args = JSON.parse(step.arguments?.text ?? "{}") as {
-        kind?: unknown;
-      };
-      return typeof args.kind === "string" ? args.kind : "";
-    } catch {
-      return "";
-    }
-  })();
+  const args = argsOf(step);
+  const kind = typeof args.kind === "string" ? args.kind : "";
+  const name = nameOf(step);
+  const action = ACTIONS[name] ?? { label: name, Icon: SettingsIcon };
   const rawOutput = step.result?.output.text ?? "";
   const conversationMatch = rawOutput.match(/\[conversation:(\d+)\]/);
   const delegatedId =
@@ -70,7 +97,7 @@ export function AdminCard({ step }: { step: ToolStep }) {
           <Icon
             className={cn(
               "size-4",
-              !failed && step.name === "admin_delete"
+              !failed && name === "admin_delete"
                 ? "text-destructive"
                 : !failed && "text-muted-foreground",
             )}

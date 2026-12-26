@@ -154,7 +154,8 @@ test("delegation makes a row, the coordinator's report settles it, and admin_wor
     // On a fast machine the stub Lead has ended already, without a report.
     assert.match(work[0]?.state ?? "", /^(running|blocked)$/);
 
-    const reported = await s.tool(lead.id, "admin_update_project", {
+    const reported = await s.tool(lead.id, "admin_organize", {
+      action: "update",
       report: {
         outcome: "done",
         task: "Fix the build",
@@ -261,7 +262,8 @@ test("a follow-up to completed work keeps the original result in its own row", a
       item.handoffs?.includes(handoff),
     );
     assert.ok(original);
-    await s.tool(lead.id, "admin_update_project", {
+    await s.tool(lead.id, "admin_organize", {
+      action: "update",
       report: {
         outcome: "done",
         task: "First task",
@@ -320,7 +322,8 @@ test("a blocked project report clears an earlier terminal outcome", async () => 
     );
     assert.ok(row);
     await s.request("PATCH", `/api/work/${row.id}`, { outcome: "good" });
-    await s.tool(lead.id, "admin_update_project", {
+    await s.tool(lead.id, "admin_organize", {
+      action: "update",
       report: {
         outcome: "blocked",
         task: "First task",

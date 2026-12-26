@@ -1,11 +1,9 @@
-// Preferences' categories, shown in the secondary sidebar: About, then four groups by what the person is doing: This browser
-// (kept here only), Agents (shaping how the agents work), Abilities (what they have to work with, a page for each kind)
-// and Machine (running this machine's Core), then each project's
-// own page. Each group folds away and remembers it.
+// Preferences' categories, shown in the secondary sidebar, by where a thing lives: the app you look at; this computer,
+// with what its agents can use and each project's own page inside it, in a frame that stands for the machine; and About,
+// the product. The design note is docs/designs/preferences.md.
 
 import type { CoordinatorProfile, Project } from "@workstation/protocol";
 import {
-  PREFERENCE_GROUPS,
   PREFERENCE_TABS,
   type PreferenceTab,
 } from "@workstation/protocol/settings";
@@ -14,17 +12,17 @@ import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
+  Hint,
   IconButton,
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
+  StatusDot,
 } from "@workstation/ui";
 import {
-  AudioLinesIcon,
   BotIcon,
   ChevronRightIcon,
   FolderIcon,
-  GaugeIcon,
   HammerIcon,
   InfoIcon,
   KeyboardIcon,
@@ -34,7 +32,7 @@ import {
   MessagesSquareIcon,
   PaletteIcon,
   PlugIcon,
-  ScrollTextIcon,
+  PuzzleIcon,
   SearchIcon,
   ServerIcon,
   SparklesIcon,
@@ -47,11 +45,13 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Avatar } from "@/components/Avatar.tsx";
 import { SkillIcon } from "@/components/icons.ts";
 import { ProjectIcon } from "@/components/ProjectIcon.tsx";
+import { STATUS } from "@/components/status.ts";
 import { ahead } from "@/lib/ahead.ts";
-import { HERE, worded } from "@/lib/here.ts";
-import { tabNow, useMode } from "@/state/mode.ts";
+import type { Status } from "@/state/connection.ts";
+import { useMode } from "@/state/mode.ts";
 import { useProjectSettingsTarget } from "@/state/project-settings.ts";
 import { readPreferences, readProjectSettings } from "./ahead.ts";
+import { GROUP_TITLES } from "./group-titles.ts";
 import {
   revealSetting,
   type SearchEntry,
@@ -61,54 +61,36 @@ import {
 
 const TAB_ICONS: Record<PreferenceTab, typeof PaletteIcon> = {
   appearance: PaletteIcon,
-  application: LaptopIcon,
+  behaviour: LaptopIcon,
   keyboard: KeyboardIcon,
-  coordinator: SparklesIcon,
+  system: WrenchIcon,
   providers: BotIcon,
-  agentdefs: UsersIcon,
-  prompts: ScrollTextIcon,
-  skills: SkillIcon,
-  tools: HammerIcon,
-  hooks: WebhookIcon,
-  mcp: PlugIcon,
-  sound: AudioLinesIcon,
-  widgets: GaugeIcon,
   conversations: MessagesSquareIcon,
-  advanced: WrenchIcon,
+  plugins: PuzzleIcon,
+  skills: SkillIcon,
+  agentdefs: UsersIcon,
+  mcp: PlugIcon,
+  hooks: WebhookIcon,
+  tools: HammerIcon,
   secrets: KeyRoundIcon,
-  computers: ServerIcon,
+  coordinator: SparklesIcon,
   studios: LayoutGridIcon,
   about: InfoIcon,
 };
 
-/** Each category's name in the nav. */
-export const NAV_TITLES: Record<PreferenceTab, string> = {
-  appearance: "Appearance",
-  application: "Application",
-  keyboard: "Shortcuts",
-  coordinator: "Athena",
-  providers: "Models & providers",
-  agentdefs: "Agents",
-  prompts: "Saved prompts",
-  skills: "Skills",
-  tools: "Tools",
-  hooks: "Hooks",
-  mcp: "MCP servers",
-  sound: "Sound & video",
-  widgets: "Widgets",
-  conversations: "Conversations",
-  advanced: "General",
-  secrets: "Secrets",
-  computers: "Other computers",
-  studios: "Studios",
-  about: "About",
-};
+/** The groups that fold. */
+type Folding = "app" | "abilities" | "projects";
 
-const PLACE_TITLES = {
-  client: HERE,
-  machine: "Machine",
-  projects: "Projects",
-} as const;
+/** One page's button. */
+const ITEM =
+  "flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left outline-none hover:bg-sidebar-accent/60 focus-visible:ring-2 focus-visible:ring-sidebar-ring aria-[current=page]:bg-sidebar-accent";
+
+const titleOf = (tab: PreferenceTab) =>
+  PREFERENCE_TABS.find(({ id }) => id === tab)?.title ?? tab;
+
+const isBeforeAbilities = (tab: PreferenceTab) =>
+  PREFERENCE_TABS.findIndex(({ id }) => id === tab) <
+  PREFERENCE_TABS.findIndex(({ group }) => group === "abilities");
 
 const OPEN_KEY = "workstation.preferences.groups";
 
@@ -124,17 +106,24 @@ function storedGroups(): Record<string, boolean> {
 }
 
 function Group({
-  place,
-  title = place in PLACE_TITLES
-    ? PLACE_TITLES[place as keyof typeof PLACE_TITLES]
-    : place,
+  id,
+  startOpen = false,
+  holds,
   children,
 }: {
-  place: string;
-  title?: string;
+  id: Folding;
+  startOpen?: boolean;
+  /** Names the open page when it is in this group, which opens for it. */
+  holds: string | undefined;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(() => storedGroups()[place] ?? true);
+  const title = GROUP_TITLES[id];
+  const [open, setOpen] = useState(
+    () => holds !== undefined || (storedGroups()[id] ?? startOpen),
+  );
+  useEffect(() => {
+    if (holds !== undefined) setOpen(true);
+  }, [holds]);
   return (
     <Collapsible
       open={open}
@@ -142,22 +131,22 @@ function Group({
         setOpen(next);
         localStorage.setItem(
           OPEN_KEY,
-          JSON.stringify({ ...storedGroups(), [place]: next }),
+          JSON.stringify({ ...storedGroups(), [id]: next }),
         );
       }}
       render={<section aria-label={`${title} preferences`} />}
     >
       <h3>
-        <CollapsibleTrigger className="flex h-8 w-full items-center gap-1.5 rounded-md px-2 text-left text-sm font-semibold outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring">
+        <CollapsibleTrigger className="flex h-8 w-full items-center gap-2.5 rounded-lg px-2 text-left text-sm font-semibold outline-none hover:bg-sidebar-accent/60 focus-visible:ring-2 focus-visible:ring-sidebar-ring">
           <ChevronRightIcon
             aria-hidden="true"
-            className={`size-3.5 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-90" : ""}`}
+            className={`size-4 shrink-0 p-px text-muted-foreground transition-transform ${open ? "rotate-90" : ""}`}
           />
           {title}
         </CollapsibleTrigger>
       </h3>
       <CollapsibleContent>
-        <ul className="flex flex-col gap-0.5 pl-3">{children}</ul>
+        <ul className="flex flex-col gap-0.5 pt-0.5 pl-4">{children}</ul>
       </CollapsibleContent>
     </Collapsible>
   );
@@ -167,6 +156,7 @@ export function PreferencesNav({
   tab: shown,
   onTab,
   onClose,
+  status,
   coordinator,
   projects = [],
   onProject,
@@ -174,6 +164,8 @@ export function PreferencesNav({
   tab: PreferenceTab;
   onTab: (tab: PreferenceTab) => void;
   onClose: () => void;
+  /** The connection to the computer these are about. */
+  status: Status;
   /** The coordinator's look, for its own category. */
   coordinator: CoordinatorProfile | undefined;
   /** Each project has its own settings page under Projects. */
@@ -183,10 +175,8 @@ export function PreferencesNav({
   const [query, setQuery] = useState("");
   const openProject = useProjectSettingsTarget();
   const { mode } = useMode();
-  const onClaudeCode = mode === "claude-code";
   // While a project's page is open, no Preferences page is.
-  const tab =
-    openProject === undefined ? tabNow(shown, onClaudeCode) : undefined;
+  const tab = openProject === undefined ? shown : undefined;
   const entries = useMemo(
     () => searchEntries(projects, mode),
     [projects, mode],
@@ -214,7 +204,7 @@ export function PreferencesNav({
         aria-current={tab === id ? "page" : undefined}
         onClick={() => onTab(id)}
         {...ahead(() => readPreferences(id))}
-        className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left outline-none hover:bg-sidebar-accent/60 focus-visible:ring-2 focus-visible:ring-sidebar-ring aria-[current=page]:bg-sidebar-accent"
+        className={ITEM}
       >
         {id === "coordinator" && coordinator !== undefined ? (
           <Avatar
@@ -227,11 +217,22 @@ export function PreferencesNav({
         )}
         <span className="min-w-0 truncate text-sm">
           {(id === "coordinator" ? coordinator?.name : undefined) ??
-            NAV_TITLES[id]}
+            titleOf(id)}
         </span>
       </button>
     );
   };
+  const pages = (group: string) =>
+    PREFERENCE_TABS.filter((item) => item.group === group);
+  const items = (group: string) =>
+    pages(group).map(({ id }) => <li key={id}>{button(id)}</li>);
+  const holds = (group: string) =>
+    pages(group).find(({ id }) => id === tab)?.id;
+  // The abilities stand among this computer's pages where their first one is in the list of all.
+  const computer = (first: boolean) =>
+    pages("computer")
+      .filter(({ id }) => isBeforeAbilities(id) === first)
+      .map(({ id }) => <li key={id}>{button(id)}</li>);
   return (
     <div className="flex h-full flex-col">
       {/* One row level with the page header: the way out, then the search. */}
@@ -298,42 +299,59 @@ export function PreferencesNav({
           aria-label="Preference categories"
           className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-1.5 pb-3"
         >
+          <Group id="app" startOpen holds={holds("app")}>
+            {items("app")}
+          </Group>
+          <section
+            aria-label={`${GROUP_TITLES.computer} preferences`}
+            className="flex flex-col gap-0.5 rounded-xl bg-sidebar-accent/35 p-1.5"
+          >
+            <h3 className="flex h-8 items-center gap-2.5 px-2 text-sm font-semibold">
+              <ServerIcon className="size-4 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 flex-1 truncate">
+                {GROUP_TITLES.computer}
+              </span>
+              <Hint label={STATUS[status].label} render={<span />}>
+                <StatusDot
+                  tone={STATUS[status].tone}
+                  pulse={STATUS[status].pulse === true}
+                />
+                <span className="sr-only">{STATUS[status].label}</span>
+              </Hint>
+            </h3>
+            <ul className="flex flex-col gap-0.5">{computer(true)}</ul>
+            <Group id="abilities" holds={holds("abilities")}>
+              {items("abilities")}
+            </Group>
+            <ul className="flex flex-col gap-0.5">{computer(false)}</ul>
+            {projects.length === 0 ? null : (
+              <Group id="projects" holds={openProject}>
+                {projects.map((project) => (
+                  <li key={project.id}>
+                    <button
+                      type="button"
+                      aria-current={
+                        openProject === project.id ? "page" : undefined
+                      }
+                      onClick={() => onProject?.(project.id)}
+                      {...ahead(() => readProjectSettings(project.id))}
+                      className={ITEM}
+                    >
+                      <ProjectIcon
+                        icon={project.icon}
+                        color={project.color}
+                        className="size-4"
+                      />
+                      <span className="min-w-0 truncate text-sm">
+                        {project.name}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </Group>
+            )}
+          </section>
           {button("about")}
-          {PREFERENCE_GROUPS.map((group) => (
-            <Group key={group.id} place={group.id} title={worded(group.title)}>
-              {PREFERENCE_TABS.filter(
-                (item) =>
-                  item.group === group.id &&
-                  tabNow(item.id, onClaudeCode) === item.id,
-              ).map((item) => (
-                <li key={item.id}>{button(item.id)}</li>
-              ))}
-            </Group>
-          ))}
-          {projects.length === 0 ? null : (
-            <Group place="projects">
-              {projects.map((project) => (
-                <li key={project.id}>
-                  <Button
-                    variant="ghost"
-                    aria-current={
-                      openProject === project.id ? "page" : undefined
-                    }
-                    onClick={() => onProject?.(project.id)}
-                    {...ahead(() => readProjectSettings(project.id))}
-                    className="w-full justify-start gap-2 px-2 font-normal hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium aria-[current=page]:text-sidebar-accent-foreground"
-                  >
-                    <ProjectIcon
-                      icon={project.icon}
-                      color={project.color}
-                      className="size-4"
-                    />
-                    <span className="truncate">{project.name}</span>
-                  </Button>
-                </li>
-              ))}
-            </Group>
-          )}
         </nav>
       )}
     </div>

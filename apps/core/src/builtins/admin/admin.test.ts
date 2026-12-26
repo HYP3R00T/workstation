@@ -168,7 +168,8 @@ describe("admin tools", () => {
 
   test("the global coordinator renames, creates and deletes across projects", async () => {
     const global = (await workspace()).coordinator;
-    const renamed = await admin(global, "admin_rename", {
+    const renamed = await admin(global, "admin_organize", {
+      action: "rename",
       kind: "conversation",
       id: String(betaChat.id),
       name: "Beta renamed",
@@ -179,14 +180,16 @@ describe("admin tools", () => {
         ?.title,
       "Beta renamed",
     );
-    const created = await admin(global, "admin_create", {
+    const created = await admin(global, "admin_organize", {
+      action: "create",
       kind: "project",
       name: "Gamma",
       folder: join(base, "gamma"),
     });
     assert.equal(created.isError, false);
     assert.ok((await workspace()).projects.some((p) => p.name === "Gamma"));
-    const gone = await admin(global, "admin_delete", {
+    const gone = await admin(global, "admin_organize", {
+      action: "delete",
       kind: "conversation",
       id: String(betaChat.id),
     });
@@ -202,7 +205,8 @@ describe("admin tools", () => {
     });
     assert.match(listed.text, /Alpha chat/);
     assert.doesNotMatch(listed.text, /Beta/);
-    const renamed = await admin(alphaCoordinator.id, "admin_rename", {
+    const renamed = await admin(alphaCoordinator.id, "admin_organize", {
+      action: "rename",
       kind: "conversation",
       id: String(alphaChat.id),
       name: "Alpha tidy",
@@ -217,7 +221,8 @@ describe("admin tools", () => {
 
   test("project coordinators keep their own notes, the owner edits and drops them, and Athena keeps her own", async () => {
     const global = (await workspace()).coordinator;
-    const kept = await admin(alphaCoordinator.id, "admin_remember", {
+    const kept = await admin(alphaCoordinator.id, "admin_self", {
+      action: "remember",
       text: "The owner wants tests before a merge.",
     });
     assert.equal(kept.isError, false);
@@ -226,7 +231,8 @@ describe("admin tools", () => {
     );
     assert.equal(mine?.scope, alpha.id);
     // Athena keeps her own notes, apart from any project's.
-    const athena = await admin(global, "admin_remember", {
+    const athena = await admin(global, "admin_self", {
+      action: "remember",
       text: "Mornings are for review.",
     });
     assert.equal(athena.isError, false);
@@ -244,7 +250,8 @@ describe("admin tools", () => {
         {},
       )
     ).body;
-    const refused = await admin(betaCoordinator.id, "admin_forget", {
+    const refused = await admin(betaCoordinator.id, "admin_self", {
+      action: "forget",
       id: mine?.id ?? "",
     });
     assert.equal(refused.isError, true);
@@ -269,7 +276,10 @@ describe("admin tools", () => {
   test("Athena opens her own files in the owner's editor, and nothing else", async () => {
     const { coordinator, profile } = await workspace();
     const folder = profile.folder ?? "";
-    await admin(coordinator, "admin_remember", { text: "Likes tea." });
+    await admin(coordinator, "admin_self", {
+      action: "remember",
+      text: "Likes tea.",
+    });
     const opened: string[] = [];
     assert.ok(adminSlot.ops);
     adminSlot.ops.openFile = async (path) => {
@@ -286,7 +296,10 @@ describe("admin tools", () => {
       "topics/tea",
       join(folder, "notes.md"),
     ]) {
-      const done = await admin(coordinator, "admin_open", { file });
+      const done = await admin(coordinator, "admin_self", {
+        action: "open",
+        file,
+      });
       assert.equal(done.isError, false, done.text);
       assert.match(done.text, /in Editor/);
     }
@@ -306,11 +319,13 @@ describe("admin tools", () => {
       join(base, "outside.md"),
     ])
       assert.equal(
-        (await admin(coordinator, "admin_open", { file })).isError,
+        (await admin(coordinator, "admin_self", { action: "open", file }))
+          .isError,
         true,
         file,
       );
-    const lead = await admin(alphaCoordinator.id, "admin_open", {
+    const lead = await admin(alphaCoordinator.id, "admin_self", {
+      action: "open",
       file: join(folder, "notes.md"),
     });
     assert.equal(lead.isError, true);
@@ -322,19 +337,50 @@ describe("admin tools", () => {
     const otherSection = await section(beta);
     const tries: [string, Record<string, string>][] = [
       [
-        "admin_rename",
-        { kind: "conversation", id: String(other.id), name: "x" },
+        "admin_organize",
+        {
+          action: "rename",
+          kind: "conversation",
+          id: String(other.id),
+          name: "x",
+        },
       ],
-      ["admin_delete", { kind: "conversation", id: String(other.id) }],
-      ["admin_rename", { kind: "section", id: otherSection ?? "", name: "x" }],
-      ["admin_delete", { kind: "section", id: otherSection ?? "" }],
-      ["admin_rename", { kind: "project", id: beta.id, name: "x" }],
-      ["admin_delete", { kind: "project", id: beta.id }],
-      ["admin_delete", { kind: "project", id: alpha.id }],
-      ["admin_create", { kind: "project", name: "New", folder: base }],
-      ["admin_create", { kind: "section", name: "x", project: beta.id }],
-      ["admin_update_project", { project: beta.id, instructions: "x" }],
-      ["admin_update_project", { addFolder: base }],
+      [
+        "admin_organize",
+        { action: "delete", kind: "conversation", id: String(other.id) },
+      ],
+      [
+        "admin_organize",
+        {
+          action: "rename",
+          kind: "section",
+          id: otherSection ?? "",
+          name: "x",
+        },
+      ],
+      [
+        "admin_organize",
+        { action: "delete", kind: "section", id: otherSection ?? "" },
+      ],
+      [
+        "admin_organize",
+        { action: "rename", kind: "project", id: beta.id, name: "x" },
+      ],
+      ["admin_organize", { action: "delete", kind: "project", id: beta.id }],
+      ["admin_organize", { action: "delete", kind: "project", id: alpha.id }],
+      [
+        "admin_organize",
+        { action: "create", kind: "project", name: "New", folder: base },
+      ],
+      [
+        "admin_organize",
+        { action: "create", kind: "section", name: "x", project: beta.id },
+      ],
+      [
+        "admin_organize",
+        { action: "update", project: beta.id, instructions: "x" },
+      ],
+      ["admin_organize", { action: "update", addFolder: base }],
     ];
     for (const [tool, args] of tries) {
       const result = await admin(alphaCoordinator.id, tool, args);
@@ -357,13 +403,15 @@ describe("admin tools", () => {
   });
 
   test("a coordinator cannot delete or rename a coordinator, including itself", async () => {
-    const own = await admin(alphaCoordinator.id, "admin_delete", {
+    const own = await admin(alphaCoordinator.id, "admin_organize", {
+      action: "delete",
       kind: "conversation",
       id: String(alphaCoordinator.id),
     });
     assert.equal(own.isError, true);
     const global = (await workspace()).coordinator;
-    const up = await admin(alphaCoordinator.id, "admin_delete", {
+    const up = await admin(alphaCoordinator.id, "admin_organize", {
+      action: "delete",
       kind: "conversation",
       id: String(global),
     });
@@ -395,7 +443,7 @@ describe("admin tools", () => {
   };
 
   test("an ordinary conversation is not offered the tools, whatever the machine or project switch says", async () => {
-    await request("PUT", "/api/tools", { tools: { admin_delete: true } });
+    await request("PUT", "/api/tools", { tools: { admin_organize: true } });
     await request("PUT", `/api/projects/${alpha.id}/tools`, {
       tools: { admin_list: true },
     });
@@ -406,10 +454,7 @@ describe("admin tools", () => {
     await request("PUT", `/api/conversations/${alphaChat.id}/tools`, {
       tools: {
         admin_list: true,
-        admin_rename: true,
-        admin_delete: true,
-        admin_create: true,
-        admin_update_project: true,
+        admin_organize: true,
       },
     });
     const other = await make(beta, "Beta other");
@@ -420,22 +465,49 @@ describe("admin tools", () => {
     assert.doesNotMatch(listed.text, /Beta/);
     const tries: [string, Record<string, string>][] = [
       [
-        "admin_rename",
-        { kind: "conversation", id: String(other.id), name: "x" },
+        "admin_organize",
+        {
+          action: "rename",
+          kind: "conversation",
+          id: String(other.id),
+          name: "x",
+        },
       ],
-      ["admin_delete", { kind: "conversation", id: String(other.id) }],
-      ["admin_delete", { kind: "section", id: otherSection ?? "" }],
-      ["admin_rename", { kind: "project", id: beta.id, name: "x" }],
-      ["admin_delete", { kind: "project", id: beta.id }],
-      ["admin_delete", { kind: "project", id: alpha.id }],
-      ["admin_delete", { kind: "conversation", id: String(alphaChat.id) }],
       [
-        "admin_delete",
-        { kind: "conversation", id: String(alphaCoordinator.id) },
+        "admin_organize",
+        { action: "delete", kind: "conversation", id: String(other.id) },
       ],
-      ["admin_create", { kind: "project", name: "New", folder: base }],
-      ["admin_update_project", { project: beta.id, instructions: "x" }],
-      ["admin_update_project", { addFolder: base }],
+      [
+        "admin_organize",
+        { action: "delete", kind: "section", id: otherSection ?? "" },
+      ],
+      [
+        "admin_organize",
+        { action: "rename", kind: "project", id: beta.id, name: "x" },
+      ],
+      ["admin_organize", { action: "delete", kind: "project", id: beta.id }],
+      ["admin_organize", { action: "delete", kind: "project", id: alpha.id }],
+      [
+        "admin_organize",
+        { action: "delete", kind: "conversation", id: String(alphaChat.id) },
+      ],
+      [
+        "admin_organize",
+        {
+          action: "delete",
+          kind: "conversation",
+          id: String(alphaCoordinator.id),
+        },
+      ],
+      [
+        "admin_organize",
+        { action: "create", kind: "project", name: "New", folder: base },
+      ],
+      [
+        "admin_organize",
+        { action: "update", project: beta.id, instructions: "x" },
+      ],
+      ["admin_organize", { action: "update", addFolder: base }],
     ];
     for (const [tool, args] of tries) {
       const result = await admin(alphaChat.id, tool, args);
@@ -445,14 +517,16 @@ describe("admin tools", () => {
     assert.ok(now.conversations.some((c) => c.id === other.id));
     assert.equal(now.projects.find((p) => p.id === beta.id)?.name, "Beta");
     assert.ok(now.projects.some((p) => p.id === alpha.id));
-    const own = await admin(alphaChat.id, "admin_rename", {
+    const own = await admin(alphaChat.id, "admin_organize", {
+      action: "rename",
       kind: "conversation",
       id: String(other.id),
       name: "x",
     });
     assert.equal(own.isError, true);
     const sibling = await make(alpha, "Alpha sibling");
-    const renamed = await admin(alphaChat.id, "admin_rename", {
+    const renamed = await admin(alphaChat.id, "admin_organize", {
+      action: "rename",
       kind: "conversation",
       id: String(sibling.id),
       name: "Alpha sibling renamed",
@@ -464,7 +538,8 @@ describe("admin tools", () => {
     const global = (await workspace()).coordinator;
     const root = join(base, "workspace");
     await mkdir(root, { recursive: true });
-    const outside = await admin(global, "admin_create", {
+    const outside = await admin(global, "admin_organize", {
+      action: "create",
       kind: "project",
       name: "Outside",
       folder: join(base, "elsewhere", "x"),
@@ -473,7 +548,8 @@ describe("admin tools", () => {
     assert.match(outside.text, /outside the workspace folders/);
     const added = await request("PUT", "/api/workspace-folders", { add: root });
     assert.equal(added.status, 200);
-    const made = await admin(global, "admin_create", {
+    const made = await admin(global, "admin_organize", {
+      action: "create",
       kind: "project",
       name: "Inside",
       folder: join(root, "inside"),
@@ -481,7 +557,8 @@ describe("admin tools", () => {
     });
     assert.equal(made.isError, false);
     assert.ok((await workspace()).projects.some((p) => p.name === "Inside"));
-    const climbed = await admin(global, "admin_create", {
+    const climbed = await admin(global, "admin_organize", {
+      action: "create",
       kind: "project",
       name: "Escape",
       folder: join(root, "..", "escape"),
@@ -498,7 +575,7 @@ describe("admin tools", () => {
       })
     ).body;
     await request("PUT", `/api/conversations/${loose.id}/tools`, {
-      tools: { admin_list: true, admin_delete: true },
+      tools: { admin_list: true, admin_organize: true },
     });
     assert.doesNotMatch(await toolsOf(loose.id), /admin_/);
     const setup = (
@@ -514,22 +591,23 @@ describe("admin tools", () => {
 
   test("a coordinator's admin tools follow its own switches", async () => {
     await request("PUT", `/api/projects/${alpha.id}/tools`, {
-      tools: { admin_delete: false },
+      tools: { admin_self: false },
     });
-    assert.doesNotMatch(await toolsOf(alphaCoordinator.id), /admin_delete/);
-    assert.match(await toolsOf(alphaCoordinator.id), /admin_rename/);
+    assert.doesNotMatch(await toolsOf(alphaCoordinator.id), /admin_self/);
+    assert.match(await toolsOf(alphaCoordinator.id), /admin_organize/);
     const global = (await workspace()).coordinator;
     await request("PUT", `/api/conversations/${global}/tools`, {
-      tools: { admin_create: false },
+      tools: { admin_review: false },
     });
     const text = await toolsOf(global);
-    assert.doesNotMatch(text, /admin_create/);
-    assert.match(text, /admin_delete/);
+    assert.doesNotMatch(text, /admin_review/);
+    assert.match(text, /admin_organize/);
   });
 
   test("a coordinator can change a project's icon and color and create with them", async () => {
     const global = (await workspace()).coordinator;
-    const updated = await admin(global, "admin_update_project", {
+    const updated = await admin(global, "admin_organize", {
+      action: "update",
       project: alpha.id,
       icon: "terminal",
       color: "blue",
@@ -541,14 +619,16 @@ describe("admin tools", () => {
     const listed = await admin(global, "admin_list", { kind: "projects" });
     assert.match(listed.text, /icon: terminal \(blue\)/);
 
-    const bad = await admin(global, "admin_update_project", {
+    const bad = await admin(global, "admin_organize", {
+      action: "update",
       project: alpha.id,
       icon: "not-a-real-icon",
     });
     assert.equal(bad.isError, true);
     assert.match(bad.text, /Invalid icon/);
 
-    const emoji = await admin(alphaCoordinator.id, "admin_update_project", {
+    const emoji = await admin(alphaCoordinator.id, "admin_organize", {
+      action: "update",
       icon: "emoji:🚀",
       color: "teal",
     });
@@ -562,22 +642,27 @@ describe("admin tools", () => {
     const global = (await workspace()).coordinator;
 
     // Project coordinator cannot read or change machine settings.
-    const projGet = await admin(alphaCoordinator.id, "admin_get_settings", {});
+    const projGet = await admin(alphaCoordinator.id, "admin_settings", {
+      action: "list",
+    });
     assert.equal(projGet.isError, true);
-    const projSet = await admin(alphaCoordinator.id, "admin_set_setting", {
+    const projSet = await admin(alphaCoordinator.id, "admin_settings", {
+      action: "set",
       key: "logging.level",
       value: "debug",
     });
     assert.equal(projSet.isError, true);
 
     // Global coordinator can inspect and update machine settings, lower adminMode, but never raise it.
-    const listed = await admin(global, "admin_get_settings", {
-      tab: "advanced",
+    const listed = await admin(global, "admin_settings", {
+      action: "list",
+      tab: "system",
     });
     assert.equal(listed.isError, false);
     assert.match(listed.text, /logging\.level/);
 
-    const downgraded = await admin(global, "admin_set_setting", {
+    const downgraded = await admin(global, "admin_settings", {
+      action: "set",
       key: "coordinator.adminMode",
       value: "read",
     });
@@ -661,8 +746,8 @@ describe("admin tools", () => {
     // A yes switches the mode to what the call needs, and the same call goes on.
     const readUpdate = await asked(
       global,
-      "admin_update_project",
-      { project: alpha.id, color: "green" },
+      "admin_organize",
+      { action: "update", project: alpha.id, color: "green" },
       true,
     );
     assert.equal(readUpdate.isError, false, readUpdate.text);
@@ -671,7 +756,8 @@ describe("admin tools", () => {
     // "organize" allows project updates; a setting asks first.
     assert.equal(
       (
-        await admin(global, "admin_update_project", {
+        await admin(global, "admin_organize", {
+          action: "update",
           project: alpha.id,
           color: "green",
         })
@@ -680,8 +766,8 @@ describe("admin tools", () => {
     );
     const orgSetting = await asked(
       global,
-      "admin_set_setting",
-      { key: "logging.level", value: "warn" },
+      "admin_settings",
+      { action: "set", key: "logging.level", value: "warn" },
       false,
     );
     assert.equal(orgSetting.isError, true);
@@ -689,8 +775,8 @@ describe("admin tools", () => {
     // What an action needs can depend on the action: deleting old conversations asks for "full".
     const cleanup = await asked(
       global,
-      "admin_cleanup",
-      { action: "delete", olderThanDays: "3650" },
+      "admin_organize",
+      { action: "delete", ids: "1", olderThanDays: "3650" },
       false,
     );
     assert.equal(cleanup.isError, true);
@@ -698,13 +784,15 @@ describe("admin tools", () => {
 
     // "settings" allows setting changes and lowering adminMode; the agent can never raise it by a setting.
     await setMode("settings");
-    const raiseMode = await admin(global, "admin_set_setting", {
+    const raiseMode = await admin(global, "admin_settings", {
+      action: "set",
       key: "coordinator.adminMode",
       value: "full",
     });
     assert.equal(raiseMode.isError, true);
     assert.match(raiseMode.text, /Cannot raise Admin mode above .*settings/);
-    const setLevel = await admin(global, "admin_set_setting", {
+    const setLevel = await admin(global, "admin_settings", {
+      action: "set",
       key: "logging.level",
       value: "warn",
     });
@@ -712,8 +800,8 @@ describe("admin tools", () => {
     assert.match(setLevel.text, /warn/);
     const setDelete = await asked(
       global,
-      "admin_delete",
-      { kind: "conversation", id: String(alphaChat.id) },
+      "admin_organize",
+      { action: "delete", kind: "conversation", id: String(alphaChat.id) },
       false,
     );
     assert.equal(setDelete.isError, true);
@@ -741,7 +829,8 @@ describe("admin tools", () => {
     );
     assert.equal(fromProjectCoord.isError, true);
 
-    const note = await admin(alphaCoordinator.id, "admin_update_project", {
+    const note = await admin(alphaCoordinator.id, "admin_organize", {
+      action: "update",
       status: "Blocked on the build logs",
     });
     assert.equal(note.isError, false);
@@ -965,7 +1054,7 @@ describe("admin tools", () => {
       const sendReport = (
         report: typeof blocked,
         sender = alphaCoordinator.id,
-      ) => admin(sender, "admin_update_project", { report });
+      ) => admin(sender, "admin_organize", { action: "update", report });
       assert.equal((await sendReport(blocked, alphaChat.id)).isError, true);
       assert.equal(
         (await sendReport({ ...blocked, handoff: randomUUID() })).isError,
@@ -1125,9 +1214,10 @@ describe("admin tools", () => {
     }
   });
 
-  test("admin_update_coordinator updates profile/instructions and clears coordinator in full mode", async () => {
+  test("admin_self updates profile/instructions and clears coordinator in full mode", async () => {
     const global = (await workspace()).coordinator;
-    const renamed = await admin(global, "admin_update_coordinator", {
+    const renamed = await admin(global, "admin_self", {
+      action: "update",
       name: "Nova",
       instructions: "Be concise.",
       color: "teal",
@@ -1137,10 +1227,10 @@ describe("admin tools", () => {
     assert.equal((await workspace()).profile.name, "Nova");
     assert.equal((await workspace()).profile.instructions, "Be concise.");
 
-    // Clearing via admin_update_coordinator requires full mode; succeeds in full mode and creates a fresh coordinator id.
+    // Clearing via admin_self requires full mode; succeeds in full mode and creates a fresh coordinator id.
     await request("POST", `/api/conversations/${global}/messages`, {
       clientId: randomUUID(),
-      text: `admin admin_update_coordinator ${JSON.stringify({ clear: true })}`,
+      text: `admin admin_self ${JSON.stringify({ action: "update", clear: true })}`,
     });
     await until(
       async () => {

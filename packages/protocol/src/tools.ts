@@ -109,6 +109,8 @@ export const ToolGroup = z.object({
   only: z.boolean().optional(),
   /** The MCP server they are from. */
   server: z.string().optional(),
+  /** The plugin that brought that server, as name@marketplace: it is on or off with that. */
+  plugin: z.string().optional(),
   tools: z.array(ToolInfo),
 });
 
@@ -191,6 +193,8 @@ export const ConnectService = z.object({
   clientId: z.string().trim().min(1).max(300).optional(),
   /** The app's secret or the token, kept with the owner's secrets. */
   secret: z.string().trim().min(1).max(2000).optional(),
+  /** The project it is for alone, with a sign-in of its own; every project without one. */
+  project: z.string().optional(),
 });
 
 export type ConnectService = z.infer<typeof ConnectService>;

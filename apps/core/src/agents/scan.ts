@@ -1,11 +1,11 @@
 // Finds agent definitions on the machine: `*.md` files with `name` and `description` in their frontmatter, as Claude
 // Code reads them. Roots are read nearest first (shared/places.ts), then the read-only extras, each switchable off in Advanced: a project's
-// and the owner's `.claude/agents`, and the `agents` folders of plugins found under `~/.claude/plugins`. A file
+// and the owner's `.claude/agents`, and the `agents` folders of the plugins Claude Code has. A file
 // without a `name` is documentation, as in Claude Code; a later definition with a name already taken is listed as
 // shadowed. The design note is docs/designs/agents.md.
 
 import { readdir, realpath, stat } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type {
   AgentDef,
@@ -15,6 +15,7 @@ import type {
 } from "@workstation/protocol";
 import { readOpen } from "../fence/guard.ts";
 import { ownerPlaces, projectPlaces } from "../shared/places.ts";
+import { type Plugin, partsOf, pluginName } from "../shared/plugins.ts";
 import { parseFrontmatter } from "../skills/frontmatter.ts";
 import { listOf } from "../skills/lists.ts";
 
@@ -22,6 +23,8 @@ type AgentRoot = {
   path: string;
   scope: AgentDefScope;
   label: string;
+  /** The plugin it is part of. */
+  plugin?: string;
   editable: boolean;
   /** A read-only extra that Advanced can switch off. */
   extra: boolean;
@@ -57,25 +60,23 @@ async function exists(path: string): Promise<boolean> {
   return (await stat(path).catch(() => undefined)) !== undefined;
 }
 
-/** `agents` folders of installed plugins: `plugins/marketplaces/<name>/agents` and `plugins/cache/<m>/<name>/<v>/agents`. */
-async function pluginRoots(userHome: string): Promise<AgentRoot[]> {
-  const base = join(userHome, ".claude", "plugins");
-  const roots: AgentRoot[] = [];
-  const dirs = async (path: string) =>
-    (await readdir(path, { withFileTypes: true }).catch(() => []))
-      .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
-      .map((entry) => join(path, entry.name))
-      .sort();
-  // The marketplace checkout is enough: the cache holds the same files by version.
-  for (const dir of await dirs(join(base, "marketplaces")))
-    roots.push({
-      path: join(dir, "agents"),
-      scope: "plugin",
-      label: basename(dir),
-      editable: false,
-      extra: true,
-    });
-  return roots;
+/** Where the plugins there are keep their agents. */
+async function pluginRoots(plugins: readonly Plugin[]): Promise<AgentRoot[]> {
+  const all = await Promise.all(
+    plugins.map(async (plugin) =>
+      [...new Set((await partsOf(plugin)).agents.map(dirname))].map(
+        (path): AgentRoot => ({
+          path,
+          scope: "plugin",
+          label: pluginName(plugin.id),
+          plugin: plugin.id,
+          editable: false,
+          extra: true,
+        }),
+      ),
+    ),
+  );
+  return all.flat();
 }
 
 /** The folder Workstation's own profiles are in: Athena, the coordinator, the worker and the coding agents. */
@@ -90,6 +91,8 @@ export async function agentRoots(options: {
   /** The owner's folder. */
   owner: string;
   sources?: AgentSources | undefined;
+  /** The plugins Claude Code has. */
+  installed?: readonly Plugin[] | undefined;
   /** Folders the owner added, read last. */
   custom?: readonly string[] | undefined;
   /** The folders of the studios that are on. */
@@ -137,7 +140,7 @@ export async function agentRoots(options: {
       extra: true,
     });
   }
-  if (plugins) roots.push(...(await pluginRoots(userHome)));
+  if (plugins) roots.push(...(await pluginRoots(options.installed ?? [])));
   for (const root of options.studios ?? [])
     roots.push({ ...root, scope: "studio", editable: false, extra: false });
   for (const path of options.custom ?? [])
@@ -202,6 +205,7 @@ async function readAgent(
     root: root.path,
     label: root.label,
     scope: root.scope,
+    ...(root.plugin === undefined ? {} : { plugin: root.plugin }),
     editable: root.editable,
     role: "worker" as AgentDefRole,
     bytes: info.size,

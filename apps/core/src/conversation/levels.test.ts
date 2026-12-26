@@ -7,6 +7,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type {
   AgentDefCatalog,
+  ConversationInfo,
+  ConversationSetup,
   HookList,
   Project,
   SkillCatalog,
@@ -167,6 +169,50 @@ test("off everywhere and on in one project, and the reverse", async () => {
       kind,
     );
   }
+});
+
+test("a tool that is off for a project is off for its Lead too, until the Lead has a switch of its own", async () => {
+  const lead = async (id: string) =>
+    (
+      await s.request<ConversationInfo>(
+        "POST",
+        `/api/projects/${id}/coordinator`,
+        {},
+      )
+    ).body.id;
+  const [inOne, inTwo] = [
+    await lead(one.project.id),
+    await lead(two.project.id),
+  ];
+  const on = async (id: number, name: string) =>
+    (
+      await s.request<ConversationSetup>(
+        "GET",
+        `/api/conversations/${id}/setup`,
+      )
+    ).body.groups
+      .flatMap(({ tools }) => tools)
+      .find((tool) => tool.name === name)?.enabled;
+  const set = (path: string, tools: Record<string, boolean | null>) =>
+    s.request("PUT", `/api/${path}/tools`, { tools });
+  const project = `projects/${one.project.id}`;
+  const runs = async (id: number) =>
+    (await s.tool(id, "bash", { command: "echo it ran" })).text;
+  assert.match(await runs(inOne), /it ran/);
+  await set(project, { bash: false, agent: false, write: true });
+  assert.deepEqual(
+    [await on(inOne, "bash"), await on(inOne, "agent")],
+    [false, false],
+  );
+  assert.doesNotMatch(await runs(inOne), /it ran/);
+  assert.equal(await on(inTwo, "bash"), true);
+  // It hands editing out, so the project's yes to that is for the others.
+  assert.equal(await on(inOne, "write"), false);
+  await set(`conversations/${inOne}`, { bash: true });
+  assert.equal(await on(inOne, "bash"), true);
+  await set(`conversations/${inOne}`, { bash: null });
+  await set(project, { bash: null, agent: null, write: null });
+  assert.equal(await on(inOne, "bash"), true);
 });
 
 test("a hook of the owner's can run in one project only, or in all but one", async () => {

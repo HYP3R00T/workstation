@@ -159,11 +159,11 @@ export function ProjectSecrets({
               <SettingsRow
                 key={`${project.id}:${name}`}
                 label={name}
-                hint={`${project.name} · ${machine.includes(name) ? "overrides the one on this machine" : "its own value"}`}
+                hint={`${project.name} · ${machine.includes(name) ? "overrides the one for every project" : "its own value"}`}
               >
                 <IconButton
                   label={`Open ${project.name}`}
-                  onClick={() => openProjectSettings(project.id)}
+                  onClick={() => openProjectSettings(project.id, "abilities")}
                 >
                   <ArrowUpRightIcon />
                 </IconButton>

@@ -229,7 +229,7 @@ export class Studio {
       (enabled && this.waits
         ? core.running
           ? "It asks for something new. Until you agree, it runs as it was."
-          : "It waits for your yes to what it asks for: Preferences, Studios."
+          : "It waits for your yes to what it asks for: Preferences, Studios & widgets."
         : undefined) ??
       core.error ??
       web.error;

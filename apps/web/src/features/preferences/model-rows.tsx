@@ -1,5 +1,4 @@
-// The rows that say which model does what, on Models & providers and, for what counts there too, beside Claude Code on
-// About.
+// The rows that say which model does what, on Models & providers and on Conversations.
 import type { BackgroundModel, ProviderState } from "@workstation/protocol";
 import {
   BACKGROUND_OFF,

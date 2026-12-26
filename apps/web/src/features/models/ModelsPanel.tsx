@@ -1,4 +1,4 @@
-// Preferences › Models › Providers, in three columns that each scroll on their own: the providers; the chosen provider, with its
+// Preferences › Models & providers › Accounts and models, in three columns that each scroll on their own: the providers; the chosen provider, with its
 // sign-in actions and its models to add to the model picker; and the model picker's list, in the owner's order, which
 // a grip drags (or arrow keys move) up and down. On a narrow page one column shows at a time. Core runs every sign-in
 // and keeps the credentials; this page only shows what Core asks and sends back the answers. A secret answer is typed

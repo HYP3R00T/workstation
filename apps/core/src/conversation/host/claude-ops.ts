@@ -6,6 +6,7 @@ import type { ToolCatalog } from "../../tools/catalog.ts";
 import type { ConversationOptions } from "../options.ts";
 import { compactionFor, projectOf } from "../workspace.ts";
 import { claudeAgents, helperToolsOf } from "./claude-agents.ts";
+import { placeFor } from "./claude-place.ts";
 import type { HostParts } from "./parts.ts";
 
 export function claudeOps(
@@ -29,6 +30,13 @@ export function claudeOps(
       folder: folderOf(id),
       secrets: secrets?.values(host()?.store.projectIdOf(id)) ?? {},
     }),
+    brings: (id) => {
+      const { store, switches } = now();
+      const stored = store.find(id);
+      const project = stored && projectOf(store.state, stored).project;
+      return placeFor(project, switches.levels("tools", store.state, stored));
+    },
+    skills: (id) => now().skills.runItself(id),
     summaries: (id, window) => {
       const { store, env } = now();
       const usual = env.runDefaults();

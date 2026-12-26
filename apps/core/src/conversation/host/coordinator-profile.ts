@@ -117,7 +117,7 @@ export class CoordinatorProfiles extends HostPart {
     if (path === undefined)
       throw new WorkspaceError(
         400,
-        'Name "persona", "operating" or "topics/<name>.md"; notes change with admin_remember and admin_forget.',
+        'Name "persona", "operating" or "topics/<name>.md"; notes change with admin_self (remember and forget).',
       );
     await ensureCoordinatorFolder(root, { profile: this.store.state.profile });
     await editText(path, (text) => {

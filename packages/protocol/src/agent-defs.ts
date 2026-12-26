@@ -37,6 +37,8 @@ export const AgentDef = z.object({
   /** Who keeps the root, such as "Workstation", "Claude Code", "egm". */
   label: z.string(),
   scope: AgentDefScope,
+  /** The plugin that brought it, as name@marketplace: it is on or off with that. */
+  plugin: z.string().optional(),
   /** Only Workstation's own roots can be edited in the app. */
   editable: z.boolean(),
   role: AgentDefRole,

@@ -4,7 +4,15 @@ An agent works as the owner: it can read their files, change their projects, use
 
 ## The fence
 
-Every program Core starts for an agent, a hook, a widget or a studio runs inside a fence: shell commands in front and in the background, studios' processes with what they start, the agents' browser, and also what Core itself starts on files an agent can change: git and gh, because a repository's settings can name a program to run, `rtk`, the checks of an update or a merge, and the script behind `admin_dev`. The fence is [bubblewrap](https://github.com/containers/bubblewrap), which gives the program its own view of the disk. It is always on and has no setting. It lives in `apps/core/src/fence`.
+Every program Core starts for an agent, a hook, a widget or a studio runs inside a fence: shell commands in front and in the background, studios' processes with what they start, the agents' browser, and also what Core itself starts on files an agent can change: git and gh, because a repository's settings can name a program to run, `rtk`, the checks of an update or a merge, and the script behind `admin_dev`. The fence is [bubblewrap](https://github.com/containers/bubblewrap), which gives the program its own view of the disk. It lives in `apps/core/src/fence`.
+
+**Why it is there.** An agent's program runs on the owner's account. Without the fence it could read the owner token, sign in with it as the owner's browser does, and say yes to its own card.
+
+**Why it has no switch.** Core tries the fence once when it starts, and uses it wherever it works. There is nothing to choose, and a switch would be one more thing for an agent to get at. The switch for the home folder, below, is another one: it widens what agents can change, and the fence stays, with Core's files and keys closed.
+
+**How to see it.** The interface does not show it. Each start of Core writes one line in `~/.workstation/logs/core.log`: `agents run inside the fence`, or a warning, `agents run without a fence, so they could answer for you`, with the reason. In the second case Core still starts and agents still work, unprotected ([What it does not stop](#what-it-does-not-stop)).
+
+**What is not in it.** Core itself, Claude Code itself, and the MCP servers, plugins and hooks the owner added to Claude Code ([Reach](claude-code.md#reach)). A plugin's hook that rewrites commands can take the fence off there ([Abilities](abilities.md#hooks)). The commands Claude Code runs for an agent are in it.
 
 Inside, what is there to read is as usual, except as listed here. What can be changed is in the next section.
 
@@ -47,7 +55,7 @@ For another file or folder an agent asks on a card, with `ask_to_change` (`built
 - **Some places are never asked for:** the home folder as a whole, Core's own files, the installed app, keys, and what the owner's own account cannot change.
 - **A file that was allowed alone is written in place.** A command that puts a new file where the old one was, such as `sed -i`, needs its folder.
 
-**The switch.** With Agents may change my whole home folder on (Preferences, Conversations), agents change anything in the home folder without asking. It is off until the owner turns it on, and applies to the next command. Nothing outside the home folder opens, and Core's own files, the installed app, browsers' profiles and keys stay closed. No agent, studio, hook, widget or add-on can turn it: Core takes it only from a sign-in that may answer cards, keeps it with its own files, and writes each change in the record with what gave it.
+**The switch.** With Agents may change my whole home folder on (Preferences, System), agents change anything in the home folder without asking. It is off until the owner turns it on, and applies to the next command. Nothing outside the home folder opens, and Core's own files, the installed app, browsers' profiles and keys stay closed. No agent, studio, hook, widget or add-on can turn it: Core takes it only from a sign-in that may answer cards, keeps it with its own files, and writes each change in the record with what gave it.
 
 What it costs: an agent can then change a start file, a program in `~/.local/bin` or a setting of the desktop, and what starts from there runs outside the fence with all that the owner can do. Such a program could answer a card. So with the switch on, or after a yes to a start file, cards hold back an agent that makes mistakes, and not one that means harm.
 
@@ -57,7 +65,7 @@ What runs without a conversation has the first list of places and nothing more, 
 
 `fence/reach.test.ts` tries each way in, in a home folder made for the test.
 
-`admin_merge` runs from the installed app, with its script and its Node. The script itself is outside the fence; git, gh and the checks of what it merges run inside, where they can change the repository they merge in, temporary folders and caches, and nothing else. A yes to a merge with the update is for the commit on the card: the update does not follow when the merge holds anything else. An update runs what it builds inside the fence too, where that can write only to its own new version (`lifecycle/update.ts`).
+A merge with `admin_dev` runs from the installed app, with its script and its Node. The script itself is outside the fence; git, gh and the checks of what it merges run inside, where they can change the repository they merge in, temporary folders and caches, and nothing else. A yes to a merge with the update is for the commit on the card: the update does not follow when the merge holds anything else. An update runs what it builds inside the fence too, where that can write only to its own new version (`lifecycle/update.ts`).
 
 `apps/core/src/fence/fence.test.ts` tries each of these as an attack, `lifecycle/update.test.ts` the installed app, and `planted.test.ts` what an agent leaves for Core to pick up.
 
@@ -127,7 +135,7 @@ What the limit cannot do:
 
 ## Another computer
 
-`run_there` runs a command on another computer that the owner added in Preferences, Other computers (`computers/there.sh`). It is ssh and rsync, started inside the fence and the project's sandbox. A new one is switched off. Each run asks on a card, except in a project whose settings name that computer: that is a standing yes to send it the project's files and to run any command there.
+`run_there` runs a command on another computer that the owner added in Preferences, Tools (`computers/there.sh`). It is ssh and rsync, started inside the fence and the project's sandbox. A new one is switched off. Each run asks on a card, except in a project whose settings name that computer: that is a standing yes to send it the project's files and to run any command there.
 
 - **What goes there:** the folder the agent works in, without `.git`, `.env` files and what `.gitignore` names. A file with a secret in it that git knows goes too. Outside git the whole folder goes. The saved secrets, the sign-ins to models and Core's environment stay here, and neither the ssh agent nor a port is passed on. Nothing listens on this computer.
 - **What comes back:** only the paths the agent named, inside its folder, and no link that leads out of it. A file that was changed here meanwhile is left as it is, and the agent is told.
@@ -167,11 +175,13 @@ A browser sends the sign-in's cookie to every port of the computer, so also to a
 
 ## The cards
 
+A program or address that the owner connects to Claude Code runs outside the fence with their rights, or gets what agents send it. Connect says which before it is added, and only the owner can add one ([Connections](claude-code.md#connections)).
+
 An agent that needs something switched on, or a password or key, asks on a card, and its call waits (`apps/core/src/builtins/agree.ts`).
 
-- **A yes is a click on that card.** `switch_ability`, `studios` and `hooks` name the one thing and where it applies, and act on what the card showed, also when it changed meanwhile. Athena may pass on what the owner wrote for an ordinary question, never for one of these. A helper cannot ask: it is refused, and says so in its report.
+- **A yes is a click on that card.** `switch_ability`, `studios` and `make` name the one thing and where it applies, and act on what the card showed, also when it changed meanwhile. Athena may pass on what the owner wrote for an ordinary question, never for one of these. A helper cannot ask: it is refused, and says so in its report.
 - **The owner token alone gives no yes.** A program that can read it signs in to talk and to look. Of what changes something it may ask for what `FOR_PROGRAMS` lists (`http/owner-only.ts`), and a route made later is refused until it is listed: answers on cards, permissions of studios, tools, hooks, widgets and computers, settings, secrets, sign-ins, updates and restores are the owner's. The look an agent takes at a studio's screen has such a sign-in too, so nothing it presses there is a yes.
-- **A new sign-in waits.** While a window that may answer is open, a new browser or desktop app may only do what a program may, until the owner presses Allow in that window: New sign-in at its foot, or Preferences, General. With no such window open there is nobody to ask, so it may answer, until one opens. A program always waits, and `workstation chat` asks when a card comes up in it. The check is one, `ownersYes` (`http/router.ts`), and `Auth.mayAnswer` says for whom it holds.
+- **A new sign-in waits.** While a window that may answer is open, a new browser or desktop app may only do what a program may, until the owner presses Allow in that window: New sign-in at its foot, or Preferences, System. With no such window open there is nobody to ask, so it may answer, until one opens. A program always waits, and `workstation chat` asks when a card comes up in it. The check is one, `ownersYes` (`http/router.ts`), and `Auth.mayAnswer` says for whom it holds.
 - **A browser can ask to be signed in.** It shows a code of six digits, and so does every window that may give the owner's yes, with Allow and Refuse. Anything on this computer can ask, a program of an agent's too, and can call itself any browser, so the code is what tells the owner's own request from another: Allow is right only when the browser in front of them shows it. The notice takes no focus and no key, three requests wait at most, and each ends after five minutes. The secret that collects the sign-in stays with who asked, and the yes is in the record. What is left is an owner who presses Allow without looking.
 - **What a program writes for the owner approves nothing.** Agents see it as theirs with `via="program"`. It asks for work, and no merge, no answer and no quoted request goes by it.
 - **A secret has a card of its own** (`ask_secret`), which no other question can look like. Core takes what was typed out of the answer before the answer goes anywhere, and puts it in the secret store or a studio's setting. The agent learns the name. Tool results have secrets taken out before a hook or a model reads them.
@@ -211,5 +221,5 @@ What this leaves open: without bubblewrap the fence is not there, and an agent's
 - **Other sign-ins of the owner's.** Agents can use git, gh and the keyring, which is what makes them useful.
 - **What the graphics card and the bus still give.** A program on the graphics card shares it with the desktop, and rests on the driver to keep the two apart. The keyring gives any program in the fence every password in it, and notifications can be shown that look like another program's.
 - **Harm that needs no yes,** such as deleting a project's files or stopping Core.
-- **A computer without bubblewrap,** with it only in a folder of the owner's, or where the system forbids it. Programs run without the fence there and can change every file; only the file tools keep to the places above. Preferences, About says so, and so does the log. Without `xdg-dbus-proxy` the fence stands, and the keyring cannot be reached inside it.
+- **A computer without bubblewrap,** with it only in a folder of the owner's, or where the system forbids it. Programs run without the fence there and can change every file; only the file tools keep to the places above. Only the log says so. Without `xdg-dbus-proxy` the fence stands, and the keyring cannot be reached inside it.
 - **X11 programs** on a desktop where the X server listens on an abstract socket.

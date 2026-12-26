@@ -4,7 +4,13 @@ import { createContext, useContext } from "react";
 import { createStore } from "@/lib/store.ts";
 import { useShell } from "./shell.ts";
 
-export type ToolboxView = "files" | "git" | "page" | "agents" | "setup";
+export type ToolboxView =
+  | "files"
+  | "git"
+  | "page"
+  | "agents"
+  | "setup"
+  | "uses";
 
 type ToolboxControls = {
   open: boolean;

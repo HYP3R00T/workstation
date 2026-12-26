@@ -5,7 +5,6 @@ import type { Message } from "../engine/ai.ts";
 import { Mode } from "./mode.ts";
 import { limitHeaders } from "./models.ts";
 import { inputFrom, newNames, shownAs, toolsFor } from "./names.ts";
-import { serversIn } from "./program.ts";
 import {
   atLastAnswer,
   changedPart,
@@ -171,23 +170,13 @@ test("the mode keeps each program's own choice of model", () => {
     mode.now({ provider: "anthropic", modelId: "claude-opus-5-6" }, usual),
     claude("claude-opus-5-6"),
   );
-  assert.equal(mode.lacks("find", { id: "x", server: "mcp" }), true);
+  // The servers of plugins it has itself; the owner's own it gets from Workstation.
+  assert.equal(mode.lacks("find", { id: "x", plugin: "a@b" }), true);
+  assert.equal(mode.lacks("find", { id: "x" }), false);
   runsOn = "pi";
   assert.deepEqual(mode.now(claude("claude-opus-5-6"), usual), usual);
-  assert.equal(mode.lacks("find", { id: "x", server: "mcp" }), false);
+  assert.equal(mode.lacks("find", { id: "x", plugin: "a@b" }), false);
   assert.equal(mode.lacks("claude_step", { id: "claude-code" }), true);
-});
-
-test("the list of MCP servers is read as Claude Code prints it", () => {
-  assert.deepEqual(
-    serversIn(
-      "Checking MCP server health…\n\nplugin:a:b: npx b - ✓ Connected\nnotes: /bin/n - ✗ Failed to connect (see logs)",
-    ),
-    [
-      { name: "plugin:a:b", state: "Connected" },
-      { name: "notes", state: "Failed to connect" },
-    ],
-  );
 });
 
 test("both windows of the plan are read, also where only the one it warns about is told", () => {

@@ -297,7 +297,7 @@ describe("the owner's yes", () => {
         "a result",
       );
     };
-    const passOn = `admin admin_questions ${JSON.stringify({ action: "answer", key, value: "yes" })}`;
+    const passOn = `admin admin_work ${JSON.stringify({ action: "answer", key, value: "yes" })}`;
     const no = await said(program.request, passOn);
     assert.match(no.output.text, /Only the owner's own current message/);
     assert.equal((await questionOf(id, "pending")).callId, callId);

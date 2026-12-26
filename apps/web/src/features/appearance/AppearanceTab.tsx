@@ -1,8 +1,7 @@
 // The Appearance tab, in four sections down the page, ordered so the preview beside it changes page once: Theme (light
 // or dark, the accent and whether a project's colour replaces it, which theme each uses, and your own themes) and Home
 // screen (its scene and greeting) show on the preview's Home; Fonts (for the interface and for code, or your own) and
-// Behaviour (what opens first, text size, animations, sending, spell check and the message box's hint)
-// show on its Interface page.
+// Reading (text size and animations) show on its Interface page.
 
 import type { Workspace } from "@workstation/protocol";
 import {
@@ -285,7 +284,7 @@ export function AppearanceTab({
             title="Home screen"
             info="The scene behind Home and the line that greets you. Home's cards are under Customize on Home."
           >
-            <HomeLook nickname={workspace?.personalization?.nickname} />
+            <HomeLook />
           </Section>
         </div>
         <div ref={track("fonts")} className="flex flex-col gap-4">
@@ -297,16 +296,9 @@ export function AppearanceTab({
           </Section>
         </div>
         <div ref={track("reading")} className="flex flex-col gap-4">
-          <Section
-            title="Behaviour"
-            info="What opens first, how conversations read, how you type, and how much moves on screen."
-          >
+          <Section title="Reading">
             <SettingsGroup>
-              <SettingRowFor settingKey="appearance.openAtStart" />
               <ReadingRows />
-              <SettingRowFor settingKey="appearance.sendWith" />
-              <SettingRowFor settingKey="appearance.spellCheck" />
-              <SettingRowFor settingKey="appearance.composerHint" />
             </SettingsGroup>
           </Section>
         </div>

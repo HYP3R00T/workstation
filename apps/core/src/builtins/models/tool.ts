@@ -1,6 +1,6 @@
 // The tools for the models an agent can use: `generate_image` draws a picture into a file, `decide` asks a decision
 // model typed questions about some data (the background model where there is none), and `list_models` says which models
-// there are. The first two use the model picked in Preferences › Tools unless the call names another.
+// there are. The first two use the model picked in Preferences › Models & providers unless the call names another.
 import type { ExtraModelKind } from "@workstation/protocol";
 import type { ClassifierQuestion, ImageContent } from "../../engine/ai.ts";
 import type { Context } from "../../engine/chord-context.ts";
@@ -308,6 +308,7 @@ export function toQuestion(question: {
 
 export const decide = defineTool({
   name: "decide",
+  deferred: true,
   description:
     "Ask a small, fast model typed questions about some text or data. A decision model says how sure it is of each answer; without one the owner's background model answers, without odds. Better and far cheaper than judging one by one yourself when many things need the same call: sorting, labelling, scoring, ranking, checking against a rule. In code mode, call it once per item in a loop: each answer comes back as data. It only reads what you give it: no files, tools or conversation. For hard reasoning decide yourself, and a decision that is the owner's stays the owner's.",
   parameters: obj({

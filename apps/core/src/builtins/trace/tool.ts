@@ -1,5 +1,5 @@
 // The `trace` tool: an agent looks back at what it, or another agent near it, did: the steps of a run with their times,
-// tokens and sizes, what happened lately, and what went wrong. It only reads.
+// tokens and sizes, what happened lately, and what went wrong. A coordinator also reads what was spent. It only reads.
 import type { RecordEntry } from "@workstation/protocol";
 import {
   defineExtension,
@@ -9,7 +9,10 @@ import {
 import { int, obj, oneOf, opt, str } from "../../engine/schema.ts";
 import { showRun, showStep, took, when } from "../../engine/trace.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
+import { neededMode } from "../admin/admin-mode.ts";
 import { type AdminOps, admin } from "../admin/ops.ts";
+import { blockedByMode } from "../admin/tool.ts";
+import { showUsage, USAGE_VIEWS } from "../admin/usage.ts";
 import { studioTools } from "../studios/tool.ts";
 
 const text = (value: string): ToolExecutionResult<never> => ({
@@ -57,17 +60,22 @@ const traceTool = defineTool({
   name: "trace",
   deferred: true,
   description:
-    'Look back at what agents did, to find out why something was slow, costly or wrong. "runs": the newest runs of a conversation, yours unless you name one. "run": every step of one run with its time, tokens and result size; the newest unless you give its id. "activity": what ended lately, in your project. "errors": what failed lately, in answers, in Workstation and in studios. "record": the commands and tools that ran in your project, who asked, and what the person agreed to; search it with `query`.',
+    'Look back at what agents did, to find out why something was slow, costly or wrong. "runs": the newest runs of a conversation, yours unless you name one. "run": every step of one run with its time, tokens and result size; the newest unless you give its id. "activity": what ended lately, in your project. "errors": what failed lately, in answers, in Workstation and in studios. "record": the commands and tools that ran in your project, who asked, and what the person agreed to; search it with `query`. "usage", only for a coordinator: how this Workstation spends tokens, from the conversations\' own records, as `view` says: totals per model and tool, per project, the conversations that spent most, or per day. Use it to answer the owner\'s questions and to recommend changes (a cheaper model for a role, a shorter context); change settings only within Admin mode, and only when the owner agrees.',
   parameters: obj({
-    action: oneOf(["runs", "run", "activity", "errors", "record"]),
+    action: oneOf(["runs", "run", "activity", "errors", "record", "usage"]),
     conversation: opt(int({ description: "runs, run: another conversation." })),
     id: opt(int({ description: "run: its id from runs." })),
     query: opt(str({ description: "record: words to find." })),
     count: opt(int({ description: "How many, 1 to 50. Default 10." })),
+    view: opt(
+      oneOf([...USAGE_VIEWS], {
+        description: "usage: what to show; summary without it.",
+      }),
+    ),
   }),
   outputLimits: { retain: "head" },
   replay: "safe",
-  execute: async (args, api) => {
+  execute: async (args, api, context) => {
     const ops = admin.ops;
     if (ops === undefined) return refusal("Workstation is not ready.");
     const caller = Number(api.conversationId);
@@ -96,6 +104,31 @@ const traceTool = defineTool({
               showRun(run),
               ...run.steps.map((step) => showStep(step, run.at)),
             ].join("\n"),
+          );
+        }
+        case "usage": {
+          const scope = ops.scopeOf(caller);
+          const coordinates =
+            scope?.kind === "global" ||
+            ops.host.store.find(caller)?.coordinatorOf !== undefined;
+          if (scope === undefined || !coordinates)
+            return refusal("Only a coordinator reads what was spent.");
+          const blocked =
+            scope.kind === "global"
+              ? await blockedByMode(
+                  neededMode("trace", args),
+                  ops,
+                  api,
+                  context,
+                )
+              : undefined;
+          if (blocked !== undefined) return blocked;
+          return text(
+            await showUsage(
+              { view: args.view ?? "summary", limit: args.count ?? 20 },
+              { workspace: workspace(), scope, caller },
+              ops,
+            ),
           );
         }
         case "record":
@@ -172,7 +205,8 @@ export function traceGroup(): ToolGroupEntry {
       {
         name: traceTool.name,
         label: "Trace",
-        description: "Read the steps of a run, recent activity and errors.",
+        description:
+          "Read the steps of a run, recent activity and errors, and, for a coordinator, what was spent.",
         enabledByDefault: true,
         card: {
           use: "Something was slow, costly or failed, and you want to know why.",

@@ -1,6 +1,6 @@
 // Workstation's own development, as Athena works on it with admin_dev: where it stands, bringing the main branch's new
 // commits into a dev worktree, and merging dev into the main
-// branch with admin_merge (cli/merge-dev.ts), now or at a set time. Nothing here makes a dev worktree: only a
+// branch with it too (cli/merge-dev.ts), now or at a set time. Nothing here makes a dev worktree: only a
 // project with Dev worktree on does, for its workers. The scripts are those of the installed app, never of the
 // development folder.
 
@@ -230,7 +230,7 @@ type MergeRequest = {
   update?: string | undefined;
 };
 
-/** One admin_merge action. */
+/** One merge action of admin_dev. */
 export async function mergeAction(
   request: MergeRequest,
   home: string,
