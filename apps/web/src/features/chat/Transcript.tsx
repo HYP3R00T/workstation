@@ -7,7 +7,6 @@ import {
 } from "@workstation/protocol";
 import {
   Skeleton,
-  StatusIcon,
   Trace,
   TraceCollapsible,
   TraceCollapsibleContent,
@@ -21,6 +20,7 @@ import { Logo } from "@/components/Logo.tsx";
 import { ActivityMessage } from "./ActivityMessage.tsx";
 import { AgentTurn } from "./AgentTurn.tsx";
 import { imageUrl } from "./MessageImages.tsx";
+import { ProjectReports } from "./ProjectReports.tsx";
 import { More, TRACE_BODY } from "./transcript-parts.tsx";
 import {
   Carried,
@@ -75,6 +75,7 @@ export function ItemView({
   item,
   conversationId,
   loadFull,
+  justRead = false,
   onBranch,
   onOpen,
 }: {
@@ -82,6 +83,8 @@ export function ItemView({
   /** For the images a message carries. */
   conversationId?: number | undefined;
   loadFull: (id: number) => Promise<void>;
+  /** The agent read this owner's message in the middle of its work, which goes on. */
+  justRead?: boolean;
   /** Fork at this item; with text, edit this user message in a fork. Absent while the agent works. */
   onBranch?: (at: number, edited?: string) => void;
   onOpen?: (id: number) => void;
@@ -131,6 +134,7 @@ export function ItemView({
         <EditableUserMessage
           text={item.text.text}
           draftKey={editKey(conversationId, item.id)}
+          note={justRead ? "Read just now" : undefined}
           onMore={onMore}
           onEdit={
             onBranch === undefined ||
@@ -153,35 +157,13 @@ export function ItemView({
         />
       );
     case "note":
-      if (item.projectUpdate !== undefined) {
-        const { project, outcome, task, summary, conversationId } =
-          item.projectUpdate;
+      if (item.projectUpdate !== undefined)
         return (
-          <div className="flex flex-col gap-1 border-l-2 border-border pl-3">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <StatusIcon
-                status={outcome === "blocked" ? "waiting" : "done"}
-                dot
-              />
-              {onOpen === undefined ? (
-                project
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => onOpen(conversationId)}
-                  className="rounded-sm text-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  {project}
-                </button>
-              )}
-              <span>{outcome === "blocked" ? "Blocked" : "Done"}</span>
-            </div>
-            <p className="text-sm">
-              <strong>{task}</strong> · {summary}
-            </p>
-          </div>
+          <ProjectReports
+            reports={[{ ...item.projectUpdate, id: item.id }]}
+            onOpen={onOpen}
+          />
         );
-      }
       return item.detail === undefined ? (
         <p className="text-center text-xs text-muted-foreground">{item.text}</p>
       ) : (

@@ -1,19 +1,11 @@
 // The conversation: a title row, the transcript with lazy older pages, the answer being written, and the message
 // box. The view stays at the newest message while you are there, and offers a jump back when you scroll away.
-// Durable's controls sit where they apply: Edit on your messages, Copy and Branch under the agent's answers, waiting
-// messages with Withdraw just above the message box, Stop, Steer, Queue and Continue as the box's main button, /compact,
-// /reset and /continue in the box, and a card for each question the agent waits on.
+// Durable's controls sit where they apply: Edit on your messages, Copy and Branch under the agent's answers, messages
+// not read yet at the end with Take back, Stop, Send now and Continue as the box's main button, /compact, /reset and
+// /continue in the box, and a card for each question the agent waits on.
 
 import type { Attachments } from "@workstation/protocol";
-import {
-  Button,
-  cn,
-  ErrorLine,
-  Hint,
-  Spinner,
-  StatusIcon,
-  STATUS as WORK,
-} from "@workstation/ui";
+import { Button, ErrorLine, Hint, Spinner } from "@workstation/ui";
 import { AlertTriangleIcon, ArrowDownIcon } from "lucide-react";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { SpendingWait } from "@/components/SpendingWait.tsx";
@@ -34,6 +26,7 @@ import { ChatHeader, coordinatorProfile, DraftHeader } from "./ChatHeader.tsx";
 import { Composer } from "./Composer.tsx";
 import { LiveView, QueuedMessages } from "./LiveView.tsx";
 import { SkillNamesProvider } from "./mentions.tsx";
+import { ProjectReports } from "./ProjectReports.tsx";
 import { AthenaQuestions, WorkerQuestions } from "./SharedQuestions.tsx";
 import {
   EmptyConversation,
@@ -50,7 +43,7 @@ import { useConversationCommands } from "./use-conversation-commands.ts";
 import { useJump } from "./use-jump.ts";
 import { useTranscriptScroll } from "./use-transcript-scroll.ts";
 import { WorkerTray } from "./WorkerTray.tsx";
-import { turns } from "./work-groups.ts";
+import { isOwners, joined, turns } from "./work-groups.ts";
 
 type Conversation = ReturnType<typeof useConversation>;
 
@@ -183,21 +176,12 @@ export function Chat({
   const allTurns = useMemo(() => turns(items), [items]);
   const changed = useChangedFiles(conversationId, live.busy);
   const lastTurn = allTurns.at(-1);
-  // The same state the lists and the status bar give it: a question of its own means it waits, not that it works.
   const held =
     draft === undefined
       ? conversation.workspace?.spending?.find((wait) =>
           wait.conversations.includes(conversation.conversationId ?? 0),
         )
       : undefined;
-  const doing =
-    (live.asks?.length ?? 0) === 0
-      ? held === undefined
-        ? "working"
-        : "parked"
-      : place.conversation?.parked === true
-        ? "parked"
-        : "waiting";
   const activeTools = useMemo(
     () =>
       live.tools.filter(
@@ -268,6 +252,7 @@ export function Chat({
                           items={turn.items}
                           liveTools={turn === lastTurn ? activeTools : NONE}
                           newest={turn === lastTurn}
+                          steered={isOwners(allTurns[index + 1])}
                           writing={turn === lastTurn ? text?.text : undefined}
                           working={turn === lastTurn && live.busy}
                           {...(turn === lastTurn
@@ -308,6 +293,17 @@ export function Chat({
                           />
                         )}
                       </div>
+                    ) : turn.kind === "reports" ? (
+                      <div
+                        key={turn.reports[0]?.id}
+                        className="contents"
+                        data-entry={turn.reports.at(-1)?.id}
+                      >
+                        <ProjectReports
+                          reports={turn.reports}
+                          {...(onOpen === undefined ? {} : { onOpen })}
+                        />
+                      </div>
                     ) : (
                       <div
                         key={turn.item.id}
@@ -316,6 +312,7 @@ export function Chat({
                       >
                         <ItemView
                           item={turn.item}
+                          justRead={live.busy && joined(allTurns, index)}
                           conversationId={conversation.conversationId}
                           loadFull={loadFull}
                           {...(onOpen === undefined ? {} : { onOpen })}
@@ -353,6 +350,22 @@ export function Chat({
                     {...(conversation.conversationId === undefined
                       ? {}
                       : { onSave: saveQuestion })}
+                  />
+                  <QueuedMessages
+                    queued={live.queued}
+                    onWithdraw={(id) => report(conversation.withdraw(id))}
+                    onSendNow={(message) =>
+                      report(
+                        conversation
+                          .withdraw(message.submissionId)
+                          .then((failed) =>
+                            // Read meanwhile, or gone: it is not to be sent twice.
+                            failed === undefined
+                              ? send(message.text, "steer")
+                              : failed,
+                          ),
+                      )
+                    }
                   />
                   {outbox.map((message) => (
                     <Pending key={message.clientId} message={message} />
@@ -404,10 +417,6 @@ export function Chat({
                 {...(onOpen === undefined ? {} : { onOpen })}
               />
             ) : null}
-            <QueuedMessages
-              queued={live.queued}
-              onWithdraw={(id) => report(conversation.withdraw(id))}
-            />
             {draft === undefined &&
             conversation.conversationId !== undefined ? (
               <WorkerTray
@@ -429,25 +438,6 @@ export function Chat({
                 {draft.context}
               </div>
             )}
-            {draft === undefined && live.busy ? (
-              <div className="mx-auto flex w-full max-w-3xl items-center gap-1.5 px-5 pb-1.5 text-xs">
-                <span
-                  className={cn(
-                    "flex items-center gap-1.5 rounded-md px-2 py-0.5",
-                    WORK[doing].tint,
-                    WORK[doing].text,
-                  )}
-                >
-                  <StatusIcon status={doing} dot />
-                  {WORK[doing].label}
-                </span>
-                {activeAgent === undefined ? null : (
-                  <span className="rounded-md bg-muted px-2 py-0.5 text-muted-foreground">
-                    {activeAgent.name}
-                  </span>
-                )}
-              </div>
-            ) : null}
             <Composer
               place={
                 draft !== undefined
@@ -476,7 +466,7 @@ export function Chat({
                       place.conversation?.workerOf !== undefined
                       ? "Message it; the question keeps waiting for your answer…"
                       : "Or reply here instead of answering…"
-                    : "Steer it while it works…"
+                    : "Write to it while it works…"
                   : profile !== undefined
                     ? `Ask ${profile.name} anything about your work…`
                     : place.conversation?.coordinatorOf !== undefined

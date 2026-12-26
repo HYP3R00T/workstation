@@ -391,6 +391,12 @@ export function toLive(
       text: data?.text ?? textOf(item.content as Content),
       ...(data?.clientId === undefined ? {} : { clientId: data.clientId }),
       mode: item.mode,
+      ...((data?.files?.length ?? 0) > 0 ||
+      data?.selection !== undefined ||
+      (Array.isArray(item.content) &&
+        item.content.some(({ type }) => type === "image"))
+        ? { carries: true }
+        : {}),
       ...(from === undefined ? {} : { from }),
     });
   }
