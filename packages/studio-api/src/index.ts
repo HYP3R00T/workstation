@@ -563,9 +563,10 @@ export type StudioWebContext = {
   };
   open(screen: string, params?: Record<string, string>): void;
   /**
-   * Says what is open or selected on the screen, so that "this" in the person's next message means something to the
-   * agent. They see `label` over the message box and can take it off; `detail` is for the agent: ids, times, the text.
-   * Call it again when it changes, and with nothing when nothing is selected. Leaving the screen clears it.
+   * Says what is open or selected on the screen. It adds nothing to the person's message by itself: only when they point
+   * at a part of the screen does the agent get it along with that part, to know which item it belongs to. `label` names
+   * it; `detail` has ids, times, the text. Call it again when it changes, and with nothing when nothing is selected.
+   * Leaving the screen clears it.
    */
   select(selection?: { label: string; detail?: string }): void;
   /**

@@ -54,7 +54,7 @@ Moved as it is, it still feels like a website in a window. Its look stays, unles
 This is why it is worth moving, so do at least the first:
 
 - A tool for what an agent could do in it, with `action` where the person does it too. Both change the same database; the page hears of it with `workstation.events.on((type) => type === "data" && draw())`.
-- `workstation.select({ label, detail })` for what the person has picked.
+- `workstation.select({ label, detail })` for what is open or selected, which goes along when the person points at a part.
 - `ctx.models.decide` and `ctx.models.ask` where the site had rules that guess, or none.
 
 Then go on with step 5 of the main guide, "Try it". Do each thing the old site did, and list what you left out.
