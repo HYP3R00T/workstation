@@ -1,5 +1,5 @@
-// The MCP servers Claude Code brings, as sections of a page: Preferences › MCPs for this computer, those of plugins apart,
-// and a project's page for that project, all in one.
+// The MCP servers Claude Code brings, as sections of a page: Preferences › MCPs for this computer, all there are, those of
+// plugins apart; and a project's page for that project, with only what is connected.
 import {
   Button,
   ErrorLine,
@@ -23,12 +23,17 @@ export function ConnectionsSection({ project }: { project?: ForProject }) {
   const [connecting, setConnecting] = useState(false);
   const [asking, setAsking] = useState(false);
   const { value } = here;
-  const connected = value?.connections.filter(isConnected);
-  const first =
+  const all = value?.connections;
+  const first = all?.filter(
+    project === undefined ? (item) => !fromPlugin(item) : isConnected,
+  );
+  // By plugin, as the Plugins page has them.
+  const plugins =
     project === undefined
-      ? connected?.filter((item) => !fromPlugin(item))
-      : connected;
-  const plugins = project === undefined ? connected?.filter(fromPlugin) : [];
+      ? (all ?? [])
+          .filter(fromPlugin)
+          .sort((a, b) => a.from.localeCompare(b.from))
+      : [];
   return (
     <>
       <Section
@@ -71,21 +76,27 @@ export function ConnectionsSection({ project }: { project?: ForProject }) {
         ) : first.length === 0 ? (
           <p className="text-sm text-muted-foreground">None yet.</p>
         ) : (
-          <ConnectionRows items={first} here={here} project={project} />
+          <ConnectionRows
+            items={first}
+            here={here}
+            project={project}
+            whole={project === undefined}
+          />
         )}
       </Section>
-      {(plugins ?? []).length === 0 ? null : (
+      {plugins.length === 0 ? null : (
         <Section
           title="From plugins"
-          info="On and off with their plugin. One shows here once you are signed in."
+          info="On and off with their plugin. One works once you are signed in to it."
         >
-          <ConnectionRows items={plugins ?? []} here={here} project={project} />
+          <ConnectionRows items={plugins} here={here} project={project} whole />
         </Section>
       )}
       {connecting ? (
         <ConnectDialog
           project={project}
-          here={here}
+          // The page itself lists those that wait for a sign-in.
+          {...(project === undefined ? {} : { here })}
           onClose={() => {
             setConnecting(false);
             here.reload();

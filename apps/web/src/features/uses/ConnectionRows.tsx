@@ -37,19 +37,23 @@ export function ConnectionRows({
   items,
   here,
   project,
+  whole = false,
 }: {
   items: readonly Connection[];
   here: ConnectionsHere;
   project: ForProject | undefined;
+  /** All of them at once, however many, each with the plugin that brought it. */
+  whole?: boolean;
 }) {
   const [confirm, setConfirm] = useState<ConfirmSpec>();
   return (
     <div className="flex flex-col">
-      <ShowMore items={items}>
+      <ShowMore items={items} whole={whole}>
         {(shown) =>
           shown.map((item) => (
             <ConnectionRow
               key={item.name}
+              named={whole && fromPlugin(item)}
               item={item}
               here={here}
               project={project}
@@ -75,11 +79,13 @@ export function ConnectionRows({
 
 function ConnectionRow({
   item,
+  named,
   here,
   project,
   onRemove,
 }: {
   item: Connection;
+  named: boolean;
   here: ConnectionsHere;
   project: ForProject | undefined;
   onRemove: () => void;
@@ -99,6 +105,7 @@ function ConnectionRow({
         </Hint>
       }
       title={item.label}
+      {...(named ? { meta: item.from.replace(/ plugin$/, "") } : {})}
       label={`${item.label} details`}
       muted={!on}
       actions={
