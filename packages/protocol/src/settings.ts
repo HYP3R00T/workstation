@@ -200,6 +200,26 @@ export const SETTINGS = [
     custom: true,
   },
   {
+    key: "claudeCode.switchAt",
+    tab: "providers",
+    title: "Switch account at",
+    description:
+      "When this much of the plan's 5 hours or week is used, another signed-in account that has room answers from the next message on. You are told, also with one account.",
+    runsOn: "claude-code",
+    place: "machine",
+    applies: "live",
+    ownerOnly: true,
+    local: true,
+    type: "enum",
+    default: "90",
+    options: [
+      { value: "90", label: "90%" },
+      { value: "95", label: "95%" },
+      { value: "never", label: "By hand" },
+    ],
+    custom: true,
+  },
+  {
     key: "claudeCode.command",
     tab: "providers",
     title: "Claude Code's program",

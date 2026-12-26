@@ -5,7 +5,7 @@ import type { PreferencesStore } from "../preferences/store.ts";
 import type { ProviderHost } from "../providers/host.ts";
 import type { Home } from "../storage/home.ts";
 import { Spending } from "./spending.ts";
-import { Subscriptions } from "./subscriptions.ts";
+import { Subscriptions, type SubscriptionsOptions } from "./subscriptions.ts";
 
 export async function openMeters(options: {
   home: Pick<Home, "subscriptions" | "spending">;
@@ -14,16 +14,24 @@ export async function openMeters(options: {
   activity: ActivityLog;
   /** The models the owner may move to: none of a program that agents do not run on now. */
   picker: () => readonly string[];
+  /** The several accounts of Claude Code: which one answers, from what share on it is full, and who is told then. */
+  claude: Required<Pick<SubscriptionsOptions, "accountOf" | "onHigh">> & {
+    switchAt: (provider: string) => number | undefined;
+  };
   log: Logger;
 }): Promise<{ subscriptions: Subscriptions; spending: Spending }> {
-  const { home, providers, preferences, activity, picker, log } = options;
+  const { home, providers, preferences, activity, picker, claude, log } =
+    options;
   const { models } = providers;
   const isSubscription = (id: string) => providers.isSubscription(id);
   const subscriptions = await Subscriptions.open({
     path: home.subscriptions,
     models,
     picker,
-    switchAt: () => Number(preferences.value("usage.switchAt")),
+    accountOf: claude.accountOf,
+    onHigh: claude.onHigh,
+    switchAt: (provider) =>
+      claude.switchAt(provider) ?? Number(preferences.value("usage.switchAt")),
     onSwitch: (from, to, why) =>
       activity.add({
         at: Date.now(),

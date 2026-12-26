@@ -117,6 +117,25 @@ export const ClaudeAccountsUsage = z.object({
 
 export type ClaudeAccountsUsage = z.infer<typeof ClaudeAccountsUsage>;
 
+/** The Claude account in use came to the share the owner set, or to its limit. */
+export const PlanNews = z.object({
+  id: z.string(),
+  /** What it is called. */
+  account: z.string(),
+  /** Its limit is reached. */
+  out: z.boolean(),
+  /** The window that is used most. */
+  hours: z.number().optional(),
+  usedPercent: z.number().optional(),
+  resetsAt: z.number().optional(),
+  /** The account that answers from now on, where it was switched. */
+  next: z.string().optional(),
+  /** How many others somebody is signed in to. */
+  others: z.number().int().nonnegative(),
+});
+
+export type PlanNews = z.infer<typeof PlanNews>;
+
 /** What paid keys cost today and this month, in dollars, and the limits set on it. `GET /api/usage/spending`. */
 export const SpendingState = z.object({
   today: z.number(),

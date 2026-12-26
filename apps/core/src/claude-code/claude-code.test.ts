@@ -657,6 +657,73 @@ test("another account can be added and switched to, and the conversation goes on
   assert.equal((await accounts()).length, 1);
 });
 
+test("at the share the owner set, another account with room answers from then on, and it is said", async () => {
+  const news = async () =>
+    (await request<Workspace>("GET", "/api/workspace")).body.planNews;
+  const inUse = async () =>
+    (
+      await request<ClaudeAccountsUsage>("GET", "/api/claude-code/usage")
+    ).body.accounts.find((one) => one.inUse)?.id;
+  /** Sends it, and gives the news that follows. */
+  const after = async (text: string) => {
+    const before = (await news())?.id;
+    await tell(id, text);
+    return until(async () => {
+      const now = await news();
+      return now?.id === before ? undefined : now;
+    });
+  };
+  const id = await make();
+  // With one account it is only said.
+  const alone = await after("PLAN 0.92");
+  assert.deepEqual(
+    [alone?.usedPercent, alone?.hours, alone?.next, alone?.others],
+    [92, 5, undefined, 0],
+  );
+  await tell(id, "PLAN 0.93");
+  assert.equal((await news())?.id, alone?.id);
+
+  const { body } = await request<{ id: string }>(
+    "POST",
+    "/api/claude-code/accounts",
+  );
+  const other = body.id;
+  const place = join(folder, "machine", "claude-accounts", other);
+  writeFileSync(join(place, "who"), "backup@example.com");
+  await until(async () =>
+    (
+      await request<ClaudeCodeStatus>("GET", "/api/claude-code")
+    ).body.accounts.some((one) => one.account === "backup@example.com")
+      ? true
+      : undefined,
+  );
+  await tell(id, "PLAN 0.2");
+  const moved = await after("PLAN 0.91");
+  assert.equal(moved?.next, "backup@example.com");
+  assert.equal(await inUse(), other);
+  assert.match(await tell(id, "PLAN 0.3 on the other"), /on the other/);
+
+  // Chosen by hand, the full one keeps answering, until its limit is reached.
+  await set({ "claudeCode.account": null });
+  await tell(id, "PLAN 0.94");
+  assert.equal(await inUse(), "");
+  assert.equal((await news())?.id, moved?.id);
+  await send(core.url, cookie, randomUUID(), "SPENT", id);
+  const out = await until(async () => {
+    const now = await news();
+    return now?.id === moved?.id ? undefined : now;
+  });
+  assert.deepEqual([out?.out, out?.next], [true, "backup@example.com"]);
+  assert.equal(await inUse(), other);
+
+  // Nobody else has room, or the owner switches by hand: it stays, and is said.
+  await tell(id, "PLAN 0.5");
+  const full = await after("PLAN 0.96");
+  assert.deepEqual([full?.next, full?.others], [undefined, 1]);
+  assert.equal(await inUse(), other);
+  await request("DELETE", "/api/claude-code/accounts", { id: other });
+});
+
 /** Sends it, answers the first card with yes, and gives the last answer. */
 async function agreed(id: number, text: string): Promise<string> {
   const answer = tell(id, text);

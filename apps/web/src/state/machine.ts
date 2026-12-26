@@ -97,9 +97,13 @@ export function useSubscriptions(): SubscriptionUsage[] {
   return subscriptions()?.subscriptions ?? [];
 }
 
-/** The share used from which new work goes to another subscription. */
-export const useSwitchAt = () =>
-  Number(usePreferences().value("usage.switchAt"));
+/** The share used from which new work goes to another subscription, or another Claude account. */
+export function useSwitchAt(): number {
+  const preferences = usePreferences();
+  return preferences.value("agents.runsOn") === "claude-code"
+    ? Number(preferences.value("claudeCode.switchAt")) || 90
+    : Number(preferences.value("usage.switchAt"));
+}
 
 /** The share of a subscription's fullest window, 100 once its limit is reached; undefined when nobody has said. */
 export function fullest(item: SubscriptionUsage): number | undefined {

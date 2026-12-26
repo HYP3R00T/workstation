@@ -404,6 +404,11 @@ async function answer(content: unknown): Promise<void> {
     print({ type: "result", is_error: true, result, usage: {} });
     return;
   }
+  if (!once && said.includes("SPENT")) {
+    const result = "You've hit your session limit · resets 3pm";
+    print({ type: "result", is_error: true, result, usage: {} });
+    return;
+  }
   const calls = [...said.matchAll(/^(NAT|RUN) (\w+) (\{.*\})$/gm)].map(
     ([, kind, name = "", input = ""]) => ({
       type: "tool_use",

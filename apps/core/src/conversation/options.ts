@@ -4,6 +4,7 @@ import type { ModelRef } from "@workstation/protocol";
 import type { AdminMode } from "@workstation/protocol/settings";
 import type { ClaudeCode } from "../claude-code/claude-code.ts";
 import type { Mode } from "../claude-code/mode.ts";
+import type { PlanWatch } from "../claude-code/plan-watch.ts";
 import type { Models } from "../engine/ai.ts";
 import type { Logger } from "../logging/logger.ts";
 import type { BackgroundChoice } from "../providers/background.ts";
@@ -100,7 +101,7 @@ export type ConversationOptions = {
   /** The model a new conversation starts with. */
   defaultModel: ModelRef;
   /** The installed Claude Code, and whether everything runs on it. */
-  claude?: { code: ClaudeCode; mode: Mode };
+  claude?: { code: ClaudeCode; mode: Mode; plans?: PlanWatch };
   /** Pause between the stub tool's output lines. */
   stubToolLineDelayMs: number | undefined;
   /** The model for Core's own small jobs (Preferences, Background model), or why there is none. */

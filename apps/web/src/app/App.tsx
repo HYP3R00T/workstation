@@ -60,6 +60,7 @@ import type { CoordinatorControl } from "./coordinator-control.ts";
 import { DesktopNews } from "./DesktopNews.tsx";
 import { ProjectSettingsHost, StudiosHost } from "./hosts.tsx";
 import { VersionNews } from "./NewVersion.tsx";
+import { PlanNews } from "./PlanNews.tsx";
 import { Preferences } from "./Preferences.tsx";
 import { Rail } from "./Rail.tsx";
 import { Secondary, setupTarget } from "./Secondary.tsx";
@@ -484,6 +485,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
               />
               <DesktopNews />
               <VersionNews />
+              <PlanNews news={workspace?.planNews} />
               <Toasts />
               <SignInAsks />
               <HookQuestion />

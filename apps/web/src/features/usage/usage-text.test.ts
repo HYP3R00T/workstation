@@ -4,6 +4,7 @@ import {
   againstAverage,
   averageBefore,
   limitText,
+  planNewsText,
   usedText,
 } from "./usage-text.ts";
 
@@ -49,4 +50,24 @@ test("a limit that was reached says until when, or when Core tries again", () =>
     limitText({ ...item, out: { until: at, known: false } }, now) ?? "",
     /^At its limit, next try 0?8:40/,
   );
+});
+
+test("news of a nearly full account says what is used and who answers next", () => {
+  const news = {
+    ...{ id: "1", account: "Client A", out: false, others: 1 },
+    ...{ hours: 5, usedPercent: 91.4 },
+  };
+  assert.deepEqual(planNewsText({ ...news, next: "Client B" }, now), {
+    title: "Client A: 91% of its 5 hours used",
+    text: "Client B answers from the next message on.",
+  });
+  assert.equal(planNewsText(news, now).text, "It stays in use.");
+  assert.equal(
+    planNewsText({ ...news, others: 0 }, now).text,
+    "Agents stop at the limit.",
+  );
+  assert.deepEqual(planNewsText({ ...news, out: true, next: "B" }, now), {
+    title: "Client A reached its limit",
+    text: "Retry the stopped answer: B goes on with it.",
+  });
 });

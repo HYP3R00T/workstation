@@ -21,6 +21,7 @@ import {
   followMode,
   openClaudeCode,
 } from "./claude-code/open.ts";
+import { PlanWatch } from "./claude-code/plan-watch.ts";
 import { ActivityLog } from "./conversation/activity-log.ts";
 import { sweepArchives } from "./conversation/archive-sweep.ts";
 import { followed } from "./conversation/followed.ts";
@@ -216,14 +217,22 @@ export async function startCore(
       mode.claude
         ? mode.picker
         : (preferences.value("models.enabled") as readonly string[]);
+    const planWatch = new PlanWatch({
+      program: claude.program,
+      preferences,
+      activity,
+      log,
+    });
     const { subscriptions, spending } = await openMeters({
       home,
       providers: signIns,
       preferences,
       activity,
       picker: pickerModels,
+      claude: planWatch,
       log,
     });
+    planWatch.meters = subscriptions;
     const extras = new ExtraModelChoice(signIns.models, (kind) =>
       String(
         preferences.value(
@@ -271,7 +280,7 @@ export async function startCore(
       studioRoots,
       workstationFolder: () => data.root,
       shorten,
-      claude: { code: claude, mode },
+      claude: { code: claude, mode, plans: planWatch },
       storagePath: data.durable,
       searchPath: home.search,
       meaningPath: home.meaning,
@@ -298,6 +307,7 @@ export async function startCore(
       ...(options.resume === false ? { resume: false } : {}),
     });
     const opened = conversation;
+    planWatch.onNews = () => opened.store.publish();
     extraModels.refusal = (conversation, model) =>
       opened.spending.refusal(model, { conversation });
     const media = await Media.open({
@@ -315,6 +325,7 @@ export async function startCore(
       }),
       followAccount(preferences, (from, to) => {
         subscriptions.swap(CLAUDE_CODE, from, to);
+        planWatch.changed();
         void signIns.modeChanged();
       }),
     );
