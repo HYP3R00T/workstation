@@ -206,6 +206,8 @@ A new conversation starts as the agent its project names, or else the machine's,
 
 Tools, skills, agents and hooks are switched at three levels: the machine, a project, a conversation. The most specific level that says something wins, and clearing it goes back to the level below. All three are read by `apps/core/src/shared/switches.ts`.
 
+A profile's own defaults come between the project and the conversation: a project's Lead has reading, commands and helpers on, and file editing off. What is switched off for a project is off for its Lead too; editing switched on for a project stays off for the Lead, which hands that work out. Only the Lead's own switch goes over both.
+
 **One tool for what belongs together.** A tool has several actions where they are about one thing: `admin_organize` for projects, sections and conversations, `admin_settings`, `admin_self` for a coordinator's own notes and files, `admin_work` for the ledger and the questions, `admin_dev` for Workstation's own development, `make` for everything that is a file, and `trace` also for what was spent. Until 2026-12-25 these were 17 more tools. What a call needs is still decided by its action: the Admin mode, a card, or being Athena. The cost is that actions of one tool share one switch.
 
 The old names still count where someone wrote them down (`shared/renamed-tools.ts`): a switch that was off keeps the whole tool it went into off until someone switches that one, a switch that was on gives nothing more, a hook for an old tool still runs on its calls alone, and an agent whose own instructions name one is told what it is called now.

@@ -180,6 +180,10 @@ describe("tools and a conversation's setup", () => {
         {},
       )
     ).body;
+    // Off for the project is off for it too, so the switches of the test above go first.
+    await request("PUT", `/api/projects/${project.id}/tools`, {
+      tools: { bash: null, read: null },
+    });
     await request("PUT", "/api/tools", { tools: { write: true } });
     // Off by default for it, whatever the machine's switch says, and never locked.
     let current = await setup(coordinator);

@@ -115,7 +115,14 @@ export class ToolSwitches extends HostPart {
       athena: conversation.id === this.store.coordinatorId,
       defaults: strip(levels.defaults),
       project: strip(levels.project),
-      profile: strip(this.#profileDefaults(profile)),
+      // What the owner switched off for the project is off for its Lead too.
+      profile: strip(
+        Object.fromEntries(
+          Object.entries(this.#profileDefaults(profile)).filter(
+            ([name, on]) => !(on && levels.project?.[name] === false),
+          ),
+        ),
+      ),
       conversation: {
         ...strip(levels.conversation),
         ...this.#adminSwitches(state, conversation, levels),
