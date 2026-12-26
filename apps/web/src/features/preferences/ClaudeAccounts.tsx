@@ -1,6 +1,9 @@
 // Preferences › Models & providers › Claude Code: the Claude accounts agents can answer with, one row each, and which one does. Each is
 // signed in to by Claude Code itself, in the terminal panel; Workstation only starts that.
-import type { ClaudeCodeAccount } from "@workstation/protocol";
+import {
+  type ClaudeCodeAccount,
+  claudeAccountName,
+} from "@workstation/protocol";
 import {
   Badge,
   Button,
@@ -9,12 +12,18 @@ import {
   Input,
   SettingsRow,
 } from "@workstation/ui";
-import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import {
+  EyeIcon,
+  EyeOffIcon,
+  PencilIcon,
+  PlusIcon,
+  Trash2Icon,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { ConfirmDialog, type ConfirmSpec } from "@/components/dialogs.tsx";
 import { runInTerminal } from "@/features/terminal/panel.ts";
 import { call } from "@/lib/api.ts";
-import { accountName, useClaudeAccount } from "@/state/mode.ts";
+import { useClaudeAccount } from "@/state/mode.ts";
 
 /** How often to look whether a new account was signed in to. */
 const LOOK_MS = 4000;
@@ -30,6 +39,8 @@ export function ClaudeAccounts({
   const { account: used, setAccount } = useClaudeAccount();
   const [error, setError] = useState<string>();
   const [naming, setNaming] = useState<string>();
+  /** Whose email shows: none until asked, as the screen may be shared. */
+  const [shown, setShown] = useState<string>();
   const [confirm, setConfirm] = useState<ConfirmSpec>();
   const waiting = accounts.some(({ signIn }) => signIn !== undefined);
   useEffect(() => {
@@ -45,7 +56,7 @@ export function ClaudeAccounts({
   };
   const remove = (one: ClaudeCodeAccount) =>
     setConfirm({
-      title: `Sign out of ${accountName(one)}?`,
+      title: `Sign out of ${claudeAccountName(one)}?`,
       description:
         one.id === ""
           ? "Your terminal's `claude` uses this account too and will ask you to sign in again."
@@ -86,12 +97,12 @@ export function ClaudeAccounts({
         <SettingsRow
           key={one.id}
           indent
-          label={accountName(one)}
+          label={claudeAccountName(one)}
           hint={
             one.signedIn
-              ? one.name === undefined
-                ? undefined
-                : one.account
+              ? shown === one.id
+                ? one.account
+                : undefined
               : one.signIn === undefined
                 ? "Run `claude` in a terminal and sign in there."
                 : "Sign in opens Claude Code's own sign-in in the terminal. Pick the other account in the browser."
@@ -106,7 +117,7 @@ export function ClaudeAccounts({
             <Input
               aria-label="Name of this account"
               defaultValue={one.name ?? ""}
-              placeholder={one.account ?? "Client A"}
+              placeholder={claudeAccountName({ id: one.id })}
               maxLength={60}
               autoFocus
               onBlur={(event) => rename(one, event.target.value)}
@@ -118,6 +129,16 @@ export function ClaudeAccounts({
             />
           ) : (
             <div className="flex items-center gap-1">
+              {one.account === undefined ? null : (
+                <IconButton
+                  label={shown === one.id ? "Hide the email" : "Show the email"}
+                  onClick={() =>
+                    setShown(shown === one.id ? undefined : one.id)
+                  }
+                >
+                  {shown === one.id ? <EyeOffIcon /> : <EyeIcon />}
+                </IconButton>
+              )}
               <IconButton label="Rename" onClick={() => setNaming(one.id)}>
                 <PencilIcon />
               </IconButton>

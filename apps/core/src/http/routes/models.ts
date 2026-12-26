@@ -4,6 +4,7 @@ import {
   AddAccount,
   AddProvider,
   type ClaudeAccountsUsage,
+  claudeAccountName,
   ExtraModelKind,
   LoginAnswer,
   ModelOptions,
@@ -68,12 +69,12 @@ export function modelsRoutes({ on, options }: Api): void {
     return {
       accounts: accounts
         .filter(({ signedIn, plan }) => signedIn && plan !== undefined)
-        .map(({ id, name, account }) => ({
+        .map(({ id, name }) => ({
           id,
           inUse: id === used,
           usage: {
             ...options.subscriptions.ofAccount(CLAUDE_CODE, id, used),
-            name: name ?? account ?? "Claude account",
+            name: claudeAccountName({ id, name }),
           },
         })),
     };

@@ -1,7 +1,11 @@
 // Watches the plan of the Claude account in use. When as much of it is used as the owner set, or its limit is reached,
 // it says so once, and with several accounts another one that has room answers from then on. A running answer ends on
 // the account it began on.
-import type { PlanNews, SubscriptionUsage } from "@workstation/protocol";
+import {
+  claudeAccountName,
+  type PlanNews,
+  type SubscriptionUsage,
+} from "@workstation/protocol";
 import type { ActivityLog } from "../conversation/activity-log.ts";
 import type { Logger } from "../logging/logger.ts";
 import type { PreferencesStore } from "../preferences/store.ts";
@@ -100,10 +104,8 @@ export class PlanWatch {
         : await this.#withRoom(others.map(({ id }) => id));
     // The owner chose another one meanwhile.
     if (program.used !== from) return;
-    const nameOf = (id: string) => {
-      const one = accounts.find((account) => account.id === id);
-      return one?.name ?? one?.account ?? "Your Claude account";
-    };
+    const nameOf = (id: string) =>
+      claudeAccountName(accounts.find((one) => one.id === id) ?? { id });
     const usage = this.meters.ofAccount(CLAUDE_CODE, from, from);
     const window = fullest(usage);
     if (next !== undefined) {

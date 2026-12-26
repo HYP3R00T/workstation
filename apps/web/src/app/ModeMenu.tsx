@@ -1,8 +1,12 @@
 // The start of the status bar: the logo of what the agents run on, with the menu that changes it, and beside it, with
 // several Claude accounts, the one that answers and a menu of its own. Both settings are in Preferences, Models &
 // providers, too.
-import type { ClaudeCodeStatus } from "@workstation/protocol";
 import {
+  type ClaudeCodeStatus,
+  claudeAccountName,
+} from "@workstation/protocol";
+import {
+  ChosenDot,
   cn,
   DropdownMenu,
   DropdownMenuContent,
@@ -17,7 +21,6 @@ import { type ReactNode, useState } from "react";
 import { ModeIcon } from "@/features/models/ModeIcon.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
 import {
-  accountName,
   MODES,
   notReady,
   type RunsOn,
@@ -74,7 +77,9 @@ export function ModeMenu() {
           label="Claude account"
           shown={
             <span className="max-w-40 truncate max-[640px]:max-w-20">
-              {used === undefined ? "Choose an account" : accountName(used)}
+              {used === undefined
+                ? "Choose an account"
+                : claudeAccountName(used)}
             </span>
           }
           open={open === "account"}
@@ -88,9 +93,13 @@ export function ModeMenu() {
               value={one.id}
               closeOnClick
               disabled={!one.signedIn && one.id !== account}
+              className="pr-2 *:data-[slot=dropdown-menu-radio-item-indicator]:hidden"
             >
-              <span className="truncate">{accountName(one)}</span>
-              <Aside>{one.signedIn ? one.plan : "Not signed in"}</Aside>
+              <span className="truncate">{claudeAccountName(one)}</span>
+              <Aside>
+                {one.id === account ? <ChosenDot /> : null}
+                {one.signedIn ? (one.plan ?? "API key") : "Not signed in"}
+              </Aside>
             </DropdownMenuRadioItem>
           ))}
         </Menu>
@@ -99,10 +108,10 @@ export function ModeMenu() {
   );
 }
 
-/** At the right edge of a row, before the dot of the chosen one, so it lines up in all of them. */
+/** At the right edge of a row, so it lines up in all of them. */
 const Aside = ({ children }: { children: ReactNode }) =>
   children === undefined ? null : (
-    <span className="ml-auto shrink-0 pl-4 font-normal text-muted-foreground text-xs">
+    <span className="ml-auto flex shrink-0 items-center gap-2 pl-4 font-normal text-muted-foreground text-xs">
       {children}
     </span>
   );

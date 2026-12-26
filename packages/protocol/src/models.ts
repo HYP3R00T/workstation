@@ -268,12 +268,21 @@ export const ClaudeCodeAccount = z.object({
   signedIn: z.boolean(),
   /** What the owner calls it. */
   name: z.string().optional(),
+  /** Its email: shown only when the owner asks for it. */
   account: z.string().optional(),
   plan: z.string().optional(),
   /** The command that signs in to it, while nobody is. */
   signIn: z.string().optional(),
 });
 export type ClaudeCodeAccount = z.infer<typeof ClaudeCodeAccount>;
+
+/** What an account is called wherever it shows: never by its email, which others may see on a shared screen. */
+export const claudeAccountName = ({
+  id,
+  name,
+}: Pick<ClaudeCodeAccount, "id" | "name">): string =>
+  // The numbers of added ones start at 2.
+  name ?? `Account ${id === "" ? 1 : id}`;
 
 /** `PUT /api/claude-code/account-name`: an empty name takes it away. */
 export const NameClaudeAccount = z.object({
