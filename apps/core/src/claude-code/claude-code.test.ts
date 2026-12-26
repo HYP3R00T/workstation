@@ -699,7 +699,7 @@ test("at the share the owner set, another account with room answers from then on
   );
   await tell(id, "PLAN 0.2");
   const moved = await after("PLAN 0.91");
-  assert.equal(moved?.next, `Account ${other}`);
+  assert.equal(moved?.next, "Account 2");
   assert.equal(await inUse(), other);
   assert.match(await tell(id, "PLAN 0.3 on the other"), /on the other/);
 
@@ -713,7 +713,7 @@ test("at the share the owner set, another account with room answers from then on
     const now = await news();
     return now?.id === moved?.id ? undefined : now;
   });
-  assert.deepEqual([out?.out, out?.next], [true, `Account ${other}`]);
+  assert.deepEqual([out?.out, out?.next], [true, "Account 2"]);
   assert.equal(await inUse(), other);
 
   // Nobody else has room, or the owner switches by hand: it stays, and is said.

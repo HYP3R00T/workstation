@@ -104,8 +104,7 @@ export class PlanWatch {
         : await this.#withRoom(others.map(({ id }) => id));
     // The owner chose another one meanwhile.
     if (program.used !== from) return;
-    const nameOf = (id: string) =>
-      claudeAccountName(accounts.find((one) => one.id === id) ?? { id });
+    const nameOf = (id: string) => claudeAccountName(accounts, id);
     const usage = this.meters.ofAccount(CLAUDE_CODE, from, from);
     const window = fullest(usage);
     if (next !== undefined) {

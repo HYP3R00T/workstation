@@ -56,7 +56,7 @@ export function ClaudeAccounts({
   };
   const remove = (one: ClaudeCodeAccount) =>
     setConfirm({
-      title: `Sign out of ${claudeAccountName(one)}?`,
+      title: `Sign out of ${claudeAccountName(accounts, one.id)}?`,
       description:
         one.id === ""
           ? "Your terminal's `claude` uses this account too and will ask you to sign in again."
@@ -93,11 +93,11 @@ export function ClaudeAccounts({
           <PlusIcon />
         </IconButton>
       </SettingsRow>
-      {accounts.map((one) => (
+      {accounts.map((one, at) => (
         <SettingsRow
           key={one.id}
           indent
-          label={claudeAccountName(one)}
+          label={claudeAccountName(accounts, one.id)}
           hint={
             one.signedIn
               ? shown === one.id
@@ -117,7 +117,7 @@ export function ClaudeAccounts({
             <Input
               aria-label="Name of this account"
               defaultValue={one.name ?? ""}
-              placeholder={claudeAccountName({ id: one.id })}
+              placeholder={`Account ${at + 1}`}
               maxLength={60}
               autoFocus
               onBlur={(event) => rename(one, event.target.value)}

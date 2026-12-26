@@ -79,7 +79,7 @@ export function ModeMenu() {
             <span className="max-w-40 truncate max-[640px]:max-w-20">
               {used === undefined
                 ? "Choose an account"
-                : claudeAccountName(used)}
+                : claudeAccountName(accounts, used.id)}
             </span>
           }
           open={open === "account"}
@@ -95,7 +95,9 @@ export function ModeMenu() {
               disabled={!one.signedIn && one.id !== account}
               className="pr-2 *:data-[slot=dropdown-menu-radio-item-indicator]:hidden"
             >
-              <span className="truncate">{claudeAccountName(one)}</span>
+              <span className="truncate">
+                {claudeAccountName(accounts, one.id)}
+              </span>
               <Aside>
                 {one.id === account ? <ChosenDot /> : null}
                 {one.signedIn ? (one.plan ?? "API key") : "Not signed in"}

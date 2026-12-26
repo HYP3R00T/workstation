@@ -69,12 +69,12 @@ export function modelsRoutes({ on, options }: Api): void {
     return {
       accounts: accounts
         .filter(({ signedIn, plan }) => signedIn && plan !== undefined)
-        .map(({ id, name }) => ({
+        .map(({ id }) => ({
           id,
           inUse: id === used,
           usage: {
             ...options.subscriptions.ofAccount(CLAUDE_CODE, id, used),
-            name: claudeAccountName({ id, name }),
+            name: claudeAccountName(accounts, id),
           },
         })),
     };

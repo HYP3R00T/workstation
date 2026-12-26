@@ -276,13 +276,17 @@ export const ClaudeCodeAccount = z.object({
 });
 export type ClaudeCodeAccount = z.infer<typeof ClaudeCodeAccount>;
 
-/** What an account is called wherever it shows: never by its email, which others may see on a shared screen. */
-export const claudeAccountName = ({
-  id,
-  name,
-}: Pick<ClaudeCodeAccount, "id" | "name">): string =>
-  // The numbers of added ones start at 2.
-  name ?? `Account ${id === "" ? 1 : id}`;
+/**
+ * What an account is called wherever it shows: never by its email, which others may see on a shared screen. One without
+ * a name goes by its place in the list.
+ */
+export function claudeAccountName(
+  accounts: readonly Pick<ClaudeCodeAccount, "id" | "name">[],
+  id: string,
+): string {
+  const at = accounts.findIndex((one) => one.id === id);
+  return accounts[at]?.name ?? `Account ${at + 1}`;
+}
 
 /** `PUT /api/claude-code/account-name`: an empty name takes it away. */
 export const NameClaudeAccount = z.object({
