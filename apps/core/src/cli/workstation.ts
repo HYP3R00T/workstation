@@ -128,12 +128,14 @@ const elsewhere = (running: Running | undefined): boolean => {
   return true;
 };
 
+const updateRuns = () => lockHeld(join(home.core, "update.lock"));
+
 async function start(env = process.env): Promise<boolean> {
   const running = runningCore(home);
   if (elsewhere(running)) return false;
   if (running !== undefined) return true;
   // It stopped Core and starts it again itself: in between, this would start the version it leaves.
-  if (lockHeld(join(home.core, "update.lock"))) {
+  if (updateRuns()) {
     fail("An update is running. Start Workstation when it is done.");
     return false;
   }
@@ -191,8 +193,11 @@ function status(): void {
   const web = webIsOn(home.root);
   const memory = core && memoryOf(core.pid);
   const windowMemory = window && memoryOf(window);
+  const updating = updateRuns();
   const seen = {
     protocol: PROTOCOL_VERSION,
+    // Core may be stopped for it, and comes back by itself.
+    ...(updating && { updating }),
     core: {
       installed: now && nameOf(now),
       commit: now?.commit,
@@ -245,6 +250,7 @@ function status(): void {
         desktop && shownVersion(desktop.version),
       ),
       ...(before === undefined ? [] : [`\nBefore: ${label(before)}`]),
+      ...(updating ? ["\nAn update is running."] : []),
     ].join("\n"),
     seen,
   );

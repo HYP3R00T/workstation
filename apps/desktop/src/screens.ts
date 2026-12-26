@@ -28,6 +28,17 @@ export const stopped: Screen = {
   button: { label: "Start", deed: "start" },
 };
 
+/** Without a button: there is nothing to do but wait, and `workstation start` refuses until it is over. */
+export const updating: Screen = {
+  title: "Updating Workstation",
+  text: "It opens again by itself.",
+  busy: { text: "Moving to the new version" },
+};
+
+/** Whether Core is away for an update, and comes back by itself. */
+export const isBetween = (status: Status): boolean =>
+  status.updating === true && !status.core.running;
+
 export const notOpened: Screen = {
   title: "Workstation did not open",
   text: "Look again in a moment.",

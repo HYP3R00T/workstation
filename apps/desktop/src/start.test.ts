@@ -24,6 +24,7 @@ const skip = APP === undefined;
 const base = mkdtempSync(join(tmpdir(), "wsd-"));
 const home = join(base, "home");
 const running = join(base, "running");
+const updating = join(base, "updating");
 const calls = join(base, "calls");
 const program = join(APP ?? "", "workstation-desktop");
 let desk: ChildProcess | undefined;
@@ -50,8 +51,9 @@ const open = () =>
 
 beforeAll(async () => {
   if (skip) return;
-  core = createServer((_req, res) => {
-    pages += 1;
+  core = createServer((req, res) => {
+    // The window's own; the app also asks now and then whether Core is there.
+    if (req.headers["user-agent"] !== undefined) pages += 1;
     res.setHeader("content-type", "text/html");
     // As Core's page does, it asks for something now and then.
     res.end(
@@ -63,9 +65,9 @@ beforeAll(async () => {
   const { protocol } = JSON.parse(
     readFileSync(join(APP ?? "", "part.json"), "utf8"),
   );
-  const status = (is: boolean) =>
+  const status = (is: boolean, updates = false) =>
     JSON.stringify({
-      ...{ ok: true, protocol },
+      ...{ ok: true, protocol, ...(updates && { updating: true }) },
       core: { installed: "x", running: is, ...(is && { url }) },
       ...{ web: { on: false }, desktop: {} },
     });
@@ -76,7 +78,7 @@ beforeAll(async () => {
     `#!/bin/sh
 echo "$1" >> '${calls}'
 case "$1" in
-status) if [ -e '${running}' ]; then echo '${status(true)}'; else echo '${status(false)}'; fi ;;
+status) if [ -e '${running}' ]; then echo '${status(true)}'; elif [ -e '${updating}' ]; then echo '${status(false, true)}'; else echo '${status(false)}'; fi ;;
 start) touch '${running}'; echo '{"ok":true}' ;;
 *) echo '{"ok":true,"url":"${url}/login"}' ;;
 esac
@@ -113,5 +115,28 @@ test("opening the app starts Core, and a Core that is stopped stays so until it 
   pages = 0;
   open();
   await until("the page again", () => pages > 0);
+  assert.equal(asked("start"), 2);
+});
+
+test("a Core that an update stopped is waited for, and not started, also when the app is opened then", {
+  skip,
+}, async () => {
+  await delay(6000);
+  const { port } = core.address() as AddressInfo;
+  const looks = asked("status");
+  writeFileSync(updating, "");
+  rmSync(running);
+  core.close();
+  core.closeAllConnections();
+  // It keeps looking.
+  await until("the waiting", () => asked("status") > looks + 3);
+  open();
+  await delay(3000);
+  assert.equal(asked("start"), 2);
+  pages = 0;
+  core.listen(port, "127.0.0.1");
+  writeFileSync(running, "");
+  rmSync(updating);
+  await until("the page after the update", () => pages > 0);
   assert.equal(asked("start"), 2);
 });

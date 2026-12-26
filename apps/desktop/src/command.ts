@@ -12,6 +12,8 @@ type Last = { ok: boolean; error?: string; detail?: string };
 
 export type Status = {
   protocol: number;
+  /** An update runs, which stops Core for a moment. Commands from before this say nothing of it. */
+  updating?: boolean;
   core: { installed?: string; running: boolean; url?: string };
   web: { on: boolean; url?: string };
   desktop: { installed?: string; available?: string };
