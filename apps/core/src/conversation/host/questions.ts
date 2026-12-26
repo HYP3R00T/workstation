@@ -538,7 +538,7 @@ export class Questions extends HostPart {
       }
       answered(
         this.host,
-        { conversationId: id, ...waiting, ...request },
+        { conversationId: id, ...record, ...waiting, ...request },
         resolution,
       );
       this.env.log.info(

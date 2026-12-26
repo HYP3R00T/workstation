@@ -2,17 +2,27 @@
 // ever added to, and lies in Core's own folder, which the fence keeps from agents and their commands.
 import { existsSync, renameSync } from "node:fs";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
-import type { RecordEntry, RecordPage } from "@workstation/protocol";
+import type {
+  CoreReport,
+  RecordEntry,
+  RecordPage,
+} from "@workstation/protocol";
 import type { Logger } from "../logging/logger.ts";
 import { given } from "../shared/given.ts";
 import { queries } from "../shared/search-words.ts";
 import { Answers } from "./answers.ts";
+import { Asked } from "./asked.ts";
 
 /** How many lines it keeps, and how many go at once beyond that. */
 const MOST = 200_000;
 const SPARE = 10_000;
 /** The longest text of one line. What ran is in its conversation whole. */
 const TEXT = 16_000;
+/** The longest reason, and how many warnings of Core's own it keeps. */
+const WHY = 3000;
+const WARNINGS = 5000;
+/** A step that worked this soon after a failed one of the same tool may have been the way past it. */
+const SOON = 60 * 60_000;
 const DAY = 24 * 60 * 60_000;
 
 export type Recorded = Omit<RecordEntry, "id" | "at" | "times" | "yes"> & {
@@ -36,12 +46,27 @@ type Row = {
   times: number;
   call: string | null;
   subject: string | null;
+  why: string | null;
+  held_by: string | null;
+  helper: string | null;
 };
 
-const cut = (text: string) =>
-  text.length <= TEXT
+export type Warning = Pick<CoreReport, "at" | "kind" | "message"> & {
+  conversationId?: number | undefined;
+  extension?: string | undefined;
+};
+/** Which lines: those that failed, were refused or were cut off, or only those something held back. */
+export type Trouble = "failed" | "refused";
+const TROUBLE: Record<Trouble, string> = {
+  failed:
+    "kind = 'ran' AND (outcome IN ('failed', 'stopped', 'refused') OR held_by IS NOT NULL) AND ",
+  refused: "kind = 'ran' AND (outcome = 'refused' OR held_by IS NOT NULL) AND ",
+};
+
+const cut = (text: string, most = TEXT) =>
+  text.length <= most
     ? text
-    : `${text.slice(0, TEXT / 2)}\n… ${(text.length - TEXT).toLocaleString("en")} more characters …\n${text.slice(-TEXT / 2)}`;
+    : `${text.slice(0, most / 2)}\n… ${(text.length - most).toLocaleString("en")} more characters …\n${text.slice(-most / 2)}`;
 
 export class RunRecord {
   readonly #db: DatabaseSync;
@@ -50,6 +75,8 @@ export class RunRecord {
   #count: number;
   /** Each answer in numbers, in the same file. */
   readonly answers: Answers;
+  /** Each question to the owner, there too. */
+  readonly asked: Asked;
 
   /** Kept in `file`, or in memory only without one. One that cannot be read is put aside, never deleted. */
   static open(file: string | undefined, log?: Logger): RunRecord {
@@ -94,9 +121,21 @@ export class RunRecord {
         VALUES ('delete', old.id, old.who, old.asked, old.tool, old.text, old.outcome);
       END;
     `);
+    const columns = this.#db.prepare("PRAGMA table_info(record)").all();
+    for (const name of ["why", "held_by", "helper"])
+      if (!columns.some((column) => column.name === name))
+        this.#db.exec(`ALTER TABLE record ADD COLUMN ${name} TEXT`);
+    this.#db.exec(`
+      CREATE INDEX IF NOT EXISTS record_done ON record (conversation, tool, id) WHERE outcome = 'done';
+      CREATE TABLE IF NOT EXISTS warnings (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, kind TEXT NOT NULL, message TEXT NOT NULL,
+        conversation INTEGER, extension TEXT
+      );
+    `);
     this.#count = Number(
       this.#db.prepare("SELECT count(*) AS n FROM record").get()?.n,
     );
+    this.asked = new Asked(this.#db, log);
     this.answers = new Answers(this.#db, log);
   }
 
@@ -113,8 +152,8 @@ export class RunRecord {
     const { kind, who, tool, outcome, subject, conversationId } = line;
     this.#db
       .prepare(
-        `INSERT INTO record (at, kind, who, asked, conversation, tool, text, outcome, call, subject)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO record (at, kind, who, asked, conversation, tool, text, outcome, call, subject, why, held_by, helper)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         line.at ?? Date.now(),
@@ -127,6 +166,9 @@ export class RunRecord {
         outcome ?? null,
         line.call ?? null,
         subject ?? null,
+        line.why === undefined ? null : cut(line.why, WHY),
+        line.heldBy ?? null,
+        line.helper ?? null,
       );
     this.#count++;
     if (this.#count > this.#most) this.#trim();
@@ -159,12 +201,14 @@ export class RunRecord {
     before,
     count = 50,
     in: only,
+    trouble,
   }: {
     query?: string | undefined;
     before?: number | undefined;
     count?: number;
     /** Only these conversations. */
     in?: (id: number) => boolean;
+    trouble?: Trouble | undefined;
   }): RecordPage {
     const words = queries(query, true)[0];
     const entries: RecordEntry[] = [];
@@ -174,7 +218,7 @@ export class RunRecord {
         words === undefined ? [from, 500] : [words, from, 500];
       const rows = this.#db
         .prepare(
-          `SELECT * FROM record WHERE ${words === undefined ? "" : "id IN (SELECT rowid FROM words WHERE words MATCH ?) AND "}
+          `SELECT * FROM record WHERE ${words === undefined ? "" : "id IN (SELECT rowid FROM words WHERE words MATCH ?) AND "}${trouble === undefined ? "" : TROUBLE[trouble]}
            id < ? ORDER BY id DESC LIMIT ?`,
         )
         .all(...params) as Row[];
@@ -192,13 +236,76 @@ export class RunRecord {
     }
   }
 
-  /** The calls of agents that failed since then, newest first. */
+  /** The next call of the same tool there that worked soon after: perhaps the way past what went wrong. */
+  workedAfter({
+    id,
+    at,
+    conversationId,
+    tool,
+  }: RecordEntry): { at: number; text: string } | undefined {
+    if (conversationId === undefined || tool === undefined) return undefined;
+    return this.#db
+      .prepare(
+        "SELECT at, text FROM record WHERE conversation = ? AND tool = ? AND outcome = 'done' AND held_by IS NULL AND id > ? AND at < ? ORDER BY id LIMIT 1",
+      )
+      .get(conversationId, tool, id, at + SOON) as
+      | { at: number; text: string }
+      | undefined;
+  }
+
+  /** How often each tool was called since then and how that ended, by conversation. */
+  tally(since: number): {
+    conversation: number;
+    tool: string;
+    outcome: string;
+    heldBy: string | null;
+    calls: number;
+  }[] {
+    return this.#db
+      .prepare(
+        "SELECT conversation, tool, outcome, held_by AS heldBy, count(*) AS calls FROM record WHERE at >= ? AND kind = 'ran' AND conversation IS NOT NULL AND tool IS NOT NULL GROUP BY 1, 2, 3, 4",
+      )
+      .all(since) as ReturnType<RunRecord["tally"]>;
+  }
+
+  /** A failure Core handled by itself, kept after a restart and after the owner cleared it from view. */
+  warn({ at, kind, message, conversationId, extension }: Warning): void {
+    try {
+      const { lastInsertRowid } = this.#db
+        .prepare(
+          "INSERT INTO warnings (at, kind, message, conversation, extension) VALUES (?, ?, ?, ?, ?)",
+        )
+        .run(at, kind, message, conversationId ?? null, extension ?? null);
+      this.#db
+        .prepare("DELETE FROM warnings WHERE id <= ?")
+        .run(Number(lastInsertRowid) - WARNINGS);
+    } catch (error) {
+      this.#log?.error("could not write down a warning", { error });
+    }
+  }
+
+  /** The newest warnings, newest first. */
+  warnings(): Warning[] {
+    return this.#db
+      .prepare(
+        "SELECT at, kind, message, conversation AS conversationId, extension FROM warnings ORDER BY id DESC LIMIT 500",
+      )
+      .all()
+      .map(
+        (row) =>
+          Object.fromEntries(
+            Object.entries(row).filter(([, value]) => value !== null),
+          ) as Warning,
+      );
+  }
+
+  /** The calls of agents that failed since then, newest first; those of helpers inside Claude Code apart. */
   failed(
     since: number,
   ): { conversation: number; tool: string; text: string; at: number }[] {
     return this.#db
       .prepare(
-        "SELECT conversation, tool, text, at FROM record WHERE at >= ? AND kind = 'ran' AND outcome = 'failed' AND conversation IS NOT NULL AND tool IS NOT NULL ORDER BY id DESC LIMIT 5000",
+        "SELECT conversation, tool, text, at FROM record WHERE at >= ? AND kind = 'ran' AND outcome = 'failed' AND helper IS NULL AND conversation IS NOT NULL AND tool IS NOT NULL ORDER BY id DESC LIMIT 5000",
       )
       .all(since) as {
       conversation: number;
@@ -226,6 +333,9 @@ export class RunRecord {
         conversationId: row.conversation ?? undefined,
         tool: row.tool ?? undefined,
         outcome: row.outcome ?? undefined,
+        why: row.why ?? undefined,
+        heldBy: row.held_by ?? undefined,
+        helper: row.helper ?? undefined,
         times: times > 1 ? times : undefined,
         yes:
           yes ??

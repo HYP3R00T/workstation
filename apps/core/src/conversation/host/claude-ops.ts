@@ -8,6 +8,7 @@ import { compactionFor, projectOf } from "../workspace.ts";
 import { claudeAgents, helperToolsOf } from "./claude-agents.ts";
 import { placeFor } from "./claude-place.ts";
 import type { HostParts } from "./parts.ts";
+import { ran } from "./recording.ts";
 
 export function claudeOps(
   host: () => HostParts | undefined,
@@ -64,6 +65,11 @@ export function claudeOps(
       return said?.ask === undefined
         ? undefined
         : `${said.ask}\nThis needs the person's yes, and a helper cannot ask them: say so in your report.`;
+    },
+    helperDid: (id, { helper, ...step }) => {
+      const parts = host();
+      if (parts !== undefined)
+        ran(parts, id, { ...step, helper: helper || "helper" });
     },
     mask: (text) => maskSecrets(text, secrets?.allValues() ?? {}),
     rare: (name) =>

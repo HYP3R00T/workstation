@@ -14,6 +14,7 @@ import { type AdminOps, admin } from "../admin/ops.ts";
 import { blockedByMode } from "../admin/tool.ts";
 import { showUsage, USAGE_VIEWS } from "../admin/usage.ts";
 import { studioTools } from "../studios/tool.ts";
+import { showAsked, showTroubles } from "./setbacks.ts";
 
 const text = (value: string): ToolExecutionResult<never> => ({
   output: [{ type: "text" as const, text: value }],
@@ -60,12 +61,30 @@ const traceTool = defineTool({
   name: "trace",
   deferred: true,
   description:
-    'Look back at what agents did, to find out why something was slow, costly or wrong. "runs": the newest runs of a conversation, yours unless you name one. "run": every step of one run with its time, tokens and result size; the newest unless you give its id. "activity": what ended lately, in your project. "errors": what failed lately, in answers, in Workstation and in studios. "record": the commands and tools that ran in your project, who asked, and what the person agreed to; search it with `query`. "usage", only for a coordinator: how this Workstation spends tokens, from the conversations\' own records, as `view` says: totals per model and tool, per project, the conversations that spent most, or per day. Use it to answer the owner\'s questions and to recommend changes (a cheaper model for a role, a shorter context); change settings only within Admin mode, and only when the owner agrees.',
+    'Look back at what agents did, to find out why something was slow, costly or wrong. "runs": the newest runs of a conversation, yours unless you name one. "run": every step of one run with its time, tokens and result size; the newest unless you give its id. "activity": what ended lately, in your project. "errors": what failed or was stopped lately, in answers, in Workstation and in studios. "record": the commands and tools that ran in your project, who asked, and what the person agreed to; search it with `query`. "failed": the steps that failed, were refused or cut off, also those of helpers inside Claude Code: what was tried, why it did not work, and what worked next. "refused": only those something held back, such as the fence, a switch, a hook or the person\'s no. "asked": every question put to the person: its reasons and options, the answer, their note, and how long it took. "usage", only for a coordinator: how this Workstation spends tokens, from the conversations\' own records, as `view` says: totals per model and tool, per project, the conversations that spent most, or per day. Use it to answer the owner\'s questions and to recommend changes (a cheaper model for a role, a shorter context); change settings only within Admin mode, and only when the owner agrees.',
   parameters: obj({
-    action: oneOf(["runs", "run", "activity", "errors", "record", "usage"]),
+    action: oneOf([
+      "runs",
+      "run",
+      "activity",
+      "errors",
+      "record",
+      "failed",
+      "refused",
+      "asked",
+      "usage",
+    ]),
     conversation: opt(int({ description: "runs, run: another conversation." })),
     id: opt(int({ description: "run: its id from runs." })),
-    query: opt(str({ description: "record: words to find." })),
+    query: opt(
+      str({ description: "record, failed, refused, asked: words to find." }),
+    ),
+    before: opt(
+      int({
+        description:
+          "failed, refused, asked: only those older than this one, by its number.",
+      }),
+    ),
     count: opt(int({ description: "How many, 1 to 50. Default 10." })),
     view: opt(
       oneOf([...USAGE_VIEWS], {
@@ -142,6 +161,18 @@ const traceTool = defineTool({
               .entries.map(showRecorded)
               .join("\n") || "Nothing found.",
           );
+        case "failed":
+        case "refused":
+        case "asked": {
+          const { record } = ops.host.env;
+          const { query, before } = args;
+          const look = { query, before, count, in: may };
+          return text(
+            args.action === "asked"
+              ? showAsked(record, look)
+              : showTroubles(record, args.action, look),
+          );
+        }
         case "activity":
         case "errors": {
           const events = (runs.activityLog?.list(500) ?? [])
@@ -150,7 +181,9 @@ const traceTool = defineTool({
                 (event.conversationId === undefined
                   ? args.action === "activity"
                   : may(event.conversationId)) &&
-                (args.action === "activity" || event.outcome === "failed"),
+                (args.action === "activity" ||
+                  event.outcome === "failed" ||
+                  event.outcome === "stopped"),
             )
             .slice(0, count)
             .map(
@@ -159,7 +192,8 @@ const traceTool = defineTool({
             );
           if (args.action === "activity")
             return text(events.join("\n") || "Nothing yet.");
-          const own = (workspace().reports ?? [])
+          const own = ops.host.env.record
+            .warnings()
             .filter(
               (report) =>
                 report.conversationId === undefined ||

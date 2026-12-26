@@ -537,6 +537,11 @@ export class ClaudeCode {
     this.#sessionOf(id)?.finish(id, { content, isError });
   }
 
+  /** What Workstation told Claude Code beside a step's result, such as that the fence was in its way. */
+  notedOn(id: string): string | undefined {
+    return this.#sessionOf(id)?.notedOn(id);
+  }
+
   /** What Workstation's own hooks made of a step's result that Claude Code has read already. */
   remark(id: string, tool: string, now: string): void {
     const session = this.#sessionOf(id);

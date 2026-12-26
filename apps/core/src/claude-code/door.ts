@@ -27,6 +27,30 @@ export type HookAsk = {
 };
 export type HookSays = Record<string, unknown>;
 
+export const parsedOr = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+};
+
+/** The two answers to a step that is about to be taken. */
+export const allowed = (input?: Record<string, unknown>): HookSays => ({
+  hookSpecificOutput: {
+    hookEventName: "PreToolUse",
+    permissionDecision: "allow",
+    ...(input === undefined ? {} : { updatedInput: input }),
+  },
+});
+export const refused = (why: string): HookSays => ({
+  hookSpecificOutput: {
+    hookEventName: "PreToolUse",
+    permissionDecision: "deny",
+    permissionDecisionReason: why,
+  },
+});
+
 export type McpTool = {
   name: string;
   description: string;

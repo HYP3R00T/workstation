@@ -7,14 +7,18 @@ import { createInterface } from "node:readline";
 import type { Tool } from "../engine/ai.ts";
 import { room } from "../fence/room.ts";
 import type { Logger } from "../logging/logger.ts";
-import type {
-  Door,
-  HookAsk,
-  HookSays,
-  McpResult,
-  McpTool,
-  Visitor,
+import {
+  allowed,
+  type Door,
+  type HookAsk,
+  type HookSays,
+  type McpResult,
+  type McpTool,
+  parsedOr,
+  refused,
+  type Visitor,
 } from "./door.ts";
+import { type HelperDid, HelperSteps } from "./helper-steps.ts";
 import {
   launch,
   offeredBy,
@@ -52,6 +56,7 @@ export type Guard = {
     tool: string,
     input: Record<string, unknown>,
   ): Promise<string | undefined>;
+  helperDid: HelperDid;
   mask(text: string): string;
   /** Whether a tool of Workstation's is rarely used, so that Claude Code looks it up instead of getting it whole. */
   rare(name: string): boolean;
@@ -75,31 +80,8 @@ export type Said = {
   rate_limit_info?: Record<string, unknown>;
 };
 
-const allowed = (input?: Record<string, unknown>): HookSays => ({
-  hookSpecificOutput: {
-    hookEventName: "PreToolUse",
-    permissionDecision: "allow",
-    ...(input === undefined ? {} : { updatedInput: input }),
-  },
-});
-const refused = (why: string): HookSays => ({
-  hookSpecificOutput: {
-    hookEventName: "PreToolUse",
-    permissionDecision: "deny",
-    permissionDecisionReason: why,
-  },
-});
-
 /** How long it gets to end by itself. */
 const GRACE_MS = 5000;
-
-const parsedOr = (text: string): unknown => {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return text;
-  }
-};
 
 /** A promise and the way to keep it. */
 function promised<T>() {
@@ -141,6 +123,9 @@ export class Session implements Visitor {
   readonly #watchers = new Map<string, (line: string) => void>();
   /** The steps of the round under way that Workstation shows. */
   #round = new Set<string>();
+  /** What was said beside the result of each step. */
+  readonly #noted = new Map<string, string>();
+  readonly #helping: HelperSteps;
   /** What Workstation's hooks added to results after Claude Code had them. */
   #remarks: string[] = [];
   /** The end of a round, held until Workstation goes on; and what it went on with, when that came first. */
@@ -167,6 +152,7 @@ export class Session implements Visitor {
     this.anew = start.anew;
     this.#store = store;
     this.#guard = guard;
+    this.#helping = new HelperSteps(guard.helperDid);
     this.#tools = start.tools;
     this.#started = new Set(ownTools(start));
     this.#agents = new Set(Object.keys(start.agents.agents));
@@ -303,6 +289,7 @@ export class Session implements Visitor {
         this.#asking,
         this.#arrived,
         this.#answers,
+        this.#noted,
       ])
         over.clear();
       this.saved.calls = {};
@@ -409,9 +396,18 @@ export class Session implements Visitor {
     if (event === "PreToolUse")
       return ask.agent_id === undefined
         ? this.#mayRun(id, tool)
-        : this.#helperMay(tool, input, ask.agent_type);
-    if (event === "PostToolUse" || event === "PostToolUseFailure")
-      return this.#after(event, id, tool, ask.tool_response ?? ask.error);
+        : this.#helping.asked(
+            ask,
+            await this.#helperMay(tool, input, ask.agent_type),
+          );
+    if (event === "PostToolUse" || event === "PostToolUseFailure") {
+      const says = this.#after(
+        ...([event, id, tool, ask.tool_response ?? ask.error] as const),
+      );
+      if (ask.agent_id !== undefined)
+        this.#helping.did(ask, this.#noted.get(id));
+      return says;
+    }
     if (ask.agent_id !== undefined) return {};
     if (event === "PostCompact") {
       this.saved.summary = {
@@ -473,8 +469,9 @@ export class Session implements Visitor {
   #after(event: string, id: string, tool: string, response: unknown): HookSays {
     const text = JSON.stringify(response) ?? "";
     const hidden = this.#guard.mask(text);
-    const { input = {} } = this.saved.calls[id] ?? {};
+    const input = this.saved.calls[id]?.input ?? this.#helping.input(id) ?? {};
     const remark = this.#guard.remark(tool, input, text);
+    if (remark !== undefined) this.#noted.set(id, remark);
     const says: Record<string, unknown> = {
       ...(remark === undefined ? {} : { additionalContext: remark }),
       // A failure's text cannot be replaced: reach.ts sees to it that a command given secrets does not fail.
@@ -527,6 +524,10 @@ export class Session implements Visitor {
     if (call.own) this.#answerFor(id).keep(result);
     else if (call.startedAt === undefined && !this.#results.has(id))
       this.#decide(id, refused(textIn(result.content)));
+  }
+
+  notedOn(id: string): string | undefined {
+    return this.#noted.get(id);
   }
 
   resultOf(id: string): StepResult | undefined {

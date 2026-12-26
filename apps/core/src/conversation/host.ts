@@ -4,7 +4,7 @@
 // `host.projects.createProject()` or `host.questions.answer()`.
 
 import { dirname, join } from "node:path";
-import type { Workspace } from "@workstation/protocol";
+import type { CoreReport, Workspace } from "@workstation/protocol";
 import type { Report } from "../engine/durable.ts";
 import type { Pages } from "../machine/pages.ts";
 import { given } from "../shared/given.ts";
@@ -47,6 +47,7 @@ import { Projects } from "./host/projects.ts";
 import { Prompt } from "./host/prompt.ts";
 import { Proposals } from "./host/proposals.ts";
 import { Questions } from "./host/questions.ts";
+import { settledQuestions } from "./host/recording.ts";
 import { RunConfig } from "./host/run-config.ts";
 import { Runs } from "./host/runs.ts";
 import { Sandboxes } from "./host/sandboxes.ts";
@@ -157,7 +158,7 @@ export class ConversationHost implements HostParts {
       options.log.error(`durable reported ${report.kind}`, {
         error: report.error,
       });
-      reports.add(report);
+      host?.warned(reports.add(report));
       host?.store.publish();
     };
     let close: (() => Promise<void>) | undefined;
@@ -215,7 +216,18 @@ export class ConversationHost implements HostParts {
     void ended.then((found) => this.work.closeEndedWorkers(found));
     void this.runs.fillActivity();
     this.answers.know();
+    const note = settledQuestions(this);
+    note();
+    this.store.workspaceClients.add(note);
     this.history.start(machineHome);
+  }
+
+  /** Keeps a report where agents can look it up, also after the owner cleared it. */
+  warned(report: CoreReport): void {
+    this.env.record.warn({
+      ...report,
+      message: this.history.clean(report.message),
+    });
   }
 
   /** The workspace as every client sees it. */

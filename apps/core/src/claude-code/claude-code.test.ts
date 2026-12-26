@@ -674,6 +674,80 @@ test("a helper does not get a tool the owner switched off for the conversation",
   assert.equal(existsSync(path), false);
 });
 
+test("trace says why a step failed or was held back, also a helper's, and what was asked of the person", async () => {
+  const id = await make();
+  const look = (action: string) => tell(id, `RUN trace {"action":"${action}"}`);
+  const agent = (command: string) =>
+    `NAT Agent ${JSON.stringify({ prompt: `NAT Bash ${JSON.stringify({ command })}` })}`;
+  await tell(id, 'NAT Bash {"command":"echo gone wrong; exit 3"}');
+  await tell(id, agent("echo helper trouble; exit 4"));
+  await tell(id, agent("echo all fine"));
+  await tell(
+    id,
+    `NAT Write ${JSON.stringify({ file_path: "/etc/ws-not-there", content: "x" })}`,
+  );
+  const failed = await look("failed");
+  assert.match(failed, / bash {2}failed[\s\S]*exit 3[\s\S]*gone wrong/);
+  // As it was asked, not the line that runs it inside the fence.
+  assert.match(
+    failed,
+    /helper general-purpose {2}bash {2}failed.*\n {4}echo helper trouble; exit 4\n/,
+  );
+  assert.match(
+    failed,
+    /The next bash there that worked[^\n]*\n {4}echo all fine/,
+  );
+  // One the person stops half way.
+  await send(
+    ...([core.url, cookie, randomUUID()] as const),
+    'NAT Bash {"command":"echo began; sleep 30"}',
+    id,
+  );
+  await until(async () => ((await info(id))?.busy === true ? true : undefined));
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  await request("POST", `/api/conversations/${id}/stop`, {});
+  await until(async () => ((await info(id))?.busy ? undefined : true));
+  assert.match(
+    await look("failed"),
+    /bash {2}stopped[^\n]*\n {4}echo began; sleep 30/,
+  );
+  const refused = await look("refused");
+  assert.match(refused, /write {2}failed {2}held back by /);
+  assert.doesNotMatch(refused, /helper trouble/);
+
+  await request("PUT", `/api/conversations/${id}/tools`, {
+    tools: { bash: false },
+  });
+  await send(
+    core.url,
+    cookie,
+    randomUUID(),
+    'RUN ask_human {"title":"Which color?","kind":"single","message":"For the door.","options":[{"id":"r","label":"Red","reason":"It is bold."},{"id":"b","label":"Blue"}]}',
+    id,
+  );
+  const callId = await until(
+    async () =>
+      (await request<Workspace>("GET", "/api/workspace")).body.questions?.find(
+        (item) => item.conversationId === id && item.state === "pending",
+      )?.callId,
+  );
+  await request("POST", `/api/conversations/${id}/answer`, {
+    callId,
+    answer: { outcome: "answered", value: "b", note: "Always blue." },
+  });
+  await until(async () =>
+    (await info(id))?.busy === false ? true : undefined,
+  );
+  const asked = await look("asked");
+  assert.match(asked, /answered after [\d.]+m?s/);
+  assert.match(
+    asked,
+    /Which color\?\n {4}For the door\.\n {4}- Red: It is bold\./,
+  );
+  assert.match(asked, /Answer:\n {4}Blue/);
+  assert.match(asked, /Their note:\n {4}Always blue\./);
+});
+
 test("a tool it was not started with starts it again in the middle of the turn, with its steps kept", async () => {
   const id = await make();
   await request("PUT", `/api/conversations/${id}/tools`, {

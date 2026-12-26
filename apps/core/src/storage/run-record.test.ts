@@ -29,6 +29,39 @@ test("lines are found by any word, newest first, and in pages", () => {
   record.close();
 });
 
+test("a record from before reasons were kept opens, and finds what went wrong with what worked next", async () => {
+  const file = join(userHome, "older.sqlite");
+  const older = new DatabaseSync(file);
+  older.exec(`CREATE TABLE record (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, kind TEXT NOT NULL, who TEXT NOT NULL, asked TEXT,
+    conversation INTEGER, tool TEXT, text TEXT NOT NULL, outcome TEXT, times INTEGER NOT NULL DEFAULT 1,
+    call TEXT, subject TEXT
+  )`);
+  older.exec(
+    "INSERT INTO record (at, kind, who, conversation, tool, text, outcome) VALUES (1, 'ran', 'Old', 1, 'bash', 'old one', 'failed')",
+  );
+  older.close();
+  const record = new RunRecord(file);
+  record.add({ ...ran("A", "one"), outcome: "failed", why: "No such file" });
+  record.add({ ...ran("A", "elsewhere", 2), outcome: "done" });
+  record.add({ ...ran("A", "two"), outcome: "done" });
+  record.add({ ...ran("A", "three"), outcome: "done", heldBy: "the fence" });
+  const failed = record.find({ trouble: "failed" }).entries;
+  assert.deepEqual(
+    failed.map(({ text }) => text),
+    ["three", "one", "old one"],
+  );
+  assert.equal(failed[1]?.why, "No such file");
+  assert.equal(failed[2]?.why, undefined);
+  assert.ok(failed[1]);
+  assert.equal(record.workedAfter(failed[1])?.text, "two");
+  assert.deepEqual(
+    record.find({ trouble: "refused" }).entries.map(({ text }) => text),
+    ["three"],
+  );
+  record.close();
+});
+
 test("a run names the yes to its own call, else the one that stood then", () => {
   const record = new RunRecord();
   const by = { who: "You", subject: "own/deploy" };

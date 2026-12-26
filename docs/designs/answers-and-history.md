@@ -1,6 +1,6 @@
 # Answers and history
 
-What Core writes down so that somebody can later say whether the agents got better or worse, and what a change to their instructions did: one row for each answer, and a history of what shapes the agents. Nothing reads it yet but Usage, which takes the helpers' tokens from it.
+What Core writes down so that somebody can later say whether the agents got better or worse, and what a change to their instructions did: one row for each answer, and a history of what shapes the agents. Beside them, it keeps what went wrong and what was asked, for an agent to learn from. The rows and the history are read by nothing yet but Usage, which takes the helpers' tokens from them.
 
 Both are in Core's own folder, `~/.workstation/core/`, which no agent can reach ([Safety](safety.md)). Nothing here waits for a model or holds up an answer: all of it is done after the answer has ended, but for noting the instructions it starts with, which takes less than a millisecond.
 
@@ -22,6 +22,21 @@ A summary of older messages made by itself is a row with no steps. An answer tha
 A deleted conversation keeps its rows. The table `conversations` also has every conversation's project, and stays when one is deleted, also one with no rows. Those deleted before there was a table are not known.
 
 A row is about 1 KB, so 25 answers a day make some 10 MB a year. After 100,000 rows the oldest go.
+
+## What went wrong, and what was asked
+
+Athena should be able to say why something failed, what would have helped, whether a question was worth asking, and which of Workstation's limits cost more than they protect. So these are kept too, in the same file, and the `trace` tool reads them. It only reads: no agent changes a line, and nothing here opens a guard.
+
+- **Why a step failed.** A line of the record ([Safety](safety.md)) for a step that failed, was refused or was stopped has the end of what it said, up to 3,000 characters. Where a guard was in the way the line names it (`heldBy`): the fence, the sandbox, the project's network, a switch, a hook, the person's no. That is told from the guard's own words (`conversation/host/held-by.ts`), also where the command itself ended well.
+- **Steps of helpers inside Claude Code** are lines as well, with the helper's name, from the hooks Claude Code asks before and after each step. Learning does not count them, so its numbers from before stay comparable.
+- **Each question to the owner** (`storage/asked.ts`): the title, the message, the choices with their reasons, the answer, the note, and when it was asked and settled. One that was never answered or was answered in the chat is there too. The workspace itself keeps only the newest 50 settled ones, for the cards. Those were taken over when this began, without their notes. What is typed for a secret is never in it.
+- **Core's own warnings**, such as a hook that threw. Clearing them in Activity takes them from view, not from here.
+
+`trace` shows them as `failed`, `refused`, `asked` and `errors`, on Claude Code and on pi alike. An agent sees those near it, as with traces; Athena sees all. `failed` begins with how often each tool went wrong in 30 days, and shows with each step the next call of the same tool that worked there within an hour. That call may have been the way past it, or something else: the run says.
+
+Secrets are masked and what looks like a key is hidden. The record keeps 200,000 lines, the questions 20,000 and the warnings 5,000.
+
+What this leaves open: only what was tried is known. A tool an agent was never given, or a step it left out because its instructions say so, leaves no line. Reasons begin with the version that first kept them.
 
 ## Helpers inside Claude Code
 

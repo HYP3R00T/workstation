@@ -7,8 +7,17 @@ import type { HelperAgents } from "./helpers.ts";
 import { whyNotStarted } from "./helpers.ts";
 import type { Start } from "./launch.ts";
 import { shownAs } from "./names.ts";
-import { aboutFence, readyStep } from "./reach.ts";
+import { aboutFence, failedIn, readyStep } from "./reach.ts";
 import type { Guard } from "./session.ts";
+
+/** A helper's step, by Workstation's names, and what it came to. */
+export type HelperStep = {
+  helper: string;
+  tool: string;
+  args: Record<string, unknown>;
+  outcome: "done" | "failed" | "refused";
+  said: string;
+};
 
 /** What the conversations tell about themselves. Set once they are open. */
 export type ClaudeOps = {
@@ -33,6 +42,8 @@ export type ClaudeOps = {
     tool: string,
     args: Record<string, unknown>,
   ): Promise<string | undefined>;
+  /** A step one of its helpers took, or was not let to. */
+  helperDid(conversation: number, step: HelperStep): void;
   mask(text: string): string;
   rare(tool: string): boolean;
 };
@@ -68,6 +79,17 @@ export function guardFor(
       return as === undefined
         ? undefined
         : ops.helperStep(conversation, as.name, as.args);
+    },
+    helperDid: (helper, tool, input, came) => {
+      const as = shownAs(tool, input);
+      if (as === undefined) return;
+      ops.helperDid(conversation, {
+        ...{ helper, tool: as.name, args: as.args },
+        ...came,
+        ...(tool === "Bash" && came.outcome === "done" && failedIn(came.said)
+          ? { outcome: "failed" as const }
+          : {}),
+      });
     },
     mask: (said) => ops.mask(said),
     rare: (name) => ops.rare(name),
