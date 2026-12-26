@@ -502,17 +502,21 @@ export class Session implements Visitor {
     const early = this.#results.get(id);
     if (early !== undefined || call === undefined)
       return early ?? { content: "It did not run.", isError: true };
-    const ready = await this.#guard.prepare(call.tool, input, watch);
-    call.startedAt = Date.now();
-    this.#store.write(this.saved);
-    this.#watchers.set(id, watch);
+    // Listens before it prepares: Claude Code may refuse the step itself meanwhile, and says so only once.
     const { promise, keep } = promised<StepResult>();
     this.#waiting.set(id, keep);
-    this.#decide(id, allowed(ready));
-    if (this.dead) await this.#settleWaiting();
+    this.#watchers.set(id, watch);
     try {
+      const ready = await this.#guard.prepare(call.tool, input, watch);
+      const refused = this.#results.get(id);
+      if (refused !== undefined) return refused;
+      call.startedAt = Date.now();
+      this.#store.write(this.saved);
+      this.#decide(id, allowed(ready));
+      if (this.dead) await this.#settleWaiting();
       return await promise;
     } finally {
+      this.#waiting.delete(id);
       this.#watchers.delete(id);
     }
   }
