@@ -144,7 +144,7 @@ Each studio's Core part runs in a Node process of its own (`process.ts` on Core'
 - A studio that crashes shows its error and starts again after 1 s, 5 s, 30 s and 2 minutes. After the fifth crash in a row it stays off until it changes or is reloaded.
 - One that answers nothing for 30 seconds is ended and counts as crashed. One that has not started after 60 seconds is ended.
 - A stop runs its `onStop`, for at most 5 seconds, then ends its process and every program it started. A program that should outlive the studio must be started detached. When Core itself is killed, the studio's process notices within a second and ends the same way.
-- It may use 512 MB and two processor threads, with the programs it starts. At its limit it is ended and starts again ([Limits](limits.md)).
+- While limits are on, it may use 512 MB and two processor threads, or what was chosen for it, with the programs it starts. At its limit it is ended and starts again ([Limits](limits.md)).
 - What it prints goes to Core's log.
 - Its newest 20 errors since Core started, in building, starting and running, are kept with their place in the code: `GET /api/studios/<id>/problems`.
 

@@ -39,5 +39,5 @@ export function scoped(
 /** Runs the browser with a memory limit, inside the one of all that agents run. */
 export const limited = (command: string): [string, string[]] =>
   isHeld()
-    ? held([command, []], { memory: MOST_BYTES, whole: true })
+    ? held([command, []], {}, { memory: MOST_BYTES, whole: true })
     : scoped(command, `${MOST_BYTES}`);

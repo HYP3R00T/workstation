@@ -12,6 +12,7 @@ import {
 import {
   DownloadIcon,
   EllipsisIcon,
+  GaugeIcon,
   HistoryIcon,
   RefreshCwIcon,
   Settings2Icon,
@@ -22,6 +23,7 @@ import {
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/dialogs.tsx";
+import { OwnLimits } from "@/components/settings/Limits.tsx";
 import { refreshStudios } from "@/features/studios/runtime.ts";
 import { call, request } from "@/lib/api.ts";
 import { pageHeaders } from "@/lib/page-key.ts";
@@ -36,6 +38,7 @@ export function StudioData({ studio }: { studio: StudioInfo }) {
   const input = useRef<HTMLInputElement>(null);
   const [earlier, setEarlier] = useState(false);
   const [setting, setSetting] = useState(false);
+  const [limiting, setLimiting] = useState(false);
   const [problem, setProblem] = useState<string>();
   const [updating, setUpdating] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -87,6 +90,10 @@ export function StudioData({ studio }: { studio: StudioInfo }) {
               Settings…
             </DropdownMenuItem>
           ) : null}
+          <DropdownMenuItem onClick={() => setLimiting(true)}>
+            <GaugeIcon />
+            Limits…
+          </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setEarlier(true)}>
             <HistoryIcon />
             Earlier versions…
@@ -157,6 +164,15 @@ export function StudioData({ studio }: { studio: StudioInfo }) {
             })
           }
         />
+      </DialogShell>
+      <DialogShell
+        open={limiting}
+        onClose={() => setLimiting(false)}
+        title={`Limits of ${studio.name}`}
+        description="For its background part, with the programs it starts."
+        cancelLabel="Close"
+      >
+        <OwnLimits kind="studio" id={studio.id} />
       </DialogShell>
       {updating ? (
         <AddOnDialog update={studio} onClose={() => setUpdating(false)} />

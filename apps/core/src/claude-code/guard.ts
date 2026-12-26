@@ -1,5 +1,6 @@
 // What Workstation decides for a session of Claude Code's, put together from what the conversations tell about
 // themselves (conversation/host/claude-ops.ts).
+import { room } from "../fence/room.ts";
 import type { FoundSkill } from "../skills/scan.ts";
 import type { Place } from "./connections.ts";
 import type { HelperAgents } from "./helpers.ts";
@@ -44,9 +45,14 @@ export function guardFor(
 ): Guard {
   const where = { folder: start.cwd, conversation };
   return {
-    prepare: async (tool, input) => {
+    prepare: async (tool, input, say) => {
       const why = whyNotStarted(tool, input, start.agents);
       if (why !== undefined) throw new Error(why);
+      // Its own helpers start inside it, where Workstation's queue of background work does not reach.
+      if (tool === "Agent")
+        await room.enters(ops.brings(conversation).project?.id, () =>
+          say?.("Waiting for memory"),
+        );
       return readyStep(tool, input, where, {
         secrets: ops.place(conversation).secrets,
         shorten,

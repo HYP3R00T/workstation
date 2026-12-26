@@ -5,6 +5,7 @@ import { Section, SettingsGroup, Switch } from "@workstation/ui";
 import { LayoutGridIcon } from "lucide-react";
 import { AppFolders } from "@/components/AppFolders.tsx";
 import { OpenIn } from "@/components/OpenIn.tsx";
+import { OwnLimits } from "@/components/settings/Limits.tsx";
 import { NARROW, SettingsRow } from "@/components/settings/layout.tsx";
 import { IconPicker } from "@/features/conversations/ProjectDialog.tsx";
 import { useStudios } from "@/features/studios/runtime.ts";
@@ -81,6 +82,7 @@ export function ProjectGeneral({
           onSave={(commands) => patch({ commands })}
         />
       </Section>
+      <OwnLimits kind="project" id={project.id} />
       <Section title="Safety">
         <SettingsGroup>
           <SettingsRow

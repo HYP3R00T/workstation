@@ -23,7 +23,7 @@ import { checkWhen, nextDue } from "./next.ts";
 /** What a schedule needs of Core to run: kept small so tests can stand in for the host. */
 export type ScheduleRunner = {
   /** Whether a run that has waited since then may start now, by the memory that is left. */
-  admits?(since: number): boolean;
+  admits?(since: number, where: Schedule["where"]): boolean;
   /**
    * Sends the prompt to a conversation as a follow-up, `from` the schedule: it waits if a run is going. Throws if there
    * is none.
@@ -499,7 +499,8 @@ export class Scheduler {
 
   /** Whether one that is due waits for memory. */
   #waits(item: Stored, now: number): boolean {
-    const admitted = this.#runner.admits?.(item.waitsSince ?? now) !== false;
+    const admitted =
+      this.#runner.admits?.(item.waitsSince ?? now, item.where) !== false;
     if (admitted) delete item.waitsSince;
     else item.waitsSince ??= now;
     return !admitted;

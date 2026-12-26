@@ -53,6 +53,8 @@ export type Home = {
   readonly computerId: string;
   /** Settings that belong to this computer alone (`local` ones), where the owner's folder is among them. */
   readonly localPreferences: string;
+  /** What single projects and studios may use of this computer (fence/shares.ts). No agent writes it. */
+  readonly limits: string;
   /** The conversation search index, rebuilt from the conversations when missing. */
   readonly search: string;
   /** What Core keeps of each conversation's Claude Code session. */
@@ -132,6 +134,7 @@ export function resolveHome(
     computers: join(core, "computers.json"),
     computerId: join(core, "computer-id"),
     localPreferences: join(core, "preferences.json"),
+    limits: join(core, "limits.json"),
     claudeCode: join(core, "claude-code"),
     claudeAccounts: join(root, "claude-accounts"),
     search: join(core, "search.sqlite"),

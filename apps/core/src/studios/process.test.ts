@@ -250,17 +250,39 @@ test("a studio that ends its own process is started again too", async () => {
   await running();
 });
 
+const limit = async (on: boolean) => {
+  const { body } = await request<{ revision: string }>(
+    "GET",
+    "/api/preferences",
+  );
+  const answer = await request("PATCH", "/api/preferences", {
+    revision: body.revision,
+    set: { "limits.on": on },
+  });
+  assert.equal(answer.status, 200);
+};
+
 test("a studio that fills its memory ends alone, says why, and starts again", async (context) => {
   // Where Linux holds nothing to a limit, it would fill the computer's.
   if (!isHeld()) context.skip();
+  // It runs already: turning limits on reaches it.
+  await limit(true);
+  await until(
+    async () =>
+      JSON.stringify(room.ofStudio("rough")) === "{}" ? undefined : true,
+    2_000,
+    "the limit",
+  );
+  await room.set();
   const answer = await rough<{ error: string }>("POST", "/fill");
   assert.equal(answer.status, 500);
-  assert.match(answer.body.error, /memory limit of 512 MB/);
+  assert.match(answer.body.error, /its limit of 512 MB/);
   assert.equal((await count()).status, 200);
   await running();
 });
 
 test("a new job waits while memory is short, and says so", async () => {
+  await limit(true);
   const { measure } = room;
   room.measure = () => 1024 ** 4;
   let id: number;
@@ -278,6 +300,7 @@ test("a new job waits while memory is short, and says so", async () => {
   } finally {
     room.measure = measure;
   }
+  await limit(false);
   assert.equal((await job(id, "done")).text, "From 0 to 4");
 });
 

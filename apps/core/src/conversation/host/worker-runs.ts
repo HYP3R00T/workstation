@@ -97,19 +97,24 @@ export class WorkerRuns extends HostPart {
   changed(): void {
     const { atOnce, minutes, tokens } = this.env.workerLimits();
     const running = this.#running();
-    let next = this.#waiting[0];
-    while (next !== undefined && (atOnce === 0 || running.size < atOnce)) {
-      if (!room.admits(next.forMemory ?? Date.now())) {
+    for (const next of [...this.#waiting]) {
+      if (atOnce !== 0 && running.size >= atOnce) break;
+      // One whose project is full holds up no other project's.
+      if (
+        !room.admits(
+          next.forMemory ?? Date.now(),
+          this.store.projectIdOf(next.child),
+        )
+      ) {
         if (next.forMemory === undefined) {
           next.forMemory = Date.now();
           this.store.publish();
         }
-        break;
+        continue;
       }
-      this.#waiting.shift();
+      this.#waiting = this.#waiting.filter((item) => item !== next);
       running.add(next.child);
       next.start();
-      next = this.#waiting[0];
     }
     const look =
       this.#waiting.length > 0 ||

@@ -387,7 +387,7 @@ export class CorePart {
       env,
       core: {
         event: ({ type, data }) => event(type, data),
-        admits: (since) => room.admits(since),
+        admits: (since) => room.admits(since, project.id),
         jobs: ({ list, ended }) => {
           this.#jobs = list;
           if (ended !== undefined) this.#options.jobEnded(ended);
@@ -415,7 +415,6 @@ export class CorePart {
       },
       print: (line) => log.info(`studio ${id}: ${line}`),
       stuckMs: this.#options.stuckMs,
-      memory: room.perStudio,
     });
     this.#starting = fresh;
     this.#settings = settings;

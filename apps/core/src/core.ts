@@ -29,6 +29,7 @@ import type { CoreOptions, Discovery, RunningCore } from "./core-types.ts";
 import { openFence } from "./fence/fence.ts";
 import { guard } from "./fence/guard.ts";
 import { room } from "./fence/room.ts";
+import { Shares } from "./fence/shares.ts";
 import { findNativePicker } from "./files/native-picker.ts";
 import { findPathOpener } from "./files/open-path.ts";
 import { Terminals } from "./files/terminals.ts";
@@ -157,8 +158,15 @@ export async function startCore(
       });
     await room.open({
       root: home.root,
-      allowed: () => Number(preferences.value("limits.memory")),
-      perStudio: () => Number(preferences.value("studios.memory")),
+      limits: () => ({
+        on: preferences.value("limits.on") === true,
+        memory: Number(preferences.value("limits.memory")),
+        threads: Number(preferences.value("limits.threads")),
+        studio: Number(preferences.value("studios.memory")),
+      }),
+      shares: new Shares(home.limits, (text) =>
+        writePrivateFile(home.limits, text),
+      ),
       log,
     });
     begun.push(
@@ -416,12 +424,13 @@ export async function startCore(
         log.warn("could not renew the login service", { error }),
       );
     room.tidies(() => opened.pages.tidy());
+    room.finds((whose) => opened.projects.whose(whose));
     room.onEnded = () =>
       activity.add({
         at: Date.now(),
         kind: "memory",
         title: "A program was ended",
-        text: "Agents and studios had used all their memory. The rest goes on.",
+        text: "Agents and studios had used all the memory they may. The rest goes on.",
       });
     const load = new LoadHistory();
     begun.push(

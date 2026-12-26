@@ -126,6 +126,7 @@ export class Commands {
           folder: about.cwd,
           conversation: about.conversationId,
         }),
+        { folder: about.cwd, conversation: about.conversationId },
       ),
       {
         cwd: about.cwd,

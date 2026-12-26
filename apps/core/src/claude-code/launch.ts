@@ -174,7 +174,7 @@ export function launch(
       : ["--resume", saved.transcript, "--allow-account-switch"]),
     ...(start.anew ? ["--system-prompt-snapshot", "off"] : []),
   ];
-  return spawn(...held([start.command, args]), {
+  return spawn(...held([start.command, args], { folder: start.cwd }), {
     cwd: start.cwd,
     env: {
       ...start.env,

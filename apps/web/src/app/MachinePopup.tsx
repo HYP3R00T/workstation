@@ -45,9 +45,13 @@ export function MachinePopup({ machine }: { machine: MachineLoad }) {
       {detail?.work === undefined ? null : (
         <div className="flex flex-col gap-1.5">
           <Line label="Agents and studios" warn={detail.work.short}>
-            {memoryText(detail.work.used, detail.work.most)}
+            {detail.work.most === undefined
+              ? gigabytes(detail.work.used)
+              : memoryText(detail.work.used, detail.work.most)}
           </Line>
-          <ThinBar share={detail.work.used / detail.work.most} />
+          {detail.work.most === undefined ? null : (
+            <ThinBar share={detail.work.used / detail.work.most} />
+          )}
           {detail.work.short ? (
             <span className="text-muted-foreground">
               New background work waits until some is free.

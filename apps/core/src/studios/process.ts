@@ -21,9 +21,6 @@ const STOP_MS = 5_000;
 /** How long a studio may go without answering Core at all. */
 const STUCK_MS = 30_000;
 
-/** The processor threads it may keep busy, with all it starts. */
-const THREADS = 2;
-
 /** How long it has to end by itself once it has closed its channel to Core. */
 const CLOSING_MS = 500;
 
@@ -38,8 +35,6 @@ type StudioProcessOptions = {
   /** What it prints. */
   print(line: string): void;
   stuckMs?: number | undefined;
-  /** The memory it may use with all it starts, in bytes. */
-  memory?: number | undefined;
 };
 
 export class StudioProcess {
@@ -64,7 +59,6 @@ export class StudioProcess {
     core,
     print,
     stuckMs = STUCK_MS,
-    memory,
   }: StudioProcessOptions) {
     this.#about = about;
     this.#uses = uses;
@@ -77,7 +71,8 @@ export class StudioProcess {
         // A computer that cannot make one runs it as it is, which its yes says.
         { sandbox: inFence ? sandbox : undefined },
       ),
-      { memory, threads: THREADS },
+      { project: about.project.id, studio: about.id },
+      room.startsStudio(about.id),
     );
     this.#child = fork(RUNNER, [], {
       cwd: about.dataFolder,
@@ -103,11 +98,18 @@ export class StudioProcess {
           this.#lastError = line.trim();
         print(line);
       });
-    this.ended = this.#watchEnd(memory);
+    this.ended = this.#watchEnd();
     this.#watchStuck(stuckMs);
   }
 
-  async #watchEnd(memory: number | undefined): Promise<Error> {
+  #ranOut(): string {
+    const { memory } = room.ofStudio(this.#about.id);
+    return memory === undefined
+      ? "Linux ended it for want of memory."
+      : `Linux ended it for want of memory: it reached its limit of ${Math.round(memory / 1024 ** 2)} MB, or its project or all agents and studios together reached theirs. The limits are in Preferences.`;
+  }
+
+  async #watchEnd(): Promise<Error> {
     const child = this.#child;
     let ending = "";
     let closing: ReturnType<typeof setTimeout> | undefined;
@@ -133,11 +135,7 @@ export class StudioProcess {
           (signal === "SIGKILL" || code === 137) &&
           room.ranOut()
         )
-          this.#why = new Error(
-            memory === undefined
-              ? "Linux ended it, because agents and studios had used all the memory they may use together."
-              : `Linux ended it, because it reached its memory limit of ${Math.round(memory / 1024 ** 2)} MB, or all agents and studios together reached theirs. Both are in Preferences.`,
-          );
+          this.#why = new Error(this.#ranOut());
         this.kill();
         if (!child.connected) done();
       });

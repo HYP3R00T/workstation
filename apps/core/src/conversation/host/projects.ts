@@ -7,6 +7,8 @@ import type {
   UpdateProject,
   UpdateSection,
 } from "@workstation/protocol";
+import { within } from "../../fence/guard.ts";
+import type { Whose } from "../../fence/hold.ts";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { replaced, setInstructions } from "../edits.ts";
 import { checkFolders } from "../folder-picker.ts";
@@ -139,6 +141,28 @@ export class Projects extends HostPart {
         result: project,
       };
     });
+  }
+
+  /** The project a program runs for: its conversation's, or the one whose folder it is in, the innermost first. */
+  whose({ folder, conversation }: Whose): string | undefined {
+    const { state } = this.store;
+    if (conversation !== undefined) return this.store.projectIdOf(conversation);
+    if (folder === undefined) return undefined;
+    const worker = state.conversations.find(
+      ({ checkout }) => checkout?.path === folder,
+    );
+    if (worker !== undefined)
+      return this.store.projectIdOf(worker.workerOf ?? worker.id);
+    const holds = (project: Project) =>
+      Math.max(
+        0,
+        ...project.folders
+          .filter((path) => within(folder, path))
+          .map((path) => path.length),
+      );
+    return state.projects
+      .filter((project) => holds(project) > 0)
+      .sort((a, b) => holds(b) - holds(a))[0]?.id;
   }
 
   /** Deletes a project with its sections and conversations. Its folder is left alone. */

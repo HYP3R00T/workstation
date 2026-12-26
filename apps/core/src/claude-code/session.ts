@@ -30,6 +30,7 @@ import {
   switchOf,
 } from "./names.ts";
 import { notForHelpers, notForYou, nowOn } from "./notes.ts";
+import type { Prepare } from "./reach.ts";
 import type { Block } from "./request.ts";
 import { beganAt, type Saved, type SavedSessions } from "./saved.ts";
 import { readTranscript, type StepResult, textIn } from "./transcript.ts";
@@ -37,10 +38,7 @@ import { readTranscript, type StepResult, textIn } from "./transcript.ts";
 /** What Workstation decides for a session: read at each step, so a changed switch or yes counts at once. */
 export type Guard = {
   /** The input a step may run with, such as a command inside the fence. Throws with the reason where it may not run. */
-  prepare(
-    tool: string,
-    input: Record<string, unknown>,
-  ): Promise<Record<string, unknown>>;
+  prepare: Prepare;
   /** What to add to a step's result, such as that the fence was in its way. */
   remark(
     tool: string,
@@ -507,7 +505,7 @@ export class Session implements Visitor {
     const early = this.#results.get(id);
     if (early !== undefined || call === undefined)
       return early ?? { content: "It did not run.", isError: true };
-    const ready = await this.#guard.prepare(call.tool, input);
+    const ready = await this.#guard.prepare(call.tool, input, watch);
     call.startedAt = Date.now();
     this.#store.write(this.saved);
     this.#watchers.set(id, watch);

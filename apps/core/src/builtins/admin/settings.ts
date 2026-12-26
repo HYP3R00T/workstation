@@ -8,7 +8,8 @@ import {
   settingDefinition,
   validSettingValue,
 } from "@workstation/protocol/settings";
-import { obj, oneOf, opt, str } from "../../engine/schema.ts";
+import { bool, int, obj, oneOf, opt, str } from "../../engine/schema.ts";
+import { changeLimit, listLimits } from "./limits.ts";
 import type { AdminOps } from "./ops.ts";
 import { adminTool, modeRank, need } from "./tool.ts";
 
@@ -102,9 +103,9 @@ export const adminSettings = adminTool({
   label: "Settings",
   summary: "Read and change Workstation machine settings and preferences.",
   description:
-    "Workstation's machine settings, only for the global coordinator. list: read the settings, with their keys, titles, current values and allowed options. set: change a setting by its `key` (list first to see keys and options); it can lower coordinator.adminMode (e.g. 'read' for Inspect, or 'off'), but cannot raise it.",
+    "Workstation's machine settings, only for the global coordinator. list: read the settings, with their keys, titles, current values and allowed options. set: change a setting by its `key` (list first to see keys and options); it can lower coordinator.adminMode (e.g. 'read' for Inspect, or 'off'), but cannot raise it. limits: what agents and studios may use of this computer's memory and processor, and what each project and studio uses now. limit: change that for one `project` or `studio`, within what all have together, or, with neither, for the whole computer, which the person agrees to on a card.",
   parameters: obj({
-    action: oneOf(["list", "set"]),
+    action: oneOf(["list", "set", "limits", "limit"]),
     tab: opt(
       str({
         description:
@@ -118,16 +119,38 @@ export const adminSettings = adminTool({
           "set: the new value (for booleans pass 'true' or 'false'; pass 'null' to reset to default).",
       }),
     ),
+    project: opt(str({ description: "limit: a project's id or name." })),
+    studio: opt(str({ description: "limit: a studio's id." })),
+    memory: opt(
+      int({
+        description:
+          "limit: megabytes. 0 is the usual: none of its own for a project, the recommended for the computer.",
+        minimum: 0,
+      }),
+    ),
+    threads: opt(
+      int({
+        description: "limit: processor threads; 0 is the usual.",
+        minimum: 0,
+      }),
+    ),
+    on: opt(
+      bool({ description: "limit, the whole computer: whether limits count." }),
+    ),
   }),
   replay: "safe",
-  act: (args, _w, ops) =>
+  act: (args, w, ops, api, context) =>
     args.action === "list"
       ? listSettings(args.tab, ops)
-      : changeSetting(
-          {
-            key: need(args.key, "the setting's key"),
-            value: need(args.value, "the new value"),
-          },
-          ops,
-        ),
+      : args.action === "limits"
+        ? listLimits(w)
+        : args.action === "limit"
+          ? changeLimit(args, w, ops, api, context)
+          : changeSetting(
+              {
+                key: need(args.key, "the setting's key"),
+                value: need(args.value, "the new value"),
+              },
+              ops,
+            ),
 });

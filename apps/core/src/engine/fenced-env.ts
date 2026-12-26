@@ -163,7 +163,10 @@ export class FencedEnv extends NodeExecutionEnv {
       const since = Date.now();
       const tell = options?.onOutput;
       const result = await super.exec(
-        held(commandLine(fencedCommand(command, this.#where))).flat(),
+        held(
+          commandLine(fencedCommand(command, this.#where)),
+          this.#where,
+        ).flat(),
         tell === undefined
           ? options
           : {
@@ -184,7 +187,7 @@ export class FencedEnv extends NodeExecutionEnv {
     }
     const [program = "", ...args] = command;
     return super.exec(
-      held(fenced(program, args, this.#where)).flat(),
+      held(fenced(program, args, this.#where), this.#where).flat(),
       options,
       context,
     );

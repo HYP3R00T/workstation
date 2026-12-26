@@ -9,6 +9,7 @@
     ".": "./src/index.ts",
     "./in-page": "./src/in-page.js",
     "./in-page-pick": "./src/in-page-pick.js",
+    "./limit-steps": "./src/limit-steps.ts",
     "./names": "./src/names.ts",
     "./settings": "./src/settings.ts",
     "./themes": "./src/themes.ts"

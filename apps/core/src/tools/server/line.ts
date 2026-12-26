@@ -118,6 +118,7 @@ export async function connect(
                 fenced(file.config.command, file.config.args ?? [], {
                   folder: cwd,
                 }),
+                { folder: cwd },
               ),
               {
                 cwd: resolve(

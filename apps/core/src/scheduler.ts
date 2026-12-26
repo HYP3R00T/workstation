@@ -15,7 +15,15 @@ export function openScheduler(
     path,
     log,
     runner: {
-      admits: (since) => room.admits(since),
+      admits: (since, where) =>
+        room.admits(
+          since,
+          where.kind === "conversation"
+            ? opened.store.projectIdOf(where.conversationId)
+            : opened
+                .workspace()
+                .sections.find(({ id }) => id === where.sectionId)?.projectId,
+        ),
       send: async (id, text, from) => {
         const result = await opened.messages.send(
           id,
