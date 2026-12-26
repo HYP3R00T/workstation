@@ -46,6 +46,12 @@ test("a step goes by Workstation's name, and a hook's change goes back into it",
   );
   const bash = { command: "ls", timeout: 5000, description: "List" };
   assert.equal(inputFrom("Bash", bash, { command: "ls", timeout: 5 }), bash);
+  // What it says a command is for is kept for the owner, and changes nothing about the step.
+  assert.equal(shownAs("Bash", bash)?.about, "List");
+  assert.equal(
+    inputFrom("Bash", bash, { command: "ls", timeout: 5, description: "List" }),
+    bash,
+  );
   assert.equal(shownAs("mcp__ws__wait", {})?.own, true);
   assert.equal(shownAs("mcp__linear__find", {})?.name, "claude_step");
   assert.equal(shownAs("ToolSearch", {}), undefined);

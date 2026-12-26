@@ -54,6 +54,8 @@ import { turns } from "./work-groups.ts";
 
 type Conversation = ReturnType<typeof useConversation>;
 
+const NONE: never[] = [];
+
 export function Chat({
   conversation,
   composerControls,
@@ -178,7 +180,7 @@ export function Chat({
   const { scroller, top, awayFromEnd, onScroll, toEnd, pin, unpin } =
     useTranscriptScroll({ items, text, live, outbox, before, loadOlder });
   useJump(conversation, scroller, unpin);
-  const allTurns = turns(items);
+  const allTurns = useMemo(() => turns(items), [items]);
   const changed = useChangedFiles(conversationId, live.busy);
   const lastTurn = allTurns.at(-1);
   // The same state the lists and the status bar give it: a question of its own means it waits, not that it works.
@@ -196,8 +198,12 @@ export function Chat({
       : place.conversation?.parked === true
         ? "parked"
         : "waiting";
-  const activeTools = live.tools.filter(
-    (tool) => !live.asks?.some((ask) => ask.callId === tool.callId),
+  const activeTools = useMemo(
+    () =>
+      live.tools.filter(
+        (tool) => !live.asks?.some((ask) => ask.callId === tool.callId),
+      ),
+    [live.tools, live.asks],
   );
 
   return (
@@ -232,7 +238,7 @@ export function Chat({
                 onScroll={onScroll}
                 className="h-full overflow-x-hidden overflow-y-auto"
               >
-                <div className="mx-auto flex max-w-3xl min-w-0 flex-col gap-6 px-5 pt-6 pb-10">
+                <div className="@container/chat mx-auto flex max-w-3xl min-w-0 flex-col gap-6 px-5 pt-6 pb-10">
                   <div
                     ref={top}
                     className="text-center text-xs text-muted-foreground empty:-mb-6 empty:h-0"
@@ -260,7 +266,9 @@ export function Chat({
                         <AgentTurn
                           conversationId={conversationId}
                           items={turn.items}
-                          liveTools={turn === lastTurn ? activeTools : []}
+                          liveTools={turn === lastTurn ? activeTools : NONE}
+                          newest={turn === lastTurn}
+                          writing={turn === lastTurn ? text?.text : undefined}
                           working={turn === lastTurn && live.busy}
                           {...(turn === lastTurn
                             ? {
@@ -320,7 +328,10 @@ export function Chat({
                   )}
                   {live.busy && lastTurn?.kind !== "agent" ? (
                     <AgentTurn
-                      items={[]}
+                      conversationId={conversationId}
+                      newest
+                      items={NONE}
+                      writing={text?.text}
                       liveTools={activeTools}
                       working
                       busySince={place.conversation?.busySince}

@@ -29,6 +29,7 @@ export function StudioPill({
   problem: cannot,
   name,
   onOpenChat,
+  onOpenSteps,
 }: {
   conversation: Conversation;
   /** Whether the conversation is the studio's yet. */
@@ -37,6 +38,7 @@ export function StudioPill({
   /** Who gets the message. */
   name: string;
   onOpenChat: () => void;
+  onOpenSteps: () => void;
 }) {
   const { live, items, send, stop } = conversation;
   const [problem, setProblem] = useState<string>();
@@ -167,6 +169,7 @@ export function StudioPill({
               reading={reading}
               onReading={setReading}
               onOpenChat={onOpenChat}
+              onOpenSteps={onOpenSteps}
             />
           )}
           {/* As wide as the pill, so that a list opened from the box is too, and lies over an answer above it. Its own

@@ -32,6 +32,8 @@ export function Pane({
 }) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<ToolboxView>();
+  /** The steps of an answer are read in the pane's whole width: beside the chat, both would be too narrow. */
+  const over = open && view === "activity";
   const value = useMemo<PaneValue>(
     () => ({
       toolbox: {
@@ -60,9 +62,18 @@ export function Pane({
           className="min-h-0 flex-1"
         >
           <ResizablePanel id="conversation" minSize="320px">
-            <div className="flex h-full min-w-0 flex-col">{children}</div>
+            <div className="relative h-full">
+              <div className="flex h-full min-w-0 flex-col" inert={over}>
+                {children}
+              </div>
+              {over ? (
+                <div className="absolute inset-0 z-20 bg-sidebar">
+                  {toolbox}
+                </div>
+              ) : null}
+            </div>
           </ResizablePanel>
-          {!open ? null : (
+          {!open || over ? null : (
             <>
               <ResizableHandle className="w-px bg-border/50" />
               <ResizablePanel

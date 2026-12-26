@@ -221,7 +221,9 @@ export function follow(
       const input = argumentsOf(call.json);
       const as = shownAs(call.tool, input);
       if (as === undefined) return;
-      part.arguments = as.args as typeof part.arguments;
+      part.arguments = (
+        as.about === undefined ? as.args : { ...as.args, description: as.about }
+      ) as typeof part.arguments;
       shown++;
       session.announce(call.id, { tool: call.tool, input, own: as.own });
       out.push({

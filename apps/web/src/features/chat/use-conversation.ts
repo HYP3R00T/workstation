@@ -236,6 +236,8 @@ export function useConversation(
               return;
             case "items":
               return dispatch({ type: "items", items: event.items });
+            case "finished":
+              return dispatch({ type: "finished", items: event.items });
             case "live":
               return dispatch({ type: "live", live: event.live });
             case "text": {

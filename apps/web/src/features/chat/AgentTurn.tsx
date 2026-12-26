@@ -1,26 +1,19 @@
-// What the agent did in one turn: its words, and its thoughts and tool calls folded into groups.
+// What the agent answered in one turn, with one line over it that opens the steps it took.
 
 import {
   CARD_TOOL,
   type Item,
   type Live,
-  type Text,
   WIDGETS_TOOL,
 } from "@workstation/protocol";
 import {
+  cn,
   IconButton,
   Message,
   MessageContent,
   MessageFooter,
   Spinner,
   STATUS,
-  Trace,
-  TraceCollapsible,
-  TraceCollapsibleContent,
-  TraceCollapsibleTrigger,
-  TraceIcon,
-  TraceLine,
-  TraceTitle,
 } from "@workstation/ui";
 import {
   ChartGanttIcon,
@@ -29,24 +22,34 @@ import {
   GitBranchIcon,
   ListTreeIcon,
 } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Markdown } from "@/components/Markdown.tsx";
 import { CardView } from "@/features/cards/CardView.tsx";
 import { cardFrom } from "@/features/cards/card.ts";
+import { FileCard } from "@/features/files/viewer.tsx";
 import { ReadAloud } from "@/features/media/ReadAloud.tsx";
 import { shownWidget, WidgetInChat } from "@/features/widgets/WidgetInChat.tsx";
+import { kindOf } from "@/lib/file-kinds.ts";
+import { showAnswer, useShownAnswer } from "@/state/shown-answer.ts";
+import { useToolbox } from "@/state/toolbox.ts";
 import { askedTrace } from "@/state/trace.ts";
-import { ActivityMessage } from "./ActivityMessage.tsx";
-import { isHandoffCall } from "./delegate-args.ts";
+import {
+  type ActivityPart,
+  activityOf,
+  countSteps,
+  errorsIn,
+  isAnswer,
+  nowDoing,
+  resultsIn,
+  stepOf,
+} from "./activity.ts";
+import { fieldOf } from "./delegate-args.ts";
 import { ErrorGroupRow } from "./ErrorGroupRow.tsx";
-import { answeredAfter, type ErrorEntry, groupErrors } from "./error-groups.ts";
 import { RunCard } from "./RunCard.tsx";
-import { type ToolStep, ToolSteps } from "./ToolSteps.tsx";
-import { More, Notice, Thinking, TRACE_BODY } from "./transcript-parts.tsx";
+import { More, Notice } from "./transcript-parts.tsx";
 import {
   elapsedWork,
   finalAnswer,
-  splitActivity,
   workingFor,
   workTime,
 } from "./work-groups.ts";
@@ -61,18 +64,24 @@ export function AgentMessage({ children }: { children: ReactNode }) {
   );
 }
 
-/** Group a reply's activity so the conversation shows the result and one place to inspect the work. */
+/**
+ * An answer in the chat: one line that says how long it took, and what is for the owner to read. The steps that led to
+ * it are beside the chat (ActivityPanel.tsx); which is which is decided in activity.ts.
+ */
 export function AgentTurn({
   conversationId,
   items,
   liveTools = [],
+  writing,
   working = false,
   waiting = false,
+  newest = false,
   busySince,
   earlier = [],
   loadFull,
   onBranch,
   onRetry,
+  onSteps,
 }: {
   /** Where it is, for its steps; none for a turn shown without a conversation. */
   conversationId?: number | undefined;
@@ -81,229 +90,24 @@ export function AgentTurn({
   onRetry?: () => void;
   /** Calls under way now: a call already in the transcript shows its progress from here. */
   liveTools?: Live["tools"];
+  /** What is being written now. */
+  writing?: string | undefined;
   working?: boolean;
   waiting?: boolean;
+  /** The conversation's newest answer, which the panel follows while it shows it. */
+  newest?: boolean;
   /** When the conversation began to work, while it does. */
   busySince?: number | undefined;
   /** The conversation's items, to tell this answer's time from that of the one before it. */
   earlier?: readonly Item[];
   loadFull: (id: number) => Promise<void>;
   onBranch?: (at: number, edited?: string) => void;
+  /** Shows the steps where there is no panel beside this. */
+  onSteps?: () => void;
 }) {
   const answer = working ? undefined : finalAnswer(items);
-  const results = new Map<string, Extract<Item, { kind: "toolResult" }>>();
-  for (const item of items)
-    if (item.kind === "toolResult") results.set(item.callId, item);
-  const called = new Set<string>();
-  const parts: Part[] = [];
-  let steps: ToolStep[] = [];
-  // Runs of the same error become one row, put in place when something else comes after them.
-  let failures: ErrorEntry[] = [];
-  const history = items.flatMap((item) =>
-    item.kind === "assistant"
-      ? [
-          {
-            id: item.id,
-            error: item.error,
-            hasText: item.blocks.some(
-              (block) => block.type === "text" && block.text.text.trim() !== "",
-            ),
-          },
-        ]
-      : [],
-  );
-  const flushErrors = () => {
-    const groups = groupErrors(failures);
-    groups.forEach((group, index) => {
-      const quiet = answeredAfter(group, history);
-      const newest = index === groups.length - 1 && failures.length > 0;
-      parts.push({
-        key: group.key,
-        // What ended the turn stays in sight; the errors before it are part of its work.
-        answer: newest && !quiet && !working,
-        render: () => (
-          <ErrorGroupRow
-            group={group}
-            quiet={quiet}
-            onRetry={newest && !quiet ? onRetry : undefined}
-          />
-        ),
-      });
-    });
-    failures = [];
-  };
-  const flush = () => {
-    if (steps.length > 0) {
-      const run = steps;
-      parts.push({
-        key: `steps-${run[0]?.callId}`,
-        work: run,
-        render: (flat) => <ToolSteps steps={run} flat={flat} />,
-      });
-      steps = [];
-    }
-    flushErrors();
-  };
-  const stepOf = (
-    callId: string,
-    name: string,
-    args: Text | undefined,
-  ): ToolStep => {
-    const result = results.get(callId);
-    const underway =
-      result === undefined
-        ? liveTools.find((tool) => tool.callId === callId)
-        : undefined;
-    const parts = result?.steps ?? underway?.steps;
-    return {
-      callId,
-      name,
-      ...(parts === undefined ? {} : { steps: parts }),
-      ...(underway === undefined
-        ? {}
-        : {
-            // One that sleeps until an agent or a step has ended is at work.
-            running:
-              underway.status === "running" ||
-              underway.status === "waiting" ||
-              (underway.status === "sleeping" &&
-                isHandoffCall(name, args?.text)),
-            ...(underway.output === undefined
-              ? {}
-              : {
-                  result: {
-                    isError: false,
-                    output: {
-                      ...underway.output,
-                      text: `${underway.output.truncated ? "…" : ""}${underway.output.text}`,
-                    },
-                  },
-                }),
-          }),
-      ...(args === undefined ? {} : { arguments: args }),
-      ...(result === undefined
-        ? {}
-        : {
-            result,
-            more: (
-              <More text={result.output} onMore={() => loadFull(result.id)} />
-            ),
-          }),
-    };
-  };
-  for (const item of items) {
-    if (item.kind === "toolResult") {
-      // A result whose call is on an older page.
-      if (!called.has(item.callId))
-        steps.push(stepOf(item.callId, item.name, undefined));
-      continue;
-    }
-    if (item.kind === "user" && item.from !== undefined) {
-      flush();
-      const from = item.from;
-      parts.push({
-        key: `activity-${item.id}`,
-        render: () => (
-          <ActivityMessage text={item.text.text} from={from}>
-            <More text={item.text} onMore={() => loadFull(item.id)} />
-          </ActivityMessage>
-        ),
-      });
-      continue;
-    }
-    if (item.kind !== "assistant") continue;
-    item.blocks.forEach((block, index) => {
-      const key = `${item.id}-${index}`;
-      if (block.type === "toolCall") {
-        flushErrors();
-        called.add(block.callId);
-        // A card is part of the answer, not of the work; one that was refused stays a step with its reason.
-        const card =
-          block.name === CARD_TOOL &&
-          results.get(block.callId)?.isError === false
-            ? cardFrom(block.arguments)
-            : undefined;
-        if (card !== undefined) {
-          flush();
-          parts.push({
-            key: block.callId,
-            answer: true,
-            render: () => (
-              <CardView callId={block.callId} itemId={item.id} card={card} />
-            ),
-          });
-          return;
-        }
-        const run = stepOf(block.callId, block.name, block.arguments);
-        const runSteps = run.steps;
-        if (runSteps !== undefined) {
-          flush();
-          parts.push({
-            key: block.callId,
-            // In sight while it works and after, as it is work of its own.
-            answer: true,
-            render: () => <RunCard step={run} steps={runSteps} />,
-          });
-          return;
-        }
-        const shown =
-          block.name === WIDGETS_TOOL &&
-          results.get(block.callId)?.isError === false
-            ? shownWidget(block.arguments)
-            : undefined;
-        if (shown !== undefined) {
-          flush();
-          parts.push({
-            key: block.callId,
-            answer: true,
-            render: () => <WidgetInChat id={shown} />,
-          });
-          return;
-        }
-        steps.push(stepOf(block.callId, block.name, block.arguments));
-        return;
-      }
-      if (block.type === "text") {
-        if (block.text.text.trim() === "") return;
-        flush();
-        parts.push({
-          key,
-          answer: item.id === answer?.id,
-          render: () => (
-            <div>
-              <Markdown text={block.text.text} />
-              <More text={block.text} onMore={() => loadFull(item.id)} />
-            </div>
-          ),
-        });
-        return;
-      }
-      // Some models send an empty thinking block even when they did not reason: show nothing for it.
-      if (block.text.text.trim() === "") return;
-      flush();
-      parts.push({
-        key,
-        work: [],
-        render: () => <Thinking text={block.text.text} />,
-      });
-    });
-    if (item.stopReason === "aborted") {
-      flush();
-      parts.push({
-        key: `${item.id}-stopped`,
-        render: () => <Notice tone="warning">This answer was stopped.</Notice>,
-      });
-    }
-    if (item.error !== undefined) {
-      if (steps.length > 0) flush();
-      failures.push({ id: item.id, error: item.error });
-    }
-  }
-  for (const tool of liveTools)
-    if (!called.has(tool.callId) && !results.has(tool.callId))
-      steps.push(stepOf(tool.callId, tool.name, undefined));
-  flush();
-  const { activity, reply } = splitActivity(parts);
+  const parts = useMemo(() => activityOf(items, liveTools), [items, liveTools]);
+  const reply = replyOf({ items, liveTools, working, loadFull, onRetry });
   const words =
     answer?.blocks
       .flatMap((block) => (block.type === "text" ? [block.text.text] : []))
@@ -315,7 +119,8 @@ export function AgentTurn({
       ? "Working"
       : answer !== undefined
         ? "Worked"
-        : last?.stopReason === "aborted"
+        : // One that was stopped between two steps ends with the step before.
+          last?.stopReason === "aborted" || last?.stopReason === "toolUse"
           ? "Stopped"
           : last?.error !== undefined
             ? STATUS.failed.label
@@ -323,11 +128,17 @@ export function AgentTurn({
   return (
     <Message className="group/turn flex-col">
       <MessageContent className="gap-3 text-(length:--chat-text)">
-        {activity.length > 0 || working ? (
-          <WorkGroup
-            parts={activity}
+        {parts.length > 0 || working ? (
+          <TimeLine
+            conversationId={conversationId}
+            entry={newest ? undefined : items.at(-1)?.id}
+            newest={newest}
+            has={(id) => items.some((item) => item.id === id)}
+            parts={parts}
+            writing={writing}
             took={elapsedWork(items)}
             status={status}
+            onSteps={onSteps}
             running={
               busySince === undefined
                 ? undefined
@@ -336,7 +147,7 @@ export function AgentTurn({
           />
         ) : null}
         {reply.map((part) => (
-          <div key={part.key}>{part.render(false)}</div>
+          <div key={part.key}>{part.shown}</div>
         ))}
       </MessageContent>
       {working || last === undefined ? null : (
@@ -367,30 +178,156 @@ export function AgentTurn({
   );
 }
 
-type Part = {
-  key: string;
-  answer?: boolean;
-  work?: ToolStep[];
-  render: (flat: boolean) => ReactNode;
+type Part = { key: string; shown: ReactNode };
+
+/** What stays in the chat: answers, cards, files made to be looked at, and why an answer ended without one. */
+function replyOf({
+  items,
+  liveTools,
+  working,
+  loadFull,
+  onRetry,
+}: {
+  items: readonly Item[];
+  liveTools: Live["tools"];
+  working: boolean;
+  loadFull: (id: number) => Promise<void>;
+  onRetry: (() => void) | undefined;
+}): Part[] {
+  const results = resultsIn(items);
+  const parts: Part[] = [];
+  const files: string[] = [];
+  /** The last thing said on the way, for an answer that never came. */
+  let said: Part | undefined;
+  let answered = false;
+  for (const item of items) {
+    if (item.kind !== "assistant") continue;
+    item.blocks.forEach((block, index) => {
+      if (block.type === "text") {
+        if (block.text.text.trim() === "") return;
+        const part = {
+          key: `${item.id}-${index}`,
+          shown: (
+            <>
+              <Markdown text={block.text.text} />
+              <More text={block.text} onMore={() => loadFull(item.id)} />
+            </>
+          ),
+        };
+        if (isAnswer(item, block)) {
+          parts.push(part);
+          answered = true;
+          said = undefined;
+        } else said = part;
+        return;
+      }
+      if (block.type !== "toolCall") return;
+      const { callId: key, name } = block;
+      const result = results.get(key);
+      const step = stepOf(key, name, block.arguments, result, liveTools);
+      if (step.steps !== undefined) {
+        // In sight while it works and after, as it is work of its own.
+        const more =
+          result === undefined
+            ? {}
+            : {
+                more: (
+                  <More
+                    text={result.output}
+                    onMore={() => loadFull(result.id)}
+                  />
+                ),
+              };
+        parts.push({
+          key,
+          shown: <RunCard step={{ ...step, ...more }} steps={step.steps} />,
+        });
+        return;
+      }
+      // One that was refused stays a step with its reason.
+      if (result?.isError !== false) return;
+      const card = name === CARD_TOOL ? cardFrom(block.arguments) : undefined;
+      if (card !== undefined)
+        parts.push({
+          key,
+          shown: <CardView callId={key} itemId={item.id} card={card} />,
+        });
+      const widget =
+        name === WIDGETS_TOOL ? shownWidget(block.arguments) : undefined;
+      if (widget !== undefined)
+        parts.push({ key, shown: <WidgetInChat id={widget} /> });
+      const file =
+        name === "write" ? fieldOf(block.arguments.text, "path") : undefined;
+      if (file !== undefined && toLookAt(file) && !files.includes(file))
+        files.push(file);
+    });
+  }
+  if (working) return parts;
+  const end = items.findLast((item) => item.kind === "assistant");
+  if (said !== undefined && (!answered || end?.stopReason === "aborted"))
+    parts.push(said);
+  // Many files are a change to a project, which has its own card under the answer.
+  if (files.length <= MOST_FILES)
+    for (const path of files)
+      parts.push({ key: `file-${path}`, shown: <FileCard path={path} /> });
+  if (end?.stopReason === "aborted")
+    parts.push({
+      key: "stopped",
+      shown: <Notice tone="warning">This answer was stopped.</Notice>,
+    });
+  // What ended the answer stays in sight; the errors it went on from are among its steps.
+  const error = errorsIn(items).at(-1);
+  if (error !== undefined && !error.answered && end?.error !== undefined)
+    parts.push({
+      key: error.group.key,
+      shown: <ErrorGroupRow group={error.group} onRetry={onRetry} />,
+    });
+  return parts;
+}
+
+const MOST_FILES = 3;
+
+/** Whether a file is made to be looked at, rather than code or notes. */
+const toLookAt = (path: string): boolean => {
+  const kind = kindOf(path);
+  return kind !== undefined && kind !== "code" && kind !== "text";
 };
 
-function WorkGroup({
+/** The line over an answer: how long it took, and what is being done now. It opens the steps. */
+function TimeLine({
+  conversationId,
+  entry,
+  newest,
+  has,
   parts,
+  writing,
   took,
   status,
   running,
+  onSteps,
 }: {
-  parts: readonly Part[];
+  conversationId: number | undefined;
+  entry: number | undefined;
+  newest: boolean;
+  has: (entry: number) => boolean;
+  parts: readonly ActivityPart[];
+  writing: string | undefined;
   took: number | undefined;
   status: string;
   /** How long it has worked at a moment, while it does. */
   running: ((now: number) => number) | undefined;
+  onSteps: (() => void) | undefined;
 }) {
-  const current = parts
-    .flatMap((part) => part.work ?? [])
-    .findLast((step) => step.running);
+  const toolbox = useToolbox();
+  const picked = useShownAnswer(conversationId);
+  const open =
+    onSteps === undefined &&
+    toolbox.open &&
+    toolbox.view === "activity" &&
+    (picked === undefined ? newest : has(picked));
   const [now, setNow] = useState(Date.now);
-  const ticking = status === "Working" && running !== undefined;
+  const working = status === "Working";
+  const ticking = working && running !== undefined;
   useEffect(() => {
     if (!ticking) return;
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -400,51 +337,50 @@ function WorkGroup({
   const title =
     status === "Worked" && took !== undefined
       ? `Worked for ${workTime(took)}`
-      : soFar >= 1000
-        ? `Working for ${workTime(soFar)}`
-        : status;
-  const line = (
-    <TraceLine>
-      <TraceIcon>
-        {status === "Working" ? (
-          <Spinner className="size-3.5" />
-        ) : (
-          <ListTreeIcon className="size-3.5" />
-        )}
-      </TraceIcon>
-      <TraceTitle
-        title={
-          status === "Worked" && took !== undefined
-            ? "Elapsed run time, including waits within the run"
-            : undefined
-        }
-      >
-        {title}
-      </TraceTitle>
-      {current === undefined || status !== "Working" ? null : (
-        <span className="truncate text-muted-foreground">
-          {current.name === "admin_delegate"
-            ? "Handing off to the project"
-            : "Using tools"}
-        </span>
-      )}
-    </TraceLine>
-  );
+      : status === "Stopped" && took !== undefined
+        ? `Stopped after ${workTime(took)}`
+        : soFar >= 1000
+          ? `Working for ${workTime(soFar)}`
+          : status;
+  const steps = countSteps(parts);
+  const doing = working
+    ? nowDoing(parts, writing)
+    : steps === 0
+      ? undefined
+      : `· ${steps} ${steps === 1 ? "step" : "steps"}`;
+  const press = () => {
+    if (onSteps !== undefined) return onSteps();
+    if (conversationId === undefined) return;
+    if (open) {
+      toolbox.toggle(false);
+      toolbox.setView(undefined);
+      return;
+    }
+    showAnswer(conversationId, entry);
+    toolbox.setView("activity");
+    toolbox.toggle(true);
+  };
   return (
-    <Trace>
-      {parts.length === 0 ? (
-        line
-      ) : (
-        <TraceCollapsible>
-          <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
-          <TraceCollapsibleContent className={`${TRACE_BODY} gap-1.5`}>
-            {parts.map((part) => (
-              <div key={part.key}>{part.render(true)}</div>
-            ))}
-          </TraceCollapsibleContent>
-        </TraceCollapsible>
+    <button
+      type="button"
+      aria-expanded={open}
+      title={open ? "Hide the steps" : "Show the steps"}
+      onClick={press}
+      className={cn(
+        "-mx-2 flex h-8 w-fit max-w-[calc(100%+1rem)] items-center gap-2 rounded-lg px-2 text-left text-sm text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+        open && "bg-muted text-foreground",
       )}
-    </Trace>
+    >
+      {working ? (
+        <Spinner className="size-4 shrink-0" />
+      ) : (
+        <ListTreeIcon className="size-4 shrink-0" />
+      )}
+      <span className="shrink-0 font-medium tabular-nums">{title}</span>
+      {doing === undefined ? null : (
+        <span className="min-w-0 truncate">{doing}</span>
+      )}
+    </button>
   );
 }
 

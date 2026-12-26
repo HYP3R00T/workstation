@@ -95,15 +95,15 @@ export function ItemView({
               imageUrl(conversationId, item.id, n),
             );
       const files = item.files ?? [];
+      const onMore = item.text.truncated ? () => loadFull(item.id) : undefined;
       if (item.from?.source.kind === "studio")
         return (
           <Carried urls={urls} files={files}>
             <UserMessage
               text={item.text.text}
-              cut={item.text.truncated}
+              onMore={onMore}
               note={<SentBy source={item.from.source} />}
             />
-            <More text={item.text} onMore={() => loadFull(item.id)} />
           </Carried>
         );
       if (item.from !== undefined && item.from.trust !== "owner")
@@ -123,19 +123,22 @@ export function ItemView({
         return (
           <Carried urls={urls} files={files} selection={item.selection}>
             {item.text.text === "" ? null : (
-              <UserMessage text={item.text.text} cut={item.text.truncated} />
+              <UserMessage text={item.text.text} onMore={onMore} />
             )}
           </Carried>
         );
-      return onBranch === undefined ||
-        item.text.truncated ||
-        item.card !== undefined ? (
-        <UserMessage text={item.text.text} cut={item.text.truncated} />
-      ) : (
+      return (
         <EditableUserMessage
           text={item.text.text}
           draftKey={editKey(conversationId, item.id)}
-          onEdit={(edited) => onBranch(item.id, edited)}
+          onMore={onMore}
+          onEdit={
+            onBranch === undefined ||
+            item.text.truncated ||
+            item.card !== undefined
+              ? undefined
+              : (edited) => onBranch(item.id, edited)
+          }
         />
       );
     }

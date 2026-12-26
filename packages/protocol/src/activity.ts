@@ -109,6 +109,12 @@ export const RecordEntry = z.object({
   /** The command or the arguments; for a yes, what was agreed to. */
   text: z.string(),
   outcome: z.enum(["done", "failed", "stopped", "refused"]).optional(),
+  /** Why it failed, was refused or was cut off: the end of what it said. */
+  why: z.string().optional(),
+  /** What held it back, such as the fence or the person's no. */
+  heldBy: z.string().optional(),
+  /** The helper inside Claude Code that did it. */
+  helper: z.string().optional(),
   /** How often it ran the same way that day. */
   times: z.number().int().optional(),
   /** The yes that let it run; empty when that is older than the record. */

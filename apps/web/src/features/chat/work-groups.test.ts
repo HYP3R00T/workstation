@@ -4,7 +4,6 @@ import { test } from "vitest";
 import {
   elapsedWork,
   finalAnswer,
-  splitActivity,
   turns,
   workingFor,
   workTime,
@@ -19,22 +18,6 @@ const reply = (
   kind: "assistant",
   stopReason,
   blocks: [{ type: "text", text: content }],
-});
-
-test("only the final response stays outside the activity row", () => {
-  const parts = [
-    { label: "thought" },
-    { label: "delegation" },
-    { label: "interrupted" },
-    { label: "retry" },
-    { label: "response", answer: true },
-  ];
-  const { activity, reply } = splitActivity(parts);
-  assert.deepEqual(
-    activity.map((part) => part.label),
-    ["thought", "delegation", "interrupted", "retry"],
-  );
-  assert.deepEqual(reply, [parts[4]]);
 });
 
 test("a retry shares the stopped turn and a later worker report can start its own update", () => {

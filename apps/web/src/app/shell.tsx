@@ -192,6 +192,7 @@ function ShellInner({
   }>(undefined);
   /** On a narrow window, the one sidebar shown: the list in the page's place, or the right one as a drawer. */
   const [drawer, setDrawer] = useState<"secondary" | "right">();
+  const drawerBody = useRef<HTMLDivElement>(null);
   const [activity, setActivity] = useState<Activity>(startActivity);
   /** The Preferences category last shown, kept while another item is selected. */
   const [preferencesCategory, setPreferencesCategory] =
@@ -325,13 +326,13 @@ function ShellInner({
       // In focus mode a pane toggle opens that pane, which leaves focus mode.
       toggle: (id) => show(id, focus || !isOpen(id)),
       close: (id) => show(id, false),
-      widen: (wide) => {
+      widen: (wide, share = WIDE) => {
         const handle = rightPanel.current;
         if (handle === null || handle.isCollapsed()) return;
         const { asPercentage } = handle.getSize();
-        if (wide && asPercentage < WIDE) {
+        if (wide && asPercentage < share) {
           narrowed.current = asPercentage;
-          slide(() => handle.resize(`${WIDE}%`));
+          slide(() => handle.resize(`${share}%`));
         } else if (!wide && narrowed.current !== undefined) {
           const before = narrowed.current;
           narrowed.current = undefined;
@@ -528,13 +529,21 @@ function ShellInner({
           <SheetContent
             side="right"
             showCloseButton={false}
+            // Not its first button: that one's tooltip would open with it, over what is beside the button.
+            initialFocus={drawerBody}
             className="w-[min(88vw,360px)] gap-0 bg-sidebar p-0"
           >
             <SheetHeader className="sr-only">
               <SheetTitle>{TITLES.right.title}</SheetTitle>
               <SheetDescription>{TITLES.right.description}</SheetDescription>
             </SheetHeader>
-            <div className="min-h-0 flex-1">{right}</div>
+            <div
+              ref={drawerBody}
+              tabIndex={-1}
+              className="min-h-0 flex-1 outline-none"
+            >
+              {right}
+            </div>
           </SheetContent>
         </Sheet>
       ) : null}

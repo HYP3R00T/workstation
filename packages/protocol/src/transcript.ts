@@ -9,7 +9,12 @@ import { StudioSelection } from "./studios.ts";
 import { UsageSummary } from "./usage.ts";
 
 export const AssistantBlock = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("text"), text: Text }),
+  z.object({
+    type: z.literal("text"),
+    text: Text,
+    /** The provider's own mark: said on the way, or the answer. Most do not send one. */
+    phase: z.enum(["commentary", "final_answer"]).optional(),
+  }),
   z.object({ type: z.literal("thinking"), text: Text }),
   z.object({
     type: z.literal("toolCall"),

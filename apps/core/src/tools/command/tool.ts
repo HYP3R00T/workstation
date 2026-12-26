@@ -65,6 +65,12 @@ export function commandsGroup(
     parameters: obj(
       {
         command: str({ description: "Bash command to execute" }),
+        description: opt(
+          str({
+            description:
+              "What it is for, in a few plain words, for the person who follows the work",
+          }),
+        ),
         timeout: opt(num({ description: "Timeout in seconds" })),
         background: opt(
           bool({ description: "Start it and return at once with its id" }),

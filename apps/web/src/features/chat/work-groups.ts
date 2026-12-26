@@ -54,15 +54,6 @@ export function turns(items: readonly Item[]): Turn[] {
   return out;
 }
 
-export function splitActivity<P extends { answer?: boolean }>(
-  parts: readonly P[],
-) {
-  return {
-    activity: parts.filter((part) => !part.answer),
-    reply: parts.filter((part) => part.answer),
-  };
-}
-
 /** Merge overlapping spans from the same run. Time between a stopped run and its retry isn't work. */
 export function elapsedWork(items: readonly Item[]): number | undefined {
   const spans = items.flatMap((item) =>

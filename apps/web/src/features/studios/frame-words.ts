@@ -43,6 +43,8 @@ export type ToFrame =
   | { say: "part"; part: StudioPart }
   /** The person points at things in it, or stops. */
   | { say: "point"; on: boolean }
+  /** Back or forward to a place its page said it `moved` to; 0 is how it opened. */
+  | { say: "go"; to: number }
   | { say: "look"; look: Look }
   | { say: "studio"; studio: StudioInfo }
   /** Whether the person sees it: one they left stays loaded for when they come back (kept.ts). */
@@ -88,6 +90,13 @@ export type FromFrame =
   /** What the person pointed at; nothing when they want to stop. */
   | { say: "picked"; part: PagePart | undefined }
   | { say: "link"; url: string }
+  /** The person pressed something in it. */
+  | { say: "used" }
+  /** They want back (-1) or forward (1), with the mouse's side buttons or the keys. */
+  | { say: "side"; by: -1 | 1 }
+  /** Its page went to a new place of its own, or asks to go back (`history.back()`). */
+  | { say: "moved"; to: number }
+  | { say: "back"; by: number }
   | {
       say: "key";
       key: string;

@@ -60,7 +60,9 @@ export type ToolStep = {
 };
 
 /** Whether a step hands a task to another agent, or changes the instance for the owner to see. */
-const isHandoff = (step: Pick<ToolStep, "name" | "arguments">): boolean =>
+export const isHandoff = (
+  step: Pick<ToolStep, "name" | "arguments">,
+): boolean =>
   isAdminStep(step) || isHandoffCall(step.name, step.arguments?.text);
 
 const BODY = "ml-0 border-l-0 pl-6";
@@ -193,7 +195,7 @@ function ToolStepsLines({
   );
 }
 
-function ToolStepLine({ step }: { step: ToolStep }) {
+export function ToolStepLine({ step }: { step: ToolStep }) {
   const failed = step.result?.isError === true;
   const summary = summarize(step.arguments?.text);
   const args = step.arguments?.text;
@@ -308,7 +310,7 @@ function oneLine(text: string): string {
   return line.length > 80 ? `${line.slice(0, 79)}…` : line;
 }
 
-function pretty(json: string): string {
+export function pretty(json: string): string {
   try {
     return JSON.stringify(JSON.parse(json), null, 2);
   } catch {

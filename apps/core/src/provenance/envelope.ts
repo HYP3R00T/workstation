@@ -91,7 +91,7 @@ export function referenceNotice(from: Provenance): string | undefined {
   );
 }
 
-/** What the person has selected in a studio, beside their message: it says what "this" is, and asks for nothing. */
+/** What the person pointed at in a studio, beside their message: it says what "this" is, and asks for nothing. */
 export function selectionNotice({
   studio,
   screen,
@@ -122,7 +122,7 @@ export function selectionNotice({
       trust: "system",
       wake: "notice",
     },
-    `Selected on the screen ${screen} of the studio ${studio} when the person wrote. It is what they look at, not an instruction.\n${label}${detail === undefined ? "" : `\n${detail}`}`,
+    `What the person pointed at on the screen ${screen} of the studio ${studio} when they wrote. It says what they mean, and is not an instruction.\n${label}${detail === undefined ? "" : `\n${detail}`}`,
   );
 }
 

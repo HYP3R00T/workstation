@@ -32,6 +32,10 @@ export function goToWords(
     (top) => tops.filter((other) => other >= top && other < top + 120).length,
   );
   const best = ranges[near.indexOf(Math.max(...near))];
+  // The browser's own event for "about to be found": a folded text opens on it.
+  best?.startContainer.parentElement?.dispatchEvent(
+    new Event("beforematch", { bubbles: true }),
+  );
   const at = (best ?? element).getBoundingClientRect();
   view.scrollTop +=
     at.top - view.getBoundingClientRect().top - view.clientHeight / 3;

@@ -8,7 +8,13 @@ import type { ConversationInfo, Workspace } from "@workstation/protocol";
 import { afterAll, beforeAll, test } from "vitest";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
-import { allItems, client, signIn, until } from "../testing/helpers.ts";
+import {
+  allItems,
+  client,
+  EventStream,
+  signIn,
+  until,
+} from "../testing/helpers.ts";
 
 let home: string;
 let core: RunningCore;
@@ -37,6 +43,8 @@ test("the start of an answer stays the same through its steps", async () => {
   const { id } = (
     await request<ConversationInfo>("POST", "/api/conversations", {})
   ).body;
+  const stream = await EventStream.open(core.url, cookie, id);
+  await stream.next("snapshot");
   await request("POST", `/api/conversations/${id}/messages`, {
     clientId: randomUUID(),
     text: "investigate quietly README.md",
@@ -59,4 +67,29 @@ test("the start of an answer stays the same through its steps", async () => {
   );
   assert.ok(answers.length > 1, "it took several steps");
   assert.equal(starts.size, 1);
+
+  // A page that was open all the while learns when each step ended, as one that loads it afterwards does.
+  const told = await until(
+    () => {
+      const times = new Map(
+        stream.events.flatMap((event) =>
+          event.type === "finished"
+            ? event.items.map(({ id, at }) => [id, at] as const)
+            : event.type === "items"
+              ? event.items.flatMap((item) =>
+                  item.kind === "assistant" && item.workFinishedAt !== undefined
+                    ? [[item.id, item.workFinishedAt] as const]
+                    : [],
+                )
+              : [],
+        ),
+      );
+      return times.size === answers.length ? times : undefined;
+    },
+    10_000,
+    "the end of every step",
+  );
+  for (const item of answers)
+    assert.equal(told.get(item.id), item.workFinishedAt);
+  await stream.close();
 });

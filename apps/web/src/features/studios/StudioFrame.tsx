@@ -28,11 +28,11 @@ import {
   asPart,
   pick,
   pointingNow,
-  select,
   setPointing,
   usePointing,
 } from "./selection.ts";
 import { takeFrame } from "./spare.ts";
+import { goBackOrForward, onTurn, trails } from "./trails.ts";
 
 /** How long a frame may stay empty before the app says so. It is drawn all the same when it comes later. */
 const LATE_MS = 10_000;
@@ -81,10 +81,15 @@ function Frame({
   const [late, setLate] = useState<string>();
   const latest = useRef({ info, part, uiFont, codeFont, shown });
   latest.current = { info, part, uiFont, codeFont, shown };
-  /** What it last said is selected, for when it is in sight again. */
+  /** What its screen last said is selected: it goes along when the person points at something there. */
   const selection = useRef<Selected>(undefined);
   const { kind } = part;
   const { id } = info;
+  // Before the next screen can say what is selected on it.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another screen is the trigger
+  useLayoutEffect(() => {
+    selection.current = undefined;
+  }, [part.id]);
 
   const log = useCallback(
     (message: string) =>
@@ -121,7 +126,7 @@ function Frame({
       if (!latest.current.shown) {
         // Out of sight it moves nobody anywhere. One that breaks there opens anew.
         if (said.say === "failed") drop(id);
-        if (!["drawn", "height", "error"].includes(said.say)) return;
+        if (!["drawn", "height", "error", "moved"].includes(said.say)) return;
       }
       switch (said.say) {
         case "drawn":
@@ -143,14 +148,23 @@ function Frame({
             Number(said.id),
             draftFrom(said.draft, element),
           );
-        case "select":
-          if (kind === "screen") selected(latest.current, said);
-          return;
         case "picked":
-          return picked(latest.current, said.part);
+          return picked(latest.current, said.part, selection.current);
         case "link":
           if (/^https?:/.test(said.url) && pressing())
             window.open(said.url, "_blank", "noopener,noreferrer");
+          return;
+        case "used":
+          if (kind === "screen") trails.use(id);
+          return;
+        case "side":
+          if (pressing()) goBackOrForward(said.by === 1 ? 1 : -1);
+          return;
+        case "moved":
+          if (kind === "screen") trails.moved(id, Number(said.to));
+          return;
+        case "back":
+          if (kind === "screen") trails.goIn(id, Number(said.by));
           return;
         case "key": {
           if (!pressing() || !(said.ctrlKey || said.metaKey)) return;
@@ -187,12 +201,17 @@ function Frame({
       ready,
     );
     link.current = made;
+    const noTurn =
+      kind === "screen"
+        ? onTurn(id, (to) => made.tell({ say: "go", to }))
+        : undefined;
     setFrame(element);
     const stop = listen(id, (type, data) =>
       made.tell({ say: "event", type, data }),
     );
     return () => {
       stop();
+      noTurn?.();
       made.end();
       element.remove();
     };
@@ -209,11 +228,7 @@ function Frame({
   }, [drawn, problem, log]);
 
   // Last of what is told on leaving, and first on coming back.
-  useEffect(() => {
-    link.current?.show(shown);
-    if (shown && kind === "screen" && selection.current !== undefined)
-      selected(latest.current, selection.current);
-  }, [shown, kind]);
+  useEffect(() => link.current?.show(shown), [shown]);
 
   const mark = JSON.stringify(part);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the mark is the part's contents
@@ -290,35 +305,24 @@ function draftFrom(
   return undefined;
 }
 
-/** What the person pointed at in it, while they point; a frame cannot say so by itself. */
+/**
+ * What the person pointed at in it, while they point; a frame cannot say so by itself. What the screen says is selected
+ * is added for the agent, as the part alone may not tell which item or moment it belongs to.
+ */
 function picked(
   { info, part }: { info: LoadedStudio["info"]; part: StudioPart },
   what: PagePart | undefined,
+  said: Selected,
 ): void {
   if (what === undefined) setPointing(false);
-  else if (pointingNow() && pressing())
-    pick(
-      info.id,
-      part.kind === "widget" ? `${part.id} (a widget)` : part.id,
-      asPart(what),
-    );
-}
-
-/** What the screen says is selected, for the person's next message. */
-function selected(
-  { info, part }: { info: LoadedStudio["info"]; part: StudioPart },
-  { selection }: NonNullable<Selected>,
-): void {
-  select(
-    selection === undefined
-      ? undefined
-      : {
-          studio: info.id,
-          screen: part.id,
-          label: String(selection.label).slice(0, 200) || info.name,
-          ...(selection.detail === undefined
-            ? {}
-            : { detail: String(selection.detail).slice(0, 20_000) }),
-        },
+  if (what === undefined || !pointingNow() || !pressing()) return;
+  const found = asPart(what);
+  const { label, detail = "" } = said?.selection ?? {};
+  if (label !== undefined)
+    found.detail = `${found.detail}\nSelected on the screen: ${String(label).slice(0, 200)}\n${String(detail).slice(0, 5_000)}`;
+  pick(
+    info.id,
+    part.kind === "widget" ? `${part.id} (a widget)` : part.id,
+    found,
   );
 }

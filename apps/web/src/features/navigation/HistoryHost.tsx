@@ -1,12 +1,15 @@
 // Keeps the browser's history in step with where you are. Each move to another place (an area, a project page, a
-// conversation, Athena, a studio screen, a Preferences page) adds a history entry; going back or forward (the
-// browser's arrows, a mouse's side buttons) takes you to the place that entry names, and a reload opens it again.
+// conversation, Athena, a studio, a Preferences page) adds a history entry; going back or forward (the browser's
+// arrows, a mouse's side buttons) takes you to the place that entry names, and a reload opens it again. A studio is one
+// place, whatever screen of it shows: back and forward between its own pages are in features/studios/trail.ts.
 import { useEffect, useRef } from "react";
 import {
   closeStudio,
   openStudio,
   useStudios,
 } from "@/features/studios/runtime.ts";
+import { goBackOrForward, trails } from "@/features/studios/trails.ts";
+import { onBackOrForward } from "@/lib/side-buttons.ts";
 import {
   closeProjectPage,
   openProjectPage,
@@ -138,11 +141,23 @@ export function HistoryHost({
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
+  useEffect(() => onBackOrForward(goBackOrForward), []);
+
+  const view = here.kind === "studios" ? here.view : undefined;
+  const latestView = useRef(view);
+  latestView.current = view;
+  const shownStudio = useRef<string>(undefined);
+
   // Every move of yours to another place is a step back can return to.
   useEffect(() => {
+    const studio = latestView.current?.studio;
+    const stays = studio !== undefined && studio === shownStudio.current;
+    shownStudio.current = studio;
+    trails.show(latestView.current);
     if (!started.current || Date.now() < quietUntil.current) return;
     if (window.location.hash === hash) return;
-    history.pushState(null, "", hash);
+    if (stays) history.replaceState(null, "", hash);
+    else history.pushState(null, "", hash);
   }, [hash]);
 
   return null;

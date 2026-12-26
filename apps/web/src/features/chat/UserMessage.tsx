@@ -18,8 +18,12 @@ import { useDraft } from "@/state/drafts.ts";
 import { askedPrompt } from "@/state/saved-prompts.ts";
 import { CopyAction } from "./AgentTurn.tsx";
 import type { Outgoing } from "./conversation-state.ts";
+import { FoldedText } from "./FoldedText.tsx";
 import { MessageImages } from "./MessageImages.tsx";
 import { MarkedText, useAgentNames, useSkillNames } from "./mentions.tsx";
+
+/** How wide the owner's side gets: nearly all of a narrow pane, less of a wide one, where a line would get too long. */
+const OWN_WIDTH = "max-w-[95%] @lg/chat:max-w-[85%]";
 
 /** Where an edit of a message is kept while it is written. */
 export const editKey = (conversation: number | undefined, item: number) =>
@@ -29,10 +33,13 @@ export function EditableUserMessage({
   text,
   draftKey,
   onEdit,
+  onMore,
 }: {
   text: string;
   draftKey: string;
-  onEdit: (text: string) => void;
+  /** Absent while it cannot be edited, as while the agent works. */
+  onEdit?: ((text: string) => void) | undefined;
+  onMore?: (() => void) | undefined;
 }) {
   const [editing, setEditing] = useDraft<string | undefined>(
     draftKey,
@@ -40,21 +47,24 @@ export function EditableUserMessage({
   );
   /** Opened just now, not come back with the page. */
   const [asked, setAsked] = useState(false);
-  if (editing === undefined)
+  if (onEdit === undefined || editing === undefined)
     return (
       <UserMessage
         text={text}
+        onMore={onMore}
         action={
-          <IconButton
-            className="text-muted-foreground"
-            label="Edit (opens a new branch)"
-            onClick={() => {
-              setAsked(true);
-              setEditing(text);
-            }}
-          >
-            <PencilIcon />
-          </IconButton>
+          onEdit === undefined ? undefined : (
+            <IconButton
+              className="text-muted-foreground"
+              label="Edit (opens a new branch)"
+              onClick={() => {
+                setAsked(true);
+                setEditing(text);
+              }}
+            >
+              <PencilIcon />
+            </IconButton>
+          )
         }
       />
     );
@@ -65,7 +75,9 @@ export function EditableUserMessage({
     onEdit(edited);
   };
   return (
-    <div className="ml-auto flex w-[85%] flex-col items-end gap-2">
+    <div
+      className={`ml-auto flex w-full flex-col items-end gap-2 ${OWN_WIDTH}`}
+    >
       <Textarea
         value={editing}
         autoFocus={asked}
@@ -92,70 +104,63 @@ export function EditableUserMessage({
   );
 }
 
-/**
- * A small icon button on a message, muted until its message is hovered so a long transcript stays calm. Its tooltip
- * names it.
- */
+/** The owner's words: folded when long, with what can be done with them in a row under them. */
 export function UserMessage({
   text,
   note,
   action,
-  cut = false,
+  onMore,
 }: {
   text: string;
-  /** The text is only the beginning of what was sent. */
-  cut?: boolean;
-  /** A line under it. */
+  /** Loads the rest: the text is only the beginning of what was sent. */
+  onMore?: (() => void) | undefined;
+  /** A word beside the actions. */
   note?: ReactNode;
-  /** An icon button just left of the bubble, such as Edit. */
+  /** An icon button after Copy and Save, such as Edit. */
   action?: ReactNode;
 }) {
   const skillNames = useSkillNames();
   const agentNames = useAgentNames();
-  const canCopy = text.trim() !== "";
-  const bubble = (
-    <Bubble
-      variant="secondary"
-      align="end"
-      // A soft tint of the accent, mixed into the background, as your own messages' colour.
-      className="max-w-full min-w-0 *:data-[slot=bubble-content]:bg-[color-mix(in_oklab,var(--primary)_18%,var(--background))] *:data-[slot=bubble-content]:text-foreground"
-    >
-      <BubbleContent className="rounded-2xl px-4 py-2.5 text-(length:--chat-text) whitespace-pre-wrap">
-        <MarkedText text={text} skills={skillNames} agents={agentNames} />
-      </BubbleContent>
-    </Bubble>
-  );
-  const actions =
-    !canCopy && action === undefined ? null : (
-      <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-        {canCopy ? <CopyAction text={text} /> : null}
-        {canCopy && !cut ? (
-          <IconButton
-            className="text-muted-foreground"
-            label="Save as a prompt"
-            onClick={() => askedPrompt.set({ text })}
-          >
-            <BookmarkIcon />
-          </IconButton>
-        ) : null}
-        {action}
-      </div>
-    );
-  // Give the percentage limit a stable containing block, independent of the
-  // number of actions. The bubble can then shrink alongside them on narrow screens.
-  const row = (
-    <div className="flex w-full max-w-[85%] min-w-0 items-center justify-end gap-1">
-      {actions}
-      {bubble}
-    </div>
-  );
+  // Never half of what was sent.
+  const whole = text.trim() !== "" && onMore === undefined;
   return (
     <Message
       align="end"
       className="group items-end gap-1 data-[align=end]:flex-col"
     >
-      {row}
-      {note !== undefined ? <MessageFooter>{note}</MessageFooter> : null}
+      <Bubble
+        variant="secondary"
+        align="end"
+        // A soft tint of the accent, mixed into the background, as your own messages' colour.
+        className={`${OWN_WIDTH} *:data-[slot=bubble-content]:bg-[color-mix(in_oklab,var(--primary)_18%,var(--background))] *:data-[slot=bubble-content]:text-foreground`}
+      >
+        <BubbleContent className="rounded-2xl px-4 py-2.5 text-(length:--chat-text) whitespace-pre-wrap">
+          <FoldedText onOpen={onMore}>
+            <MarkedText text={text} skills={skillNames} agents={agentNames} />
+          </FoldedText>
+        </BubbleContent>
+      </Bubble>
+      {/* As high with a note as with buttons, and before they show, so nothing moves. Most of it lies in the gap. */}
+      <MessageFooter className="-mb-3 min-h-7 gap-0.5 px-0">
+        <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+          {whole ? (
+            <>
+              <CopyAction text={text} />
+              <IconButton
+                className="text-muted-foreground"
+                label="Save as a prompt"
+                onClick={() => askedPrompt.set({ text })}
+              >
+                <BookmarkIcon />
+              </IconButton>
+            </>
+          ) : null}
+          {action}
+        </div>
+        {note === undefined ? null : (
+          <span className="flex min-w-0 px-2">{note}</span>
+        )}
+      </MessageFooter>
     </Message>
   );
 }
@@ -195,7 +200,7 @@ export function Carried({
       {selection === undefined ? null : <SelectionChip selection={selection} />}
       {urls.length === 0 ? null : <MessageImages urls={urls} />}
       {files.length === 0 ? null : (
-        <div className="flex max-w-[85%] flex-wrap justify-end gap-2">
+        <div className={`flex flex-wrap justify-end gap-2 ${OWN_WIDTH}`}>
           {files.map((path) => (
             <FileChip key={path} path={path} />
           ))}

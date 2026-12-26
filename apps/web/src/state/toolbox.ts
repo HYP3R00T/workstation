@@ -10,7 +10,8 @@ export type ToolboxView =
   | "page"
   | "agents"
   | "setup"
-  | "uses";
+  | "uses"
+  | "activity";
 
 type ToolboxControls = {
   open: boolean;
@@ -23,8 +24,8 @@ type ToolboxControls = {
 
 export type PaneValue = {
   toolbox: ToolboxControls;
-  /** Closes this pane. */
-  close: () => void;
+  /** Closes this pane; none where the chat is part of something else, such as a studio. */
+  close?: () => void;
 };
 
 export const PaneContext = createContext<PaneValue | undefined>(undefined);

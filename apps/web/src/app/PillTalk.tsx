@@ -80,6 +80,7 @@ export function PillTalk({
   reading,
   onReading,
   onOpenChat,
+  onOpenSteps,
 }: {
   conversation: Conversation;
   state: { status: Status; text: string };
@@ -90,6 +91,8 @@ export function PillTalk({
   reading: boolean;
   onReading: (reading: boolean) => void;
   onOpenChat: () => void;
+  /** Opens the chat at the steps of its newest answer. */
+  onOpenSteps: () => void;
 }) {
   /** A question comes unfolded: the agent waits for it. This one was folded away. */
   const [folded, setFolded] = useState<string>();
@@ -184,6 +187,7 @@ export function PillTalk({
                   conversationId={conversationId}
                   items={answer.items}
                   loadFull={conversation.loadFull}
+                  onSteps={onOpenSteps}
                 />
                 <DrawnPictures
                   items={answer.items}

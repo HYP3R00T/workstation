@@ -6,6 +6,7 @@ import {
   type AskAnswer,
   type AskQuestion,
   type QuestionInfo,
+  questionKey,
 } from "@workstation/protocol";
 import {
   type ConversationId,
@@ -14,10 +15,14 @@ import {
   hook,
   ToolTask,
 } from "../../engine/durable.ts";
+import { redactKeys } from "../../logging/redact.ts";
 import { maskSecrets } from "../../secrets/store.ts";
 import { given } from "../../shared/given.ts";
-import type { RunRecord } from "../../storage/run-record.ts";
+import type { Recorded, RunRecord } from "../../storage/run-record.ts";
 import { callOf } from "../../tools/ask.ts";
+import { answerSummary } from "../../tools/ask-check.ts";
+import type { StoredQuestion } from "../workspace.ts";
+import { heldBy } from "./held-by.ts";
 import { context } from "./part.ts";
 import type { HostParts } from "./parts.ts";
 import { askedBy } from "./spending.ts";
@@ -44,6 +49,109 @@ function wordsOf(args: Readonly<Record<string, unknown>>): string {
       return `${name}: ${text.length > ARGUMENT ? `${text.slice(0, ARGUMENT)}… (${text.length} characters)` : text}`;
     })
     .join("\n");
+}
+
+/** Without saved secrets, and without what looks like a key. */
+const clean = ({ env }: HostParts, text: string): string =>
+  redactKeys(maskSecrets(text, env.secrets?.allValues() ?? {}));
+
+/** One step of an agent's, or of a helper inside its Claude Code, with why where it did not come to its end. */
+export function ran(
+  parts: HostParts,
+  id: number,
+  step: Pick<Recorded, "asked" | "call" | "subject" | "helper"> & {
+    tool: string;
+    args: Readonly<Record<string, unknown>>;
+    outcome: "done" | "failed" | "stopped" | "refused";
+    /** What it came to. Kept only where something went wrong. */
+    said: string;
+  },
+): void {
+  const { tool, args, outcome, said, ...rest } = step;
+  const by = heldBy(said, outcome);
+  parts.env.record.add({
+    kind: "ran",
+    who: parts.store.senderOf(id).name ?? `Conversation ${id}`,
+    conversationId: id,
+    text: maskSecrets(wordsOf(args), parts.env.secrets?.allValues() ?? {}),
+    ...{ tool, outcome, ...rest },
+    ...given({
+      heldBy: by,
+      why:
+        (outcome === "done" && by === undefined) || said.trim() === ""
+          ? undefined
+          : clean(parts, said),
+    }),
+  });
+}
+
+/** A question as it was put: its title, its message, and what could be chosen, with the reasons. */
+const wholeQuestion = ({ title, message, options, fields }: AskQuestion) =>
+  [
+    title,
+    message,
+    ...(options ?? []).map(
+      ({ label, reason }) =>
+        `- ${label}${reason === undefined ? "" : `: ${reason}`}`,
+    ),
+    ...(fields ?? []).map(({ label }) => `- ${label}`),
+  ]
+    .filter((part) => part !== undefined)
+    .join("\n");
+
+/** Keeps a question that no longer waits. With `answer` it has all of it; else what the workspace still knows. */
+function noteQuestion(
+  parts: HostParts,
+  item: Pick<
+    StoredQuestion,
+    "key" | "conversationId" | "question" | "askedAt" | "savedAt"
+  >,
+  resolution: NonNullable<QuestionInfo["resolution"]>,
+  answer?: AskAnswer,
+): void {
+  const { question, conversationId, key } = item;
+  // What was typed for a secret is in the answer, and never in its label.
+  const secret = question.kind === "secret";
+  const said =
+    secret || answer?.value === undefined
+      ? resolution.label
+      : answerSummary(question, answer);
+  const note = secret ? undefined : answer?.note?.trim() || undefined;
+  parts.env.record.asked.add(
+    {
+      key,
+      conversation: conversationId,
+      who:
+        parts.store.senderOf(conversationId).name ??
+        `Conversation ${conversationId}`,
+      at: item.askedAt,
+      ended: resolution.at,
+      outcome: resolution.outcome,
+      text: clean(parts, wholeQuestion(question)),
+      saved: item.savedAt !== undefined,
+      ...given({
+        answer: said === undefined ? undefined : clean(parts, said),
+        note: note === undefined ? undefined : clean(parts, note),
+      }),
+    },
+    answer !== undefined,
+  );
+}
+
+/** Writes down the questions that no longer wait, before the workspace forgets them; one that is there stays as it is. */
+export function settledQuestions(parts: HostParts): () => void {
+  let seen: readonly StoredQuestion[] | undefined;
+  return () => {
+    const { questions } = parts.store.state;
+    if (questions === undefined || questions === seen) return;
+    seen = questions;
+    for (const item of questions)
+      if (
+        item.resolution !== undefined &&
+        !parts.env.record.asked.has(item.key)
+      )
+        noteQuestion(parts, item, item.resolution);
+  };
 }
 
 export function recordPoints(host: () => HostParts | undefined) {
@@ -100,19 +208,22 @@ export function recordPoints(host: () => HostParts | undefined) {
           const code = result.diagnostics?.find(
             (item) => ENDED[item.code ?? ""] !== undefined,
           )?.code;
-          const all = parts.env.secrets?.allValues() ?? {};
-          parts.env.record.add({
-            kind: "ran",
-            who: parts.store.senderOf(id).name ?? `Conversation ${id}`,
-            conversationId: id,
-            tool: call.name,
-            text: maskSecrets(wordsOf(args), all),
-            outcome:
-              ENDED[code ?? ""] ??
-              (result.isError === true ? "failed" : "done"),
-            call: call.id,
+          const outcome =
+            ENDED[code ?? ""] ?? (result.isError === true ? "failed" : "done");
+          const asked = await askerOf(parts, id).catch(() => undefined);
+          const said = [
+            ...(result.output ?? []).map((part) =>
+              part.type === "text" ? part.text : "",
+            ),
+            ...(result.diagnostics ?? []).map(({ message }) => message),
+            // What Claude Code was told beside the result.
+            parts.env.claude?.code.notedOn(call.id) ?? "",
+          ].filter((text) => text !== "");
+          ran(parts, id, {
+            ...{ tool: call.name, args, outcome, said: said.join("\n") },
             ...given({
-              asked: await askerOf(parts, id).catch(() => undefined),
+              asked,
+              call: call.id,
               subject: parts.env.tools.agreedAs(call.name),
             }),
           });
@@ -137,15 +248,31 @@ export const givenIn = ({
 
 /** The owner's answer to a question, with what was asked. What was typed for a secret is not in its label. */
 export function answered(
-  { env, store }: HostParts,
+  parts: HostParts,
   asked: {
     conversationId: number;
     callId: string;
     question: AskQuestion;
     answer: AskAnswer;
+    askedAt?: number | undefined;
+    savedAt?: number | undefined;
   },
-  { outcome, label, by }: NonNullable<QuestionInfo["resolution"]>,
+  resolution: NonNullable<QuestionInfo["resolution"]>,
 ): void {
+  const { env, store } = parts;
+  const { outcome, label, by } = resolution;
+  const { savedAt } = asked;
+  noteQuestion(
+    parts,
+    {
+      ...{ key: questionKey(asked), question: asked.question },
+      ...{ conversationId: asked.conversationId },
+      askedAt: asked.askedAt ?? resolution.at,
+      ...given({ savedAt }),
+    },
+    resolution,
+    asked.answer,
+  );
   if (outcome !== "answered" && outcome !== "declined") return;
   const { conversationId, question } = asked;
   env.record.add({

@@ -62,6 +62,11 @@ export const ServerEvent = z.discriminatedUnion("type", [
     text: LiveText.optional(),
   }),
   z.object({ type: z.literal("items"), items: z.array(Item) }),
+  /** When the work of answers sent before ended: a step is sent while its work still goes on. */
+  z.object({
+    type: z.literal("finished"),
+    items: z.array(z.object({ id: z.number().int(), at: z.number() })),
+  }),
   z.object({ type: z.literal("live"), live: Live }),
   z.object({ type: z.literal("text"), text: LiveText }),
   /** Sent every 10 seconds, so a client can tell a quiet stream from a dead one. */

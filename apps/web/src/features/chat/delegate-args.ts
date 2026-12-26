@@ -2,7 +2,7 @@
 // short. The tool is `agent`.
 
 /** A string field of JSON that may be cut off: its value so far, or undefined when the key is not there. */
-function field(json: string, key: string): string | undefined {
+export function fieldOf(json: string, key: string): string | undefined {
   const match = new RegExp(`"${key}"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)`).exec(
     json,
   );
@@ -17,7 +17,7 @@ function field(json: string, key: string): string | undefined {
 /** Whether a tool call hands work to a child conversation: not the agent tool's message, wait, stop and list. */
 export function isHandoffCall(name: string, json: string | undefined): boolean {
   if (name !== "agent") return false;
-  const action = json === undefined ? undefined : field(json, "action");
+  const action = json === undefined ? undefined : fieldOf(json, "action");
   return action === undefined || action === "start";
 }
 
@@ -31,8 +31,8 @@ export function delegateArgs(json: string | undefined): {
 } {
   if (json === undefined) return {};
   const found = {
-    agent: field(json, "agent"),
-    task: field(json, "task"),
+    agent: fieldOf(json, "agent"),
+    task: fieldOf(json, "task"),
   };
   return {
     ...(found.agent === undefined ? {} : { agent: found.agent }),
