@@ -17,6 +17,8 @@ import { appendFile, open } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fenced } from "../../fence/fence.ts";
+import { held } from "../../fence/hold.ts";
+import { RAN_OUT, room } from "../../fence/room.ts";
 
 export type CommandRecord = {
   id: number;
@@ -119,10 +121,12 @@ export class Commands {
     this.#save(record);
 
     const child = spawn(
-      ...fenced("bash", ["-c", WITH_CORE, run ?? about.command], {
-        folder: about.cwd,
-        conversation: about.conversationId,
-      }),
+      ...held(
+        fenced("bash", ["-c", WITH_CORE, run ?? about.command], {
+          folder: about.cwd,
+          conversation: about.conversationId,
+        }),
+      ),
       {
         cwd: about.cwd,
         detached: true,
@@ -187,6 +191,8 @@ export class Commands {
           await appendFile(this.#log(id), `${failed.message}\n`).catch(
             () => {},
           );
+        else if (how === undefined && record.code !== 0 && room.ranOut())
+          await appendFile(this.#log(id), `${RAN_OUT}\n`).catch(() => {});
         record.endedAt = Date.now();
         record.how = how ?? "exited";
         record.code = code ?? (signal === "SIGKILL" ? 137 : 143);

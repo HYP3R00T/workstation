@@ -367,12 +367,20 @@ export class Runs extends HostPart {
     id: number,
   ): Pick<
     ConversationInfo,
-    "busySince" | "waiting" | "queued" | "failure" | "stopped"
+    | "busySince"
+    | "waiting"
+    | "queued"
+    | "waitsForMemory"
+    | "failure"
+    | "stopped"
   > {
     const activity = this.busy.has(id) ? this.activity.get(id) : undefined;
     const ended = this.busy.has(id) ? undefined : this.failures.get(id);
     return {
       ...(this.host.workerRuns.queued(id) ? { queued: true } : {}),
+      ...(this.host.workerRuns.waitsForMemory(id)
+        ? { waitsForMemory: true }
+        : {}),
       ...(activity === undefined ? {} : { busySince: activity.since }),
       ...(activity?.waiting === true || this.host.spending.waiting(id)
         ? { waiting: true }

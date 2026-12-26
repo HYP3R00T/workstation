@@ -40,6 +40,15 @@ export type ProgramLoad = z.infer<typeof ProgramLoad>;
 export const MachineDetail = z.object({
   /** The last five minutes, oldest first. */
   history: z.array(LoadSample),
+  /** The memory agents and studios use, of what they may use together; absent without a limit. */
+  work: z
+    .object({
+      used: z.number(),
+      most: z.number(),
+      /** New work waits until some of it is free. */
+      short: z.boolean(),
+    })
+    .optional(),
   /** The busiest programs, then `rest`; absent where this system does not say. */
   programs: z
     .object({

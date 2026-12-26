@@ -38,6 +38,11 @@ export function SystemPage({ nickname }: { nickname: string | undefined }) {
           />
         </SettingsGroup>
       </Section>
+      <Section title="Memory">
+        <SettingsGroup>
+          <DeclaredRows keys={["limits.memory"]} />
+        </SettingsGroup>
+      </Section>
       <BackupSection />
       <Section
         title="Open in"

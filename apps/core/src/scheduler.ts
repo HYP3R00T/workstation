@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { createLook, Scheduler, scheduleItem } from "./builtins/kernel.ts";
 import type { ConversationHost } from "./conversation/host.ts";
+import { room } from "./fence/room.ts";
 import type { Logger } from "./logging/logger.ts";
 
 export function openScheduler(
@@ -14,6 +15,7 @@ export function openScheduler(
     path,
     log,
     runner: {
+      admits: (since) => room.admits(since),
       send: async (id, text, from) => {
         const result = await opened.messages.send(
           id,

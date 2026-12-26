@@ -28,6 +28,7 @@ import { ConversationHost } from "./conversation/host.ts";
 import type { CoreOptions, Discovery, RunningCore } from "./core-types.ts";
 import { openFence } from "./fence/fence.ts";
 import { guard } from "./fence/guard.ts";
+import { room } from "./fence/room.ts";
 import { findNativePicker } from "./files/native-picker.ts";
 import { findPathOpener } from "./files/open-path.ts";
 import { Terminals } from "./files/terminals.ts";
@@ -154,6 +155,16 @@ export async function startCore(
       logger.warn("agents run without a fence, so they could answer for you", {
         why: fence.why,
       });
+    await room.open({
+      root: home.root,
+      allowed: () => Number(preferences.value("limits.memory")),
+      perStudio: () => Number(preferences.value("studios.memory")),
+      log,
+    });
+    begun.push(
+      preferences.subscribe(() => void room.set()),
+      () => room.close(),
+    );
     const rtk = new Rtk();
     const shorten = (command: string) =>
       preferences.value("tools.shortOutput") === false
@@ -404,6 +415,14 @@ export async function startCore(
       .catch((error: unknown) =>
         log.warn("could not renew the login service", { error }),
       );
+    room.tidies(() => opened.pages.tidy());
+    room.onEnded = () =>
+      activity.add({
+        at: Date.now(),
+        kind: "memory",
+        title: "A program was ended",
+        text: "Agents and studios had used all their memory. The rest goes on.",
+      });
     const load = new LoadHistory();
     begun.push(
       () => load.close(),
@@ -519,6 +538,7 @@ export async function startCore(
           await opened.close();
           await subscriptions.close();
           await spending.close();
+          await room.close();
           await activity.close();
           await auth.flush();
           await removeFile(home.discovery);

@@ -14,6 +14,7 @@ import {
   type Tool,
 } from "../../engine/mcp.ts";
 import { fenced } from "../../fence/fence.ts";
+import { held } from "../../fence/hold.ts";
 import { fetchFor } from "../../fence/network.ts";
 import { filled, type ServerFile } from "./file.ts";
 
@@ -113,9 +114,11 @@ export async function connect(
       : new PipeTransport({
           open: (handlers) =>
             open(
-              fenced(file.config.command, file.config.args ?? [], {
-                folder: cwd,
-              }),
+              held(
+                fenced(file.config.command, file.config.args ?? [], {
+                  folder: cwd,
+                }),
+              ),
               {
                 cwd: resolve(
                   cwd,

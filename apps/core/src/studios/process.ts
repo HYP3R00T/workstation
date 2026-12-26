@@ -6,6 +6,8 @@ import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { fenced, fenceState } from "../fence/fence.ts";
+import { held } from "../fence/hold.ts";
+import { room } from "../fence/room.ts";
 import type { Sandbox } from "../fence/sandbox.ts";
 import { LITTLE_MEMORY } from "../shared/little-memory.ts";
 import { type CoreSide, Line, type StudioSide } from "./wire.ts";
@@ -18,6 +20,9 @@ const START_MS = 60_000;
 const STOP_MS = 5_000;
 /** How long a studio may go without answering Core at all. */
 const STUCK_MS = 30_000;
+
+/** The processor threads it may keep busy, with all it starts. */
+const THREADS = 2;
 
 /** How long it has to end by itself once it has closed its channel to Core. */
 const CLOSING_MS = 500;
@@ -33,6 +38,8 @@ type StudioProcessOptions = {
   /** What it prints. */
   print(line: string): void;
   stuckMs?: number | undefined;
+  /** The memory it may use with all it starts, in bytes. */
+  memory?: number | undefined;
 };
 
 export class StudioProcess {
@@ -57,16 +64,20 @@ export class StudioProcess {
     core,
     print,
     stuckMs = STUCK_MS,
+    memory,
   }: StudioProcessOptions) {
     this.#about = about;
     this.#uses = uses;
     const inFence = fenceState().on;
     // Its own process group, so what it started ends with it.
-    const [program, before] = fenced(
-      process.execPath,
-      ["--enable-source-maps", ...LITTLE_MEMORY],
-      // A computer that cannot make one runs it as it is, which its yes says.
-      { sandbox: inFence ? sandbox : undefined },
+    const [program, before] = held(
+      fenced(
+        process.execPath,
+        ["--enable-source-maps", ...LITTLE_MEMORY],
+        // A computer that cannot make one runs it as it is, which its yes says.
+        { sandbox: inFence ? sandbox : undefined },
+      ),
+      { memory, threads: THREADS },
     );
     this.#child = fork(RUNNER, [], {
       cwd: about.dataFolder,
@@ -92,11 +103,11 @@ export class StudioProcess {
           this.#lastError = line.trim();
         print(line);
       });
-    this.ended = this.#watchEnd();
+    this.ended = this.#watchEnd(memory);
     this.#watchStuck(stuckMs);
   }
 
-  async #watchEnd(): Promise<Error> {
+  async #watchEnd(memory: number | undefined): Promise<Error> {
     const child = this.#child;
     let ending = "";
     let closing: ReturnType<typeof setTimeout> | undefined;
@@ -116,6 +127,17 @@ export class StudioProcess {
       child.once("exit", (code, signal) => {
         clearTimeout(closing);
         ending = signal === null ? `exit code ${code}` : `signal ${signal}`;
+        // The fence round it gives a kill inside as a code.
+        if (
+          this.#why === undefined &&
+          (signal === "SIGKILL" || code === 137) &&
+          room.ranOut()
+        )
+          this.#why = new Error(
+            memory === undefined
+              ? "Linux ended it, because agents and studios had used all the memory they may use together."
+              : `Linux ended it, because it reached its memory limit of ${Math.round(memory / 1024 ** 2)} MB, or all agents and studios together reached theirs. Both are in Preferences.`,
+          );
         this.kill();
         if (!child.connected) done();
       });

@@ -2,6 +2,7 @@
 // tokens is stopped. A child waits here before its message is sent, so a queued one is just a conversation with nothing
 // running. Who runs is read from the task graph, so nothing has to be given back when a child ends.
 import type { ConversationId } from "../../engine/durable.ts";
+import { room } from "../../fence/room.ts";
 import { context, HostPart } from "./part.ts";
 
 /** How often the running children are held against their limits. */
@@ -9,7 +10,12 @@ const LOOK_MS = 2000;
 /** A child let through counts as running for this long before the task graph has to show it. */
 const STARTING_MS = 5000;
 
-type Waiting = { child: number; start: () => void };
+type Waiting = {
+  child: number;
+  start: () => void;
+  /** Since when only memory is missing for it to start. */
+  forMemory?: number;
+};
 
 export class WorkerRuns extends HostPart {
   #waiting: Waiting[] = [];
@@ -21,6 +27,13 @@ export class WorkerRuns extends HostPart {
   /** Whether a child waits for others to end before it starts. */
   queued(id: number): boolean {
     return this.#waiting.some((item) => item.child === id);
+  }
+
+  /** Whether what it waits for is memory, not its turn. */
+  waitsForMemory(id: number): boolean {
+    return this.#waiting.some(
+      (item) => item.child === id && item.forMemory !== undefined,
+    );
   }
 
   limitOf(id: number): string | undefined {
@@ -86,6 +99,13 @@ export class WorkerRuns extends HostPart {
     const running = this.#running();
     let next = this.#waiting[0];
     while (next !== undefined && (atOnce === 0 || running.size < atOnce)) {
+      if (!room.admits(next.forMemory ?? Date.now())) {
+        if (next.forMemory === undefined) {
+          next.forMemory = Date.now();
+          this.store.publish();
+        }
+        break;
+      }
       this.#waiting.shift();
       running.add(next.child);
       next.start();

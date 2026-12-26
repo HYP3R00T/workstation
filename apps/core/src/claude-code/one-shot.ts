@@ -9,6 +9,7 @@ import type {
   Model,
   SimpleStreamOptions,
 } from "../engine/ai.ts";
+import { held } from "../fence/hold.ts";
 import { emptyAnswer, finish, sayWhole, whyFailed } from "./answer.ts";
 import { effortOf } from "./models.ts";
 import { type Block, blocksOf, type Request, wordsOf } from "./request.ts";
@@ -31,7 +32,7 @@ export type Reply = {
 
 export function askOnce(asked: OneShot): Promise<Reply> {
   return new Promise((resolve, reject) => {
-    const child = spawn(
+    const [program, args] = held([
       asked.command,
       [
         "-p",
@@ -50,12 +51,12 @@ export function askOnce(asked: OneShot): Promise<Reply> {
         ...["--model", asked.model],
         ...(asked.effort === undefined ? [] : ["--effort", asked.effort]),
       ],
-      {
-        cwd: asked.cwd,
-        env: { ...asked.env, CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" },
-        stdio: ["pipe", "pipe", "pipe"],
-      },
-    );
+    ]);
+    const child = spawn(program, args, {
+      cwd: asked.cwd,
+      env: { ...asked.env, CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" },
+      stdio: ["pipe", "pipe", "pipe"],
+    });
     let reply: Reply | undefined;
     let errors = "";
     const stop = () => child.kill("SIGTERM");

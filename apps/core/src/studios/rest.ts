@@ -27,6 +27,12 @@ export const restingAfter = (minutes: () => number): RestTimes => ({
   },
 });
 
+/**
+ * How soon one rests while memory is short: after it was used, and after a screen of it last said that it shows, which a
+ * screen does every five minutes.
+ */
+const SHORT = { used: 60_000, shown: 6 * 60_000 };
+
 /** How often it is looked whether it is time: the owner may have changed how long that is. */
 const LOOK_MS = 60_000;
 /** The longest a timer can be set for. */
@@ -39,6 +45,7 @@ export class Rest {
   #calls = 0;
   #since = 0;
   #used = false;
+  #shown = 0;
 
   /** `sleep` is called when it may be time; it calls `later` when it is not. */
   constructor(sleep: () => void, times: RestTimes = TIMES) {
@@ -59,6 +66,11 @@ export class Rest {
     this.#used = true;
   }
 
+  /** A screen of it shows. */
+  show(): void {
+    this.#shown = Date.now();
+  }
+
   /** Something it does by itself, which is no use of it. */
   async during<T>(work: () => Promise<T>): Promise<T> {
     this.#calls += 1;
@@ -69,12 +81,16 @@ export class Rest {
     }
   }
 
-  /** Whether it has been long enough, given the last change that can be undone. */
-  due(changedAt = 0): boolean {
+  /** Whether it has been long enough, given the last change that can be undone; sooner while memory is `short`. */
+  due(changedAt = 0, short = false): boolean {
     const now = Date.now();
     return (
       this.#calls === 0 &&
-      now - this.#since >= this.#for() &&
+      (now - this.#since >= this.#for() ||
+        (short &&
+          this.#times.used !== Number.POSITIVE_INFINITY &&
+          now - this.#since >= SHORT.used &&
+          now - this.#shown >= SHORT.shown)) &&
       now - changedAt >= this.#times.undo
     );
   }

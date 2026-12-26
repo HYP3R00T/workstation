@@ -129,7 +129,7 @@ Every call goes through Core (`sharing.ts`), which checks both files, so neither
 
 Work that takes longer than a call should is a job (`jobs.ts`): the studio registers its kinds with `ctx.jobs.register` and starts one from a route or a tool, which answers at once. Jobs of one kind run one after another unless the kind says how many may run side by side. Each says how far it is; Activity and the studio's own screens (`ctx.jobs.use`) show that with Stop, and one that ended is a line in Activity.
 
-A job is written down before it runs. When the studio is reloaded, crashes or Core restarts, it runs again with the same arguments and what it last gave to `job.save`. One that was cut off three times without getting further, a clean stop not counted, has failed. "Stop everything" stops jobs too. They are not in the file of a studio's data, since they belong to this computer.
+A job is written down before it runs. When the studio is reloaded, crashes or Core restarts, it runs again with the same arguments and what it last gave to `job.save`. One that was cut off three times without getting further, a clean stop not counted, has failed. "Stop everything" stops jobs too. They are not in the file of a studio's data, since they belong to this computer. A new one waits while memory is short.
 
 The pop-up over the status bar's load names each studio that runs, with the programs it started.
 
@@ -144,6 +144,7 @@ Each studio's Core part runs in a Node process of its own (`process.ts` on Core'
 - A studio that crashes shows its error and starts again after 1 s, 5 s, 30 s and 2 minutes. After the fifth crash in a row it stays off until it changes or is reloaded.
 - One that answers nothing for 30 seconds is ended and counts as crashed. One that has not started after 60 seconds is ended.
 - A stop runs its `onStop`, for at most 5 seconds, then ends its process and every program it started. A program that should outlive the studio must be started detached. When Core itself is killed, the studio's process notices within a second and ends the same way.
+- It may use 512 MB and two processor threads, with the programs it starts. At its limit it is ended and starts again ([Limits](limits.md)).
 - What it prints goes to Core's log.
 - Its newest 20 errors since Core started, in building, starting and running, are kept with their place in the code: `GET /api/studios/<id>/problems`.
 
@@ -151,7 +152,7 @@ Each studio's Core part runs in a Node process of its own (`process.ts` on Core'
 
 A process of 60 to 90 MB for each studio is much for one that nobody uses, so a studio that nothing needs has none (`rest.ts`). It counts as running all the same: its tools, jobs and widgets are listed, and whatever comes for it starts it again in about half a second: a call, a screen that shows, another studio it uses that changed, a change of its settings, or its own `ctx.every`.
 
-- It rests ten minutes after it was last used, which Preferences, Studios & widgets changes (`studios.restMinutes`, from six minutes to a day, or never), or a minute after a start that nobody asked for. Ten and not more, because waking takes half a second and an idle process keeps its memory. It is looked at each minute, so a change counts at once. A screen that shows says so every five minutes. A change that can be undone holds it for an hour, because undoing it ends with the process.
+- It rests ten minutes after it was last used, which Preferences, Studios & widgets changes (`studios.restMinutes`, from six minutes to a day, or never), or a minute after a start that nobody asked for. Ten and not more, because waking takes half a second and an idle process keeps its memory. It is looked at each minute, so a change counts at once. A screen that shows says so every five minutes. A change that can be undone holds it for an hour, because undoing it ends with the process. While memory is short it rests sooner ([Limits](limits.md#what-waits-and-what-never-does)).
 - It stays while it has something under way: a job, a call, an answer it waits for, a program it started, a connection, a watched file, or a timer of its own that is not `unref()`ed. So a studio that knows nothing of this behaves as before, and only costs its memory.
 - The studio's list entry says `resting`, which the app shows as asleep. Its switch, on the Studios page and in Preferences, is another thing: off stops it after its code has tidied up, stops its jobs, and takes its tools, widgets and schedules away until it is on again. Nothing starts one that is off. One that asks for something new is only switched on in Preferences, beside what it asks for.
 - `ctx.every(name, ms, work)` is how it does something now and then: Core keeps the time and starts it when the time comes. The first time is a minute after the studio starts, also after a restart of Core, so the work itself looks whether anything is due.

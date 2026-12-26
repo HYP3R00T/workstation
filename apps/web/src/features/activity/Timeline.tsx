@@ -18,6 +18,7 @@ import {
   ArrowRightLeftIcon,
   ChartGanttIcon,
   CircleXIcon,
+  MemoryStickIcon,
   PowerIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -198,6 +199,8 @@ function Row({
           <ArrowRightLeftIcon className={ICON} />
         ) : kind === "started" ? (
           <PowerIcon className={ICON} />
+        ) : kind === "memory" ? (
+          <MemoryStickIcon className={ICON} />
         ) : (
           <StatusIcon
             status={

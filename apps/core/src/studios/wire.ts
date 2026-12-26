@@ -106,6 +106,8 @@ export type StudioSide = {
 /** What a studio's process asks of Core (process.ts). */
 export type CoreSide = {
   event(event: { type: string; data: unknown }): void;
+  /** Whether a job that has waited since then may start now, by the memory that is left (fence/room.ts). */
+  admits(since: number): boolean;
   /** How its jobs stand now, and the one that just ended. */
   jobs(now: { list: StudioJobInfo[]; ended?: StudioJobInfo }): void;
   log(line: { message: string; detail?: Record<string, unknown> }): void;

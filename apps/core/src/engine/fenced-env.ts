@@ -7,7 +7,9 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fenced, fenceState } from "../fence/fence.ts";
 import { free, NotForAgents, withFile, withName } from "../fence/guard.ts";
+import { held } from "../fence/hold.ts";
 import { reachRule, whyReadOnly } from "../fence/reach.ts";
+import { RAN_OUT, room } from "../fence/room.ts";
 import {
   fromInside,
   ruleOf,
@@ -41,6 +43,11 @@ const FENCED =
 const WHY =
   "[Workstation keeps Docker, sudo, systemd, the desktop and most devices out of agents' reach, because each could be used to answer for the person or to watch them. If you need one, ask the person to run the command.]";
 
+const commandLine = ([program = "", ...args]: string[]): [string, string[]] => [
+  program,
+  args,
+];
+
 type Where = { folder: string; conversation: number | undefined };
 
 /** The program that runs a shell command inside the fence, with what it leaves running ended when it ends. */
@@ -59,6 +66,8 @@ export const whyStopped = (
   since: number,
   { folder, conversation }: Where,
 ): string | undefined =>
+  // Said by the shell when something it ran was killed.
+  (/\bKilled\b/.test(end) && room.ranOut() ? RAN_OUT : undefined) ??
   whyBoxed(folder, command, end, since, conversation) ??
   (fenceState().on
     ? (whyReadOnly(end) ?? (FENCED.test(end) ? WHY : undefined))
@@ -154,7 +163,7 @@ export class FencedEnv extends NodeExecutionEnv {
       const since = Date.now();
       const tell = options?.onOutput;
       const result = await super.exec(
-        fencedCommand(command, this.#where),
+        held(commandLine(fencedCommand(command, this.#where))).flat(),
         tell === undefined
           ? options
           : {
@@ -175,7 +184,7 @@ export class FencedEnv extends NodeExecutionEnv {
     }
     const [program = "", ...args] = command;
     return super.exec(
-      fenced(program, args, this.#where).flat(),
+      held(fenced(program, args, this.#where)).flat(),
       options,
       context,
     );

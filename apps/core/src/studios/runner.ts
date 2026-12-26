@@ -195,8 +195,11 @@ function putBack(
 function context(): StudioContext {
   const { id, folder, dataFolder, project } = about;
   database = studioDatabase(join(dataFolder, STUDIO_DATABASE), steps, changed);
-  const work = new Jobs(join(dataFolder, STUDIO_JOBS), (list, ended) =>
-    core.tell("jobs", { list, ...(ended === undefined ? {} : { ended }) }),
+  const work = new Jobs(
+    join(dataFolder, STUDIO_JOBS),
+    (list, ended) =>
+      core.tell("jobs", { list, ...(ended === undefined ? {} : { ended }) }),
+    (since) => core.ask("admits", since),
   );
   jobs = work;
   const route =

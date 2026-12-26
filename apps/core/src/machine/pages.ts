@@ -33,6 +33,8 @@ export type SizeName = keyof typeof SIZES;
 
 const CALL_MS = 60_000;
 const QUIET_MS = 10 * 60_000;
+/** The same while memory is short (fence/room.ts). */
+const SHORT_QUIET_MS = 60_000;
 /** Browsers open at once, over all conversations: each may use 1.5 GB. */
 const MOST_OPEN = 2;
 
@@ -87,6 +89,17 @@ export class Pages {
   readonly #watchers = new Map<number, Set<Watcher>>();
   /** How the things the person pointed at looked then, by conversation and path. */
   readonly #picks = new Map<number, Map<string, string>>();
+
+  /** Memory is short: closes those that nobody uses or watches. */
+  tidy(): void {
+    for (const [id, session] of this.#open)
+      if (
+        session.working === 0 &&
+        !this.#watchers.has(id) &&
+        Date.now() - session.usedAt >= SHORT_QUIET_MS
+      )
+        void this.close(id);
+  }
 
   has(id: number, folder?: string): boolean {
     return this.#open.get(id)?.held === limitsOf(folder);

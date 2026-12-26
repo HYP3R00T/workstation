@@ -12,12 +12,14 @@ import {
 } from "@workstation/protocol";
 import { signedInAs } from "../../auth/auth.ts";
 import { givenIn } from "../../conversation/host/recording.ts";
+import { room } from "../../fence/room.ts";
 import { aboutInfo } from "../../machine/about.ts";
 import { findCommands } from "../../machine/commands.ts";
 import { licences } from "../../machine/licences.ts";
 import { findOpenInApps, openIn } from "../../machine/open-in.ts";
 import { Programs } from "../../machine/programs.ts";
 import { RequestError } from "../../shared/errors.ts";
+import { given } from "../../shared/given.ts";
 import { type Api, ownersYes } from "../router.ts";
 
 export function machineRoutes({ on, options }: Api): void {
@@ -136,6 +138,7 @@ export function machineRoutes({ on, options }: Api): void {
     );
     return {
       history: options.load.history(),
+      ...given({ work: room.state() }),
       ...(found === undefined ? {} : { programs: found }),
     };
   });

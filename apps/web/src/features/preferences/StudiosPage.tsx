@@ -48,9 +48,11 @@ export function StudiosPage() {
   const { list, loaded } = useStudios();
   const [problem, setProblem] = useState<string>();
   const [adding, setAdding] = useState(false);
-  const memory = ["studios.keepLoaded", "studios.restMinutes"].flatMap(
-    (key) => settingDefinition(key) ?? [],
-  );
+  const memory = [
+    "studios.keepLoaded",
+    "studios.restMinutes",
+    "studios.memory",
+  ].flatMap((key) => settingDefinition(key) ?? []);
   useEffect(() => void refreshStudios(), []);
   const run = async (method: string, path: string, body?: unknown) => {
     setProblem(undefined);

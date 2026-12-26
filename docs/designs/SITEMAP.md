@@ -14,6 +14,7 @@ How Workstation works and why it is that way. Each page describes what is there 
 | [Learning](learning.md)                       | Reviews of past work, proposals, undoing, whether a change helped, its model                            |
 | [Answers and history](answers-and-history.md) | The row for each answer, counting helpers inside Claude Code, how instructions and settings were before |
 | [Safety](safety.md)                           | What no agent can reach or do, how that is held, and what it does not stop                              |
+| [Limits](limits.md)                           | How much memory and processor agents and studios may use, what waits, and what happens at the limit     |
 | [Data and settings](data-and-settings.md)     | The owner's folder and the machine folder, a new computer, backups, updates, how settings are kept      |
 | [Installing and updating](installing.md)      | The whole way at a glance: installing, running, updating, from a change to a version for everyone       |
 | [Releases and updates](releases.md)           | How a merge becomes a dev version and that a stable one, versions, the changelog, how the app updates    |

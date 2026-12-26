@@ -5,6 +5,7 @@ import type { ChildProcess } from "node:child_process";
 import type { Socket } from "node:net";
 import { createInterface } from "node:readline";
 import type { Tool } from "../engine/ai.ts";
+import { room } from "../fence/room.ts";
 import type { Logger } from "../logging/logger.ts";
 import type {
   Door,
@@ -202,20 +203,20 @@ export class Session implements Visitor {
     stderr?.on("data", (part: Buffer) => {
       this.#errors = (this.#errors + part.toString("utf8")).slice(-2000);
     });
-    const gone = () => {
+    const gone = (why?: string) => {
       if (this.dead) return;
       this.dead = true;
       this.#leave();
       this.#ended.keep();
       void this.#settleWaiting();
       for (const { keep } of this.#arrived.values()) keep();
-      this.#say({ type: "gone", result: this.#errors.trim() });
+      this.#say({ type: "gone", result: why ?? this.#errors.trim() });
     };
     this.#process.on("error", (error) => {
       this.#errors = error.message;
       gone();
     });
-    this.#process.on("close", gone);
+    this.#process.on("close", (code) => gone(room.whyEnded(code)));
   }
 
   /** It ended with steps under way: what it saved of them, or that nobody knows. */

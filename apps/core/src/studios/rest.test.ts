@@ -131,6 +131,34 @@ test("a screen that opens starts it", async () => {
   assert.equal(await runs(), true);
 });
 
+test("while memory is short one rests after a minute, unless a screen of it shows or it never rests", () => {
+  vi.useFakeTimers();
+  try {
+    let minutes = 30;
+    const rest = new Rest(
+      () => {},
+      restingAfter(() => minutes),
+    );
+    vi.setSystemTime(Date.now() + 2 * 3_600_000);
+    rest.begin();
+    rest.need();
+    rest.show();
+    vi.advanceTimersByTime(59_000);
+    assert.equal(rest.due(0, true), false);
+    vi.advanceTimersByTime(4 * 60_000);
+    assert.equal(rest.due(0, true), false);
+    vi.advanceTimersByTime(2 * 60_000);
+    assert.equal(rest.due(), false);
+    assert.equal(rest.due(0, true), true);
+    assert.equal(rest.due(Date.now(), true), false);
+    minutes = 0;
+    assert.equal(rest.due(0, true), false);
+    rest.end();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test("how long it waits is the owner's choice, and a change counts at once", () => {
   vi.useFakeTimers();
   try {

@@ -1,6 +1,7 @@
 // Runs a small command the owner agreed to, such as a hook's, a widget's or a tool's, to its end or until it is stopped.
 import { spawn } from "node:child_process";
 import { fenced } from "./fence.ts";
+import { held } from "./hold.ts";
 
 const MOST_OUTPUT = 200_000;
 
@@ -22,7 +23,7 @@ export function runProgram(
 ): Promise<{ code: number | null; out: string; err: string }> {
   return new Promise((resolve, reject) => {
     // A group of its own, so what it started ends with it.
-    const child = spawn(...fenced(program, args, { folder: cwd }), {
+    const child = spawn(...held(fenced(program, args, { folder: cwd })), {
       cwd,
       env: { ...process.env, ...env },
       detached: true,
