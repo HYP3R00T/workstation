@@ -115,7 +115,7 @@ export const pageTools = (app: App) => ({
       title: title || ctx.id,
       component: () => {
         useEffect(() => {
-          void show(page).catch((error: unknown) => {
+          void app.during(show(page)).catch((error: unknown) => {
             window.reportError(error);
           });
         }, []);

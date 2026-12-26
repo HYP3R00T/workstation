@@ -29,7 +29,17 @@ export default defineConfig({
   ],
   ...(dev === undefined ? {} : { cacheDir: `${dev}/vite` }),
   resolve: {
-    alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
+    alias: {
+      "@": fileURLToPath(new URL("./src", import.meta.url)),
+      // Every icon there is, as the one file the package also has. Asked for by its usual name, the whole set would join
+      // the few icons the app imports, and be loaded with them at every start.
+      "every-icon": fileURLToPath(
+        new URL(
+          "./node_modules/lucide-react/dist/cjs/lucide-react.js",
+          import.meta.url,
+        ),
+      ),
+    },
   },
   // Core's policy allows fonts from the app itself only, so none is put into the stylesheet.
   build: {

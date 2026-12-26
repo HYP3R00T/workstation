@@ -8,10 +8,10 @@ import {
   EmptyTitle,
 } from "@workstation/ui";
 import { LayoutGridIcon } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { undo } from "./actions.tsx";
+import { putAway, showIn, turnTo } from "./kept.ts";
 import { retryStudio, screensToCome, useStudios } from "./runtime.ts";
-import { StudioFrame } from "./StudioFrame.tsx";
 import { select } from "./selection.ts";
 
 export function StudioMain() {
@@ -22,9 +22,10 @@ export function StudioMain() {
     view?.screen === ""
       ? studio?.added.screens[0]
       : studio?.added.screens.find((item) => item.id === view?.screen);
-  // What was selected on a screen is not selected once another is open.
+  // What was selected on a screen is not selected once another is open. Before the next one shows, as one that stayed
+  // loaded says at once what is selected on it.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the screen is the trigger
-  useEffect(() => () => select(undefined), [view?.studio, screen?.id]);
+  useLayoutEffect(() => () => select(undefined), [view?.studio, screen?.id]);
   const id = studio?.info.id;
   // Ctrl+Z takes back the last change to the studio's data; in a field it stays the field's own.
   useEffect(() => {
@@ -83,14 +84,42 @@ export function StudioMain() {
       data-studio={view.studio}
       className="h-full overflow-auto"
     >
-      <StudioFrame
-        studio={studio}
-        part={{
-          kind: "screen",
-          id: screen.id,
-          props: { params: view.params },
-        }}
+      <Slot
+        key={view.studio}
+        studio={view.studio}
+        screen={screen.id}
+        params={view.params}
       />
     </div>
   );
+}
+
+/** Where the studio's screen is while it shows. It is drawn elsewhere (KeptStudios.tsx), so that it can stay loaded. */
+function Slot({
+  studio,
+  screen,
+  params,
+}: {
+  studio: string;
+  screen: string;
+  params: Record<string, string>;
+}) {
+  const slot = useRef<HTMLDivElement>(null);
+  const part = {
+    kind: "screen" as const,
+    id: screen,
+    props: { params },
+  };
+  const latest = useRef(part);
+  latest.current = part;
+  // Before it is painted, and before this place leaves the page with what is in it.
+  useLayoutEffect(() => {
+    if (slot.current === null) return;
+    showIn(slot.current, studio, latest.current);
+    return () => putAway(studio);
+  }, [studio]);
+  const mark = JSON.stringify(part);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the mark is the part's contents
+  useEffect(() => turnTo(studio, part), [mark]);
+  return <div ref={slot} className="h-full" />;
 }

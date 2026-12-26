@@ -12,8 +12,9 @@ import type {
 } from "@workstation/protocol";
 import { useSyncExternalStore } from "react";
 import { call, read, request } from "@/lib/api.ts";
-import { connect, FRAME, lookNow } from "./frame.ts";
+import { connect, lookNow } from "./frame.ts";
 import type { Added } from "./frame-words.ts";
+import { newFrame } from "./spare.ts";
 
 export type LoadedStudio = {
   info: StudioInfo;
@@ -178,9 +179,7 @@ const TELL_MS = 20_000;
 
 /** Runs a studio's script in a frame nobody sees, for what it adds to the app. */
 function whatItAdds(studio: StudioInfo, web: StudioWeb): Promise<Added> {
-  const frame = document.createElement("iframe");
-  frame.setAttribute("sandbox", FRAME.sandbox);
-  frame.src = FRAME.src;
+  const frame = newFrame();
   frame.hidden = true;
   let ended = () => {};
   return new Promise<Added>((resolve, reject) => {

@@ -1,11 +1,13 @@
 // A studio's screen, widget or card, drawn in a frame of its own (frame.ts). It shows once it is drawn, so it never
-// flashes.
+// flashes. A screen the person left may stay loaded out of sight (kept.ts): it is paused then, and what it says is not
+// acted on.
 import type { PagePart } from "@workstation/protocol";
 import { Button, ErrorLine } from "@workstation/ui";
 import {
   type ReactNode,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -13,8 +15,9 @@ import { call } from "@/lib/api.ts";
 import { DEFAULT_FONT } from "@/lib/fonts.ts";
 import { notify } from "@/state/notice.ts";
 import { usePreferences } from "@/state/preferences.tsx";
-import { connect, FRAME, lookNow } from "./frame.ts";
+import { connect, lookNow } from "./frame.ts";
 import type { FromFrame, StudioPart } from "./frame-words.ts";
+import { drop } from "./kept.ts";
 import {
   type LoadedStudio,
   listen,
@@ -29,6 +32,7 @@ import {
   setPointing,
   usePointing,
 } from "./selection.ts";
+import { takeFrame } from "./spare.ts";
 
 /** How long a frame may stay empty before the app says so. It is drawn all the same when it comes later. */
 const LATE_MS = 10_000;
@@ -41,6 +45,8 @@ const pressing = () => navigator.userActivation?.isActive !== false;
 export function StudioFrame(props: {
   studio: LoadedStudio;
   part: StudioPart;
+  /** Whether the person sees it. */
+  shown?: boolean;
   /** Drawn instead when it fails. */
   fallback?: ReactNode;
 }) {
@@ -59,10 +65,12 @@ export function StudioFrame(props: {
 function Frame({
   studio: { info, web },
   part,
+  shown = true,
   fallback,
   retry,
 }: Parameters<typeof StudioFrame>[0] & { retry: () => void }) {
-  const frame = useRef<HTMLIFrameElement>(null);
+  const place = useRef<HTMLDivElement>(null);
+  const [frame, setFrame] = useState<HTMLIFrameElement>();
   const link = useRef<ReturnType<typeof connect>>(undefined);
   const values = usePreferences().preferences?.values;
   const uiFont = String(values?.["appearance.uiFont"] ?? DEFAULT_FONT.ui);
@@ -71,8 +79,10 @@ function Frame({
   const [height, setHeight] = useState<number>();
   const [problem, setProblem] = useState<string>();
   const [late, setLate] = useState<string>();
-  const latest = useRef({ info, part, uiFont, codeFont });
-  latest.current = { info, part, uiFont, codeFont };
+  const latest = useRef({ info, part, uiFont, codeFont, shown });
+  latest.current = { info, part, uiFont, codeFont, shown };
+  /** What it last said is selected, for when it is in sight again. */
+  const selection = useRef<Selected>(undefined);
   const { kind } = part;
   const { id } = info;
 
@@ -87,6 +97,7 @@ function Frame({
 
   // A studio that nobody looks at rests: this says that someone does.
   useEffect(() => {
+    if (!shown) return;
     const look = () => {
       if (document.visibilityState === "visible")
         void call("POST", `/api/studios/${id}/open`);
@@ -98,12 +109,20 @@ function Frame({
       clearInterval(timer);
       document.removeEventListener("visibilitychange", look);
     };
-  }, [id]);
+  }, [id, shown]);
 
-  useEffect(() => {
-    const element = frame.current;
-    if (element === null || web === undefined) return;
+  // Before it is painted, so that whoever finds the screen finds its frame, too.
+  useLayoutEffect(() => {
+    if (place.current === null || web === undefined) return;
+    const { frame: element, ready } = takeFrame(place.current, kind);
+    element.style.visibility = "hidden";
     const hear = (said: Parameters<Parameters<typeof connect>[2]>[0]) => {
+      if (said.say === "select") selection.current = said;
+      if (!latest.current.shown) {
+        // Out of sight it moves nobody anywhere. One that breaks there opens anew.
+        if (said.say === "failed") drop(id);
+        if (!["drawn", "height", "error"].includes(said.say)) return;
+      }
       switch (said.say) {
         case "drawn":
           return setDrawn(true);
@@ -165,14 +184,17 @@ function Frame({
         };
       },
       hear,
+      ready,
     );
     link.current = made;
+    setFrame(element);
     const stop = listen(id, (type, data) =>
       made.tell({ say: "event", type, data }),
     );
     return () => {
       stop();
       made.end();
+      element.remove();
     };
   }, [id, web, kind, log]);
 
@@ -185,6 +207,13 @@ function Frame({
     }, LATE_MS);
     return () => clearTimeout(timer);
   }, [drawn, problem, log]);
+
+  // Last of what is told on leaving, and first on coming back.
+  useEffect(() => {
+    link.current?.show(shown);
+    if (shown && kind === "screen" && selection.current !== undefined)
+      selected(latest.current, selection.current);
+  }, [shown, kind]);
 
   const mark = JSON.stringify(part);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the mark is the part's contents
@@ -201,7 +230,7 @@ function Frame({
     return () => observer.disconnect();
   }, [uiFont, codeFont]);
 
-  const pointing = usePointing() && kind !== "card" && drawn;
+  const pointing = usePointing() && kind !== "card" && drawn && shown;
   useEffect(
     () => link.current?.tell({ say: "point", on: pointing }),
     [pointing],
@@ -219,31 +248,32 @@ function Frame({
             </Button>
           </div>
         ));
+  const empty = notice !== null;
+  useEffect(() => {
+    if (frame === undefined) return;
+    frame.title = info.name;
+    // A little wider than its place, with the same room inside: what sticks out of a list, such as the ground under
+    // the row the pointer is on, is not cut off.
+    frame.className = kind === "screen" ? "block w-full" : "-mx-2 block";
+    if (kind !== "screen") frame.style.width = "calc(100% + 1rem)";
+    frame.style.height = empty
+      ? "0"
+      : kind === "card"
+        ? `${height ?? 0}px`
+        : "100%";
+    frame.style.visibility = drawn ? "visible" : "hidden";
+    frame.style.colorScheme = document.documentElement.style.colorScheme;
+  });
   if (problem !== undefined) return notice;
   return (
     <>
       {notice}
-      <iframe
-        ref={frame}
-        {...FRAME}
-        // Core's `studio_screen` tool finds the screen's page by this name.
-        name={`studio-${kind}`}
-        title={info.name}
-        referrerPolicy="no-referrer"
-        // A little wider than its place, with the same room inside: what sticks out of a list, such as the ground under
-        // the row the pointer is on, is not cut off.
-        className={kind === "screen" ? "block w-full" : "-mx-2 block"}
-        style={{
-          ...(kind === "screen" ? {} : { width: "calc(100% + 1rem)" }),
-          height:
-            notice !== null ? 0 : kind === "card" ? (height ?? 0) : "100%",
-          visibility: drawn ? "visible" : "hidden",
-          colorScheme: document.documentElement.style.colorScheme,
-        }}
-      />
+      <div ref={place} className="contents" />
     </>
   );
 }
+
+type Selected = Extract<FromFrame, { say: "select" }> | undefined;
 
 /**
  * What a studio wants in the person's message box. Once sent it is their own word, so it is put there only by a press in
@@ -277,7 +307,7 @@ function picked(
 /** What the screen says is selected, for the person's next message. */
 function selected(
   { info, part }: { info: LoadedStudio["info"]; part: StudioPart },
-  { selection }: Extract<FromFrame, { say: "select" }>,
+  { selection }: NonNullable<Selected>,
 ): void {
   select(
     selection === undefined

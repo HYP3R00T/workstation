@@ -17,7 +17,7 @@ async function draw(name: string): Promise<string> {
   const root = createRoot(place);
   const own = name in ICONS || name.startsWith("emoji:");
   // The whole set is a file of its own, fetched when a widget wants more than a project's icons.
-  const all = own ? undefined : (await import("lucide-react")).icons;
+  const all = own ? undefined : (await import("every-icon")).icons;
   const Icon =
     all?.[componentName(name) as keyof typeof all] ?? all?.Square ?? undefined;
   flushSync(() =>

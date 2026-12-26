@@ -29,6 +29,7 @@
       "react": ["./node_modules/@types/react"],
       "react/jsx-runtime": ["./node_modules/@types/react/jsx-runtime"],
       "lucide-react": ["./node_modules/lucide-react"],
+      "every-icon": ["./node_modules/lucide-react"],
       "@workstation/ui": ["./node_modules/@workstation/ui/src"]
     }
   },

@@ -16,6 +16,7 @@ import type { ReactNode } from "react";
 import { useShortcut } from "@/commands/CommandProvider.tsx";
 import { readPreferences } from "@/features/preferences/ahead.ts";
 import { closeStudio } from "@/features/studios/runtime.ts";
+import { prepareFrame } from "@/features/studios/spare.ts";
 import { ahead } from "@/lib/ahead.ts";
 import { readAhead } from "@/lib/kept.ts";
 import { type Activity, useShell } from "@/state/shell.ts";
@@ -26,6 +27,7 @@ function readArea(activity: Activity): void {
   if (activity === "activity") readAhead(["/api/activity?count=500"]);
   if (activity === "usage") readAhead(["/api/usage/breakdown"]);
   if (activity === "schedules") readAhead(["/api/schedules"]);
+  if (activity === "studios") prepareFrame();
 }
 
 export function Rail({

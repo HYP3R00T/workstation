@@ -85,6 +85,16 @@ Over it lies a pill (`app/StudioPill.tsx`), the shortest way to its agent. The t
 
 The whole chat is a panel on the left, whose width is kept, and takes the pill's place with what was typed and attached, because both show the draft of the same conversation. On a phone it covers the studio. Both are one conversation: the coordinator of the studio's project, each time the studio is opened. The menu at the panel's top (`app/TalkMenu.tsx`) changes it to Athena or to a conversation of the studio's project, whoever started it, and to no other project's. It lists the five used last, and View more stretches it to all of them. Where an agent brought the person to the studio with `show`, its own conversation stays. Opening and closing the panel does not load the screen again.
 
+### Quick to open, and there when you come back
+
+- **The studios used last stay loaded.** On leaving one, its frame moves out of sight instead of closing (`kept.ts`, `KeptStudios.tsx`), so coming back takes a frame or two and finds the scrolling, the typed text and the open row as they were. The browser's `moveBefore` moves a frame without loading it again; where it is missing, studios open and close as before. Three stay besides the one on screen. Preferences, Studios & widgets changes it (`studios.keepLoaded`, none to eight), since each takes the memory of a small web page, about 70 MB. None stays while 90% of the computer's memory is in use.
+- **Out of sight a studio is paused.** Its page hears `visibilitychange` as in any browser, and sound and video stop. What it asks later than two seconds after it was left waits, and what happened meanwhile is told once when it is back, so that its process can rest. One that was built anew, switched off, or missed more than 200 events opens anew. It cannot open pages, select or put text in the message box.
+- **The first opening is prepared.** While the pointer is on Studios or on a studio's card, an empty frame is opened out of sight with the shared components in it (`spare.ts`). It belongs to no studio, and goes after a minute. A frame loads only what the studio's code names: React always, `@workstation/ui` and the icons when used.
+- **It shows whole.** A screen appears when its first answers are drawn, or after 250 ms, so there is no empty page first. `ctx.api.use` keeps the last answer of each route while the frame lives, shows it at once and reads it anew.
+- **Agents measure.** `studio_screen` says for each press when the screen first changed and when it was done, and which of the studio's answers took longer than 100 ms. The skill `build-studio` says what quick means and how a studio is laid out as an app.
+
+Reading a studio's data before its screen opens was left out: the question goes out about 60 ms after the click, and Core cannot know which routes a screen will ask.
+
 ## Working together
 
 A tool with `action` is something the person can do too, with the same code: a button on a screen (`ctx.actions.Button`), a call from a screen (`ctx.actions.run`), and a command in the palette when it needs no argument. There is no second list of what the person can do, so an agent is never behind. The line at the foot of the window says what came of it.

@@ -88,7 +88,30 @@ async function answer(
   }
 }
 
-/** Starts the page in `frame` and hears what it says. Returns how to tell it more, and what ends it. */
+/** How long a studio the person left may finish what it began, such as saving a draft, before its questions wait. */
+const FINISH_MS = 2_000;
+/** The most events kept for a studio out of sight. One with more is not worth keeping: it opens anew. */
+const MOST_HELD = 200;
+
+/**
+ * What the app has to tell a studio out of sight. Of what only says how things are now the newest is enough, and "your
+ * data changed" is news once.
+ */
+export function holdFor(held: ToFrame[], message: ToFrame): ToFrame[] {
+  const same = (other: ToFrame) =>
+    message.say === "event"
+      ? message.type === "data" &&
+        other.say === "event" &&
+        other.type === "data" &&
+        JSON.stringify(other.data) === JSON.stringify(message.data)
+      : other.say === message.say;
+  return [...held.filter((other) => !same(other)), message];
+}
+
+/**
+ * Starts the page in `frame` and hears what it says. `ready` says that its page is open already (spare.ts). Returns how
+ * to tell it more, and what ends it.
+ */
 export function connect(
   frame: HTMLIFrameElement,
   start: () => {
@@ -98,15 +121,22 @@ export function connect(
     part?: StudioPart;
   },
   hear: (said: Exclude<FromFrame, Ask>) => void,
+  ready = false,
 ): {
   tell: (message: ToFrame) => void;
+  /** Tells it that it is out of sight, or in sight again. Out of sight it asks nothing of Core, so the studio can rest. */
+  show: (on: boolean) => void;
   /** Why nothing is drawn yet. */
   waits: () => string;
   end: () => void;
 } {
   let port: MessagePort | undefined;
   let waits = "Its page did not open.";
-  let loads = 0;
+  let loads = ready ? 1 : 0;
+  /** What waits until it is in sight again. */
+  let held: ToFrame[] | undefined;
+  let asks: (() => void)[] = [];
+  let leftAt = 0;
   const end = () => {
     window.removeEventListener("message", onMessage);
     frame.removeEventListener("load", onLoad);
@@ -115,6 +145,9 @@ export function connect(
   };
   const onMessage = ({ source, data }: MessageEvent) => {
     if (source !== frame.contentWindow || data !== "studio-frame") return;
+    begin();
+  };
+  const begin = () => {
     // Once: a page it goes to later gets nothing.
     window.removeEventListener("message", onMessage);
     const { studio, web, look, part } = start();
@@ -125,15 +158,18 @@ export function connect(
       if (said.say === "added") waits = "It started, but drew nothing.";
       if (said.say !== "ask") return hear(said);
       const { id } = said;
-      void answer(studio.id, web.media, said).then(
-        (value) => port?.postMessage({ say: "answer", id, value }),
-        (error: unknown) =>
-          port?.postMessage({
-            say: "answer",
-            id,
-            problem: error instanceof Error ? error.message : String(error),
-          }),
-      );
+      const ask = () =>
+        void answer(studio.id, web.media, said).then(
+          (value) => port?.postMessage({ say: "answer", id, value }),
+          (error: unknown) =>
+            port?.postMessage({
+              say: "answer",
+              id,
+              problem: error instanceof Error ? error.message : String(error),
+            }),
+        );
+      if (held !== undefined && Date.now() - leftAt > FINISH_MS) asks.push(ask);
+      else ask();
     };
     // It has an origin of its own that no address names.
     frame.contentWindow?.postMessage("start", "*", [channel.port2]);
@@ -151,10 +187,33 @@ export function connect(
     end();
     hear({ say: "failed", problem: "It tried to open another page." });
   };
-  window.addEventListener("message", onMessage);
   frame.addEventListener("load", onLoad);
+  if (ready) begin();
+  else window.addEventListener("message", onMessage);
   return {
-    tell: (message) => port?.postMessage(message),
+    tell: (message) => {
+      if (held === undefined) return port?.postMessage(message);
+      held = holdFor(held, message);
+      if (held.length > MOST_HELD)
+        hear({
+          say: "failed",
+          problem: "Too much happened while it was away.",
+        });
+    },
+    show: (on) => {
+      if (on === (held === undefined)) return;
+      port?.postMessage({ say: "shown", on } satisfies ToFrame);
+      if (!on) {
+        held = [];
+        leftAt = Date.now();
+        return;
+      }
+      const [messages, waiting] = [held ?? [], asks];
+      held = undefined;
+      asks = [];
+      for (const message of messages) port?.postMessage(message);
+      for (const ask of waiting) ask();
+    },
     waits: () => waits,
     end,
   };
