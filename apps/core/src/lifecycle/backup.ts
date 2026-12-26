@@ -1,7 +1,7 @@
 // Backups: one file with the owner's folder, a consistent copy of the conversation store, and what is worth keeping of
 // this computer's own folder. Secrets go in as they are stored, encrypted, and their key does not; sign-ins, the owner
 // token and settings for this computer are left out. Putting one back is restore.ts.
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream, existsSync } from "node:fs";
 import {
@@ -28,6 +28,7 @@ import { copyDatabase, STUDIO_DATABASE } from "../storage/database-copy.ts";
 import { flush } from "../storage/flush.ts";
 import { copyHistory } from "../storage/history.ts";
 import type { DataFolder, Home } from "../storage/home.ts";
+import { gzipTo } from "./gzip.ts";
 
 const FORMAT = 1;
 export const STORE = "durable.sqlite";
@@ -77,6 +78,42 @@ const tar = (args: readonly string[]) =>
     maxBuffer: 4 * 1024 * 1024,
     env: { ...process.env, LC_ALL: "C" },
   });
+
+/**
+ * How many processor cores compress. The owner waits for an update, with Core stopped; the others are made while the
+ * owner works. Node's thread pool has four.
+ */
+const coresFor = (kind: BackupKind | undefined) => (kind === "update" ? 4 : 2);
+
+/** Runs tar and writes the archive it makes, compressed, to the new file `to`. */
+async function pack(
+  args: readonly string[],
+  to: string,
+  cores: number,
+): Promise<void> {
+  const child = spawn(needSystemProgram("tar"), ["-cf", "-", ...args], {
+    stdio: ["ignore", "pipe", "pipe"],
+    env: { ...process.env, LC_ALL: "C" },
+  });
+  let said = "";
+  child.stderr.setEncoding("utf8").on("data", (text: string) => {
+    // It may name every file that changed.
+    said = (said + text).slice(-64 * 1024);
+  });
+  const ended = new Promise<number | null>((done, fail) => {
+    child.on("error", fail).on("close", done);
+  });
+  // When writing fails, tar's output closes, and tar ends by itself.
+  const [written, code] = await Promise.allSettled([
+    gzipTo(child.stdout, to, cores),
+    ended,
+  ]);
+  if (written.status === "rejected") throw written.reason;
+  if (code.status === "rejected") throw code.reason;
+  // 1 says that a file changed or went while it was read.
+  if (code.value !== 0 && code.value !== 1)
+    throw new Error(said || `tar ended with ${code.value ?? "a signal"}.`);
+}
 
 /** The backups in a folder, newest first. */
 export async function listBackups(folder: string): Promise<BackupFile[]> {
@@ -214,30 +251,30 @@ export async function makeBackup(options: {
     for (let count = 2; existsSync(join(into, name)); count++)
       name = `${start}-${count}.tar.gz`;
     const part = join(stage, "part");
-    await tar([
-      "-czf",
+    await pack(
+      [
+        "-C",
+        stage,
+        MANIFEST,
+        ...(kept ? [STORE] : []),
+        "machine",
+        "-C",
+        copies,
+        ...databases.map((path) => join(folder, path)),
+        "-C",
+        dirname(data.root),
+        "--no-recursion",
+        // A file that changes or goes while it is read does not spoil the rest.
+        "--warning=no-file-changed",
+        "--ignore-failed-read",
+        "--null",
+        "--verbatim-files-from",
+        "-T",
+        join(stage, "list"),
+      ],
       part,
-      "-C",
-      stage,
-      MANIFEST,
-      ...(kept ? [STORE] : []),
-      "machine",
-      "-C",
-      copies,
-      ...databases.map((path) => join(folder, path)),
-      "-C",
-      dirname(data.root),
-      "--no-recursion",
-      // A file that changes or goes while it is read does not spoil the rest.
-      "--warning=no-file-changed",
-      "--ignore-failed-read",
-      "--null",
-      "--verbatim-files-from",
-      "-T",
-      join(stage, "list"),
-    ]).catch((error: { code?: number; stderr?: string }) => {
-      if (error.code !== 1) throw new Error(error.stderr || String(error));
-    });
+      coresFor(kind),
+    );
     await chmod(part, 0o600);
     // On the disk before anything counts on it.
     const written = await open(part, "r+");
