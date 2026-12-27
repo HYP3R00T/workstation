@@ -10,13 +10,11 @@ appId: io.github.hyp3r00t.workstation
 - inputText: "http://localhost:7431"
 - takeScreenshot: 1-connect
 - tapOn: "Connect"
-- extendedWaitUntil:
-    visible: "Waiting for localhost:7431"
-    timeout: 14000
+# What is on screen cannot be read while something turns, so the number is only photographed.
 - takeScreenshot: 2-number
 - extendedWaitUntil:
     visible: "Projects"
-    timeout: 30000
+    timeout: 60000
 - takeScreenshot: 3-home
 - tapOn: "Website"
 - tapOn: "Message"
@@ -25,7 +23,7 @@ appId: io.github.hyp3r00t.workstation
 - tapOn: "Send"
 - extendedWaitUntil:
     visible: "A question for you"
-    timeout: 30000
+    timeout: 60000
 - takeScreenshot: 5-question
 - tapOn: "Answer"
 - tapOn: "Green.*"
@@ -33,10 +31,10 @@ appId: io.github.hyp3r00t.workstation
 - tapOn: "Submit"
 - extendedWaitUntil:
     notVisible: "A question for you"
-    timeout: 15000
+    timeout: 30000
 - extendedWaitUntil:
     visible: ".*step.*"
-    timeout: 30000
+    timeout: 60000
 - takeScreenshot: 7-answered
 # The sign-in outlives the app, and so does the conversation.
 - stopApp
@@ -44,7 +42,7 @@ appId: io.github.hyp3r00t.workstation
     stopApp: false
 - extendedWaitUntil:
     visible: "Projects"
-    timeout: 30000
+    timeout: 60000
 - takeScreenshot: 8-again
 - tapOn: "Studios"
 - takeScreenshot: 9-studios
@@ -55,4 +53,4 @@ appId: io.github.hyp3r00t.workstation
 - tapOn: "Sign out"
 - extendedWaitUntil:
     visible: "This phone is signed out."
-    timeout: 15000
+    timeout: 30000

@@ -87,11 +87,11 @@ for await (const part of events.body.pipeThrough(new TextDecoderStream())) {
     for (const { id, code } of event.asks ?? []) {
       if (allowed.has(id)) continue;
       allowed.add(id);
-      // Long enough for the trial to find the number on the phone.
+      // Long enough for a picture of the number on the phone.
       setTimeout(async () => {
         await post(`/api/sign-in-asks/${id}/allow`, {});
         console.log(`allowed ${code}`);
-      }, 15_000);
+      }, 8000);
     }
   }
 }
