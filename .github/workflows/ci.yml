@@ -31,6 +31,28 @@ jobs:
       - name: Run prek checks
         uses: j178/prek-action@v3.1.2
 
+  # The merge releases what the files say, so a change of the app needs a version that is not out yet.
+  version:
+    name: Version
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - name: Set up tools
+        uses: jdx/mise-action@v5
+        with:
+          install_args: node git-cliff
+      - name: Check the version
+        run: |
+          changed=$(git cliff --unreleased --context |
+            jq '[.[].commits[] | select(.breaking or .group != "outside")] | length')
+          [ "$changed" = 0 ] || node apps/core/src/cli/raise-version.ts --check
+
   # The whole suite, so that the computer it is written on need not run it. The log lists each test (↓: skipped), and
   # docs/development.md says why those are.
   tests:

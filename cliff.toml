@@ -1,5 +1,6 @@
-# What the commits say of a release: which number goes up, whether the app changed, and the notes (https://git-cliff.org).
-# .github/workflows/release.yml goes by it. `git cliff --unreleased` shows the notes of the next dev version.
+# What the commits say of a release: its notes, and whether the app changed (https://git-cliff.org). The workflows go by it,
+# and Core reads the headings for which number goes up (calledFor in apps/core/src/shared/version.ts).
+# `git cliff --unreleased` shows the notes of the next dev version.
 [changelog]
 # On GitHub `@name` calls that person, and `<` begins HTML.
 body = '''
@@ -49,11 +50,7 @@ commit_parsers = [
   { message = "^feat", group = "feat" },
   { message = "^fix", group = "fix" },
   { message = "^perf", group = "perf" },
-  # These change nothing in the app, so they make no release by themselves.
+  # These change nothing in the app, so a pull request with only these needs no new version.
   { message = "^(docs|test|ci|chore|style)\\b", group = "outside" },
   { message = ".*", group = "inside" },
 ]
-
-[bump]
-# Before 1.0 a breaking change raises the middle number. A feature raises it always, all else the last one.
-breaking_always_bump_major = false

@@ -1,0 +1,96 @@
+# What a release has for computers: Core with its page, the desktop app, and the desktop app as the download for a new
+# computer. Called by release.yml, with a commit whose package.json files say the version.
+name: Release for computers
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+      commit:
+        type: string
+        required: true
+      keep:
+        description: Whether to keep the files, as the artifact `computer`.
+        type: boolean
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux
+    # An older system than most: what is compiled here then runs on newer ones too.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        # Unlike the usual one, it stops when a part of a pipe fails.
+        shell: bash
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - name: Set up tools
+        uses: jdx/mise-action@v5
+        with:
+          install_args: node pnpm
+      - name: Install packages
+        run: pnpm install --frozen-lockfile
+      - name: Check types
+        run: pnpm -r typecheck
+      - name: Build the page
+        run: pnpm --filter @workstation/web build
+      # The app first, then Core's package, which names the app's checksum, then the download for a new computer, which
+      # names Core's.
+      - name: Make the files
+        env:
+          VERSION: ${{ inputs.version }}
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          out="$RUNNER_TEMP/release"
+          mkdir -p "$out/files"
+          at="https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION"
+          core="workstation-$VERSION-linux-x64.tar.gz"
+          desktop="workstation-desktop-$VERSION-linux-x64.tar.gz"
+          installer="workstation-installer-$VERSION-linux-x64.tar.gz"
+
+          node apps/desktop/scripts/pack.ts --to "$out/desktop"
+          mv "$out"/desktop/*.tar.gz "$out/files/$desktop"
+          node apps/core/src/cli/pack.ts --to "$out/core/workstation" --file --release --commit "$COMMIT" \
+            --subject="$(git log -1 --format=%s)" --desktop "$out/files/$desktop" --desktop-url "$at/$desktop"
+          mv "$out"/core/*.tar.gz "$out/files/$core"
+          node apps/desktop/scripts/pack.ts --to "$out/installer" --core "$out/files/$core" --core-url "$at/$core"
+          mv "$out"/installer/*.tar.gz "$out/files/$installer"
+      - name: Start what was made, on an empty home
+        run: |
+          home=$(mktemp -d)
+          env --ignore-environment PATH="$PATH" HOME="$home" LANG=C.UTF-8 WORKSTATION_HOME="$home/machine" \
+            WORKSTATION_WEB_PORT=17432 WORKSTATION_SCRIPTED=1 \
+            "$RUNNER_TEMP/release/core/workstation/bin/workstation" run --port 17431 &
+          trap 'kill -KILL %1' EXIT
+          page=http://127.0.0.1:17431
+          curl --silent --show-error --fail --retry 60 --retry-delay 1 --retry-connrefused "$page" --output "$home/page"
+          # Each file the page names is there, and is not the page again.
+          grep -oE '(src|href)="/[^"]+"' "$home/page" | cut -d'"' -f2 > "$home/names"
+          grep -q '\.js$' "$home/names"
+          while read -r name; do
+            type=$(curl --silent --show-error --fail --output "$home/file" --write-out '%{content_type}' "$page$name")
+            if [[ $type == *html* ]]; then
+              echo "::error::The page's $name did not come."
+              exit 1
+            fi
+          done < "$home/names"
+          echo "It runs."
+      - name: Keep the files
+        if: inputs.keep
+        uses: actions/upload-artifact@v7
+        with:
+          name: computer
+          path: ${{ runner.temp }}/release/files
+          retention-days: 3
+          compression-level: 0
