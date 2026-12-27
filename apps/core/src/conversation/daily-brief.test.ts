@@ -50,7 +50,7 @@ test("it says where to start and suggests, and only the owner's yes makes a task
     // The scripted model answers what the conversation it reads says.
     const answer = {
       order: [],
-      start: { ref: "T1", line: "Start with the weeds", why: "They grow." },
+      start: { ref: "T1", line: "Start with the weeds.", why: "They grow." },
       tasks: [
         { text: "Buy seeds", from: `C${athena}` },
         { text: "Dig", from: `C${athena}` },
@@ -80,6 +80,7 @@ test("it says where to start and suggests, and only the owner's yes makes a task
     assert.match(seen, /not to be suggested:\n- A pond/);
     const { brief, items } = await tasks();
     assert.equal(brief?.start?.key, id);
+    assert.equal(brief?.start?.line, "Start with the weeds");
     assert.deepEqual(
       brief?.suggestions.map(({ text }) => text),
       ["Buy seeds", "Dig"],

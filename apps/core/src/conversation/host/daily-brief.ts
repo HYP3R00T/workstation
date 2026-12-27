@@ -240,7 +240,14 @@ export class DailyBrief extends HostPart {
       ],
       ...(start === undefined || key === undefined
         ? {}
-        : { start: { key, line: start.line, why: start.why } }),
+        : {
+            start: {
+              key,
+              // It is a heading.
+              line: start.line.replace(/\.$/, ""),
+              why: start.why,
+            },
+          }),
       suggestions: answer.tasks
         .flatMap((task) => {
           // One without a source the model was shown is made up.

@@ -72,7 +72,7 @@ const PROMPT_DEFAULTS = [
       "Order what needs them: first what others wait for or what gets worse by waiting, then what is quick. Choose the one thing to start with, from N, or from T when nothing needs them.",
       "Suggest a task only for something the owner said they want or must do, that is not done, not in their tasks and not turned down before. Never something an agent proposed or is doing already. None is a good answer.",
       "Write short, plain and in the owner's language, without praise.",
-      'Answer with only a JSON object: {"order": ["N2", "N1"], "start": {"ref": "N2", "line": "Start with …", at most 8 words, "why": the reason in one sentence}, "tasks": at most 3 of {"text": what to do in one sentence, "from": "C12", the conversation it comes from}}. Leave "start" out when there is neither N nor T.',
+      'Answer with only a JSON object: {"order": ["N2", "N1"], "start": {"ref": "N2", "line": "Start with …", at most 8 words and no full stop, "why": the reason in one sentence}, "tasks": at most 3 of {"text": what to do in one sentence, "from": "C12", the conversation it comes from}}. Leave "start" out when there is neither N nor T.',
     ].join("\n"),
   },
   {
