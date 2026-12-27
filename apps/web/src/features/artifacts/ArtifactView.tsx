@@ -60,7 +60,8 @@ export function ArtifactView({
   /** There is a chat to say something in about it. */
   canPoint?: boolean;
   onBack?: (() => void) | undefined;
-  onClose: () => void;
+  /** Left out where what is around it closes it. */
+  onClose?: () => void;
   /** Goes back to the chat, where this lies over it. */
   onLeave?: () => void;
 }) {
@@ -190,9 +191,11 @@ export function ArtifactView({
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <IconButton label="Close" onClick={onClose}>
-              <XIcon />
-            </IconButton>
+            {onClose === undefined ? null : (
+              <IconButton label="Close" onClick={onClose}>
+                <XIcon />
+              </IconButton>
+            )}
           </>
         }
       />

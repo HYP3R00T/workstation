@@ -17,7 +17,8 @@ export type Place =
   | { kind: "preferences"; tab: PreferenceTab; project?: string }
   | { kind: "studios"; view?: StudioView }
   | { kind: "project"; projectId: string; tab: ProjectTab }
-  | { kind: "conversation"; id: number }
+  /** `beside` stands on its right. */
+  | { kind: "conversation"; id: number; beside?: number }
   | { kind: "athena" }
   | { kind: "new"; sectionId?: string };
 
@@ -63,7 +64,7 @@ export function hashOf(place: Place): string {
     case "project":
       return `#/projects/${enc(place.projectId)}/${place.tab}`;
     case "conversation":
-      return `#/c/${place.id}`;
+      return `#/c/${place.id}${place.beside === undefined ? "" : `?beside=${place.beside}`}`;
     case "athena":
       return "#/athena";
     case "new":
@@ -109,7 +110,11 @@ export function placeOf(hash: string): Place | undefined {
       tab: third === "board" ? "board" : "overview",
     };
   if (first === "c" && second !== undefined && /^\d+$/.test(second))
-    return { kind: "conversation", id: Number(second) };
+    return {
+      kind: "conversation",
+      id: Number(second),
+      ...(/^beside=\d+$/.test(query) ? { beside: Number(query.slice(7)) } : {}),
+    };
   if (first === "athena") return { kind: "athena" };
   if (first === "new")
     return second === undefined

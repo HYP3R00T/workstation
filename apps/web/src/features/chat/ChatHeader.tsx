@@ -36,12 +36,19 @@ export function coordinatorProfile({
 const TITLE_BAR = "flex h-11 shrink-0 items-center gap-2 px-4";
 
 /** The title bar of a conversation not started yet. */
-export function DraftHeader({ title }: { title: ReactNode }) {
+export function DraftHeader({
+  title,
+  controls,
+}: {
+  title: ReactNode;
+  controls?: ReactNode;
+}) {
   return (
     <header className={TITLE_BAR}>
       <PageStart />
       <SquarePenIcon className="size-4 shrink-0 text-muted-foreground" />
       <h1 className="truncate text-sm font-medium">{title}</h1>
+      <TitleControls>{controls}</TitleControls>
     </header>
   );
 }
@@ -51,14 +58,16 @@ export function ChatHeader({
   agent,
   skills,
   onDropAgent,
-  canOpen,
+  controls,
+  beside,
 }: {
   conversation: Conversation;
   agent: ActiveAgent | undefined;
   skills: ComponentProps<typeof AgentChips>["skills"];
   onDropAgent: () => void;
-  /** The project's name opens its overview; not where the conversation is only a part of the view. */
-  canOpen: boolean;
+  controls: ReactNode;
+  /** It stands beside its project's Lead: only its own title shows. */
+  beside: boolean;
 }) {
   const place = placeOf(conversation.workspace, conversation.conversationId);
   const profile = coordinatorProfile(conversation);
@@ -68,35 +77,30 @@ export function ChatHeader({
       <PageStart />
       {profile !== undefined && conversation.workspace !== undefined ? (
         <CoordinatorFace workspace={conversation.workspace} />
-      ) : place.project !== undefined ? (
+      ) : place.project !== undefined && !beside ? (
         <span className="flex shrink-0 [&_svg]:size-4">
           <ProjectIcon icon={place.project.icon} color={place.project.color} />
         </span>
       ) : (
         <MessageSquareIcon className="size-4 shrink-0 text-muted-foreground" />
       )}
-      {place.project === undefined ? null : (
+      {place.project === undefined || beside ? null : (
         <>
-          {!canOpen ? (
-            <span className="truncate text-sm text-muted-foreground">
-              {place.project.name}
-            </span>
-          ) : (
-            <button
-              type="button"
-              onClick={() =>
-                place.project !== undefined &&
-                openProjectPage(place.project.id, "overview")
-              }
-              className="truncate rounded-sm text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {place.project.name}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() =>
+              place.project !== undefined &&
+              openProjectPage(place.project.id, "overview")
+            }
+            className="truncate rounded-sm text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {place.project.name}
+          </button>
           <span className="text-sm text-muted-foreground/60">/</span>
         </>
       )}
-      {place.section === undefined ||
+      {beside ||
+      place.section === undefined ||
       (place.project !== undefined &&
         sectionCount(conversation.workspace, place.project.id) < 2) ? null : (
         <>
@@ -109,7 +113,11 @@ export function ChatHeader({
         </>
       )}
       <h1 className="truncate text-sm font-medium">
-        {profile?.name ?? place.conversation?.title ?? "Conversation"}
+        {profile?.name ??
+          (place.conversation?.coordinatorOf === undefined
+            ? place.conversation?.title
+            : "Lead") ??
+          "Conversation"}
       </h1>
       <AgentChips agent={agent} skills={skills} onDrop={onDropAgent} />
       <TitleControls
@@ -125,7 +133,9 @@ export function ChatHeader({
               }
             : undefined
         }
-      />
+      >
+        {controls}
+      </TitleControls>
     </header>
   );
 }

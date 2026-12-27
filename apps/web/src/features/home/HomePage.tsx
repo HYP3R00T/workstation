@@ -39,18 +39,13 @@ export function HomeBackdrop() {
 export function HomePage({
   workspace,
   providers,
-  onOpen: open,
+  onOpen,
 }: {
   workspace: Workspace | undefined;
   providers: ProviderState | undefined;
   onOpen: (id: number) => void;
 }) {
-  // What Home opens shows under Projects.
   const shell = useShell();
-  const onOpen = (id: number) => {
-    shell.selectActivity("conversations");
-    open(id);
-  };
   const home = useHome();
   const { run } = useCommands();
   const paletteKey = useShortcut("palette.show");

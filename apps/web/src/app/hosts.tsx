@@ -1,6 +1,7 @@
 // Parts of the window that show themselves when asked for from anywhere: studios and a project's settings.
 
-import { useEffect, useMemo, useRef } from "react";
+import type { Workspace } from "@workstation/protocol";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useRegisterCommands } from "@/commands/CommandProvider.tsx";
 import type { Command } from "@/commands/registry.ts";
 import { revealSetting, searchEntries } from "@/features/preferences/search.ts";
@@ -11,13 +12,13 @@ import {
   refreshStudios,
   setStudioNavigator,
   setStudioView,
+  studioInView,
   useStudios,
 } from "@/features/studios/runtime.ts";
-import { runInTerminal } from "@/features/terminal/panel.ts";
+import { runInTerminal } from "@/features/terminal/terminals.ts";
 import { request } from "@/lib/api.ts";
 import { conversationPlace, offerMessage } from "@/state/message-drafts.ts";
 import { useMode } from "@/state/mode.ts";
-import { useProjectPage } from "@/state/project-page.ts";
 import {
   closeProjectSettings,
   openProjectSettings,
@@ -25,65 +26,72 @@ import {
   useProjectSettingsTarget,
 } from "@/state/project-settings.ts";
 import { useShell } from "@/state/shell.ts";
+import { onScreen, showStudio, spaceIn, spaceKey } from "@/state/tab-moves.ts";
+import {
+  changeSpace,
+  openConversation,
+  openHere,
+  openStudioIn,
+  tabsNow,
+  useSpace,
+} from "@/state/tabs.ts";
+import { usedSide } from "@/state/used-side.ts";
 import { placeOf } from "@/state/workspace.ts";
-import type { Conversation } from "./App.tsx";
 import { focusChatInput } from "./commands.ts";
+import type { Conversation } from "./talk.ts";
 
-/** Loads the studios' screens once, opens a studio's screen in the main area, and offers what studios do as commands. */
+/** Loads the studios' screens once, opens a studio beside its project's chat, and offers what studios do as commands. */
 export function StudiosHost({
-  conversation,
-  onShowChat,
-  stays,
+  workspace,
 }: {
-  conversation: Conversation;
-  /** Opens the chat beside the studio. */
-  onShowChat: () => void;
-  /** Set to the studio an agent showed: the chat stays with that agent (StudioStage.tsx). */
-  stays: { current: string | undefined };
+  workspace: Workspace | undefined;
 }) {
-  const shell = useShell();
-  const latest = useRef(conversation);
-  latest.current = conversation;
-  // Read the studios once: the shell changes on most renders, and reading again on each one made a loop (a new list
-  // re-renders the app, which made a new shell).
+  const latest = useRef(workspace);
+  latest.current = workspace;
   useEffect(() => void refreshStudios(), []);
   useEffect(() => {
     setStudioNavigator(
-      () => {
-        shell.closePreferences();
-        shell.selectActivity("studios");
-        stays.current = undefined;
-      },
+      (view) => openStudioIn(view.studio),
       (studio, id, draft) => {
-        const { select, workspace } = latest.current;
-        select(id);
-        onShowChat();
+        openHere(id);
         // Only its own conversations get its text: one just made may not be listed yet.
-        const { conversation, project } = placeOf(workspace, id);
+        const { conversation, project } = placeOf(latest.current, id);
         if (
           draft === undefined ||
           (conversation !== undefined && project?.studio !== studio)
         )
           return;
         offerMessage(conversationPlace(id), draft);
+        usedSide.set("left");
         setTimeout(focusChatInput, 0);
       },
     );
     // An agent shows a screen: only where the person is with that agent or in that studio, and their chat stays.
     onStudioShown((view, conversationId) => {
       if (document.visibilityState !== "visible") return;
-      const inStudio =
-        document.querySelector(`[data-studio="${view.studio}"]`) !== null;
-      if (!inStudio && latest.current.selected !== conversationId) return;
+      const key = spaceKey(tabsNow());
+      if (key === undefined) return;
+      const space = spaceIn(tabsNow(), key);
+      const inStudio = space.studio === view.studio;
+      if (!inStudio && !onScreen(space, false).includes(conversationId)) return;
       setStudioView(view);
-      if (inStudio) return;
-      stays.current = view.studio;
-      shell.closePreferences();
-      shell.selectActivity("studios");
-      onShowChat();
+      if (!inStudio) openStudioIn(view.studio, { key });
     });
-  }, [shell, onShowChat, stays]);
+  }, []);
   const { list, loaded } = useStudios();
+  // The studio of the tab in view is the one on screen. One that was switched off or removed leaves it.
+  const place = useSpace();
+  const studio = place?.space.studio;
+  const key = place?.key;
+  useLayoutEffect(() => studioInView(studio), [studio]);
+  const gone =
+    list !== undefined &&
+    studio !== undefined &&
+    !list.studios.some((item) => item.id === studio && item.enabled);
+  useEffect(() => {
+    if (gone && key !== undefined)
+      changeSpace(key, (space) => showStudio(space, undefined));
+  }, [gone, key]);
   const commands = useMemo<Command[]>(
     () =>
       (list?.studios ?? [])
@@ -125,7 +133,7 @@ export function StudiosHost({
               run: async () => {
                 if (screen !== undefined)
                   return openStudio({ studio: studio.id, screen, params: {} });
-                const sectionId = latest.current.workspace?.sections.find(
+                const sectionId = latest.current?.sections.find(
                   (item) =>
                     studio.projectId !== undefined &&
                     item.projectId === studio.projectId,
@@ -139,7 +147,7 @@ export function StudiosHost({
                   },
                 );
                 if (!answer.ok) throw new Error(answer.problem);
-                latest.current.select(answer.value.id);
+                openConversation(answer.value.id);
               },
             }),
           ),
@@ -166,20 +174,14 @@ export function ProjectSettingsHost({
   useEffect(() => {
     if (projectId !== undefined && !inPreferences) shell.openPreferences();
   }, [asked]);
-  // A project page newly opened in the main area takes the place of Preferences. This lives here, not in the side
-  // list, which mounts afresh with each view and would close Preferences opened over a project page.
-  const board = useProjectPage();
-  useEffect(() => {
-    if (board !== undefined) shellRef.current.closePreferences();
-  }, [board]);
   // Leaving Preferences closes the project's page too.
   useEffect(() => {
     if (!inPreferences) closeProjectSettings();
   }, [inPreferences]);
-  const current = placeOf(
-    conversation.workspace,
-    conversation.conversationId,
-  ).project;
+  const key = useSpace()?.key;
+  const current = conversation.workspace?.projects.find(
+    (item) => item.id === key,
+  );
   const projects = conversation.workspace?.projects;
   const { mode } = useMode();
   const commands = useMemo<Command[]>(

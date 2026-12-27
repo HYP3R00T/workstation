@@ -10,16 +10,20 @@ import { askToStopEverything } from "@/components/StopEverything.tsx";
 import { signOut } from "@/features/account/sign-out.ts";
 import type { QuickPick } from "@/features/models/QuickPicks.tsx";
 import { openShortcutSheet } from "@/features/palette/ShortcutSheet.tsx";
-import { toggleTerminal } from "@/features/terminal/panel.ts";
 import { here } from "@/lib/here.ts";
 import { activeTheme } from "@/lib/theme.ts";
 import { useOnClaudeCode } from "@/state/mode.ts";
 import { usePreferences } from "@/state/preferences.tsx";
 import { type Shell, useShell } from "@/state/shell.ts";
+import { usedSide } from "@/state/used-side.ts";
 
-/** Focus the chat's message box. */
+/** Focus the message box last used: of two conversations side by side, the one the person is with. */
 export function focusChatInput(): void {
-  document.querySelector<HTMLElement>('[data-focus="chatInput"]')?.focus();
+  const box = '[data-focus="chatInput"]';
+  const own = document.querySelector<HTMLElement>(
+    `[data-side="${usedSide.get()}"] ${box}`,
+  );
+  (own ?? document.querySelector<HTMLElement>(box))?.focus();
 }
 
 /** The model and thinking rows for the conversation in view, set by the app while it renders. */
@@ -37,27 +41,15 @@ const preferencesRef: {
 export function AppCommands({
   onSelectTheme,
   onQuickPick,
-  onOpenCoordinator,
-  onOpenCoordinatorSide,
-  coordinatorName = "the coordinator",
 }: {
   onSelectTheme: () => void;
   onQuickPick: (pick: QuickPick) => void;
-  onOpenCoordinator: (shell: Shell) => void;
-  onOpenCoordinatorSide: (shell: Shell) => void;
-  /** The coordinator's own name, for its command. */
-  coordinatorName?: string;
 }) {
   const shell = useShell();
   preferencesRef.current = usePreferences();
   const onClaudeCode = useOnClaudeCode();
   const { setPaletteOpen } = useCommands();
-  useContextKey("primaryExpanded", shell.isOpen("primary"));
-  useContextKey("secondaryOpen", shell.isOpen("secondary"));
-  useContextKey("activity", shell.activity);
-  useContextKey("rightPaneOpen", shell.isOpen("right"));
   useContextKey("settingsOpen", shell.preferencesTab !== undefined);
-  useContextKey("narrow", shell.narrow);
 
   const commands = useMemo<Command[]>(
     () => [
@@ -71,53 +63,11 @@ export function AppCommands({
         run: () => setPaletteOpen(true),
       },
       {
-        id: "coordinator.toggle",
-        keywords: "assistant chat agent panel",
-        title: `Open ${coordinatorName}`,
-        category: "General",
-        keys: [{ key: "Mod+I" }],
-        worksWhileTyping: true,
-        run: () => {
-          if (shellRef.current !== undefined)
-            onOpenCoordinator(shellRef.current);
-        },
-      },
-      {
-        id: "coordinator.openSide",
-        keywords: "assistant split pane beside side by side",
-        title: `Open ${coordinatorName} beside what is on screen`,
-        category: "General",
-        keys: [{ key: "Mod+J" }],
-        worksWhileTyping: true,
-        run: () => {
-          if (shellRef.current !== undefined)
-            onOpenCoordinatorSide(shellRef.current);
-        },
-      },
-      {
         id: "work.stopEverything",
         keywords: "halt cancel abort kill all agents workers commands",
         title: "Stop everything",
         category: "General",
         run: askToStopEverything,
-      },
-      {
-        id: "view.togglePrimarySidebar",
-        keywords: "collapse navigation left side",
-        title: "Expand or shrink the primary sidebar",
-        category: "View",
-        keys: [{ key: "Mod+B" }],
-        worksWhileTyping: true,
-        run: () => shellRef.current?.toggle("primary"),
-      },
-      {
-        id: "view.showConversations",
-        keywords: "chats threads history",
-        title: "Show Projects",
-        category: "View",
-        keys: [{ key: "Mod+Shift+E" }],
-        worksWhileTyping: true,
-        run: () => shellRef.current?.toggleActivity("conversations"),
       },
       {
         id: "view.showStudios",
@@ -126,7 +76,7 @@ export function AppCommands({
         category: "View",
         keys: [{ key: "Mod+Shift+S" }],
         worksWhileTyping: true,
-        run: () => shellRef.current?.toggleActivity("studios"),
+        run: () => shellRef.current?.selectActivity("studios"),
       },
       {
         id: "view.showHome",
@@ -135,7 +85,7 @@ export function AppCommands({
         category: "View",
         keys: [{ key: "Mod+Shift+H" }],
         worksWhileTyping: true,
-        run: () => shellRef.current?.toggleActivity("home"),
+        run: () => shellRef.current?.selectActivity("home"),
       },
       {
         id: "view.showInbox",
@@ -143,7 +93,7 @@ export function AppCommands({
         title: "Show Inbox",
         category: "View",
         worksWhileTyping: true,
-        run: () => shellRef.current?.toggleActivity("inbox"),
+        run: () => shellRef.current?.selectActivity("inbox"),
       },
       {
         id: "view.showSchedules",
@@ -151,7 +101,7 @@ export function AppCommands({
         title: "Show Schedules",
         category: "View",
         worksWhileTyping: true,
-        run: () => shellRef.current?.toggleActivity("schedules"),
+        run: () => shellRef.current?.selectActivity("schedules"),
       },
       {
         id: "view.showArtifacts",
@@ -159,7 +109,7 @@ export function AppCommands({
         title: "Show Artifacts",
         category: "View",
         worksWhileTyping: true,
-        run: () => shellRef.current?.toggleActivity("artifacts"),
+        run: () => shellRef.current?.selectActivity("artifacts"),
       },
       {
         id: "view.showActivity",
@@ -167,7 +117,7 @@ export function AppCommands({
         title: "Show Activity",
         category: "View",
         worksWhileTyping: true,
-        run: () => shellRef.current?.toggleActivity("activity"),
+        run: () => shellRef.current?.selectActivity("activity"),
       },
       {
         id: "view.showUsage",
@@ -175,7 +125,7 @@ export function AppCommands({
         title: "Show Usage",
         category: "View",
         worksWhileTyping: true,
-        run: () => shellRef.current?.toggleActivity("usage"),
+        run: () => shellRef.current?.selectActivity("usage"),
       },
       {
         id: "view.showComponents",
@@ -183,25 +133,16 @@ export function AppCommands({
         title: "Show the component gallery",
         category: "View",
         worksWhileTyping: true,
-        run: () => shellRef.current?.toggleActivity("gallery"),
+        run: () => shellRef.current?.selectActivity("gallery"),
       },
       {
         id: "view.toggleSecondarySidebar",
-        keywords: "list pane navigation",
-        title: "Show or hide the side list",
+        keywords: "list pane navigation sidebar",
+        title: "Show or hide the projects",
         category: "View",
-        keys: [{ key: "Mod+Shift+B" }],
+        keys: [{ key: "Mod+B" }, { key: "Mod+Shift+B" }],
         worksWhileTyping: true,
-        run: () => shellRef.current?.toggle("secondary"),
-      },
-      {
-        id: "view.toggleRightPanel",
-        keywords: "inspector details pane",
-        title: "Show or hide the toolbox",
-        category: "View",
-        keys: [{ key: "Mod+Alt+B" }],
-        worksWhileTyping: true,
-        run: () => shellRef.current?.toggle("right"),
+        run: () => shellRef.current?.list.toggle(),
       },
       {
         id: "models.select",
@@ -265,15 +206,6 @@ export function AppCommands({
         category: "Preferences",
         keys: [{ key: "Mod+Alt+K" }],
         run: () => shellRef.current?.openPreferences("keyboard"),
-      },
-      {
-        id: "view.toggleTerminal",
-        keywords: "shell console command line",
-        title: "Show or hide the terminal",
-        category: "View",
-        keys: [{ key: "Mod+`" }],
-        worksWhileTyping: true,
-        run: () => toggleTerminal(),
       },
       {
         id: "view.toggleFocus",
@@ -344,15 +276,7 @@ export function AppCommands({
         },
       },
     ],
-    [
-      setPaletteOpen,
-      onSelectTheme,
-      onQuickPick,
-      onOpenCoordinator,
-      onOpenCoordinatorSide,
-      coordinatorName,
-      onClaudeCode,
-    ],
+    [setPaletteOpen, onSelectTheme, onQuickPick, onClaudeCode],
   );
   shellRef.current = shell;
   useRegisterCommands(commands);

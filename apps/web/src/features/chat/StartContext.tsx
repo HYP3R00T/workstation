@@ -29,7 +29,6 @@ import {
   MoreHorizontalIcon,
   PlusIcon,
   SettingsIcon,
-  SlidersHorizontalIcon,
   XIcon,
 } from "lucide-react";
 import { useState } from "react";
@@ -37,7 +36,6 @@ import { ProjectIcon } from "@/components/ProjectIcon.tsx";
 import { ProjectDialog } from "@/features/conversations/ProjectDialog.tsx";
 import { knownMachines, LOCAL_MACHINE } from "@/features/machines/machines.ts";
 import { openProjectSettings } from "@/state/project-settings.ts";
-import { useToolbox } from "@/state/toolbox.ts";
 
 const CHIP = "h-7 gap-1.5 px-2 text-xs font-normal text-muted-foreground";
 
@@ -251,9 +249,7 @@ function MoreMenu({
   sections: Section[];
   onSection: (sectionId: string | undefined) => void;
 }) {
-  const toolbox = useToolbox();
-  // The setup sidebar lists the tools and skills this conversation starts with, over its project's.
-  const showSetup = () => toolbox.toggle(true);
+  if (project === undefined && sections.length < 2) return null;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -282,10 +278,6 @@ function MoreMenu({
             <DropdownMenuSeparator />
           </>
         ) : null}
-        <DropdownMenuItem onClick={showSetup}>
-          <SlidersHorizontalIcon />
-          Tools and skills
-        </DropdownMenuItem>
         {project === undefined ? null : (
           <DropdownMenuItem onClick={() => openProjectSettings(project.id)}>
             <SettingsIcon />

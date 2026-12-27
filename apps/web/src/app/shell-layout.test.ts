@@ -1,9 +1,13 @@
-import { beforeEach, expect, test, vi } from "vitest";
+import assert from "node:assert/strict";
+import { beforeEach, test, vi } from "vitest";
 import {
-  adoptListWidth,
   keepListWidth,
+  keepShare,
   LIST_WIDTH,
   listWidth,
+  SHARES,
+  shareOf,
+  within,
 } from "./shell-layout.ts";
 
 beforeEach(() => {
@@ -14,27 +18,20 @@ beforeEach(() => {
   });
 });
 
-test("a list nobody sized opens at the default width", () => {
-  for (const size of [
-    { inPixels: 0, asPercentage: 0 },
-    { inPixels: 318, asPercentage: 18 },
-    { inPixels: 200, asPercentage: 14.4 },
-  ]) {
-    adoptListWidth(size);
-    expect(listWidth()).toBe(LIST_WIDTH.initial);
-  }
+test("the list opens at its own width until its edge is dragged", () => {
+  assert.equal(listWidth(), LIST_WIDTH.initial);
+  keepListWidth(300.4);
+  assert.equal(listWidth(), 300);
 });
 
-test("a width from before is kept, and only looked at once", () => {
-  adoptListWidth({ inPixels: 330, asPercentage: 24 });
-  expect(listWidth()).toBe(330);
-  adoptListWidth({ inPixels: 250, asPercentage: 20 });
-  expect(listWidth()).toBe(330);
+test("the chat's share is kept apart for a studio and for the right side", () => {
+  assert.equal(shareOf("studio"), SHARES.studio.initial);
+  keepShare("studio", 41.26);
+  assert.equal(shareOf("studio"), 41.3);
+  assert.equal(shareOf("right"), SHARES.right.initial);
 });
 
-test("a dragged width is kept until the edge goes back to the default", () => {
-  keepListWidth(241.6);
-  expect(listWidth()).toBe(242);
-  keepListWidth(LIST_WIDTH.initial);
-  expect(listWidth()).toBe(LIST_WIDTH.initial);
+test("a width stays between its limits", () => {
+  assert.equal(within(10, LIST_WIDTH), LIST_WIDTH.min);
+  assert.equal(within(9000, LIST_WIDTH), LIST_WIDTH.max);
 });

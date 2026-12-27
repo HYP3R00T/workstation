@@ -6,7 +6,7 @@ How the web app looks and behaves, so new work matches. How to build controls an
 
 Use text only when no commonly accepted icon exists. Otherwise a button shows its icon, with an `aria-label` and a tooltip that names the action and its key. `IconButton` takes a required `label` and does both; `components/icon-buttons.test.ts` fails on an icon-sized button without one.
 
-Text stays in menus, in the button that commits a dialog, in answers to an agent's question, in navigation rows, and on the open tab of the toolbox. Where a settings page is (App, This computer, a project) is also written out, because no common icon names it.
+Text stays in menus, in the button that commits a dialog, in answers to an agent's question, in navigation rows, and on what is open in the strip of the right side. Where a settings page is (App, This computer, a project) is also written out, because no common icon names it.
 
 ## Wayfinding
 
@@ -17,14 +17,25 @@ Text stays in menus, in the button that commits a dialog, in answers to an agent
 - An open list is as wide as its longest option, also where the closed field cuts it off: give a menu a least width (`min-w-…`), never a fixed one. It opens under its field, at the right edge of one that stands on the right (`align="end"`), so it grows into the page.
 - What is chosen in a list where one thing is has the green `ChosenDot` and heavier words, never a tick. Where several can be on, each row has a checkbox. The fill of a row is only for the one the pointer or the keyboard is on.
 - Only what works is shown. A setting that does nothing on the program the agents run on (pi or Claude Code) is left out whole, with its section when that is empty and with its search result; it is not greyed out. Find out in the code what a setting does on each before showing it.
-- **Can use**, the plug at the top of a chat, is the one list of what a conversation has: connections, folders, plugins, skills, agents and tools, ten of a kind and then the rest (`features/uses/UsesPanel.tsx`). In a studio it stands over the chat, which keeps what is half written. A new conversation has no plug until its first message; its project's page has the same switches. The setup panel shows only the context and the instructions.
+- **Can use**, in the overview beside a chat, is the one list of what a conversation has: connections, folders, plugins, skills, agents and tools, ten of a kind and then the rest (`features/uses/UsesPanel.tsx`). A new conversation does not have it until its first message; its project's page has the same switches. The setup panel shows only the context and the instructions.
 - Plugins, skills, agents, MCPs, hooks, tools and secrets have one Preferences page each, under Abilities. A thing made from a file shows where the file is and opens it in the editor (`PlaceLine` in `components/OpenIn.tsx`).
 - A tooltip names an icon that has no word, gives a shortcut, or adds a fact that is not on screen; it never repeats the text it sits on. A text that may be cut short shows whole on hover only while it does not fit (`whenCut` on `Hint`).
 - A title does not repeat the navigation. Pages do not open with a paragraph of introduction; explanations go in tooltips.
 
+## Tabs and the two sides
+
+Rajesh chose this window on 2026-12-27, from a page he could click through. The steps are plain functions in `state/tab-moves.ts`, tested beside them; `state/tabs.ts` keeps what they give, for a reload in the page's session and for the next start in the browser.
+
+- **A tab is a project**, or Athena with the conversations of no project, or a page such as Home. A click on a project turns the tab in view into that project; with Ctrl or Cmd, or the middle button (`asksBehind`), it opens in a tab of its own behind it. A project is never open twice: one that has a tab is gone to. What was open in a project is there again when it comes back, in whichever tab.
+- **Left** is one conversation, the project's Lead unless it was closed. **Right** is what comes and goes: an overview first (what works now, what was made, what can be opened), then other conversations, files, artifacts, terminals, a browser, the steps of an answer. Each is an item of the strip over it (`app/RightSide.tsx`). The arrow on a conversation there changes places with the left one, and closing the left one moves it over.
+- **One box holds a conversation and what is beside it.** A studio is a second box, whose width the gap between them changes. The room of a studio is never taken: what opens beside it stands in place of the chat, with an arrow back. The same happens in a narrow window.
+- **The projects list** is a column of its own, never over anything. The button before the chat's title shows and hides it, and it is hidden when a studio opens.
+- **Two conversations in view** each take keys, files and the model picker while they are the one last used (`state/used-side.ts`).
+- Back and forward go through the places as they were, with both sides (`features/navigation/HistoryHost.tsx`). The address names a place for a link: `#/c/12`, `#/c/12?beside=14`.
+
 ## Steps and answers
 
-The chat shows what the owner wrote and what the agent answered. How it got there is one line above the answer, with the time and the number of steps; pressing it opens **Activity** in the side panel. Rajesh asked for this on 2026-12-26: steps, thoughts and remarks between them had made long answers impossible to follow.
+The chat shows what the owner wrote and what the agent answered. How it got there is one line above the answer, with the time and the number of steps; pressing it opens **Activity** on the right side. Rajesh asked for this on 2026-12-26: steps, thoughts and remarks between them had made long answers impossible to follow.
 
 - **What is an answer** (`isAnswer` in `features/chat/activity.ts`). The provider's own mark on a text counts first (`phase`, which OpenAI's models send). Without one, a text that ends the turn is the answer, and a text with a step after it says what that step is for: it is the heading of those steps in the panel. A text over 300 characters is always in the chat, whatever follows, and once shown it stays.
 - **The owner's own messages** (`features/chat/UserMessage.tsx`, one for every chat) show their first 8 lines and Show more, since what they come back for is the answer. A text folds only when that hides more than two lines. A search that finds a word in the hidden part opens it. Copy, Save as a prompt and Edit stand under the bubble, so they take nothing of its width.
@@ -35,11 +46,11 @@ The chat shows what the owner wrote and what the agent answered. How it got ther
 - **Always in the chat**: questions, cards, widgets, artifacts, runs, files made to be looked at, and an error or a stop that ended the turn. When an answer was stopped before it was written, the last thing said stands in its place.
 - **The panel** follows the newest answer until an older one's line is pressed. It groups the steps under what the agent said, and filters them by kind, failures first. A failed step shows the line that says why. Opened, a step has its whole input and output: what the view cuts is loaded from Core, and nothing is dropped from what is stored.
 - **Time** runs from the owner's message to the end of the answer. What of it was spent waiting for the owner is said beside it in the panel. A page that was open learns when each step ended from the event `finished`, since a step is sent while its work still goes on.
-- It stands beside the chat where there is room, and over it, with an arrow back, in a split view, a studio and a narrow window. There it closes by itself when the agent asks something, so that a question is never hidden.
+- It stands beside the chat where there is room, and over it, with an arrow back, in a studio and a narrow window. There it closes by itself when the agent asks something, so that a question is never hidden.
 
 ## Narrow windows
 
-Below 900px a list and the page chosen from it take turns in the main area, never one over the other. The rail opens an area's list, choosing an item shows its page, and the arrow before the page's title (`PageStart`, which every page header draws) goes back to the list. Going to an area any other way shows its page. On a phone, below 640px, the rail lies along the bottom and the status bar shows only while Core is out of reach.
+Below 900px a list and the page chosen from it take turns, never one over the other, and so do the left and the right side of a project. An area opens with its list, choosing an item shows its page, and the arrow before the page's title (`PageStart`, which every page header draws) goes back to the list. Going to an area any other way shows its page. On a phone, below 640px, the rail lies along the bottom and the status bar shows only while Core is out of reach.
 
 ## One place for each fact
 

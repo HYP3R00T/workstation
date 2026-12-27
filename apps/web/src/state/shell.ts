@@ -1,52 +1,24 @@
 import type { PreferenceTab } from "@workstation/protocol/settings";
 import { createContext, useContext } from "react";
+import type { Page } from "./tab-moves.ts";
 
-export type SidebarId = "primary" | "secondary" | "right";
-
-/** The primary sidebar's items, like VS Code's activity bar: each shows its content in the secondary sidebar. */
-export type Activity =
-  | "home"
-  | "conversations"
-  | "inbox"
-  | "studios"
-  | "artifacts"
-  | "schedules"
-  | "activity"
-  | "usage"
-  | "gallery"
-  | "preferences";
+/** What the tab in view shows: a page, or a project's or Athena's conversations. */
+export type Activity = Page | "conversations";
 
 export type Shell = {
-  /** The secondary sidebar and the page take turns in the main area, and the right sidebar is a drawer. */
+  /** One thing at a time has room: the list, the chat or what is beside it. */
   narrow: boolean;
-  /** For the primary sidebar: expanded rather than a rail (or, on a phone, its drawer is open). */
-  isOpen(sidebar: SidebarId): boolean;
-  /** The secondary sidebar has something to show for the main area's view. */
-  hasSecondary: boolean;
-  toggle(sidebar: SidebarId): void;
-  close(sidebar: SidebarId): void;
-  /**
-   * Gives the right sidebar more room while something in it needs it, and takes it back: about half the window, or
-   * `share` percent of it. As a drawer it takes most of the window.
-   */
-  widen(wide: boolean, share?: number): void;
-  /** The primary sidebar's selected item. */
   activity: Activity;
-  /** Goes to an area and shows its list beside it; on a narrow window, its page alone. */
-  selectActivity(activity: Activity): void;
-  /** As the rail does: goes to an area, or hides and shows its list when it is already the one on screen. */
-  toggleActivity(activity: Activity): void;
-  /** The primary sidebar's width when expanded, in px. */
-  primaryWidth: number;
-  /** Set it while dragging; `done` saves it for this device. */
-  resizePrimary(width: number, done: boolean): void;
-  /** The Preferences category shown in the main area, or undefined when the main area shows the conversation. */
+  /** Goes to a page. */
+  selectActivity(page: Page): void;
+  /** The list at the left: the projects beside a conversation, or the parts of a page that has some. */
+  list: { shows: boolean; toggle: (next?: boolean) => void };
+  /** The Preferences category shown, or undefined when another page or a conversation is in view. */
   preferencesTab: PreferenceTab | undefined;
   openPreferences(tab?: PreferenceTab): void;
   closePreferences(): void;
-  /** Focus mode: every sidebar and the panel hidden, the main area alone. */
+  /** Focus mode: the conversation alone, without the rail, the tabs, the list and the right side. */
   focus: boolean;
-  /** Enter focus mode, or leave it and bring back the panes that were open before. */
   toggleFocus(): void;
 };
 

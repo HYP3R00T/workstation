@@ -19,6 +19,7 @@ import {
 import { type ReactNode, useState } from "react";
 import { ProjectIcon } from "@/components/ProjectIcon.tsx";
 import { openProjectPage, useProjectPage } from "@/state/project-page.ts";
+import { asksBehind } from "@/state/tabs.ts";
 import { workspaceApi } from "@/state/workspace.ts";
 import {
   ConversationList,
@@ -174,8 +175,7 @@ export function ProjectTree({
         title={`Open the ${project.name} Lead\n${project.folders.join("\n")}`}
         strong
         selected={coordinatorSelected}
-        // Opens the project's coordinator, making it the first time.
-        onOpen={(event) => actions.openCoordinator(project, event.altKey)}
+        onOpen={(event) => actions.openProject(project, asksBehind(event))}
         contextOnly
         menu={projectMenu(project, sections, count, actions)}
         aside={

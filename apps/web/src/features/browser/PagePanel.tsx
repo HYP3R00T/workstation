@@ -30,7 +30,6 @@ import {
   usePicks,
   useSelection,
 } from "@/features/studios/selection.ts";
-import { useShell } from "@/state/shell.ts";
 import { act, pointAt, useLivePage } from "./page.ts";
 
 const ICONS: Record<PageState["size"], ReactNode> = {
@@ -52,12 +51,6 @@ export function PagePanel({ conversationId }: { conversationId: number }) {
   const [picking, setPicking] = useState(false);
   const selection = useSelection();
   const open = state?.open === true;
-  const shell = useRef(useShell());
-  useEffect(() => {
-    const { widen } = shell.current;
-    widen(true);
-    return () => widen(false);
-  }, []);
   const url = state?.url ?? "";
   const run = (what: Parameters<typeof act>[1]) =>
     void act(conversationId, what).then(setProblem);

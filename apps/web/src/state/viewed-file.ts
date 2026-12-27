@@ -1,10 +1,8 @@
-// The file open in the toolbox, which any path in the app can open.
+// The file open beside its conversation, which any path in the app can open.
 
-import { createContext, useContext, useSyncExternalStore } from "react";
-import { useOpenToolbox } from "./toolbox.ts";
-
-/** The conversation whose project folder a path in a reply is relative to. */
-export const FilesContext = createContext<number | undefined>(undefined);
+import { useContext, useSyncExternalStore } from "react";
+import { FilesContext } from "./talk-context.ts";
+import { useTools } from "./tools.ts";
 
 type Viewing = { conversationId: number; path: string };
 
@@ -37,10 +35,10 @@ export const showFile = (conversationId: number, path: string) =>
 /** Opens a file of the current conversation's project in the panel; undefined outside a conversation. */
 export function useOpenFile(): ((path: string) => void) | undefined {
   const conversationId = useContext(FilesContext);
-  const openToolbox = useOpenToolbox();
+  const tools = useTools();
   if (conversationId === undefined) return undefined;
   return (path) => {
     set({ conversationId, path });
-    openToolbox("files");
+    tools.open("files");
   };
 }

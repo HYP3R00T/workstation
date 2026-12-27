@@ -17,10 +17,10 @@ import { useConversationCommands } from "@/features/chat/use-conversation-comman
 import { PointButton } from "@/features/studios/PointButton.tsx";
 import { conversationPlace } from "@/state/message-drafts.ts";
 import { failureText } from "@/state/run-state.ts";
-import type { Conversation } from "./App.tsx";
+import { ComposerControls } from "./conversation-parts.tsx";
 import { PillTalk, pillAsks } from "./PillTalk.tsx";
 import { type PillPlace, pillState, placeAt, readPlace } from "./pill.ts";
-import { ComposerControls } from "./SplitView.tsx";
+import type { Conversation } from "./talk.ts";
 
 const PLACE_KEY = "workstation.studio.pill";
 export function StudioPill({

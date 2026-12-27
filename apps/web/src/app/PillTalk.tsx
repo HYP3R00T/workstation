@@ -18,9 +18,9 @@ import { DrawnPictures } from "@/features/chat/transcript-parts.tsx";
 import type { useBoxOffers } from "@/features/chat/use-box-offers.ts";
 import { useCards } from "@/features/chat/use-cards.ts";
 import { turns } from "@/features/chat/work-groups.ts";
-import { FilesContext } from "@/state/viewed-file.ts";
+import { FilesContext } from "@/state/talk-context.ts";
 import { workspaceApi } from "@/state/workspace.ts";
-import type { Conversation } from "./App.tsx";
+import type { Conversation } from "./talk.ts";
 
 export type PillAsk = {
   callId: string;

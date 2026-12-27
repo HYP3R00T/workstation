@@ -1,5 +1,5 @@
 // An artifact in the chat, where the agent showed it: a press opens that version beside the chat.
-import { useOpenToolbox } from "@/state/toolbox.ts";
+import { useTools } from "@/state/tools.ts";
 import { ArtifactPicture } from "./ArtifactTile.tsx";
 import { newestOf, pickArtifact, useArtifacts } from "./artifacts.ts";
 
@@ -14,7 +14,7 @@ export function ArtifactCard({
   conversationId: number | undefined;
 }) {
   const all = useArtifacts();
-  const openToolbox = useOpenToolbox();
+  const tools = useTools(conversationId);
   if (all === undefined) return null;
   const artifact = all.find((item) => item.id === id);
   if (artifact === undefined)
@@ -29,7 +29,7 @@ export function ArtifactCard({
       id,
       n: newest ? undefined : version,
     });
-    openToolbox("artifact");
+    tools.open("artifact");
   };
   return (
     <button

@@ -20,7 +20,7 @@ import {
   giveBackMessage,
   NEW_CONVERSATION,
 } from "@/state/message-drafts.ts";
-import { FilesContext } from "@/state/viewed-file.ts";
+import { FilesContext } from "@/state/talk-context.ts";
 import { placeOf, workspaceApi } from "@/state/workspace.ts";
 import { AgentTurn } from "./AgentTurn.tsx";
 import { ChatHeader, coordinatorProfile, DraftHeader } from "./ChatHeader.tsx";
@@ -58,6 +58,9 @@ export function Chat({
   empty: emptyView,
   placeholder,
   onOpen,
+  controls,
+  beside = false,
+  commands = onOpen !== undefined,
 }: {
   conversation: Conversation;
   /** The model, thinking level and so on, shown under the message box. */
@@ -80,11 +83,14 @@ export function Chat({
   empty?: ReactNode;
   /** The message box's prompt. */
   placeholder?: string;
-  /**
-   * Opens another conversation, such as a fork or an edit made here. Given only to the main conversation view, which
-   * also owns the /compact, /reset and /continue commands.
-   */
+  /** Opens another conversation, such as a fork or an edit made here. */
   onOpen?: (id: number) => void;
+  /** At the right end of the title row: what can be done with the place it stands in. */
+  controls?: ReactNode;
+  /** It stands beside its project's Lead, so its title says nothing of the project. */
+  beside?: boolean;
+  /** It owns the /compact, /reset and /continue commands: only one of two side by side does. */
+  commands?: boolean;
 }) {
   const {
     status,
@@ -123,7 +129,7 @@ export function Chat({
   };
   const cards = useCards(conversation);
   useShownArtifacts(conversation.conversationId);
-  useConversationCommands(conversation, onOpen !== undefined, setProblem);
+  useConversationCommands(conversation, commands, setProblem);
   const {
     skills,
     agents,
@@ -132,7 +138,7 @@ export function Chat({
     switchAgent,
     pathScope,
     blind,
-  } = useBoxOffers(conversation, onOpen !== undefined, draft);
+  } = useBoxOffers(conversation, commands, draft);
   const loaded = useMemo(
     () =>
       loadedSkills(items, new Set(skills.map((skill) => skill.name))).map(
@@ -198,14 +204,15 @@ export function Chat({
         <SkillNamesProvider skills={skills} agents={agents}>
           <div className="flex h-full min-h-0 flex-col">
             {!header ? null : draft !== undefined ? (
-              <DraftHeader title={draft.title} />
+              <DraftHeader title={draft.title} controls={controls} />
             ) : (
               <ChatHeader
                 conversation={conversation}
                 agent={activeAgent}
                 skills={loaded}
                 onDropAgent={() => report(switchAgent(null))}
-                canOpen={onOpen !== undefined}
+                controls={controls}
+                beside={beside}
               />
             )}
             {status === "offline" ? (

@@ -59,10 +59,10 @@ Name a file for the one thing it holds, and begin it with a comment that says wh
 | Folder        | What is in it                                                                             |
 | ------------- | ----------------------------------------------------------------------------------------- |
 | `lib/`        | Plain helpers. `api.ts` is the only way to call Core                                      |
-| `state/`      | What the whole page knows: the workspace, preferences, which page is open, the connection |
+| `state/`      | What the whole page knows: the workspace, preferences, the tabs, the connection           |
 | `commands/`   | The command registry and key bindings                                                     |
 | `components/` | Pieces several features draw, such as Markdown, faces, dialogs and settings rows          |
 | `features/`   | One folder per part of the app                                                            |
-| `app/`        | The window: its layout, what fills each side, the status bar                              |
+| `app/`        | The window: its tabs, what fills each side of one, the status bar                         |
 
 Switches for tools, skills and agents are drawn by `features/switches` at every level. Do not write another list of them.

@@ -4,6 +4,7 @@ import type { ConversationInfo, Workspace } from "@workstation/protocol";
 import { cn } from "@workstation/ui";
 import { type MouseEvent, type ReactNode, useState } from "react";
 import { runState } from "@/state/run-state.ts";
+import { asksBehind } from "@/state/tabs.ts";
 import { threadButton } from "@/state/threads-ahead.ts";
 import { projectName } from "./in-project.ts";
 import { conversationMenu, MoreMenu, WithContextMenu } from "./list-menus.tsx";
@@ -87,7 +88,9 @@ export function ConversationList({
                 : {})}
               selected={conversation.id === selectedId}
               {...mark}
-              onOpen={(event) => actions.open(conversation.id, event.altKey)}
+              onOpen={(event) =>
+                actions.open(conversation.id, asksBehind(event))
+              }
               opens={conversation.id}
               menuLabel={`${conversation.title} options`}
               menu={conversationMenu(
@@ -164,7 +167,7 @@ export function Row({
   trailing?: ReactNode;
   /** Quiet text after the label, such as the project a pinned conversation belongs to. */
   note?: string;
-  /** A click on the row; Alt+click on a conversation's row opens it to the side. */
+  /** A click on the row, with the left or the middle button. */
   onOpen?: (event: MouseEvent) => void;
   /** The conversation a click opens, which is read while the pointer rests on the row. */
   opens?: number | undefined;
@@ -240,6 +243,9 @@ export function Row({
           className={className}
           style={{ paddingLeft: inset }}
           onClick={onOpen}
+          onAuxClick={(event) => {
+            if (event.button === 1) onOpen?.(event);
+          }}
           {...(opens === undefined ? {} : threadButton(opens))}
           title={title}
           aria-current={selected ? "page" : undefined}

@@ -1,8 +1,7 @@
 // The status bar, on every screen: facts about the machine, left to right, and each opens the screen that explains it.
-// What agents run on, with the menu that changes it; how many agents are running; how many things need you; the open studio; tokens spent; the machine's load; the notifications not cleared yet. The machine
+// What agents run on, with the menu that changes it; how many agents are running; how many things need you; tokens spent; the machine's load; the notifications not cleared yet. The machine
 // is named only while it does not answer. Nothing here belongs to one conversation: its model and context sit by its
-// message box. A count shows only while there is something to count. No view toggles: the panes are opened from where
-// they belong (the toolbox from the thread's bar, the terminal from the toolbox).
+// message box. A count shows only while there is something to count.
 import type { Workspace } from "@workstation/protocol";
 import { cn, Hint, Spinner, StatusDot, StatusIcon } from "@workstation/ui";
 import { KeyRoundIcon } from "lucide-react";
@@ -15,7 +14,6 @@ import {
   useUpdate,
   useUpdateCheck,
 } from "@/features/preferences/use-update.tsx";
-import type { StudioView } from "@/features/studios/runtime.ts";
 import type { Status } from "@/state/connection.ts";
 import {
   CPU_BUSY,
@@ -34,20 +32,16 @@ import { MachinePopup } from "./MachinePopup.tsx";
 import { ModeMenu } from "./ModeMenu.tsx";
 import { Notices } from "./Notices.tsx";
 import { PopupHeader, Readout, SEGMENT } from "./Readout.tsx";
-import { StudioSegment } from "./StudioSegment.tsx";
 import { TokensPopup } from "./TokensPopup.tsx";
 import { NeedsYouPopup, RunningPopup } from "./WorkPopups.tsx";
 
 export function StatusBar({
   status,
   workspace,
-  studio,
   onOpen,
 }: {
   status: Status;
   workspace?: Workspace | undefined;
-  /** The studio on screen. */
-  studio?: StudioView | undefined;
   /** Opens a conversation: a parked question's, from its count. */
   onOpen?: (id: number) => void;
 }) {
@@ -76,10 +70,10 @@ export function StatusBar({
   const newer = useUpdate(update, updates.reload);
   return (
     <footer
-      // The same solid surface as the rail, so the two frame the page together; a hairline marks where they meet it.
+      // The same solid surface as the rail, so the two frame the page together.
       // It never widens the page: on a narrow screen it clips what does not fit, and the machine's load, the least
       // urgent fact, is left to the Activity screen.
-      className="flex h-7 min-w-0 shrink-0 items-center gap-0.5 overflow-hidden border-border/70 border-t bg-sidebar px-2 text-xs text-muted-foreground"
+      className="flex h-7 min-w-0 shrink-0 items-center gap-0.5 overflow-hidden bg-sidebar px-2 text-xs text-muted-foreground"
     >
       {/* Core is away for a moment during an update, which has its own entry. */}
       {status === "live" ||
@@ -158,7 +152,6 @@ export function StatusBar({
           {parked.length} parked
         </Segment>
       )}
-      {studio === undefined ? null : <StudioSegment view={studio} />}
       <div className="flex-1" />
       {newer.dialog}
       {update?.running === true ? (

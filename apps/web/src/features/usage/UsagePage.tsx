@@ -30,7 +30,6 @@ import { createStore } from "@/lib/store.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { readUsageDays, useUsageDays } from "@/state/machine.ts";
 import { openProjectPage } from "@/state/project-page.ts";
-import { useShell } from "@/state/shell.ts";
 
 type Period = "1" | "7" | "30" | "all";
 const PERIODS: { value: Period; label: string }[] = [
@@ -88,13 +87,11 @@ function measure(priced: boolean) {
 }
 
 export function UsagePage({ onOpen }: { onOpen: (id: number) => void }) {
-  const shell = useShell();
   /** Opens a project's Overview; nothing for spend outside every project. */
   const openerOf = (projectId: string | undefined) =>
     projectId === undefined
       ? undefined
       : () => {
-          shell.selectActivity("conversations");
           openProjectPage(projectId, "overview");
         };
   const {

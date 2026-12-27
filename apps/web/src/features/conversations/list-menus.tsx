@@ -28,7 +28,6 @@ import {
   DropdownMenuTrigger,
 } from "@workstation/ui";
 import {
-  Columns2Icon,
   EllipsisIcon,
   EraserIcon,
   FolderPlusIcon,
@@ -36,6 +35,7 @@ import {
   SettingsIcon,
   SquareKanbanIcon,
   SquarePenIcon,
+  SquarePlusIcon,
   Trash2Icon,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -61,9 +61,9 @@ export function projectMenu(
     { kind: "label", label: project.name },
     {
       kind: "item",
-      label: "Open to the side",
-      icon: <Columns2Icon />,
-      run: () => actions.openCoordinator(project, true),
+      label: "Open in a new tab",
+      icon: <SquarePlusIcon />,
+      run: () => actions.openProject(project, true),
     },
     {
       kind: "item",
@@ -174,11 +174,6 @@ export function conversationMenu(
   if (conversation.sectionId !== undefined)
     places.push({ id: null, label: "No project" });
   return [
-    {
-      kind: "item",
-      label: "Open to the side",
-      run: () => actions.open(conversation.id, true),
-    },
     ...(selected && !isUnread
       ? []
       : [

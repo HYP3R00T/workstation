@@ -6,7 +6,7 @@ import { read } from "@/lib/api.ts";
 import { useOnClaudeCode } from "@/state/mode.ts";
 import { requestAgent } from "@/state/open-agent.ts";
 import { showHelper } from "@/state/shown-answer.ts";
-import { useOpenToolbox } from "@/state/toolbox.ts";
+import { useTools } from "@/state/tools.ts";
 import { delegateArgs, startedTask } from "./delegate-args.ts";
 import type { ToolStep } from "./ToolSteps.tsx";
 
@@ -19,7 +19,7 @@ export function useOpenHandoff(
   conversationId: number | undefined,
   workspace: Workspace | undefined,
 ): (step: ToolStep) => void {
-  const openToolbox = useOpenToolbox();
+  const tools = useTools(conversationId);
   const onClaudeCode = useOnClaudeCode();
   return (step) => {
     if (conversationId === undefined) return;
@@ -32,7 +32,7 @@ export function useOpenHandoff(
         return;
       }
       requestAgent(task, id);
-      openToolbox("agents");
+      tools.open("agents");
     };
     const started = startedTask(step.result?.output.text);
     const child = step.result?.conversationId;

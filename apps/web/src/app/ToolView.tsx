@@ -1,0 +1,133 @@
+// What stands beside a conversation besides other conversations: its files, the steps of an answer, an artifact and so on.
+import { ArtifactPanel } from "@/features/artifacts/ArtifactPanel.tsx";
+import { PagePanel } from "@/features/browser/PagePanel.tsx";
+import { ActivityPanel } from "@/features/chat/ActivityPanel.tsx";
+import { FileExplorer } from "@/features/files/FileExplorer.tsx";
+import { FileViewer } from "@/features/files/viewer.tsx";
+import { AgentsTab } from "@/features/panel/AgentsTab.tsx";
+import { FilesTab } from "@/features/panel/FilesTab.tsx";
+import { GitView, useRepository } from "@/features/panel/GitView.tsx";
+import { filesOf } from "@/features/panel/sources.ts";
+import { SetupPanel } from "@/features/setup/SetupPanel.tsx";
+import { UsesPanel } from "@/features/uses/UsesPanel.tsx";
+import { useChangedFiles } from "@/state/changes.ts";
+import type { Tool } from "@/state/tab-moves.ts";
+import { useTools } from "@/state/tools.ts";
+import { closeFile, useViewedFile } from "@/state/viewed-file.ts";
+import { placeOf } from "@/state/workspace.ts";
+import type { Conversation } from "./talk.ts";
+
+export function ToolView({
+  tool,
+  conversation,
+  covers,
+}: {
+  tool: Tool;
+  /** The conversation it belongs to. */
+  conversation: Conversation;
+  /** It takes the place of the chat. */
+  covers: boolean;
+}) {
+  const { conversationId: id, workspace } = conversation;
+  const tools = useTools(id);
+  const { project } = placeOf(workspace, id);
+  if (id === undefined) return null;
+  switch (tool) {
+    case "activity":
+      return (
+        <ActivityPanel
+          key={id}
+          conversation={conversation}
+          covers={covers}
+          onClose={tools.close}
+        />
+      );
+    case "uses":
+      return <UsesPanel key={id} conversationId={id} workspace={workspace} />;
+    case "artifact":
+      return (
+        <ArtifactPanel
+          key={id}
+          conversationId={id}
+          inProject={project !== undefined}
+        />
+      );
+    case "setup":
+      return (
+        <div className="h-full overflow-y-auto">
+          <SetupPanel
+            target={{ kind: "conversation", id, busy: conversation.live.busy }}
+            workspace={workspace}
+            usage={conversation.live.usage}
+          />
+        </div>
+      );
+    case "page":
+      return (
+        <div className="h-full p-3">
+          <PagePanel key={id} conversationId={id} />
+        </div>
+      );
+    case "agents":
+      return (
+        <div className="h-full overflow-y-auto p-3">
+          <AgentsTab
+            key={id}
+            conversationId={id}
+            workspace={workspace}
+            onFocus={() => {}}
+          />
+        </div>
+      );
+    case "git":
+      return (
+        <div className="h-full overflow-y-auto p-3">
+          <Git id={id} projectId={project?.id} />
+        </div>
+      );
+    case "files":
+      return (
+        <div className="h-full overflow-y-auto p-3">
+          <Files
+            key={id}
+            conversation={conversation}
+            folders={project?.folders ?? []}
+          />
+        </div>
+      );
+  }
+}
+
+function Git({ id, projectId }: { id: number; projectId: string | undefined }) {
+  return <GitView repository={useRepository(projectId)} conversationId={id} />;
+}
+
+/** What the conversation changed and read, over all files of its project; or the one that was opened. */
+function Files({
+  conversation: { conversationId, items },
+  folders,
+}: {
+  conversation: Conversation;
+  folders: readonly string[];
+}) {
+  const viewed = useViewedFile();
+  const files = filesOf(items, useChangedFiles(conversationId, items.length));
+  if (conversationId === undefined) return null;
+  if (viewed?.conversationId === conversationId)
+    return (
+      <FileViewer
+        conversationId={conversationId}
+        path={viewed.path}
+        onBack={closeFile}
+      />
+    );
+  return (
+    <div className="flex flex-col gap-6">
+      {folders.length > 0 &&
+      files.changed.length + files.read.length === 0 ? null : (
+        <FilesTab conversationId={conversationId} files={files} />
+      )}
+      <FileExplorer conversationId={conversationId} folders={folders} />
+    </div>
+  );
+}

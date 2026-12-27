@@ -10,9 +10,8 @@ import {
   FormDialog,
   type FormSpec,
 } from "@/components/dialogs.tsx";
-import { useUnread } from "@/state/run-state.ts";
-import { openSide } from "@/state/side.ts";
-import { workspaceApi } from "@/state/workspace.ts";
+import { useUnreadSet } from "@/state/run-state.ts";
+import { openConversation, openSpace, startDraft } from "@/state/tabs.ts";
 import { ConversationList, Row } from "./ConversationRow.tsx";
 import { CoordinatorButton } from "./CoordinatorButton.tsx";
 import { HeadingActions } from "./HeadingActions.tsx";
@@ -30,28 +29,17 @@ import { closeProjects } from "./project-folds.ts";
 export function ConversationsPanel({
   workspace: all,
   selectedId,
-  showing,
-  onSelect,
-  onNew,
 }: {
   workspace: Workspace | undefined;
-  /** The conversation streamed now; undefined while a new one is open. */
+  /** The conversation in view; the one beside the Lead when there is one. */
   selectedId: number | undefined;
-  /** The main area shows the conversation (not Preferences). */
-  showing: boolean;
-  onSelect: (id: number) => void;
-  /** Opens a new conversation in a section, or outside every project. */
-  onNew: (sectionId: string | undefined) => void;
 }) {
   const [form, setForm] = useState<FormSpec>();
   const [projectDialog, setProjectDialog] = useState<{
     project: Project | undefined;
   }>();
   const [confirm, setConfirm] = useState<ConfirmSpec>();
-  const unread = useUnread(
-    all?.conversations,
-    showing ? selectedId : undefined,
-  );
+  const unread = useUnreadSet();
   // The lists leave out side chats, and archived conversations: each project, and No project, keeps those under Archived.
   const workspace = useMemo(
     () =>
@@ -69,14 +57,9 @@ export function ConversationsPanel({
     all?.conversations.filter((item) => item.archived === true) ?? [];
 
   const actions: Actions = {
-    open: (id, side) => (side === true ? openSide(id) : onSelect(id)),
-    openCoordinator: (project, side) =>
-      void workspaceApi.openProjectCoordinator(project.id).then((result) => {
-        if (!("id" in result)) return;
-        if (side === true) openSide(result.id);
-        else onSelect(result.id);
-      }),
-    newConversation: (section) => onNew(section?.id),
+    open: openConversation,
+    openProject: (project, behind) => openSpace(project.id, behind),
+    newConversation: (section) => startDraft(section?.id),
     editProject: (project) => setProjectDialog({ project }),
     form: setForm,
     confirm: setConfirm,
@@ -164,7 +147,7 @@ export function ConversationsPanel({
       {workspace === undefined ? null : (
         <CoordinatorButton
           workspace={workspace}
-          selected={showing && selectedId === workspace.coordinator}
+          selected={selectedId === workspace.coordinator}
           actions={actions}
         />
       )}
@@ -184,7 +167,7 @@ export function ConversationsPanel({
                 conversations={pinned}
                 showProject
                 workspace={workspace}
-                selectedId={showing ? selectedId : undefined}
+                selectedId={selectedId}
                 actions={actions}
               />
             )}
@@ -229,7 +212,7 @@ export function ConversationsPanel({
                     archived={archived.filter((item) =>
                       inProject(workspace, item, project),
                     )}
-                    selectedId={showing ? selectedId : undefined}
+                    selectedId={selectedId}
                     actions={actions}
                   />
                 ))}
@@ -258,13 +241,13 @@ export function ConversationsPanel({
                 <ConversationList
                   conversations={loose}
                   workspace={workspace}
-                  selectedId={showing ? selectedId : undefined}
+                  selectedId={selectedId}
                   actions={actions}
                 />
                 <ArchivedList
                   conversations={looseArchived}
                   workspace={workspace}
-                  selectedId={showing ? selectedId : undefined}
+                  selectedId={selectedId}
                   actions={actions}
                   inset={12}
                 />

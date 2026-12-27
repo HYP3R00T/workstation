@@ -61,12 +61,9 @@ const matches = (looked: string, ...texts: (string | undefined)[]) =>
 export function UsesPanel({
   conversationId: id,
   workspace,
-  onClose,
 }: {
   conversationId: number;
   workspace: Workspace | undefined;
-  /** Left out where the button that opened it stands right above. */
-  onClose?: () => void;
 }) {
   const shell = useShell();
   const onClaudeCode = useOnClaudeCode();
@@ -195,11 +192,6 @@ export function UsesPanel({
             >
               <SlidersHorizontalIcon />
             </IconButton>
-            {onClose === undefined ? null : (
-              <IconButton label="Close" onClick={onClose}>
-                <XIcon />
-              </IconButton>
-            )}
           </>
         }
       />

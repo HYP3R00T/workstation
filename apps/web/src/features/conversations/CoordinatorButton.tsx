@@ -2,12 +2,13 @@
 // is doing. The one coloured block of the list, so it is found at once.
 import type { Workspace } from "@workstation/protocol";
 import { cn } from "@workstation/ui";
-import { Columns2Icon } from "lucide-react";
+import { SquarePlusIcon } from "lucide-react";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { faceParts } from "@/components/face-parts.ts";
 import { type FaceHandle, LiveFace } from "@/components/LiveFace.tsx";
 import { useProjectColor } from "@/components/ProjectIcon.tsx";
 import { runState } from "@/state/run-state.ts";
+import { asksBehind } from "@/state/tabs.ts";
 import { threadButton } from "@/state/threads-ahead.ts";
 import { lastVisit, presenceOf, SLEEPS_AFTER_MS } from "./coordinator-mood.ts";
 import { WithContextMenu } from "./list-menus.tsx";
@@ -141,8 +142,8 @@ export function CoordinatorButton({
         entries={[
           {
             kind: "item",
-            label: "Open to the side",
-            icon: <Columns2Icon />,
+            label: "Open in a new tab",
+            icon: <SquarePlusIcon />,
             run: () => actions.open(coordinator, true),
           },
         ]}
@@ -151,7 +152,10 @@ export function CoordinatorButton({
         <button
           type="button"
           aria-current={selected ? "page" : undefined}
-          onClick={(event) => actions.open(coordinator, event.altKey)}
+          onClick={(event) => actions.open(coordinator, asksBehind(event))}
+          onAuxClick={(event) => {
+            if (event.button === 1) actions.open(coordinator, true);
+          }}
           {...threadButton(coordinator)}
           style={{ "--face": body } as CSSProperties}
           className={cn(

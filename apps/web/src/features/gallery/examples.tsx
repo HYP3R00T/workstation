@@ -101,7 +101,7 @@ export function IconButtonExample() {
       <div className="flex h-11 items-center gap-2 rounded-lg bg-muted/40 px-3">
         <Bar className="w-24 bg-foreground/15" />
         <span className="ml-auto flex items-center gap-0.5">
-          <IconButton label="Show the toolbox" shortcut="Ctrl+B" side="bottom">
+          <IconButton label="Show the projects" shortcut="Ctrl+B" side="bottom">
             <PanelRightIcon />
           </IconButton>
           <IconButton label="Close" side="bottom">

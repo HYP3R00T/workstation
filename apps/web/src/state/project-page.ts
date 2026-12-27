@@ -1,34 +1,27 @@
-// Opening a project's page in the main area: its Overview or its Board. One project page is open at a time; opening a
-// conversation or starting a new one closes it.
-import { useSyncExternalStore } from "react";
+// A project's own page, its Overview or its Board, in place of its conversations in its tab.
+import { change, openSpace as goToSpace } from "./tab-moves.ts";
+import { changeSpace, setTabs, useSpace } from "./tabs.ts";
 
 export type ProjectTab = "overview" | "board";
-type ProjectPageTarget = { projectId: string; tab: ProjectTab };
-
-let current: ProjectPageTarget | undefined;
-const listeners = new Set<() => void>();
-const emit = () => {
-  for (const listener of listeners) listener();
-};
 
 export function openProjectPage(projectId: string, tab: ProjectTab) {
-  current = { projectId, tab };
-  emit();
-}
-
-export function closeProjectPage() {
-  if (current === undefined) return;
-  current = undefined;
-  emit();
-}
-
-/** The project page that is open, if any. */
-export function useProjectPage(): ProjectPageTarget | undefined {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => current,
+  setTabs((state) =>
+    change(goToSpace(state, projectId), projectId, (space) => ({
+      ...space,
+      page: tab,
+    })),
   );
+}
+
+export const closeProjectPage = (projectId: string): void =>
+  changeSpace(projectId, (space) => ({ ...space, page: undefined }));
+
+/** The project page in view, if any. */
+export function useProjectPage():
+  | { projectId: string; tab: ProjectTab }
+  | undefined {
+  const place = useSpace();
+  return place?.space.page === undefined
+    ? undefined
+    : { projectId: place.key, tab: place.space.page };
 }

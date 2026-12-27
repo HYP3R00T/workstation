@@ -119,21 +119,32 @@ export function onStudioShown(listener: NonNullable<typeof shown>): void {
   shown = listener;
 }
 
+/** Where the person was in each studio, which is where it opens again. */
+const views = new Map<string, StudioView>();
+
 /** Puts a view on the screen without going anywhere. */
-export const setStudioView = (view: StudioView) => set({ view });
+export function setStudioView(view: StudioView): void {
+  views.set(view.studio, view);
+  set({ view });
+}
+
+/** The studio on screen is this one now, or none is. */
+export function studioInView(studio: string | undefined): void {
+  if (studio === state.view?.studio) return;
+  set({ view: studio === undefined ? undefined : viewOf(studio) });
+}
+
+/** The view a studio opens with: where the person was in it, or its first screen. */
+export const viewOf = (studio: string): StudioView =>
+  views.get(studio) ?? { studio, screen: "", params: {} };
 
 let openConversation:
   | ((studio: string, id: number, draft?: string) => void)
   | undefined;
 
 export function openStudio(view: StudioView): void {
-  set({ view });
+  setStudioView(view);
   navigate?.(view);
-}
-
-/** Leaves the studio on screen, back to the studios' gallery. */
-export function closeStudio(): void {
-  set({ view: undefined });
 }
 
 /** The prefix Core puts before a studio's tool names (`video_cut`). */
@@ -289,10 +300,7 @@ async function apply(info: StudioInfo): Promise<void> {
     eventListeners.delete(info.id);
     loading.delete(info.id);
     const { [info.id]: _gone, ...rest } = state.loaded;
-    set({
-      loaded: rest,
-      ...(state.view?.studio === info.id ? { view: undefined } : {}),
-    });
+    set({ loaded: rest });
     return;
   }
   const current = state.loaded[info.id];

@@ -32,7 +32,7 @@ It runs in a frame as other code of agents does ([Safety](safety.md#the-page)): 
 
 - **Beside the chat** (`features/artifacts/ArtifactPanel.tsx`), about half the window wide. It opens by itself the first time and when the agent brings one up again. A new version of one the owner closed opens nothing.
 - **In the chat** a card stands where it was shown, one for each answer. Pressed, it opens that version.
-- **Artifacts** on the rail lists all of them. Choosing one opens the chat it came from with it beside.
+- **Artifacts**, a page of its own in the command palette, lists all of them. Choosing one opens the chat it came from with it beside. The overview on the right side lists those of its project.
 - **Never over the whole window.** It always stands beside something: its chat, in a studio the studio's chat, and the list of artifacts when its chat is gone.
 - **On a narrow window** it slides over the chat and leaves a strip of it in sight, and never opens by itself. Pointing at a part goes back to the message box.
 - **Build it in the project** writes the message and leaves sending it to the owner.

@@ -122,7 +122,7 @@ For the chat, follow shadcn/ui's [AI Elements](https://ui.shadcn.com/docs/ai-ele
 
 When no component fits, as with a panel or a card, style it only with the theme's Tailwind variables (`bg-background`, `bg-muted`, `text-muted-foreground`, `bg-primary`, `text-destructive`, the `sidebar-*` set and the like). Do not use a fixed colour such as `bg-white` or `text-emerald-500`, because only the variables follow the user's theme.
 
-Borders belong only to the two big boxes, the primary sidebar and the main area. Inside them, group things with spacing, soft fills and the hover and selected fills. Give every area a heading and a plain sentence that says what it is for.
+Borders belong only to the big boxes that hold a chat, a page or a studio. Inside them, group things with spacing, soft fills and the hover and selected fills. Give every area a heading and a plain sentence that says what it is for.
 
 ## Shared components and the gallery
 

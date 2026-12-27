@@ -1,0 +1,82 @@
+// The list beside what is in view: the projects beside a conversation, or the parts of a page that has some.
+
+import type { PreferenceTab } from "@workstation/protocol/settings";
+import { ActivityList } from "@/features/activity/ActivityList.tsx";
+import { ConversationsPanel } from "@/features/conversations/ConversationsPanel.tsx";
+import { GalleryNav } from "@/features/gallery/GalleryNav.tsx";
+import { InboxList } from "@/features/inbox/InboxList.tsx";
+import { PreferencesNav } from "@/features/preferences/PreferencesNav.tsx";
+import { openProjectSettings } from "@/state/project-settings.ts";
+import { type Activity, useShell } from "@/state/shell.ts";
+import { itemOn, leftOf } from "@/state/tab-moves.ts";
+import { useSpace } from "@/state/tabs.ts";
+import type { Conversation } from "./talk.ts";
+
+/** The pages that are one page, without a list. */
+const ALONE: ReadonlySet<Activity> = new Set<Activity>([
+  "home",
+  "studios",
+  "artifacts",
+  "schedules",
+  "usage",
+]);
+export const hasList = (activity: Activity): boolean => !ALONE.has(activity);
+
+export function ListColumn({
+  activity,
+  tab,
+  conversation: { workspace, status },
+}: {
+  activity: Activity;
+  tab: PreferenceTab;
+  conversation: Conversation;
+}) {
+  const shell = useShell();
+  const space = useSpace()?.space;
+  const back = () => {
+    if (shell.narrow) shell.list.toggle(false);
+  };
+  switch (activity) {
+    case "conversations": {
+      const on = space?.right === true ? itemOn(space) : undefined;
+      const shown =
+        space === undefined || space.page !== undefined
+          ? undefined
+          : on?.type === "conversation"
+            ? on
+            : leftOf(space);
+      return (
+        <ConversationsPanel
+          workspace={workspace}
+          selectedId={shown?.type === "conversation" ? shown.of : undefined}
+        />
+      );
+    }
+    case "inbox":
+      return <InboxList workspace={workspace} onChoose={back} />;
+    case "activity":
+      return <ActivityList workspace={workspace} onChoose={back} />;
+    case "gallery":
+      return <GalleryNav onChoose={back} />;
+    case "preferences":
+      return (
+        <PreferencesNav
+          coordinator={workspace?.profile}
+          tab={tab}
+          status={status}
+          projects={workspace?.projects ?? []}
+          onTab={(next) => {
+            shell.openPreferences(next);
+            back();
+          }}
+          onProject={(id) => {
+            openProjectSettings(id);
+            back();
+          }}
+          onClose={shell.closePreferences}
+        />
+      );
+    default:
+      return null;
+  }
+}
