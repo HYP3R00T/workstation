@@ -47,12 +47,17 @@ jobs:
       - name: Check types
         run: pnpm --dir apps/android typecheck
       # It takes a quarter of an hour, so a change of the trial alone uses the one from before.
+      - name: Tell this app from others
+        id: app
+        run: |
+          code=$(git ls-files --stage apps/android ':!apps/android/try' packages/protocol/src/names.ts | sha256sum)
+          echo "code=${code%% *}" >> "$GITHUB_OUTPUT"
       - name: Look for this app built already
         id: built
         uses: actions/cache/restore@v6
         with:
           path: apps/android/android/app/build/outputs/apk/release
-          key: android-try-${{ hashFiles('apps/android/**', '!apps/android/try/**', 'packages/protocol/src/names.ts') }}
+          key: android-try-${{ steps.app.outputs.code }}
       - name: Set up Gradle
         if: steps.built.outputs.cache-hit != 'true'
         uses: gradle/actions/setup-gradle@v6
