@@ -8,12 +8,12 @@ import {
   chmodSync,
   closeSync,
   constants,
-  cpSync,
   lstatSync,
   mkdirSync,
   openSync,
   rmSync,
 } from "node:fs";
+import { cp } from "node:fs/promises";
 import { createServer } from "node:net";
 import { dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -59,7 +59,7 @@ export async function prepareApp(
     ...[app.repository, app.build],
   ])
     mkdirSync(path, { recursive: true, mode: 0o700 });
-  cpSync(dirname(pnpmFile()), dirname(app.pnpm), {
+  await cp(dirname(pnpmFile()), dirname(app.pnpm), {
     recursive: true,
     verbatimSymlinks: true,
     mode: constants.COPYFILE_FICLONE,
