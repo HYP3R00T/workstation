@@ -45,7 +45,7 @@ export function WidgetFrame({
     <section
       aria-label={info.title}
       data-widget={info.id}
-      className="flex h-full min-w-0 flex-col gap-3 rounded-xl bg-card/95 p-4"
+      className="flex h-full min-w-0 flex-col gap-3 rounded-xl bg-card/95 p-4 ring-1 ring-border/60"
     >
       <h2 className="flex h-4 shrink-0 items-center gap-2 text-xs font-medium text-muted-foreground">
         <NamedIcon name={info.icon} />

@@ -28,30 +28,6 @@ export const SCENES: { id: SceneId; title: string }[] = [
   { id: "none", title: "None" },
 ];
 
-export function partOfDay(date: Date): string {
-  const day = date.toLocaleDateString(undefined, { weekday: "long" });
-  const hour = date.getHours();
-  const part =
-    hour < 5
-      ? "night"
-      : hour < 12
-        ? "morning"
-        : hour < 17
-          ? "afternoon"
-          : hour < 21
-            ? "evening"
-            : "night";
-  return `${day} ${part}`;
-}
-
-/** The line above Home's greeting, such as "Sunday morning · 4:40 PM". */
-export function dayAndTime(date: Date): string {
-  return `${partOfDay(date)} · ${date.toLocaleTimeString(undefined, {
-    hour: "numeric",
-    minute: "2-digit",
-  })}`;
-}
-
 function useSlot(): Slot {
   const [slot, setSlot] = useState(() => slotOf(new Date()));
   useEffect(() => {
@@ -125,7 +101,6 @@ export function Scene({ scene }: { scene: SceneId }) {
   return (
     <div className="relative size-full overflow-hidden" aria-hidden>
       <div className="absolute inset-0">
-        {/* As sharp as the picture is: what lies over it brings a shadow or a ground of its own to read on. */}
         {scene === "sand" ? (
           <img src={SAND_PICTURE} alt="" className={COVER} />
         ) : scene === "own" ? (
@@ -145,11 +120,10 @@ export function Scene({ scene }: { scene: SceneId }) {
           </>
         )}
       </div>
+      {/* The page's own ground over it, thinner at the top: the picture stays soft, and text reads on all of it. */}
       {scene === "none" ? null : (
-        <div className="absolute inset-0 bg-background/20" />
+        <div className="absolute inset-0 bg-linear-to-b from-background/84 to-background to-70% dark:from-background/42 dark:to-background/90 dark:to-62%" />
       )}
-      {/* The bottom fades into the page, so the cards below sit on calm ground. */}
-      <div className="absolute inset-x-0 bottom-0 h-24 bg-linear-to-b from-transparent to-background" />
     </div>
   );
 }

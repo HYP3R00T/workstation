@@ -36,6 +36,79 @@ export function useNews(
   }, [face, mood, quiet]);
 }
 
+/**
+ * Has its eyes follow the pointer while that is in `area`, and otherwise look to `rest` (1 is right). The face is
+ * measured once each time the pointer comes in, or the page scrolled since.
+ */
+export function useGaze(
+  face: RefObject<FaceHandle | null>,
+  {
+    area,
+    middle,
+    follows,
+    rest = 0,
+  }: {
+    area: () => HTMLElement | null | undefined;
+    /** The middle of the face on the screen. */
+    middle: () => { x: number; y: number } | undefined;
+    follows: boolean;
+    /** Undefined while something else moves the eyes. */
+    rest?: number | undefined;
+  },
+): void {
+  const places = useRef({ area, middle });
+  places.current = { area, middle };
+  useEffect(() => {
+    const home = () => {
+      if (rest !== undefined) face.current?.look(rest, 0);
+    };
+    home();
+    const around = places.current.area();
+    if (!follows || around == null) return;
+    let at: { x: number; y: number } | undefined;
+    let frame = 0;
+    const listening = new AbortController();
+    const { signal } = listening;
+    around.addEventListener(
+      "pointermove",
+      (event) => {
+        if (frame !== 0 || event.pointerType === "touch") return;
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          at ??= places.current.middle();
+          if (at === undefined) return;
+          const x = event.clientX - at.x;
+          const y = event.clientY - at.y;
+          const far = Math.max(40, Math.hypot(x, y));
+          face.current?.look(x / far, y / far);
+        });
+      },
+      { passive: true, signal },
+    );
+    around.addEventListener(
+      "scroll",
+      () => {
+        at = undefined;
+      },
+      { passive: true, signal },
+    );
+    around.addEventListener(
+      "pointerleave",
+      () => {
+        cancelAnimationFrame(frame);
+        frame = 0;
+        at = undefined;
+        home();
+      },
+      { signal },
+    );
+    return () => {
+      listening.abort();
+      cancelAnimationFrame(frame);
+    };
+  }, [face, follows, rest]);
+}
+
 /** True for a moment from `greet`: long enough for its hops and a smile. */
 export function useJoy(): [joy: boolean, greet: (hops: number) => void] {
   const [joy, setJoy] = useState(false);

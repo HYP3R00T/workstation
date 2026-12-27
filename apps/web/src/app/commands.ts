@@ -12,19 +12,10 @@ import type { QuickPick } from "@/features/models/QuickPicks.tsx";
 import { openShortcutSheet } from "@/features/palette/ShortcutSheet.tsx";
 import { here } from "@/lib/here.ts";
 import { activeTheme } from "@/lib/theme.ts";
+import { focusChatInput } from "@/state/chat-input.ts";
 import { useOnClaudeCode } from "@/state/mode.ts";
 import { usePreferences } from "@/state/preferences.tsx";
 import { type Shell, useShell } from "@/state/shell.ts";
-import { usedSide } from "@/state/used-side.ts";
-
-/** Focus the message box last used: of two conversations side by side, the one the person is with. */
-export function focusChatInput(): void {
-  const box = '[data-focus="chatInput"]';
-  const own = document.querySelector<HTMLElement>(
-    `[data-side="${usedSide.get()}"] ${box}`,
-  );
-  (own ?? document.querySelector<HTMLElement>(box))?.focus();
-}
 
 /** The model and thinking rows for the conversation in view, set by the app while it renders. */
 export const quickPickChoices: {

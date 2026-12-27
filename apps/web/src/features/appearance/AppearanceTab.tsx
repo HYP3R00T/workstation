@@ -1,6 +1,6 @@
 // The Appearance tab, in four sections down the page, ordered so the preview beside it changes page once: Theme (light
 // or dark, the accent and whether a project's colour replaces it, which theme each uses, and your own themes) and Home
-// screen (its scene and greeting) show on the preview's Home; Fonts (for the interface and for code, or your own) and
+// screen (the picture behind it) show on the preview's Home; Fonts (for the interface and for code, or your own) and
 // Reading (text size and animations) show on its Interface page.
 
 import type { Workspace } from "@workstation/protocol";
@@ -67,7 +67,7 @@ const MODES: { id: AppearanceMode; label: string; icon: typeof SunIcon }[] = [
 export function AppearanceTab({
   workspace,
 }: {
-  /** For the greeting's preview: the nickname and the assistant's name. */
+  /** For the preview: the assistant's face and name. */
   workspace?: Workspace | undefined;
 }) {
   const preferences = usePreferences();
@@ -80,12 +80,7 @@ export function AppearanceTab({
   const shown = useShownTheme();
   const { part, track } = usePartInView();
   const preview = (
-    <MiniApp
-      theme={shown}
-      part={part}
-      nickname={workspace?.personalization?.nickname}
-      assistant={workspace?.profile.name ?? "Athena"}
-    />
+    <MiniApp theme={shown} part={part} profile={workspace?.profile} />
   );
 
   const saveCustom = (themes: Theme[], also: Record<string, unknown> = {}) =>

@@ -4,20 +4,11 @@
 import type { Project, Workspace } from "@workstation/protocol";
 import { FolderPlusIcon } from "lucide-react";
 import { useMemo, useState } from "react";
-import {
-  ConfirmDialog,
-  type ConfirmSpec,
-  FormDialog,
-  type FormSpec,
-} from "@/components/dialogs.tsx";
-import { useUnreadSet } from "@/state/run-state.ts";
-import { openConversation, openSpace, startDraft } from "@/state/tabs.ts";
 import { ConversationList, Row } from "./ConversationRow.tsx";
 import { CoordinatorButton } from "./CoordinatorButton.tsx";
 import { HeadingActions } from "./HeadingActions.tsx";
-import { inProject } from "./in-project.ts";
-import type { Actions } from "./list-types.ts";
-import { ProjectDialog } from "./ProjectDialog.tsx";
+import { inProject, looseTalks } from "./in-project.ts";
+import { useListActions } from "./list-actions.tsx";
 import {
   ArchivedList,
   GroupHeading,
@@ -34,12 +25,7 @@ export function ConversationsPanel({
   /** The conversation in view; the one beside the Lead when there is one. */
   selectedId: number | undefined;
 }) {
-  const [form, setForm] = useState<FormSpec>();
-  const [projectDialog, setProjectDialog] = useState<{
-    project: Project | undefined;
-  }>();
-  const [confirm, setConfirm] = useState<ConfirmSpec>();
-  const unread = useUnreadSet();
+  const { actions, dialogs } = useListActions();
   // The lists leave out side chats, and archived conversations: each project, and No project, keeps those under Archived.
   const workspace = useMemo(
     () =>
@@ -56,17 +42,7 @@ export function ConversationsPanel({
   const archived =
     all?.conversations.filter((item) => item.archived === true) ?? [];
 
-  const actions: Actions = {
-    open: openConversation,
-    openProject: (project, behind) => openSpace(project.id, behind),
-    newConversation: (section) => startDraft(section?.id),
-    editProject: (project) => setProjectDialog({ project }),
-    form: setForm,
-    confirm: setConfirm,
-    unread,
-  };
-
-  const newProject = () => setProjectDialog({ project: undefined });
+  const newProject = () => actions.editProject(undefined);
 
   // Conversations outside every project, with the coordinator's own workers.
   const [looseSort, setLooseSort] = useState<LooseSort>(() =>
@@ -77,14 +53,8 @@ export function ConversationsPanel({
     localStorage.setItem(LOOSE_SORT_KEY, next);
   };
   const loose =
-    workspace?.conversations
-      .filter(
-        (item) =>
-          item.pinned !== true &&
-          item.id !== workspace.coordinator &&
-          (item.workerOf === workspace.coordinator ||
-            (item.sectionId === undefined && item.workerOf === undefined)),
-      )
+    (workspace === undefined ? [] : looseTalks(workspace))
+      .filter((item) => item.pinned !== true)
       .sort((a, b) =>
         looseSort === "created"
           ? b.createdAt - a.createdAt
@@ -256,13 +226,7 @@ export function ConversationsPanel({
           </>
         )}
       </nav>
-      <ProjectDialog
-        open={projectDialog !== undefined}
-        project={projectDialog?.project}
-        onClose={() => setProjectDialog(undefined)}
-      />
-      <FormDialog spec={form} onClose={() => setForm(undefined)} />
-      <ConfirmDialog spec={confirm} onClose={() => setConfirm(undefined)} />
+      {dialogs}
     </div>
   );
 }

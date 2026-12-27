@@ -33,6 +33,13 @@ Rajesh chose this window on 2026-12-27, from a page he could click through. The 
 - **Two conversations in view** each take keys, files and the model picker while they are the one last used (`state/used-side.ts`).
 - Back and forward go through the places as they were, with both sides (`features/navigation/HistoryHost.tsx`). The address names a place for a link: `#/c/12`, `#/c/12?beside=14`.
 
+## Home
+
+- **One page for everything.** On its left are Athena's face, one line on where to start and why, her message box, and every project with its state, last use and studio. On its right are the cards: what needs the owner, then the widgets. There is no page of projects besides it. It scrolls as one, so there is one scrollbar, at the outer edge.
+- **What needs the owner costs no model call** (`features/home/needs.ts`): questions first, then what stopped, pull requests, proposals and results. A question whose options say everything is answered with one press in its row; one that gives something away, carries a longer explanation or takes words opens its card in place, as in the Inbox.
+- **A button that asks an agent something** (`state/ask.ts`) opens the right conversation with the message in its box, for the owner to send. Preferences, Behaviour and Home's menu can have it sent at once. What a studio puts in the box is never sent this way: once sent, it would count as the owner's word.
+- **The picture** the owner chose lies behind all of it under a layer of the page's own ground, thinner at the top, so text reads on every part of it. None is one click away in Home's menu.
+
 ## Steps and answers
 
 The chat shows what the owner wrote and what the agent answered. How it got there is one line above the answer, with the time and the number of steps; pressing it opens **Activity** on the right side. Rajesh asked for this on 2026-12-26: steps, thoughts and remarks between them had made long answers impossible to follow.
@@ -54,7 +61,7 @@ Below 900px a list and the page chosen from it take turns, never one over the ot
 
 ## One place for each fact
 
-- What needs the owner is one list (`useNeedsYou`): the Inbox, its badge on the rail, the count in the status bar and the pills on Home. The status bar leaves its count out on Home, where the pills say it.
+- What needs the owner is one list (`useNeedsYou`): the Inbox, its badge on the rail, the count in the status bar and the card on Home, which adds pull requests whose checks are over and results nobody read. The status bar leaves its count out on Home. Not today puts one off until tomorrow, everywhere (`state/not-today.ts`).
 - The computer's load is in the status bar and its pop-up, and nowhere else.
 - A subscription shows how much of it is used, never what is left, and `SubscriptionShare` draws it everywhere. Cost is always said to be at list prices, because a subscription bills its own price.
 - A row that names a thread, a project or a schedule opens it.
@@ -108,7 +115,7 @@ Every theme meets WCAG AA: 4.5:1 for text and 3:1 for the accent, the focus ring
 - A page that is opened again within a minute shows its last answer at once and reads it anew (`lib/kept.ts`, behind `useFetched`). Every change made from the page forgets what was kept.
 - The studios used last stay loaded out of sight ([Studios](studios.md#quick-to-open-and-there-when-you-come-back)). To bring in all icons by name, import `every-icon`, never `lucide-react` as a whole: that would put every icon in the code each page loads first.
 - Nothing that takes longer than a frame or two runs in the page itself: Home's places are painted in a worker, and a language's first highlighting waits for a quiet moment.
-- No live blur anywhere (`backdrop-blur`, a `blur` on a picture), which can be drawn anew in every frame. Behind a dialog or a side panel lies a plain dark layer. Pictures behind Home and the welcome are as sharp as their files, and the words over them bring a shadow or a ground of their own. Where a blurred background is wanted, use a picture that is blurred already.
+- No live blur anywhere (`backdrop-blur`, a `blur` on a picture), which can be drawn anew in every frame. Behind a dialog or a side panel lies a plain dark layer. The picture behind Home is as sharp as its file, under a layer of the page's own ground, and the words over the welcome's bring a shadow. Where a blurred background is wanted, use a picture that is blurred already.
 
 ## The coordinator's face
 

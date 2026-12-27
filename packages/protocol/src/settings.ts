@@ -266,6 +266,20 @@ export const SETTINGS = [
     default: true,
   },
   {
+    key: "application.askButtons",
+    tab: "behaviour",
+    title: "Buttons that ask",
+    description:
+      "What a button such as Review it on Home does with its message to an agent.",
+    place: "client",
+    type: "enum",
+    default: "write",
+    options: [
+      { value: "write", label: "Write it in the chat box" },
+      { value: "send", label: "Send it at once" },
+    ],
+  },
+  {
     key: "application.keepAwake",
     tab: "behaviour",
     title: "Keep the screen awake",

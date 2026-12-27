@@ -1,25 +1,9 @@
-// Appearance's Home section: the scene behind Home's question (a pixel-art place that follows the time of day, your
-// own picture, or none) and the line that greets you; your name in it is under System. The preview
-// beside the page shows it on its Home. The cards below the fold stay in Home's own Customize.
-import {
-  Button,
-  ErrorLine,
-  IconButton,
-  InfoTip,
-  Input,
-  Segmented,
-  SettingsGroup,
-  SettingsRow,
-  Switch,
-} from "@workstation/ui";
+// Appearance's Home section: the picture behind Home (a pixel-art place that follows the time of day, your own picture,
+// or none). The preview beside the page shows it on its Home.
+import { Button, ErrorLine, IconButton, InfoTip } from "@workstation/ui";
 import { ImageIcon, Trash2Icon } from "lucide-react";
 import { useRef, useState } from "react";
-import {
-  type Greeting,
-  OWN_WORDS,
-  setHome,
-  useHome,
-} from "@/features/home/home.ts";
+import { setScene, useHome } from "@/features/home/home.ts";
 import {
   clearOwnPicture,
   OWN_PICTURE,
@@ -28,7 +12,6 @@ import {
   useOwnPicture,
 } from "@/features/home/own-picture.ts";
 import { slotOf } from "@/features/home/pixel-scene.ts";
-import type { SceneId } from "@/features/home/Scene.tsx";
 import { ScenePicker } from "@/features/home/ScenePicker.tsx";
 import { here } from "@/lib/here.ts";
 
@@ -43,22 +26,12 @@ const SLOT_NAMES = {
   night: "night",
 } as const;
 
-const GREETING_OPTIONS: { value: Greeting; label: string }[] = [
-  { value: "question", label: "Question" },
-  { value: "athena", label: "Assistant" },
-  { value: "own", label: "Your own" },
-  { value: "none", label: "None" },
-];
-
 export function HomeLook() {
   const home = useHome();
   const own = useOwnPicture();
   const slot = slotOf(new Date());
   const file = useRef<HTMLInputElement>(null);
   const [problem, setProblem] = useState<string>();
-  // Kept apart from the store so typing a space at the end is not trimmed away mid-word.
-  const [words, setWords] = useState(home.words);
-  const choose = (scene: SceneId) => setHome({ ...home, scene });
   const upload = async (files: FileList | null) => {
     const picked = files?.[0];
     if (file.current) file.current.value = "";
@@ -67,7 +40,7 @@ export function HomeLook() {
     setProblem(wrong);
     if (wrong !== undefined) return;
     await setOwnPicture(picked);
-    choose("own");
+    setScene("own");
   };
   return (
     <div className="flex flex-col gap-4">
@@ -95,7 +68,7 @@ export function HomeLook() {
               label="Remove your picture"
               onClick={() => {
                 void clearOwnPicture();
-                if (home.scene === "own") choose("sand");
+                if (home.scene === "own") setScene("sand");
               }}
             >
               <Trash2Icon />
@@ -116,43 +89,6 @@ export function HomeLook() {
         </div>
         <ErrorLine>{problem}</ErrorLine>
       </div>
-      <SettingsGroup>
-        <SettingsRow label="Greeting" wide>
-          <Segmented
-            label="Greeting"
-            value={home.greeting}
-            options={GREETING_OPTIONS}
-            onChange={(greeting) => setHome({ ...home, greeting })}
-          />
-        </SettingsRow>
-        {home.greeting === "own" ? (
-          <SettingsRow
-            label="Your words"
-            htmlFor="home-words"
-            info="{name} becomes your name. Without one, it is left out."
-            indent
-            wide
-          >
-            <Input
-              id="home-words"
-              value={words}
-              placeholder={OWN_WORDS}
-              maxLength={80}
-              onChange={(event) => {
-                setWords(event.target.value);
-                setHome({ ...home, words: event.target.value });
-              }}
-            />
-          </SettingsRow>
-        ) : null}
-        <SettingsRow label="Day and time" htmlFor="home-clock">
-          <Switch
-            id="home-clock"
-            checked={home.clock}
-            onCheckedChange={(clock) => setHome({ ...home, clock })}
-          />
-        </SettingsRow>
-      </SettingsGroup>
     </div>
   );
 }

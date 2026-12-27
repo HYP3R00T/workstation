@@ -24,6 +24,15 @@ export function inProject(
   );
 }
 
+/** The conversations outside every project, with the coordinator's own workers. */
+export const looseTalks = (workspace: Workspace): ConversationInfo[] =>
+  workspace.conversations.filter(
+    (item) =>
+      item.id !== workspace.coordinator &&
+      (item.workerOf === workspace.coordinator ||
+        (item.sectionId === undefined && item.workerOf === undefined)),
+  );
+
 export function projectName(
   workspace: Workspace,
   conversation: ConversationInfo,

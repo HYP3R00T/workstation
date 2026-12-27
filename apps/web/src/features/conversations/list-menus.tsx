@@ -392,7 +392,7 @@ export function WithContextMenu({
   children,
 }: {
   entries: Entry[];
-  onOpenChange: (open: boolean) => void;
+  onOpenChange?: (open: boolean) => void;
   children: ReactNode;
 }) {
   return (

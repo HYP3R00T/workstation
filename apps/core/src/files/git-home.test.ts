@@ -4,7 +4,14 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "vitest";
-import { dayOf, gitActivity, parseLog, parseSearch } from "./git-home.ts";
+import {
+  dayOf,
+  gitActivity,
+  parseLog,
+  parsePulls,
+  parseSearch,
+  repositoryAt,
+} from "./git-home.ts";
 
 test("parseLog reads each commit and its shortstat", () => {
   const text = [
@@ -31,7 +38,6 @@ test("parseSearch maps gh's JSON", () => {
       repository: { nameWithOwner: "me/app" },
       url: "https://github.com/me/app/pull/7",
       updatedAt: "2026-01-02T03:04:05Z",
-      isDraft: true,
     },
   ]);
   assert.deepEqual(parseSearch(text), [
@@ -41,9 +47,56 @@ test("parseSearch maps gh's JSON", () => {
       repository: "me/app",
       url: "https://github.com/me/app/pull/7",
       updatedAt: Date.parse("2026-01-02T03:04:05Z"),
-      draft: true,
     },
   ]);
+});
+
+test("parsePulls says how a pull request's checks and review stand", () => {
+  const pull = (
+    number: number,
+    state: string | undefined,
+    reviewDecision: string | null,
+  ) => ({
+    number,
+    title: "Fix it",
+    url: `https://github.com/me/app/pull/${number}`,
+    isDraft: false,
+    updatedAt: "2026-01-02T03:04:05Z",
+    reviewDecision,
+    repository: { nameWithOwner: "me/app" },
+    commits: {
+      nodes: [
+        {
+          commit: {
+            statusCheckRollup: state === undefined ? null : { state },
+          },
+        },
+      ],
+    },
+  });
+  const nodes = [
+    pull(1, "SUCCESS", "APPROVED"),
+    pull(2, "FAILURE", null),
+    pull(3, "PENDING", null),
+    pull(4, undefined, null),
+  ];
+  assert.deepEqual(
+    parsePulls(JSON.stringify({ data: { search: { nodes } } })).map(
+      ({ checks, review }) => [checks, review],
+    ),
+    [
+      ["passing", "approved"],
+      ["failing", undefined],
+      ["pending", undefined],
+      [undefined, undefined],
+    ],
+  );
+});
+
+test("repositoryAt reads the repository from a remote's address", () => {
+  assert.equal(repositoryAt("git@github.com:me/app.git\n"), "me/app");
+  assert.equal(repositoryAt("https://github.com/me/my.app"), "me/my.app");
+  assert.equal(repositoryAt("git@example.com:me/app.git"), undefined);
 });
 
 test("dayOf is the local calendar day", () => {

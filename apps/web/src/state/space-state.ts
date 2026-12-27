@@ -12,6 +12,22 @@ export type SpaceState = {
   usedAt: number | undefined;
 };
 
+/** The state in a few words, for a row that has room for them. */
+export function spaceWords({ status, count }: SpaceState): string | undefined {
+  switch (status) {
+    case "waiting":
+      return count === 1 ? "Needs you" : `${count} need you`;
+    case "failed":
+      return count === 1 ? "Failed" : `${count} failed`;
+    case "working":
+      return count === 1 ? "Working" : `${count} working`;
+    case "new":
+      return count === 1 ? "New answer" : `${count} new answers`;
+    default:
+      return undefined;
+  }
+}
+
 /** What asks for the person comes before what goes on by itself. */
 const ORDER = ["waiting", "failed", "working", "unread"] as const;
 

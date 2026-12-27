@@ -17,6 +17,7 @@ import {
 } from "@/features/studios/runtime.ts";
 import { runInTerminal } from "@/features/terminal/terminals.ts";
 import { request } from "@/lib/api.ts";
+import { focusChatInput } from "@/state/chat-input.ts";
 import { conversationPlace, offerMessage } from "@/state/message-drafts.ts";
 import { useMode } from "@/state/mode.ts";
 import {
@@ -37,7 +38,6 @@ import {
 } from "@/state/tabs.ts";
 import { usedSide } from "@/state/used-side.ts";
 import { placeOf } from "@/state/workspace.ts";
-import { focusChatInput } from "./commands.ts";
 import type { Conversation } from "./talk.ts";
 
 /** Loads the studios' screens once, opens a studio beside its project's chat, and offers what studios do as commands. */

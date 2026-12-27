@@ -12,7 +12,6 @@ import {
   XIcon,
 } from "lucide-react";
 import {
-  type ReactNode,
   useCallback,
   useContext,
   useLayoutEffect,
@@ -52,17 +51,20 @@ type Drag = {
 
 export function WidgetGrid({
   surface,
-  tools,
+  arranging: asked,
+  onArranged,
 }: {
   surface: string;
-  /** More to choose while arranging. */
-  tools?: ReactNode;
+  /** Whether it is arranged now, for a page with a menu of its own for that. Left out, it has its own button. */
+  arranging?: boolean;
+  onArranged?: () => void;
 }) {
   const state = useWidgetState();
   const { projectId } = useContext(WidgetPlaceContext);
   const widgets = useWidgets();
   const idle = useIdle(projectId);
-  const [arranging, setArranging] = useState(false);
+  const [own, setArranging] = useState(false);
+  const arranging = asked ?? own;
   /** The layout as a drag has it so far. */
   const [draft, setDraft] = useState<readonly Placed[]>();
   const [drag, setDrag] = useState<Drag>();
@@ -204,7 +206,12 @@ export function WidgetGrid({
   };
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      <div className="flex max-w-full flex-wrap items-center gap-1 self-end rounded-lg bg-card/95 p-0.5">
+      <div
+        className={cn(
+          "flex max-w-full flex-wrap items-center gap-1 self-end rounded-lg bg-card/95 p-0.5",
+          asked === false && problem === undefined && "hidden",
+        )}
+      >
         {problem === undefined ? null : (
           <p role="alert" className="px-2 text-xs text-destructive">
             {problem}
@@ -223,7 +230,6 @@ export function WidgetGrid({
                 void save([...layout, { widget: info.id, size: info.size }]);
               }}
             />
-            {tools}
             <Button
               variant="ghost"
               size="sm"
@@ -232,11 +238,17 @@ export function WidgetGrid({
             >
               Reset
             </Button>
-            <Button size="sm" onClick={() => setArranging(false)}>
+            <Button
+              size="sm"
+              onClick={() => {
+                setArranging(false);
+                onArranged?.();
+              }}
+            >
               Done
             </Button>
           </>
-        ) : (
+        ) : asked !== undefined ? null : (
           <>
             {layout.length === 0 ? null : <PointButton />}
             <Button

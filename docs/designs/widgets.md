@@ -17,7 +17,7 @@ A page that holds widgets is a surface: `home`, or `project:` and a project's ID
 
 Core keeps the layouts of all surfaces in `settings/surfaces.json` in the owner's folder and tells every open page of a change on the app's stream, so they are the same in each browser and an agent can arrange them too. A surface nobody arranged is as `START_LAYOUTS` in the protocol says. Every widget there is can be put on any surface, once on each. One whose studio is off keeps its place for when it is back.
 
-**Customize** arranges them: drag a widget, pull its corner, take it off, or add one. The keys do the same on the one in focus: arrows move it, Shift and arrows resize it, Delete takes it off.
+**Customize**, on Home **Arrange widgets** in its menu, arranges them: drag a widget, pull its corner, take it off, or add one. The keys do the same on the one in focus: arrows move it, Shift and arrows resize it, Delete takes it off.
 
 ## One file
 
