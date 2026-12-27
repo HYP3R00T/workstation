@@ -12,6 +12,8 @@ import { SignedOut } from "@/features/account/SignedOut.tsx";
 import { SignInAsks } from "@/features/account/SignInAsks.tsx";
 import { ActivityPage } from "@/features/activity/ActivityPage.tsx";
 import { ThemePicker } from "@/features/appearance/ThemePicker.tsx";
+import { ArtifactsPage } from "@/features/artifacts/ArtifactsPage.tsx";
+import { WholeArtifact } from "@/features/artifacts/WholeArtifact.tsx";
 import { BranchDialog } from "@/features/chat/BranchDialog.tsx";
 import { ChangesDialog } from "@/features/chat/ChangesDialog.tsx";
 import { Chat } from "@/features/chat/Chat.tsx";
@@ -332,12 +334,13 @@ function Workbench({ conversation }: { conversation: Conversation }) {
               <HomeBackdrop />
             ) : undefined
           }
-          // Home, Schedules, Usage and Studios are pages of their own; every other area has its list in the side column.
+          // Home, Schedules, Usage, Studios and Artifacts are pages of their own; every other area has its list in the side column.
           secondary={(activity, tab) =>
             activity === "schedules" ||
             activity === "home" ||
             activity === "usage" ||
-            activity === "studios" ? undefined : (
+            activity === "studios" ||
+            activity === "artifacts" ? undefined : (
               <ErrorBoundary where="list" key={activity}>
                 <Secondary
                   activity={activity}
@@ -364,7 +367,8 @@ function Workbench({ conversation }: { conversation: Conversation }) {
                   activity === "home" ||
                   activity === "inbox" ||
                   activity === "activity" ||
-                  activity === "usage"
+                  activity === "usage" ||
+                  activity === "artifacts"
                     ? activity
                     : activity === "studios"
                       ? studioView
@@ -390,6 +394,8 @@ function Workbench({ conversation }: { conversation: Conversation }) {
                   <ActivityPage workspace={workspace} onOpen={openThread} />
                 ) : activity === "usage" && tab === undefined ? (
                   <UsageSpace onOpen={openThread} />
+                ) : activity === "artifacts" && tab === undefined ? (
+                  <ArtifactsPage workspace={workspace} onOpen={openThread} />
                 ) : activity === "gallery" ? (
                   <GalleryPage />
                 ) : activity === "schedules" ? (
@@ -475,6 +481,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
                 onShowChat={showStudioChat}
                 stays={studioStays}
               />
+              <WholeArtifact workspace={workspace} />
               <WindowCommands conversation={conversation} />
               <ConversationNews
                 workspace={workspace}

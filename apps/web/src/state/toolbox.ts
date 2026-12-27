@@ -8,6 +8,7 @@ export type ToolboxView =
   | "files"
   | "git"
   | "page"
+  | "artifact"
   | "agents"
   | "setup"
   | "uses"

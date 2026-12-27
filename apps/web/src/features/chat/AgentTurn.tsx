@@ -1,6 +1,8 @@
 // What the agent answered in one turn, with one line over it that opens the steps it took.
 
 import {
+  ARTIFACT_TOOL,
+  artifactIn,
   CARD_TOOL,
   failureOf,
   type Item,
@@ -25,6 +27,7 @@ import {
 } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Markdown } from "@/components/Markdown.tsx";
+import { ArtifactCard } from "@/features/artifacts/ArtifactCard.tsx";
 import { CardView } from "@/features/cards/CardView.tsx";
 import { cardFrom } from "@/features/cards/card.ts";
 import { FileCard } from "@/features/files/viewer.tsx";
@@ -199,7 +202,12 @@ export function AgentTurn({
   );
 }
 
-type Part = { key: string; shown: ReactNode };
+type Part = {
+  key: string;
+  shown: ReactNode;
+  /** The artifact it is of. */
+  artifact?: string;
+};
 
 /** What stays in the chat: answers, cards, files made to be looked at, and why an answer ended without one. */
 function replyOf({
@@ -221,6 +229,8 @@ function replyOf({
   const results = resultsIn(items);
   const parts: Part[] = [];
   const files: string[] = [];
+  /** The files that are artifacts, which have a card of their own. */
+  const shown: string[] = [];
   /** The last thing said on the way, for an answer that never came. */
   let said: Part | undefined;
   let answered = false;
@@ -280,6 +290,19 @@ function replyOf({
         name === WIDGETS_TOOL ? shownWidget(block.arguments) : undefined;
       if (widget !== undefined)
         parts.push({ key, shown: <WidgetInChat id={widget} /> });
+      const artifact =
+        name === ARTIFACT_TOOL ? artifactIn(result.output.text) : undefined;
+      if (artifact !== undefined) {
+        // One card for all its versions in this answer.
+        const at = parts.findIndex((part) => part.artifact === artifact.id);
+        if (at >= 0) parts.splice(at, 1);
+        parts.push({
+          key,
+          artifact: artifact.id,
+          shown: <ArtifactCard {...artifact} />,
+        });
+        shown.push(fieldOf(block.arguments.text, "file") ?? "");
+      }
       const file =
         name === "write" ? fieldOf(block.arguments.text, "path") : undefined;
       if (file !== undefined && toLookAt(file) && !files.includes(file))
@@ -291,8 +314,9 @@ function replyOf({
   if (said !== undefined && (!answered || end?.stopReason === "aborted"))
     parts.push(said);
   // Many files are a change to a project, which has its own card under the answer.
-  if (files.length <= MOST_FILES)
-    for (const path of files)
+  const alone = files.filter((path) => !shown.includes(path));
+  if (alone.length <= MOST_FILES)
+    for (const path of alone)
       parts.push({ key: `file-${path}`, shown: <FileCard path={path} /> });
   if (end?.stopReason === "aborted")
     parts.push({

@@ -67,6 +67,7 @@ export function Secondary({
         />
       );
     case "studios":
+    case "artifacts":
     case "schedules":
     case "home":
     case "usage":

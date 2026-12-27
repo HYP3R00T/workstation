@@ -73,6 +73,8 @@ export function wordsOf(name: string, args: Text | undefined): string {
       return `Write ${file()}`;
     case "edit":
       return `Change ${file()}`;
+    case "show_artifact":
+      return `Show ${get("title") ?? nameOf(get("file") ?? "an artifact")}`;
     case "web_fetch":
       return `Open ${get("url") ?? "a page"}`;
     case "web_search":
