@@ -9,6 +9,7 @@ export { printed } from "./artifacts/look.ts";
 export { artifactTools } from "./artifacts/tool.ts";
 export { mediaTools } from "./media/lend.ts";
 export { extraModels } from "./models/tool.ts";
+export { agendaOf } from "./schedule/agenda.ts";
 export { createLook } from "./schedule/events.ts";
 export {
   followStudios,

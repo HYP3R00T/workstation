@@ -7,7 +7,7 @@ import {
   UpdateSchedule,
 } from "@workstation/protocol";
 import { z } from "zod";
-import { agendaOf } from "../../builtins/schedule/agenda.ts";
+import { agendaOf } from "../../builtins/kernel.ts";
 import { type Api, created } from "../router.ts";
 
 export function schedulesRoutes({ on, options }: Api): void {
