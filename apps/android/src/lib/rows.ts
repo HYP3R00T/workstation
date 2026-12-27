@@ -49,7 +49,7 @@ export function wordsOf(name: string, args: Text): string {
     const text = line(
       found.replace(/\\n[\s\S]*/, "").replace(/\\(["\\/])/g, "$1"),
     );
-    return key === "description" || key === "command"
+    return key === "description" || key === "command" || name === "ask_human"
       ? text
       : `${plain(name)}: ${key === "path" ? (text.split("/").at(-1) ?? text) : text}`;
   }

@@ -46,10 +46,19 @@ jobs:
           pnpm --dir apps/android install --frozen-lockfile
       - name: Check types
         run: pnpm --dir apps/android typecheck
+      # It takes a quarter of an hour, so a change of the trial alone uses the one from before.
+      - name: Look for this app built already
+        id: built
+        uses: actions/cache@v6
+        with:
+          path: apps/android/android/app/build/outputs/apk/release
+          key: android-try-${{ hashFiles('apps/android/**', '!apps/android/try/**', 'packages/protocol/src/names.ts') }}
       - name: Set up Gradle
+        if: steps.built.outputs.cache-hit != 'true'
         uses: gradle/actions/setup-gradle@v6
       # One that may talk to the Core beside the emulator, which has no encryption.
       - name: Build
+        if: steps.built.outputs.cache-hit != 'true'
         working-directory: apps/android
         env:
           WORKSTATION_TRY: "1"
@@ -60,7 +69,7 @@ jobs:
       - name: Set up Maestro
         run: |
           curl --fail --silent --show-error --location --output "$RUNNER_TEMP/maestro.zip" \
-            "https://github.com/mobile-dev-inc/maestro/releases/download/v$MAESTRO/maestro.zip"
+            "https://github.com/mobile-dev-inc/maestro/releases/download/cli-$MAESTRO/maestro.zip"
           unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
       - name: Let the emulator use the processor

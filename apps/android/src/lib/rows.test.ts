@@ -90,4 +90,8 @@ test("a call is said in words, also when its arguments came cut", () => {
     wordsOf("read", text('{"path":"/home/me/notes.md","off')),
     "Read: notes.md",
   );
+  assert.equal(
+    wordsOf("ask_human", text('{"title":"Which colour?"}')),
+    "Which colour?",
+  );
 });
