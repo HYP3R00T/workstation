@@ -4,15 +4,16 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { needSystemProgram } from "../fence/system-programs.ts";
 import {
+  calledFor,
+  compareVersions,
   type Level,
+  newestOf,
   readVersion,
   type StableChoice,
   stableChoices,
+  versionText,
 } from "../shared/version.ts";
 import { listReleases, REPOSITORY } from "./releases.ts";
-
-/** Came before there were releases, so GitHub lists none of it. */
-const FIRST = "0.1.0";
 
 const run = promisify(execFile);
 const gh = async (...args: string[]): Promise<string> =>
@@ -34,12 +35,21 @@ export type Candidate = {
 export async function stableCandidate(): Promise<Candidate> {
   const all = await listReleases("dev");
   const newest = all.find((one) => one.dev);
-  const last = all.find((one) => !one.dev)?.version ?? FIRST;
-  const [from, to] = [readVersion(last), readVersion(newest?.version ?? "")];
-  if (newest === undefined || from === undefined || to === undefined)
+  const last = newestOf(all.map(({ version }) => version)).stable;
+  const to = readVersion(newest?.version ?? "");
+  if (newest === undefined || to === undefined)
     throw new Error("There is no dev version yet.");
-  const choices = stableChoices(from, to);
-  if (choices.length === 0) throw new Error(`${last} is stable already.`);
+  const since = all.filter((one) => {
+    const version = readVersion(one.version);
+    return version !== undefined && compareVersions(version, last) > 0;
+  });
+  const choices = stableChoices(
+    last,
+    to,
+    calledFor(since.map(({ notes }) => notes).join("\n"), last),
+  );
+  if (choices.length === 0)
+    throw new Error(`${versionText(last)} is stable already.`);
   return { version: newest.version, choices, notes: newest.notes };
 }
 

@@ -43,7 +43,14 @@ test("a merge changes the repository it is for, and nothing else in the home fol
       { encoding: "utf8", env },
     ).trim();
   git("init", "-q", "-b", "main");
-  git("commit", "-q", "--allow-empty", "-m", "one");
+  // For the commit of the version, which the program makes.
+  git("config", "user.name", "t");
+  git("config", "user.email", "t@t");
+  writeFileSync(join(repo, "package.json"), '{ "version": "0.2.0-dev.1" }\n');
+  writeFileSync(join(repo, "pnpm-workspace.yaml"), "packages: []\n");
+  git("add", ".");
+  git("commit", "-q", "-m", "one");
+  git("tag", "v0.2.0-dev.1");
   execFileSync("git", ["clone", "-q", "--bare", repo, remote], { env });
   git("remote", "add", "origin", remote);
   git("fetch", "-q", "origin");
@@ -62,7 +69,8 @@ test("a merge changes the repository it is for, and nothing else in the home fol
   const asked = join(dirname(home), "tmp/asked");
   const steps = join(dirname(home), "tmp/steps");
   const programs = {
-    pnpm: `pwd > ${where}; echo "$*" >> ${steps}; touch ${outside} 2>/dev/null; exit 0`,
+    pnpm: `if test "$1" = version; then echo "{ \\"version\\": \\"$2\\" }" > package.json; exit 0; fi
+pwd > ${where}; echo "$*" >> ${steps}; touch ${outside} 2>/dev/null; exit 0`,
     gh: `case "$2" in
   list) echo https://example.test/pull/1 ;;
   merge) git push -q origin dev:main ;;
@@ -102,6 +110,10 @@ esac`,
   const outcome = JSON.parse(ran.stdout) as { ok: boolean; detail: string };
   assert.equal(outcome.ok, true, `${outcome.detail}\n${ran.stderr}`);
   assert.equal(git("rev-parse", "main"), git("rev-parse", "dev"));
+  // What is merged says the version that it is released as, in the folder of dev too.
+  const version = () => readFileSync(join(repo, "package.json"), "utf8");
+  assert.equal(git("log", "-1", "--format=%s"), "chore: version 0.2.0-dev.2");
+  assert.match(version(), /0\.2\.0-dev\.2/);
   assert.equal(git("rev-parse", "origin/main"), git("rev-parse", "dev"));
   assert.equal(git("worktree", "list").split("\n").length, 1);
   assert.equal(existsSync(outside), false);
@@ -121,6 +133,8 @@ esac`,
   merge("--work", "w1", "--commit", git("rev-parse", "dev"), "--update");
   const merged = lines("merges.jsonl").at(-1);
   assert.deepEqual([merged?.ok, merged?.next], [true, "update"]);
+  // Nothing was released since, so the number still stands.
+  assert.match(version(), /0\.2\.0-dev\.2/);
   const [began, ended] = lines("updates.jsonl");
   assert.deepEqual([began?.event, began?.work], ["started", "w1"]);
   // This repository is no Workstation, so there is nothing to build.

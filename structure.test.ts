@@ -173,3 +173,21 @@ test("the pages that code and docs point to exist", () => {
   );
   assert.deepEqual(missing, []);
 });
+
+test("every package has the same version", () => {
+  const packages = execFileSync("git", ["ls-files", "*package.json"], {
+    cwd: ROOT,
+    encoding: "utf8",
+  })
+    .split("\n")
+    .filter((file) => file !== "" && existsSync(join(ROOT, file)));
+  const versions = packages.map(
+    (file) =>
+      `${file} ${(JSON.parse(readFileSync(join(ROOT, file), "utf8")) as { version?: string }).version}`,
+  );
+  const root = versions.find((one) => one.startsWith("package.json "));
+  assert.deepEqual(
+    versions.filter((one) => one.split(" ")[1] !== root?.split(" ")[1]),
+    [],
+  );
+});

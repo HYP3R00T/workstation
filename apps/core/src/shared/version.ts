@@ -43,27 +43,68 @@ function raise({ core: [major, minor, patch] }: Version, level: Level) {
   return { core, dev: undefined } satisfies Version;
 }
 
+/** Came before there were releases, so no tag and no release names it. */
+export const FIRST = "0.1.0";
+
+/** The newest of the versions that are out, and the newest stable one. Tags may have the `v` before them. */
+export function newestOf(released: string[]): {
+  newest: Version;
+  stable: Version;
+} {
+  const all = [FIRST, ...released]
+    .flatMap((text) => readVersion(text.replace(/^v/, "")) ?? [])
+    .sort(compareVersions);
+  const [newest, stable] = [
+    all.at(-1),
+    all.findLast(({ dev }) => dev === undefined),
+  ];
+  if (newest === undefined || stable === undefined)
+    throw new Error("There is no version.");
+  return { newest, stable };
+}
+
+/** The dev version after `newest`: the next one of its count, or the first one of the next patch after a stable version. */
+export const nextDev = (newest: Version): Version =>
+  newest.dev === undefined
+    ? { ...raise(newest, "patch"), dev: 1 }
+    : { ...newest, dev: newest.dev + 1 };
+
 export type StableChoice = {
   level: Level;
   version: string;
-  /** Its number is the one that the commits call for, which the dev versions have. */
+  /** The changes since the last stable version call for this one. */
   suggested: boolean;
 };
 
 /**
- * What the dev version `newest` may be called as the stable version after `last`. None that is lower than `newest`: who
- * has that one would never be offered it.
+ * Which number the changes call for, by the headings that cliff.toml gives the notes. Before 1.0 a breaking change raises
+ * the middle one.
  */
-export const stableChoices = (last: Version, newest: Version): StableChoice[] =>
-  LEVELS.flatMap((level) => {
+export function calledFor(notes: string, last: Version): Level {
+  if (/^### Breaking changes$/m.test(notes))
+    return last.core[0] === 0 ? "minor" : "major";
+  return /^### Added$/m.test(notes) ? "minor" : "patch";
+}
+
+/**
+ * What the dev version `newest` may be called as the stable version after `last`. None that is lower than `newest`: who
+ * has that one would never be offered it. `level` is what the changes call for: when that would be lower, the next one is
+ * suggested.
+ */
+export function stableChoices(
+  last: Version,
+  newest: Version,
+  level: Level = "patch",
+): StableChoice[] {
+  const choices = LEVELS.flatMap((level) => {
     const next = raise(last, level);
     return compareVersions(last, newest) < 0 &&
       compareVersions(next, newest) > 0
-      ? [
-          {
-            ...{ level, version: versionText(next) },
-            suggested: next.core.join() === newest.core.join(),
-          },
-        ]
+      ? [{ level, version: versionText(next) }]
       : [];
   });
+  const suggested = choices.find(
+    (one) => LEVELS.indexOf(one.level) >= LEVELS.indexOf(level),
+  );
+  return choices.map((one) => ({ ...one, suggested: one === suggested }));
+}

@@ -1,7 +1,6 @@
 // Preferences › System › Updates: which releases this computer gets, the version with its update, and what of
 // Workstation runs where.
 import type { AboutInfo, UpdateCheck } from "@workstation/protocol";
-import { shownVersion } from "@workstation/protocol/names";
 import { settingDefinition } from "@workstation/protocol/settings";
 import {
   Button,
@@ -25,9 +24,6 @@ import {
   useUpdateCheck,
 } from "./use-update.tsx";
 
-/** None on code that no release has. */
-const webVersion = shownVersion(ownVersion);
-
 export function UpdatesSection() {
   const about = useFetched<AboutInfo>("/api/about").value;
   return (
@@ -35,7 +31,7 @@ export function UpdatesSection() {
       <SettingsGroup>
         <Updates version={about?.version} />
         <Channel />
-        <Fact title="Web" action={webVersion && <Mono>{webVersion}</Mono>}>
+        <Fact title="Web" action={<Mono>{ownVersion}</Mono>}>
           Running in {here}.
         </Fact>
         <Fact

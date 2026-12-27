@@ -22,13 +22,12 @@ export function DesktopSection() {
   if (desktopApp === undefined || about === undefined) return null;
   const app = desktopApp;
   const { acceleration, newer } = about;
-  const version = shownVersion(about.version);
   const waits = newer !== undefined || acceleration.now !== acceleration.next;
   return (
     <Section title="Desktop app">
       <SettingsGroup>
         <Fact
-          title={version === undefined ? "This app" : `Version ${version}`}
+          title={`Version ${shownVersion(about.version)}`}
           action={
             waits ? (
               <Button size="sm" onClick={() => void app.startAgain()}>
@@ -39,7 +38,7 @@ export function DesktopSection() {
           }
         >
           {newer !== undefined
-            ? `${shownVersion(newer) ?? "A newer one"} is ready, and opens next time.`
+            ? `${shownVersion(newer)} is ready, and opens next time.`
             : waits
               ? "The change below needs the app to restart."
               : "Up to date with Workstation."}

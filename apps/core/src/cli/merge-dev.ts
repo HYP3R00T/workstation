@@ -5,10 +5,11 @@
 //   node apps/core/src/cli/merge-dev.ts [--repo <development folder>] [--home <machine folder>] [--work <ledger row>]
 //                             [--commit <commit> [--update]]
 //
-// Only committed work on dev is merged, and what the owner runs does not change: `workstation update` does that. With
+// Only committed work on dev is merged, with one commit more that gives it its version (lifecycle/raise-version.ts), and what the owner runs does not change: `workstation update` does that. With
 // --commit nothing is merged unless dev is at that commit, and with --update what the owner runs moves to the merge when
 // that holds exactly what the commit does: their yes was to that.
 //
+// 0. With a remote, a merge is a release: dev gets the next dev version, unless it has one that is not out yet.
 // 1. Merges dev into the main branch in a temporary worktree; a conflict stops here. When the main branch tracks a
 //    GitHub remote, the merge starts from the remote's main.
 // 2. Runs the checks there: install, typecheck, web build. A failure stops here, with the tail of its output. The tests
@@ -35,6 +36,7 @@ import { parseArgs } from "node:util";
 import { realSync } from "../fence/guard.ts";
 import { holdReach } from "../fence/reach.ts";
 import { oneAtATime } from "../lifecycle/lock.ts";
+import { raiseVersion } from "../lifecycle/raise-version.ts";
 import {
   fenceFor,
   git,
@@ -45,6 +47,8 @@ import {
 import { resolveHome } from "../storage/home.ts";
 
 const DEV_BRANCH = "dev";
+/** What the owner said yes to, with the commit of its version. */
+let agreed: string | undefined;
 
 const { values } = parseArgs({
   options: {
@@ -298,6 +302,52 @@ async function throughPullRequest(
   return { ok: true, merged, url };
 }
 
+/** Gives dev its next version, in a worktree of its own: others may have unfinished work in its folder. */
+function raiseDev(top: string, here: string, remote: Remote): void {
+  git(top, ["fetch", "--quiet", "--tags", remote.name]);
+  const tree = temporaryTree(top, DEV_BRANCH);
+  try {
+    // First what main has: its version is there too. The merge itself tells of a conflict.
+    try {
+      git(tree, ["merge", "--quiet", "--no-edit", remote.ref]);
+    } catch {
+      return;
+    }
+    raiseVersion(tree, "dev", (program, args, cwd) =>
+      inFence(program, args, { cwd }),
+    );
+    agreed = git(tree, ["rev-parse", "HEAD"]);
+    if (here === DEV_BRANCH)
+      git(top, ["merge", "--quiet", "--ff-only", agreed]);
+    else
+      git(top, ["fetch", "--quiet", ".", `${agreed}:refs/heads/${DEV_BRANCH}`]);
+  } finally {
+    removeTree(top, tree);
+  }
+}
+
+/**
+ * A worktree at a commit. Not in /tmp, which is another folder inside a sandbox: the tests of those make their home folder
+ * in the worktree.
+ */
+function temporaryTree(top: string, at: string): string {
+  const caches = join(homedir(), ".cache");
+  mkdirSync(caches, { recursive: true });
+  const tree = mkdtempSync(join(caches, "workstation-merge-"));
+  rmSync(tree, { recursive: true, force: true });
+  git(top, ["worktree", "add", "--detach", tree, at]);
+  return tree;
+}
+
+function removeTree(top: string, tree: string): void {
+  try {
+    git(top, ["worktree", "remove", "--force", tree]);
+  } catch {
+    rmSync(tree, { recursive: true, force: true });
+    git(top, ["worktree", "prune"]);
+  }
+}
+
 async function merge(): Promise<Outcome> {
   // The checks run what is on dev, which agents wrote, and git runs the checkout's hooks.
   await fenceFor(resolveHome(home));
@@ -373,13 +423,20 @@ async function merge(): Promise<Outcome> {
       to: from,
     };
 
-  // 1. Merge in a temporary worktree. Not in /tmp, which is another folder inside a sandbox: the tests of those make
-  // their home folder in the worktree.
-  const caches = join(homedir(), ".cache");
-  mkdirSync(caches, { recursive: true });
-  const tree = mkdtempSync(join(caches, "workstation-merge-"));
-  rmSync(tree, { recursive: true, force: true });
-  git(top, ["worktree", "add", "--detach", tree, base]);
+  if (remote !== undefined)
+    try {
+      raiseDev(top, here, remote);
+    } catch (error) {
+      return {
+        ok: false,
+        step: "version",
+        detail: `${DEV_BRANCH} could not get its next version:\n${tail(error) || String(error)}`,
+        from,
+      };
+    }
+
+  // 1. Merge in a temporary worktree.
+  const tree = temporaryTree(top, base);
   try {
     try {
       git(tree, [
@@ -429,12 +486,7 @@ async function merge(): Promise<Outcome> {
       ...{ from, to: merged },
     };
   } finally {
-    try {
-      git(top, ["worktree", "remove", "--force", tree]);
-    } catch {
-      rmSync(tree, { recursive: true, force: true });
-      git(top, ["worktree", "prune"]);
-    }
+    removeTree(top, tree);
   }
 }
 
@@ -472,7 +524,7 @@ const goesOn =
   wanted &&
   outcome.to !== undefined &&
   values.commit !== undefined &&
-  sameContent(outcome.to, values.commit);
+  sameContent(outcome.to, agreed ?? values.commit);
 if (wanted && !goesOn)
   outcome.detail +=
     " What the owner runs was not updated: main also has changes that were not on the card. Ask for that update by itself.";
