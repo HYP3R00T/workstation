@@ -18,6 +18,7 @@ import { BackgroundCommands } from "./host/commands.ts";
 import { Conversations } from "./host/conversations.ts";
 import { CoordinatorProfiles } from "./host/coordinator-profile.ts";
 import { Coordinators } from "./host/coordinators.ts";
+import { DailyBrief } from "./host/daily-brief.ts";
 import {
   type HostEnv,
   hostEnv,
@@ -107,6 +108,7 @@ export class ConversationHost implements HostParts {
   readonly review = new MemoryReview(this);
   readonly proposals = new Proposals(this);
   readonly workReview = new WorkReview(this);
+  readonly dailyBrief = new DailyBrief(this);
   readonly offers = new Offers(this);
   readonly background = new BackgroundModel(this);
   readonly hooks = new OwnerHooks(this);
@@ -214,6 +216,7 @@ export class ConversationHost implements HostParts {
       this.env.harness.resume();
       this.#merges.start();
       this.offers.start();
+      this.dailyBrief.start();
     }
     void ended.then((found) => this.work.closeEndedWorkers(found));
     void this.runs.fillActivity();
@@ -269,6 +272,7 @@ export class ConversationHost implements HostParts {
 
   async close(): Promise<void> {
     this.offers.stop();
+    this.dailyBrief.stop();
     await this.#merges.stop();
     this.store.workspaceClients.clear();
     await this.runs.graph?.stop();

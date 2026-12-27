@@ -10,11 +10,12 @@ import { useEntries, useNeedsYou } from "@/features/inbox/inbox-entries.ts";
 import { WidgetGrid } from "@/features/widgets/WidgetGrid.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { useNotToday } from "@/state/not-today.ts";
+import { useBrief, useTasks } from "@/state/tasks.ts";
 import { Athena } from "./Athena.tsx";
 import { HomeMenu } from "./HomeMenu.tsx";
 import { useHome } from "./home.ts";
 import { NeedsYou } from "./NeedsYou.tsx";
-import { lineOf, needsOf } from "./needs.ts";
+import { inOrder, lineOf, needsOf } from "./needs.ts";
 import { Projects } from "./Projects.tsx";
 import { Scene } from "./Scene.tsx";
 import { Tasks } from "./Tasks.tsx";
@@ -32,6 +33,7 @@ function useNeeds(workspace: Workspace | undefined) {
   const needs = useNeedsYou(workspace);
   const { entries, now } = useEntries(workspace);
   const off = useNotToday();
+  const brief = useBrief();
   const { value } = useFetched<GitHubItems>(
     "/api/github/pulls",
     PULLS_EVERY_MS,
@@ -40,16 +42,19 @@ function useNeeds(workspace: Workspace | undefined) {
     () =>
       workspace === undefined
         ? []
-        : needsOf(workspace, {
-            needs,
-            results: entries.all.filter(
-              ({ unread, kind }) =>
-                unread && kind !== "question" && kind !== "error",
-            ),
-            pulls: value?.items ?? [],
-            now,
-          }).filter(({ key }) => !off(key)),
-    [workspace, needs, entries, value, now, off],
+        : inOrder(
+            needsOf(workspace, {
+              needs,
+              results: entries.all.filter(
+                ({ unread, kind }) =>
+                  unread && kind !== "question" && kind !== "error",
+              ),
+              pulls: value?.items ?? [],
+              now,
+            }).filter(({ key }) => !off(key)),
+            brief,
+          ),
+    [workspace, needs, entries, value, now, off, brief],
   );
 }
 
@@ -64,6 +69,8 @@ export function HomePage({
 }) {
   const [arranging, setArranging] = useState(false);
   const needs = useNeeds(workspace);
+  const brief = useBrief();
+  const tasks = useTasks();
   if (workspace === undefined) return null;
   return (
     <div data-home className="@container h-full overflow-y-auto">
@@ -72,7 +79,7 @@ export function HomePage({
           <Athena
             workspace={workspace}
             providers={providers}
-            {...lineOf(needs[0])}
+            {...lineOf(needs[0], brief, tasks)}
             onOpen={onOpen}
           />
           <Projects workspace={workspace} />

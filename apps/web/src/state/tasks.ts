@@ -1,6 +1,11 @@
 // The person's tasks and parked ideas, as Core says them on the app's stream. A press shows at once, and Core's answer
 // settles it.
-import type { ChangeTask, NewTask, TaskItem } from "@workstation/protocol";
+import type {
+  ChangeTask,
+  NewTask,
+  TaskItem,
+  TaskState,
+} from "@workstation/protocol";
 import { call } from "@/lib/api.ts";
 import { createStore } from "@/lib/store.ts";
 
@@ -9,7 +14,19 @@ const items = createStore<readonly TaskItem[] | undefined>(undefined);
 /** Undefined until Core has said. */
 export const useTasks = items.use;
 
-export const showTasks = (next: readonly TaskItem[]): void => items.set(next);
+const brief = createStore<TaskState["brief"]>(undefined);
+
+/** What the daily brief made of the day; undefined while there is none. */
+export const useBrief = brief.use;
+
+export function showTasks(next: TaskState): void {
+  items.set(next.items);
+  brief.set(next.brief);
+}
+
+/** Takes a suggested task into the list, or turns it down for good. */
+export const answerSuggestion = (id: string, add: boolean) =>
+  call("POST", `/api/tasks/suggestions/${id}`, { add });
 
 /** Shows `next` while `work` is on its way, and takes it back if that fails; resolves to the problem to show. */
 async function ahead(

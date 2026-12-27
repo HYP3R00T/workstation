@@ -24,6 +24,7 @@ export type BackgroundPurpose =
   | "titles"
   | "notes"
   | "learning"
+  | "daily brief"
   | "decisions"
   /** The model chosen for summaries wrote none, and the conversation's own did it. */
   | "summaries"

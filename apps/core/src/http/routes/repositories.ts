@@ -1,12 +1,12 @@
 // What git and GitHub say about the projects' folders.
 
-import type { GitHubItems, ProjectRepositories } from "@workstation/protocol";
+import type { ProjectRepositories } from "@workstation/protocol";
 import { branchChanges, branchDiff } from "../../files/branch-changes.ts";
 import {
   gitActivity,
   githubItems,
   projectGitHub,
-  repositoryOf,
+  pullsOf,
 } from "../../files/git-home.ts";
 import { repositorySummary } from "../../files/git-summary.ts";
 import { RequestError } from "../../shared/errors.ts";
@@ -63,24 +63,8 @@ export function repositoriesRoutes({ on, projectOf, options }: Api): void {
       c.count("days", 90),
     );
   });
-  on("GET", "/api/github/pulls", async (): Promise<GitHubItems> => {
-    const pulls = await githubItems("pulls");
-    if (pulls.items.length === 0) return pulls;
-    const owners = new Map<string, string>();
-    await Promise.all(
-      conversation.workspace().projects.map(async ({ id, folders }) => {
-        const [folder] = folders;
-        const name = folder && (await repositoryOf(folder));
-        if (name && !owners.has(name)) owners.set(name, id);
-      }),
-    );
-    return {
-      ...pulls,
-      items: pulls.items.map((item) => {
-        const projectId = owners.get(item.repository);
-        return projectId === undefined ? item : { ...item, projectId };
-      }),
-    };
-  });
+  on("GET", "/api/github/pulls", () =>
+    pullsOf(conversation.workspace().projects),
+  );
   on("GET", "/api/github/issues", () => githubItems("issues"));
 }

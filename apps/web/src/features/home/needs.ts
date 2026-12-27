@@ -1,9 +1,11 @@
 // What needs the person, best first, as Home lists it and as Athena says it. All of it is known already: the Inbox's own
 // entries, results not looked at yet, and the open pull requests of the projects. No model is asked.
 import type {
+  DailyBrief,
   GitHubItem,
   Project,
   QuestionInfo,
+  TaskItem,
   Workspace,
 } from "@workstation/protocol";
 import type { Entry } from "@/features/inbox/inbox-entries.ts";
@@ -214,8 +216,43 @@ export function needsOf(
     .map(({ need }) => need);
 }
 
-/** What Athena says over her message box: where to start and why, or that nothing waits. */
-export function lineOf(first: Need | undefined): { line: string; why: string } {
+/**
+ * In the order the daily brief gave. What came since stays at its own place, so a new question does not wait at the end.
+ */
+export function inOrder(
+  needs: readonly Need[],
+  brief: DailyBrief | undefined,
+): Need[] {
+  if (brief === undefined) return [...needs];
+  const order = [brief.start?.key, ...brief.order];
+  const known = needs
+    .filter(({ key }) => order.includes(key))
+    .sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
+  return needs.map((need) =>
+    order.includes(need.key) ? (known.shift() ?? need) : need,
+  );
+}
+
+/**
+ * What Athena says over her message box: where to start and why, or that nothing waits. The daily brief's words count
+ * while what they are about comes first.
+ */
+export function lineOf(
+  first: Need | undefined,
+  brief?: DailyBrief,
+  tasks: readonly TaskItem[] = [],
+): { line: string; why: string } {
+  const start = brief?.start;
+  if (
+    start !== undefined &&
+    (first === undefined
+      ? tasks.some(
+          ({ id, kind, done }) =>
+            id === start.key && kind === "task" && done === undefined,
+        )
+      : first.key === start.key)
+  )
+    return { line: start.line, why: start.why };
   if (first === undefined)
     return {
       line: "Nothing needs you now",

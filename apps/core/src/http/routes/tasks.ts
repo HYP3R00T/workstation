@@ -1,6 +1,6 @@
 // The owner's tasks and parked ideas (tasks/tasks.ts). The list comes with the app's stream.
 
-import { ChangeTask, NewTask } from "@workstation/protocol";
+import { AnswerSuggestion, ChangeTask, NewTask } from "@workstation/protocol";
 import { type Api, created } from "../router.ts";
 
 export function tasksRoutes({ on, options }: Api): void {
@@ -11,6 +11,9 @@ export function tasksRoutes({ on, options }: Api): void {
     "/api/tasks",
     async (c) => tasks.add(await c.body(NewTask)),
     created,
+  );
+  on("POST", "/api/tasks/suggestions/:id", async (c, id) =>
+    tasks.answer(id, (await c.body(AnswerSuggestion)).add),
   );
   on("PATCH", "/api/tasks/:id", async (c, id) =>
     tasks.change(id, await c.body(ChangeTask)),

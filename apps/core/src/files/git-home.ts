@@ -279,6 +279,29 @@ export async function githubItems(
 
 type CheckNode = { status?: string; conclusion?: string; state?: string };
 
+/** The owner's open pull requests, each with the project whose folder is its repository. */
+export async function pullsOf(
+  projects: readonly { id: string; folders: readonly string[] }[],
+): Promise<GitHubItems> {
+  const pulls = await githubItems("pulls");
+  if (pulls.items.length === 0) return pulls;
+  const owners = new Map<string, string>();
+  await Promise.all(
+    projects.map(async ({ id, folders }) => {
+      const [folder] = folders;
+      const name = folder && (await repositoryOf(folder));
+      if (name && !owners.has(name)) owners.set(name, id);
+    }),
+  );
+  return {
+    ...pulls,
+    items: pulls.items.map((item) => {
+      const projectId = owners.get(item.repository);
+      return projectId === undefined ? item : { ...item, projectId };
+    }),
+  };
+}
+
 /** A pull request's checks summed up: any failure fails, anything unfinished is pending. */
 export function checksOf(
   rollup: readonly CheckNode[] | undefined,

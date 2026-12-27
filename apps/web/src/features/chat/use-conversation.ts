@@ -225,7 +225,7 @@ export function useConversation(
             case "widget":
               return showWidgetData(event.id, event.data);
             case "tasks":
-              return showTasks(event.state.items);
+              return showTasks(event.state);
             case "artifacts":
               return showArtifacts(event.list);
             case "artifact-shown":

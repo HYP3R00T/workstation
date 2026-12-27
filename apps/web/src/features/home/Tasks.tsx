@@ -1,6 +1,11 @@
 // The card on Home of what the person decided to do and what they parked. A task starts with its project's Lead, an idea
 // is talked over with the assistant, and the words of both lead back to where they were said.
-import type { TaskItem, TaskKind, Workspace } from "@workstation/protocol";
+import type {
+  TaskItem,
+  TaskKind,
+  TaskSuggestion,
+  Workspace,
+} from "@workstation/protocol";
 import {
   Button,
   cn,
@@ -16,6 +21,7 @@ import {
   ClockIcon,
   LightbulbIcon,
   PlusIcon,
+  SparklesIcon,
   XIcon,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -26,7 +32,14 @@ import { useAsk } from "@/state/ask.ts";
 import { notify } from "@/state/notice.ts";
 import { ATHENA } from "@/state/tab-moves.ts";
 import { openConversation } from "@/state/tabs.ts";
-import { addTask, changeTask, forgetTask, useTasks } from "@/state/tasks.ts";
+import {
+  addTask,
+  answerSuggestion,
+  changeTask,
+  forgetTask,
+  useBrief,
+  useTasks,
+} from "@/state/tasks.ts";
 import { HomeCard } from "./HomeCard.tsx";
 
 /** How many it names before the rest wait behind a button. */
@@ -37,6 +50,7 @@ const isToday = (at: number, now: number) =>
 
 export function Tasks({ workspace }: { workspace: Workspace }) {
   const items = useTasks();
+  const suggestions = useBrief()?.suggestions ?? [];
   const now = useNow(60_000);
   const [kind, setKind] = useState<TaskKind>("task");
   const [all, setAll] = useState(false);
@@ -87,6 +101,16 @@ export function Tasks({ workspace }: { workspace: Workspace }) {
             doing={doing}
           />
         ))}
+        {kind === "task"
+          ? suggestions.map((item) => (
+              <Suggestion
+                key={item.id}
+                item={item}
+                workspace={workspace}
+                doing={doing}
+              />
+            ))
+          : null}
       </ul>
       {shown.length === listed.length ? null : (
         <Button
@@ -261,6 +285,65 @@ function Row({
           </Button>
         </div>
       )}
+    </li>
+  );
+}
+
+/** A task the daily brief thinks of, with where it is from. It is none until the person adds it. */
+function Suggestion({
+  item,
+  workspace,
+  doing,
+}: {
+  item: TaskSuggestion;
+  workspace: Workspace;
+  doing: (work: Promise<string | undefined>) => Promise<void>;
+}) {
+  const from = workspace.conversations.find(
+    ({ id }) => id === item.conversationId,
+  );
+  const project = workspace.projects.find(({ id }) => id === item.projectId);
+  // A Lead's conversation is called after its project.
+  const source =
+    from?.coordinatorOf === undefined ? from?.title : project?.name;
+  return (
+    <li className="group/task flex items-start gap-3 rounded-lg px-2.5 py-2 text-sm hover:bg-foreground/4">
+      <Hint
+        label={`${workspace.profile.name} suggests`}
+        render={<span className="mt-0.5 shrink-0 text-muted-foreground" />}
+      >
+        <SparklesIcon className="size-4" />
+      </Hint>
+      <div className="min-w-0 flex-1">
+        <span className="block break-words text-muted-foreground">
+          {item.text}
+        </span>
+        {from === undefined || source === undefined ? null : (
+          <button
+            type="button"
+            onClick={() => openConversation(from.id)}
+            className="max-w-full truncate rounded-sm text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            From {source}
+          </button>
+        )}
+      </div>
+      <div className="flex shrink-0 items-center gap-1">
+        <IconButton
+          label="No, thanks"
+          className={QUIET}
+          onClick={() => void doing(answerSuggestion(item.id, false))}
+        >
+          <XIcon />
+        </IconButton>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => void doing(answerSuggestion(item.id, true))}
+        >
+          Add
+        </Button>
+      </div>
     </li>
   );
 }

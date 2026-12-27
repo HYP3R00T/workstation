@@ -7,7 +7,7 @@ import type {
 } from "@workstation/protocol";
 import { test } from "vitest";
 import type { Entry } from "@/features/inbox/inbox-entries.ts";
-import { lineOf, needsOf, quickAnswers } from "./needs.ts";
+import { inOrder, lineOf, needsOf, quickAnswers } from "./needs.ts";
 
 const NOW = 1_000_000_000;
 const space = {
@@ -92,4 +92,31 @@ test("one press answers a plain choice, and never one that gives something away 
     undefined,
   );
   assert.equal(quickAnswers(asked({ kind: "text" })), undefined);
+});
+
+test("the daily brief orders what it knew, and its words count while that comes first", () => {
+  const needs = needsOf(space, {
+    needs: [entry("question", 9), entry("question", 8)],
+    results: [entry("report", 8)],
+    pulls: [],
+    now: NOW,
+  });
+  const brief = {
+    at: NOW,
+    order: ["report8", "question8"],
+    start: { key: "report8", line: "Start with the report", why: "It is due." },
+    suggestions: [],
+  };
+  const keys = needs.map(({ key }) => key);
+  const ordered = inOrder(needs, brief);
+  // The new question keeps its place.
+  assert.equal(ordered[keys.indexOf("question9")]?.key, "question9");
+  assert.deepEqual(
+    ordered.map(({ key }) => key).filter((key) => key !== "question9"),
+    ["report8", "question8"],
+  );
+  const known = ordered.filter(({ key }) => key !== "question9");
+  assert.equal(lineOf(known[0], brief).line, "Start with the report");
+  assert.notEqual(lineOf(known[1], brief).line, "Start with the report");
+  assert.equal(lineOf(undefined, brief).line, "Nothing needs you now");
 });
