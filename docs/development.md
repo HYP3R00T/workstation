@@ -44,23 +44,23 @@ These six are all there is in [`mise.toml`](../mise.toml). To run one step of th
 | `pnpm exec vitest run merge`               | The test files with `merge` in their path                        |
 | `pnpm exec vitest --project web`           | The same, and again whenever a file is saved                     |
 
-Run what a change can break, not everything:
+The whole suite runs on GitHub, on every pull request into `main`. This computer is in use meanwhile, so run here what a change can break, not everything:
 
-| When                                                        | What to run                                                                                    |
-| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| While working                                               | The tests beside the changed code: `pnpm exec vitest run usage/`                               |
-| Before a merge                                              | Those of all that changed: `pnpm exec vitest run --changed origin/main --project '!core-long'` |
-| When installing, updating, backup, restore or `pack` changed | The long ones too: `pnpm exec vitest run --project core-long`                                  |
-| When the fence or the [limits](designs/limits.md) changed   | Those that fill memory: `pnpm exec vitest run --config apps/core/vitest.memory.config.ts`      |
-| Before a stable release                                     | `mise run check`, which has every test but those that fill memory                              |
+| When                                                      | What to run                                                                               |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| While working                                             | The tests beside the changed code: `pnpm exec vitest run usage/`                          |
+| Before a merge                                            | Nothing more here: the pull request's checks have every test but those below              |
+| When the fence or the [limits](designs/limits.md) changed | Those that fill memory: `pnpm exec vitest run --config apps/core/vitest.memory.config.ts` |
+| When the desktop app changed                              | Those of the packed app: `pnpm exec vitest run --config apps/desktop/vitest.packed.config.ts` |
+| When GitHub cannot be used                                | `mise run check`, or `pnpm exec vitest run --project core-long` for the long ones alone   |
 
-Most of Core's tests start a whole Core, so `--changed` picks more than a hundred files for nearly any change in it, and every file when `vitest.config.ts` changed. The computer is in use meanwhile: put this before such a run, as `mise run check` does, and look with `uptime` first whether something heavy runs already.
-
-```sh
-systemd-run --user --scope --quiet --collect --nice=10 -p MemoryMax=5G -p MemorySwapMax=1G -p CPUQuota=600% -p CPUWeight=20
-```
-
-- **The limits.** At most 5 GB of memory and half of 12 processors, after whatever else wants the processor. Four test files run at once. What Core's tests start in groups of their own is outside of these limits; it is small.
+- **The guard.** More than 25 test files, or any of `core-long`, are a heavy run. [`vitest.guard.ts`](../vitest.guard.ts) looks at each run before its first test, whoever started it. A small run goes on as it is, with at most four files at once. A heavy one is started again within limits, by itself: at most 5 GB of memory and half of the processors, after whatever else wants them. It stops with one line that says why, and exit code 1, when:
+  - another heavy run is going on this computer, in any folder;
+  - the computer is busy: in the last minute programs waited 20% of the time for the processor or the disk, or 5% for memory, or the processor stays at 85 °C or more for five seconds, as while Whisper works;
+  - the limits cannot be set, as inside Workstation's fence.
+- **Past a busy computer.** `WORKSTATION_TESTS_ANYWAY=1` before the command starts a heavy run on a busy computer, still within the limits and one at a time. It is for Rajesh alone: no agent sets it.
+- **Where the guard does nothing.** On GitHub, and on a computer without systemd. It does not see the runs with a configuration of their own (`fills-memory`, the packed desktop app, a real model), nor what Core's tests start in groups of their own, which is small.
+- **What GitHub cannot run.** Its log marks each skipped test with `↓`. They are those that an ordinary run skips here too: the ones that fill memory, as Linux ends programs in them, and those of the packed desktop app, which need an invisible desktop. So when the fence, the limits or the desktop app changed, run them here with their own configuration. The fence itself is tested there, after its job has lifted Ubuntu's rules against it, and the job stops when that did not work.
 - **`core-long`.** These cut an update, a way back or a restore off at every change it makes to the disk, or make whole versions of the app. In a full run they come after all others. Their files are in `~/.cache/ws-tests`, or in `TMPDIR` when it is set; the rest use `/tmp`, which is in memory.
 - **Tests that fill memory.** They have Linux end a program that takes too much, and Omarchy shows a notice for each, so a run skips them unless asked.
 
@@ -165,7 +165,7 @@ Run `shellcheck install.sh scripts/*.sh` to lint the Bash scripts, and `mise x a
 - [`prek.toml`](../prek.toml) defines the hook suite, including file hygiene, private-key detection, secret scanning with gitleaks, and syntax checks. Type-checking and tests are not git hooks: run them with `mise run check`. Prek manages Commitizen in an isolated environment to enforce Conventional Commits.
 - A commit that changes what agents, studios or programs may do ends with a line that says so in plain words, among its trailers: `Allows: A studio can play sound. That includes recording from the microphone.` Say what it opens also where that was not the aim, or `Allows: nothing new`. The card that asks for an update shows these lines first. It also names each commit without one that touches what holds agents (`HOLDS`, `worktrees/finished.ts`).
 - Run `prek run --all-files` to check tracked files. Use `prek run --files <paths>` to include untracked files. Some hooks fix whitespace or line endings. Review any edits and rerun the checks.
-- GitHub Actions runs the same all-files check with the official prek action on pull requests and pushes to `main`.
+- GitHub Actions runs the same all-files check with the official prek action on pull requests and pushes to `main`, and [every test](#tests) on pull requests, in four jobs side by side of about two minutes each ([`ci.yml`](../.github/workflows/ci.yml)).
 - A push to `main` also makes a release, whose version and notes come from the commits: [Releases and updates](designs/releases.md). So write the subject of a `feat` or `fix` for the person who uses Workstation. `git cliff --unreleased` shows what the next one would say.
 
 ## Documentation

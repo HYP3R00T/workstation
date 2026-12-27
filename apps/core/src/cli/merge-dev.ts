@@ -11,7 +11,8 @@
 //
 // 1. Merges dev into the main branch in a temporary worktree; a conflict stops here. When the main branch tracks a
 //    GitHub remote, the merge starts from the remote's main.
-// 2. Runs the checks there: install, typecheck, tests, web build. A failure stops here, with the tail of its output.
+// 2. Runs the checks there: install, typecheck, web build. A failure stops here, with the tail of its output. The tests
+//    run on GitHub, with the pull request's checks, as the owner's computer is in use; without a remote they run here.
 // 3. With a remote, main changes only through a pull request: dev is pushed, a pull request from dev into main is
 //    opened (or the open one reused), its checks are awaited, and it is merged with a merge commit (gh). Without one,
 //    the merge commit made in step 1 is used.
@@ -74,11 +75,11 @@ function mainFolder(): string {
  * The checks, in the temporary worktree, with their temporary files on the disk: /tmp is small, and shared with whatever
  * else runs. The first failure is returned with its output's tail.
  */
-function check(tree: string): string | undefined {
+function check(tree: string, tests: boolean): string | undefined {
   // Short, as sockets lie in it.
   const temporary = mkdtempSync(join(dirname(tree), "ws-m-"));
   try {
-    return checkWith(tree, { ...process.env, TMPDIR: temporary });
+    return checkWith(tree, tests, { ...process.env, TMPDIR: temporary });
   } finally {
     rmSync(temporary, { recursive: true, force: true });
   }
@@ -91,11 +92,17 @@ function failedTests(error: unknown): string[] {
   return [...new Set(names.map((name) => name.trim()))].slice(0, 10);
 }
 
-function checkWith(tree: string, env: NodeJS.ProcessEnv): string | undefined {
+function checkWith(
+  tree: string,
+  tests: boolean,
+  env: NodeJS.ProcessEnv,
+): string | undefined {
   const steps: [string, string[]][] = [
     ["install", ["install", "--frozen-lockfile", "--prefer-offline"]],
     ["typecheck", ["-r", "typecheck"]],
-    ["test", ["exec", "vitest", "run"]],
+    ...(tests
+      ? [["test", ["exec", "vitest", "run"]] satisfies [string, string[]]]
+      : []),
     ["build", ["--filter", "@workstation/web", "build"]],
   ];
   for (const [name, args] of steps) {
@@ -393,7 +400,7 @@ async function merge(): Promise<Outcome> {
     const to = git(tree, ["rev-parse", "HEAD"]);
 
     // 2. The checks.
-    const failed = check(tree);
+    const failed = check(tree, remote === undefined);
     if (failed !== undefined)
       return { ok: false, step: "checks", detail: failed, from, to };
 

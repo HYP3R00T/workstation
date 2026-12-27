@@ -60,8 +60,9 @@ test("a merge changes the repository it is for, and nothing else in the home fol
   const outside = join(home, "Documents/left");
   const where = join(dirname(home), "tmp/where");
   const asked = join(dirname(home), "tmp/asked");
+  const steps = join(dirname(home), "tmp/steps");
   const programs = {
-    pnpm: `pwd > ${where}; touch ${outside} 2>/dev/null; exit 0`,
+    pnpm: `pwd > ${where}; echo "$*" >> ${steps}; touch ${outside} 2>/dev/null; exit 0`,
     gh: `case "$2" in
   list) echo https://example.test/pull/1 ;;
   merge) git push -q origin dev:main ;;
@@ -107,6 +108,8 @@ esac`,
   // In /tmp the tests of the sandboxes cannot pass.
   assert.ok(readFileSync(where, "utf8").startsWith(join(home, ".cache/")));
   assert.equal(readFileSync(asked, "utf8"), "done\n", "it waited for them");
+  // The tests are among those.
+  assert.doesNotMatch(readFileSync(steps, "utf8"), /vitest/);
 
   // With a yes to the update too, the program for that comes next, and tells how it went for the same piece of work.
   mkdirSync(join(machine, "app"), { recursive: true });
