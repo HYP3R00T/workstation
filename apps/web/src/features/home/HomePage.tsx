@@ -17,6 +17,7 @@ import { NeedsYou } from "./NeedsYou.tsx";
 import { lineOf, needsOf } from "./needs.ts";
 import { Projects } from "./Projects.tsx";
 import { Scene } from "./Scene.tsx";
+import { Tasks } from "./Tasks.tsx";
 
 const PULLS_EVERY_MS = 3 * 60_000;
 
@@ -82,6 +83,7 @@ export function HomePage({
             needs={needs}
             menu={<HomeMenu onArrange={() => setArranging(true)} />}
           />
+          <Tasks workspace={workspace} />
           <WidgetGrid
             surface="home"
             arranging={arranging}

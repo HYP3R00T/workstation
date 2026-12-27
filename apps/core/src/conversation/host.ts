@@ -24,6 +24,7 @@ import {
   openHooks,
   openMade,
   openRecord,
+  openTasks,
 } from "./host/env.ts";
 import { Folders } from "./host/folders.ts";
 import { Habits } from "./host/habits.ts";
@@ -178,6 +179,7 @@ export class ConversationHost implements HostParts {
           ...engine,
           search,
           record,
+          tasks: await openTasks(options),
           hooks: await openHooks(options, record),
           ...(await openMade(options, engine.tools, () => host, record)),
         },

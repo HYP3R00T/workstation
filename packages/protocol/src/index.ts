@@ -40,6 +40,7 @@ export * from "./setup.ts";
 export * from "./sign-in.ts";
 export * from "./skills.ts";
 export * from "./studios.ts";
+export * from "./tasks.ts";
 export * from "./terminals.ts";
 export * from "./tools.ts";
 export * from "./transcript.ts";

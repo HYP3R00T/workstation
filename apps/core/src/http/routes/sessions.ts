@@ -124,6 +124,7 @@ export function sessionsRoutes({
     );
     stream.onClose(options.widgets.subscribe(send));
     stream.onClose(options.artifacts.subscribe(send));
+    stream.onClose(conversation.env.tasks.subscribe(send));
     const signIns = () => {
       const may = auth.mayAnswer(c.session);
       const mine = may ? auth.waiting() : [];

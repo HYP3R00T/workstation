@@ -43,6 +43,7 @@ Name a file for the one thing it holds, and begin it with a comment that says wh
 | `media/`                               | Engines for speech and video ([Sound and video](media.md))                                                         |
 | `scripted/`                            | The scripted model that tests and drills run on                                                                   |
 | `studios/`                             | The studio loader                                                                                                 |
+| `tasks/`                               | The owner's tasks and parked ideas                                                                                |
 | `widgets/`                             | Where widgets sit, and the owner's own ones with their data and commands                                          |
 | `artifacts/`                           | Pages agents made to look at, and their versions ([Artifacts](artifacts.md))                                      |
 | `search/`                              | Notes and documents in the search index, and search by meaning                                                    |

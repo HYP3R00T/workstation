@@ -14,6 +14,7 @@ import { Project, Section } from "./projects.ts";
 import { QuestionInfo } from "./questions.ts";
 import { Session, SignInAsk } from "./sign-in.ts";
 import { StudioList, StudioStreamEvent } from "./studios.ts";
+import { TaskState } from "./tasks.ts";
 import { Item, Live, LiveText, Page } from "./transcript.ts";
 import { PlanNews, SpendingWait } from "./usage.ts";
 import { WidgetState } from "./widgets.ts";
@@ -91,6 +92,8 @@ export const ServerEvent = z.discriminatedUnion("type", [
   z.object({ type: z.literal("widgets"), state: WidgetState }),
   /** The data of one of the owner's widgets: at first, and on each change. */
   z.object({ type: z.literal("widget"), id: z.string(), data: z.json() }),
+  /** The tasks and parked ideas: at first, and on each change. */
+  z.object({ type: z.literal("tasks"), state: TaskState }),
   /** The artifacts: at first, and on each change. */
   z.object({ type: z.literal("artifacts"), list: z.array(Artifact) }),
   /** An agent showed one just now. `open`: also to someone who does not look at it yet. */

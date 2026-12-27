@@ -43,6 +43,12 @@ Athena's files are in `coordinator/` in the owner's folder. The files are the tr
 | `notes.md`     | One fact per line, at most 4,000 characters, always in her prompt                         |
 | `topics/*.md`  | Details, read when a task needs them                                                      |
 
+## Tasks and parked ideas
+
+One list of the owner's own (`tasks/tasks.ts`, `settings/tasks.json` in their folder): tasks they decided on, and ideas parked for later, which have no date. Each keeps the project it belongs to and the conversation it came from. The owner changes it on Home; Athena with `admin_tasks`, when they say "park this" or ask what they parked. She adds only what they said themselves, and the newest of both are in her briefing, so she can offer an idea when nothing needs them. A Lead does not have the tool.
+
+It is apart from the work ledger: the ledger is what agents were given, this is what the owner has in mind. What is finished goes from the list after a week.
+
 ## The work ledger
 
 One row per piece of work: its project, who has it, its state, its result, and afterwards its model, tokens and how well it went (good, ok, redo, failed). Handing work out makes a row and the report settles it. Whether a row waits for the owner is read from the open questions, not stored. Athena moves rows with `admin_work`; the owner sees them in the Inbox. The last seven days by kind of work and model are on the Usage page and in the briefing.

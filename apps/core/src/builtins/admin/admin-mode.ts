@@ -23,6 +23,8 @@ const NEEDS = {
   admin_organize: (args) =>
     args.action === "delete" ? "full" : looksWith("list_old")(args),
   admin_work: looksWith("list", "questions"),
+  // The owner's own list, which changes nothing else.
+  admin_tasks: "read",
   admin_review: looksWith("list"),
   // A release asks on a card of its own, whatever the mode.
   admin_dev: looksWith("status", "scheduled", "release"),

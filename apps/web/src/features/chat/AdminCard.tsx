@@ -21,6 +21,7 @@ const ACTIONS: Record<string, { label: string; Icon: typeof ListIcon }> = {
   admin_list: { label: "List", Icon: ListIcon },
   admin_organize: { label: "Organize", Icon: SettingsIcon },
   admin_settings: { label: "Inspect settings", Icon: ListIcon },
+  admin_tasks: { label: "Tasks and parked ideas", Icon: ListIcon },
   // By the names they had until 2026-12-25.
   admin_rename: { label: "Rename", Icon: PencilIcon },
   admin_delete: { label: "Delete", Icon: Trash2Icon },
