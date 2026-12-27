@@ -9,6 +9,11 @@ import { silentLogger } from "../logging/logger.ts";
 import { allItems, signIn, until } from "../testing/helpers.ts";
 import { scriptedCore } from "../testing/scripted-core.ts";
 
+// Core looks at the journals more often than every five seconds.
+process.env.WORKSTATION_LOOK_MS = "200";
+/** Some looks at the journals. */
+const LOOKS_MS = 1000;
+
 test("managed merge outcomes recover after restart and are admitted once", async () => {
   const s = await scriptedCore({ adminMode: "full" });
   let core = s.core;
@@ -123,7 +128,7 @@ test("managed merge outcomes recover after restart and are admitted once", async
     await core.close();
     core = await restart();
     cookie = await signIn(core.url, core.home.token);
-    await new Promise((resolve) => setTimeout(resolve, 5500));
+    await new Promise((resolve) => setTimeout(resolve, LOOKS_MS));
     assert.equal((await notes()).length, 3);
     const row = (await workspace()).work?.find((w) => w.id === ids[0]);
     assert.equal(row?.state, "running");

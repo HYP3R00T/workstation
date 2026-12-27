@@ -279,7 +279,7 @@ test("where a decision model is connected it reads the report, and words no long
 });
 
 test("a coordinator does not wait for a worker, whose report settles its ledger row", async () => {
-  const s = await scriptedCore({ stubTokensPerSecond: 30 });
+  const s = await scriptedCore({ stubTokensPerSecond: 150 });
   try {
     const athena = (await s.workspace()).coordinator;
     await s.request("PUT", `/api/conversations/${athena}/tools`, {

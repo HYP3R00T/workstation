@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -60,7 +61,6 @@ function publish(
   execFileSync("tar", [
     ...["-C", at, ...quick, "-cf", join(at, `${name}.tar.gz`), name],
   ]);
-  // It holds a whole Node, and /tmp is small.
   rmSync(join(at, name), { recursive: true });
   writeFileSync(
     join(at, "release.json"),
@@ -261,6 +261,9 @@ describe("releases", { skip }, () => {
 
   test("a version that a program still runs from stays until that ended", async () => {
     const old = versionAt(app, "current")?.folder ?? "";
+    // A program is known by its file, so this version needs a Node of its own.
+    rmSync(join(old, "bin/node"));
+    copyFileSync(process.execPath, join(old, "bin/node"));
     const runs = spawn(join(old, "bin/node"), [
       "-e",
       "setInterval(() => {}, 9e3)",

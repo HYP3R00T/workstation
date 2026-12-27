@@ -7,7 +7,8 @@ import type { WorkItem } from "@workstation/protocol";
 import type { Logger } from "../logging/logger.ts";
 import { finished } from "./work.ts";
 
-const SCAN_MS = 5000;
+/** How often it looks; tests look more often. */
+const scanMs = () => Number(process.env.WORKSTATION_LOOK_MS ?? 5000);
 
 type MergeLedger = {
   work: () => readonly WorkItem[];
@@ -111,7 +112,7 @@ export class MergeRecovery {
         });
     };
     scan();
-    this.#timer = setInterval(scan, SCAN_MS).unref();
+    this.#timer = setInterval(scan, scanMs()).unref();
   }
 
   /** Stops looking, once a report being made is done. */
