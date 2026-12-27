@@ -148,7 +148,7 @@ test("beside a studio a conversation takes the place of the chat", () => {
   assert.deepEqual(leftOf(alone), talk(5));
 });
 
-test("closing an item shows the one beside it, then the overview", () => {
+test("closing an item shows the one beside it, then the overview, or the chat beside a studio", () => {
   const files = { type: "files" as const, of: 1 };
   let space = put(put(led, talk(5)), files);
   space = drop(space, keyOf(files));
@@ -156,6 +156,9 @@ test("closing an item shows the one beside it, then the overview", () => {
   space = drop(space, "conversation:5");
   assert.equal(space.on, undefined);
   assert.equal(space.right, true);
+  const beside = put(showStudio(led, "career"), files);
+  assert.equal(beside.right, true);
+  assert.equal(drop(beside, keyOf(files)).right, false);
 });
 
 test("a new conversation that began keeps its place", () => {

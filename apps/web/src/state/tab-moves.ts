@@ -241,7 +241,10 @@ export function put(space: Space, item: Item): Space {
   };
 }
 
-/** Closes what is open on the right under this key; the one beside it comes into view. */
+/**
+ * Closes what is open on the right under this key; the one beside it comes into view. After the last one the overview
+ * does, but beside a studio, where it would stand over the chat, the chat is back.
+ */
 export function drop(space: Space, key: string): Space {
   const at = space.items.findIndex((item) => keyOf(item) === key);
   if (at < 0) return space;
@@ -250,6 +253,7 @@ export function drop(space: Space, key: string): Space {
   return {
     ...space,
     items,
+    right: space.right && (space.studio === undefined || items.length > 0),
     ...(space.on === key
       ? { on: next === undefined ? undefined : keyOf(next) }
       : {}),

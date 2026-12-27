@@ -141,7 +141,13 @@ export function RightSide({
                       archived: true,
                     });
                 }
-                changeSpace(spaceKey, (now) => drop(now, keyOf(one)));
+                changeSpace(spaceKey, (now) => {
+                  const next = drop(now, keyOf(one));
+                  // Over the chat, the last one closed gives it back.
+                  return covers && next.items.length === 0
+                    ? { ...next, right: false }
+                    : next;
+                });
               }}
             />
           ))}
