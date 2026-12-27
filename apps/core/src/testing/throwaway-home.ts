@@ -20,6 +20,8 @@ process.env.PATH = [dirname(process.execPath), process.env.PATH].join(
 delete process.env.PNPM_HOME;
 // Set by the fence around a merge's checks (fence/fence.ts), to the real one.
 delete process.env.pnpm_config_store_dir;
+delete process.env.RTK_DB_PATH;
+delete process.env.RTK_RECALL_DB;
 if (homedir() !== home) throw new Error("The home folder is not the test's.");
 
 export const removeHome = (): void =>

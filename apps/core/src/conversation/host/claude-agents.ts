@@ -50,7 +50,7 @@ function toldTo(
     ...instructionLayers(state, draft, folders.folderNote(state, draft), role)
       .filter(({ level }) => level !== "state")
       .map(({ text }) => text.trim()),
-    instructions.secretsNote(projectOf(state, draft).project?.id) ?? "",
+    ...instructions.bashNotes(projectOf(state, draft).project?.id),
   ]
     .filter((text) => text !== "")
     .join("\n\n");

@@ -173,11 +173,9 @@ export async function startCore(
       preferences.subscribe(() => void room.set()),
       () => room.close(),
     );
-    const rtk = new Rtk();
-    const shorten = (command: string) =>
-      preferences.value("tools.shortOutput") === false
-        ? Promise.resolve(undefined)
-        : rtk.rewrite(command);
+    const rtk = new Rtk(() => preferences.value("tools.shortOutput") !== false);
+    void rtk.status();
+    const shorten = (command: string) => rtk.rewrite(command);
     const { claude, mode } = await openClaudeCode({
       folder: home.claudeCode,
       shared: home.staging,
@@ -279,6 +277,7 @@ export async function startCore(
       studioRoots,
       workstationFolder: () => data.root,
       shorten,
+      shortenNote: () => rtk.note(),
       claude: { code: claude, mode, plans: planWatch },
       storagePath: data.durable,
       searchPath: home.search,

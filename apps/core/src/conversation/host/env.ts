@@ -75,6 +75,7 @@ export type HostEnv = {
   /** What ran, and what the owner agreed to. */
   readonly record: RunRecord;
   readonly secrets: SecretStore | undefined;
+  readonly shortenNote: () => string | undefined;
   readonly workstationFolder: (() => string) | undefined;
   /** The owner's folder was used on another computer, never on this one. */
   readonly newComputer: boolean;
@@ -221,6 +222,7 @@ export function hostEnv(
       }),
     }),
     secrets: options.secrets,
+    shortenNote: options.shortenNote ?? (() => undefined),
     workstationFolder: options.workstationFolder,
     newComputer: options.newComputer === true,
   };
