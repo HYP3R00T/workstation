@@ -12,6 +12,9 @@ const ALLOWED = new Set([
   "screen-wake-lock",
 ]);
 
+/** The page in every frame of a studio (apps/web, features/studios/frame.ts). */
+const STUDIO_FRAME = "/studio-frame.html";
+
 export function openOutside(url: string): void {
   if (isOutside(url)) void shell.openExternal(url);
 }
@@ -43,16 +46,18 @@ export function guardSession(
   }
   const isPage = (url: string | undefined) =>
     url !== undefined && URL.canParse(url) && new URL(url).origin === origin();
+  // A frame may ask for one thing only: a studio's, to fill the screen. Chromium refuses a frame before it gets here
+  // unless the app's page gave it `allow="fullscreen"`, which it gives studios' frames and no card's or widget's.
+  const isStudio = (url: string) =>
+    isPage(url) && new URL(url).pathname === STUDIO_FRAME;
   session.setPermissionRequestHandler((_page, what, answer, details) => {
+    if (!details.isMainFrame)
+      return answer(what === "fullscreen" && isStudio(details.requestingUrl));
     const audio =
       what === "media" &&
       "mediaTypes" in details &&
       details.mediaTypes?.every((type) => type === "audio") === true;
-    answer(
-      details.isMainFrame &&
-        isPage(details.requestingUrl) &&
-        (ALLOWED.has(what) || audio),
-    );
+    answer(isPage(details.requestingUrl) && (ALLOWED.has(what) || audio));
   });
   session.setPermissionCheckHandler(
     (_page, what, from, details) =>
