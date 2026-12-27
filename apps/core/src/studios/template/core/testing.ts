@@ -60,6 +60,7 @@ export async function testStudio(
     },
     settings: { get: (key: string) => settings[key], onChange: nothing },
     events: { emit: nothing },
+    dates: { set: nothing },
     onStop: nothing,
     every: nothing,
     log: nothing,

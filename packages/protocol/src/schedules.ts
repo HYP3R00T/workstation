@@ -143,3 +143,22 @@ export type Schedule = z.infer<typeof Schedule>;
 export const ScheduleList = z.object({ schedules: z.array(Schedule) });
 
 export type ScheduleList = z.infer<typeof ScheduleList>;
+
+/** Something with a day: a schedule's run, or a date a studio told of. */
+export const AgendaItem = z.object({
+  at: z.number(),
+  /** It is for the whole day of `at`. */
+  allDay: z.literal(true).optional(),
+  title: z.string(),
+  state: z.enum(["planned", "done", "attention"]),
+  projectId: z.string().optional(),
+  /** Where in the app it is from. */
+  open: z.string(),
+});
+
+export type AgendaItem = z.infer<typeof AgendaItem>;
+
+/** `GET /api/agenda?days=7`: from today on, in order. What repeats is named once a day. */
+export const Agenda = z.object({ items: z.array(AgendaItem) });
+
+export type Agenda = z.infer<typeof Agenda>;

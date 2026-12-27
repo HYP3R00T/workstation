@@ -122,13 +122,8 @@ export const ArrangeSurface = z.object({
 /** How a surface is before anyone arranged it; one not named here is empty. */
 export const START_LAYOUTS: Readonly<Record<string, readonly Placed[]>> = {
   home: [
-    { widget: "own/working", size: [8, 4] },
-    { widget: "own/usage", size: [8, 5] },
-    { widget: "own/projects", size: [4, 5] },
-    { widget: "own/git-activity", size: [4, 3] },
-    { widget: "own/pull-requests", size: [4, 4] },
-    { widget: "own/issues", size: [4, 4] },
-    { widget: "own/schedules", size: [4, 4] },
-    { widget: "own/studios", size: [4, 4] },
+    { widget: "own/schedules", size: [12, 4] },
+    { widget: "own/gone-quiet", size: [6, 3] },
+    { widget: "own/week", size: [6, 3] },
   ],
 };

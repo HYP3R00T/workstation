@@ -36,6 +36,25 @@ const KNOWN: Readonly<Record<string, unknown>> = {
       { id: 3, title: "Sort", sectionId: "s2", busy: false, updatedAt: at },
     ],
   },
+  "/api/agenda?days=7": {
+    items: [
+      {
+        at: Date.now(),
+        title: "Water",
+        state: "attention",
+        projectId: "p1",
+        open: "#/schedules",
+      },
+      { at: Date.now(), title: "Weed", state: "done", open: "#/schedules" },
+    ],
+  },
+  "/api/activity?count=1000": {
+    events: [
+      { kind: "answer", conversationId: 1, at, ms: 90_000 },
+      { kind: "answer", conversationId: 3, at, ms: 30_000 },
+      { kind: "answer", conversationId: 3, at: 1, ms: 900_000 },
+    ],
+  },
   "/api/activity?count=200": {
     events: [
       {
@@ -47,7 +66,6 @@ const KNOWN: Readonly<Record<string, unknown>> = {
       },
     ],
   },
-  "/api/schedules": { schedules: [{ prompt: "Water", nextAt: Date.now() }] },
   "/api/studios": {
     studios: [{ id: "a", name: "Books", enabled: true, parts: ["screens"] }],
   },
@@ -84,15 +102,17 @@ const KNOWN: Readonly<Record<string, unknown>> = {
 };
 const SHOWS: Readonly<Record<string, RegExp>> = {
   "git-activity": /\+10[\s\S]*height: 100%/,
+  "gone-quiet": /Every project was used/,
   issues: /data-open="https:\/\/a\.b\/1"[\s\S]*Leak[\s\S]*#1 · 2 min/,
   projects:
     /--project-green[\s\S]*<svg id="rocket"[\s\S]*Garden &lt;b&gt;&amp;&lt;\/b&gt; shed[\s\S]*1 running[\s\S]*Attic[\s\S]*2 min/,
   "pull-requests": /Not signed in\./,
   results: /#\/c\/2[\s\S]*Dig[\s\S]*Dug/,
-  schedules: /Water[\s\S]*Today/,
+  schedules: /has ask[\s\S]*Water[\s\S]*Today[\s\S]*Weed[\s\S]*Done/,
   studios: /#\/studios\/a[\s\S]*Books/,
   usage:
     /1\.2K[\s\S]*not counted yet[\s\S]*sonnet: 1\.2K[\s\S]*height: 100%[\s\S]*25% used[\s\S]*value="25"/,
+  week: /Garden[\s\S]*75%[\s\S]*Attic[\s\S]*25%/,
   working: /#\/c\/1[\s\S]*Plant[\s\S]*· 2 min/,
 };
 

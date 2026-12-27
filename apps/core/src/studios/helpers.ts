@@ -4,6 +4,9 @@ import { relative, resolve, sep } from "node:path";
 import type { StudioResponse } from "@workstation/studio-api";
 
 /** A file in a studio's data folder; a name that climbs out of it is refused. */
+/** In a studio's data folder: the days it told of with `ctx.dates`. */
+export const STUDIO_DATES = ".dates.json";
+
 export function dataPath(folder: string, name: string): string {
   const path = resolve(folder, name.endsWith(".json") ? name : `${name}.json`);
   const inside = relative(folder, path);

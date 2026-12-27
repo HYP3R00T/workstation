@@ -1,27 +1,92 @@
 ---
-// The next runs of the schedules.
+// What the next seven days hold, from schedules and studios. A day shows its plan and what is done; none chosen, the
+// next three things. Amber is what needs attention.
 export const title = "Coming up";
-export const icon = "clock";
-export const size = [4, 4];
+export const icon = "calendar-days";
+export const size = [12, 4];
 
-const SHOWN = 4;
-const when = (at) => {
-  const day = (ms) => new Date(ms).toDateString();
-  const time = new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-  if (day(at) === day(Date.now())) return `Today, ${time}`;
-  if (day(at) === day(Date.now() + 86_400_000)) return `Tomorrow, ${time}`;
-  return `${new Date(at).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}, ${time}`;
+const NEXT = 3;
+const { items } = await widget.read("/api/agenda?days=7");
+const { projects } = await widget.read("/api/workspace");
+const icons = new Map(
+  await Promise.all(projects.map(async ({ id, icon, color }) => [id, { color, picture: await widget.icon(icon) }])),
+);
+const clock = await widget.icon("clock");
+const days = Array.from({ length: 7 }, (_, index) => {
+  const date = new Date();
+  date.setDate(date.getDate() + index);
+  const key = date.toDateString();
+  const plan = items.filter(({ at }) => new Date(at).toDateString() === key);
+  return { date, key, plan, today: index === 0 };
+});
+const dayOf = (at) => {
+  const index = days.findIndex(({ key }) => key === new Date(at).toDateString());
+  return index === 0 ? "Today" : index === 1 ? "Tomorrow" : days[index]?.date.toLocaleDateString(undefined, { weekday: "short" });
 };
-const { schedules } = await widget.read("/api/schedules");
-const next = schedules
-  .filter(({ nextAt }) => nextAt !== undefined)
-  .sort((a, b) => a.nextAt - b.nextAt)
-  .slice(0, SHOWN);
+const timeOf = ({ at, allDay }) =>
+  allDay ? "" : new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+const row = (item, named) => ({
+  ...item,
+  ...(icons.get(item.projectId) ?? { color: "default", picture: clock }),
+  when: item.state === "done" ? "Done" : [named && dayOf(item.at), timeOf(item)].filter(Boolean).join(" "),
+});
+// What repeats is there once, so that it does not hide the rest.
+const next = items
+  .filter(({ state, title, open }, index) =>
+    state !== "done" &&
+    index === items.findIndex((other) => other.state !== "done" && other.title === title && other.open === open))
+  .slice(0, NEXT).map((item) => row(item, true));
+const lists = [
+  { key: "", rows: next },
+  ...days.map(({ key, plan }) => ({ key, rows: plan.map((item) => row(item, false)) })),
+];
 ---
-{next.length === 0 && <p class="muted">Nothing scheduled.</p>}
-{next.map(({ title, prompt, nextAt }) => (
-  <button class="item" data-open="#/schedules">
-    <span><b>{title ?? prompt}</b></span>
-    <small>{when(nextAt)}</small>
-  </button>
+<div class="week">
+  {days.map(({ date, key, plan, today }) => (
+    <button type="button" data-day={key} aria-pressed="false" aria-label={date.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })} class:list={{ today }}>
+      <small>{date.toLocaleDateString(undefined, { weekday: "short" })}</small>
+      {date.getDate()}
+      <i class:list={{ has: plan.length > 0, ask: plan.some(({ state }) => state === "attention") }} />
+    </button>
+  ))}
+</div>
+{lists.map(({ key, rows }) => (
+  <div data-plan={key} hidden={key !== ""}>
+    {rows.length === 0 && <p class="muted">Nothing planned.</p>}
+    {rows.map(({ title, when, state, color, picture, open }) => (
+      <button class:list={["item", state]} data-open={open}>
+        <span class="wears" style={`--wears: var(--project-${color}, var(--muted-foreground))`} set:html={picture} />
+        <span><b>{title}</b></span>
+        <small>{when}</small>
+      </button>
+    ))}
+  </div>
 ))}
+<script>
+  const root = document.documentElement;
+  const show = (day: string) => {
+    root.dataset.day = day;
+    for (const button of document.querySelectorAll<HTMLElement>("[data-day]"))
+      if (button !== root) button.setAttribute("aria-pressed", String(button.dataset.day === day));
+    for (const plan of document.querySelectorAll<HTMLElement>("[data-plan]")) plan.hidden = plan.dataset.plan !== day;
+  };
+  for (const button of document.querySelectorAll<HTMLButtonElement>("button[data-day]"))
+    button.onclick = () => show(root.dataset.day === button.dataset.day ? "" : (button.dataset.day ?? ""));
+  show(root.dataset.day ?? "");
+</script>
+<style>
+  .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 6px; }
+  .week button { display: grid; justify-items: center; gap: 1px; padding: 4px 0 6px; background: none; color: inherit; }
+  .week button:hover { opacity: 1; background: var(--accent); }
+  .week button[aria-pressed="true"] { background: var(--secondary); }
+  .week .today { font-weight: 600; }
+  .week .today small { color: var(--foreground); }
+  .week i { width: 5px; height: 5px; border-radius: 50%; }
+  .week i.has { background: var(--muted-foreground); }
+  .week i.ask { background: var(--warning); }
+  .item > .wears { flex: none; align-self: center; display: grid; }
+  .wears :global(.icon) { color: var(--wears); }
+  .done b { color: var(--muted-foreground); }
+  .attention small { color: var(--warning); }
+  p { margin: 4px; }
+</style>

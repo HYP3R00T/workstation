@@ -31,6 +31,7 @@ import { StudioConfig } from "./config.ts";
 import { studioProject } from "./conversations.ts";
 import { copyTemplate, studioId } from "./create.ts";
 import { packData } from "./data-file.ts";
+import { datesIn } from "./dates.ts";
 import { findStudios, type Look } from "./find.ts";
 import { StudioFolders } from "./folders.ts";
 import { apiMisfit, type FoundStudio } from "./manifest.ts";
@@ -491,6 +492,23 @@ export class StudioHost {
         core.pid === undefined ? [] : [[core.pid, manifest.name] as const],
       ),
     );
+  }
+
+  /** The days that matter in the studios that are on. */
+  async dates() {
+    const on = [...this.#entries.values()].filter(({ enabled }) => enabled);
+    const lists = await Promise.all(
+      on.map(async (entry) => {
+        const { id, projectId } = entry.info();
+        const from = given({ studio: id, projectId });
+        return (await datesIn(entry.dataFolder)).map((date) => ({
+          ...date,
+          ...from,
+          studio: id,
+        }));
+      }),
+    );
+    return lists.flat();
   }
 
   /** Its data as one file, for the caller to send and remove with its folder. */

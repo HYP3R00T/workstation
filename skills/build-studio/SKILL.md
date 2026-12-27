@@ -2,7 +2,7 @@
 name: build-studio
 description: 'Build or change a studio, a small app inside Workstation for work such as editing videos or tracking reading, or a widget on Home for something to see at a glance.'
 metadata:
-  version: "1.29.1"
+  version: "1.30.0"
 ---
 
 # Build a studio
@@ -50,6 +50,7 @@ What to know:
 - **The screens' frame.** Screens, widgets and cards run in a frame without the network, the page around them or storage that lasts. Call your own routes with `ctx.api`, let the Core part fetch from the network, keep everything in the database, and open other pages with a plain link.
 - **Showing media.** `ctx.mediaUrl(path)` shows a video, sound or picture from the studio's data folder or its project's folders, and `ctx.file(path)` gives a file's bytes. For a file elsewhere, copy it into the data folder first.
 - **Now and then.** `ctx.every("check mail", 3_600_000, work)` runs `work` a minute after a start and then every hour; look first whether anything is due. Use it in place of `setInterval`: a studio that nothing needs rests without a process, which a timer of its own prevents (one with `.unref()` does not), and variables are lost then, so keep what counts in the database.
+- **Days that matter.** `ctx.dates.set([{ at, title, attention, done, allDay, screen }])` puts deadlines and appointments in Coming up on Home, also while the studio rests. It replaces all told before: call it at the start of `activate` and after each change. `attention` turns one amber, so keep it for what the person must act on.
 - **Long work.** Anything that takes more than a few seconds is a job: `ctx.jobs.register({ name, label, run(args, job) })`, then `ctx.jobs.start(name, args, label)` from the route or tool, which answers at once. In `run`, tell `job.progress(share, text)`, keep with `job.save` what is done so that a restart goes on from there, and pass `job.signal` on. The person sees it in Activity with Stop; show it on the screen too with `ctx.jobs.use()`. Start a program with `execFile` or `spawn`, `{ signal: job.signal }` and an array of arguments, never a shell string.
 - **Thinking.** `ctx.models.ask(prompt)` asks the person's small model for a text, and `ctx.models.decide(about, questions)` answers yes or no, a choice or a score, such as "is this mail urgent?". They cost a little each time and count in Usage: ask when the person does something, not on a timer, and keep the answer in the database. Say on the screen when no model is there. Work that needs tools or many steps is for an agent.
 - **Buttons that ask an agent.** Choose for each. Sent at once, with `ctx.conversations.send(key, text, { title })` in a route, is the usual one: for a request that is complete as it is and easy to repeat or take back. Put in the message box, for a text the person will want to add to and for work that is long, costly or hard to undo: the route answers with the text and the `id` from `ctx.conversations.open(key, title)`, and the screen calls `ctx.openConversation(id, { draft: text })` right after the press. After sending at once, call `ctx.openConversation(id)`, so that they see the text and its answer. The key decides what goes on in one conversation: name it after the thing the work is about, such as one application, so that a second press goes on there. A text sent at once is the studio's word and approves nothing.

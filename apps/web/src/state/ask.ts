@@ -18,13 +18,15 @@ export type Ask = {
   /** A conversation of its own; the Lead when left out. */
   conversation?: number | undefined;
   text: string;
+  /** The person writes the end of it, so it is never sent by itself. */
+  unfinished?: boolean;
 };
 
 export function useAsk(
   workspace: Workspace | undefined,
 ): (ask: Ask) => Promise<void> {
   const atOnce = usePreferences().value("application.askButtons") === "send";
-  return async ({ space, conversation, text }) => {
+  return async ({ space, conversation, text, unfinished }) => {
     if (workspace === undefined) return;
     const to = conversation ?? (leadIn(workspace, space) || undefined);
     if (to === undefined) {
@@ -35,7 +37,7 @@ export function useAsk(
     } else {
       if (conversation === undefined) openSpace(space);
       else openConversation(to);
-      if (atOnce) {
+      if (atOnce && unfinished !== true) {
         const problem = await call(
           "POST",
           `/api/conversations/${to}/messages`,

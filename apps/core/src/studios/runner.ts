@@ -15,7 +15,7 @@ import type {
 import { STUDIO_DATABASE } from "../storage/database-copy.ts";
 import { writePrivateFile } from "../storage/home.ts";
 import { studioDatabase } from "./database.ts";
-import { answerOf, dataPath } from "./helpers.ts";
+import { answerOf, dataPath, STUDIO_DATES } from "./helpers.ts";
 import { Jobs, STUDIO_JOBS } from "./jobs.ts";
 import { OwnEngines } from "./own-engines.ts";
 import { Routes } from "./routes.ts";
@@ -206,6 +206,24 @@ function context(): StudioContext {
     (method: StudioRequest["method"]) =>
     (path: string, handler: RouteHandler) =>
       routes.add(method, path, handler);
+  const storage: StudioContext["storage"] = {
+    read: async (name, fallback) => {
+      try {
+        return JSON.parse(await readFile(dataPath(dataFolder, name), "utf8"));
+      } catch {
+        return fallback;
+      }
+    },
+    write: async (name, value) => {
+      const path = dataPath(dataFolder, name);
+      const now = `${JSON.stringify(value, null, 2)}\n`;
+      const step = steps.now;
+      const before = await readFile(path, "utf8").catch(() => undefined);
+      await writePrivateFile(path, now);
+      step?.back.push(putBack(path, before, now));
+      changed();
+    },
+  };
   return {
     id,
     folder,
@@ -254,24 +272,8 @@ function context(): StudioContext {
       },
     },
     engines: { add: (engine) => engines.add(engine) },
-    storage: {
-      read: async (name, fallback) => {
-        try {
-          return JSON.parse(await readFile(dataPath(dataFolder, name), "utf8"));
-        } catch {
-          return fallback;
-        }
-      },
-      write: async (name, value) => {
-        const path = dataPath(dataFolder, name);
-        const now = `${JSON.stringify(value, null, 2)}\n`;
-        const step = steps.now;
-        const before = await readFile(path, "utf8").catch(() => undefined);
-        await writePrivateFile(path, now);
-        step?.back.push(putBack(path, before, now));
-        changed();
-      },
-    },
+    dates: { set: (dates) => storage.write(STUDIO_DATES, dates) },
+    storage,
     db: database,
     jobs: {
       register: (job) => work.register(job as StudioJob<unknown, unknown>),

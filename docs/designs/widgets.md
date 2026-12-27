@@ -17,7 +17,7 @@ A page that holds widgets is a surface: `home`, or `project:` and a project's ID
 
 Core keeps the layouts of all surfaces in `settings/surfaces.json` in the owner's folder and tells every open page of a change on the app's stream, so they are the same in each browser and an agent can arrange them too. A surface nobody arranged is as `START_LAYOUTS` in the protocol says. Every widget there is can be put on any surface, once on each. One whose studio is off keeps its place for when it is back.
 
-**Customize**, on Home **Arrange widgets** in its menu, arranges them: drag a widget, pull its corner, take it off, or add one. The keys do the same on the one in focus: arrows move it, Shift and arrows resize it, Delete takes it off.
+**Customize**, on Home **Arrange widgets** in its menu, arranges them: drag a widget, pull its corner, take it off, or add one. The list to add from is in groups: from your studios, from Workstation, made for you, and a way to ask Athena for another. The keys do the same on the one in focus: arrows move it, Shift and arrows resize it, Delete takes it off.
 
 ## One file
 
@@ -50,6 +50,12 @@ const { studios } = await widget.read("/api/studios");
 The page runs apart, as HTML cards in the chat do: a frame with an origin of its own, no network, no session and no way into the app. It gets the theme's colours as CSS variables and simple styles for text, tables and controls. When its code fails, the error stands in its own card.
 
 ### Workstation's own
+
+Home starts with three: Coming up, Gone quiet and Where the week went. What the status bar, the list of projects or Needs you already shows is not among them, and can be added.
+
+Coming up draws the next seven days from `/api/agenda` (`builtins/schedule/agenda.ts`): the runs of schedules, one a day for what repeats, those of today that are over, and the days a studio told of with `ctx.dates.set`. Core keeps those in the studio's data folder, so they are known while the studio rests. Amber is a run that failed today or a date its studio marked. Any widget may read this list, so a studio puts nothing in a title that another may not know.
+
+Where the week went shares out the time agents worked, from the activity log. Gone quiet names projects without a word for three days, and is idle while there are none.
 
 Usage draws the tokens of the last 14 days from `/api/usage/days`, which counts what this Workstation spent, on Claude Code and on pi alike, cached tokens included. A day before Workstation first counted is left empty. How much of a plan is used is what the provider says, for every app that uses it. Projects are listed with the ones that need the owner first, then those at work, then by their last message.
 

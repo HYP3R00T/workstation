@@ -403,6 +403,8 @@ export type StudioContext = {
     read<T>(name: string, fallback: T): Promise<T>;
     write(name: string, value: unknown): Promise<void>;
   };
+  /** The days that matter in it, such as a deadline, for Coming up on Home. Each call replaces all told before. */
+  dates: { set(dates: StudioDate[]): Promise<void> };
   /**
    * A SQLite database of its own, `data.sqlite` in its data folder, made when first used. The screens hear of every
    * change (`ctx.api.use` reads again), and what an action or a route changed can be undone.
@@ -471,6 +473,19 @@ export type StudioContext = {
   log(message: string, detail?: Record<string, unknown>): void;
 };
 
+/** One day that matters, for Coming up on Home. */
+export type StudioDate = {
+  /** Milliseconds since the epoch. */
+  at: number;
+  /** For the whole day of `at`, without a time. */
+  allDay?: boolean;
+  title: string;
+  /** It needs the person, such as something that closes. */
+  attention?: boolean;
+  done?: boolean;
+  screen?: string;
+};
+
 /** A screen, card or component the app draws: a React function component. The app provides React. */
 export type Component<Props> = (props: Props) => unknown;
 
@@ -529,7 +544,8 @@ export type StudioWebContext = {
   };
   /**
    * Reads from Workstation itself: `/api/workspace`, `/api/activity`, `/api/usage`, `/api/usage/days`,
-   * `/api/git/activity`, `/api/github/pulls`, `/api/github/issues`, `/api/schedules`, `/api/machine`, `/api/studios`.
+   * `/api/git/activity`, `/api/github/pulls`, `/api/github/issues`, `/api/schedules`, `/api/agenda`,
+   * `/api/machine`, `/api/studios`.
    * It changes nothing.
    */
   workstation: { get<T = unknown>(path: string): Promise<T> };

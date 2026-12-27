@@ -1,0 +1,40 @@
+---
+// Projects nobody was in for days, the longest first. It takes no place on the page while there are none.
+export const title = "Gone quiet";
+export const icon = "moon";
+export const size = [6, 3];
+
+const SHOWN = 4;
+const DAY = 86_400_000;
+const QUIET_DAYS = 3;
+const { projects, sections, conversations } = await widget.read("/api/workspace");
+const homes = new Map(sections.map(({ id, projectId }) => [id, projectId]));
+const quiet = projects
+  .map(({ id, name, icon, color }) => {
+    const inside = conversations.filter((item) => item.coordinatorOf === id || homes.get(item.sectionId) === id);
+    return {
+      id, name, icon, color,
+      busy: inside.some(({ busy }) => busy),
+      days: Math.floor((Date.now() - Math.max(0, ...inside.map(({ updatedAt }) => updatedAt))) / DAY),
+      begun: inside.length > 0,
+    };
+  })
+  .filter(({ days, busy, begun }) => begun && !busy && days >= QUIET_DAYS)
+  .sort((a, b) => b.days - a.days);
+widget.idle(quiet.length === 0);
+const shown = await Promise.all(
+  quiet.slice(0, SHOWN).map(async (project) => ({ ...project, picture: await widget.icon(project.icon) })),
+);
+---
+{shown.length === 0 && <p class="muted">Every project was used in the last days.</p>}
+{shown.map(({ id, name, color, picture, days }) => (
+  <button class="item" data-open={`#/projects/${encodeURIComponent(id)}/overview`}>
+    <span class="wears" style={`--wears: var(--project-${color})`} set:html={picture} />
+    <span><b>{name}</b></span>
+    <small>{days} days</small>
+  </button>
+))}
+<style>
+  .item > .wears { flex: none; align-self: center; display: grid; }
+  .wears :global(.icon) { color: var(--wears); }
+</style>

@@ -5,9 +5,8 @@ import type {
   ProviderState,
   Workspace,
 } from "@workstation/protocol";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useEntries, useNeedsYou } from "@/features/inbox/inbox-entries.ts";
-import { arrange, useWidgetState } from "@/features/widgets/surfaces.ts";
 import { WidgetGrid } from "@/features/widgets/WidgetGrid.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { useNotToday } from "@/state/not-today.ts";
@@ -16,7 +15,6 @@ import { HomeMenu } from "./HomeMenu.tsx";
 import { useHome } from "./home.ts";
 import { NeedsYou } from "./NeedsYou.tsx";
 import { lineOf, needsOf } from "./needs.ts";
-import { takeOldLayout } from "./old-hidden.ts";
 import { Projects } from "./Projects.tsx";
 import { Scene } from "./Scene.tsx";
 
@@ -64,12 +62,6 @@ export function HomePage({
   onOpen: (id: number) => void;
 }) {
   const [arranging, setArranging] = useState(false);
-  const placed = useWidgetState();
-  useEffect(() => {
-    if (placed === undefined || placed.surfaces.home !== undefined) return;
-    const old = takeOldLayout();
-    if (old !== undefined) void arrange("home", old);
-  }, [placed]);
   const needs = useNeeds(workspace);
   if (workspace === undefined) return null;
   return (
