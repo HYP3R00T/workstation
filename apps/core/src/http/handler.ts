@@ -47,6 +47,7 @@ import type { ExtraModelChoice } from "../providers/extra-models.ts";
 import type { ProviderHost } from "../providers/host.ts";
 import type { SecretStore } from "../secrets/store.ts";
 import { RequestError } from "../shared/errors.ts";
+import { phoneAddress } from "../storage/phone-address.ts";
 import { webIsOn } from "../storage/web-switch.ts";
 import type { StudioHost } from "../studios/host.ts";
 import type { Rtk } from "../tools/rtk.ts";
@@ -153,9 +154,20 @@ function pathOf(req: IncomingMessage): string {
 
 export function createHandler(options: HttpOptions) {
   const { auth, log } = options;
-  const hostAllowed = (host: string | undefined): boolean =>
-    host !== undefined &&
-    options.address.origins().some((origin) => new URL(origin).host === host);
+  /** Whether a request came by the owner's private network (storage/phone-address.ts). */
+  const fromPhone = (req: IncomingMessage): boolean => {
+    const phone = phoneAddress(options.machineHome);
+    return phone !== undefined && new URL(phone).host === req.headers.host;
+  };
+  /** The origins a request may name: this computer's, or the phone's address when it came by that. */
+  const originsFor = (req: IncomingMessage): string[] => {
+    const phone = phoneAddress(options.machineHome);
+    return phone !== undefined && fromPhone(req)
+      ? [phone]
+      : options.address.origins();
+  };
+  const hostAllowed = (req: IncomingMessage): boolean =>
+    originsFor(req).some((origin) => new URL(origin).host === req.headers.host);
 
   const cookieName = (req: IncomingMessage) =>
     cookieAt(
@@ -171,7 +183,7 @@ export function createHandler(options: HttpOptions) {
     options,
     streams,
     (req) =>
-      `${cookieName(req)}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`,
+      `${cookieName(req)}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${fromPhone(req) ? "; Secure" : ""}`,
   );
 
   const cookieFor = (
@@ -179,7 +191,7 @@ export function createHandler(options: HttpOptions) {
     session: string,
     expiresAt: number,
   ) =>
-    `${cookieName(req)}=${session}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${Math.floor((expiresAt - Date.now()) / 1000)}`;
+    `${cookieName(req)}=${session}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${Math.floor((expiresAt - Date.now()) / 1000)}${fromPhone(req) ? "; Secure" : ""}`;
 
   async function login(
     req: IncomingMessage,
@@ -216,6 +228,11 @@ export function createHandler(options: HttpOptions) {
 
   /** What only a program that can read the owner token may ask; false when it was refused. */
   function fromOwner(req: IncomingMessage, res: ServerResponse): boolean {
+    // Such a program runs on this computer.
+    if (fromPhone(req)) {
+      sendError(res, 403, "The owner token works only on this computer.");
+      return false;
+    }
     const header = req.headers.authorization ?? "";
     const token = header.startsWith("Bearer ")
       ? header.slice("Bearer ".length)
@@ -442,17 +459,20 @@ export function createHandler(options: HttpOptions) {
       "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; frame-ancestors 'none'",
     );
     try {
-      if (!hostAllowed(req.headers.host))
+      if (!hostAllowed(req))
         return sendError(
           res,
           421,
           "Core answers only on its loopback address.",
         );
+      // What Tailscale puts on a request from the open internet. A private address is not for that.
+      if (req.headers["tailscale-funnel-request"] !== undefined)
+        return sendError(res, 403, "Workstation is not for the internet.");
       const origin = req.headers.origin;
       if (
         ((req.method !== "GET" && req.method !== "HEAD") || wantsSocket(req)) &&
         origin !== undefined &&
-        !options.address.origins().includes(origin)
+        !originsFor(req).includes(origin)
       ) {
         return sendError(res, 403, "Requests from other sites are refused.");
       }

@@ -56,6 +56,7 @@ With `--json` each line it prints is an object. Steps are `{"step":"download","d
 | `workstation start --json`                           | `core`, Core's address, once it answers; also when it ran already                      |
 | `workstation login --for desktop --json`             | `url`, a link that signs the desktop app in, once and within 5 minutes                 |
 | `workstation web on` or `off`                        | The browser version                                                                    |
+| `workstation phone <https address>` or `off`         | The one other address Core answers to, for the owner's phone; with neither it says which |
 | `workstation desktop open [route]`, `close`, `install`, `remove` | The desktop app                                                            |
 | `workstation update --json`, `back --json`           | Moves every part to the newest version, or the one from before                         |
 | `workstation channel [stable or dev] --json`          | `channel`, which versions the owner gets; with a name it changes that                 |
@@ -129,6 +130,16 @@ Studios that nothing needs have no process: [Studios](studios.md#resting). With 
 `workstation web off` closes 5173, ends every open line and refuses browsers' sign-ins at Core's own address too. The command, the terminal chat, a desktop app and Core's own looks at a studio's screen go on, because each signed in as what it is. The switch stays as it is after a restart.
 
 Core serves the page itself. A web server apart from it would cost a Node of its own, about 50 MB, to save nothing: files are read when they are asked for.
+
+## On a phone
+
+Core listens on this computer alone. A private network the owner has set up, such as Tailscale, can hand on to it what their phone asks:
+
+1. With Tailscale on the computer and the phone, and HTTPS certificates on in its settings, `tailscale serve --bg 7431` makes an address that only the owner's own devices reach, and prints it.
+2. `workstation phone <that address>` has Core answer to it. Until then Core refuses every name but this computer's own.
+3. The phone opens the address and asks to be signed in, and the owner presses Allow on the computer.
+
+`workstation phone off` ends it at once. Only the command changes the address, which is kept where no agent reaches (`storage/phone-address.ts`). The browser version has to be on. What else holds there is in [Safety](safety.md#the-phones-address).
 
 ## A page that is open
 

@@ -4,7 +4,7 @@ Core is one background process on this computer. It runs every agent and owns ev
 
 ## Running and stopping
 
-Core listens on 127.0.0.1 only and writes its address and process ID to `~/.workstation/core.json`, which other programs read to find it. One Core runs per machine folder and per owner's folder. Each lock is an SQLite file held open exclusively, so the operating system drops it when the process dies and a crash never leaves a stale one.
+Core listens on 127.0.0.1 only, answers to no other name but the one the owner may set for [their phone](parts.md#on-a-phone), and writes its address and process ID to `~/.workstation/core.json`, which other programs read to find it. One Core runs per machine folder and per owner's folder. Each lock is an SQLite file held open exclusively, so the operating system drops it when the process dies and a crash never leaves a stale one.
 
 On SIGTERM or SIGUSR2 Core stops gracefully: no new turn starts, scheduled messages wait, and running turns get up to 90 seconds (`WORKSTATION_DRAIN_SECONDS`) to end. A turn still running then continues when Core starts again. A turn waiting for the owner's answer does not hold it up. A second signal, or Ctrl+C, stops at once.
 

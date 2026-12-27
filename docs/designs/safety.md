@@ -173,6 +173,17 @@ The app's page can do all the owner can, so code that agents wrote never runs in
 
 A browser sends the sign-in's cookie to every port of the computer, so also to a page an agent serves. The cookie alone only reads: changes need a key that stays with the page that signed in ([Core and its protocol](core-and-protocol.md)).
 
+## The phone's address
+
+Core listens on this computer alone and refuses every other name, until the owner has it answer to one more for their phone ([On a phone](parts.md#on-a-phone)). A phone that is signed in can do what the owner can, answers on cards included. So:
+
+- **It is off until the owner's command sets it,** to one name, over https. The setting is where no agent reaches.
+- **Who reaches that name is the private network's to say.** Core asks for a sign-in there as in any browser, and the owner allows it on the computer.
+- **It is not for the internet.** Tailscale marks what comes from there (Funnel), and Core refuses it. Another tunnel may not mark it: use none that is open to everyone.
+- **The owner token does not work there,** and the sign-in's cookie is sent over https only.
+
+A lost phone is signed out in Preferences, System, Signed-in browsers, and removed from the private network.
+
 ## The cards
 
 A program or address that the owner connects to Claude Code runs outside the fence with their rights, or gets what agents send it. Connect says which before it is added, and only the owner can add one ([Connections](claude-code.md#connections)).
