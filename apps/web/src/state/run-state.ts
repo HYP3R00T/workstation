@@ -84,12 +84,12 @@ function stored(): Set<number> {
 
 /**
  * The conversations that finished an answer while you looked elsewhere, kept in this browser. One becomes unread when
- * it stops working while it is not the one on screen, and read again when you open it.
+ * it stops working while it is not on screen, and read again when you open it.
  */
 export function useUnread(
   conversations: readonly ConversationInfo[] | undefined,
-  onScreen: number | undefined,
-): ReadonlySet<number> {
+  onScreen: readonly number[],
+): void {
   const [unread, setUnread] = useState(stored);
   const wasBusy = useRef<Set<number> | undefined>(undefined);
   useEffect(() => {
@@ -104,8 +104,9 @@ export function useUnread(
       const next = new Set([...current].filter((id) => known.has(id)));
       if (before !== undefined)
         for (const id of before)
-          if (!busy.has(id) && id !== onScreen && known.has(id)) next.add(id);
-      if (onScreen !== undefined) next.delete(onScreen);
+          if (!busy.has(id) && !onScreen.includes(id) && known.has(id))
+            next.add(id);
+      for (const id of onScreen) next.delete(id);
       return next.size === current.size &&
         [...next].every((id) => current.has(id))
         ? current
@@ -134,7 +135,6 @@ export function useUnread(
       // Storage is full or blocked: unread marks last until the page reloads.
     }
   }, [unread]);
-  return unread;
 }
 
 let shared: ReadonlySet<number> = new Set();

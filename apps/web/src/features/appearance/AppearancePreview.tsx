@@ -1,17 +1,12 @@
 // Appearance's preview: the app, small, beside its settings, with a rail of only what Appearance changes. Home shows
-// the scene, the greeting and cards whose colours carry the theme and accent; Interface shows the fonts and how
+// the picture behind it and cards whose colours carry the theme and accent; Interface shows the fonts and how
 // conversations read. Its pages scroll inside it like the real ones. Scrolling the settings opens the page that shows
 // the section in view, and the rail opens either. A theme, accent or font the pointer rests on is drawn inside
 // the preview only, from its own tokens, so nothing else on screen changes until it is picked.
+import type { Workspace } from "@workstation/protocol";
 import { type Theme, themeTokens } from "@workstation/protocol/themes";
-import { cn, Hint, StatusIcon } from "@workstation/ui";
-import {
-  ArrowUpIcon,
-  FolderIcon,
-  HomeIcon,
-  PlusIcon,
-  TypeIcon,
-} from "lucide-react";
+import { cn, Hint } from "@workstation/ui";
+import { ArrowUpIcon, HomeIcon, PlusIcon, TypeIcon } from "lucide-react";
 import {
   type CSSProperties,
   type ReactNode,
@@ -21,10 +16,9 @@ import {
   useSyncExternalStore,
 } from "react";
 import { MarkdownCode } from "@/components/Markdown.tsx";
-import { greetingText, useHome } from "@/features/home/home.ts";
-import { dayAndTime, Scene, type SceneId } from "@/features/home/Scene.tsx";
 import { DEFAULT_FONT, type FontChoice, useFonts } from "@/lib/fonts.ts";
 import { usePreferences } from "@/state/preferences.tsx";
+import { HomePreview } from "./HomePreview.tsx";
 
 export type PreviewPart = "theme" | "fonts" | "home" | "reading";
 type Page = "home" | "interface";
@@ -89,15 +83,13 @@ const RAIL: { id: Page; label: string; icon: ReactNode }[] = [
 export function MiniApp({
   theme,
   part,
-  nickname,
-  assistant,
+  profile,
 }: {
   /** The theme on screen, drawn unless another is being tried. */
   theme: Theme;
   /** The section in view, which picks the page. */
   part: PreviewPart;
-  nickname: string | undefined;
-  assistant: string;
+  profile: Workspace["profile"] | undefined;
 }) {
   const { theme: tried, font, label } = useTrying();
   const shown = tried ?? theme;
@@ -164,148 +156,13 @@ export function MiniApp({
         </nav>
         <div className="flex min-w-0 flex-1">
           {page === "home" ? (
-            <HomePage nickname={nickname} assistant={assistant} />
+            <HomePreview profile={profile} />
           ) : (
             <InterfacePage part={part} ui={fonts.ui?.name} code={fonts.code} />
           )}
         </div>
       </div>
     </figure>
-  );
-}
-
-/** Home: the scene with the greeting and the message box, then cards to scroll down to. */
-function HomePage({
-  nickname,
-  assistant,
-}: {
-  nickname: string | undefined;
-  assistant: string;
-}) {
-  const home = useHome();
-  return (
-    <div className="min-w-0 flex-1 overflow-y-auto bg-background">
-      <HomeTop
-        scene={home.scene}
-        clock={home.clock}
-        text={greetingText(home, nickname, assistant)}
-        assistant={assistant}
-      />
-      <div className="grid gap-3 p-4 @lg:grid-cols-2">
-        <Card title="Working now">
-          <Row>
-            <StatusIcon status="working" />
-            <span className="truncate">Fix the export button</span>
-          </Row>
-          <Row>
-            <StatusIcon status="waiting" />
-            <span className="truncate">Write release notes</span>
-          </Row>
-        </Card>
-        <Card title="Projects">
-          {["Workstation", "Website", "Notes"].map((name, index) => (
-            <Row key={name}>
-              <FolderIcon
-                className={cn(
-                  "size-3.5",
-                  index === 0 ? "text-primary" : "text-muted-foreground",
-                )}
-              />
-              <span className="truncate">{name}</span>
-            </Row>
-          ))}
-        </Card>
-        <Card title="Pull requests">
-          <Row>
-            <StatusIcon status="done" />
-            <span className="truncate">Safari export fallback</span>
-          </Row>
-          <Row>
-            <StatusIcon status="failed" />
-            <span className="truncate">Faster settings</span>
-          </Row>
-        </Card>
-        <Card title="Usage">
-          <span className="text-lg font-semibold tabular-nums">7.7M</span>
-          <span className="text-muted-foreground">tokens this week</span>
-          <span className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
-            <span className="block h-full w-2/3 rounded-full bg-primary" />
-          </span>
-        </Card>
-        <Card title="Inbox">
-          <Row>
-            <StatusIcon status="new" />
-            <span className="min-w-0 flex-1 truncate">Release notes ready</span>
-            <span className="rounded-md bg-primary px-2 py-0.5 font-medium text-primary-foreground">
-              Open
-            </span>
-          </Row>
-          <Row>
-            <span className="text-muted-foreground">9:00</span>
-            <span className="truncate">
-              Morning summary,{" "}
-              <span className="text-primary underline underline-offset-2">
-                scheduled
-              </span>
-            </span>
-          </Row>
-        </Card>
-      </div>
-    </div>
-  );
-}
-
-/** Home's top: the scene, the day and time, the greeting and the message box, as Home shows them now. */
-function HomeTop({
-  scene,
-  clock,
-  text,
-  assistant,
-}: {
-  scene: SceneId;
-  clock: boolean;
-  text: string | undefined;
-  assistant: string;
-}) {
-  return (
-    <section
-      aria-label="Greeting preview"
-      className="relative isolate flex aspect-[16/10] flex-col items-center justify-center gap-2 overflow-hidden px-6"
-    >
-      {scene === "none" ? null : (
-        <div className="absolute inset-0 -z-10">
-          <Scene scene={scene} />
-        </div>
-      )}
-      {clock ? (
-        <p className="text-[11px] text-white/85 drop-shadow-md @xl:text-xs">
-          {dayAndTime(new Date())}
-        </p>
-      ) : null}
-      {text === undefined ? null : (
-        <p className="text-center text-lg font-semibold tracking-tight text-white drop-shadow-md @xl:text-2xl">
-          {text}
-        </p>
-      )}
-      <div className="mt-1 flex h-9 w-full max-w-xs items-center rounded-xl bg-background/85 px-3 text-xs text-muted-foreground shadow-sm ring-1 ring-foreground/10 @xl:h-11 @xl:max-w-md @xl:text-sm">
-        <span className="truncate">Describe a task, ask {assistant}…</span>
-      </div>
-    </section>
-  );
-}
-
-function Card({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1 rounded-xl bg-card p-3 text-xs">
-      <span className="pb-1 font-medium">{title}</span>
-      {children}
-    </div>
-  );
-}
-
-function Row({ children }: { children: ReactNode }) {
-  return (
-    <span className="flex min-w-0 items-center gap-2 py-0.5">{children}</span>
   );
 }
 

@@ -1,6 +1,6 @@
 // Every test of the repository, one project for each app and package that has any: `pnpm exec vitest`, or one of them
 // with `--project web`. What each option does: https://vitest.dev/config/
-import { mkdirSync } from "node:fs";
+import { globSync, mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,8 +17,22 @@ const LONG = [
 const onDisk = process.env.TMPDIR ?? join(homedir(), ".cache/ws-tests");
 mkdirSync(onDisk, { recursive: true });
 
-// No test asks the Claude Code installed on this computer: those about it bring a stand-in.
-const env = { WORKSTATION_FIND_CLAUDE: "0" };
+/** The page's tests that put something in place of a module, a timer or the browser: they would get in each other's way. */
+const web = at("apps/web");
+const APART = globSync("**/*.test.ts", {
+  cwd: web,
+  exclude: ["node_modules", "dist"],
+}).filter((name) => /\bvi\./.test(readFileSync(join(web, name), "utf8")));
+const page = { resolve: { alias: { "@": at("apps/web/src") } } };
+
+const env = {
+  // No test asks the Claude Code installed on this computer: those about it bring a stand-in.
+  WORKSTATION_FIND_CLAUDE: "0",
+  // Core waits two seconds and more before it asks a model again.
+  WORKSTATION_RETRY_MS: "20",
+  // Tests start Node many hundred times: each start after the first finds its code compiled.
+  NODE_COMPILE_CACHE: join(onDisk, "node-compile-cache"),
+};
 
 export default defineConfig({
   test: {
@@ -59,9 +73,16 @@ export default defineConfig({
         },
       },
       {
-        resolve: { alias: { "@": at("apps/web/src") } },
-        test: { name: "web", root: at("apps/web") },
+        ...page,
+        test: {
+          name: "web",
+          root: web,
+          exclude: ["**/node_modules/**", "**/dist/**", ...APART],
+          // They share what they import, which is most of their time.
+          isolate: false,
+        },
       },
+      { ...page, test: { name: "web-apart", root: web, include: APART } },
       { test: { name: "desktop", root: at("apps/desktop") } },
       { test: { name: "protocol", root: at("packages/protocol") } },
       { test: { name: "ui", root: at("packages/ui") } },

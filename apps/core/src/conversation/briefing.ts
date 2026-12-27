@@ -2,7 +2,7 @@
 // holds (projects, conversations, questions, the Inbox, the work ledger), with no model call. Athena sees every
 // project; a project's coordinator sees its own. Capped, so it stays a few hundred tokens whatever happens. The design
 // note is docs/designs/athena-and-projects.md.
-import type { Workspace } from "@workstation/protocol";
+import type { TaskItem, Workspace } from "@workstation/protocol";
 
 /** The briefing's size limit, in characters. */
 export const BRIEFING_LIMIT = 2000;
@@ -27,6 +27,8 @@ export type StudioAnswer = {
 /** How long and how many of those are named. */
 const STUDIO_MS = 7 * 24 * 60 * 60_000;
 const STUDIO_MOST = 5;
+/** The newest tasks and the newest ideas that are named. */
+const TASKS_MOST = 4;
 
 const oneLine = (text: string, limit: number) => {
   const line = text.replace(/\s+/g, " ").trim();
@@ -58,6 +60,8 @@ export function briefing(
       title: string;
       answer: StudioAnswer;
     }[];
+    /** The owner's tasks and parked ideas, for Athena. */
+    tasks?: readonly TaskItem[];
     now?: number;
   },
 ): string {
@@ -167,6 +171,22 @@ export function briefing(
           .map(
             (item) => `- ${oneLine(item.title, 50)}: ${oneLine(item.text, 90)}`,
           ),
+      );
+  }
+
+  for (const [kind, title] of [
+    ["task", "The owner's tasks (admin_tasks)"],
+    ["idea", "Ideas the owner parked (admin_tasks)"],
+  ] as const) {
+    const all = (options.tasks ?? []).filter(
+      (item) => item.kind === kind && item.done === undefined,
+    );
+    if (all.length > 0)
+      lines.push(
+        `${title}: ${all.length}.`,
+        ...all
+          .slice(-TASKS_MOST)
+          .map((item) => `- [task:${item.id}] ${oneLine(item.text, 90)}`),
       );
   }
 

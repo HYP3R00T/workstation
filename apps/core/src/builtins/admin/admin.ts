@@ -17,6 +17,7 @@ import { adminReview } from "./notes.ts";
 import { adminOrganize } from "./organize.ts";
 import { adminSelf } from "./self.ts";
 import { adminSettings } from "./settings.ts";
+import { adminTasks } from "./tasks.ts";
 import { LISTED } from "./tool.ts";
 import { adminWork } from "./work.ts";
 
@@ -25,6 +26,7 @@ export const adminTools: readonly ToolRegistration[] = [
   adminOrganize,
   adminDelegate,
   adminWork,
+  adminTasks,
   adminSelf,
   adminSettings,
   adminReview,

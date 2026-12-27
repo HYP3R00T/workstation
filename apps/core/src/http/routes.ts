@@ -22,6 +22,7 @@ import { secretsRoutes } from "./routes/secrets.ts";
 import { sessionsRoutes } from "./routes/sessions.ts";
 import { studioCall, studiosRoutes } from "./routes/studios.ts";
 import { switchesRoutes } from "./routes/switches.ts";
+import { tasksRoutes } from "./routes/tasks.ts";
 import { terminalsRoutes } from "./routes/terminals.ts";
 import { usageRoutes } from "./routes/usage.ts";
 import { widgetsRoutes } from "./routes/widgets.ts";
@@ -50,6 +51,7 @@ export function apiRoutes(
     filesRoutes,
     pagesRoutes,
     schedulesRoutes,
+    tasksRoutes,
     switchesRoutes,
     connectionsRoutes,
     hooksRoutes,

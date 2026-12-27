@@ -73,6 +73,8 @@ export const NO_HABITS: HabitSwitches = {
 export type ConversationOptions = {
   /** A shorter-output form of a shell command (rtk), or undefined to run it as it is. */
   shorten?: (command: string) => Promise<string | undefined>;
+  /** What agents are told of that, while it happens. */
+  shortenNote?: () => string | undefined;
   /** The Workstation folder as General sets it, `~` and all; empty for the default. */
   workstationFolder?: () => string;
   /** The owner's secrets: agents get them in the shell by name, masked in results, and are told their names. */

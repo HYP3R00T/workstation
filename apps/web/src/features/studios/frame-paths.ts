@@ -4,6 +4,7 @@
 const READABLE = [
   "/api/about",
   "/api/activity",
+  "/api/agenda",
   "/api/git/activity",
   "/api/github/issues",
   "/api/github/pulls",

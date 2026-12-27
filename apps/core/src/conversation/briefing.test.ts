@@ -65,6 +65,18 @@ const workspace: Workspace = {
   ],
 };
 
+test("the owner's open tasks and parked ideas are named to Athena", () => {
+  const tasks = [
+    { id: "a", kind: "task" as const, text: "Water", at: now },
+    { id: "b", kind: "task" as const, text: "Weed", at: now, done: now },
+    { id: "c", kind: "idea" as const, text: "A new app", at: now },
+  ];
+  const text = briefing(workspace, { caller: 1, tasks, now });
+  assert.match(text, /tasks \(admin_tasks\): 1\.\n- \[task:a\] Water/);
+  assert.match(text, /parked \(admin_tasks\): 1\.\n- \[task:c\] A new app/);
+  assert.doesNotMatch(text, /Weed/);
+});
+
 test("Athena's briefing covers every project, the running work and the unread Inbox", () => {
   const text = briefing(workspace, { caller: 1, now });
   assert.match(

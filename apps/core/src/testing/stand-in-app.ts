@@ -52,13 +52,13 @@ writeFileSync(process.env.RUNNING_FILE ?? join(core, "none"), JSON.stringify({ p
 process.on("SIGTERM", () => process.exit(0));
 `;
 
-/** Its packer: the same folder, with a Core of one file. */
+/** Its packer: the same folder, with a Core of one file, and a link to Node, which is too large to copy for each version. */
 const PACK = `
-import { chmodSync, copyFileSync, cpSync, mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, cpSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 const [, , , to, commit, subject] = process.argv;
 for (const part of ["bin", "core", "web"]) mkdirSync(join(to, part), { recursive: true });
-copyFileSync(process.execPath, join(to, "bin/node"));
+symlinkSync(process.execPath, join(to, "bin/node"));
 copyFileSync("apps/core/src/main.ts", join(to, "core/main.js"));
 cpSync("apps/web/dist", join(to, "web"), { recursive: true });
 writeFileSync(join(to, "bin/workstation"), '#!/bin/sh\\nhere=$(dirname "$(readlink -f "$0")")\\nshift\\nexec "$here/node" "$here/../core/main.js" "$@"\\n');
@@ -78,7 +78,7 @@ writeFileSync(join(to, "app/part.json"), JSON.stringify({ name: "desktop", versi
 execFileSync("tar", ["-C", to, "-czf", join(to, "app.tar.gz"), "app"]);
 `;
 
-/** Copies a folder; its bytes are shared where the disk can, unlike with cpSync: a version holds a whole Node. */
+/** Copies a folder; its bytes are shared where the disk can, unlike with cpSync. */
 export const copyFolder = (from: string, to: string) =>
   execFileSync("cp", ["-a", "--reflink=auto", from, to]);
 

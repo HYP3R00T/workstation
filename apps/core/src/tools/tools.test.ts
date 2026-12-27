@@ -240,7 +240,7 @@ describe("tools and a conversation's setup", () => {
     );
     assert.match(
       current.instructions,
-      /Call the owner Raj\.\n\nThis conversation is in the project "Site"[\s\S]*\n\nPrefer small pull requests\.\n\nCall the owner Captain\.$/,
+      /Call the owner Raj\.\n\nThis conversation is in the project "Site"[\s\S]*\n\nPrefer small pull requests\.\n\nCall the owner Captain\.(\n\nCommands in bash may run through rtk[^\n]*)?$/,
     );
     const prompt = await ask(conversation.id, "Show the system prompt");
     assert.match(prompt, /Call the owner Captain/);

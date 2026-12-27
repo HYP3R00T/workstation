@@ -1,0 +1,58 @@
+---
+// How the time agents worked in the last seven days is split between the projects.
+export const title = "Where the week went";
+export const icon = "chart-bar";
+export const size = [6, 3];
+
+const SHOWN = 4;
+const { projects, sections, conversations } = await widget.read("/api/workspace");
+const { events } = await widget.read("/api/activity?count=1000");
+const homes = new Map(sections.map(({ id, projectId }) => [id, projectId]));
+const leads = new Map(conversations.filter(({ coordinatorOf }) => coordinatorOf).map(({ id, coordinatorOf }) => [id, coordinatorOf]));
+const placeOf = (id) => {
+  const item = conversations.find((other) => other.id === id);
+  return item?.coordinatorOf ?? homes.get(item?.sectionId) ?? leads.get(item?.workerOf);
+};
+const from = Date.now() - 7 * 86_400_000;
+const spent = new Map();
+for (const { kind, at, ms = 0, conversationId } of events)
+  if (kind === "answer" && at >= from) {
+    const place = placeOf(conversationId);
+    spent.set(place, (spent.get(place) ?? 0) + ms);
+  }
+const whole = [...spent.values()].reduce((sum, ms) => sum + ms, 0);
+const all = [...spent]
+  .filter(([, ms]) => ms > 0)
+  .sort(([, a], [, b]) => b - a)
+  .slice(0, SHOWN);
+const time = (ms) => (ms < 3_600_000 ? `${Math.max(1, Math.round(ms / 60_000))} min` : `${(ms / 3_600_000).toFixed(1)} h`);
+const shown = await Promise.all(
+  all.map(async ([id, ms]) => {
+    const project = projects.find((item) => item.id === id);
+    return {
+      name: project?.name ?? "No project",
+      color: project?.color ?? "default",
+      picture: await widget.icon(project?.icon ?? "message-circle"),
+      share: Math.round((ms / whole) * 100),
+      said: `Agents worked ${time(ms)}`,
+    };
+  }),
+);
+---
+{shown.length === 0 && <p class="muted">Nothing in the last seven days.</p>}
+{shown.map(({ name, color, picture, share, said }) => (
+  <div class="line" title={said}>
+    <span class="wears" style={`--wears: var(--project-${color})`} set:html={picture} />
+    <b>{name}</b>
+    <progress max="100" value={share} aria-label={name}></progress>
+    <small>{share}%</small>
+  </div>
+))}
+<style>
+  .line { display: grid; grid-template-columns: 16px minmax(0, 6.5rem) 1fr 2.25rem; align-items: center; gap: 10px; padding: 4px; }
+  .line b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; }
+  .line progress { margin: 0; }
+  .line small { text-align: right; font-variant-numeric: tabular-nums; }
+  .wears { display: grid; }
+  .wears :global(.icon) { color: var(--wears); }
+</style>

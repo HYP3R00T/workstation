@@ -42,6 +42,8 @@ There is no second kind on Claude Code. Those in `~/.claude/settings.json` run i
 
 The fence is put round a command by a hook of Core's. Of two hooks that change one command, Claude Code takes the one that ends last, so a hook of the owner's could take the fence off without meaning to. At a step, therefore, only hooks that run a command are taken over, and they may stop the step or say something, not rewrite it (`hook-keeper.mjs`). **A plugin's hooks are not held this way:** Claude Code reads them itself. A plugin with a hook that rewrites commands can take the fence off, so install only plugins you trust.
 
+**rtk needs no hook here.** Its setup for Claude Code adds one that rewrites commands, which is taken out like any other rewrite and does no harm. Core asks `rtk rewrite` itself before each command in front (`tools/rtk.ts`), on Claude Code and on pi, while rtk is installed and Preferences › Tools › Shorter command output is on. What rtk leaves out it keeps in `~/.cache/rtk`, which commands in the fence can write, so `rtk recall` works there. A sandbox has a store of its own. `rtk gain` in the owner's terminal counts only what ran outside Workstation, as rtk keeps that elsewhere.
+
 ## MCP servers
 
 The files in `mcp/` reach Claude Code through the server Core has for its own tools: inside the fence, after the owner's yes, with the usual switches. The connectors of the Claude account stay with Claude Code; pi has no way to them.

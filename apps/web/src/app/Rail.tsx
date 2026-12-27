@@ -1,96 +1,57 @@
-// The rail: the app's spine, icons only, 52px. Home, Projects, Studios, Artifacts, Inbox, Activity, Usage and Schedules, with
-// Preferences at the bottom. The Inbox carries the count of what needs you; the area on screen is marked. It keeps its
-// own solid surface everywhere, Home's scene included, so its icons read the same on every page and in every theme.
+// The rail: icons only, 52px. Home with the count of what needs you, Studios, and Preferences at the bottom. The other
+// pages open from where they matter: the status bar, Home and the palette.
 import { cn, Hint } from "@workstation/ui";
-import {
-  ActivityIcon,
-  ChartColumnIcon,
-  ClockIcon,
-  FolderIcon,
-  HomeIcon,
-  InboxIcon,
-  LayoutGridIcon,
-  SettingsIcon,
-  ShapesIcon,
-} from "lucide-react";
+import { HomeIcon, LayoutGridIcon, SettingsIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useShortcut } from "@/commands/CommandProvider.tsx";
 import { readPreferences } from "@/features/preferences/ahead.ts";
-import { closeStudio } from "@/features/studios/runtime.ts";
 import { prepareFrame } from "@/features/studios/spare.ts";
 import { ahead } from "@/lib/ahead.ts";
-import { readAhead } from "@/lib/kept.ts";
-import { type Activity, useShell } from "@/state/shell.ts";
-
-/** What an area asks Core for when it opens. */
-function readArea(activity: Activity): void {
-  if (activity === "preferences") readPreferences("providers");
-  if (activity === "activity") readAhead(["/api/activity?count=500"]);
-  if (activity === "usage") readAhead(["/api/usage/breakdown"]);
-  if (activity === "schedules") readAhead(["/api/schedules"]);
-  if (activity === "studios") prepareFrame();
-}
+import { useShell } from "@/state/shell.ts";
 
 export function Rail({
   needsYou,
 }: {
-  /** What needs the owner: the Inbox's first tab. */
+  /** What needs the owner. */
   needsYou: number;
 }) {
   const shell = useShell();
-  const keys: Partial<Record<Activity, string | undefined>> = {
-    home: useShortcut("view.showHome"),
-    conversations: useShortcut("view.showConversations"),
-    studios: useShortcut("view.showStudios"),
-    inbox: useShortcut("view.showInbox"),
-    schedules: useShortcut("view.showSchedules"),
-    activity: useShortcut("view.showActivity"),
-    preferences: useShortcut("preferences.open"),
-  };
-  const item = (
-    activity: Activity,
-    label: string,
-    icon: ReactNode,
-    badge?: number | "dot",
-  ) => (
-    <RailButton
-      key={activity}
-      label={label}
-      shortcut={keys[activity]}
-      active={shell.activity === activity}
-      badge={badge}
-      load={() => readArea(activity)}
-      onClick={() => {
-        // From a studio, back to all of them.
-        if (activity === "studios" && shell.activity === activity)
-          closeStudio();
-        shell.toggleActivity(activity);
-      }}
-    >
-      {icon}
-    </RailButton>
-  );
+  const homeKey = useShortcut("view.showHome");
+  const studiosKey = useShortcut("view.showStudios");
+  const preferencesKey = useShortcut("preferences.open");
   return (
     <nav
-      id="sidebar-primary"
       aria-label="Areas"
-      className="relative z-10 flex w-[52px] shrink-0 flex-col items-center gap-1 border-border/70 border-r bg-sidebar py-2 max-sm:h-13 max-sm:w-full max-sm:flex-row max-sm:justify-around max-sm:border-t max-sm:border-r-0 max-sm:px-1 max-sm:py-0"
+      className="flex w-[52px] shrink-0 flex-col items-center gap-1 py-1.5 max-sm:h-13 max-sm:w-full max-sm:flex-row max-sm:justify-around max-sm:px-1 max-sm:py-0"
     >
-      {item("home", "Home", <HomeIcon />)}
-      {item("conversations", "Projects", <FolderIcon />)}
-      {item("studios", "Studios", <LayoutGridIcon />)}
-      {item("artifacts", "Artifacts", <ShapesIcon />)}
-      {item(
-        "inbox",
-        "Inbox",
-        <InboxIcon />,
-        needsYou > 0 ? needsYou : undefined,
-      )}
-      {item("activity", "Activity", <ActivityIcon />)}
-      {item("usage", "Usage", <ChartColumnIcon />)}
-      {item("schedules", "Schedules", <ClockIcon />)}
+      <RailButton
+        label="Home"
+        shortcut={homeKey}
+        active={shell.activity === "home"}
+        badge={needsYou}
+        onClick={() => shell.selectActivity("home")}
+      >
+        <HomeIcon />
+      </RailButton>
+      <RailButton
+        label="Studios"
+        shortcut={studiosKey}
+        active={shell.activity === "studios"}
+        load={prepareFrame}
+        onClick={() => shell.selectActivity("studios")}
+      >
+        <LayoutGridIcon />
+      </RailButton>
       <div className="flex-1 max-sm:hidden" />
-      {item("preferences", "Preferences", <SettingsIcon />)}
+      <RailButton
+        label="Preferences"
+        shortcut={preferencesKey}
+        active={shell.activity === "preferences"}
+        load={() => readPreferences("providers")}
+        onClick={() => shell.openPreferences()}
+      >
+        <SettingsIcon />
+      </RailButton>
     </nav>
   );
 }
@@ -98,19 +59,19 @@ export function Rail({
 function RailButton({
   label,
   shortcut,
-  active = false,
-  badge,
-  load,
+  active,
+  badge = 0,
+  load = () => {},
   onClick,
   children,
 }: {
   label: string;
-  shortcut?: string | undefined;
-  active?: boolean;
-  /** A count, or a dot: something here needs you. */
-  badge?: number | "dot" | undefined;
-  /** Reads what the area shows, while the pointer rests here. */
-  load: () => void;
+  shortcut: string | undefined;
+  active: boolean;
+  /** How many things there need the owner. */
+  badge?: number;
+  /** Reads what the page shows, while the pointer rests here. */
+  load?: () => void;
   onClick: () => void;
   children: ReactNode;
 }) {
@@ -122,13 +83,7 @@ function RailButton({
       render={
         <button
           type="button"
-          aria-label={
-            badge === undefined
-              ? label
-              : badge === "dot"
-                ? `${label}, needs you`
-                : `${label}, ${badge} new`
-          }
+          aria-label={badge === 0 ? label : `${label}, ${badge} need you`}
           aria-pressed={active}
           onClick={onClick}
           {...ahead(load)}
@@ -140,9 +95,7 @@ function RailButton({
       }
     >
       {children}
-      {badge === undefined ? null : badge === "dot" ? (
-        <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-warning ring-2 ring-sidebar" />
-      ) : (
+      {badge === 0 ? null : (
         <span className="absolute -top-0.5 -right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-warning px-1 text-[10px] font-semibold text-background tabular-nums">
           {badge > 99 ? "99+" : badge}
         </span>

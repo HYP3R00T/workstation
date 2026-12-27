@@ -28,7 +28,7 @@ When they like it and want it in the project, build it there in the project's ow
 
 - Everything is in the one file: styles, scripts, pictures as `data:` addresses. It has no network, so no fonts, scripts or pictures from other sites, no `localStorage`, and links go nowhere. Use fonts that are on every computer, or put one in as `data:`.
 - Scripts run. Make the parts that matter work: tabs, a filter, a form that says what it would do. Leave out what only pretends to work, or say in the chat that it does.
-- It is seen half a window wide, over the whole window, and at 390 pixels. It must read well at each, without scrolling sideways. Slides keep their own shape instead.
+- It is seen half a window wide, and at 390 pixels. It must read well at each, without scrolling sideways. Slides keep their own shape instead.
 - It has its own background and text colors: the app gives it none. Follow light and dark only when what you show would.
 - Under 5 MB.
 

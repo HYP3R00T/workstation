@@ -43,6 +43,7 @@ Name a file for the one thing it holds, and begin it with a comment that says wh
 | `media/`                               | Engines for speech and video ([Sound and video](media.md))                                                         |
 | `scripted/`                            | The scripted model that tests and drills run on                                                                   |
 | `studios/`                             | The studio loader                                                                                                 |
+| `tasks/`                               | The owner's tasks and parked ideas                                                                                |
 | `widgets/`                             | Where widgets sit, and the owner's own ones with their data and commands                                          |
 | `artifacts/`                           | Pages agents made to look at, and their versions ([Artifacts](artifacts.md))                                      |
 | `search/`                              | Notes and documents in the search index, and search by meaning                                                    |
@@ -59,10 +60,10 @@ Name a file for the one thing it holds, and begin it with a comment that says wh
 | Folder        | What is in it                                                                             |
 | ------------- | ----------------------------------------------------------------------------------------- |
 | `lib/`        | Plain helpers. `api.ts` is the only way to call Core                                      |
-| `state/`      | What the whole page knows: the workspace, preferences, which page is open, the connection |
+| `state/`      | What the whole page knows: the workspace, preferences, the tabs, the connection           |
 | `commands/`   | The command registry and key bindings                                                     |
 | `components/` | Pieces several features draw, such as Markdown, faces, dialogs and settings rows          |
 | `features/`   | One folder per part of the app                                                            |
-| `app/`        | The window: its layout, what fills each side, the status bar                              |
+| `app/`        | The window: its tabs, what fills each side of one, the status bar                         |
 
 Switches for tools, skills and agents are drawn by `features/switches` at every level. Do not write another list of them.

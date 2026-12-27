@@ -57,6 +57,12 @@ export class StorageTooNew extends Error {
   }
 }
 
+/** How long the first try after a failed one waits: Durable's own time, which tests shorten (vitest.config.ts). */
+const soonerRetries = () => {
+  const { WORKSTATION_RETRY_MS: ms } = process.env;
+  return ms === undefined ? {} : { baseDelayMs: Number(ms) };
+};
+
 /**
  * Durable over the store, with every tool registered. `host` is asked at each use: the tools work for conversations the
  * host does not know until it is made from what this returns.
@@ -166,6 +172,7 @@ export async function openEngine(
           retry: {
             ...extra.retry,
             enabled: retries > 0,
+            ...soonerRetries(),
             maxRetries: retries,
           },
         };

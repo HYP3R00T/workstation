@@ -1,12 +1,12 @@
-// The toolbox's Files view: the files this conversation changed, then those it only read, from its tool calls in the
+// Among a project's files: the files this conversation changed, then those it only read, from its tool calls in the
 // loaded transcript and what Core saw change. A file the viewer can show opens on click, in place of the list.
 import { Hint } from "@workstation/ui";
 import { FileTypeIcon } from "@/features/files/FileTypeIcon.tsx";
 import { SetupSection } from "@/features/setup/SetupSection.tsx";
 import { kindOf } from "@/lib/file-kinds.ts";
 import { showFile } from "@/state/viewed-file.ts";
+import { Quiet } from "./Quiet.tsx";
 import type { filesOf } from "./sources.ts";
-import { Quiet } from "./toolbox-parts.tsx";
 
 type Row = { path: string; note: string | undefined };
 

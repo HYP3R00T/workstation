@@ -67,6 +67,17 @@ export function useTranscriptScroll({
     }
   }, [items, text, live, outbox]);
 
+  // What opens beside it makes it narrower, and so longer: the newest message stays in view.
+  useEffect(() => {
+    const element = scroller.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() => {
+      if (pinned.current) element.scrollTop = element.scrollHeight;
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
   // Load the next older page when the top of the list scrolls into view.
   // biome-ignore lint/correctness/useExhaustiveDependencies: observe again once the oldest item changes.
   useEffect(() => {

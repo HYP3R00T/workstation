@@ -26,7 +26,7 @@ import {
 import { type ReactNode, useEffect, useState } from "react";
 import { FacePicker } from "@/components/FacePicker.tsx";
 import { FolderChooser } from "@/components/FolderChooser.tsx";
-import { setHome, useHome } from "@/features/home/home.ts";
+import { setScene, useHome } from "@/features/home/home.ts";
 import { useOwnPicture } from "@/features/home/own-picture.ts";
 import { SCENES } from "@/features/home/Scene.tsx";
 import { LoginDialog } from "@/features/models/LoginDialog.tsx";
@@ -412,7 +412,7 @@ export function LookBody() {
           options={SCENES.filter(
             (scene) => scene.id !== "own" || own !== undefined,
           ).map((scene) => ({ value: scene.id, label: scene.title }))}
-          onChange={(scene) => setHome({ ...home, scene })}
+          onChange={setScene}
         />
       </Field>
     </>

@@ -22,6 +22,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { cp } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -69,7 +70,8 @@ function electron(): string {
 }
 
 async function make(folder: string): Promise<void> {
-  cpSync(electron(), folder, { recursive: true });
+  // Shares its bytes where the disk can, unlike cpSync.
+  await cp(electron(), folder, { recursive: true });
   for (const name of LEFT_OUT)
     rmSync(join(folder, name), { recursive: true, force: true });
   for (const name of readdirSync(join(folder, "locales")))

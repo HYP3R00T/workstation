@@ -23,6 +23,7 @@ import { openFence } from "../fence/fence.ts";
 import { CODE, type Download } from "../storage/app.ts";
 import { downloadOf } from "../storage/download.ts";
 import { freePort } from "../testing/ports.ts";
+import { copyFolder } from "../testing/stand-in-app.ts";
 import { pack } from "./pack.ts";
 
 /** What Core may hold when nothing happens, in MB. More of it means that something is loaded before it is needed. */
@@ -82,11 +83,7 @@ const reachable = (url: string) =>
 /** Another version of the package, whose commit is `commit`, with `code` before its Core's own. */
 function another(commit: string, code = ""): string {
   const folder = join(base, commit);
-  cpSync(made, folder, {
-    recursive: true,
-    verbatimSymlinks: true,
-    mode: constants.COPYFILE_FICLONE,
-  });
+  copyFolder(made, folder);
   const about = join(folder, "package.json");
   writeFileSync(
     about,

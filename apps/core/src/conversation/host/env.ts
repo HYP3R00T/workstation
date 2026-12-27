@@ -15,6 +15,7 @@ import { SkillService } from "../../skills/service.ts";
 import { resolveHome } from "../../storage/home.ts";
 import { RunRecord } from "../../storage/run-record.ts";
 import { Yeses } from "../../storage/yeses.ts";
+import { Tasks } from "../../tasks/tasks.ts";
 import type { ToolCatalog } from "../../tools/catalog.ts";
 import { MadeTools } from "../../tools/made/service.ts";
 import { McpServers } from "../../tools/server/service.ts";
@@ -74,7 +75,10 @@ export type HostEnv = {
   readonly computers: Computers;
   /** What ran, and what the owner agreed to. */
   readonly record: RunRecord;
+  /** The owner's tasks and parked ideas. */
+  readonly tasks: Tasks;
   readonly secrets: SecretStore | undefined;
+  readonly shortenNote: () => string | undefined;
   readonly workstationFolder: (() => string) | undefined;
   /** The owner's folder was used on another computer, never on this one. */
   readonly newComputer: boolean;
@@ -95,6 +99,9 @@ export const openRecord = (options: ConversationOptions): RunRecord =>
       : resolveHome(options.machineHome).record,
     options.log,
   );
+
+export const openTasks = (options: ConversationOptions): Promise<Tasks> =>
+  Tasks.open(join(ownerFolder(options), "settings", "tasks.json"), options.log);
 
 export const openHooks = (
   options: ConversationOptions,
@@ -170,6 +177,7 @@ export function hostEnv(
     | "yeses"
     | "computers"
     | "record"
+    | "tasks"
   >,
   state: () => WorkspaceState,
 ): HostEnv {
@@ -221,6 +229,7 @@ export function hostEnv(
       }),
     }),
     secrets: options.secrets,
+    shortenNote: options.shortenNote ?? (() => undefined),
     workstationFolder: options.workstationFolder,
     newComputer: options.newComputer === true,
   };

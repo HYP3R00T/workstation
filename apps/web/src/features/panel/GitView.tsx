@@ -8,7 +8,7 @@ import { Button } from "@workstation/ui";
 import { FileDiffIcon } from "lucide-react";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { askedBranch } from "@/state/changes.ts";
-import { Quiet } from "./toolbox-parts.tsx";
+import { Quiet } from "./Quiet.tsx";
 
 /** The project's first repository: its branch, how far ahead, and what is uncommitted. */
 export function useRepository(projectId: string | undefined) {

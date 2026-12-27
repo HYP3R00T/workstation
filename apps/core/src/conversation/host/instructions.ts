@@ -39,7 +39,7 @@ export class Instructions extends HostPart {
     );
   }
 
-  /** A conversation's instructions, with the names of the owner's secrets. */
+  /** A conversation's instructions, with what there is to know of its bash. */
   instructionsOf(
     state: WorkspaceState,
     conversation: StoredConversation,
@@ -52,13 +52,20 @@ export class Instructions extends HostPart {
       role,
       role === undefined ? this.briefing(state, conversation) : undefined,
     );
-    const secrets = this.secretsNote(
-      projectOf(state, conversation).project?.id,
-    );
-    return secrets === undefined ? text : `${text}\n\n${secrets}`;
+    return [
+      text,
+      ...this.bashNotes(projectOf(state, conversation).project?.id),
+    ].join("\n\n");
   }
 
-  /** The line on the secrets a conversation's bash has, last in its instructions; undefined when there are none. */
+  /** Last in the instructions: that rtk shortens what commands print, and the secrets bash has. */
+  bashNotes(projectId: string | undefined): string[] {
+    return [this.env.shortenNote(), this.secretsNote(projectId)].filter(
+      (note) => note !== undefined,
+    );
+  }
+
+  /** The line on the secrets a conversation's bash has; undefined when there are none. */
   secretsNote(projectId: string | undefined): string | undefined {
     const names = this.env.secrets?.names(projectId) ?? [];
     if (names.length === 0) return undefined;
@@ -91,7 +98,7 @@ export class Instructions extends HostPart {
         projectId: conversation.coordinatorOf,
         work: this.#workItems(),
         ...(conversation.coordinatorOf === undefined
-          ? {}
+          ? { tasks: this.env.tasks.state().items }
           : {
               studioWork: this.host.studioWork.endedIn(
                 conversation.coordinatorOf,

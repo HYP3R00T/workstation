@@ -91,6 +91,12 @@ export const GitHubItem = z.object({
   /** When it last changed, in milliseconds since the epoch. */
   updatedAt: z.number(),
   draft: z.boolean().optional(),
+  /** A pull request's checks, summed up. */
+  checks: z.enum(["passing", "failing", "pending"]).optional(),
+  /** A pull request's review: who moves next. */
+  review: z.enum(["review", "changes", "approved"]).optional(),
+  /** The project whose folder is this repository. */
+  projectId: z.string().optional(),
 });
 export type GitHubItem = z.infer<typeof GitHubItem>;
 

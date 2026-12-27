@@ -5,10 +5,10 @@ import type { ReactNode } from "react";
 import type { ConfirmSpec, FormSpec } from "@/components/dialogs.tsx";
 
 export type Actions = {
-  /** Shows a conversation, in the main pane or, with `side`, beside it. */
-  open: (id: number, side?: boolean) => void;
-  /** Opens a project's coordinator conversation, making it the first time; with `side`, beside the main pane. */
-  openCoordinator: (project: Project, side?: boolean) => void;
+  /** Shows a conversation, with `behind` in a tab of its own behind this one. */
+  open: (id: number, behind?: boolean) => void;
+  /** Goes to a project, with `behind` in a tab of its own behind this one. */
+  openProject: (project: Project, behind?: boolean) => void;
   /** In a section, or outside every project when undefined. */
   newConversation: (section: Section | undefined) => void;
   /** Opens the project dialog: a new project when undefined. */

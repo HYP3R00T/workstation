@@ -35,7 +35,7 @@ import { ReadAloud } from "@/features/media/ReadAloud.tsx";
 import { shownWidget, WidgetInChat } from "@/features/widgets/WidgetInChat.tsx";
 import { kindOf } from "@/lib/file-kinds.ts";
 import { showAnswer, useShownAnswer } from "@/state/shown-answer.ts";
-import { useToolbox } from "@/state/toolbox.ts";
+import { useTools } from "@/state/tools.ts";
 import { askedTrace } from "@/state/trace.ts";
 import {
   type ActivityPart,
@@ -116,6 +116,7 @@ export function AgentTurn({
   const answer = working ? undefined : finalAnswer(items);
   const parts = useMemo(() => activityOf(items, liveTools), [items, liveTools]);
   const reply = replyOf({
+    conversationId,
     items,
     liveTools,
     working,
@@ -211,6 +212,7 @@ type Part = {
 
 /** What stays in the chat: answers, cards, files made to be looked at, and why an answer ended without one. */
 function replyOf({
+  conversationId,
   items,
   liveTools,
   working,
@@ -218,6 +220,7 @@ function replyOf({
   onRetry,
   past,
 }: {
+  conversationId: number | undefined;
   items: readonly Item[];
   liveTools: Live["tools"];
   working: boolean;
@@ -299,7 +302,7 @@ function replyOf({
         parts.push({
           key,
           artifact: artifact.id,
-          shown: <ArtifactCard {...artifact} />,
+          shown: <ArtifactCard {...artifact} conversationId={conversationId} />,
         });
         shown.push(fieldOf(block.arguments.text, "file") ?? "");
       }
@@ -374,12 +377,11 @@ function TimeLine({
   running: ((now: number) => number) | undefined;
   onSteps: (() => void) | undefined;
 }) {
-  const toolbox = useToolbox();
+  const tools = useTools(conversationId);
   const picked = useShownAnswer(conversationId);
   const open =
     onSteps === undefined &&
-    toolbox.open &&
-    toolbox.view === "activity" &&
+    tools.view === "activity" &&
     (picked === undefined ? newest : has(picked));
   const [now, setNow] = useState(Date.now);
   const working = status === "Working";
@@ -407,14 +409,9 @@ function TimeLine({
   const press = () => {
     if (onSteps !== undefined) return onSteps();
     if (conversationId === undefined) return;
-    if (open) {
-      toolbox.toggle(false);
-      toolbox.setView(undefined);
-      return;
-    }
+    if (open) return tools.close();
     showAnswer(conversationId, entry);
-    toolbox.setView("activity");
-    toolbox.toggle(true);
+    tools.open("activity");
   };
   return (
     <button

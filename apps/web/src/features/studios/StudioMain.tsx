@@ -46,7 +46,7 @@ export function StudioMain() {
     return () => document.removeEventListener("keydown", onKey);
   }, [id]);
   const info = list?.studios.find((item) => item.id === view?.studio);
-  if (screensToCome(info, studio))
+  if (list === undefined || screensToCome(info, studio))
     return (
       <p role="status" className="p-4 text-sm text-muted-foreground">
         Loading its screens…

@@ -33,6 +33,7 @@ import { conversationPlace, giveBackMessage } from "@/state/message-drafts.ts";
 import { lookForNewer } from "@/state/newer-page.ts";
 import { prefillComposer, unsent } from "@/state/prefill.ts";
 import { showSignIns } from "@/state/sign-ins.ts";
+import { showTasks } from "@/state/tasks.ts";
 import { forgetThreads, threadAhead } from "@/state/threads-ahead.ts";
 import { useUnderWay } from "@/state/typed.ts";
 import {
@@ -223,6 +224,8 @@ export function useConversation(
               return showWidgets(event.state);
             case "widget":
               return showWidgetData(event.id, event.data);
+            case "tasks":
+              return showTasks(event.state);
             case "artifacts":
               return showArtifacts(event.list);
             case "artifact-shown":

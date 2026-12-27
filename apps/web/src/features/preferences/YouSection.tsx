@@ -13,7 +13,7 @@ import { workspaceApi } from "@/state/workspace.ts";
 export function YouSection({
   nickname,
 }: {
-  /** What Home's greeting and agents call the owner. */
+  /** What agents call the owner. */
   nickname: string | undefined;
 }) {
   const [nameProblem, setNameProblem] = useState<string>();

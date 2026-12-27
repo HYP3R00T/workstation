@@ -10,6 +10,11 @@ import { silentLogger } from "../logging/logger.ts";
 import { allItems, signIn, until } from "../testing/helpers.ts";
 import { scriptedCore } from "../testing/scripted-core.ts";
 
+// Core looks at the journals more often than every five seconds.
+process.env.WORKSTATION_LOOK_MS = "200";
+/** Some looks at the journals. */
+const LOOKS_MS = 1000;
+
 test("a killed merge with a started record recovers as unknown, without rerunning it", async () => {
   const s = await scriptedCore({ adminMode: "full" });
   let core = s.core;
@@ -60,7 +65,7 @@ test("a killed merge with a started record recovers as unknown, without rerunnin
     );
     assert.equal(child.exitCode, null);
     // A live merge must not be declared interrupted even after a recovery scan.
-    await new Promise((done) => setTimeout(done, 5500));
+    await new Promise((done) => setTimeout(done, LOOKS_MS));
     const liveCookie = await signIn(core.url, core.home.token);
     assert.equal(
       (await allItems(core.url, liveCookie, 100, athena)).filter(
@@ -127,7 +132,7 @@ test("a killed merge with a started record recovers as unknown, without rerunnin
       opener: null,
     });
     cookie = await signIn(core.url, core.home.token);
-    await new Promise((done) => setTimeout(done, 5500));
+    await new Promise((done) => setTimeout(done, LOOKS_MS));
     assert.equal((await notes()).length, 1);
     const row = (await workspace()).work?.find((item) => item.id === id);
     assert.equal(row?.state, "running");

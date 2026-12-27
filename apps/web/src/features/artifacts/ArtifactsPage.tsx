@@ -1,4 +1,5 @@
-// Every artifact, the one changed last first. A press opens it beside the chat it came from.
+// Every artifact, the one changed last first. A press opens it beside the chat it came from, or beside this list when
+// that chat is gone.
 import type { Artifact, Workspace } from "@workstation/protocol";
 import {
   Empty,
@@ -16,7 +17,8 @@ import { useState } from "react";
 import { useShell } from "@/state/shell.ts";
 import { placeOf } from "@/state/workspace.ts";
 import { ArtifactTile } from "./ArtifactTile.tsx";
-import { artifactShown, useArtifacts, whole } from "./artifacts.ts";
+import { ArtifactView } from "./ArtifactView.tsx";
+import { artifactShown, type Picked, useArtifacts } from "./artifacts.ts";
 
 export function ArtifactsPage({
   workspace,
@@ -27,6 +29,7 @@ export function ArtifactsPage({
 }) {
   const all = useArtifacts();
   const shell = useShell();
+  const [beside, setBeside] = useState<Picked>();
   const [words, setWords] = useState("");
   const [only, setOnly] = useState<"all" | "kept">("all");
   const where = ({ conversationId }: Artifact) => {
@@ -35,11 +38,9 @@ export function ArtifactsPage({
   };
   const open = ({ id, conversationId }: Artifact) => {
     const { conversation } = placeOf(workspace, conversationId);
-    if (conversation !== undefined) {
-      onOpen(conversationId);
-      artifactShown({ id, conversationId, open: true });
-    }
-    if (conversation === undefined || shell.narrow) whole.set({ id });
+    if (conversation === undefined) return setBeside({ id });
+    onOpen(conversationId);
+    artifactShown({ id, conversationId, open: true, asked: true });
   };
   const wanted = words.trim().toLowerCase();
   const shown = all?.filter(
@@ -47,8 +48,9 @@ export function ArtifactsPage({
       (only === "all" || item.kept === true) &&
       `${item.title} ${where(item)}`.toLowerCase().includes(wanted),
   );
-  return (
-    <div className="flex h-full min-h-0 flex-col">
+  const chosen = all?.find((item) => item.id === beside?.id);
+  const page = (
+    <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
       <PageHeader
         trail={[
           <span key="here" className="flex items-center gap-1.5">
@@ -112,6 +114,30 @@ export function ArtifactsPage({
           </ul>
         )}
       </div>
+    </div>
+  );
+  return (
+    <div className="relative flex h-full min-h-0">
+      {page}
+      {chosen === undefined ? null : (
+        <div
+          className={
+            shell.narrow
+              ? "absolute inset-y-0 right-0 z-20 w-[88%] bg-sidebar shadow-xl"
+              : "w-1/2 min-w-0 bg-sidebar"
+          }
+        >
+          <ArtifactView
+            key={chosen.id}
+            artifact={chosen}
+            n={beside?.n}
+            onVersion={(n) => setBeside({ id: chosen.id, n })}
+            inProject={false}
+            canPoint={false}
+            onClose={() => setBeside(undefined)}
+          />
+        </div>
+      )}
     </div>
   );
 }

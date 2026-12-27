@@ -1,6 +1,4 @@
-// The controls at the right end of a thread's title bar: the toolbox beside the work (files, review, git, terminal,
-// processes, sub-agents, setup, and a side chat or fork), and in a split, a button that closes the pane. The board and
-// overview live in the list's header.
+// The right end of a conversation's title bar: moving a loose one into a project, and what the place it stands in offers.
 import type { Workspace } from "@workstation/protocol";
 import {
   Button,
@@ -10,55 +8,24 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
-  IconButton,
 } from "@workstation/ui";
-import { FolderInputIcon, PanelRightIcon, XIcon } from "lucide-react";
-import { useShortcut } from "@/commands/CommandProvider.tsx";
+import { FolderInputIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import { ProjectIcon } from "@/components/ProjectIcon.tsx";
-import { UsesButton } from "@/components/UsesButton.tsx";
-import { usePaneClose, useToolbox } from "@/state/toolbox.ts";
 import { workspaceApi } from "@/state/workspace.ts";
 
 export function TitleControls({
   move,
+  children,
 }: {
   /** A loose chat: the projects it can move into. */
   move?: { workspace: Workspace; conversationId: number } | undefined;
+  children?: ReactNode;
 }) {
-  const toolbox = useToolbox();
-  const close = usePaneClose();
-  const key = useShortcut("view.toggleRightPanel");
-  const uses = toolbox.open && toolbox.view === "uses";
-  const open = toolbox.open && !uses;
   return (
     <span className="ml-auto flex shrink-0 items-center gap-0.5">
       {move === undefined ? null : <MoveToProject {...move} />}
-      <UsesButton
-        side="bottom"
-        open={uses}
-        onToggle={(next) => {
-          toolbox.setView(next ? "uses" : undefined);
-          toolbox.toggle(next);
-        }}
-      />
-      <IconButton
-        label={open ? "Hide the toolbox" : "Show the toolbox"}
-        {...(key === undefined ? {} : { shortcut: key })}
-        side="bottom"
-        aria-pressed={open}
-        className={open ? "text-foreground" : undefined}
-        onClick={() => {
-          if (uses) toolbox.setView(undefined);
-          else toolbox.toggle();
-        }}
-      >
-        <PanelRightIcon />
-      </IconButton>
-      {close === undefined ? null : (
-        <IconButton label="Close" side="bottom" onClick={close}>
-          <XIcon />
-        </IconButton>
-      )}
+      {children}
     </span>
   );
 }

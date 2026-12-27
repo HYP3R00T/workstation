@@ -106,6 +106,11 @@ export async function openFence(): Promise<FenceState> {
   // Told where its store is it stays there, and copies: at no cost where the disk can share what copies have in common.
   const store = join(homedir(), ".local/share/pnpm/store");
   if (existsSync(store)) process.env.pnpm_config_store_dir ??= store;
+  // rtk keeps what it leaves out of a command's output, for `rtk recall`, in a folder that is to read only inside: it
+  // would drop it without a word. Among the caches it can write, and a sandbox has its own there.
+  const rtk = join(homedir(), ".cache/rtk");
+  process.env.RTK_DB_PATH ??= join(rtk, "history.db");
+  process.env.RTK_RECALL_DB ??= join(rtk, "recall.db");
   state = { on: true };
   return state;
 }

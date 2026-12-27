@@ -40,12 +40,31 @@ function run(
   });
 }
 
+/** For agents: rtk marks most of what it leaves out with the command that shows it, but not all. */
+const NOTE =
+  "Commands in bash may run through rtk, which leaves out what is rarely needed, so run them as usual. Where a result says how to see the rest, such as `rtk recall <hash>`, that works. When one lacks what you need or looks wrong, run it again as `rtk bypass <command>` for all of it.";
+
 /** Checks rtk once, then keeps the answer until `refresh`. */
 export class Rtk {
+  readonly #on: () => boolean;
   #status: Promise<RtkStatus> | undefined;
+  #found = false;
+
+  /** `on` is the owner's switch, read at every use. */
+  constructor(on: () => boolean) {
+    this.#on = on;
+  }
+
+  /** What agents are told of it, while it shortens what they read. */
+  note(): string | undefined {
+    return this.#found && this.#on() ? NOTE : undefined;
+  }
 
   status(): Promise<RtkStatus> {
-    this.#status ??= this.#probe();
+    this.#status ??= this.#probe().then((status) => {
+      this.#found = status.found;
+      return status;
+    });
     return this.#status;
   }
 
@@ -75,7 +94,7 @@ export class Rtk {
 
   /** The rtk form of `command`, or undefined to run it as it is. */
   async rewrite(command: string): Promise<string | undefined> {
-    if (!(await this.status()).found) return undefined;
+    if (!this.#on() || !(await this.status()).found) return undefined;
     const result = await run(["rewrite", "--", command], REWRITE_TIMEOUT_MS);
     if (result.code !== 0 && result.code !== 3) return undefined;
     const rewritten = result.stdout.trim();

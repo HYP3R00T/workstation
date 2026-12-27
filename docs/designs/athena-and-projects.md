@@ -43,6 +43,14 @@ Athena's files are in `coordinator/` in the owner's folder. The files are the tr
 | `notes.md`     | One fact per line, at most 4,000 characters, always in her prompt                         |
 | `topics/*.md`  | Details, read when a task needs them                                                      |
 
+## Tasks and parked ideas
+
+One list of the owner's own (`tasks/tasks.ts`, `settings/tasks.json` in their folder): tasks they decided on, and ideas parked for later, which have no date. Each keeps the project it belongs to and the conversation it came from. The owner changes it on Home; Athena with `admin_tasks`, when they say "park this" or ask what they parked. She adds only what they said themselves, and the newest of both are in her briefing, so she can offer an idea when nothing needs them. A Lead does not have the tool.
+
+**The daily brief** (`conversation/host/daily-brief.ts`): once a day, the first time Core runs after five in the morning, the background model orders what needs the owner, says where to start and why, and suggests at most three tasks from what the owner said in the last three days, each with the conversation it is from. It is one short call, on Claude Code as on pi, and is left out at a spending limit or while the background model is off. A suggestion becomes a task only when the owner presses Add; one turned down is not suggested again. Home orders by rules of its own without it: what came after the brief keeps its place by those, and the brief's words show only while what they name comes first.
+
+It is apart from the work ledger: the ledger is what agents were given, this is what the owner has in mind. What is finished goes from the list after a week.
+
 ## The work ledger
 
 One row per piece of work: its project, who has it, its state, its result, and afterwards its model, tokens and how well it went (good, ok, redo, failed). Handing work out makes a row and the report settles it. Whether a row waits for the owner is read from the open questions, not stored. Athena moves rows with `admin_work`; the owner sees them in the Inbox. The last seven days by kind of work and model are on the Usage page and in the briefing.

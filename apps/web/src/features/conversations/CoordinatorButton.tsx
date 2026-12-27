@@ -2,18 +2,19 @@
 // is doing. The one coloured block of the list, so it is found at once.
 import type { Workspace } from "@workstation/protocol";
 import { cn } from "@workstation/ui";
-import { Columns2Icon } from "lucide-react";
+import { SquarePlusIcon } from "lucide-react";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { faceParts } from "@/components/face-parts.ts";
 import { type FaceHandle, LiveFace } from "@/components/LiveFace.tsx";
 import { useProjectColor } from "@/components/ProjectIcon.tsx";
 import { runState } from "@/state/run-state.ts";
+import { asksBehind } from "@/state/tabs.ts";
 import { threadButton } from "@/state/threads-ahead.ts";
 import { lastVisit, presenceOf, SLEEPS_AFTER_MS } from "./coordinator-mood.ts";
 import { WithContextMenu } from "./list-menus.tsx";
 import type { Actions } from "./list-types.ts";
 import { RunStateIcon } from "./RunStateMark.tsx";
-import { useJoy, useNews } from "./use-face.ts";
+import { useGaze, useJoy, useNews } from "./use-face.ts";
 
 /** Draws anew at the moment it falls asleep. */
 function useBedtime(visit: number | undefined): void {
@@ -74,52 +75,16 @@ export function CoordinatorButton({
     face.current?.hop(hops);
   }, [selected, mood, greet]);
 
-  // Its eyes follow the pointer while that is in the list. The face is measured once each time the pointer comes in.
-  const follows = mood !== "working" && mood !== "asleep" && !joy;
-  useEffect(() => {
+  useGaze(face, {
+    area: () => box.current?.parentElement,
+    middle: () => {
+      const place = box.current?.getBoundingClientRect();
+      return place && { x: place.left + 29, y: place.top + 33 };
+    },
+    follows: mood !== "working" && mood !== "asleep" && !joy,
     // Beside the open conversation, it looks that way.
-    const home = () => face.current?.look(selected ? 1 : 0, 0);
-    if (mood !== "working") home();
-    const list = box.current?.parentElement;
-    if (!follows || list == null) return;
-    let middle: { x: number; y: number } | undefined;
-    let frame = 0;
-    const listening = new AbortController();
-    const { signal } = listening;
-    list.addEventListener(
-      "pointermove",
-      (event) => {
-        if (frame !== 0 || event.pointerType === "touch") return;
-        frame = requestAnimationFrame(() => {
-          frame = 0;
-          if (middle === undefined) {
-            const place = box.current?.getBoundingClientRect();
-            if (place === undefined) return;
-            middle = { x: place.left + 29, y: place.top + 33 };
-          }
-          const x = event.clientX - middle.x;
-          const y = event.clientY - middle.y;
-          const far = Math.max(40, Math.hypot(x, y));
-          face.current?.look(x / far, y / far);
-        });
-      },
-      { passive: true, signal },
-    );
-    list.addEventListener(
-      "pointerleave",
-      () => {
-        cancelAnimationFrame(frame);
-        frame = 0;
-        middle = undefined;
-        home();
-      },
-      { signal },
-    );
-    return () => {
-      listening.abort();
-      cancelAnimationFrame(frame);
-    };
-  }, [follows, mood, selected]);
+    rest: mood === "working" ? undefined : selected ? 1 : 0,
+  });
 
   const shown = joy
     ? "joy"
@@ -141,8 +106,8 @@ export function CoordinatorButton({
         entries={[
           {
             kind: "item",
-            label: "Open to the side",
-            icon: <Columns2Icon />,
+            label: "Open in a new tab",
+            icon: <SquarePlusIcon />,
             run: () => actions.open(coordinator, true),
           },
         ]}
@@ -151,7 +116,10 @@ export function CoordinatorButton({
         <button
           type="button"
           aria-current={selected ? "page" : undefined}
-          onClick={(event) => actions.open(coordinator, event.altKey)}
+          onClick={(event) => actions.open(coordinator, asksBehind(event))}
+          onAuxClick={(event) => {
+            if (event.button === 1) actions.open(coordinator, true);
+          }}
           {...threadButton(coordinator)}
           style={{ "--face": body } as CSSProperties}
           className={cn(

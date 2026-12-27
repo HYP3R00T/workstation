@@ -14,14 +14,8 @@
 // Most of steps 1 and 2 is in make.ts.
 //
 // Going back needs none of that: the versions from before are still there. It works also when Core does not.
-import {
-  constants,
-  cpSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  rmSync,
-} from "node:fs";
+import { constants, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { cp } from "node:fs/promises";
 import { join } from "node:path";
 import {
   type App,
@@ -331,7 +325,8 @@ export async function installPackage(
   mkdirSync(app.build, { recursive: true, mode: 0o700 });
   mkdirSync(app.versions, { recursive: true, mode: 0o700 });
   report("copy");
-  cpSync(from, folder, {
+  // Not cpSync: without a filter it leaves `mode` out, and writes all of it (nodejs/node#68121).
+  await cp(from, folder, {
     recursive: true,
     verbatimSymlinks: true,
     mode: constants.COPYFILE_FICLONE,

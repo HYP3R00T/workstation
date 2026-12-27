@@ -184,7 +184,12 @@ export class Prompt extends HostPart {
       this.host.instructions.secretsNote(projectId),
       "Preferences, Secrets",
     );
-    const segments = [...sections, ...layers, ...secrets];
+    const shorter = segment(
+      "secrets",
+      this.env.shortenNote(),
+      "Preferences, Tools",
+    );
+    const segments = [...sections, ...layers, ...shorter, ...secrets];
     return {
       segments,
       tools: worked.groups.flatMap((group) =>

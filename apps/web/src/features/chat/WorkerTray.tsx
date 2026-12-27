@@ -30,7 +30,7 @@ import { requestAgent } from "@/state/open-agent.ts";
 import { FOR_MEMORY } from "@/state/run-state.ts";
 import { useShell } from "@/state/shell.ts";
 import { showHelper } from "@/state/shown-answer.ts";
-import { useOpenToolbox } from "@/state/toolbox.ts";
+import { useTools } from "@/state/tools.ts";
 import { type Worker, type WorkerState, workersOf } from "./workers.ts";
 
 /** A chip's status: a finished worker is a new result to read, in green, until the chip clears. */
@@ -83,7 +83,7 @@ export function WorkerTray({
   onOpen?: (id: number) => void;
 }) {
   const shell = useShell();
-  const openToolbox = useOpenToolbox();
+  const tools = useTools();
   const subagents = useSubagents(conversationId, workspace);
   const all = workersOf(conversationId, workspace, subagents);
   const active = all.filter((worker) => underWay(worker.state));
@@ -131,7 +131,7 @@ export function WorkerTray({
     if (worker.kind === "helper") {
       if (worker.step === undefined) return;
       showHelper(conversationId, { id: worker.id, title: worker.title });
-      openToolbox("activity");
+      tools.open("activity");
       return;
     }
     // Opened, a chip that has ended has been seen.
@@ -152,7 +152,7 @@ export function WorkerTray({
       return;
     }
     if (worker.kind === "subagent") requestAgent(worker.task, worker.id);
-    openToolbox("agents");
+    tools.open("agents");
   };
   const stopAll = () => {
     setProblem(undefined);

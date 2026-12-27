@@ -24,7 +24,7 @@ import {
 import { useEffect, useState } from "react";
 import { AccountPlan } from "@/components/AccountPlan.tsx";
 import { ConfirmDialog, type ConfirmSpec } from "@/components/dialogs.tsx";
-import { runInTerminal } from "@/features/terminal/panel.ts";
+import { runInTerminal } from "@/features/terminal/terminals.ts";
 import { call } from "@/lib/api.ts";
 import { useClaudeAccount } from "@/state/mode.ts";
 

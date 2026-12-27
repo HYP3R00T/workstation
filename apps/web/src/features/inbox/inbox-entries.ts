@@ -14,6 +14,7 @@ import { failureText } from "@/features/conversations/RunStateMark.tsx";
 import { createStore } from "@/lib/store.ts";
 import { useNow } from "@/lib/use-now.ts";
 import { boardOf } from "@/state/board.ts";
+import { useNotToday } from "@/state/not-today.ts";
 import { useUnreadSet } from "@/state/run-state.ts";
 import { placeOf } from "@/state/workspace.ts";
 
@@ -242,9 +243,11 @@ export function chooseEntry(key: string): void {
   chosenStore.set(key);
 }
 
-/** What needs you: the Inbox's first tab, the same on the rail, in the status bar and on Home. */
+/** What needs you: the Inbox's first tab without what is put off, the same on the rail, in the status bar and on Home. */
 export function useNeedsYou(workspace: Workspace | undefined): Entry[] {
-  return useEntries(workspace).entries.needs;
+  const { needs } = useEntries(workspace).entries;
+  const off = useNotToday();
+  return useMemo(() => needs.filter(({ key }) => !off(key)), [needs, off]);
 }
 
 /** The chosen entry: the one picked, or the tab's first. */

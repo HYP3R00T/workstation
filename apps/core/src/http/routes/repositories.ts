@@ -6,6 +6,7 @@ import {
   gitActivity,
   githubItems,
   projectGitHub,
+  pullsOf,
 } from "../../files/git-home.ts";
 import { repositorySummary } from "../../files/git-summary.ts";
 import { RequestError } from "../../shared/errors.ts";
@@ -62,6 +63,8 @@ export function repositoriesRoutes({ on, projectOf, options }: Api): void {
       c.count("days", 90),
     );
   });
-  on("GET", "/api/github/pulls", () => githubItems("pulls"));
+  on("GET", "/api/github/pulls", () =>
+    pullsOf(conversation.workspace().projects),
+  );
   on("GET", "/api/github/issues", () => githubItems("issues"));
 }

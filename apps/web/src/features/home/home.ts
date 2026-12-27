@@ -1,16 +1,12 @@
-// Home's look, kept in this browser: the scene, the greeting and the clock. Its widgets are arranged in Core
+// Home's look, kept in this browser: the picture behind it. Its widgets are arranged in Core
 // (features/widgets/surfaces.ts).
-import { useSyncExternalStore } from "react";
+import { createStore } from "@/lib/store.ts";
 import type { SceneId } from "./Scene.tsx";
 
-export type Greeting = "question" | "athena" | "own" | "none";
 type HomeLook = {
   scene: SceneId;
-  greeting: Greeting;
-  /** The owner's own words, for the "own" greeting; {name} stands for their nickname. */
-  words: string;
-  /** Whether the day and time show above the greeting. */
-  clock: boolean;
+  /** The one to come back to from none. */
+  last: SceneId;
 };
 
 const SCENE_IDS: readonly SceneId[] = [
@@ -22,59 +18,17 @@ const SCENE_IDS: readonly SceneId[] = [
   "own",
   "none",
 ];
-const GREETINGS: readonly Greeting[] = ["question", "athena", "own", "none"];
-
-/** The own greeting before the owner writes one. */
-export const OWN_WORDS = "Good to see you, {name}.";
-
-/**
- * The line Home greets with, or undefined for none. The name is the owner's from Preferences, System; when
- * there is none, the greeting reads without it.
- */
-export function greetingText(
-  home: HomeLook,
-  nickname: string | undefined,
-  assistant: string,
-): string | undefined {
-  const name = nickname?.trim() ?? "";
-  const named = name === "" ? "" : `, ${name}`;
-  switch (home.greeting) {
-    case "none":
-      return undefined;
-    case "athena":
-      return `${assistant} is here${named}. What's next?`;
-    case "own": {
-      const words = (home.words.trim() === "" ? OWN_WORDS : home.words)
-        .replaceAll(/,?\s*\{name\}/g, (match) =>
-          name === "" ? "" : match.replace("{name}", name),
-        )
-        .trim();
-      return words === "" ? undefined : words;
-    }
-    default:
-      return `What should we work on${named}?`;
-  }
-}
 
 const KEY = "workstation.home.v2";
+
 /** A stored look made whole. */
 export function lookFrom(value: unknown): HomeLook {
-  const raw = (value ?? {}) as {
-    scene?: unknown;
-    greeting?: unknown;
-    words?: unknown;
-    clock?: unknown;
-  };
-  return {
-    scene: SCENE_IDS.includes(raw.scene as SceneId)
-      ? (raw.scene as SceneId)
-      : "sand",
-    greeting: GREETINGS.includes(raw.greeting as Greeting)
-      ? (raw.greeting as Greeting)
-      : "question",
-    words: typeof raw.words === "string" ? raw.words.slice(0, 80) : "",
-    clock: raw.clock !== false,
-  };
+  const raw = (value ?? {}) as Partial<Record<keyof HomeLook, unknown>>;
+  const known = (id: unknown): SceneId =>
+    SCENE_IDS.includes(id as SceneId) ? (id as SceneId) : "sand";
+  const scene = known(raw.scene);
+  const last = scene === "none" ? known(raw.last) : scene;
+  return { scene, last: last === "none" ? "sand" : last };
 }
 
 function read(): HomeLook {
@@ -85,21 +39,11 @@ function read(): HomeLook {
   }
 }
 
-let look = read();
-const listeners = new Set<() => void>();
+const look = createStore(read());
 
-export function setHome(next: HomeLook): void {
-  look = lookFrom(next);
-  localStorage.setItem(KEY, JSON.stringify(look));
-  for (const listener of listeners) listener();
+export function setScene(scene: SceneId): void {
+  look.set(lookFrom({ last: look.get().last, scene }));
+  localStorage.setItem(KEY, JSON.stringify(look.get()));
 }
 
-export function useHome(): HomeLook {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => look,
-  );
-}
+export const useHome = (): HomeLook => look.use();

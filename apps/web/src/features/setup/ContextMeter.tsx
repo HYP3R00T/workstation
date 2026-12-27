@@ -16,7 +16,7 @@ import { ListTreeIcon, ShrinkIcon } from "lucide-react";
 import { useState } from "react";
 import { compactConversation } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { useToolbox } from "@/state/toolbox.ts";
+import { useTools } from "@/state/tools.ts";
 import {
   ContextBar,
   ContextRows,
@@ -38,7 +38,7 @@ export function ContextMeter({
   busy: boolean;
   usage: UsageSummary | undefined;
 }) {
-  const toolbox = useToolbox();
+  const tools = useTools(conversationId);
   const [open, setOpen] = useState(false);
   const [compacting, setCompacting] = useState(false);
   const [problem, setProblem] = useState<string>();
@@ -82,12 +82,7 @@ export function ContextMeter({
     } catch {
       // Keep existing state.
     }
-    toolbox.toggle(true);
-    requestAnimationFrame(() =>
-      document
-        .querySelector('#sidebar-right [aria-label="Context"]')
-        ?.scrollIntoView({ block: "start", behavior: "smooth" }),
-    );
+    tools.open("setup");
   };
   const compactNow = async () => {
     setCompacting(true);

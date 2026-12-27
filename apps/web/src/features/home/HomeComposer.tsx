@@ -73,6 +73,7 @@ export function HomeComposer({
     <div className="w-full max-w-2xl">
       <div className="rounded-2xl bg-background/90 p-2 shadow-2xl ring-1 ring-white/10">
         <textarea
+          data-focus="chatInput"
           {...KEPT_BOX}
           aria-label={`Message ${name}`}
           rows={2}

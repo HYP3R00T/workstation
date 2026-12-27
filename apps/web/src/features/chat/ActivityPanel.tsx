@@ -14,7 +14,6 @@ import {
   CheckIcon,
   type LucideIcon,
   SquareIcon,
-  XIcon,
 } from "lucide-react";
 import {
   type ReactNode,
@@ -28,7 +27,6 @@ import { Markdown } from "@/components/Markdown.tsx";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { useNow } from "@/lib/use-now.ts";
-import { useShell } from "@/state/shell.ts";
 import {
   type ShownHelper,
   showHelper,
@@ -58,9 +56,6 @@ export type ActivitySource = {
   text: { text: string } | undefined;
   loadFull: (id: number) => Promise<void>;
 };
-
-/** How much of the window's width sentences and commands need to be read well, in percent. */
-const SHARE = 36;
 
 type Filter = StepKind | "failed";
 
@@ -95,14 +90,6 @@ export function ActivityPanel({
       : elapsedWork(own);
   const waited = waitedFor(parts);
 
-  const shell = useRef(useShell());
-  useEffect(() => {
-    if (covers) return;
-    const { widen } = shell.current;
-    widen(true, SHARE);
-    return () => widen(false);
-  }, [covers]);
-
   const before = useRef(asks);
   useEffect(() => {
     if (covers && asks > before.current) onClose();
@@ -120,7 +107,6 @@ export function ActivityPanel({
           ({ id, step }) => id === helper.id || step === helper.id,
         )}
         onBack={() => showHelper(conversationId, undefined)}
-        onClose={covers ? undefined : onClose}
       />
     );
   return (
@@ -141,16 +127,6 @@ export function ActivityPanel({
             </span>
           </>
         }
-        {...(covers ? { onBack: onClose, backLabel: "Back to the chat" } : {})}
-        {...(covers
-          ? {}
-          : {
-              actions: (
-                <IconButton label="Close" onClick={onClose}>
-                  <XIcon />
-                </IconButton>
-              ),
-            })}
       />
       <OpenHandoff.Provider value={openWork}>
         <Steps
@@ -174,7 +150,6 @@ function HelperActivity({
   starting,
   behind,
   onBack,
-  onClose,
 }: {
   conversationId: number;
   helper: ShownHelper;
@@ -183,7 +158,6 @@ function HelperActivity({
   /** It goes on while the conversation is free, so it can be stopped by itself. */
   behind: boolean;
   onBack: () => void;
-  onClose: (() => void) | undefined;
 }) {
   const [whole, setWhole] = useState<readonly number[]>([]);
   const [ended, setEnded] = useState(false);
@@ -230,26 +204,19 @@ function HelperActivity({
         onBack={onBack}
         backLabel="Back to the answer"
         actions={
-          <>
-            {running && behind ? (
-              <IconButton
-                label="Stop this helper"
-                onClick={() =>
-                  void call(
-                    "POST",
-                    `/api/conversations/${conversationId}/helpers/${page.id}/stop`,
-                  ).then(setProblem)
-                }
-              >
-                <SquareIcon />
-              </IconButton>
-            ) : null}
-            {onClose === undefined ? null : (
-              <IconButton label="Close" onClick={onClose}>
-                <XIcon />
-              </IconButton>
-            )}
-          </>
+          running && behind ? (
+            <IconButton
+              label="Stop this helper"
+              onClick={() =>
+                void call(
+                  "POST",
+                  `/api/conversations/${conversationId}/helpers/${page.id}/stop`,
+                ).then(setProblem)
+              }
+            >
+              <SquareIcon />
+            </IconButton>
+          ) : null
         }
       />
       <ErrorLine>{problem}</ErrorLine>

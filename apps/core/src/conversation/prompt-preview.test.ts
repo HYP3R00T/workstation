@@ -114,7 +114,9 @@ test("the preview is what a turn gets, part by part, and a draft changes only th
       /project "Site"/,
     );
     // A new project shows in the coordinator's State, worked out live.
-    const state = (await preview({ target: "coordinator" })).segments.at(-1);
+    const state = (await preview({ target: "coordinator" })).segments.findLast(
+      (item) => item.level === "state",
+    );
     assert.equal(state?.level, "state");
     assert.equal(state?.source, "live");
     assert.match(state?.text ?? "", /Site/);

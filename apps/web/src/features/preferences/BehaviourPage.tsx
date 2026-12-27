@@ -20,6 +20,7 @@ const SECTIONS: readonly { title: string; keys: readonly SettingKey[] }[] = [
       "appearance.sendWith",
       "appearance.spellCheck",
       "appearance.composerHint",
+      "application.askButtons",
     ],
   },
   {

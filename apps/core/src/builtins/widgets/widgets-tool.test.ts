@@ -39,14 +39,14 @@ test("a widget is made and put on Home before another, and answers go to the con
     action: "create",
     source: PUNE,
     data: '{"temp":21}',
-    before: "own/usage",
+    before: "own/gone-quiet",
   });
   assert.equal(made.isError, false, made.text);
   assert.match(made.text, /own\/weather-in-pune .* on Home/);
   assert.deepEqual((await on("home")).slice(0, 3), [
-    "own/working",
+    "own/schedules",
     "own/weather-in-pune",
-    "own/usage",
+    "own/gone-quiet",
   ]);
   const widget = await pune();
   assert.equal(widget?.conversation, id);
@@ -144,13 +144,13 @@ test("one of Workstation's own is changed as any other, and put back as it came"
     (await widgets({ action: "source", widget })).text,
     /const DAYS = 7;/,
   );
-  await widgets({ action: "delete", widget: "own/issues" });
-  assert.equal((await on("home")).includes("own/issues"), true);
-  await widgets({ action: "original", widget: "own/issues" });
+  await widgets({ action: "delete", widget: "own/week" });
+  assert.equal((await on("home")).includes("own/week"), true);
+  await widgets({ action: "original", widget: "own/week" });
   await widgets({ action: "original", widget });
   assert.deepEqual(await git(), { changed: false, newer: false });
   assert.equal(
-    (await state()).own.some(({ id }) => id === "own/issues"),
+    (await state()).own.some(({ id }) => id === "own/week"),
     true,
   );
   assert.equal(

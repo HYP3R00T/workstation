@@ -1,5 +1,5 @@
 // The plan of each Claude account, for an owner with several. The one in use is told with every answer; another one only
-// when its button is pressed, so nothing is asked in the background.
+// when its button is pressed or the menu of the status bar opens, so nothing is asked in the background.
 import type { ClaudeAccountsUsage } from "@workstation/protocol";
 import { Badge, ErrorLine, IconButton } from "@workstation/ui";
 import { RefreshCwIcon } from "lucide-react";
@@ -27,6 +27,18 @@ export function useClaudePlans(on: boolean) {
     plans: value?.accounts ?? [],
     reload: () => void readSubscriptions(),
   };
+}
+
+/** What was said of a plan this lately is not asked again. */
+const FRESH = 5 * 60_000;
+
+/** Asks for what is used of the plans nobody spoke of lately, one after the other: each starts Claude Code. */
+export async function checkPlans(plans: readonly Plan[]): Promise<void> {
+  for (const { id, usage } of plans)
+    if (Date.now() - (usage.checkedAt ?? 0) > FRESH) {
+      await request("POST", PATH, { id });
+      await readSubscriptions();
+    }
 }
 
 export function ClaudePlans({

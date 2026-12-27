@@ -1,5 +1,5 @@
 // What the Activity panel shows, for each conversation: which answer's steps, or those of a helper that worked in it. Kept
-// apart from the toolbox, as every side of a split shows its own conversation.
+// apart from the tabs, as each side shows its own conversation.
 import { createStore } from "@/lib/store.ts";
 
 /** A helper of Claude Code's: its own id or the step that started it, and what it is called until that is read. */

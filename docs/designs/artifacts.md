@@ -18,7 +18,7 @@ The tool and the skill are the same whether agents run on pi or on Claude Code. 
 - **Which one it is** goes by the file it was read from. The same file is the same artifact, also from another conversation, which it then belongs to. A file that did not change makes no version and is only brought up again.
 - **Where a file may be:** where the conversation works or keeps its files. It must be HTML or Markdown and under 5 MB. The newest 50 versions are kept.
 - **Going back** makes the older version the newest one, so nothing is lost. The agent's file goes back too, unless the agent had gone on with it, and the agent is told with the owner's next message.
-- **Deleting.** One that nobody kept goes 30 days after its last change. Core looks when it starts and every six hours. Deleting a conversation leaves its artifacts, which then open over the whole window.
+- **Deleting.** One that nobody kept goes 30 days after its last change. Core looks when it starts and every six hours. Deleting a conversation leaves its artifacts, which then open beside the list of artifacts.
 
 ## The page
 
@@ -32,6 +32,7 @@ It runs in a frame as other code of agents does ([Safety](safety.md#the-page)): 
 
 - **Beside the chat** (`features/artifacts/ArtifactPanel.tsx`), about half the window wide. It opens by itself the first time and when the agent brings one up again. A new version of one the owner closed opens nothing.
 - **In the chat** a card stands where it was shown, one for each answer. Pressed, it opens that version.
-- **Artifacts** on the rail lists all of them. Choosing one opens the chat it came from with it beside.
-- **On a narrow window** it takes the whole window and never opens by itself. Pointing at a part goes back to the message box.
+- **Artifacts**, a page of its own in the command palette, lists all of them. Choosing one opens the chat it came from with it beside. The overview on the right side lists those of its project.
+- **Never over the whole window.** It always stands beside something: its chat, in a studio the studio's chat, and the list of artifacts when its chat is gone.
+- **On a narrow window** it slides over the chat and leaves a strip of it in sight, and never opens by itself. Pointing at a part goes back to the message box.
 - **Build it in the project** writes the message and leaves sending it to the owner.

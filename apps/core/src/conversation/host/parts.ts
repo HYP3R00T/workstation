@@ -10,6 +10,7 @@ import type { BackgroundCommands } from "./commands.ts";
 import type { Conversations } from "./conversations.ts";
 import type { CoordinatorProfiles } from "./coordinator-profile.ts";
 import type { Coordinators } from "./coordinators.ts";
+import type { DailyBrief } from "./daily-brief.ts";
 import type { HostEnv } from "./env.ts";
 import type { Folders } from "./folders.ts";
 import type { Habits } from "./habits.ts";
@@ -77,6 +78,7 @@ export type HostParts = {
   readonly review: MemoryReview;
   readonly proposals: Proposals;
   readonly workReview: WorkReview;
+  readonly dailyBrief: DailyBrief;
   readonly offers: Offers;
   readonly background: BackgroundModel;
   readonly hooks: OwnerHooks;

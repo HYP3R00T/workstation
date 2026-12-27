@@ -22,6 +22,7 @@ import {
   signIn,
   until,
 } from "../testing/helpers.ts";
+import { scriptedCore } from "../testing/scripted-core.ts";
 
 describe("Durable's conversation controls", () => {
   let home: string;
@@ -284,35 +285,59 @@ describe("Durable's conversation controls", () => {
   });
 
   test("Durable's tools and code mode are offered, and code mode can be switched off", async () => {
-    const catalog = (
-      await request<{ groups: { id: string; tools: { name: string }[] }[] }>(
-        "GET",
-        "/api/tools",
-      )
-    ).body;
-    const names = catalog.groups.flatMap((group) =>
-      group.tools.map((tool) => tool.name),
-    );
-    for (const name of [
-      "read",
-      "write",
-      "edit",
-      "bash",
-      "abilities",
-      "codemode",
-    ])
-      assert.ok(names.includes(name), name);
-    const id = await newConversation();
-    const prompt = async (text: string, count: number) => {
-      await sendTo(id, text);
-      return assistantText((await answered(id, count)).at(-1));
-    };
-    assert.match(await prompt("system prompt, before", 1), /<codemode>/);
-    const switched = await request("PUT", `/api/conversations/${id}/tools`, {
-      tools: { codemode: false },
-    });
-    assert.equal(switched.status, 200);
-    assert.doesNotMatch(await prompt("system prompt, after", 2), /<codemode>/);
+    // One whose answers come at once: this one's hold all of the instructions.
+    const s = await scriptedCore();
+    try {
+      const catalog = (
+        await s.request<{
+          groups: { id: string; tools: { name: string }[] }[];
+        }>("GET", "/api/tools")
+      ).body;
+      const names = catalog.groups.flatMap((group) =>
+        group.tools.map((tool) => tool.name),
+      );
+      for (const name of [
+        "read",
+        "write",
+        "edit",
+        "bash",
+        "abilities",
+        "codemode",
+      ])
+        assert.ok(names.includes(name), name);
+      const { id } = (
+        await s.request<ConversationInfo>("POST", "/api/conversations", {})
+      ).body;
+      const prompt = async (text: string, count: number) => {
+        await send(s.core.url, s.cookie, randomUUID(), text, id);
+        const answers = await until(
+          async () => {
+            const all = (await allItems(s.core.url, s.cookie, 100, id)).filter(
+              (item) => item.kind === "assistant",
+            );
+            return all.length >= count ? all : undefined;
+          },
+          30_000,
+          `${count} answers`,
+        );
+        return assistantText(answers.at(-1));
+      };
+      assert.match(await prompt("system prompt, before", 1), /<codemode>/);
+      const switched = await s.request(
+        "PUT",
+        `/api/conversations/${id}/tools`,
+        {
+          tools: { codemode: false },
+        },
+      );
+      assert.equal(switched.status, 200);
+      assert.doesNotMatch(
+        await prompt("system prompt, after", 2),
+        /<codemode>/,
+      );
+    } finally {
+      await s.close();
+    }
   });
 
   test("a conversation's own turn limit ends a run after that many tool steps", async () => {

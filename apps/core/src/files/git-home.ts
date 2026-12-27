@@ -163,7 +163,7 @@ export async function gitActivity(
 type Cached = { at: number; value: GitHubItems };
 const cache = new Map<string, Cached>();
 
-/** Parses `gh search … --json number,title,repository,url,updatedAt[,isDraft]`. */
+/** Parses `gh search issues --json number,title,repository,url,updatedAt`. */
 export function parseSearch(text: string): GitHubItem[] {
   const list = JSON.parse(text) as {
     number: number;
@@ -171,7 +171,6 @@ export function parseSearch(text: string): GitHubItem[] {
     repository?: { nameWithOwner?: string };
     url: string;
     updatedAt: string;
-    isDraft?: boolean;
   }[];
   return list.map((item) => ({
     number: item.number,
@@ -179,8 +178,73 @@ export function parseSearch(text: string): GitHubItem[] {
     repository: item.repository?.nameWithOwner ?? "",
     url: item.url,
     updatedAt: Date.parse(item.updatedAt) || 0,
-    ...(item.isDraft === undefined ? {} : { draft: item.isDraft }),
   }));
+}
+
+/** The owner's open pull requests with their checks and reviews, in one question: `gh search` tells neither. */
+const PULLS = `query { search(query: "is:pr is:open archived:false author:@me sort:updated-desc", type: ISSUE, first: 20) { nodes { ... on PullRequest { number title url isDraft updatedAt reviewDecision repository { nameWithOwner } commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } } } } }`;
+
+/** Parses the answer to `PULLS`. */
+export function parsePulls(text: string): GitHubItem[] {
+  const { data } = JSON.parse(text) as {
+    data: {
+      search: {
+        nodes: {
+          number: number;
+          title: string;
+          url: string;
+          isDraft: boolean;
+          updatedAt: string;
+          reviewDecision: string | null;
+          repository: { nameWithOwner: string };
+          commits: {
+            nodes: {
+              commit: { statusCheckRollup: { state: string } | null };
+            }[];
+          };
+        }[];
+      };
+    };
+  };
+  return data.search.nodes.map((pull) => {
+    const rollup = pull.commits.nodes[0]?.commit.statusCheckRollup;
+    const checks = checksOf(rollup == null ? [] : [rollup]);
+    const review = reviewOf(pull.reviewDecision ?? undefined);
+    return {
+      number: pull.number,
+      title: pull.title,
+      repository: pull.repository.nameWithOwner,
+      url: pull.url,
+      updatedAt: Date.parse(pull.updatedAt) || 0,
+      draft: pull.isDraft,
+      ...(checks === undefined ? {} : { checks }),
+      ...(review === undefined ? {} : { review }),
+    };
+  });
+}
+
+/** The GitHub repository a remote's address names, as `owner/name`. */
+export const repositoryAt = (remote: string): string | undefined =>
+  /github\.com[:/]([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/.exec(remote.trim())?.[1];
+
+const remotes = new Map<string, { at: number; repository?: string }>();
+
+/** The GitHub repository of a folder, by its remote `origin`; kept for ten minutes. */
+export async function repositoryOf(
+  folder: string,
+  now = Date.now(),
+): Promise<string | undefined> {
+  const hit = remotes.get(folder);
+  if (hit !== undefined && now - hit.at < 600_000) return hit.repository;
+  const remote = await git(folder, ["remote", "get-url", "origin"]).catch(
+    () => "",
+  );
+  const repository = repositoryAt(remote);
+  remotes.set(folder, {
+    at: now,
+    ...(repository === undefined ? {} : { repository }),
+  });
+  return repository;
 }
 
 /** Open pull requests the owner wrote, or open issues assigned to them, through `gh`; cached for a minute. */
@@ -192,15 +256,7 @@ export async function githubItems(
   if (hit !== undefined && now - hit.at < 60_000) return hit.value;
   const args =
     kind === "pulls"
-      ? [
-          "search",
-          "prs",
-          "--author=@me",
-          "--state=open",
-          "--sort=updated",
-          "--limit=8",
-          "--json=number,title,repository,url,updatedAt,isDraft",
-        ]
+      ? ["api", "graphql", "-f", `query=${PULLS}`]
       : [
           "search",
           "issues",
@@ -212,7 +268,8 @@ export async function githubItems(
         ];
   let value: GitHubItems;
   try {
-    value = { items: parseSearch(await run("gh", args, 15_000)) };
+    const text = await run("gh", args, 15_000);
+    value = { items: kind === "pulls" ? parsePulls(text) : parseSearch(text) };
   } catch (error) {
     value = { items: [], problem: githubProblem(error) };
   }
@@ -221,6 +278,29 @@ export async function githubItems(
 }
 
 type CheckNode = { status?: string; conclusion?: string; state?: string };
+
+/** The owner's open pull requests, each with the project whose folder is its repository. */
+export async function pullsOf(
+  projects: readonly { id: string; folders: readonly string[] }[],
+): Promise<GitHubItems> {
+  const pulls = await githubItems("pulls");
+  if (pulls.items.length === 0) return pulls;
+  const owners = new Map<string, string>();
+  await Promise.all(
+    projects.map(async ({ id, folders }) => {
+      const [folder] = folders;
+      const name = folder && (await repositoryOf(folder));
+      if (name && !owners.has(name)) owners.set(name, id);
+    }),
+  );
+  return {
+    ...pulls,
+    items: pulls.items.map((item) => {
+      const projectId = owners.get(item.repository);
+      return projectId === undefined ? item : { ...item, projectId };
+    }),
+  };
+}
 
 /** A pull request's checks summed up: any failure fails, anything unfinished is pending. */
 export function checksOf(

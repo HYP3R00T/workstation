@@ -1,140 +1,165 @@
-// Keeps the browser's history in step with where you are. Each move to another place (an area, a project page, a
-// conversation, Athena, a studio, a Preferences page) adds a history entry; going back or forward (the browser's
-// arrows, a mouse's side buttons) takes you to the place that entry names, and a reload opens it again. A studio is one
-// place, whatever screen of it shows: back and forward between its own pages are in features/studios/trail.ts.
+// Keeps the browser's history in step with where you are. Each move to another place (a page, a project, another
+// conversation, a studio, a Preferences page) adds a history entry; going back or forward (the browser's arrows, a
+// mouse's side buttons) takes you to the moment that entry holds, and a reload opens it again. The address alone names
+// the place too, for a link. A studio is one place, whatever screen of it shows: back and forward between its own pages
+// are in features/studios/trail.ts.
+import type { Workspace } from "@workstation/protocol";
 import { useEffect, useRef } from "react";
 import {
-  closeStudio,
   openStudio,
+  setStudioView,
   useStudios,
 } from "@/features/studios/runtime.ts";
 import { goBackOrForward, trails } from "@/features/studios/trails.ts";
 import { onBackOrForward } from "@/lib/side-buttons.ts";
-import {
-  closeProjectPage,
-  openProjectPage,
-  useProjectPage,
-} from "@/state/project-page.ts";
+import { openProjectPage } from "@/state/project-page.ts";
 import {
   openProjectSettings,
   useProjectSettingsTarget,
 } from "@/state/project-settings.ts";
 import { useShell } from "@/state/shell.ts";
+import { ATHENA, leftOf, spaceIn } from "@/state/tab-moves.ts";
+import {
+  type Moment,
+  momentOf,
+  openConversation,
+  openPage,
+  openSpace,
+  returnTo,
+  startDraft,
+  toggleBeside,
+  useTabs,
+} from "@/state/tabs.ts";
 import { hashOf, type Place, placeOf } from "./places.ts";
 
 /** How long the app takes to settle on a place it was sent to; moves within it are its own, not yours. */
 const SETTLE_MS = 600;
 
+type Held = { moment?: Moment };
+
 export function HistoryHost({
-  coordinator,
-  selected,
-  draftSection,
-  select,
-  startDraft,
+  workspace,
 }: {
-  /** Athena's conversation, once the workspace is in. */
-  coordinator: number | undefined;
-  selected: number | undefined;
-  draftSection: string | undefined;
-  select: (id: number) => void;
-  startDraft: (sectionId: string | undefined) => void;
+  workspace: Workspace | undefined;
 }) {
   const shell = useShell();
-  const board = useProjectPage();
+  const state = useTabs();
   const projectSettings = useProjectSettingsTarget();
   const studios = useStudios();
-  const here: Place =
-    shell.preferencesTab !== undefined
-      ? {
-          kind: "preferences",
-          tab: shell.preferencesTab,
-          ...(projectSettings === undefined
-            ? {}
-            : { project: projectSettings }),
-        }
-      : shell.activity === "studios"
-        ? {
-            kind: "studios",
-            ...(studios.view === undefined ? {} : { view: studios.view }),
-          }
-        : shell.activity === "conversations" || shell.activity === "preferences"
-          ? board !== undefined
-            ? { kind: "project", ...board }
-            : selected !== undefined && selected === coordinator
-              ? { kind: "athena" }
-              : selected !== undefined
-                ? { kind: "conversation", id: selected }
-                : {
-                    kind: "new",
-                    ...(draftSection === undefined
-                      ? {}
-                      : { sectionId: draftSection }),
-                  }
-          : { kind: "area", area: shell.activity };
+  const moment = momentOf(state);
+  const here = placeNow();
   const hash = hashOf(here);
-  const latest = useRef({ hash, shell, coordinator, select, startDraft });
-  latest.current = { hash, shell, coordinator, select, startDraft };
+  // Two moments may share an address, such as a new conversation beside two Leads.
+  const mark = `${hash} ${JSON.stringify(moment)}`;
+  const latest = useRef({ hash, moment, shell });
+  latest.current = { hash, moment, shell };
   const quietUntil = useRef(0);
   const started = useRef(false);
 
-  // Goes to a place an address names, then, once the app has settled, writes down where it landed.
-  const go = useRef((place: Place) => {
-    const { shell, coordinator, select, startDraft } = latest.current;
+  function placeNow(): Place {
+    if (!("space" in moment))
+      return moment.page === "preferences"
+        ? {
+            kind: "preferences",
+            tab: shell.preferencesTab ?? "providers",
+            ...(projectSettings === undefined
+              ? {}
+              : { project: projectSettings }),
+          }
+        : moment.page === "studios"
+          ? { kind: "studios" }
+          : { kind: "area", area: moment.page };
+    const { space: key, page, studio, beside } = moment;
+    if (page !== undefined)
+      return { kind: "project", projectId: key, tab: page };
+    if (studio !== undefined)
+      return {
+        kind: "studios",
+        view:
+          studios.view?.studio === studio
+            ? studios.view
+            : { studio, screen: "", params: {} },
+      };
+    const left = leftOf(spaceIn(state, key));
+    if (left?.type === "new")
+      return {
+        kind: "new",
+        ...(left.section === undefined ? {} : { sectionId: left.section }),
+      };
+    const side = beside?.type === "conversation" ? beside.of : undefined;
+    if (left === undefined || (key === ATHENA && side === undefined))
+      return left === undefined || left.of === workspace?.coordinator
+        ? key === ATHENA
+          ? { kind: "athena" }
+          : { kind: "project", projectId: key, tab: "overview" }
+        : { kind: "conversation", id: left.of };
+    return {
+      kind: "conversation",
+      id: left.of,
+      ...(side === undefined ? {} : { beside: side }),
+    };
+  }
+
+  /** Waits until the app has settled, then writes down where it landed. */
+  const settle = useRef(() => {
     quietUntil.current = Date.now() + SETTLE_MS;
-    switch (place.kind) {
-      case "area":
-        shell.selectActivity(place.area);
-        break;
-      case "preferences":
-        if (place.project !== undefined) openProjectSettings(place.project);
-        else shell.openPreferences(place.tab);
-        break;
-      case "studios":
-        if (place.view === undefined) closeStudio();
-        else openStudio(place.view);
-        shell.selectActivity("studios");
-        break;
-      case "project":
-        openProjectPage(place.projectId, place.tab);
-        shell.selectActivity("conversations");
-        break;
-      case "conversation":
-      case "athena": {
-        const id = place.kind === "athena" ? coordinator : place.id;
-        closeProjectPage();
-        if (id !== undefined) select(id);
-        shell.selectActivity("conversations");
-        break;
-      }
-      case "new":
-        closeProjectPage();
-        startDraft(place.sectionId);
-        shell.selectActivity("conversations");
-        break;
-    }
     setTimeout(() => {
-      if (window.location.hash !== latest.current.hash)
-        history.replaceState(null, "", latest.current.hash);
+      const { hash, moment } = latest.current;
+      history.replaceState({ moment } satisfies Held, "", hash);
     }, SETTLE_MS);
   });
 
+  // Goes to a place an address names.
+  const go = useRef((place: Place) => {
+    const { shell } = latest.current;
+    settle.current();
+    switch (place.kind) {
+      case "area":
+        return openPage(place.area);
+      case "preferences":
+        if (place.project !== undefined)
+          return openProjectSettings(place.project);
+        return shell.openPreferences(place.tab);
+      case "studios":
+        if (place.view === undefined) return openPage("studios");
+        return openStudio(place.view);
+      case "project":
+        return openProjectPage(place.projectId, place.tab);
+      case "conversation":
+        openConversation(place.id);
+        if (place.beside !== undefined) toggleBeside(place.beside);
+        return;
+      case "athena":
+        return openSpace(ATHENA);
+      case "new":
+        return startDraft(place.sectionId);
+    }
+  });
+
   // The first time the workspace is in: open the place the address names, or name the place already open.
+  const ready = workspace !== undefined;
   useEffect(() => {
-    if (started.current || coordinator === undefined) return;
+    if (started.current || !ready) return;
     started.current = true;
     const place = placeOf(window.location.hash);
-    if (place === undefined)
-      history.replaceState(null, "", latest.current.hash);
-    // After the panes have their first layout, so the place's own panes win.
-    else if (hashOf(place) !== latest.current.hash) {
-      setTimeout(() => go.current(place), 250);
-    }
-  }, [coordinator]);
+    const { hash, moment } = latest.current;
+    if (place === undefined || hashOf(place) === hash)
+      history.replaceState({ moment } satisfies Held, "", hash);
+    else go.current(place);
+  }, [ready]);
 
   // Back and forward.
   useEffect(() => {
-    const onPop = () => {
+    const onPop = (event: PopStateEvent) => {
+      const held = (event.state as Held | null)?.moment;
       const place = placeOf(window.location.hash);
+      // Which category of Preferences, and which screen of a studio, only the address says.
+      if (held !== undefined && place?.kind !== "preferences") {
+        settle.current();
+        if (place?.kind === "studios" && place.view !== undefined)
+          setStudioView(place.view);
+        if (returnTo(held)) return;
+      }
       if (place !== undefined) go.current(place);
     };
     window.addEventListener("popstate", onPop);
@@ -149,16 +174,21 @@ export function HistoryHost({
   const shownStudio = useRef<string>(undefined);
 
   // Every move of yours to another place is a step back can return to.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the mark is the place and the moment
   useEffect(() => {
     const studio = latestView.current?.studio;
     const stays = studio !== undefined && studio === shownStudio.current;
     shownStudio.current = studio;
     trails.show(latestView.current);
     if (!started.current || Date.now() < quietUntil.current) return;
-    if (window.location.hash === hash) return;
-    if (stays) history.replaceState(null, "", hash);
-    else history.pushState(null, "", hash);
-  }, [hash]);
+    const held = (history.state as Held | null)?.moment;
+    const same = JSON.stringify(held) === JSON.stringify(moment);
+    if (same && window.location.hash === hash) return;
+    // A Lead that was made only now gives its project another address, which is no move.
+    if (stays || (same && "space" in moment))
+      history.replaceState({ moment } satisfies Held, "", hash);
+    else history.pushState({ moment } satisfies Held, "", hash);
+  }, [mark]);
 
   return null;
 }

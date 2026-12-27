@@ -25,7 +25,7 @@ import { duration } from "@/lib/duration.ts";
 import { useNow } from "@/lib/use-now.ts";
 import { requestAgent } from "@/state/open-agent.ts";
 import { elapsed } from "@/state/run-state.ts";
-import { useOpenToolbox } from "@/state/toolbox.ts";
+import { useTools } from "@/state/tools.ts";
 import type { ToolStep } from "./ToolSteps.tsx";
 
 const KIND = { agent: BotIcon, command: TerminalIcon, tool: WrenchIcon };
@@ -48,7 +48,7 @@ function StepRow({
   live: boolean;
   now: number;
 }) {
-  const openToolbox = useOpenToolbox();
+  const tools = useTools();
   const Icon = KIND[step.kind];
   const busy = step.state === "working" || step.state === "asking";
   // A run that was stopped leaves its step as it was.
@@ -93,7 +93,7 @@ function StepRow({
           label={`Open the agent of ${step.name}`}
           onClick={() => {
             requestAgent("", child);
-            openToolbox("agents");
+            tools.open("agents");
           }}
         >
           <PanelRightOpenIcon />

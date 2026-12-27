@@ -62,6 +62,8 @@ The whole suite runs on GitHub, on every pull request into `main`. This computer
 - **Where the guard does nothing.** On GitHub, and on a computer without systemd. It does not see the runs with a configuration of their own (`fills-memory`, the packed desktop app, a real model), nor what Core's tests start in groups of their own, which is small.
 - **What GitHub cannot run.** Its log marks each skipped test with `↓`. They are those that an ordinary run skips here too: the ones that fill memory, as Linux ends programs in them, and those of the packed desktop app, which need an invisible desktop. So when the fence, the limits or the desktop app changed, run them here with their own configuration. The fence itself is tested there, after its job has lifted Ubuntu's rules against it, and the job stops when that did not work.
 - **`core-long`.** These cut an update, a way back or a restore off at every change it makes to the disk, or make whole versions of the app. In a full run they come after all others. Their files are in `~/.cache/ws-tests`, or in `TMPDIR` when it is set; the rest use `/tmp`, which is in memory.
+- **Waiting and starting.** Tests shorten the pauses built into Core: `vitest.config.ts` sets how soon a model is asked again (`WORKSTATION_RETRY_MS`), and a test that waits for Core's next look sets `WORKSTATION_LOOK_MS`. Node keeps the compiled code of the programs that tests start in `~/.cache/ws-tests/node-compile-cache`, which may be deleted at any time.
+- **Page tests.** They run in one environment, `web`, which saves loading the same modules for each file. Those that use Vitest's `vi`, to put something in place of a module, a timer or the browser, run apart as `web-apart`: `--project 'web*'` runs both.
 - **Tests that fill memory.** They have Linux end a program that takes too much, and Omarchy shows a notice for each, so a run skips them unless asked.
 
 ### Needed less often
@@ -122,7 +124,7 @@ For the chat, follow shadcn/ui's [AI Elements](https://ui.shadcn.com/docs/ai-ele
 
 When no component fits, as with a panel or a card, style it only with the theme's Tailwind variables (`bg-background`, `bg-muted`, `text-muted-foreground`, `bg-primary`, `text-destructive`, the `sidebar-*` set and the like). Do not use a fixed colour such as `bg-white` or `text-emerald-500`, because only the variables follow the user's theme.
 
-Borders belong only to the two big boxes, the primary sidebar and the main area. Inside them, group things with spacing, soft fills and the hover and selected fills. Give every area a heading and a plain sentence that says what it is for.
+Borders belong only to the big boxes that hold a chat, a page or a studio. Inside them, group things with spacing, soft fills and the hover and selected fills. Give every area a heading and a plain sentence that says what it is for.
 
 ## Shared components and the gallery
 
