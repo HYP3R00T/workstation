@@ -16,8 +16,14 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
+import {
+  type Input,
+  limits,
+  print,
+  spends,
+  words,
+} from "./fake-claude-says.ts";
 
-type Input = Record<string, unknown>;
 type Result = { content: unknown; is_error: boolean };
 
 const args = process.argv.slice(2);
@@ -25,8 +31,6 @@ const flag = (name: string) => {
   const at = args.indexOf(name);
   return at < 0 ? undefined : args[at + 1];
 };
-const print = (line: unknown) =>
-  process.stdout.write(`${JSON.stringify(line)}\n`);
 const home = process.env.CLAUDE_CONFIG_DIR ?? "";
 
 if (args[0] === "--version") {
@@ -388,46 +392,6 @@ const agents = once
       { tools?: string[] }
     >);
 
-/** A helper's own session, as Claude Code saves it: what it was asked, and one answer in two lines, with its cost. */
-function spends(
-  id: string,
-  agent: string,
-  description: string,
-  prompt: string,
-): void {
-  const folder = join(transcript.replace(/\.jsonl$/, ""), "subagents");
-  mkdirSync(folder, { recursive: true });
-  const line = (type: string, message: Input) =>
-    `${JSON.stringify({ type, isSidechain: true, timestamp: new Date().toISOString(), message })}\n`;
-  const answer = (block: Input) =>
-    line("assistant", {
-      id: `msg_${id}`,
-      model: "claude-haiku-5-5-20260101",
-      content: [block],
-      stop_reason: "tool_use",
-      usage: {
-        input_tokens: 100,
-        output_tokens: 20,
-        cache_read_input_tokens: 1000,
-        cache_creation_input_tokens: 200,
-      },
-    });
-  const path = join(folder, `agent-${agent}`);
-  writeFileSync(
-    `${path}.meta.json`,
-    JSON.stringify({ description, toolUseId: id }),
-  );
-  appendFileSync(
-    `${path}.jsonl`,
-    line("user", { content: prompt }) +
-      answer({ type: "text", text: "I'll look at it first." }) +
-      answer({
-        ...{ type: "tool_use", id: `${id}-look`, name: "Bash" },
-        input: { command: "ls", description: "Look around" },
-      }),
-  );
-}
-
 async function step(
   id: string,
   name: string,
@@ -489,7 +453,7 @@ async function step(
   if (name === "Agent") {
     const agent = `a${randomUUID().replaceAll("-", "").slice(0, 16)}`;
     const title = String(input.description ?? "A task");
-    spends(id, agent, title, String(input.prompt));
+    spends(transcript, id, agent, title, String(input.prompt));
     const work = step(
       `${id}-1`,
       inner,
@@ -530,11 +494,6 @@ async function step(
     : { ...came, content: after.updatedToolOutput.stdout };
 }
 
-const words = (content: unknown): string =>
-  typeof content === "string"
-    ? content
-    : (content as { text?: string }[]).map(({ text = "" }) => text).join("\n");
-
 /** Whether this answer fails, counted in a file as each try may be a process of its own. */
 function fails(said: string): boolean {
   const file = join(home, "fails");
@@ -549,23 +508,6 @@ function fails(said: string): boolean {
   }
   writeFileSync(file, String(left - 1));
   return true;
-}
-
-/** Says how much of the plan is used, as Claude Code does after a model's response that changed it. */
-function limits(used: number): void {
-  const resetsAt = Math.ceil(Date.now() / 3_600_000) * 3600 + 3600;
-  print({
-    type: "rate_limit_event",
-    rate_limit_info: {
-      status: "allowed",
-      rateLimitType: "five_hour",
-      resetsAt,
-      unifiedWindows: {
-        five_hour: { utilization: used, resetsAt },
-        seven_day: { utilization: 0.4, resetsAt },
-      },
-    },
-  });
 }
 
 const unfinished = `${resumed}.unfinished`;

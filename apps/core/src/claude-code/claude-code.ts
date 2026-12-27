@@ -1,17 +1,13 @@
-import { setTimeout as sleep } from "node:timers/promises";
 import type { HelperPage } from "@workstation/protocol";
 import {
   type Api,
   type AssistantMessageEventStream,
   createAssistantMessageEventStream,
-  createProvider,
   type Model,
   type Context as ModelContext,
   type Provider,
   type SimpleStreamOptions,
 } from "../engine/ai.ts";
-import type { Logger } from "../logging/logger.ts";
-import { given } from "../shared/given.ts";
 import { emptyAnswer, finish, follow, sayWhole } from "./answer.ts";
 import { ClaudeConnections } from "./connections.ts";
 import { Door } from "./door.ts";
@@ -20,11 +16,11 @@ import { type ClaudeOps, guardFor } from "./guard.ts";
 import { HelperViews } from "./helper-view.ts";
 import { NO_AGENTS } from "./helpers.ts";
 import { type Start, sameGround, signatureOf } from "./launch.ts";
-import { CLAUDE_CODE, claudeModels, effortOf, tellLimits } from "./models.ts";
+import { leftBehind } from "./left-behind.ts";
+import { CLAUDE_CODE, effortOf, tellLimits } from "./models.ts";
 import { inputFrom } from "./names.ts";
 import {
   CUT_OFF,
-  cameTo,
   cutOffWith,
   GO_ON,
   NOT_BEGUN,
@@ -37,6 +33,7 @@ import { answerOnce } from "./one-shot.ts";
 import { hooksFor } from "./own-hooks.ts";
 import { OwnSkills } from "./own-skills.ts";
 import type { ClaudeProgram } from "./program.ts";
+import { providerOf } from "./provider.ts";
 import { besideClaude, failedIn } from "./reach.ts";
 import {
   atLastAnswer,
@@ -54,7 +51,7 @@ import {
   summaryFor,
   withdrawn,
 } from "./request.ts";
-import { beganAt, type Saved, SavedSessions } from "./saved.ts";
+import { type Saved, SavedSessions } from "./saved.ts";
 import { Session } from "./session.ts";
 import {
   neverRan,
@@ -63,32 +60,17 @@ import {
   textIn,
 } from "./transcript.ts";
 import type { Behind } from "./under-way.ts";
+import {
+  type Options,
+  type PictureBlock,
+  text,
+  untoldOf,
+  type Work,
+} from "./work.ts";
 
 /** How long a session without work keeps its process. */
 const QUIET_MS = 10 * 60_000;
-/** How long a process that Core left behind may take to finish its command. */
-const LEFT_BEHIND_MS = 2 * 60 * 60_000;
 
-type Options = {
-  folder: string;
-  /** A folder agents can read and not change, for the skills it is given. */
-  shared: string;
-  program: ClaudeProgram;
-  shorten: (command: string) => Promise<string | undefined>;
-  log: Logger;
-  quietMs?: number;
-};
-
-type Work = {
-  key: string;
-  conversation: number;
-  request: Request;
-  model: Model<Api>;
-  options: SimpleStreamOptions | undefined;
-  out: AssistantMessageEventStream;
-};
-
-const text = (value: string): Block => ({ type: "text", text: value });
 export class ClaudeCode {
   readonly provider: Provider;
   readonly program: ClaudeProgram;
@@ -118,22 +100,7 @@ export class ClaudeCode {
       context: ModelContext,
       settings?: SimpleStreamOptions,
     ) => this.#stream(model, context, settings);
-    this.provider = createProvider({
-      id: CLAUDE_CODE,
-      name: "Claude Code",
-      // It has a sign-in of its own, which Workstation neither sees nor keeps.
-      auth: {
-        apiKey: {
-          name: "Claude Code's own sign-in",
-          resolve: async () => ({
-            auth: { apiKey: "none" },
-            source: "Claude Code",
-          }),
-        },
-      },
-      models: claudeModels(),
-      api: { stream, streamSimple: stream },
-    } as Parameters<typeof createProvider>[0]);
+    this.provider = providerOf(stream);
   }
 
   static async open(options: Options): Promise<ClaudeCode> {
@@ -276,18 +243,12 @@ export class ClaudeCode {
     /** What was cut off with the last process. */
     behind: readonly Behind[] = [],
   ): Promise<void> {
-    await this.#ended(saved, work.options?.signal);
+    await leftBehind(saved, work.options?.signal);
     const transcript = await readTranscript(saved.transcript);
     if (transcript === undefined) return this.#begin(work, saved);
     const cutOff = fresh.some(({ role }) => role === "toolResult");
     // Results it has already, and those it has not: a question answered after Core came back, for one.
-    const untold = fresh.flatMap((input): Block[] => {
-      if (input.role === "user") return blocksOf(input);
-      const known = transcript.results.get(input.toolCallId);
-      return known !== undefined && !neverRan(known)
-        ? []
-        : [text(cameTo(input.toolName, input.content)), ...pictures(input)];
-    });
+    const untold = untoldOf(fresh, transcript.results);
     if (cutOff && untold.length === 0 && transcript.answer !== undefined) {
       // It had finished before it ended: that is the answer, and asking again would only cost.
       const answer = emptyAnswer(work.model);
@@ -445,14 +406,7 @@ export class ClaudeCode {
   ): Promise<HelperPage | undefined> {
     // After a restart it was asked nothing yet, but what it saved is known.
     const transcript =
-      this.transcriptOf(conversation) ??
-      this.#saved
-        .all()
-        .findLast(
-          (saved) =>
-            saved.conversation === conversation &&
-            saved.transcript !== undefined,
-        )?.transcript;
+      this.transcriptOf(conversation) ?? this.#saved.transcriptOf(conversation);
     if (transcript === undefined) return undefined;
     return this.#views.page(
       transcript,
@@ -516,23 +470,6 @@ export class ClaudeCode {
     if (live === undefined || live.dead) return;
     if (live.inRound) live.stop();
     await live.end();
-  }
-
-  /** Waits for a process an earlier Core left to finish its command. */
-  async #ended(
-    { process: last }: Saved,
-    signal?: AbortSignal | undefined,
-  ): Promise<void> {
-    if (last === undefined) return;
-    const since = Date.now();
-    while (beganAt(last.pid) === last.began) {
-      signal?.throwIfAborted();
-      if (Date.now() - since > LEFT_BEHIND_MS)
-        throw new Error(
-          `An earlier Claude Code of this conversation still runs (process ${last.pid}). End it, then try again.`,
-        );
-      await sleep(250, undefined, given({ signal }));
-    }
   }
 
   /** The file Claude Code saves a conversation's session in, once it was asked something there. */
@@ -629,7 +566,7 @@ export class ClaudeCode {
   async cameOf(id: string): Promise<StepResult> {
     const saved = this.#saved.byCall(id);
     if (saved === undefined) return { content: UNKNOWN_END, isError: true };
-    await this.#ended(saved);
+    await leftBehind(saved);
     const transcript = await readTranscript(saved.transcript);
     const result = transcript?.results.get(id);
     if (result === undefined) return { content: UNKNOWN_END, isError: true };
@@ -657,8 +594,3 @@ export class ClaudeCode {
     this.#door.close();
   }
 }
-
-type PictureBlock = { type: "image"; data: string; mimeType: string };
-
-const pictures = (input: Input): Block[] =>
-  blocksOf(input).filter(({ type }) => type === "image");

@@ -15,12 +15,12 @@ import {
   type HookSays,
   type McpResult,
   type McpTool,
-  parsedOr,
   refused,
   type Visitor,
 } from "./door.ts";
 import type { Guard } from "./guard.ts";
 import { HelperSteps } from "./helper-steps.ts";
+import { goesOnWith, helperMay, resultSays, toolsFor } from "./hook-answers.ts";
 import {
   launch,
   offeredBy,
@@ -28,8 +28,8 @@ import {
   type Start,
   signatureOf,
 } from "./launch.ts";
-import { doneThere, newNames, OWN_SERVER, shownAs, switchOf } from "./names.ts";
-import { notForHelpers, notForYou, nowOn } from "./notes.ts";
+import { doneThere, newNames, shownAs, switchOf } from "./names.ts";
+import { notForYou, nowOn } from "./notes.ts";
 import type { Block } from "./request.ts";
 import type { Said } from "./said.ts";
 import { beganAt, type Saved, type SavedSessions } from "./saved.ts";
@@ -363,16 +363,7 @@ export class Session implements Visitor {
   #release(): void {
     if (this.#held === undefined || this.#note === undefined) return;
     const { text } = this.#note;
-    this.#held(
-      text === ""
-        ? {}
-        : {
-            hookSpecificOutput: {
-              hookEventName: "PostToolBatch",
-              additionalContext: text,
-            },
-          },
-    );
+    this.#held(goesOnWith(text));
     this.#held = undefined;
     this.#note = undefined;
   }
@@ -416,7 +407,13 @@ export class Session implements Visitor {
         ? this.#mayRun(id, tool)
         : this.#helping.asked(
             ask,
-            await this.#helperMay(tool, input, ask.agent_type),
+            await helperMay(
+              this.#guard,
+              this.#helpers,
+              tool,
+              input,
+              ask.agent_type,
+            ),
           );
     if (event === "PostToolUse" || event === "PostToolUseFailure") {
       const says = this.#after(
@@ -466,48 +463,17 @@ export class Session implements Visitor {
     return new Promise((resolve) => this.#asking.set(id, resolve));
   }
 
-  async #helperMay(
-    tool: string,
-    input: Record<string, unknown>,
-    helper = "",
-  ): Promise<HookSays> {
-    if (tool.startsWith(`mcp__${OWN_SERVER}__`))
-      return refused(
-        "A helper cannot use Workstation's own tools. Say in your report what should be done with it.",
-      );
-    const by = switchOf(tool);
-    const has =
-      by === undefined ||
-      this.#helpers.has(by) ||
-      this.#guard.leads(helper, by);
-    if (!has) return refused(notForHelpers(tool));
-    try {
-      const why = await this.#guard.helperStep(tool, input);
-      return why === undefined
-        ? allowed(await this.#guard.prepare(tool, input))
-        : refused(why);
-    } catch (error) {
-      return refused(error instanceof Error ? error.message : String(error));
-    }
-  }
-
-  /** A result on its way to the model: without secrets, and with what Workstation has to say about it. */
   #after(event: string, id: string, tool: string, response: unknown): HookSays {
-    const text = JSON.stringify(response) ?? "";
-    const hidden = this.#guard.mask(text);
     const input = this.saved.calls[id]?.input ?? this.#helping.input(id) ?? {};
-    const remark = this.#guard.remark(tool, input, text);
+    const { says, remark } = resultSays(
+      this.#guard,
+      event,
+      tool,
+      input,
+      response,
+    );
     if (remark !== undefined) this.#noted.set(id, remark);
-    const says: Record<string, unknown> = {
-      ...(remark === undefined ? {} : { additionalContext: remark }),
-      // A failure's text cannot be replaced: reach.ts sees to it that a command given secrets does not fail.
-      ...(hidden === text || event !== "PostToolUse"
-        ? {}
-        : { updatedToolOutput: parsedOr(hidden) }),
-    };
-    return Object.keys(says).length === 0
-      ? {}
-      : { hookSpecificOutput: { hookEventName: event, ...says } };
+    return says;
   }
 
   #decide(id: string, says: HookSays): void {
@@ -584,16 +550,7 @@ export class Session implements Visitor {
   }
 
   tools(): McpTool[] {
-    return this.#tools
-      .filter(({ name }) => !doneThere(name, this.start.threads))
-      .map(({ name, description, parameters }) => ({
-        name,
-        description,
-        inputSchema: parameters,
-        ...(this.#guard.rare(name)
-          ? {}
-          : { _meta: { "anthropic/alwaysLoad": true } }),
-      }));
+    return toolsFor(this.#tools, this.start.threads, this.#guard);
   }
 
   call(id: string): Promise<McpResult> {

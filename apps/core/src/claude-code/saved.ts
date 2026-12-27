@@ -89,6 +89,14 @@ export class SavedSessions {
     return this.#all.get(key);
   }
 
+  /** The file of a conversation's newest session, also when it was asked nothing since Core started. */
+  transcriptOf(conversation: number): string | undefined {
+    return this.all().findLast(
+      (saved) =>
+        saved.conversation === conversation && saved.transcript !== undefined,
+    )?.transcript;
+  }
+
   all(): Saved[] {
     return [...this.#all.values()];
   }
