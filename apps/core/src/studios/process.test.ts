@@ -262,7 +262,9 @@ const limit = async (on: boolean) => {
   assert.equal(answer.status, 200);
 };
 
-test("a studio that fills its memory ends alone, says why, and starts again", async (context) => {
+test("a studio that fills its memory ends alone, says why, and starts again", {
+  tags: ["fills-memory"],
+}, async (context) => {
   // Where Linux holds nothing to a limit, it would fill the computer's.
   if (!isHeld()) context.skip();
   // It runs already: turning limits on reaches it.

@@ -60,6 +60,7 @@ description = "Check everything: every prek hook, types, tests and the build"
 run = [
   "prek run --all-files",
   "pnpm -r typecheck",
-  "pnpm exec vitest run",
+  # Within limits, as the computer is in use meanwhile (docs/development.md).
+  "systemd-run --user --scope --quiet --collect --nice=10 -p MemoryMax=5G -p MemorySwapMax=1G -p CPUQuota=600% -p CPUWeight=20 pnpm exec vitest run",
   "pnpm --filter @workstation/web build",
 ]

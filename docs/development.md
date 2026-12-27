@@ -40,12 +40,29 @@ These six are all there is in [`mise.toml`](../mise.toml). To run one step of th
 
 | Command                                    | What it runs                                                     |
 | ------------------------------------------ | ---------------------------------------------------------------- |
-| `pnpm exec vitest run`                     | Every test, once                                                 |
 | `pnpm exec vitest run --project web`       | One app or package                                               |
 | `pnpm exec vitest run merge`               | The test files with `merge` in their path                        |
 | `pnpm exec vitest --project web`           | The same, and again whenever a file is saved                     |
 
-Half as many test files run at once as the computer has processors, because Core's start programs of their own. `--maxWorkers=2` lowers it.
+Run what a change can break, not everything:
+
+| When                                                        | What to run                                                                                    |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| While working                                               | The tests beside the changed code: `pnpm exec vitest run usage/`                               |
+| Before a merge                                              | Those of all that changed: `pnpm exec vitest run --changed origin/main --project '!core-long'` |
+| When installing, updating, backup, restore or `pack` changed | The long ones too: `pnpm exec vitest run --project core-long`                                  |
+| When the fence or the [limits](designs/limits.md) changed   | Those that fill memory: `pnpm exec vitest run --config apps/core/vitest.memory.config.ts`      |
+| Before a stable release                                     | `mise run check`, which has every test but those that fill memory                              |
+
+Most of Core's tests start a whole Core, so `--changed` picks more than a hundred files for nearly any change in it, and every file when `vitest.config.ts` changed. The computer is in use meanwhile: put this before such a run, as `mise run check` does, and look with `uptime` first whether something heavy runs already.
+
+```sh
+systemd-run --user --scope --quiet --collect --nice=10 -p MemoryMax=5G -p MemorySwapMax=1G -p CPUQuota=600% -p CPUWeight=20
+```
+
+- **The limits.** At most 5 GB of memory and half of 12 processors, after whatever else wants the processor. Four test files run at once. What Core's tests start in groups of their own is outside of these limits; it is small.
+- **`core-long`.** These cut an update, a way back or a restore off at every change it makes to the disk, or make whole versions of the app. In a full run they come after all others. Their files are in `~/.cache/ws-tests`, or in `TMPDIR` when it is set; the rest use `/tmp`, which is in memory.
+- **Tests that fill memory.** They have Linux end a program that takes too much, and Omarchy shows a notice for each, so a run skips them unless asked.
 
 ### Needed less often
 
