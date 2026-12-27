@@ -19,7 +19,7 @@ import {
 } from "@/state/tab-moves.ts";
 import {
   changeSpace,
-  openPage,
+  openNewTab,
   openSpace,
   setTabs,
   startDraftHere,
@@ -64,7 +64,7 @@ export function WindowCommands({
         category: "Tabs",
         worksWhileTyping: true,
         ...inApp("Mod+T"),
-        run: () => openPage("home"),
+        run: openNewTab,
       },
       {
         id: "tab.next",

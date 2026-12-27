@@ -1,4 +1,4 @@
-// The tabs across the top: one for each project that is open, one for Athena, and one that all pages share. Drag them
+// The tabs across the top: one for each project that is open, one for Athena, and those that show a page such as Home. Drag them
 // into another order, close them with their button or a middle click. What was open in a closed one is kept.
 import type { Workspace } from "@workstation/protocol";
 import { cn, Hint, StatusIcon } from "@workstation/ui";
@@ -28,7 +28,7 @@ import {
   type Page,
   type Tab,
 } from "@/state/tab-moves.ts";
-import { openPage, setTabs, useTabs } from "@/state/tabs.ts";
+import { openNewTab, setTabs, useTabs } from "@/state/tabs.ts";
 
 const PAGE_TABS: Record<Page, { name: string; icon: ReactNode }> = {
   home: { name: "Home", icon: <HomeIcon /> },
@@ -175,7 +175,7 @@ export function TabRow({ workspace }: { workspace: Workspace | undefined }) {
           <button
             type="button"
             aria-label="New tab"
-            onClick={() => openPage("home")}
+            onClick={openNewTab}
             className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground outline-none hover:bg-foreground/8 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4"
           />
         }

@@ -11,6 +11,7 @@ import {
   leftOf,
   listShows,
   moveTab,
+  newTab,
   openPage,
   openSpace,
   put,
@@ -55,7 +56,40 @@ test("a project opens behind the tab in view when asked, and is never open twice
   assert.equal(inView(there), "b");
 });
 
-test("pages share one tab, which goes when it led to a project that has its own", () => {
+test("a new tab always comes at the end, on Home and in view, also when Home is open", () => {
+  const two = newTab(home);
+  assert.deepEqual(names(two), ["home", "home"]);
+  assert.equal(two.on, two.tabs[1]?.id);
+  const three = newTab({ ...two, on: "t1" });
+  assert.equal(three.on, three.tabs[2]?.id);
+  assert.equal(new Set(three.tabs.map(({ id }) => id)).size, 3);
+  assert.deepEqual(names(newTab(openPage(home, "studios"))), [
+    "studios",
+    "home",
+  ]);
+  // Closed, it goes back to where it was opened.
+  assert.equal(closeTab(three, three.on).on, "t1");
+});
+
+test("a project chosen in a new tab turns it into that project, or goes to the tab it has", () => {
+  const a = newTab(openSpace(home, "a"));
+  assert.deepEqual(names(openSpace(a, "b")), ["a", "b"]);
+  const there = openSpace(a, "a");
+  assert.deepEqual(names(there), ["a"]);
+  assert.equal(inView(there), "a");
+});
+
+test("a page opens in the page tab in view, and from a project in the one that shows it", () => {
+  const two = newTab(home);
+  const studios = openPage(two, "studios");
+  assert.deepEqual(names(studios), ["home", "studios"]);
+  const a = newTab(openSpace(studios, "a"));
+  assert.deepEqual(names(openPage(a, "usage")), ["home", "a", "usage"]);
+  const from = { ...openPage(a, "usage"), on: studios.on };
+  assert.equal(openPage(from, "usage").on, a.on);
+});
+
+test("a page goes to the page tab there is, which goes when it led to a project that has its own", () => {
   const a = openSpace(home, "a");
   const paged = openPage(a, "home");
   assert.deepEqual(names(paged), ["a", "home"]);

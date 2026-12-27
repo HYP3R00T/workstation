@@ -2,6 +2,7 @@
 // is where they are kept, and what finds the space that a conversation belongs to.
 import type { Workspace } from "@workstation/protocol";
 import { createStore } from "@/lib/store.ts";
+import { focusChatInput } from "./chat-input.ts";
 import { clientPreferences } from "./preferences.tsx";
 import { leadIn, spaceOf } from "./spaces.ts";
 import {
@@ -14,6 +15,7 @@ import {
   type Item,
   keyOf,
   leftOf,
+  newTab,
   PAGES,
   put,
   type Space,
@@ -126,6 +128,13 @@ export function setWorkspace(next: Workspace): void {
 
 export const openPage = (page: (typeof PAGES)[number]): void =>
   setTabs((state) => goToPage(state, page));
+
+/** Opens a new tab on Home, with the message box ready to write in. */
+export function openNewTab(): void {
+  setTabs(newTab);
+  // Once Home is drawn, and after what was pressed took the focus.
+  setTimeout(focusChatInput, 0);
+}
 
 /** Whether a click asks for a tab of its own: with Ctrl or Cmd held, or with the middle button. */
 export const asksBehind = (event: {

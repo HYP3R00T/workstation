@@ -150,28 +150,31 @@ export function openSpace(state: Tabs, key: string, behind = false): Tabs {
   };
 }
 
-/** Goes to a page. All pages share one tab. */
-export function openPage(state: Tabs, page: Page): Tabs {
-  const has = state.tabs.find((tab) => "page" in tab);
-  if (has !== undefined)
-    return {
-      ...state,
-      tabs: state.tabs.map((tab) =>
-        tab === has
-          ? {
-              id: tab.id,
-              page,
-              from: tab.id === state.on ? tab.from : state.on,
-            }
-          : tab,
-      ),
-      on: has.id,
-    };
+/** Opens Home in a tab of its own at the end, however many show it already. */
+export function newTab(state: Tabs): Tabs {
   const id = freeId(state);
   return {
     ...state,
-    tabs: [...state.tabs, { id, page, from: state.on }],
+    tabs: [...state.tabs, { id, page: "home", from: state.on }],
     on: id,
+  };
+}
+
+/** Goes to a page: in the tab in view when that is a page, else in one that is, best the one that shows it. */
+export function openPage(state: Tabs, page: Page): Tabs {
+  const now = tabOf(state);
+  const pages = state.tabs.filter((tab) => "page" in tab);
+  const has =
+    "page" in now ? now : (pages.find((tab) => tab.page === page) ?? pages[0]);
+  if (has === undefined) return openPage(newTab(state), page);
+  return {
+    ...state,
+    tabs: state.tabs.map((tab) =>
+      tab.id === has.id
+        ? { id: tab.id, page, from: has === now ? has.from : state.on }
+        : tab,
+    ),
+    on: has.id,
   };
 }
 
