@@ -11,6 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import type { Behind } from "./under-way.ts";
 
 export type SavedCall = {
   /** Claude Code's name for the tool. */
@@ -25,6 +26,7 @@ export type SavedCall = {
 export type Saved = {
   /** The id Durable gives a conversation's model session. */
   key: string;
+  conversation?: number;
   /** Claude Code's session and the file it is saved in. */
   session?: string;
   transcript?: string | undefined;
@@ -38,6 +40,8 @@ export type Saved = {
   told: string[];
   /** The round under way. */
   calls: Record<string, SavedCall>;
+  /** What goes on behind the turn, to tell of when it is cut off. */
+  behind?: Behind[];
   /** Claude Code's newest summary of the session, and how many inputs it covers. */
   summary?: { text: string; inputs: number; last?: string | undefined };
 };
@@ -83,6 +87,10 @@ export class SavedSessions {
 
   get(key: string): Saved | undefined {
     return this.#all.get(key);
+  }
+
+  all(): Saved[] {
+    return [...this.#all.values()];
   }
 
   /** The session a call of its round under way belongs to. */

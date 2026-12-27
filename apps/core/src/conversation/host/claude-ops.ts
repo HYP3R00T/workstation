@@ -3,6 +3,7 @@
 
 import { provenance } from "@workstation/protocol";
 import type { ClaudeOps } from "../../claude-code/guard.ts";
+import { cutOffWith } from "../../claude-code/notes.ts";
 import { maskSecrets } from "../../secrets/store.ts";
 import { agentInput } from "../../tools/agent/child.ts";
 import type { ToolCatalog } from "../../tools/catalog.ts";
@@ -30,6 +31,25 @@ export function claudeOps(
     // Without a folder of its own, as Athena is, it stands in the owner's.
     return (stored && folders.folderOf(store.state, stored)) ?? store.root();
   };
+  /** Tells a conversation of its background, once for each `key`. */
+  const tell = async (id: number, key: string, said: string) => {
+    const { conversation } = await now().channels.channel(id);
+    await conversation.submit(
+      {
+        type: "input",
+        ...agentInput(
+          maskSecrets(said, secrets?.allValues() ?? {}),
+          provenance({ kind: "system", id: "command" }, "notice"),
+        ),
+        requestId: key,
+        whenBusy: "followUp",
+      },
+      context,
+    );
+    tools.waits.messageCame(id);
+  };
+  const untold = (error: unknown) =>
+    log.warn("could not tell what ended in the background", { error });
   return {
     place: (id) => ({
       folder: folderOf(id),
@@ -76,30 +96,23 @@ export function claudeOps(
         ran(parts, id, { ...step, helper: helper || "helper" });
     },
     steered: async (id) => (await tools.waits.message(id)) === "next",
-    ended: (id, task, said) => {
-      const tell = async () => {
-        const { conversation } = await now().channels.channel(id);
-        await conversation.submit(
-          {
-            type: "input",
-            ...agentInput(
-              maskSecrets(
-                `What went on in the background has ended. ${said}`,
-                secrets?.allValues() ?? {},
-              ),
-              provenance({ kind: "system", id: "command" }, "notice"),
-            ),
-            requestId: `claude-ended:${task}`,
-            whenBusy: "followUp",
-          },
-          context,
-        );
-        tools.waits.messageCame(id);
-      };
-      tell().catch((error: unknown) =>
-        log.warn("could not tell what ended in the background", { error }),
-      );
+    handsOut: (id) => now().coordinators.handsOut(id),
+    behindChanged: () => host()?.store.publish(),
+    cutOff: (id, behind) => {
+      if (host()?.store.find(id) === undefined) return;
+      const key = behind.map(({ id: task, since }) => `${task}:${since}`);
+      void tell(
+        id,
+        `claude-cut-off:${key.join(",")}`,
+        cutOffWith(behind),
+      ).catch(untold);
     },
+    ended: (id, task, said) =>
+      void tell(
+        id,
+        `claude-ended:${task}`,
+        `What went on in the background has ended. ${said}`,
+      ).catch(untold),
     mask: (text) => maskSecrets(text, secrets?.allValues() ?? {}),
     rare: (name) =>
       tools.groups.some(({ registrations }) =>

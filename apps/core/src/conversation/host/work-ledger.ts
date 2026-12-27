@@ -211,7 +211,7 @@ export class WorkLedger extends HostPart {
       row.conversationId !== undefined &&
       idle.has(row.conversationId) &&
       row.requestedBy !== undefined &&
-      !this.host.runs.busy.has(row.requestedBy) &&
+      !this.host.runs.unfinished.has(row.requestedBy) &&
       this.store.state.conversations.some(
         (item) => item.id === row.conversationId && item.workerOf !== undefined,
       );

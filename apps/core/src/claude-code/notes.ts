@@ -1,15 +1,24 @@
 // What Workstation tells Claude Code besides the person's words: how its tools go by another name there, and what
 // happened while a session was away.
 import { textIn } from "./transcript.ts";
+import type { Behind } from "./under-way.ts";
+
+/** `agent` of a conversation whose agents run inside Claude Code. */
+const HELPERS = `- \`agent\` is your own Agent, and an agent named in these instructions, such as the \`agent\` argument, is its \`subagent_type\`. It starts with nothing but your prompt, so put all it needs in there. When it cannot run, tell the person so, and do not do its part as if it had. SendMessage with an agent's agentId tells it more while it runs in the background, and has one that ended or was cut off go on with all it knows.`;
+/** `agent` of one that hands work to threads. */
+const THREADS =
+  "- `agent` is mcp__ws__agent: it gives the work a thread of its own in Workstation, which the person can open and write in.";
 
 /** Added to the instructions, which speak of Workstation's tools by Workstation's names. */
-export const TOOL_NAMES = `# Tools in this conversation
+export const toolNames = (
+  handsOut: boolean,
+): string => `# Tools in this conversation
 You work inside Workstation, which runs you and shows the person what you do.
-- Where these instructions, a skill or a message name one of the tools \`read\`, \`write\`, \`edit\`, \`bash\`, \`web_fetch\`, \`web_search\` or \`agent\`, that is your own Read, Write, Edit, Bash, WebFetch, WebSearch or Agent.
-- An agent named in them, such as the \`agent\` argument, is Agent's \`subagent_type\`. It starts with nothing but your prompt, so put all it needs in there. When it cannot run, tell the person so, and do not do its part as if it had.
+- Where these instructions, a skill or a message name one of the tools \`read\`, \`write\`, \`edit\`, \`bash\`, \`web_fetch\` or \`web_search\`, that is your own Read, Write, Edit, Bash, WebFetch or WebSearch.
+${handsOut ? THREADS : HELPERS}
 - Workstation's other tools are called mcp__ws__<name>: \`ask_human\` is mcp__ws__ask_human. Those you do not see yet, ToolSearch finds. There is no \`abilities\` and no \`codemode\` here.
 - A command starts in the conversation's folder each time: a \`cd\` does not last.
-- Commands and agents run while you wait: \`run_in_background\` does nothing. When the person writes meanwhile, Workstation moves what runs to the background so that you can read them, and tells you when it ends. Read their message first. Do not start the same work again. Where a notice says that background work did not finish before the session ended, but Workstation told you of its end, Workstation is right.
+- ${handsOut ? "Commands" : "Commands and agents"} run while you wait: \`run_in_background\` does nothing. When the person writes meanwhile, Workstation moves what runs to the background so that you can read them, and tells you when it ends. Read their message first. Do not start the same work again. Where a notice says that background work did not finish before the session ended, but Workstation told you of its end, Workstation is right.
 - What you remember, schedule or ask the person goes through Workstation's tools only.
 - A message may begin with a <workstation-update>: that part comes from Workstation, not from the person.`;
 
@@ -28,6 +37,30 @@ export const CUT_OFF =
 /** After it was started again in the middle of a turn, because it cannot be given a tool while it runs. */
 export const STARTED_AGAIN =
   "<workstation-update>\nYou were started again to get the tools that were just switched on. Your last steps are done: do none of them again. An error from that moment about a hook or a refused connection is part of the same change, so leave it out of your answer.\n</workstation-update>";
+
+/** What ended with the process it ran in. */
+export function cutOffWith(behind: readonly Behind[]): string {
+  const agents = behind.filter(({ agent }) => agent);
+  const others = behind.filter(({ agent }) => !agent);
+  return [
+    "This was cut off, because Claude Code was started again or ended while it ran:",
+    ...agents.map(
+      ({ id, title }) => `- the agent for "${title}" (agentId: ${id})`,
+    ),
+    ...others.map(({ title }) => `- the command "${title}"`),
+    ...(agents.length === 0
+      ? []
+      : [
+          "An agent remembers its work. Unless the person has called it off, have each go on now with SendMessage: say that it was cut off, and that it should first look at how far it got.",
+        ]),
+    ...(others.length === 0
+      ? []
+      : ["Look at what a command did before you run it again."]),
+  ].join("\n");
+}
+
+export const TOOLS_LATER =
+  "What was just switched on reaches you once your agents have ended: starting you again now would cut them off.";
 
 export const nowOn = (names: readonly string[]): string =>
   `Switched on for you now: ${names.join(", ")}.`;

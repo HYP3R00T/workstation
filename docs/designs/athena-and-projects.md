@@ -4,9 +4,11 @@ Athena is the owner's coordinator above every project. Each project has a coordi
 
 ## Who does what
 
-- **Athena** answers where things stand, makes small changes herself, and hands bigger work to a project's coordinator with `admin_delegate`.
-- **A coordinator** looks things up itself and gives every task that changes something to a worker. It reports with `admin_organize`, which posts the update to Athena's chat without starting her turn.
+- **Athena** answers where things stand and keeps Workstation in order. All other work she hands on with `admin_delegate`, to a project's coordinator or to a conversation of its own.
+- **A coordinator** answers what a look settles and gives everything else to a worker, a thread of its own under the project. A follow-up goes to the worker that has the work, anything else to a new one beside it. It reports with `admin_organize`, which posts the update to Athena's chat without starting her turn.
 - **A worker** does one task and ends with a report.
+
+Athena and a coordinator never wait, so that the owner can always reach them. Whatever they start runs behind the turn (`workers.behind`), waiting for it is refused, and its report wakes them. While it runs they count as free: `runs.busy` leaves out the task that brings the report, and `runs.unfinished` has it, for what must know that more is to come.
 
 **Admin mode** (Preferences) is how far the admin tools may go: off, inspect, organize, settings or full. A call that needs more asks the owner on a card, and a yes raises the mode.
 

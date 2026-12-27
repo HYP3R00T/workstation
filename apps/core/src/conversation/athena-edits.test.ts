@@ -78,7 +78,7 @@ test("a built-in change that clashes with her edits is hers to merge, and then s
     // As if made from an older built-in whose one line both sides changed since.
     const line = shipped
       .split("\n")
-      .find((item) => item.startsWith("- Do the"));
+      .find((item) => item.startsWith("- Hand off work"));
     assert.ok(line);
     const base = shipped.replace(line, "- The old line.");
     const { hashOf } = await import("./coordinator-files.ts");

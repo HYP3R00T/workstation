@@ -18,6 +18,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type {
   ClaudeAccountsUsage,
   ClaudeCodeStatus,
+  HelperPage,
   Preferences,
   ProviderState,
   SubscriptionUsage,
@@ -317,6 +318,157 @@ test("a steer reaches it during a command, which goes on behind the turn and is 
   await core.close();
   await start();
   assert.match(await tell(id, "and after that?"), /and after that\?/);
+});
+
+/** A Lead of a new project, and what an answer of its says. */
+async function lead(name: string) {
+  const { id: project } = (
+    await request<{ id: string }>("POST", "/api/projects", {
+      name,
+      folders: [mkdtempSync(join(folder, "lead-"))],
+    })
+  ).body;
+  const { id } = (
+    await request<{ id: number }>(
+      "POST",
+      `/api/projects/${project}/coordinator`,
+      {},
+    )
+  ).body;
+  return { project, id };
+}
+
+const saidIn = (id: number, what: RegExp) =>
+  until(async () =>
+    (await allItems(core.url, cookie, 100, id)).find(
+      (item) => item.kind === "assistant" && what.test(assistantText(item)),
+    ),
+  );
+
+test("a Lead hands work to threads and stays free: a new message goes on beside them, or to the one that has the work", async () => {
+  const { id } = await lead("Films");
+  const threads = async () =>
+    (
+      await request<Workspace>("GET", "/api/workspace")
+    ).body.conversations.filter(({ workerOf }) => workerOf === id);
+  const go = join(folder, "lead-go");
+  const waits = `NAT Bash ${JSON.stringify({ command: `until test -e ${go}; do sleep 0.05; done; echo subtitles are in` })}`;
+  const hand = (task: string) =>
+    `RUN agent ${JSON.stringify({ task, background: false })}`;
+
+  // It is free while the thread works, whatever it asked for, and has no helpers inside Claude Code.
+  assert.match(
+    await tell(id, hand(`Add subtitles\n${waits}`)),
+    /its report wakes you/,
+  );
+  const [subtitles] = await until(async () => {
+    const all = await threads();
+    return all[0]?.busy === true ? all : undefined;
+  });
+  assert.match(subtitles?.title ?? "", /Add subtitles/);
+  assert.match(await tell(id, 'NAT Agent {"prompt":"x"}'), /No such tool/);
+  assert.match(
+    await tell(id, 'RUN agent {"action":"wait","id":1}'),
+    /You do not wait here/,
+  );
+
+  // Something else said meanwhile gets a thread beside it, and the first one goes on.
+  await tell(id, hand("Fix full screen"));
+  await saidIn(id, /Fix full screen[\s\S]*/);
+  await until(async () => (await threads()).length === 2 || undefined);
+  assert.equal(
+    (await threads()).find((item) => item.id === subtitles?.id)?.busy,
+    true,
+  );
+
+  // The end of the work wakes it, so there is nothing to schedule for this promise.
+  const promise = "I'll let you know when it's done.";
+  await tell(id, promise);
+  await sleep(300);
+  assert.doesNotMatch(
+    JSON.stringify(await allItems(core.url, cookie, 100, id)),
+    /offer to schedule it/,
+  );
+  writeFileSync(go, "");
+  await saidIn(id, /subtitles are in/);
+
+  // The same thread takes more after its report, also after a restart.
+  await core.close();
+  await start();
+  const listed = await tell(id, 'RUN agent {"action":"list"}');
+  const agent = Number(/(\d+): idle · Add subtitles/.exec(listed)?.[1]);
+  await tell(
+    id,
+    `RUN agent ${JSON.stringify({ action: "message", id: agent, text: "bigger letters" })}`,
+  );
+  await saidIn(subtitles?.id ?? 0, /bigger letters/);
+  assert.equal((await threads()).length, 2);
+});
+
+test("a helper moved behind the turn shows, can be told more or stopped, is told of when it ends or is cut off, and what it did can be read", async () => {
+  const id = await make();
+  const helpers = async () => (await info(id))?.helpers ?? [];
+  const go = join(folder, "helper-go");
+  const hand = async (description: string, file: string) => {
+    const prompt = `NAT Bash ${JSON.stringify({ command: `until test -e ${file}; do sleep 0.05; done; echo it is through` })}`;
+    await send(
+      core.url,
+      cookie,
+      randomUUID(),
+      `NAT Agent ${JSON.stringify({ description, prompt })}`,
+      id,
+    );
+    await until(async () => (await info(id))?.busy === true || undefined);
+    await sleep(500);
+    const text = `and ${description}?`;
+    await request("POST", `/api/conversations/${id}/messages`, {
+      ...{ clientId: randomUUID(), text, mode: "steer" },
+    });
+    await until(async () => (await helpers()).length === 1 || undefined);
+    await until(async () => (await info(id))?.busy === false || undefined);
+    return (await helpers())[0];
+  };
+  const read = async (name: string | undefined) =>
+    request<HelperPage>("GET", `/api/conversations/${id}/helpers/${name}`);
+
+  const helper = await hand("Read the log", go);
+  assert.equal(helper?.title, "Read the log");
+  const now = (await read(helper?.id)).body;
+  assert.deepEqual(
+    [now.title, now.running, now.items.map(({ kind }) => kind)],
+    ["Read the log", true, ["user", "assistant"]],
+  );
+  assert.match(JSON.stringify(now.items), /Look around/);
+  writeFileSync(go, "");
+  await saidIn(id, /has ended[\s\S]*it is through[\s\S]*agentId: a/);
+  await until(async () => (await helpers()).length === 0 || undefined);
+  // By the step that started it, too, and still once it is over.
+  assert.equal((await read(helper?.step)).body.running, false);
+  assert.equal((await read("a00000000")).status, 404);
+
+  // The same one takes more, and each of its ends is told of.
+  const more = (to: string | undefined, message: string) =>
+    `NAT SendMessage ${JSON.stringify({ to, message })}`;
+  await tell(id, more(helper?.id, "bigger letters"));
+  await saidIn(id, /has ended[\s\S]*Agent heard: bigger letters/);
+  await tell(id, more(helper?.id, "smaller letters"));
+  await saidIn(id, /has ended[\s\S]*Agent heard: smaller letters/);
+  // By a name it could reach a session of the owner's own.
+  assert.match(await tell(id, more("main", "hello")), /Give `to` the agentId/);
+
+  const never = join(folder, "never");
+  const endless = await hand("Never ends", never);
+  const stop = () =>
+    request("POST", `/api/conversations/${id}/helpers/${endless?.id}/stop`);
+  assert.ok((await stop()).status < 300);
+  await saidIn(id, /"Never ends" was stopped/);
+  assert.equal((await stop()).status, 404);
+
+  await hand("Long one", never);
+  await core.close();
+  await start();
+  await saidIn(id, /This was cut off[\s\S]*"Long one" \(agentId: a/);
+  assert.equal((await helpers()).length, 0);
 });
 
 test("a secret reaches a command, and not what the model reads", async () => {
@@ -839,7 +991,7 @@ const helped = (path: string) =>
 const switchOn = (name: string) =>
   `RUN switch_ability ${JSON.stringify({ kind: "tool", name, on: true, why: "To write a file." })}`;
 
-test("a coordinator hands files to a helper, and writes them itself once that is switched on, in the same turn", async () => {
+test("a Lead hands files to a thread, and writes them itself once that is switched on", async () => {
   const place = join(folder, "site");
   mkdirSync(place);
   const project = (
@@ -858,9 +1010,10 @@ test("a coordinator hands files to a helper, and writes them itself once that is
   const file = join(place, "a.txt");
   assert.ok(id > 0);
 
-  assert.match(await tell(id, write(file)), /switched off for you/);
+  assert.match(await tell(id, write(file)), /No such tool available: Write/);
   assert.equal(existsSync(file), false);
-  assert.match(await tell(id, helped(file)), /File written/);
+  await tell(id, `RUN agent ${JSON.stringify({ task: write(file) })}`);
+  await saidIn(id, /File written/);
   assert.equal(readFileSync(file, "utf8"), "x");
 
   const before = starts().length;
@@ -868,7 +1021,7 @@ test("a coordinator hands files to a helper, and writes them itself once that is
     await agreed(id, switchOn("write")),
     /Switched on for you now: Write\./,
   );
-  assert.equal(starts().length, before);
+  assert.equal(starts().length, before + 1);
   assert.match(await tell(id, write(join(place, "b.txt"))), /File written/);
 });
 

@@ -206,32 +206,37 @@ describe("project coordinator", () => {
     assert.match(prompt, /Always say heron\./);
   });
 
-  test("its workers get the project's instructions, not the coordinator's", async () => {
-    const id = (
-      await request<Workspace>("GET", "/api/workspace")
-    ).body.projects.find((item) => item.id === project.id)
-      ?.coordinator as number;
+  const coordinatorOf = async () =>
+    (await request<Workspace>("GET", "/api/workspace")).body.projects.find(
+      (item) => item.id === project.id,
+    )?.coordinator as number;
+  /** What a worker of `id` reports, whole: a page carries a preview. */
+  const workerPrompt = async (id: number) => {
+    const reports = async () =>
+      (await allItems(core.url, cookie, 100, id)).filter(
+        (item) =>
+          item.kind === "user" &&
+          /^Background agent \d+ answered:/.test(item.text.text),
+      );
+    const before = (await reports()).length;
     await request("POST", `/api/conversations/${id}/messages`, {
       clientId: randomUUID(),
       text: "delegate show the system prompt",
     });
-    const result = await until(
-      async () =>
-        (await allItems(core.url, cookie, 100, id)).find(
-          (item): item is Extract<Item, { kind: "toolResult" }> =>
-            item.kind === "toolResult" && item.name === "agent",
-        ),
+    const report = await until(
+      async () => (await reports())[before],
       30_000,
-      "the worker's result",
+      "the worker's report",
     );
-    assert.equal(result.isError, false);
-    // The whole prompt, not the preview a page carries.
-    const full = (
-      await request<Extract<Item, { kind: "toolResult" }>>(
-        "GET",
-        `/api/conversations/${id}/messages/${result.id}`,
-      )
-    ).body.output.text;
+    const { body } = await request<Extract<Item, { kind: "user" }>>(
+      "GET",
+      `/api/conversations/${id}/messages/${report.id}`,
+    );
+    return body.text.text;
+  };
+
+  test("its workers get the project's instructions, not the coordinator's", async () => {
+    const full = await workerPrompt(await coordinatorOf());
     assert.match(full, /Always say heron\./);
     assert.doesNotMatch(full, /You hand off the work/);
     // The switches set on the coordinator reach its workers: read, write and bash were switched on there.
@@ -241,35 +246,6 @@ describe("project coordinator", () => {
     // Workers are told how to read the envelope their task comes in.
     assert.match(full, /Every message you receive comes in an envelope/);
   });
-
-  const coordinatorOf = async () =>
-    (await request<Workspace>("GET", "/api/workspace")).body.projects.find(
-      (item) => item.id === project.id,
-    )?.coordinator as number;
-  const workerPrompt = async (id: number) => {
-    const before = (await allItems(core.url, cookie, 100, id)).filter(
-      (item) => item.kind === "toolResult" && item.name === "agent",
-    ).length;
-    await request("POST", `/api/conversations/${id}/messages`, {
-      clientId: randomUUID(),
-      text: "delegate show the system prompt",
-    });
-    const result = await until(
-      async () =>
-        (await allItems(core.url, cookie, 100, id)).filter(
-          (item): item is Extract<Item, { kind: "toolResult" }> =>
-            item.kind === "toolResult" && item.name === "agent",
-        )[before],
-      30_000,
-      "the worker's result",
-    );
-    return (
-      await request<Extract<Item, { kind: "toolResult" }>>(
-        "GET",
-        `/api/conversations/${id}/messages/${result.id}`,
-      )
-    ).body.output.text;
-  };
 
   test("the status note and review reach the coordinator and its workers", async () => {
     const updated = await request<Project>(

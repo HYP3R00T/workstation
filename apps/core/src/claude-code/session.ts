@@ -28,19 +28,13 @@ import {
   type Start,
   signatureOf,
 } from "./launch.ts";
-import {
-  DONE_THERE,
-  newNames,
-  OWN_SERVER,
-  shownAs,
-  switchOf,
-} from "./names.ts";
+import { doneThere, newNames, OWN_SERVER, shownAs, switchOf } from "./names.ts";
 import { notForHelpers, notForYou, nowOn } from "./notes.ts";
 import type { Block } from "./request.ts";
 import type { Said } from "./said.ts";
 import { beganAt, type Saved, type SavedSessions } from "./saved.ts";
 import { readTranscript, type StepResult, textIn } from "./transcript.ts";
-import { endedIn, saidOf, UnderWay } from "./under-way.ts";
+import { type Behind, endedIn, saidOf, UnderWay } from "./under-way.ts";
 
 /** How long it gets to end by itself. */
 const GRACE_MS = 5000;
@@ -96,6 +90,10 @@ export class Session implements Visitor {
   /** It answered at all: a session that cannot be continued ends before that. */
   begun = false;
   #errors = "";
+  /** Workstation ends it itself, so what it left running is not cut off by chance. */
+  #meant = false;
+  /** Core closes: what is cut off is told of when it is back. */
+  #closing = false;
 
   constructor(
     door: Door,
@@ -114,6 +112,7 @@ export class Session implements Visitor {
     this.#underWay = new UnderWay(
       (id) => this.#ask({ subtype: "background_tasks", tool_use_id: id }),
       () => guard.steered(),
+      () => this.#behindChanged(),
     );
     this.#tools = start.tools;
     this.#started = new Set(ownTools(start));
@@ -154,6 +153,7 @@ export class Session implements Visitor {
       this.dead = true;
       this.#leave();
       this.#ended.keep();
+      this.#cutOff();
       void this.#settleWaiting();
       for (const { keep } of this.#arrived.values()) keep();
       this.#say({ type: "gone", result: why ?? this.#errors.trim() });
@@ -163,6 +163,23 @@ export class Session implements Visitor {
       gone();
     });
     this.#process.on("close", (code) => gone(room.whyEnded(code)));
+  }
+
+  #behindChanged(): void {
+    if (this.dead) return;
+    this.saved.behind = this.#underWay.behind;
+    this.#store.write(this.saved);
+    this.#guard.behindChanged();
+  }
+
+  /** Its process is gone, and what went on behind the turn with it. */
+  #cutOff(): void {
+    const { behind } = this;
+    if (behind.length === 0 || this.#closing) return;
+    this.saved.behind = [];
+    this.#store.write(this.saved);
+    this.#guard.behindChanged();
+    if (!this.#meant) this.#guard.cutOff(behind);
   }
 
   /** It ended with steps under way: what it saved of them, or that nobody knows. */
@@ -287,11 +304,13 @@ export class Session implements Visitor {
     const had = new Set(this.#tools.map(({ name }) => name));
     if (
       ownTools(start).some((name) => !this.#started.has(name)) ||
-      [...now].some((name) => !DONE_THERE.has(name) && !had.has(name)) ||
+      [...now].some(
+        (name) => !doneThere(name, start.threads) && !had.has(name),
+      ) ||
       Object.keys(start.agents.agents).some((name) => !this.#agents.has(name))
     )
       return false;
-    const added = newNames(this.#offered, now);
+    const added = newNames(this.#offered, now, start.threads);
     this.#offered = now;
     this.#helpers = start.helpers;
     if (added.length > 0) this.remark(nowOn(added));
@@ -300,7 +319,7 @@ export class Session implements Visitor {
 
   /** What was still to be said at the end of the round, for the session that takes its place. */
   untold(start: Start): string {
-    const names = newNames(this.#offered, offeredBy(start));
+    const names = newNames(this.#offered, offeredBy(start), start.threads);
     return [
       ...this.#remarks,
       ...(names.length === 0 ? [] : [nowOn(names)]),
@@ -313,8 +332,18 @@ export class Session implements Visitor {
   }
 
   /** Something of its still runs behind the turn, and would end with it. */
-  get leftRunning(): boolean {
+  get behind(): Behind[] {
     return this.#underWay.behind;
+  }
+
+  /** Whether an agent of its works now. */
+  works(agent: string): boolean {
+    return !this.dead && this.#underWay.has(agent);
+  }
+
+  /** Ends one thing that goes on behind the turn. It is told of as anything else that ends there. */
+  stopBehind(id: string): void {
+    this.#ask({ subtype: "stop_task", task_id: id });
   }
 
   /** It answers or takes steps, so it cannot simply be ended. */
@@ -556,7 +585,7 @@ export class Session implements Visitor {
 
   tools(): McpTool[] {
     return this.#tools
-      .filter(({ name }) => !DONE_THERE.has(name))
+      .filter(({ name }) => !doneThere(name, this.start.threads))
       .map(({ name, description, parameters }) => ({
         name,
         description,
@@ -574,6 +603,7 @@ export class Session implements Visitor {
 
   /** Lets it end by itself: it has nothing under way. */
   async end(): Promise<void> {
+    this.#meant = true;
     this.#process.stdin?.end();
     const late = setTimeout(() => this.stop(), GRACE_MS);
     await this.#ended.promise;
@@ -582,9 +612,16 @@ export class Session implements Visitor {
 
   /** Stops it and what it runs. */
   stop(): void {
+    this.#meant = true;
     this.#process.kill("SIGTERM");
     const hard = setTimeout(() => this.#process.kill("SIGKILL"), GRACE_MS);
     void this.#ended.promise.then(() => clearTimeout(hard));
+  }
+
+  closing(): void {
+    // It may still say what a step does, to one that is no longer there.
+    this.#watchers.clear();
+    this.#closing = true;
   }
 
   /** Core closes: it is left to finish the command it is on, and then ends for want of anyone to ask. */

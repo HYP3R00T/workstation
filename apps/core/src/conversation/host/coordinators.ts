@@ -168,6 +168,14 @@ export class Coordinators extends HostPart {
     });
   }
 
+  /** Whether a conversation hands its work to threads and stays free to talk: Athena, and a project's Lead. */
+  handsOut(id: number): boolean {
+    return (
+      id === this.store.coordinatorId ||
+      this.store.find(id)?.coordinatorOf !== undefined
+    );
+  }
+
   /** Files a coordinator's child as a worker conversation under it. Idempotent; other parents are ignored. */
   registerWorker(
     parentId: number,

@@ -479,6 +479,12 @@ export class Conversations extends HostPart {
     );
     const run = this.host.runs.runState(stored.id);
     if (failureSeen === true) delete run.failure;
+    const helpers = (this.env.claude?.code.behind(stored.id) ?? []).map(
+      ({ id, title, since, agent, step }) => ({
+        ...{ id, title, since },
+        ...(agent && step !== undefined ? { step } : {}),
+      }),
+    );
     const waiting = this.host.questions.waitingQuestions(state, stored.id);
     // At a spending limit the Inbox has one line for all that wait, so none of them needs the owner by itself.
     const parked =
@@ -491,6 +497,7 @@ export class Conversations extends HostPart {
       title: titleOf(stored),
       busy: this.host.runs.busy.has(stored.id),
       ...run,
+      ...(helpers.length === 0 ? {} : { helpers }),
       ...(parked ? { parked: true } : {}),
       model,
       thinkingLevel: thinking.level,

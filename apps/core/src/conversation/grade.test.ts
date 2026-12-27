@@ -278,7 +278,7 @@ test("where a decision model is connected it reads the report, and words no long
   }
 });
 
-test("a worker collected by wait still settles its ledger row", async () => {
+test("a coordinator does not wait for a worker, whose report settles its ledger row", async () => {
   const s = await scriptedCore({ stubTokensPerSecond: 30 });
   try {
     const athena = (await s.workspace()).coordinator;
@@ -320,12 +320,14 @@ test("a worker collected by wait still settles its ledger row", async () => {
       "wait completed",
     );
     assert.equal(waited.kind, "toolResult");
-    assert.doesNotMatch(
-      waited.output.text,
-      /nothing pending|No running background agent/,
-    );
-    const row = (await s.workspace()).work?.find(
-      (item) => item.owner === "worker",
+    assert.match(waited.output.text, /You do not wait here/);
+    const row = await until(
+      async () =>
+        (await s.workspace()).work?.find(
+          (item) => item.owner === "worker" && item.state === "done",
+        ),
+      60000,
+      "worker reported",
     );
     assert.equal(row?.state, "done");
   } finally {
@@ -333,7 +335,7 @@ test("a worker collected by wait still settles its ledger row", async () => {
   }
 });
 
-test("a foreground worker settles its ledger row", async () => {
+test("a worker started without asking for the background settles its ledger row", async () => {
   const s = await scriptedCore();
   try {
     const athena = (await s.workspace()).coordinator;
@@ -352,10 +354,15 @@ test("a foreground worker settles its ledger row", async () => {
           (item) => item.kind === "toolResult" && item.name === "agent",
         ),
       30000,
-      "foreground worker answer",
+      "worker started",
     );
-    const row = (await s.workspace()).work?.find(
-      (item) => item.owner === "worker",
+    const row = await until(
+      async () =>
+        (await s.workspace()).work?.find(
+          (item) => item.owner === "worker" && item.state === "done",
+        ),
+      30000,
+      "worker reported",
     );
     assert.equal(row?.state, "done");
     assert.match(row?.result ?? "", /explain the result/);

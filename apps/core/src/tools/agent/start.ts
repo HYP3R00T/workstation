@@ -40,17 +40,18 @@ export async function startAgent(
   api: ToolExecutionApi,
   context: Context,
 ): Promise<AgentResult> {
-  const { task, background } = args;
+  const { task } = args;
+  const background =
+    args.background === true || workers.behind(api.conversationId);
   if (task === undefined || task.trim() === "")
     return reply("Give the task.", true);
-  const answered =
-    background === true ? undefined : await collectAnswer(api, context);
+  const answered = background ? undefined : await collectAnswer(api, context);
   if (answered !== undefined) return answered;
   const cast = await castAgent(api.conversationId, args, api.models);
   if ("error" in cast) return reply(cast.error, true);
   const ownerRequest = await requestFor(args, api, context);
   if (ownerRequest === "missing") return reply(NO_OWNER_REQUEST, true);
-  const start = background === true ? startBackground : startWaiting;
+  const start = background ? startBackground : startWaiting;
   return start(task, cast, ownerRequest, api, context);
 }
 
@@ -76,7 +77,9 @@ async function startBackground(
     context,
   );
   return reply(
-    `Background agent ${id} queued. Its answer comes back to you as a message; wait gets it here instead.`,
+    workers.behind(api.conversationId)
+      ? `Background agent ${id} queued. It works in a thread of its own, and its report wakes you. Go on, or end your turn: there is nothing to wait for or to check.`
+      : `Background agent ${id} queued. Its answer comes back to you as a message; wait gets it here instead.`,
   );
 }
 

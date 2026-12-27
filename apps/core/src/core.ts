@@ -346,6 +346,7 @@ export async function startCore(
       log,
     });
     scheduler = await openScheduler(data.schedules, opened, log);
+    claude.tellCutOff();
     opened.runs.onEnded = (id, error) => void scheduler?.ended(id, error);
     scheduling.scheduler = scheduler;
     scheduling.workspace = () => opened.workspace();

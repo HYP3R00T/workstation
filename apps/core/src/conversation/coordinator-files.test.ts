@@ -166,7 +166,7 @@ test("an edited operating.md takes the built-in file's changes by a three-way me
   };
   const shipped = builtinOperating();
   const line =
-    "Read the code before you state a fact in a brief, and mark what you did not check.";
+    "check the report against the request, and look at the size of the diff; have a doubtful one looked into.";
   assert.ok(shipped.includes(line));
   // The built-in file as it was when operating.md was made: one line differs from today's.
   const base = shipped.replace(line, "Report back when you can.");
@@ -253,13 +253,13 @@ test("she reads her files before each answer, edits them herself, and a Lead rea
     const changed = await s.tool(athena, "admin_self", {
       action: "update",
       file: "operating",
-      replace: "Do the work yourself",
-      with: "Do the small work yourself",
+      replace: "Hand off work, and stay free to talk",
+      with: "Hand off work, and stay reachable",
     });
     assert.equal(changed.isError, false, changed.text);
     assert.match(
       (await setup(athena)).instructions,
-      /Do the small work yourself/,
+      /Hand off work, and stay reachable/,
     );
     const outside = await s.tool(athena, "admin_self", {
       action: "update",

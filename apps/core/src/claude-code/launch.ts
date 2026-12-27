@@ -5,7 +5,7 @@ import type { Tool } from "../engine/ai.ts";
 import { held } from "../fence/hold.ts";
 import { type Brought, toolsOfServer } from "./connections.ts";
 import type { HelperAgents } from "./helpers.ts";
-import { OWN_SERVER, toolsFor } from "./names.ts";
+import { doneThere, OWN_SERVER, toolsFor } from "./names.ts";
 import type { ClaudeHooks } from "./own-hooks.ts";
 import type { Saved, SavedSessions } from "./saved.ts";
 
@@ -26,6 +26,8 @@ export type Start = {
   tools: readonly Tool[];
   /** What its helpers may use of the tools Claude Code has itself, by Workstation's names. */
   helpers: ReadonlySet<string>;
+  /** Its agents are threads of Workstation's, and it has no helpers. */
+  threads: boolean;
   /** The agents it can start by name. */
   agents: HelperAgents;
   instructions: string;
@@ -55,6 +57,7 @@ export const signatureOf = (start: Start): string =>
       parameters,
     ]),
     [...start.helpers],
+    start.threads,
     start.agents,
     start.summaries,
     start.skills,
@@ -64,13 +67,26 @@ export const signatureOf = (start: Start): string =>
     start.mark,
   ]);
 
+/** What it cannot take over while it runs, and cannot go on without: whose plan it uses, where it works, its model. */
+export const sameGround = (a: Start, b: Start): boolean =>
+  JSON.stringify([a.command, a.env, a.account, a.cwd, a.model, a.effort]) ===
+  JSON.stringify([b.command, b.env, b.account, b.cwd, b.model, b.effort]);
+
 /** The names of the tools a conversation has itself. */
 export const offeredBy = ({ tools }: Pick<Start, "tools">): Set<string> =>
   new Set(tools.map(({ name }) => name));
 
 /** Claude Code's own tools for this start: one list for the conversation and its helpers, which the hooks tell apart. */
-export const ownTools = (start: Pick<Start, "tools" | "helpers">): string[] =>
-  toolsFor(new Set([...offeredBy(start), ...start.helpers]));
+export const ownTools = (
+  start: Pick<Start, "tools" | "helpers" | "threads">,
+): string[] =>
+  toolsFor(
+    new Set(
+      [...offeredBy(start), ...start.helpers].filter((name) =>
+        doneThere(name, start.threads),
+      ),
+    ),
+  );
 
 /** Starts it. `way` is where it finds Workstation (door.ts). */
 export function launch(

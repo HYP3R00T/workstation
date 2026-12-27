@@ -221,6 +221,25 @@ export function conversationsRoutes({ on, options }: Api): void {
     await conversation.messages.stop(id);
     log.info(`stopped the answer in conversation ${id}`);
   });
+  // What one of Claude Code's helpers did. `whole`: the items to send uncut, as numbers with commas between.
+  on("GET", "/api/conversations/:n/helpers/:id", async (c, id, helper) => {
+    const whole = (c.url.searchParams.get("whole") ?? "")
+      .split(",")
+      .map(Number);
+    const page = await conversation.env.claude?.code.helper(
+      id,
+      helper,
+      new Set(whole),
+    );
+    if (page === undefined)
+      throw new RequestError(404, "Claude Code kept nothing of this helper.");
+    return page;
+  });
+  on("POST", "/api/conversations/:n/helpers/:id/stop", (_, id, helper) => {
+    if (conversation.env.claude?.code.stopBehind(id, helper) !== true)
+      throw new RequestError(404, "It has ended.");
+    log.info(`stopped a helper of conversation ${id}`);
+  });
   on("POST", "/api/conversations/:n/continue", (_, id) =>
     conversation.messages.continue(id),
   );

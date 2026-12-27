@@ -9,6 +9,7 @@ import { whyNotStarted } from "./helpers.ts";
 import type { Start } from "./launch.ts";
 import { shownAs } from "./names.ts";
 import { aboutFence, failedIn, type Prepare, readyStep } from "./reach.ts";
+import type { Behind } from "./under-way.ts";
 
 /** What Workstation decides for a session: read at each step, so a changed switch or yes counts at once. */
 export type Guard = {
@@ -30,6 +31,10 @@ export type Guard = {
   helperDid: HelperDid;
   /** Whether a message waits that is to join the work under way. */
   steered(): Promise<boolean>;
+  /** What goes on behind the turn changed. */
+  behindChanged(): void;
+  /** Claude Code ended by itself, and this with it. */
+  cutOff(behind: readonly Behind[]): void;
   /** Something that went on in the background ended, and it was said to nobody yet. */
   ended(id: string, said: string): void;
   mask(text: string): string;
@@ -73,6 +78,12 @@ export type ClaudeOps = {
   helperDid(conversation: number, step: HelperStep): void;
   /** Whether a message waits that is to join the work under way. */
   steered(conversation: number): Promise<boolean>;
+  /** Whether it hands work to threads of its own, with Workstation's `agent`, and has no helpers inside Claude Code. */
+  handsOut(conversation: number): boolean;
+  /** What goes on behind some conversation's turn changed. */
+  behindChanged(): void;
+  /** What went on behind its turn was cut off, by a restart or with its Claude Code. */
+  cutOff(conversation: number, behind: readonly Behind[]): void;
   /** Something moved to the background ended while its conversation was quiet. */
   ended(conversation: number, id: string, said: string): void;
   mask(text: string): string;
@@ -123,6 +134,8 @@ export function guardFor(
       });
     },
     steered: () => ops.steered(conversation),
+    behindChanged: () => ops.behindChanged(),
+    cutOff: (behind) => ops.cutOff(conversation, behind),
     ended: (id, said) => ops.ended(conversation, id, said),
     mask: (said) => ops.mask(said),
     rare: (name) => ops.rare(name),

@@ -4,6 +4,7 @@ import { fencedCommand, pathFor, whyStopped } from "../engine/fenced-env.ts";
 import { fenced } from "../fence/fence.ts";
 import { free } from "../fence/guard.ts";
 import { systemProgram } from "../fence/system-programs.ts";
+import { AGENT_ID } from "./names.ts";
 
 type Input = Record<string, unknown>;
 type Where = { folder: string; conversation: number };
@@ -67,6 +68,9 @@ export async function readyStep(
   }
   // Only Workstation moves work to the background, when the person writes (session.ts).
   if (tool === "Agent") return { ...input, run_in_background: false };
+  // By a name it would also reach the person's own sessions of Claude Code, outside Workstation.
+  if (tool === "SendMessage" && !AGENT_ID.test(String(input.to ?? "")))
+    throw new Error("Give `to` the agentId of an agent you started here.");
   if (tool !== "Bash") return input;
   const asked = String(input.command ?? "");
   const command = (await given.shorten(asked)) ?? asked;

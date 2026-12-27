@@ -156,7 +156,7 @@ test("a coordinator waiting on its own background worker is not woken for, until
     );
     assert.equal(
       (await s.workspace()).conversations.find((c) => c.id === d.lead.id)?.busy,
-      true,
+      false,
     );
     await new Promise((resolve) => setTimeout(resolve, 1000));
     assert.equal(

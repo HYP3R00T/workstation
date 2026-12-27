@@ -18,6 +18,7 @@ import { subtractUsage, toUsage, ZERO_USAGE } from "../../engine/mapping.ts";
 import { toTaskInfo } from "../../engine/tasks.ts";
 import { given } from "../../shared/given.ts";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
+import { MESSAGE_TASK } from "../../tools/agent/tasks.ts";
 import { COMMAND_TASK } from "../../tools/command/task.ts";
 import { WAIT_SIGNAL } from "../../tools/wait/tool.ts";
 import { devPath, devWorktree, mainTree } from "../../worktrees/checkouts.ts";
@@ -38,6 +39,8 @@ const inWords = (failure: { reason: string; detail?: string }): string =>
 
 export class Runs extends HostPart {
   busy = new Set<number>();
+  /** Those, and the ones an agent they started still owes a report: free to talk, but not done with their work. */
+  unfinished = new Set<number>();
   /** Busy conversations' state for the lists: when their work started and whether it waits on the owner. */
   activity = new Map<
     number,
@@ -112,8 +115,13 @@ export class Runs extends HostPart {
     this.graph = watch;
     const update = async (graph: TaskGraph) => {
       const busy = new Set<number>();
-      for (const task of Object.values(graph.tasks))
-        if (!task.background) busy.add(task.conversationId);
+      const unfinished = new Set<number>();
+      for (const task of Object.values(graph.tasks)) {
+        if (task.background) continue;
+        unfinished.add(task.conversationId);
+        // It only waits for another agent's report, while its conversation goes on.
+        if (task.kind !== MESSAGE_TASK) busy.add(task.conversationId);
+      }
       const now = Date.now();
       const tasks = Object.values(graph.tasks)
         .map(toTaskInfo)
@@ -135,7 +143,7 @@ export class Runs extends HostPart {
         if (!live.has(id)) this.#taskSeen.delete(id);
       const activity: Runs["activity"] = new Map();
       for (const task of tasks) {
-        if (task.background) continue;
+        if (task.background || task.kind === MESSAGE_TASK) continue;
         const waiting =
           task.signals?.some((signal) => signal.startsWith(ASK_SIGNAL)) ??
           false;
@@ -156,6 +164,8 @@ export class Runs extends HostPart {
         [...busy].every((id) => this.busy.has(id));
       if (same && tasksJson === this.#tasksJson) return;
       const stopped = [...this.busy].filter((id) => !busy.has(id));
+      const over = [...this.unfinished].filter((id) => !unfinished.has(id));
+      this.unfinished = unfinished;
       if (stopped.includes(this.store.coordinatorId)) {
         for (const key of this.#editTurns) endTurn(key);
         this.#editTurns.clear();
@@ -178,24 +188,29 @@ export class Runs extends HostPart {
       this.busy = busy;
       this.host.workerRuns.changed();
       this.store.publish();
-      if (stopped.length > 0)
-        void this.readFailures(stopped).then((found) => {
-          for (const [id, failure] of found) {
-            void this.#logAnswer(id, failure, before.get(id)?.since);
-            void this.host.studioWork.ended(id, failure).catch((error) =>
-              this.env.log.warn("could not keep how a studio's work ended", {
-                error,
-              }),
+      if (stopped.length + over.length > 0)
+        void this.readFailures([...new Set([...stopped, ...over])]).then(
+          (found) => {
+            for (const [id, failure] of found) {
+              if (!stopped.includes(id)) continue;
+              void this.#logAnswer(id, failure, before.get(id)?.since);
+              void this.host.studioWork.ended(id, failure).catch((error) =>
+                this.env.log.warn("could not keep how a studio's work ended", {
+                  error,
+                }),
+              );
+              this.onEnded(
+                id,
+                failure === undefined || failure.reason === "aborted"
+                  ? undefined
+                  : inWords(failure),
+              );
+            }
+            return this.host.handoffs.tellDelegators(
+              new Map([...found].filter(([id]) => over.includes(id))),
             );
-            this.onEnded(
-              id,
-              failure === undefined || failure.reason === "aborted"
-                ? undefined
-                : inWords(failure),
-            );
-          }
-          return this.host.handoffs.tellDelegators(found);
-        });
+          },
+        );
       for (const id of stopped) {
         if (!this.quiet) this.host.review.learnFrom(id);
         // A helper is done with its answer, and nobody would read what it left running.

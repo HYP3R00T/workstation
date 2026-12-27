@@ -58,7 +58,7 @@ export function userEntry(data: UserEntryData): {
 const UNTAGGED_INPUT: Provenance = provenance({ kind: "system" }, "notice");
 
 /** How much of a long text goes out with a page or an event; the rest comes from `GET /api/messages/:id`. */
-const PREVIEW_CHARS = {
+export const PREVIEW_CHARS = {
   output: 2_000,
   text: 20_000,
   arguments: 2_000,

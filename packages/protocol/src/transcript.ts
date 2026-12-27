@@ -235,6 +235,18 @@ export const Page = z.object({
 
 export type Page = z.infer<typeof Page>;
 
+/** `GET /api/conversations/:id/helpers/:helper`: what an agent inside Claude Code did, first what it was asked. */
+export const HelperPage = z.object({
+  id: z.string(),
+  title: z.string(),
+  running: z.boolean(),
+  /** When it began. */
+  since: z.number(),
+  items: z.array(Item),
+});
+
+export type HelperPage = z.infer<typeof HelperPage>;
+
 /** An image sent with a message: base64, at most about 15 MB of it. Core fits it to the model before storing it. */
 export const ImageAttachment = z.object({
   mimeType: z.enum([

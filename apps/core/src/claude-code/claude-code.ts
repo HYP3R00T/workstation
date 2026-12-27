@@ -1,4 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
+import type { HelperPage } from "@workstation/protocol";
 import {
   type Api,
   type AssistantMessageEventStream,
@@ -16,17 +17,20 @@ import { ClaudeConnections } from "./connections.ts";
 import { Door } from "./door.ts";
 import { duringRound } from "./during-round.ts";
 import { type ClaudeOps, guardFor } from "./guard.ts";
+import { HelperViews } from "./helper-view.ts";
 import { NO_AGENTS } from "./helpers.ts";
-import { type Start, signatureOf } from "./launch.ts";
+import { type Start, sameGround, signatureOf } from "./launch.ts";
 import { CLAUDE_CODE, claudeModels, effortOf, tellLimits } from "./models.ts";
 import { inputFrom } from "./names.ts";
 import {
   CUT_OFF,
   cameTo,
+  cutOffWith,
   GO_ON,
   NOT_BEGUN,
   STARTED_AGAIN,
-  TOOL_NAMES,
+  TOOLS_LATER,
+  toolNames,
   UNKNOWN_END,
 } from "./notes.ts";
 import { answerOnce } from "./one-shot.ts";
@@ -58,6 +62,7 @@ import {
   type StepResult,
   textIn,
 } from "./transcript.ts";
+import type { Behind } from "./under-way.ts";
 
 /** How long a session without work keeps its process. */
 const QUIET_MS = 10 * 60_000;
@@ -92,6 +97,7 @@ export class ClaudeCode {
   readonly #door: Door;
   readonly #saved: SavedSessions;
   readonly #skills: OwnSkills;
+  readonly #views = new HelperViews();
   readonly #options: Options;
   readonly #live = new Map<string, Session>();
   readonly #quiet = new Map<string, NodeJS.Timeout>();
@@ -215,7 +221,9 @@ export class ClaudeCode {
     if (live !== undefined && !live.dead) {
       const start = await this.#startOf(work, saved);
       if (live.inRound) {
-        if (!live.offer(start)) {
+        const takes = live.offer(start);
+        if (!takes && live.behind.length > 0) live.remark(TOOLS_LATER);
+        else if (!takes) {
           const untold = live.untold(start);
           await this.#leave(key);
           return this.#resume(work, saved, fresh, news, untold);
@@ -230,9 +238,14 @@ export class ClaudeCode {
         );
         return;
       }
-      if (live.signature === signatureOf(start))
+      // Starting it again would cut off what goes on behind the turn, so only what matters at once does that.
+      const { behind } = live;
+      const stays = behind.length > 0 && sameGround(live.start, start);
+      if (stays) live.offer(start);
+      if (stays || live.signature === signatureOf(start))
         return this.#send(work, live, start, news ?? fresh.flatMap(blocksOf));
       await this.#leave(key);
+      return this.#resume(work, saved, fresh, news, undefined, behind);
     }
     await this.#resume(work, saved, fresh, news);
   }
@@ -260,6 +273,8 @@ export class ClaudeCode {
     news: Block[] | undefined,
     /** Set where Workstation started it again itself, for a tool: what it was still to be told. */
     again?: string,
+    /** What was cut off with the last process. */
+    behind: readonly Behind[] = [],
   ): Promise<void> {
     await this.#ended(saved, work.options?.signal);
     const transcript = await readTranscript(saved.transcript);
@@ -281,7 +296,7 @@ export class ClaudeCode {
       return finish(work.out, answer, "stop");
     }
     const start = await this.#startOf(work, saved);
-    const instructions = `${work.request.instructions}\n\n${TOOL_NAMES}`;
+    const { instructions } = start;
     start.anew = withdrawn(instructions, saved.told, saved.first);
     const written = fresh.some(({ role }) => role === "user");
     await this.#send(work, this.#open(work, saved, start), start, [
@@ -291,6 +306,7 @@ export class ClaudeCode {
           ? [text(CUT_OFF)]
           : []),
       ...(news ?? untold),
+      ...(behind.length === 0 ? [] : [text(cutOffWith(behind))]),
       ...(cutOff && !written ? [text(GO_ON)] : []),
     ]);
   }
@@ -299,7 +315,9 @@ export class ClaudeCode {
     const { model, options, request, conversation } = work;
     const ops = this.ops as ClaudeOps;
     const { folder, secrets } = ops.place(conversation);
-    const helps = request.tools.some(({ name }) => name === "agent");
+    const threads = ops.handsOut(conversation);
+    const helps =
+      !threads && request.tools.some(({ name }) => name === "agent");
     return {
       command: await this.#command(),
       env: { ...this.program.env, ...besideClaude(secrets) },
@@ -309,8 +327,9 @@ export class ClaudeCode {
       effort: effortOf(model, options),
       tools: request.tools,
       helpers: helps ? ops.helperTools(conversation) : new Set(),
+      threads,
       agents: helps ? await ops.agents(conversation) : NO_AGENTS,
-      instructions: `${request.instructions}\n\n${TOOL_NAMES}`,
+      instructions: `${request.instructions}\n\n${toolNames(threads)}`,
       anew: this.#live.get(saved.key)?.start.anew ?? false,
       summaries: ops.summaries(conversation, model.contextWindow),
       skills: await this.#skills.folder(await ops.skills(conversation)),
@@ -321,6 +340,7 @@ export class ClaudeCode {
 
   #open(work: Work, saved: Saved, start: Start): Session {
     const { conversation, key } = work;
+    saved.conversation = conversation;
     if (saved.transcript === undefined || start.anew) {
       saved.first = marks(start.instructions);
       saved.told = saved.first;
@@ -408,16 +428,80 @@ export class ClaudeCode {
 
   /** A message came to a conversation, perhaps to join the work under way there. */
   makeWay(conversation: number): void {
+    void this.#liveOf(conversation)?.makeWay();
+  }
+
+  /** What goes on behind a conversation's turn. */
+  behind(conversation: number): Behind[] {
+    const live = this.#liveOf(conversation);
+    return live?.behind ?? [];
+  }
+
+  /** What a helper of a conversation did so far, by its own id or that of the step that started it. */
+  async helper(
+    conversation: number,
+    id: string,
+    whole: ReadonlySet<number>,
+  ): Promise<HelperPage | undefined> {
+    // After a restart it was asked nothing yet, but what it saved is known.
+    const transcript =
+      this.transcriptOf(conversation) ??
+      this.#saved
+        .all()
+        .findLast(
+          (saved) =>
+            saved.conversation === conversation &&
+            saved.transcript !== undefined,
+        )?.transcript;
+    if (transcript === undefined) return undefined;
+    return this.#views.page(
+      transcript,
+      id,
+      whole,
+      (agent) => this.#liveOf(conversation)?.works(agent) === true,
+      (text) => this.ops?.mask(text) ?? text,
+    );
+  }
+
+  /** Ends one of those. False when it had ended already. */
+  stopBehind(conversation: number, id: string): boolean {
+    const live = this.#liveOf(conversation);
+    if (live?.behind.some((item) => item.id === id) !== true) return false;
+    live.stopBehind(id);
+    return true;
+  }
+
+  /** Ends all of that everywhere, and nobody is told. */
+  stopAllBehind(): number[] {
+    const with_ = [...this.#live.values()].filter(
+      ({ dead, behind }) => !dead && behind.length > 0,
+    );
+    for (const session of with_) session.stop();
+    return with_.flatMap(({ saved }) => saved.conversation ?? []);
+  }
+
+  /** Core is back: what the last one cut off is told of, so that it goes on without the person asking. */
+  tellCutOff(): void {
+    for (const saved of this.#saved.all()) {
+      const { behind = [], conversation } = saved;
+      if (behind.length === 0) continue;
+      saved.behind = [];
+      if (conversation !== undefined) this.ops?.cutOff(conversation, behind);
+      this.#saved.write(saved);
+    }
+  }
+
+  #liveOf(conversation: number): Session | undefined {
     const key = this.#keys.get(conversation);
     const live = key === undefined ? undefined : this.#live.get(key);
-    if (live?.dead === false) void live.makeWay();
+    return live?.dead === false ? live : undefined;
   }
 
   /** Nothing to do for now: the process ends after a while, and the saved session waits. */
   #rest(key: string): void {
     const timer = setTimeout(() => {
       // What it left running would end with it.
-      if (this.#live.get(key)?.leftRunning === true) this.#rest(key);
+      if ((this.#live.get(key)?.behind.length ?? 0) > 0) this.#rest(key);
       else void this.#leave(key);
     }, this.#options.quietMs ?? QUIET_MS);
     timer.unref();
@@ -565,6 +649,7 @@ export class ClaudeCode {
     for (const timer of this.#quiet.values()) clearTimeout(timer);
     const all = [...this.#live.values()].filter(({ dead }) => !dead);
     this.#live.clear();
+    for (const session of all) session.closing();
     await Promise.all(
       all.map((session) => (session.busy ? session.letGo() : session.end())),
     );

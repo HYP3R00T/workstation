@@ -199,7 +199,7 @@ export class SpendingLimits extends HostPart {
       context,
     );
     const parent = record?.owner?.conversationId;
-    return parent !== undefined && this.host.runs.busy.has(Number(parent))
+    return parent !== undefined && this.host.runs.unfinished.has(Number(parent))
       ? this.#answersOwner(Number(parent), parents + 1)
       : false;
   }

@@ -138,7 +138,18 @@ const ofAccount = join(home, "account-connector");
 let looks = 0;
 /** Moves a running command behind the turn, by the id of its step. */
 const movable = new Map<string, () => void>();
-const control = ({ subtype, serverName, tool_use_id }: Input): Input => {
+/** Its agents that run on their own, by id: how each is ended. */
+const agentsBehind = new Map<string, () => void>();
+const control = ({
+  subtype,
+  serverName,
+  tool_use_id,
+  task_id,
+}: Input): Input => {
+  if (subtype === "stop_task") {
+    agentsBehind.get(String(task_id))?.();
+    return {};
+  }
   if (subtype === "background_tasks") {
     movable.get(String(tool_use_id))?.();
     return {};
@@ -321,12 +332,52 @@ function does(id: string, name: string, input: Input): Promise<Result> {
 /** A turn it begins by itself when something behind the turn ended, unless a hook keeps it from it. */
 async function ownTurn(task: string, file: string): Promise<void> {
   const prompt = `<task-notification>\n<task-id>${task}</task-id>\n<output-file>${file}</output-file>\n<status>completed</status>\n<summary>Background command completed (exit code 0)</summary>\n</task-notification>`;
+  await hears(prompt, task);
+}
+
+async function hears(prompt: string, task: string): Promise<void> {
   const { decision } = await asked("UserPromptSubmit", { prompt });
   if (decision === "block") {
     print({ type: "result", is_error: false, num_turns: 0, result: "" });
     // It never took it in, so it asks after it when the session goes on.
     writeFileSync(`${transcript}.unfinished`, task);
   } else await answer(prompt);
+}
+
+/** An agent that works beside the turn, and whose report begins one. */
+function onItsOwn(
+  agent: string,
+  id: string,
+  title: string,
+  work: () => Promise<Result>,
+): void {
+  const tell = (subtype: string, more: Input = {}) =>
+    print({
+      type: "system",
+      subtype,
+      task_id: agent,
+      tool_use_id: id,
+      ...more,
+    });
+  tell("task_started", {
+    is_backgrounded: true,
+    description: title,
+    task_type: "local_agent",
+  });
+  const ends = (summary: string, result = "") => {
+    if (!agentsBehind.delete(agent)) return;
+    tell("task_notification");
+    turn = turn.then(() =>
+      hears(
+        `<task-notification>\n<task-id>${agent}</task-id>\n<tool-use-id>${id}</tool-use-id>\n<summary>Agent "${title}" ${summary}</summary>\n${result}</task-notification>`,
+        agent,
+      ),
+    );
+  };
+  agentsBehind.set(agent, () => ends("was stopped by user"));
+  void work().then(({ content }) =>
+    ends("finished", `<result>${words(content)}</result>\n`),
+  );
 }
 
 const own = new Set((flag("--tools") ?? "").split(","));
@@ -337,26 +388,44 @@ const agents = once
       { tools?: string[] }
     >);
 
-/** A helper's own session, where Claude Code saves what each of its answers cost: here one, in two lines. */
-function spends(id: string): void {
+/** A helper's own session, as Claude Code saves it: what it was asked, and one answer in two lines, with its cost. */
+function spends(
+  id: string,
+  agent: string,
+  description: string,
+  prompt: string,
+): void {
   const folder = join(transcript.replace(/\.jsonl$/, ""), "subagents");
   mkdirSync(folder, { recursive: true });
-  const line = JSON.stringify({
-    type: "assistant",
-    isSidechain: true,
-    timestamp: new Date().toISOString(),
-    message: {
+  const line = (type: string, message: Input) =>
+    `${JSON.stringify({ type, isSidechain: true, timestamp: new Date().toISOString(), message })}\n`;
+  const answer = (block: Input) =>
+    line("assistant", {
       id: `msg_${id}`,
       model: "claude-haiku-5-5-20260101",
+      content: [block],
+      stop_reason: "tool_use",
       usage: {
         input_tokens: 100,
         output_tokens: 20,
         cache_read_input_tokens: 1000,
         cache_creation_input_tokens: 200,
       },
-    },
-  });
-  appendFileSync(join(folder, `agent-${id}.jsonl`), `${line}\n${line}\n`);
+    });
+  const path = join(folder, `agent-${agent}`);
+  writeFileSync(
+    `${path}.meta.json`,
+    JSON.stringify({ description, toolUseId: id }),
+  );
+  appendFileSync(
+    `${path}.jsonl`,
+    line("user", { content: prompt }) +
+      answer({ type: "text", text: "I'll look at it first." }) +
+      answer({
+        ...{ type: "tool_use", id: `${id}-look`, name: "Bash" },
+        input: { command: "ls", description: "Look around" },
+      }),
+  );
 }
 
 async function step(
@@ -400,16 +469,53 @@ async function step(
       content: `${type} has no such tool available: ${inner}`,
       is_error: true,
     };
-  if (name === "Agent") spends(id);
-  const came =
-    name === "Agent"
-      ? await step(
-          `${id}-1`,
-          inner,
-          JSON.parse(with_) as Input,
-          type ?? "general-purpose",
-        )
-      : await does(id, name, may.updatedInput ?? input);
+  const launched = async (agent: string) => {
+    await ask("PostToolUse", { ...about, tool_response: {} });
+    return {
+      content: `Async agent launched successfully.\nagentId: ${agent}`,
+      is_error: false,
+    };
+  };
+  if (name === "SendMessage") {
+    const agent = String(input.to);
+    const said = String(input.message);
+    onItsOwn(agent, id, "more", async () => ({
+      content: `Agent heard: ${said}`,
+      is_error: false,
+    }));
+    return launched(agent);
+  }
+  let came: Result;
+  if (name === "Agent") {
+    const agent = `a${randomUUID().replaceAll("-", "").slice(0, 16)}`;
+    const title = String(input.description ?? "A task");
+    spends(id, agent, title, String(input.prompt));
+    const work = step(
+      `${id}-1`,
+      inner,
+      JSON.parse(with_) as Input,
+      type ?? "general-purpose",
+    );
+    const moved = new Promise<undefined>((resolve) => {
+      movable.set(id, () => resolve(undefined));
+    });
+    print({
+      ...{ type: "system", subtype: "task_started", is_backgrounded: false },
+      ...{ task_id: agent, tool_use_id: id, description: title },
+      task_type: "local_agent",
+    });
+    const first = await Promise.race([work, moved]);
+    movable.delete(id);
+    if (first === undefined) {
+      onItsOwn(agent, id, title, () => work);
+      return launched(agent);
+    }
+    print({
+      ...{ type: "system", subtype: "task_notification" },
+      ...{ task_id: agent, tool_use_id: id },
+    });
+    came = first;
+  } else came = await does(id, name, may.updatedInput ?? input);
   const after = await ask(
     came.is_error ? "PostToolUseFailure" : "PostToolUse",
     {

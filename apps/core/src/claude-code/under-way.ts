@@ -1,40 +1,93 @@
 // What Claude Code has running: a command or a helper holds up its turn, until a message comes that is to join the work.
 // Then it goes on behind the turn, as with Ctrl+B in a terminal, and its end is told in the conversation.
+import { createHash } from "node:crypto";
 import { constants } from "node:fs";
 import { open } from "node:fs/promises";
 import type { Said } from "./said.ts";
+
+/** Something that goes on behind the turn: a command, or an agent, which can be told more by its id. */
+export type Behind = {
+  id: string;
+  title: string;
+  since: number;
+  agent: boolean;
+  /** The step that started it, or told it more. */
+  step?: string;
+};
 
 /** The most of a command's output that is told with its end. */
 const MOST_TOLD = 4000;
 
 export class UnderWay {
   /** Claude Code's tasks by their id: the step each is, and whether it runs behind the turn. */
-  readonly #tasks = new Map<string, { step: string; behind: boolean }>();
+  readonly #tasks = new Map<
+    string,
+    { step: string; behind: boolean; about: Behind }
+  >();
   readonly #move: (step: string) => void;
   readonly #wanted: () => Promise<boolean>;
+  /** Told when something begins or ends behind the turn. */
+  readonly #changed: () => void;
 
-  constructor(move: (step: string) => void, wanted: () => Promise<boolean>) {
+  constructor(
+    move: (step: string) => void,
+    wanted: () => Promise<boolean>,
+    changed: () => void,
+  ) {
     this.#move = move;
     this.#wanted = wanted;
+    this.#changed = changed;
   }
 
-  get behind(): boolean {
-    return [...this.#tasks.values()].some(({ behind }) => behind);
+  get behind(): Behind[] {
+    return [...this.#tasks.values()].flatMap(({ behind, about }) =>
+      behind ? [about] : [],
+    );
   }
 
-  /** `shown`: whether a step is one of the turn's own. A helper's steps move with the helper. */
+  /** Whether it is under way, before or behind the turn. */
+  has(id: string): boolean {
+    return this.#tasks.has(id);
+  }
+
+  /**
+   * `shown`: whether a step is one of the turn's own. A helper's steps move with the helper. An agent that is told more
+   * after it ended begins again by itself, also when no turn is under way.
+   */
   hear(said: Said, shown: (step: string) => boolean): void {
     const { subtype, task_id: id, tool_use_id: step } = said;
     if (id === undefined) return;
-    if (subtype === "task_started" && step !== undefined && shown(step)) {
-      this.#tasks.set(id, { step, behind: said.is_backgrounded === true });
+    const behind = said.is_backgrounded === true;
+    if (
+      subtype === "task_started" &&
+      step !== undefined &&
+      (shown(step) || (behind && said.owned_by_subagent !== true))
+    ) {
+      this.#tasks.set(id, {
+        step,
+        behind,
+        about: {
+          id,
+          title: said.description ?? "A step",
+          since: Date.now(),
+          agent: said.task_type === "local_agent",
+          step,
+        },
+      });
+      if (behind) this.#changed();
       // Claude Code names a command only after some seconds, so a message may have come before.
       void this.makeWay();
     } else if (subtype === "task_updated") {
       const task = this.#tasks.get(id);
-      if (task !== undefined && said.patch?.is_backgrounded === true)
+      if (task !== undefined && said.patch?.is_backgrounded === true) {
         task.behind = true;
-    } else if (subtype === "task_notification") this.#tasks.delete(id);
+        this.#changed();
+      }
+    } else if (subtype === "task_notification") {
+      const task = this.#tasks.get(id);
+      this.#tasks.delete(id);
+      if (task?.behind === true) this.#changed();
+    }
   }
 
   async makeWay(): Promise<void> {
@@ -58,9 +111,14 @@ export function endedIn(prompt: string | undefined): Ended | undefined {
   if (prompt?.trimStart().startsWith("<task-notification>") !== true)
     return undefined;
   const result = part(prompt, "result");
+  const task = part(prompt, "task-id") ?? "";
   return {
-    id: part(prompt, "task-id") ?? "",
-    text: [plain(part(prompt, "summary") ?? "It ended."), result]
+    // An agent that is told more ends more than once, under the same id.
+    id: `${task}:${createHash("sha256").update(prompt).digest("hex").slice(0, 16)}`,
+    text: [
+      plain(part(prompt, "summary") ?? "It ended."),
+      result === undefined ? undefined : `${result}\n\n(agentId: ${task})`,
+    ]
       .filter((text) => text !== undefined)
       .join("\n\n"),
     // A helper's result is in the message, and its file is its whole session.
