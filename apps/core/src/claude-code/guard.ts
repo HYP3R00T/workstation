@@ -3,12 +3,39 @@
 import { room } from "../fence/room.ts";
 import type { FoundSkill } from "../skills/scan.ts";
 import type { Place } from "./connections.ts";
+import type { HelperDid } from "./helper-steps.ts";
 import type { HelperAgents } from "./helpers.ts";
 import { whyNotStarted } from "./helpers.ts";
 import type { Start } from "./launch.ts";
 import { shownAs } from "./names.ts";
-import { aboutFence, failedIn, readyStep } from "./reach.ts";
-import type { Guard } from "./session.ts";
+import { aboutFence, failedIn, type Prepare, readyStep } from "./reach.ts";
+
+/** What Workstation decides for a session: read at each step, so a changed switch or yes counts at once. */
+export type Guard = {
+  /** The input a step may run with, such as a command inside the fence. Throws with the reason where it may not run. */
+  prepare: Prepare;
+  /** What to add to a step's result, such as that the fence was in its way. */
+  remark(
+    tool: string,
+    input: Record<string, unknown>,
+    said: string,
+  ): string | undefined;
+  /** Whether this is a helper whose file has it start others, and the step does. */
+  leads(helper: string, tool: string): boolean;
+  /** Why a step of one of Claude Code's own helpers may not run, as the owner's hooks say. */
+  helperStep(
+    tool: string,
+    input: Record<string, unknown>,
+  ): Promise<string | undefined>;
+  helperDid: HelperDid;
+  /** Whether a message waits that is to join the work under way. */
+  steered(): Promise<boolean>;
+  /** Something that went on in the background ended, and it was said to nobody yet. */
+  ended(id: string, said: string): void;
+  mask(text: string): string;
+  /** Whether a tool of Workstation's is rarely used, so that Claude Code looks it up instead of getting it whole. */
+  rare(name: string): boolean;
+};
 
 /** A helper's step, by Workstation's names, and what it came to. */
 export type HelperStep = {
@@ -44,6 +71,10 @@ export type ClaudeOps = {
   ): Promise<string | undefined>;
   /** A step one of its helpers took, or was not let to. */
   helperDid(conversation: number, step: HelperStep): void;
+  /** Whether a message waits that is to join the work under way. */
+  steered(conversation: number): Promise<boolean>;
+  /** Something moved to the background ended while its conversation was quiet. */
+  ended(conversation: number, id: string, said: string): void;
   mask(text: string): string;
   rare(tool: string): boolean;
 };
@@ -91,6 +122,8 @@ export function guardFor(
           : {}),
       });
     },
+    steered: () => ops.steered(conversation),
+    ended: (id, said) => ops.ended(conversation, id, said),
     mask: (said) => ops.mask(said),
     rare: (name) => ops.rare(name),
   };

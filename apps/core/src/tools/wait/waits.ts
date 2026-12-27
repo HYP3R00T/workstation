@@ -30,6 +30,9 @@ export class Waits {
   message: (conversationId: number) => Promise<"next" | "after" | undefined> =
     async () => undefined;
 
+  /** Told of every message to a conversation. */
+  onMessage: (conversationId: number) => void = () => {};
+
   /** Waits for a call; `changed` is asked again once the watcher is on, so nothing falls in between. */
   async arm(
     taskId: number,
@@ -74,11 +77,13 @@ export class Waits {
   }
 
   messageCame(conversationId: number): void {
+    this.onMessage(conversationId);
     this.#wakeAll((wait) => wait.conversationId === conversationId);
   }
 
   close(): void {
     this.wake = () => {};
+    this.onMessage = () => {};
     for (const taskId of [...this.#armed.keys()]) this.disarm(taskId);
   }
 

@@ -7,6 +7,7 @@ import { createInterface } from "node:readline";
 import type { Tool } from "../engine/ai.ts";
 import { room } from "../fence/room.ts";
 import type { Logger } from "../logging/logger.ts";
+import { promised } from "../shared/promised.ts";
 import {
   allowed,
   type Door,
@@ -18,7 +19,8 @@ import {
   refused,
   type Visitor,
 } from "./door.ts";
-import { type HelperDid, HelperSteps } from "./helper-steps.ts";
+import type { Guard } from "./guard.ts";
+import { HelperSteps } from "./helper-steps.ts";
 import {
   launch,
   offeredBy,
@@ -34,63 +36,14 @@ import {
   switchOf,
 } from "./names.ts";
 import { notForHelpers, notForYou, nowOn } from "./notes.ts";
-import type { Prepare } from "./reach.ts";
 import type { Block } from "./request.ts";
+import type { Said } from "./said.ts";
 import { beganAt, type Saved, type SavedSessions } from "./saved.ts";
 import { readTranscript, type StepResult, textIn } from "./transcript.ts";
-
-/** What Workstation decides for a session: read at each step, so a changed switch or yes counts at once. */
-export type Guard = {
-  /** The input a step may run with, such as a command inside the fence. Throws with the reason where it may not run. */
-  prepare: Prepare;
-  /** What to add to a step's result, such as that the fence was in its way. */
-  remark(
-    tool: string,
-    input: Record<string, unknown>,
-    said: string,
-  ): string | undefined;
-  /** Whether this is a helper whose file has it start others, and the step does. */
-  leads(helper: string, tool: string): boolean;
-  /** Why a step of one of Claude Code's own helpers may not run, as the owner's hooks say. */
-  helperStep(
-    tool: string,
-    input: Record<string, unknown>,
-  ): Promise<string | undefined>;
-  helperDid: HelperDid;
-  mask(text: string): string;
-  /** Whether a tool of Workstation's is rarely used, so that Claude Code looks it up instead of getting it whole. */
-  rare(name: string): boolean;
-};
-
-/** A line Claude Code prints. */
-export type Said = {
-  type: string;
-  subtype?: string;
-  parent_tool_use_id?: string | null;
-  tool_use_id?: string;
-  session_id?: string;
-  event?: Record<string, unknown> & { type: string };
-  message?: { content?: unknown };
-  is_error?: boolean;
-  result?: string;
-  errors?: string[];
-  description?: string;
-  summary?: string;
-  status?: string;
-  rate_limit_info?: Record<string, unknown>;
-};
+import { endedIn, saidOf, UnderWay } from "./under-way.ts";
 
 /** How long it gets to end by itself. */
 const GRACE_MS = 5000;
-
-/** A promise and the way to keep it. */
-function promised<T>() {
-  let keep: (value: T) => void = () => {};
-  const promise = new Promise<T>((resolve) => {
-    keep = resolve;
-  });
-  return { promise, keep };
-}
 
 export class Session implements Visitor {
   readonly saved: Saved;
@@ -126,6 +79,10 @@ export class Session implements Visitor {
   /** What was said beside the result of each step. */
   readonly #noted = new Map<string, string>();
   readonly #helping: HelperSteps;
+  /** Its commands and helpers that run now, before or behind the turn. */
+  readonly #underWay: UnderWay;
+  /** Turns of its own in which nothing was answered: each still says that it ended, which ends no answer of ours. */
+  #notBegun = 0;
   /** What Workstation's hooks added to results after Claude Code had them. */
   #remarks: string[] = [];
   /** The end of a round, held until Workstation goes on; and what it went on with, when that came first. */
@@ -133,6 +90,7 @@ export class Session implements Visitor {
   #note: { text: string } | undefined;
   #hear: ((said: Said) => void) | undefined;
   readonly #unheard: Said[] = [];
+  #asked = 0;
   onLimits: (info: Record<string, unknown>) => void = () => {};
   dead = false;
   /** It answered at all: a session that cannot be continued ends before that. */
@@ -153,6 +111,10 @@ export class Session implements Visitor {
     this.#store = store;
     this.#guard = guard;
     this.#helping = new HelperSteps(guard.helperDid);
+    this.#underWay = new UnderWay(
+      (id) => this.#ask({ subtype: "background_tasks", tool_use_id: id }),
+      () => guard.steered(),
+    );
     this.#tools = start.tools;
     this.#started = new Set(ownTools(start));
     this.#agents = new Set(Object.keys(start.agents.agents));
@@ -228,6 +190,9 @@ export class Session implements Visitor {
         this.begun = true;
         if (said.session_id !== undefined) this.saved.session = said.session_id;
       }
+      // As it goes on from its file it asks after what ended in the background without its knowing, all in one such turn.
+      if (said.reason === "unfinished_at_resume") this.#notBegun = 1;
+      this.#underWay.hear(said, (id) => this.#round.has(id));
       const line = said.summary ?? said.description;
       if (
         said.subtype?.startsWith("task_") === true &&
@@ -259,6 +224,10 @@ export class Session implements Visitor {
         this.#waiting.delete(id);
         this.#arrived.get(id)?.keep();
       }
+      return;
+    }
+    if (said.type === "result" && this.#notBegun > 0 && said.num_turns === 0) {
+      this.#notBegun--;
       return;
     }
     if (said.type === "stream_event" || said.type === "result") this.#say(said);
@@ -338,6 +307,16 @@ export class Session implements Visitor {
     ].join("\n\n");
   }
 
+  /** A message came that is to join the work: what holds up the turn goes on behind it. */
+  makeWay(): Promise<void> {
+    return this.#underWay.makeWay();
+  }
+
+  /** Something of its still runs behind the turn, and would end with it. */
+  get leftRunning(): boolean {
+    return this.#underWay.behind;
+  }
+
   /** It answers or takes steps, so it cannot simply be ended. */
   get busy(): boolean {
     return this.inRound || this.#hear !== undefined;
@@ -370,13 +349,23 @@ export class Session implements Visitor {
   }
 
   tell(content: readonly Block[]): void {
-    this.#process.stdin?.write(
-      `${JSON.stringify({
-        type: "user",
-        message: { role: "user", content },
-        parent_tool_use_id: null,
-      })}\n`,
-    );
+    this.#write({
+      type: "user",
+      message: { role: "user", content },
+      parent_tool_use_id: null,
+    });
+  }
+
+  #ask(request: Record<string, unknown>): void {
+    this.#write({
+      type: "control_request",
+      request_id: `ws-${++this.#asked}`,
+      request,
+    });
+  }
+
+  #write(line: unknown): void {
+    this.#process.stdin?.write(`${JSON.stringify(line)}\n`);
   }
 
   // What Claude Code asks.
@@ -409,6 +398,14 @@ export class Session implements Visitor {
       return says;
     }
     if (ask.agent_id !== undefined) return {};
+    if (event === "UserPromptSubmit") {
+      const ended = endedIn(ask.prompt);
+      if (ended === undefined) return {};
+      // It would answer where nobody listens. The conversation is told instead, and asks it in the usual way.
+      this.#notBegun++;
+      this.#guard.ended(ended.id, await saidOf(ended));
+      return { decision: "block", reason: "Workstation passes this on." };
+    }
     if (event === "PostCompact") {
       this.saved.summary = {
         text: ask.compact_summary ?? "",

@@ -26,9 +26,9 @@ test("none on: nothing", () => {
   assert.equal(wayFor(none, away), undefined);
 });
 
-test("nothing about the conversation being looked at, and no toast over one that is open", () => {
+test("nothing about the conversation being looked at, until the owner looks elsewhere", () => {
   for (const ways of [both, inApp, desktop])
     assert.equal(wayFor(ways, { here: true, onScreen: true }), undefined);
-  assert.equal(wayFor(inApp, { here: false, onScreen: true }), undefined);
+  assert.equal(wayFor(inApp, { here: false, onScreen: true }), "toast");
   assert.equal(wayFor(both, { here: false, onScreen: true }), "desktop");
 });

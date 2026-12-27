@@ -11,7 +11,13 @@ import {
 } from "electron";
 import type { Place } from "./arguments.ts";
 import { CHANNELS, type Screen, type ScreenDeed } from "./bridge.ts";
-import { isInstalled, type Step, start, status } from "./command.ts";
+import {
+  isInstalled,
+  type Status,
+  type Step,
+  start,
+  status,
+} from "./command.ts";
 import { CorePage } from "./core-page.ts";
 import { FindBar } from "./find-bar.ts";
 import { guardPage, guardSession } from "./guard.ts";
@@ -29,12 +35,19 @@ import {
   crashed,
   during,
   failed,
+  isBetween,
   looking,
   missing,
   notOpened,
   screenOf,
   stopped,
+  updating,
 } from "./screens.ts";
+
+/** How long an update may keep Core away. After that the screen offers Start, as for any Core that is stopped. */
+const UPDATES_WITHIN_MS = 15 * 60_000;
+/** How long the end of an update is waited for once Core is back: only then the desktop app is new too. */
+const ENDS_WITHIN_MS = 10_000;
 
 /** The app's own files: beside this one once it is bundled. */
 const OWN = pathToFileURL(`${__dirname}/`).href;
@@ -201,8 +214,11 @@ export class CoreWindow {
     if (this.window.isDestroyed()) return;
     this.#route = this.#page.route() ?? this.#route;
     // Core runs and its page does not come: trying on by itself would never end.
-    if (Date.now() - this.#openedAt < 5000)
-      return this.#show(failed(notOpened, problem));
+    if (Date.now() - this.#openedAt < 5000) {
+      const now = await status().catch(() => undefined);
+      if (now === undefined || !isBetween(now))
+        return this.#show(failed(notOpened, problem));
+    }
     await this.look(problem);
     const back = await this.#page.returned(
       () => this.window.isDestroyed() || this.#busy || !this.#onScreen,
@@ -218,6 +234,27 @@ export class CoreWindow {
     await this.do("start");
   }
 
+  /** Waits, with a screen that says so, while an update has Core stopped; how Workstation is after that. */
+  async #afterUpdate(first: Status): Promise<Status> {
+    let now = first;
+    this.#show(updating);
+    const since = Date.now();
+    let backAt: number | undefined;
+    while (
+      now.updating === true &&
+      !this.window.isDestroyed() &&
+      Date.now() - since < UPDATES_WITHIN_MS
+    ) {
+      // A new version that does not run well is stopped again.
+      backAt = now.core.running ? (backAt ?? Date.now()) : undefined;
+      if (backAt !== undefined && Date.now() - backAt > ENDS_WITHIN_MS) break;
+      await new Promise((done) => setTimeout(done, 1000));
+      // It may not answer in the moment that its version changes.
+      now = await status().catch(() => now);
+    }
+    return now;
+  }
+
   /** Does that; whether Core is to be started first. */
   async #mustStart(problem: unknown): Promise<boolean> {
     if (this.#busy) return false;
@@ -228,7 +265,13 @@ export class CoreWindow {
         this.#show(missing(size));
         return false;
       }
-      const now = await status();
+      let now: Status = await status();
+      if (isBetween(now)) {
+        now = await this.#afterUpdate(now);
+        if (this.window.isDestroyed()) return false;
+        // The new app opens the page itself: one change, not two.
+        if (now.core.running && this.onUpdated()) return false;
+      }
       const screen = screenOf(now, partIn(FOLDER)?.protocol ?? 0, size);
       if (screen !== undefined) {
         if (screen === stopped && this.#startsCore) return true;
@@ -279,6 +322,8 @@ export class CoreWindow {
     if (ended && deed === "install") this.onInstalled();
   }
   onInstalled: () => void = () => {};
+  /** An update is over that it waited for. True when the app opens again for it. */
+  onUpdated: () => boolean = () => false;
 
   /** Another start of the app, or a command, asked for this window. */
   come(route?: string): void {
@@ -301,6 +346,6 @@ export class CoreWindow {
   }
 
   route(): string | undefined {
-    return this.#page.route();
+    return this.#page.route() ?? this.#route;
   }
 }

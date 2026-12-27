@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Status } from "./command.ts";
-import { during, failed, missing, screenOf, stopped } from "./screens.ts";
+import {
+  during,
+  failed,
+  isBetween,
+  missing,
+  screenOf,
+  stopped,
+  updating,
+} from "./screens.ts";
 
 const status = (core: Status["core"], protocol = 1): Status => ({
   ...{ protocol, core, web: { on: true }, desktop: {} },
@@ -21,6 +29,17 @@ test("offers the one thing that helps", () => {
   assert.equal(at({ running: false }, 5), "install");
   // Without a package to install there is nothing to press but to look again.
   assert.equal(at({ running: false }), "look");
+});
+
+test("an update that has Core stopped is not a stop, and has nothing to press", () => {
+  const away = status({ installed: "1", running: false });
+  assert.equal(isBetween({ ...away, updating: true }), true);
+  // An older command does not say it.
+  assert.equal(isBetween(away), false);
+  assert.equal(screenOf(away, 1, 5), stopped);
+  const runs = status({ installed: "1", running: true });
+  assert.equal(isBetween({ ...runs, updating: true }), false);
+  assert.equal(updating.button, undefined);
 });
 
 test("a problem goes when the next try begins, and ends the progress", () => {

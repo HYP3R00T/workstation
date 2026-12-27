@@ -93,7 +93,7 @@ export function launch(
     },
   ];
   const own = {
-    // Only to hear where it saves the session.
+    // To hear where it saves the session, and to keep it from a turn of its own when something in the background ended.
     UserPromptSubmit: hook,
     PreToolUse: hook,
     PostToolUse: hook,
@@ -181,7 +181,6 @@ export function launch(
     env: {
       ...start.env,
       CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
-      CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1",
       CLAUDE_CODE_DISABLE_CRON: "1",
       CLAUDE_CODE_GOAL_CHECKIN_MINUTES: "0",
       ENABLE_TOOL_SEARCH: "true",

@@ -3,9 +3,11 @@
 //   1. Fetches a finished commit of the source into the app's own repository and lays it out in a folder for the build.
 //   2. Installs its packages, builds the page and makes the package (pack/pack.ts), then tries that: a Core of it on an
 //      empty home must answer and serve every file of the page. What runs stays as it is until all of this worked.
-//   3. Stops Core gracefully, makes a full backup, points `current` at the new version and starts it.
-//   4. If it is not healthy: points back, puts the backup in place and starts the version from before.
-//   5. Builds the desktop app of the same commit, if one is installed (desktop-build.ts).
+//   3. Gets the desktop app that the new version names, if one is installed, and leaves it beside the one that opens.
+//   4. Stops Core gracefully, makes a full backup, points `current` at the new version and starts it.
+//   5. If it is not healthy: points back, puts the backup in place and starts the version from before.
+//   6. Points to the desktop app too. A version from the source names none yet: its app is built now (desktop-build.ts).
+//   7. Removes every version but the one that runs and the one from before.
 //
 // A release is already made, so its package is fetched and tried in place of steps 1 and 2 (release-update.ts).
 //
@@ -34,7 +36,13 @@ import { finished, noUpdate } from "../worktrees/finished.ts";
 import { isApp, point, startApp, writeCommand } from "./app.ts";
 import { makeBackup } from "./backup.ts";
 import { inRepository } from "./build.ts";
-import { installedDesktop, matchDesktop, type Report } from "./desktop.ts";
+import {
+  installedDesktop,
+  matchDesktop,
+  prepareDesktop,
+  pruneDesktop,
+  type Report,
+} from "./desktop.ts";
 import { bringDesktop } from "./desktop-build.ts";
 import { allLeft, finishSwitch, keepLeft, type Left, leftOf } from "./left.ts";
 import { flushVersion, makeVersion, prepareApp, tryOut } from "./make.ts";
@@ -42,6 +50,7 @@ import { finishRestore, prepareRestore, type Restored } from "./restore.ts";
 import {
   dataFolderOf,
   fenceFor,
+  isInUse,
   type Outcome,
   type Running,
   runningCore,
@@ -49,19 +58,27 @@ import {
   tail,
 } from "./swap.ts";
 
-const KEEP = 3;
+/** How many backups made for updates stay. */
+const BACKUPS = 3;
 
-/** Removes old versions, never the one that runs or the one to go back to. */
-function prune(app: App, keep: Set<string | undefined>): void {
-  const old = readdirSync(app.versions)
-    .map((name) => join(app.versions, name))
-    .filter((folder) => !keep.has(folder))
-    .sort((a, b) =>
-      (packageIn(b)?.builtAt ?? "").localeCompare(packageIn(a)?.builtAt ?? ""),
-    );
-  const kept = [...keep].filter((folder) => folder !== undefined).length;
-  for (const folder of old.slice(Math.max(0, KEEP - kept)))
-    rmSync(folder, { recursive: true, force: true });
+/**
+ * Removes every version but the one that runs and the one `workstation back` returns to, with what tries that failed or
+ * were cut off left, and the desktop apps in the same way. One that a program still runs from goes at a later update.
+ */
+function prune(home: Home, app: App): void {
+  const keep = [versionAt(app, "current"), versionAt(app, "previous")];
+  // What the notes of the last switch name is one of the two. Were it not, it still is a way back.
+  const left = allLeft(leftOf(app))
+    .map(({ commit }) => commit)
+    .filter((commit) => !keep.some((version) => version?.commit === commit));
+  for (const name of readdirSync(app.versions)) {
+    const folder = join(app.versions, name);
+    const commit = packageIn(folder)?.commit;
+    if (keep.some((version) => version?.folder === folder)) continue;
+    if (commit !== undefined && left.includes(commit)) continue;
+    if (!isInUse(folder)) rmSync(folder, { recursive: true, force: true });
+  }
+  pruneDesktop(home);
 }
 
 type Move = {
@@ -120,7 +137,7 @@ async function move(work: Move): Promise<{ problem?: string; said: string }> {
     if (existsSync(data.root))
       backup = await makeBackup({
         ...{ home, data, into: join(home.root, "backups") },
-        ...{ kind: "update", keep: KEEP },
+        ...{ kind: "update", keep: BACKUPS },
         spare: allLeft(former).map((one) => one.backup),
       });
   } catch (error) {
@@ -227,10 +244,15 @@ async function settle(
       detail: `${what}. Workstation still runs from ${core.cwd}: stop it there, then: workstation start`,
     };
   }
+  const missing = back
+    ? undefined
+    : await prepareDesktop(home, about?.desktop, report);
   const { problem, said } = await move({
     ...{ home, app, core, from: from?.folder, to, back, data },
   });
-  if (problem !== undefined)
+  if (problem !== undefined) {
+    // One that was built here stays until an update works: trying it again needs no new build.
+    if (about?.release === true) prune(home, app);
     return {
       ...{ ok: false, step: "health", reverted: true, ...steps },
       detail: `${name} does not run here. ${problem} ${said}${
@@ -239,13 +261,15 @@ async function settle(
           : ""
       }`,
     };
-  const desktop = await matchDesktop(
-    home,
-    report,
-    known.find(({ commit }) => commit === next)?.desktop,
-  );
-  // Also what `back` leads to now.
-  prune(app, new Set([to, from?.folder, versionAt(app, "previous")?.folder]));
+  }
+  const desktop =
+    missing ??
+    (await matchDesktop(
+      home,
+      report,
+      known.find(({ commit }) => commit === next)?.desktop,
+    ));
+  prune(home, app);
   const start =
     core === undefined && !back ? " Start it: workstation start" : "";
   return {

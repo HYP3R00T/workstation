@@ -1,12 +1,18 @@
 // Installing the app and moving it, with a small stand-in for Workstation: what is built, what is tried, and the way back.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { afterAll, beforeAll, describe, test } from "vitest";
 import { fenced, openFence } from "../fence/fence.ts";
-import { readJson, versionAt } from "../storage/app.ts";
+import { readJson, versionAt, versionOf } from "../storage/app.ts";
 import { downloadOf } from "../storage/download.ts";
 import { cutAt, everyCut } from "../testing/cut-off.ts";
 import { APP, standIn } from "../testing/stand-in-app.ts";
@@ -22,6 +28,7 @@ const skip = !state.on;
 const { base, repo, home, app, notes, current, commit, stop, begin, end } =
   standIn("ws-app-");
 let one = "";
+let tried = "";
 
 describe("the app", { skip }, () => {
   beforeAll(async () => {
@@ -79,11 +86,15 @@ describe("the app", { skip }, () => {
     assert.match(failed.detail, /from before runs again.*is in/);
     assert.equal(current(), one);
     assert.equal(readFileSync(notes, "utf8"), `${was}one\n`);
+    // Kept for another try, until an update works.
+    tried = failed.to ?? "";
+    assert.notEqual(versionOf(app, tried), undefined);
   });
 
   test("goes back with the data from then, also after going back and forth", async () => {
     const two = commit("two again");
     assert.equal((await update(home)).ok, true);
+    assert.equal(versionOf(app, tried), undefined);
     const then = readFileSync(notes, "utf8").replace(/two again\n$/, "");
     commit("no-start");
     assert.equal((await update(home)).ok, false);
@@ -235,7 +246,12 @@ describe("the app", { skip }, () => {
   });
 
   test("an update that returns by itself, cut off anywhere, comes back to what ran", async () => {
-    const older = earlier();
+    const older = earlier() ?? "";
+    // Going back, as is checked after most cuts, leaves two others, so this one is put back for the next.
+    const olderAt = join(app.versions, older.slice(0, 12));
+    const aside = join(base, "older");
+    const copy = { recursive: true, verbatimSymlinks: true };
+    cpSync(olderAt, aside, copy);
     commit("no-start");
     const was = lefts();
     await everyCut(
@@ -256,12 +272,9 @@ describe("the app", { skip }, () => {
       "kill",
       async () => {
         await stop();
+        if (!existsSync(olderAt)) cpSync(aside, olderAt, copy);
         await finishSwitch(app);
-        await point(
-          app,
-          join(app.versions, one.slice(0, 12)),
-          older && join(app.versions, older.slice(0, 12)),
-        );
+        await point(app, join(app.versions, one.slice(0, 12)), olderAt);
         assert.equal(await startApp(home), undefined);
       },
     );

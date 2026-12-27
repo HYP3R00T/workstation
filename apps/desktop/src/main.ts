@@ -58,19 +58,28 @@ function open(place: Place): void {
     isQuitting = false;
   };
   made.onInstalled = () => void settleIn();
+  made.onUpdated = () => {
+    if (newer() === undefined) return false;
+    startAgain();
+    return true;
+  };
 }
 
+/** The other version of the app that opens next, if there is one. */
+const newer = (): string | undefined => {
+  const next = nextVersion()?.version;
+  return IS_INSTALLED && next !== VERSION ? next : undefined;
+};
+
 const about = (): AboutApp => {
-  const next = nextVersion();
+  const next = newer();
   return {
     version: VERSION,
     acceleration: {
       now: accelerated,
       next: settings().acceleration,
     },
-    ...(IS_INSTALLED && next !== undefined && next.version !== VERSION
-      ? { newer: next.version }
-      : {}),
+    ...(next === undefined ? {} : { newer: next }),
   };
 };
 const tellAbout = () => shown?.contents.send(CHANNELS.aboutChanged, about());

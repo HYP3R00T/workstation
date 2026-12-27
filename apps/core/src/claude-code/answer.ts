@@ -7,7 +7,8 @@ import {
   type Model,
 } from "../engine/ai.ts";
 import { shownAs } from "./names.ts";
-import type { Said, Session } from "./session.ts";
+import type { Said } from "./said.ts";
+import type { Session } from "./session.ts";
 
 type Usage = {
   input_tokens?: number;

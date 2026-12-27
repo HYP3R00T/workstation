@@ -7,9 +7,10 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { test } from "vitest";
 import type { Logger } from "../logging/logger.ts";
 import { Door } from "./door.ts";
+import type { Guard } from "./guard.ts";
 import type { Start } from "./launch.ts";
 import { SavedSessions } from "./saved.ts";
-import { type Guard, Session } from "./session.ts";
+import { Session } from "./session.ts";
 
 const FAKE = join(import.meta.dirname, "../testing/fake-claude.ts");
 

@@ -2,7 +2,7 @@
 // pointer rested on, shows at once and reads its answer anew behind that. useFetched (use-fetched.ts) goes by it, and
 // `ahead` (ahead.ts) fills it before a click.
 
-type Kept = { text: string; value: unknown; at: number };
+type Kept = { text: string; value: unknown; at: number; askedAt: number };
 
 /** How long an answer may stand in for a fresh one. */
 const KEEP_MS = 60_000;
@@ -37,6 +37,7 @@ export function keptAnswer(url: string | undefined): Kept | undefined {
 /** Reads `url` now; undefined when Core gave no answer. */
 export async function readAnswer(url: string): Promise<Kept | undefined> {
   const asked = changes;
+  const askedAt = Date.now();
   const response = await fetch(url).catch(() => undefined);
   const text = response?.ok
     ? await response.text().catch(() => undefined)
@@ -48,6 +49,7 @@ export async function readAnswer(url: string): Promise<Kept | undefined> {
     // The same object for the same answer, so that nothing is drawn again for it.
     value: before?.text === text ? before.value : (JSON.parse(text) as unknown),
     at: Date.now(),
+    askedAt,
   };
   if (asked === changes) keep(url, answer);
   return answer;

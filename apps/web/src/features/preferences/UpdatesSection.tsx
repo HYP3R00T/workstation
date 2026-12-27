@@ -98,7 +98,7 @@ function Updates({ version }: { version: string | undefined }) {
   const [busy, setBusy] = useState(false);
   const shown =
     check !== undefined && check.at > (fetched.value?.at ?? 0)
-      ? { ...fetched.value, ...check }
+      ? { ...fetched.value, ...check, running: fetched.running }
       : fetched.value;
   const ask = async (path: string) => {
     setBusy(true);
@@ -116,7 +116,7 @@ function Updates({ version }: { version: string | undefined }) {
     fetched.reload();
   };
   const update = useUpdate(shown, reload);
-  const running = shown?.running === true;
+  const { running } = fetched;
   const last = shown?.last;
   const text = running
     ? UPDATING

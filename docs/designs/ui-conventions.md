@@ -29,6 +29,9 @@ The chat shows what the owner wrote and what the agent answered. How it got ther
 - **What is an answer** (`isAnswer` in `features/chat/activity.ts`). The provider's own mark on a text counts first (`phase`, which OpenAI's models send). Without one, a text that ends the turn is the answer, and a text with a step after it says what that step is for: it is the heading of those steps in the panel. A text over 300 characters is always in the chat, whatever follows, and once shown it stays.
 - **The owner's own messages** (`features/chat/UserMessage.tsx`, one for every chat) show their first 8 lines and Show more, since what they come back for is the answer. A text folds only when that hides more than two lines. A search that finds a word in the hidden part opens it. Copy, Save as a prompt and Edit stand under the bubble, so they take nothing of its width.
 - **While it works** nobody can know yet whether a short text is the answer, so it is not shown in the chat until the turn ends. The line says what happens now, in the agent's words for the step where it gave some.
+- **The line never shows a command.** One that says nothing of itself is named by what the agent said before it, or is "Running a command". The command is in Activity.
+- **A message written while it works** stands in the chat at once, under what the agent does: On its way until the agent reads it, then Read just now. Enter sends it into the work; Alt+Enter, or the button beside Stop, keeps it until the answer is there, and Send now changes that. Take back removes either. There is no switch to look for (Rajesh, 2026-12-27).
+- **Reports from projects** are one row where they follow each other, "Shop finished 2 tasks", and open to say what was done. One that is blocked stays open. A limit that is over is one quiet line that says until when it was.
 - **Always in the chat**: questions, cards, widgets, runs, files made to be looked at, and an error or a stop that ended the turn. When an answer was stopped before it was written, the last thing said stands in its place.
 - **The panel** follows the newest answer until an older one's line is pressed. It groups the steps under what the agent said, and filters them by kind, failures first. A failed step shows the line that says why. Opened, a step has its whole input and output: what the view cuts is loaded from Core, and nothing is dropped from what is stored.
 - **Time** runs from the owner's message to the end of the answer. What of it was spent waiting for the owner is said beside it in the panel. A page that was open learns when each step ended from the event `finished`, since a step is sent while its work still goes on.
@@ -49,8 +52,9 @@ Below 900px a list and the page chosen from it take turns in the main area, neve
 ## Telling the owner something
 
 - What came of an action the owner just took, or happened elsewhere meanwhile, is a toast: `notify` in `state/notice.ts`, drawn by `components/Toasts.tsx` over the foot of the window on the right. It has one action at most. It goes after 8 seconds, or stays (`stays`) while it needs the owner.
-- News nobody asked for (a conversation asks something, fails or finishes; a new version waits for a restart) goes through `tell` in `state/notifications.ts`, which follows Preferences, Behaviour: in the app, on the desktop, both or neither. With both on, a toast comes while the window is in front and a notification of the computer while it is not. A conversation on screen tells nothing.
-- A toast is never the only place: the Inbox, the count in the status bar and "App update ready" keep what it said. A question's toast goes when the question is answered or opened.
+- News nobody asked for (a conversation asks something, fails or finishes; a new version waits for a restart) goes through `tell` in `state/notifications.ts`, which follows Preferences, Behaviour: in the app, on the desktop, both or neither. With both on, a toast comes while the window is in front and a notification of the computer while it is not. It says who and what: the question itself, why it failed, or how the answer begins (`lastAnswer`), never only that something ended. A conversation on screen tells nothing while the window is in front.
+- A toast is never the only place. News stays under the bell in the status bar (`app/Notices.tsx`, `state/notice-list.ts`), with the same button, until the owner clears it, closes its toast, opens what it is about or answers it. A version that waits stays there also when its toast is closed. The bell is what happened, the Inbox what needs the owner: clearing a question or a failure under the bell leaves it in the Inbox.
+- A toast's time stands still while the window is not in front. A question's toast stays until the question is answered or opened.
 - Work that runs and cannot be measured, such as an update, shows the turning `Spinner` in place of its icon wherever it is named. Icons that turn while work runs also turn with Animations set to Reduced: standing still, they would say that nothing happens.
 
 ## The same icon for the same action
@@ -58,7 +62,7 @@ Below 900px a list and the page chosen from it take turns in the main area, neve
 | Action                          | Icon                          |
 | ------------------------------- | ----------------------------- |
 | Send, stop, continue            | `ArrowUp`, `Square`, `Play`   |
-| Steer, queue                    | `CornerDownRight`, `ListPlus` |
+| Send after this answer          | `ListPlus`                    |
 | Withdraw, close, remove an item | `X`                           |
 | Delete for good                 | `Trash2`                      |
 | Back to the default             | `RotateCcw`                   |

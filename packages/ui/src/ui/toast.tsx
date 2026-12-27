@@ -179,7 +179,11 @@ function ToastIcon({ type }: { type: string | undefined }) {
   );
 }
 
-function ToastList() {
+function ToastList({
+  onDismiss,
+}: {
+  onDismiss?: ((id: string) => void) | undefined;
+}) {
   const { toasts } = ToastPrimitive.useToastManager();
 
   return toasts.map((toastItem) => (
@@ -191,7 +195,7 @@ function ToastList() {
           <ToastDescription />
         </div>
         <ToastAction />
-        <ToastClose />
+        <ToastClose onClick={() => onDismiss?.(toastItem.id)} />
       </ToastContent>
     </Toast>
   ));
@@ -201,17 +205,20 @@ function Toaster({
   children,
   toastManager = toast,
   className,
+  onDismiss,
   ...props
 }: ToastPrimitive.Provider.Props & {
   /** Where the toasts stand. */
   className?: string;
+  /** The person closed one with its button: it did not just run out. */
+  onDismiss?: (id: string) => void;
 }) {
   return (
     <ToastProvider toastManager={toastManager} {...props}>
       {children}
       <ToastPortal>
         <ToastViewport className={className}>
-          <ToastList />
+          <ToastList onDismiss={onDismiss} />
         </ToastViewport>
       </ToastPortal>
     </ToastProvider>
@@ -229,6 +236,7 @@ export {
   ToastContent,
   ToastDescription,
   Toaster,
+  ToastIcon,
   ToastPortal,
   ToastProvider,
   ToastTitle,

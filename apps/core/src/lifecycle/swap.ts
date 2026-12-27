@@ -5,6 +5,7 @@ import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import {
   mkdirSync,
   openSync,
+  readdirSync,
   readFileSync,
   readlinkSync,
   utimesSync,
@@ -54,6 +55,19 @@ export const alive = (pid: number) => {
     return false;
   }
 };
+
+/** Whether a program from this folder runs, such as a Node of a version from before. */
+export function isInUse(folder: string): boolean {
+  if (process.platform !== "linux") return false;
+  return readdirSync("/proc").some((pid) => {
+    if (!/^\d+$/.test(pid)) return false;
+    try {
+      return readlinkSync(`/proc/${pid}/exe`).startsWith(`${folder}/`);
+    } catch {
+      return false;
+    }
+  });
+}
 
 /** Opens the fence for a program that runs apart from Core. Before the first `git`. */
 export async function fenceFor(home: Home): Promise<void> {

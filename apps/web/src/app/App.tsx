@@ -477,7 +477,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
               />
               <WindowCommands conversation={conversation} />
               <ConversationNews
-                conversations={workspace?.conversations}
+                workspace={workspace}
                 main={board === undefined ? conversation.selected : undefined}
                 side={board === undefined ? side : undefined}
                 studioChat={studioView && studioChat}

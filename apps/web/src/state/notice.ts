@@ -48,3 +48,5 @@ export function notify({
 }
 
 export const takeBack = (id: string): void => toast.close(id);
+
+export const takeBackAll = (): void => toast.close();

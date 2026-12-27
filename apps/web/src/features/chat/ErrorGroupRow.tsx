@@ -131,3 +131,15 @@ export function ErrorGroupRow({
     </Collapsible>
   );
 }
+
+/** A limit that ended an answer, once the conversation went on: when it was, and nothing to do about it. */
+export function PassedLimit({ text }: { text: string }) {
+  const until = /\bresets (?:at )?([^(·.]+)/i.exec(text)?.[1]?.trim();
+  return (
+    <p className="flex items-center gap-2 text-sm text-muted-foreground">
+      <ClockIcon className="size-4 shrink-0" />
+      Paused by the account's limit
+      {until === undefined ? "" : ` until ${until}`}
+    </p>
+  );
+}

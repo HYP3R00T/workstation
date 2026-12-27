@@ -18,8 +18,8 @@ import {
 import { type ReactNode, useEffect, useState } from "react";
 import { Markdown } from "@/components/Markdown.tsx";
 import { call } from "@/lib/api.ts";
-import { createStore } from "@/lib/store.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
+import { heardOfUpdate, startUpdating, updating } from "@/state/updating.ts";
 
 /** What there is to move to, in a few words. */
 export const newerText = ({ latest }: UpdateCheck) =>
@@ -29,22 +29,31 @@ export const newerText = ({ latest }: UpdateCheck) =>
 export const UPDATING =
   "Getting the new version ready and trying it. Then Workstation restarts.";
 
-/** Whether an update runs, for every place that shows one: when one of them learns it, the others look at once. */
-const updating = createStore(false);
+/** How long Core may give no answer during an update before that is no update any more. */
+const GIVES_UP_MS = 10 * 60_000;
 
-/** What Core last found, read every `idle` ms, and often while an update runs; `again` as in `useFetched`. */
+const heard = ({ running }: UpdateCheck, askedAt: number) =>
+  heardOfUpdate(running === true, askedAt);
+
+/**
+ * What Core last found, read every `idle` ms, and often while an update runs; `again` as in `useFetched`. Whether one
+ * runs is the same everywhere at every moment (state/updating.ts), also in `value`.
+ */
 export function useUpdateCheck(again = "", idle = 60_000) {
   const running = updating.use();
   const check = useFetched<UpdateCheck>(
     "/api/about/updates",
     running ? Math.min(idle, 5_000) : idle,
     `${again} ${running}`,
+    heard,
   );
-  const { value } = check;
+  const { value, failed } = check;
   useEffect(() => {
-    if (value !== undefined) updating.set(value.running === true);
-  }, [value]);
-  return check;
+    if (!running || !failed) return;
+    const timer = setTimeout(() => updating.set(false), GIVES_UP_MS);
+    return () => clearTimeout(timer);
+  }, [running, failed]);
+  return { ...check, running, value: value && { ...value, running } };
 }
 
 export function useUpdate(
@@ -60,21 +69,17 @@ export function useUpdate(
   problem: string | undefined;
 } {
   const [reading, setReading] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
   const running = update?.running === true;
   const { release, notes, latest } = update ?? {};
   const start = async () => {
-    setBusy(true);
-    const refused = await call("POST", "/api/about/update");
-    setProblem(refused);
-    setBusy(false);
-    if (refused === undefined) updating.set(true);
+    setProblem(undefined);
+    setProblem(await startUpdating(() => call("POST", "/api/about/update")));
     reload();
   };
   const updateButton = (
-    <Button size="sm" disabled={busy || running} onClick={() => void start()}>
-      {busy || running ? <Spinner /> : <ArrowUpCircleIcon />}
+    <Button size="sm" disabled={running} onClick={() => void start()}>
+      {running ? <Spinner /> : <ArrowUpCircleIcon />}
       {running ? "Updating" : "Update"}
     </Button>
   );

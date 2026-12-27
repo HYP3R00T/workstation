@@ -5,12 +5,14 @@ import { keptAnswer, readAnswer, shareAnswer } from "./kept.ts";
 /**
  * `url`'s JSON, read now, when `again` changes and, with `every` (ms), that often while the page is visible; `reload`
  * reads it at once. The last answer stays until the next one, also when the page was left and is opened again soon.
- * Undefined until the first, and for no `url`; `failed` while the last read got no answer.
+ * Undefined until the first, and for no `url`; `failed` while the last read got no answer. `onAnswer` is told of every
+ * answer, also one that says the same again, with when it was asked for.
  */
 export function useFetched<T>(
   url: string | undefined,
   every = 0,
   again?: unknown,
+  onAnswer?: (value: T, askedAt: number) => void,
 ): { value: T | undefined; failed: boolean; reload: () => void } {
   const [state, setState] = useState<
     { url: string; text: string; value: T } | undefined
@@ -23,7 +25,7 @@ export function useFetched<T>(
     const kept = shownOf<T>(url);
     if (kept !== undefined) setState(kept);
   }
-  // biome-ignore lint/correctness/useExhaustiveDependencies: tick and again ask for a fresh read.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: tick and again ask for a fresh read; onAnswer is not one to.
   useEffect(() => {
     if (url === undefined) return;
     let live = true;
@@ -33,6 +35,7 @@ export function useFetched<T>(
       setFailed(answer === undefined);
       if (answer === undefined) return;
       const { text, value } = answer;
+      onAnswer?.(value as T, answer.askedAt);
       setState((before) =>
         before?.url === url && before.text === text
           ? before

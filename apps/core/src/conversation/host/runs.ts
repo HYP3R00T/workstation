@@ -55,6 +55,11 @@ export class Runs extends HostPart {
   readonly #editTurns = new Set<string>();
   /** Why each conversation's last run ended without an answer, read from Durable when it stops being busy. */
   readonly failures = new Map<number, string>();
+  /** Each conversation's newest finished answer, for what a notification says of it. */
+  readonly #lastAnswers = new Map<
+    number,
+    NonNullable<ConversationInfo["lastAnswer"]>
+  >();
   /** The task graph as clients see it, and its JSON, to publish only changes. */
   tasks: TaskInfo[] = [];
   /** When this process first saw each live task, for how long it has run. */
@@ -254,10 +259,20 @@ export class Runs extends HostPart {
         .catch((error: unknown) =>
           this.env.log.warn("could not write an answer's row", { error }),
         );
-      if (log === undefined || stored === undefined) return;
+      if (stored === undefined) return;
       const last = answersIn(
         (await this.host.channels.page(id, undefined, 20)).items,
       ).at(-1);
+      // An older one is still the newest after a run that wrote none, such as a summary of older messages.
+      if (
+        failure === undefined &&
+        last !== undefined &&
+        last.at >= (since ?? 0)
+      ) {
+        this.#lastAnswers.set(id, { at: last.at, text: last.text ?? "" });
+        this.store.publish();
+      }
+      if (log === undefined) return;
       // Nothing was written, such as a summary of older messages: not an answer.
       if (last === undefined && failure === undefined) return;
       const why = failure === undefined ? undefined : inWords(failure);
@@ -375,10 +390,13 @@ export class Runs extends HostPart {
     | "waitsForMemory"
     | "failure"
     | "stopped"
+    | "lastAnswer"
   > {
     const activity = this.busy.has(id) ? this.activity.get(id) : undefined;
     const ended = this.busy.has(id) ? undefined : this.failures.get(id);
+    const lastAnswer = this.#lastAnswers.get(id);
     return {
+      ...(lastAnswer === undefined ? {} : { lastAnswer }),
       ...(this.host.workerRuns.queued(id) ? { queued: true } : {}),
       ...(this.host.workerRuns.waitsForMemory(id)
         ? { waitsForMemory: true }

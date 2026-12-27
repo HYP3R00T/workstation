@@ -1,57 +1,101 @@
-// What deserves a notification: a conversation that starts waiting on you, fails, or finishes. Read by comparing each
-// conversation's run state now with the one seen before, so a state that was already there when the page loaded
-// never notifies.
-import type { ConversationInfo } from "@workstation/protocol";
-import { failureText, type RunState, runState } from "./run-state.ts";
+// What deserves a notification: a question for you, and a conversation that fails, stops or finishes, each with what it
+// asks or says. Read by comparing the workspace now with the one seen before, so what was already there when the page
+// loaded never notifies.
+import type { ConversationInfo, Workspace } from "@workstation/protocol";
+import { failureText, runState } from "./run-state.ts";
 
-type Alert = {
-  id: number;
-  kind: "waiting" | "failed" | "finished";
+export type Alert = {
+  /** The conversation it is about, which it opens. */
+  conversation: number;
+  kind: "question" | "failed" | "stopped" | "finished";
+  /** The question's key, while it is one. */
+  question?: string;
   title: string;
   body: string;
 };
 
-/** Each conversation's run state, by id. */
-export type Seen = ReadonlyMap<number, RunState["kind"]>;
+type Told = Pick<Workspace, "conversations" | "questions">;
 
-export function seenOf(conversations: readonly ConversationInfo[]): Seen {
-  return new Map(
-    conversations.map((item) => [item.id, runState(item, false).kind]),
-  );
+/** What was there at the last look. */
+export type Seen = {
+  conversations: ReadonlyMap<
+    number,
+    { failed: boolean; stopped: boolean; answeredAt: number | undefined }
+  >;
+  /** The questions that wait on you, by key. */
+  questions: ReadonlySet<string>;
+};
+
+const isFailed = (conversation: ConversationInfo) =>
+  runState(conversation, false).kind === "failed";
+
+export function seenOf({ conversations, questions = [] }: Told): Seen {
+  return {
+    conversations: new Map(
+      conversations.map((item) => [
+        item.id,
+        {
+          failed: isFailed(item),
+          stopped: item.stopped === true,
+          answeredAt: item.lastAnswer?.at,
+        },
+      ]),
+    ),
+    questions: new Set(
+      questions
+        .filter((item) => item.state === "pending")
+        .map((item) => item.key),
+    ),
+  };
 }
 
-/** The alerts for what changed between `before` and `conversations`; none on the first look. */
-export function alertsFor(
-  before: Seen | undefined,
-  conversations: readonly ConversationInfo[],
-): Alert[] {
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** The alerts for what changed between `before` and now; none on the first look. */
+export function alertsFor(before: Seen | undefined, now: Told): Alert[] {
   if (before === undefined) return [];
   const alerts: Alert[] = [];
-  for (const conversation of conversations) {
-    const was = before.get(conversation.id);
+  for (const { key, state, conversationId, origin, title } of now.questions ??
+    [])
+    if (state === "pending" && !before.questions.has(key))
+      alerts.push({
+        conversation: conversationId,
+        kind: "question",
+        question: key,
+        title: `${origin.title} asks`,
+        body: title,
+      });
+  for (const conversation of now.conversations) {
+    const { id, title, failure, stopped, lastAnswer } = conversation;
+    const was = before.conversations.get(id);
     if (was === undefined) continue;
-    const state = runState(conversation, false);
-    const title = conversation.title;
-    if (state.kind === "waiting" && was !== "waiting")
+    if (isFailed(conversation)) {
+      if (!was.failed)
+        alerts.push({
+          conversation: id,
+          kind: "failed",
+          title: `${title} failed`,
+          body: capital(failureText(failure ?? "")),
+        });
+    } else if (stopped === true) {
+      if (!was.stopped)
+        alerts.push({
+          conversation: id,
+          kind: "stopped",
+          title: `${title} stopped`,
+          body: "It was stopped before it finished.",
+        });
+    } else if (
+      // Core reads the answer a moment after the work ends, so the answer is what tells, not the end.
+      !conversation.busy &&
+      lastAnswer !== undefined &&
+      lastAnswer.at !== was.answeredAt
+    )
       alerts.push({
-        id: conversation.id,
-        kind: "waiting",
-        title,
-        body: "Waiting for your answer.",
-      });
-    else if (state.kind === "failed" && was !== "failed")
-      alerts.push({
-        id: conversation.id,
-        kind: "failed",
-        title,
-        body: `Failed: ${failureText(state.reason)}`,
-      });
-    else if (state.kind === "idle" && was === "working")
-      alerts.push({
-        id: conversation.id,
+        conversation: id,
         kind: "finished",
-        title,
-        body: conversation.stopped === true ? "Stopped." : "Finished.",
+        title: `${title} finished`,
+        body: lastAnswer.text || "It wrote nothing.",
       });
   }
   return alerts;
