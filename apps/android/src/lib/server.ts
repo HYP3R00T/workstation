@@ -72,7 +72,9 @@ async function ask<T>(
         (value as { error?: string } | undefined)?.error ??
         `Workstation answered ${response.status}.`,
     };
-  } catch {
+  } catch (error) {
+    // Only in the phone's log: what it says helps nobody on screen.
+    console.warn(`${method} ${path.split("?")[0]}: ${String(error)}`);
     return { ok: false, status: 0, problem: NO_ANSWER };
   } finally {
     clearTimeout(timer);

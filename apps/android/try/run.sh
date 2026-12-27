@@ -19,8 +19,16 @@ adb reverse tcp:7431 tcp:7431
 adb install "$apk"
 adb shell cmd uimode night yes
 adb logcat -c
-maestro test "$here/flow.yaml" || {
-  adb logcat -d -s ReactNative:V ReactNativeJS:V AndroidRuntime:E > app.log
-  adb exec-out screencap -p > failed.png
-  exit 1
-}
+maestro test "$here/flow.yaml" && exit
+adb exec-out screencap -p > failed.png
+{
+  echo "== The app"
+  adb logcat -d -s ReactNative:V ReactNativeJS:V AndroidRuntime:E unknown:W OkHttp:V
+  echo "== The computer"
+  cat computer.log
+  echo "== On screen"
+  adb shell uiautomator dump /sdcard/screen.xml
+  adb exec-out cat /sdcard/screen.xml |
+    grep -oE ' (text|content-desc|bounds)="[^"]+"' | tail -n 80
+} | tee failed.log
+exit 1
