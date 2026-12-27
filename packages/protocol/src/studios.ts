@@ -389,6 +389,8 @@ export const StudioSelection = z.object({
 export const PAGE_STUDIO = ".page";
 /** Stands for the owner's own widgets; `screen` is then the widget. */
 export const WIDGET_STUDIO = ".widget";
+/** Stands for an artifact; `screen` is then its title, version and file. */
+export const ARTIFACT_STUDIO = ".artifact";
 
 export type StudioSelection = z.infer<typeof StudioSelection>;
 

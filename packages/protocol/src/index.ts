@@ -5,6 +5,7 @@ export * from "./about.ts";
 export * from "./activity.ts";
 export * from "./agent-defs.ts";
 export * from "./agents.ts";
+export * from "./artifacts.ts";
 export * from "./base.ts";
 export * from "./cards.ts";
 export * from "./changes.ts";

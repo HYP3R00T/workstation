@@ -75,12 +75,7 @@ async function look(
   words: string;
   picture: string;
 }> {
-  await page.send("Network.setCookie", {
-    ...visit.cookie,
-    url: visit.url,
-    httpOnly: true,
-    sameSite: "Strict",
-  });
+  await signIn(page, visit);
   await page.open(`${visit.url}/${address}`);
   const notes: string[] = [];
   const times: string[] = [];
@@ -139,6 +134,21 @@ async function look(
 /** Looks one after another: a browser takes a few hundred megabytes. */
 let turn: Promise<unknown> = Promise.resolve();
 
+export function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  const run = turn.then(work);
+  turn = run.catch(() => {});
+  return run;
+}
+
+/** Signs the browser in for this look. */
+export const signIn = (page: Page, { cookie, url }: Visit): Promise<void> =>
+  page.send("Network.setCookie", {
+    ...cookie,
+    url,
+    httpOnly: true,
+    sameSite: "Strict",
+  });
+
 /** Looks once, when the looks before it are done. `sight` may refuse instead, with the reason. */
 export async function takeALook(
   visit: (() => Promise<Visit>) | undefined,
@@ -149,7 +159,7 @@ export async function takeALook(
     return refusal(
       "This Workstation runs without its web app, so there is no screen to look at.",
     );
-  const run = turn.then(async () => {
+  const run = inTurn(async () => {
     const at = sight();
     if ("why" in at) return refusal(at.why);
     const signedIn = await visit();
@@ -193,7 +203,6 @@ export async function takeALook(
       await signedIn.leave();
     }
   });
-  turn = run.catch(() => {});
   try {
     return await run;
   } catch (error) {

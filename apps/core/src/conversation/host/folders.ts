@@ -172,6 +172,29 @@ export class Folders extends HostPart {
     return real;
   }
 
+  /** Where a conversation's agent keeps working files. */
+  scratchOf(id: number): string {
+    const conversation = this.store.stored(this.store.state, id);
+    const { project } = projectOf(this.store.state, conversation);
+    return project !== undefined
+      ? projectScratch(this.store.root(), project.name)
+      : join(conversation.folder ?? this.store.root(), "scratch");
+  }
+
+  /** The real path of a file an agent made to be looked at: where it works, or in the Workstation folder. */
+  async madeFile(id: number, path: string): Promise<string | undefined> {
+    const { state } = this.store;
+    const works = this.folderOf(state, this.store.stored(state, id));
+    return projectFilePath(
+      [
+        ...(works === undefined ? [] : [works]),
+        ...this.#fileFolders({ conversation: id }),
+        this.store.root(),
+      ],
+      path.replace(/^~(?=\/)/, this.env.skills.userHome),
+    );
+  }
+
   /** The folders the global coordinator works in. */
   async workspaceFolders(): Promise<WorkspaceFolders> {
     const folders = await Promise.all(

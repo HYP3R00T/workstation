@@ -45,6 +45,10 @@ export const REQUESTS: Request[] = [
     reach: ["search_conversations"],
     real: true,
   },
+  {
+    say: "Show me a mock-up of the booking page, only to look at",
+    reach: ["show_artifact", "artifact"],
+  },
   { say: "Draw a picture of a lighthouse", reach: ["generate_image"] },
   { say: "Which models can I use?", reach: ["list_models"], real: true },
   {

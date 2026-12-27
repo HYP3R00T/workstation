@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { CoreReport, InboxItem, TaskInfo } from "./activity.ts";
+import { Artifact } from "./artifacts.ts";
 import { ConversationId } from "./base.ts";
 import { ConversationInfo } from "./conversations.ts";
 import { CoordinatorProfile } from "./coordinator.ts";
@@ -90,6 +91,15 @@ export const ServerEvent = z.discriminatedUnion("type", [
   z.object({ type: z.literal("widgets"), state: WidgetState }),
   /** The data of one of the owner's widgets: at first, and on each change. */
   z.object({ type: z.literal("widget"), id: z.string(), data: z.json() }),
+  /** The artifacts: at first, and on each change. */
+  z.object({ type: z.literal("artifacts"), list: z.array(Artifact) }),
+  /** An agent showed one just now. `open`: also to someone who does not look at it yet. */
+  z.object({
+    type: z.literal("artifact-shown"),
+    id: z.string(),
+    conversationId: z.number().int(),
+    open: z.boolean(),
+  }),
   /** New sign-ins that wait to be allowed, and browsers that ask for one, for a window that may: at first, and on each change. */
   z.object({
     type: z.literal("sign-ins"),

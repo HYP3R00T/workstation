@@ -2,13 +2,17 @@
 // they have an origin of their own, no network and no way to the app or its session.
 import { SCROLLBARS } from "../shared/scrollbars.ts";
 
-export const apartHeaders = (scripts: boolean): Record<string, string> => ({
+export const apartHeaders = (
+  scripts: boolean,
+  /** Its forms tell its own scripts what was filled in; they still send nothing. */
+  forms = false,
+): Record<string, string> => ({
   "x-frame-options": "SAMEORIGIN",
   // Also what a content policy does not hold: calls between browsers, and names that are looked up, in a browser that knows
   // this header (Chromium since 152).
   "connection-allowlist": "()",
   "x-dns-prefetch-control": "off",
-  "content-security-policy": `${scripts ? "sandbox allow-scripts" : "sandbox"}; default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; frame-ancestors 'self'${scripts ? "; script-src 'unsafe-inline'" : ""}`,
+  "content-security-policy": `${scripts ? "sandbox allow-scripts" : "sandbox"}${forms ? " allow-forms" : ""}; default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; form-action 'none'; frame-ancestors 'self'${scripts ? "; script-src 'unsafe-inline'" : ""}`,
 });
 
 /** The same for the page a studio's screens run in: its own files come from the app, and nothing else reaches

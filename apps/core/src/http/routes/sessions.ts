@@ -123,6 +123,7 @@ export function sessionsRoutes({
       options.subscriptions.subscribe(() => send({ type: "plans" })),
     );
     stream.onClose(options.widgets.subscribe(send));
+    stream.onClose(options.artifacts.subscribe(send));
     const signIns = () => {
       const may = auth.mayAnswer(c.session);
       const mine = may ? auth.waiting() : [];

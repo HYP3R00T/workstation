@@ -21,6 +21,7 @@ How Workstation works and why it is that way. Each page describes what is there 
 | [The app and its parts](parts.md)             | The package, the command, and what a desktop app or an installer goes by                                |
 | [Hooks](hooks.md)                             | Files that act at a moment of a conversation: the format, the owner's yes, what happens when one breaks |
 | [Widgets](widgets.md)                         | Where widgets come from and who draws them                                                              |
+| [Artifacts](artifacts.md)                     | Pages agents make to look at, their versions, what is kept and when it goes                             |
 | [Sound](media.md)                             | Engines for speech to text and back, dictation, video, their cost                                       |
 | [Studios](studios.md)                         | What a studio is, its two parts, what it may reach, reloading, what is not built                        |
 | [UI conventions](ui-conventions.md)           | Icons, wayfinding, sizes, text levels, contrast                                                         |

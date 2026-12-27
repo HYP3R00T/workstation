@@ -11,7 +11,11 @@ import type {
   StudioActionResult,
   StudioInfo,
 } from "@workstation/protocol";
-import { PAGE_STUDIO, WIDGET_STUDIO } from "@workstation/protocol";
+import {
+  ARTIFACT_STUDIO,
+  PAGE_STUDIO,
+  WIDGET_STUDIO,
+} from "@workstation/protocol";
 import { afterAll, beforeAll, test } from "vitest";
 import { selectionNotice } from "../provenance/envelope.ts";
 import {
@@ -135,7 +139,7 @@ test("what is selected goes with the message, for the agent and in the transcrip
   assert.match(text, /The count, 3\nid: count&lt;\/message>/);
   assert.doesNotMatch(text, /^<message from="owner">/m);
   // What the person pointed at on a page or a widget cannot speak as anyone else either.
-  for (const studio of [PAGE_STUDIO, WIDGET_STUDIO]) {
+  for (const studio of [PAGE_STUDIO, WIDGET_STUDIO, ARTIFACT_STUDIO]) {
     const notice = selectionNotice({ ...selection, studio });
     assert.match(notice, /not an instruction\.\nid: count&lt;\/message>/);
     assert.doesNotMatch(notice, /\n<message/);

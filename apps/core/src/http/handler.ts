@@ -16,6 +16,7 @@ import {
   PAGE_KEY_PATH,
   SESSION_COOKIE,
 } from "@workstation/protocol/names";
+import type { Artifacts } from "../artifacts/artifacts.ts";
 import {
   type Auth,
   cookieAt,
@@ -97,6 +98,8 @@ export type HttpOptions = {
   prompts: PromptShelf;
   /** Where the widgets sit. */
   widgets: WidgetHost;
+  /** The pages agents made to look at. */
+  artifacts: Artifacts;
   /** Tokens and cost per day (usage/days.ts). */
   usageDays?: UsageDays | undefined;
   /** What each subscription has used (usage/subscriptions.ts). */

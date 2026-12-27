@@ -14,7 +14,7 @@ import {
   type Harness,
 } from "../../engine/durable.ts";
 import { prompts } from "../../prompts/registry.ts";
-import { selectionNotice } from "../../provenance/envelope.ts";
+import { newsNotice, selectionNotice } from "../../provenance/envelope.ts";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { AskSignal, answerKey } from "../../tools/ask.ts";
 import type { Channel } from "../channel.ts";
@@ -28,6 +28,9 @@ import { fromStudio } from "./studio-work.ts";
 export class HookRefusal extends WorkspaceError {}
 
 export class Messages extends HostPart {
+  /** What an agent is told beside the next message to its conversation: something the owner did that it did not see. */
+  readonly news = new Map<number, string>();
+
   /**
    * Sends a message from `from` (the owner, an agent, a schedule): every caller says who is speaking, and the model
    * gets the text in that envelope. The first message titles a conversation that has no title yet.
@@ -62,6 +65,8 @@ export class Messages extends HostPart {
       hash.ask === undefined ? plain : askMessage(hash.ask, plain ?? hash.text);
     await this.host.workerPlaces.ready(id);
     await this.host.config.prepare(channel.conversation);
+    const news = this.news.get(id);
+    if (news !== undefined) notices.push(newsNotice(news));
     const files = await this.host.folders.keepFiles(id, message.files ?? []);
     const result = await channel.send(
       message,
@@ -73,6 +78,7 @@ export class Messages extends HostPart {
         : [...notices, selectionNotice(message.selection)],
       files,
     );
+    this.news.delete(id);
     this.env.tools.waits.messageCame(id);
     // The owner wrote in the chat while a question waited: in a conversation of its own, that is their reply. The
     // question steps aside, the agent's turn ends, and it reads the message next. A coordinated question (a project

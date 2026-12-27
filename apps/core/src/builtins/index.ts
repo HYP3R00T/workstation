@@ -9,6 +9,7 @@ import type { CommandTask } from "../tools/command/task.ts";
 import { abilitiesGroup } from "./abilities/tool.ts";
 import { adminGroup } from "./admin/admin.ts";
 import { afreshGroup } from "./afresh/tool.ts";
+import { artifactsGroup } from "./artifacts/tool.ts";
 import { browserGroup } from "./browser/tool.ts";
 import { cardsGroup } from "./cards/tool.ts";
 import { changeGroup } from "./change/tool.ts";
@@ -129,6 +130,14 @@ export const BUILTINS: readonly BuiltinManifest[] = [
       "Lets an agent show a table, a chart, a list to tick, buttons or a small page in the chat.",
     file: here("./cards/tool.ts"),
     group: cardsGroup,
+  },
+  {
+    id: "artifacts",
+    name: "Artifacts",
+    description:
+      "Lets an agent show you a page to look at and talk about, such as a mock-up, outside your project.",
+    file: here("./artifacts/tool.ts"),
+    group: artifactsGroup,
   },
   {
     id: "browser",
