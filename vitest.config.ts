@@ -5,6 +5,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
+import { Guarded } from "./vitest.guard.ts";
 
 const at = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
@@ -24,8 +25,8 @@ export default defineConfig({
     // Many tests start real programs, which are slow on a busy computer.
     testTimeout: 120_000,
     hookTimeout: 120_000,
-    // `afterAll` hooks run in the order they are written.
-    sequence: { hooks: "list" },
+    // `afterAll` hooks run in the order they are written. A heavy run is first looked at by the guard.
+    sequence: { hooks: "list", sequencer: Guarded },
     // Core's tests start programs of their own, and the computer is in use meanwhile.
     maxWorkers: 4,
     tags: [
