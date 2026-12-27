@@ -1,5 +1,7 @@
 packages:
   - apps/*
+  # It has packages of its own (apps/android/pnpm-workspace.yaml).
+  - "!apps/android"
   - packages/*
 allowBuilds:
   node-pty: true

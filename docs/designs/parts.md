@@ -141,6 +141,16 @@ Core listens on this computer alone. A private network the owner has set up, suc
 
 `workstation phone off` ends it at once. Only the command changes the address, which is kept where no agent reaches (`storage/phone-address.ts`). The browser version has to be on. What else holds there is in [Safety](safety.md#the-phones-address).
 
+### The Android app
+
+`apps/android` is a small app in React Native with Expo, in Android's own Material 3. It has what is needed away from the computer: the projects and what needs the owner, conversations with their questions, and the studios, which it shows as Workstation's page. Settings, terminals and Home's widgets stay on the computer.
+
+- It signs in as a browser does: `POST /api/sign-in-asks`, six digits to compare, and Allow on the computer. The cookie and the page key are the app's own, and are not in the phone's backups.
+- One live line, `GET /api/events`, carries everything, and is closed while the app is not on screen.
+- It gives Workstation's page in a studio its page key, and never the studio's own frames.
+- It says so when Core speaks another `protocol`.
+- It keeps no secrets that would be in the APK, which is public. `release-android.yml` signs it with the one key that Android ties the app to.
+
 ## A page that is open
 
 After an update, or going back, a page that is open in a browser or in the desktop app goes to the version that runs now. Each way to another version starts Core anew, so the page looks when it finds Core again (`state/newer-page.ts` in the page): it reads the page Core serves and compares the names of the built files, which change with what is in them. When they differ it reloads, and is at the same place again.

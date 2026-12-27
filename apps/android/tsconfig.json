@@ -1,0 +1,17 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "types": ["react-native", "node"],
+    "paths": {
+      "@/*": ["./src/*"],
+      "@workstation/protocol": ["../../packages/protocol/src/index.ts"],
+      "@workstation/protocol/names": ["../../packages/protocol/src/names.ts"],
+      "zod": ["./node_modules/zod"]
+    }
+  },
+  "include": ["src", "app.config.ts", "expo-env.d.ts"]
+}

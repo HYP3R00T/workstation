@@ -83,6 +83,7 @@ export default defineConfig({
         },
       },
       { ...page, test: { name: "web-apart", root: web, include: APART } },
+      { test: { name: "android", root: at("apps/android") } },
       { test: { name: "desktop", root: at("apps/desktop") } },
       { test: { name: "protocol", root: at("packages/protocol") } },
       { test: { name: "ui", root: at("packages/ui") } },

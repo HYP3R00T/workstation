@@ -1,0 +1,5 @@
+# Expo makes these.
+/.expo/
+/android/
+/dist/
+expo-env.d.ts

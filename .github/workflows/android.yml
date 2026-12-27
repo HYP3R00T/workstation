@@ -1,0 +1,89 @@
+# Tries a change of the Android app before it is on main: its types, the APK, and the app in an emulator with a Core
+# beside it. Releases make their APK with release-android.yml, which this runs too.
+name: Android
+
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - apps/android/**
+      - packages/protocol/src/**
+      - .github/workflows/*android.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: APK
+    uses: ./.github/workflows/release-android.yml
+    with:
+      commit: ${{ github.sha }}
+
+  try:
+    name: Try it in an emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      MAESTRO: 2.14.0
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up tools
+        uses: jdx/mise-action@v5
+        with:
+          install_args: node pnpm
+      - name: Install packages
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --dir apps/android install --frozen-lockfile
+      - name: Check types
+        run: pnpm --dir apps/android typecheck
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+      # One that may talk to the Core beside the emulator, which has no encryption.
+      - name: Build
+        working-directory: apps/android
+        env:
+          WORKSTATION_TRY: "1"
+        run: |
+          pnpm exec expo prebuild --platform android --no-install
+          cd android
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+      - name: Set up Maestro
+        run: |
+          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/maestro.zip" \
+            "https://github.com/mobile-dev-inc/maestro/releases/download/v$MAESTRO/maestro.zip"
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+      - name: Let the emulator use the processor
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Try the app
+        uses: ReactiveCircus/android-emulator-runner@v2
+        env:
+          MAESTRO_CLI_NO_ANALYTICS: "1"
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          script: apps/android/try/run.sh apps/android/android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/tried"
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: tried
+          path: ${{ runner.temp }}/tried
+          retention-days: 7

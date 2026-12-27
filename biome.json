@@ -18,6 +18,27 @@
   },
   "overrides": [
     {
+      "includes": ["apps/android/**"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noReactNativeRawText": {
+              "level": "error",
+              "options": {
+                "skip": [
+                  "Button",
+                  "Dialog.Title",
+                  "HelperText",
+                  "Snackbar",
+                  "Fragment"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["packages/ui/src/ui/**"],
       "linter": {
         "rules": {
