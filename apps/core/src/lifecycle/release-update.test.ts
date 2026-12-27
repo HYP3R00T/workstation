@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import {
-  cpSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -18,7 +17,7 @@ import { afterAll, beforeAll, describe, test } from "vitest";
 import { openFence } from "../fence/fence.ts";
 import { type Download, packageIn, versionAt } from "../storage/app.ts";
 import { checksum, downloadOf } from "../storage/download.ts";
-import { APP, standIn } from "../testing/stand-in-app.ts";
+import { APP, copyFolder, standIn } from "../testing/stand-in-app.ts";
 import { startApp } from "./app.ts";
 import { installDesktop, installedDesktop } from "./desktop.ts";
 import { updateNewest, updateToRelease } from "./release-update.ts";
@@ -45,7 +44,8 @@ function publish(
 ) {
   const at = join(base, "published", version);
   const name = `workstation-${version}-${process.platform}-${process.arch}`;
-  cpSync(folder, join(at, name), { recursive: true, verbatimSymlinks: true });
+  mkdirSync(at, { recursive: true });
+  copyFolder(folder, join(at, name));
   const about = packageIn(folder);
   writeFileSync(
     join(at, name, "package.json"),
@@ -55,7 +55,11 @@ function publish(
       ...(desktop && { desktop }),
     }),
   );
-  execFileSync("tar", ["-C", at, "-czf", join(at, `${name}.tar.gz`), name]);
+  // Packed the quickest way: how small it is does not matter here.
+  const quick = ["--use-compress-program", "gzip -1"];
+  execFileSync("tar", [
+    ...["-C", at, ...quick, "-cf", join(at, `${name}.tar.gz`), name],
+  ]);
   // It holds a whole Node, and /tmp is small.
   rmSync(join(at, name), { recursive: true });
   writeFileSync(
@@ -116,9 +120,7 @@ describe("releases", { skip }, () => {
     assert.equal(moved.ok, true, moved.detail);
     // Kept apart: the app tidies old versions away.
     made = join(base, "made");
-    cpSync(versionAt(app, "current")?.folder ?? "", made, {
-      ...{ recursive: true, verbatimSymlinks: true },
-    });
+    copyFolder(versionAt(app, "current")?.folder ?? "", made);
     assert.equal((await goBack(home)).ok, true);
     assert.equal(current(), one);
   });
@@ -245,7 +247,7 @@ describe("releases", { skip }, () => {
   test("a release that does not run leaves nothing behind", async () => {
     const was = readdirSync(app.versions).sort();
     const bad = join(base, "bad");
-    cpSync(made, bad, { recursive: true, verbatimSymlinks: true });
+    copyFolder(made, bad);
     const main = join(bad, "core/main.js");
     writeFileSync(
       main,
