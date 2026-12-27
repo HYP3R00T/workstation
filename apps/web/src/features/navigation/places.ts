@@ -23,6 +23,7 @@ export type Place =
 
 const AREAS = [
   "home",
+  "artifacts",
   "inbox",
   "schedules",
   "activity",

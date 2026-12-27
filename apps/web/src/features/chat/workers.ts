@@ -1,5 +1,5 @@
 // The workers of one conversation for its tray: the conversations it delegated to (as a coordinator, or with
-// `admin_delegate`), and its subagents, each with the state its chip shows.
+// `admin_delegate`), its subagents, and Claude Code's agents that go on while it is free, each with the state its chip shows.
 import type { SubagentInfo, Workspace } from "@workstation/protocol";
 import { type RunState, runState } from "@/state/run-state.ts";
 
@@ -16,6 +16,7 @@ export type Worker = {
 } & (
   | { kind: "conversation"; id: number }
   | { kind: "subagent"; id: number; taskId: number; task: string }
+  | { kind: "helper"; id: string; step?: string | undefined }
 );
 
 /** The signal a question for the owner parks on. */
@@ -95,5 +96,17 @@ export function workersOf(
               : { kind: "working", since: agent.startedAt },
       };
     });
-  return [...conversations, ...agents];
+  // What goes on inside Claude Code has no conversation to open; an agent's steps can be read by the call it began with.
+  const helpers: Worker[] = (
+    workspace?.conversations.find((item) => item.id === conversationId)
+      ?.helpers ?? []
+  ).map(({ id, title, since, step }) => ({
+    key: `helper:${id}`,
+    kind: "helper",
+    id,
+    step,
+    title,
+    state: { kind: "working", since },
+  }));
+  return [...conversations, ...agents, ...helpers];
 }

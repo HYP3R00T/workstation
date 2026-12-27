@@ -33,7 +33,7 @@ import { finished } from "../worktrees/finished.ts";
 import { pageProblem } from "./app.ts";
 import { buildEnv, inBuild, inRepository, layOut } from "./build.ts";
 import type { Report } from "./desktop.ts";
-import { git, tail } from "./swap.ts";
+import { git, tail, untilNextLook } from "./swap.ts";
 
 const MAIN = "main";
 
@@ -136,9 +136,10 @@ export async function tryOut(
   try {
     const url = originAt(port);
     let last = "it did not start";
-    for (let waited = 0; waited < 60_000; waited += 300) {
+    const deadline = Date.now() + 60_000;
+    while (Date.now() < deadline) {
       if (child.exitCode !== null) break;
-      await delay(300);
+      await untilNextLook(300);
       const problem = await pageProblem(url).catch((error) => String(error));
       // Without a sign-in, Core's own routes refuse; that they answer is what counts.
       if (problem === undefined)

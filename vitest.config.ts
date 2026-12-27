@@ -1,29 +1,61 @@
 // Every test of the repository, one project for each app and package that has any: `pnpm exec vitest`, or one of them
 // with `--project web`. What each option does: https://vitest.dev/config/
+import { mkdirSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
+import { Guarded } from "./vitest.guard.ts";
 
 const at = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+
+/** They make whole versions of the app, a Node in each: too much for /tmp, which is in memory. */
+const LONG = [
+  "src/lifecycle/{update,update-*,back-*,release-update,restore}.test.ts",
+  "src/pack/pack.test.ts",
+];
+const onDisk = process.env.TMPDIR ?? join(homedir(), ".cache/ws-tests");
+mkdirSync(onDisk, { recursive: true });
+
+// No test asks the Claude Code installed on this computer: those about it bring a stand-in.
+const env = { WORKSTATION_FIND_CLAUDE: "0" };
 
 export default defineConfig({
   test: {
     // Many tests start real programs, which are slow on a busy computer.
     testTimeout: 120_000,
     hookTimeout: 120_000,
-    // `afterAll` hooks run in the order they are written.
-    sequence: { hooks: "list" },
-    // Core's tests start programs of their own, so as many at once as there are processors would take too much memory.
-    maxWorkers: "50%",
+    // `afterAll` hooks run in the order they are written. A heavy run is first looked at by the guard.
+    sequence: { hooks: "list", sequencer: Guarded },
+    // Core's tests start programs of their own, and the computer is in use meanwhile.
+    maxWorkers: 4,
+    tags: [
+      {
+        name: "fills-memory",
+        description: "Has Linux end a program that takes too much memory",
+        // The desktop tells its owner of each, as of any program that ran out of memory: vitest.memory.config.ts runs them.
+        skip: true,
+      },
+    ],
     projects: [
       {
         test: {
           name: "core",
-          // No test asks the Claude Code installed on this computer: those about it bring a stand-in.
-          env: { WORKSTATION_FIND_CLAUDE: "0" },
+          env,
           root: at("apps/core"),
           include: ["{src,live}/**/*.test.ts"],
           // Tests that a new studio starts with: src/studios/template.test.ts runs them, as its maker does.
-          exclude: ["src/studios/template/**"],
+          exclude: ["src/studios/template/**", ...LONG],
+        },
+      },
+      {
+        test: {
+          name: "core-long",
+          env: { ...env, TMPDIR: onDisk },
+          root: at("apps/core"),
+          include: LONG,
+          // After all others.
+          sequence: { groupOrder: 1 },
         },
       },
       {

@@ -218,7 +218,11 @@ async function setup(
     later: (ms: number) => {
       now += ms;
     },
-    close: () => rm(folder, { recursive: true, force: true }),
+    close: async () => {
+      // What it still writes would come back into the folder.
+      await subscriptions.close();
+      await rm(folder, { recursive: true, force: true });
+    },
   };
 }
 

@@ -245,11 +245,18 @@ export async function makeBackup(options: {
       join(stage, "list"),
       paths.map((path) => `${join(folder, path)}\0`).join(""),
     );
-    // The name says the second. One of the same second may be a way back, so it is never replaced.
+    // The name says the second. One of the same second may be a way back, so it is never replaced, and a number that has
+    // been removed is not used again: the newest would then count as the oldest, and be removed at once.
     const start = `workstation-${now.toISOString().slice(0, 19).replaceAll(":", "-")}${kind === undefined ? "" : `-${kind}`}`;
-    let name = `${start}.tar.gz`;
-    for (let count = 2; existsSync(join(into, name)); count++)
-      name = `${start}-${count}.tar.gz`;
+    const numbers = (await readdir(into)).map((file) =>
+      file === `${start}.tar.gz`
+        ? 1
+        : file.startsWith(`${start}-`)
+          ? Number.parseInt(file.slice(start.length + 1), 10) || 0
+          : 0,
+    );
+    const number = Math.max(0, ...numbers) + 1;
+    const name = `${start}${number === 1 ? "" : `-${number}`}.tar.gz`;
     const part = join(stage, "part");
     await pack(
       [

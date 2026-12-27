@@ -11,6 +11,7 @@ import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { SpendingWait } from "@/components/SpendingWait.tsx";
 import { STATUS } from "@/components/status.ts";
 import { loadedSkills } from "@/features/agents/loaded-skills.ts";
+import { useShownArtifacts } from "@/features/artifacts/use-shown-artifacts.ts";
 import { CardsContext } from "@/features/cards/card.ts";
 import { useChangedFiles } from "@/state/changes.ts";
 import { putDraft } from "@/state/drafts.ts";
@@ -121,6 +122,7 @@ export function Chat({
     });
   };
   const cards = useCards(conversation);
+  useShownArtifacts(conversation.conversationId);
   useConversationCommands(conversation, onOpen !== undefined, setProblem);
   const {
     skills,

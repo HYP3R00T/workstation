@@ -34,6 +34,18 @@ export const ConversationInfo = z.object({
   busySince: z.number().optional(),
   /** While busy: it is parked on a question for the owner (`ask_human`, or an admin step waiting for approval). */
   waiting: z.boolean().optional(),
+  /** What it handed out that goes on while it is free itself, where those agents have no conversation of their own. */
+  helpers: z
+    .array(
+      z.object({
+        id: z.string(),
+        title: z.string(),
+        since: z.number(),
+        /** For an agent, whose steps can be read: the call that started it. */
+        step: z.string().optional(),
+      }),
+    )
+    .optional(),
   /** A worker that waits for others to end before it starts: only so many run at once. */
   queued: z.boolean().optional(),
   /** While queued: agents and studios use too much memory for it to start now. */

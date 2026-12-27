@@ -45,7 +45,16 @@ export type Running = {
   env: Record<string, string>;
 };
 
-const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+/**
+ * Waits before looking again at something that takes its time. Tests that stop and start hundreds of Cores look more
+ * often (WORKSTATION_LOOK_MS); how long is waited in all stays the same.
+ */
+export const untilNextLook = (usual: number): Promise<void> => {
+  const { WORKSTATION_LOOK_MS: sooner } = process.env;
+  return new Promise((done) =>
+    setTimeout(done, sooner === undefined ? usual : Number(sooner)),
+  );
+};
 
 export const alive = (pid: number) => {
   try {
@@ -162,8 +171,8 @@ export function dataFolderOf(
 export async function stopCore(core: Pick<Running, "pid">): Promise<void> {
   if (!alive(core.pid)) return;
   process.kill(core.pid, "SIGTERM");
-  for (let waited = 0; alive(core.pid) && waited < 150_000; waited += 500)
-    await sleep(500);
+  const deadline = Date.now() + 150_000;
+  while (alive(core.pid) && Date.now() < deadline) await untilNextLook(500);
   if (alive(core.pid)) process.kill(core.pid, "SIGKILL");
 }
 
@@ -233,7 +242,7 @@ export async function healthy(
   const deadline = Date.now() + timeoutMs;
   let last = "Core did not start.";
   while (Date.now() < deadline) {
-    await sleep(250);
+    await untilNextLook(250);
     const now = runningCore(home);
     if (now === undefined) {
       last = "No Core is running.";

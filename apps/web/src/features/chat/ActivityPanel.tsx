@@ -1,27 +1,19 @@
 // The steps of one answer, beside the chat: what the agent said it would do, and under it each thought, command, file and
 // question, with what went wrong marked. Everything Core kept of a step is here: its whole input, output and reason.
 // The chat's own line opens it (AgentTurn.tsx); the grouping is in activity.ts.
-import type { Item, Live, Workspace } from "@workstation/protocol";
+import type { HelperPage, Item, Live, Workspace } from "@workstation/protocol";
 import {
-  CodeBlock,
-  CodeBlockContent,
   cn,
+  ErrorLine,
   IconButton,
   PanelHeader,
   Spinner,
 } from "@workstation/ui";
 import {
   AlertTriangleIcon,
-  BotIcon,
-  BrainIcon,
   CheckIcon,
-  FileIcon,
-  GlobeIcon,
   type LucideIcon,
-  MessageCircleQuestionIcon,
-  MessageSquareIcon,
-  SquareTerminalIcon,
-  WrenchIcon,
+  SquareIcon,
   XIcon,
 } from "lucide-react";
 import {
@@ -32,24 +24,28 @@ import {
   useRef,
   useState,
 } from "react";
-import { studioCard, useStudios } from "@/features/studios/runtime.ts";
+import { Markdown } from "@/components/Markdown.tsx";
+import { call } from "@/lib/api.ts";
+import { useFetched } from "@/lib/use-fetched.ts";
 import { useNow } from "@/lib/use-now.ts";
 import { useShell } from "@/state/shell.ts";
-import { useShownAnswer } from "@/state/shown-answer.ts";
+import {
+  type ShownHelper,
+  showHelper,
+  useShownAnswer,
+  useShownHelper,
+} from "@/state/shown-answer.ts";
 import { placeOf } from "@/state/workspace.ts";
-import { ActivityMessage } from "./ActivityMessage.tsx";
-import { AdminCard, isAdminStep } from "./AdminCard.tsx";
+import { KINDS, StepRow } from "./ActivityStepRow.tsx";
 import {
   type ActivityPart,
   type ActivityStep,
   activityOf,
+  helperParts,
   waitedFor,
 } from "./activity.ts";
-import { DelegateCard } from "./DelegateCard.tsx";
-import { fieldOf } from "./delegate-args.ts";
-import { StudioToolCard } from "./StudioToolCard.tsx";
-import { answerIn, type StepKind } from "./step-words.ts";
-import { isHandoff, pretty, type ToolStep } from "./ToolSteps.tsx";
+import { OpenHandoff, useOpenHandoff } from "./open-handoff.ts";
+import type { StepKind } from "./step-words.ts";
 import { More } from "./transcript-parts.tsx";
 import { elapsedWork, turns, workingFor, workTime } from "./work-groups.ts";
 
@@ -61,18 +57,6 @@ export type ActivitySource = {
   live: Live;
   text: { text: string } | undefined;
   loadFull: (id: number) => Promise<void>;
-};
-
-const KINDS: Record<StepKind, { label: string; Icon: LucideIcon }> = {
-  thinking: { label: "Thinking", Icon: BrainIcon },
-  command: { label: "Commands", Icon: SquareTerminalIcon },
-  file: { label: "Files", Icon: FileIcon },
-  web: { label: "Web", Icon: GlobeIcon },
-  helper: { label: "Helpers", Icon: BotIcon },
-  question: { label: "Questions", Icon: MessageCircleQuestionIcon },
-  tool: { label: "Other tools", Icon: WrenchIcon },
-  message: { label: "Messages", Icon: MessageSquareIcon },
-  error: { label: "Errors", Icon: AlertTriangleIcon },
 };
 
 /** How much of the window's width sentences and commands need to be read well, in percent. */
@@ -91,6 +75,8 @@ export function ActivityPanel({
   onClose: () => void;
 }) {
   const { conversationId, items, live, workspace } = conversation;
+  const helper = useShownHelper(conversationId);
+  const openWork = useOpenHandoff(conversationId, workspace);
   const picked = useShownAnswer(conversationId);
   const { items: own, newest } = useMemo(
     () => answerWith(items, picked, live.busy),
@@ -101,7 +87,8 @@ export function ActivityPanel({
   const tools = working ? live.tools : undefined;
   const parts = useMemo(() => activityOf(own, tools), [own, tools]);
   const now = useNow(working && asks === 0 ? 1000 : 60_000);
-  const busySince = placeOf(workspace, conversationId).conversation?.busySince;
+  const { busySince, helpers } =
+    placeOf(workspace, conversationId).conversation ?? {};
   const took =
     working && busySince !== undefined
       ? workingFor(own, items, busySince, now)
@@ -122,6 +109,20 @@ export function ActivityPanel({
     before.current = asks;
   }, [covers, asks, onClose]);
 
+  if (helper !== undefined && conversationId !== undefined)
+    return (
+      <HelperActivity
+        key={helper.id}
+        conversationId={conversationId}
+        helper={helper}
+        starting={live.tools.some(({ callId }) => callId === helper.id)}
+        behind={(helpers ?? []).some(
+          ({ id, step }) => id === helper.id || step === helper.id,
+        )}
+        onBack={() => showHelper(conversationId, undefined)}
+        onClose={covers ? undefined : onClose}
+      />
+    );
   return (
     <aside aria-label="Activity" className="flex h-full min-h-0 flex-col">
       <PanelHeader
@@ -151,14 +152,132 @@ export function ActivityPanel({
               ),
             })}
       />
-      <Steps
-        // Another answer starts folded, and at its own end.
-        key={picked ?? "newest"}
-        parts={parts}
-        working={working}
-        writing={working ? conversation.text?.text : undefined}
-        loadFull={conversation.loadFull}
+      <OpenHandoff.Provider value={openWork}>
+        <Steps
+          // Another answer starts folded, and at its own end.
+          key={picked ?? "newest"}
+          parts={parts}
+          working={working}
+          writing={working ? conversation.text?.text : undefined}
+          behind={helpers?.map(({ step }) => step)}
+          loadFull={conversation.loadFull}
+        />
+      </OpenHandoff.Provider>
+    </aside>
+  );
+}
+
+/** What one of Claude Code's helpers was asked, does and answered, read again every two seconds while it works. */
+function HelperActivity({
+  conversationId,
+  helper,
+  starting,
+  behind,
+  onBack,
+  onClose,
+}: {
+  conversationId: number;
+  helper: ShownHelper;
+  /** Its step still runs, so there is more to come even when nothing is saved yet. */
+  starting: boolean;
+  /** It goes on while the conversation is free, so it can be stopped by itself. */
+  behind: boolean;
+  onBack: () => void;
+  onClose: (() => void) | undefined;
+}) {
+  const [whole, setWhole] = useState<readonly number[]>([]);
+  const [ended, setEnded] = useState(false);
+  const [problem, setProblem] = useState<string>();
+  const at = `/api/conversations/${conversationId}/helpers/${helper.id}`;
+  const { value, failed } = useFetched<HelperPage>(
+    whole.length === 0 ? at : `${at}?whole=${whole.join(",")}`,
+    ended && !starting && !behind ? 0 : 2000,
+  );
+  // The page with a text uncut is another address: what was read stays until it is there.
+  const last = useRef(value);
+  if (value !== undefined) last.current = value;
+  const page = last.current;
+  const running = page?.running === true;
+  const over = page === undefined ? failed : !running;
+  useEffect(() => setEnded(over), [over]);
+  const now = useNow(running ? 1000 : 60_000);
+  const { parts, answer } = useMemo(
+    () => helperParts(page?.items ?? [], running),
+    [page, running],
+  );
+  const until = page?.items.at(-1);
+  const took =
+    page === undefined
+      ? undefined
+      : running
+        ? now - page.since
+        : until?.kind === "assistant" && until.workFinishedAt !== undefined
+          ? until.workFinishedAt - page.since
+          : undefined;
+  return (
+    <aside aria-label="Helper" className="flex h-full min-h-0 flex-col">
+      <PanelHeader
+        title={
+          <>
+            {page?.title ?? (helper.title || "Helper")}
+            {took === undefined ? null : (
+              <span className="ml-2 font-normal text-muted-foreground tabular-nums">
+                {workTime(Math.max(0, took))}
+              </span>
+            )}
+          </>
+        }
+        onBack={onBack}
+        backLabel="Back to the answer"
+        actions={
+          <>
+            {running && behind ? (
+              <IconButton
+                label="Stop this helper"
+                onClick={() =>
+                  void call(
+                    "POST",
+                    `/api/conversations/${conversationId}/helpers/${page.id}/stop`,
+                  ).then(setProblem)
+                }
+              >
+                <SquareIcon />
+              </IconButton>
+            ) : null}
+            {onClose === undefined ? null : (
+              <IconButton label="Close" onClick={onClose}>
+                <XIcon />
+              </IconButton>
+            )}
+          </>
+        }
       />
+      <ErrorLine>{problem}</ErrorLine>
+      {page === undefined ? (
+        <p className="px-4 text-sm text-muted-foreground">
+          {failed && !starting && !behind
+            ? "What this helper did was not kept."
+            : "It is starting…"}
+        </p>
+      ) : (
+        <Steps
+          parts={parts}
+          working={running}
+          writing={undefined}
+          loadFull={async (id) => setWhole((ids) => [...ids, id])}
+          answer={
+            answer === undefined ? undefined : (
+              <div className="border-t px-2 pt-3 text-sm">
+                <Markdown text={answer.text.text} />
+                <More
+                  text={answer.text}
+                  onMore={() => setWhole((ids) => [...ids, answer.itemId])}
+                />
+              </div>
+            )
+          }
+        />
+      )}
     </aside>
   );
 }
@@ -190,11 +309,17 @@ function Steps({
   parts,
   working,
   writing,
+  behind,
+  answer,
   loadFull,
 }: {
   parts: readonly ActivityPart[];
   working: boolean;
   writing: string | undefined;
+  /** The steps whose work goes on after them. */
+  behind?: readonly (string | undefined)[] | undefined;
+  /** What it all led to, where no chat beside it says so. */
+  answer?: ReactNode;
   loadFull: (id: number) => Promise<void>;
 }) {
   const [filter, setFilter] = useState<Filter>();
@@ -322,7 +447,11 @@ function Steps({
                 : steps.map((step) => (
                     <StepRow
                       key={step.key}
-                      step={step}
+                      step={
+                        behind?.includes(step.key) === true
+                          ? { ...step, running: true }
+                          : step
+                      }
                       open={turned.get(step.key) ?? false}
                       onTurn={(next) => turn(step.key, next)}
                       loadFull={loadFull}
@@ -341,6 +470,7 @@ function Steps({
             </span>
           </p>
         )}
+        {chosen === undefined ? answer : null}
       </div>
     </>
   );
@@ -375,185 +505,5 @@ function Chip({
       <Icon className="size-3.5" />
       {label} {count}
     </button>
-  );
-}
-
-function StepRow({
-  step,
-  open,
-  onTurn,
-  loadFull,
-}: {
-  step: ActivityStep;
-  open: boolean;
-  onTurn: (open: boolean) => void;
-  loadFull: (id: number) => Promise<void>;
-}) {
-  if (step.message?.from !== undefined)
-    return (
-      <div className="py-1 pl-8">
-        <ActivityMessage text={step.message.text.text} from={step.message.from}>
-          <More
-            text={step.message.text}
-            onMore={() => step.itemId !== undefined && loadFull(step.itemId)}
-          />
-        </ActivityMessage>
-      </div>
-    );
-  const { Icon } = KINDS[step.kind];
-  const output = step.call?.result?.output.text;
-  const answer =
-    step.kind === "question" && output !== undefined
-      ? answerIn(output)
-      : undefined;
-  const why = step.failed ? whyIn(step.kind, output) : undefined;
-  return (
-    <div className="flex flex-col">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => onTurn(!open)}
-        className={cn(
-          "flex w-full items-start gap-2 rounded-md py-1 pr-2 pl-8 text-left text-xs leading-5 text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-          (open || step.running) && "text-foreground",
-        )}
-      >
-        <span className="flex h-5 shrink-0 items-center">
-          <Icon
-            role="img"
-            aria-label={KINDS[step.kind].label}
-            className="size-3.5"
-          />
-        </span>
-        <span className="min-w-0 flex-1 break-words">
-          <span className={cn(step.kind === "thinking" && "italic")}>
-            {step.title}
-          </span>
-          {answer === undefined ? null : (
-            <span className="ml-1.5 text-success">{answer}</span>
-          )}
-          {why === undefined || open ? null : (
-            <span className="block truncate text-warning">{why}</span>
-          )}
-        </span>
-        <span className="flex h-5 shrink-0 items-center gap-1.5 tabular-nums">
-          {step.running || step.ms === undefined || step.ms < 1000
-            ? null
-            : workTime(step.ms)}
-          {step.running ? (
-            <Spinner className="size-3.5" />
-          ) : step.failed ? (
-            <AlertTriangleIcon
-              role="img"
-              aria-label="Failed"
-              className="size-3.5 text-warning"
-            />
-          ) : step.call?.result === undefined ? null : (
-            <CheckIcon className="size-3.5 opacity-60" />
-          )}
-        </span>
-      </button>
-      {open ? (
-        <div className="flex min-w-0 flex-col gap-1.5 pt-1 pr-2 pb-2 pl-14">
-          <Details step={step} loadFull={loadFull} />
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-/** The line of an output that says what went wrong: a command ends with it, anything else begins with it. */
-function whyIn(kind: StepKind, output = ""): string | undefined {
-  const lines = output.split("\n").filter((line) => line.trim() !== "");
-  return kind === "command" ? lines.at(-1) : lines[0];
-}
-
-/** All that was kept of a step. */
-function Details({
-  step,
-  loadFull,
-}: {
-  step: ActivityStep;
-  loadFull: (id: number) => Promise<void>;
-}) {
-  const { loaded } = useStudios();
-  const load = (id: number | undefined) => () => {
-    if (id !== undefined) void loadFull(id);
-  };
-  if (step.error !== undefined) return <Box failed>{step.error.text}</Box>;
-  if (step.text !== undefined)
-    return (
-      <div className="text-xs leading-5 whitespace-pre-wrap text-muted-foreground">
-        {step.text.text}
-        <More text={step.text} onMore={load(step.itemId)} />
-      </div>
-    );
-  const { call } = step;
-  if (call === undefined) return null;
-  const raw = (
-    <>
-      <Input call={call} />
-      {call.arguments === undefined ? null : (
-        <More text={call.arguments} onMore={load(step.itemId)} />
-      )}
-      {call.result === undefined || call.result.output.text === "" ? null : (
-        <Box failed={step.failed}>{call.result.output.text}</Box>
-      )}
-      {call.result === undefined || step.resultId === undefined ? null : (
-        <More text={call.result.output} onMore={load(step.resultId)} />
-      )}
-      {call.result?.diagnostics?.map(({ severity, message }) => (
-        <p
-          key={`${severity}:${message}`}
-          className={cn(
-            "text-xs",
-            severity === "error" ? "text-warning" : "text-muted-foreground",
-          )}
-        >
-          {message}
-        </p>
-      ))}
-    </>
-  );
-  if (isHandoff(call))
-    return (
-      <>
-        {isAdminStep(call) ? (
-          <AdminCard step={call} />
-        ) : (
-          <DelegateCard step={call} />
-        )}
-        {step.failed ? raw : null}
-      </>
-    );
-  if (studioCard(call.name, loaded) !== undefined && !step.failed)
-    return <StudioToolCard step={call} fallback={raw} />;
-  return raw;
-}
-
-/** What a call was given: a command as it was typed, anything else as data. */
-function Input({ call }: { call: ToolStep }) {
-  const given = call.arguments?.text;
-  if (given === undefined || given === "" || given === "{}") return null;
-  const command =
-    call.name === "bash" || call.name === "run_there"
-      ? fieldOf(given, "command")
-      : undefined;
-  return <Box>{command ?? pretty(given)}</Box>;
-}
-
-function Box({
-  children,
-  failed = false,
-}: {
-  children: ReactNode;
-  failed?: boolean;
-}) {
-  return (
-    <CodeBlock size="sm" className={cn(failed && "ring-1 ring-warning/50")}>
-      <CodeBlockContent wrap className="max-h-80 text-xs">
-        {children}
-      </CodeBlockContent>
-    </CodeBlock>
   );
 }

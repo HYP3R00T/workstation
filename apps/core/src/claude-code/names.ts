@@ -19,6 +19,8 @@ const UNSEEN = new Set(["ToolSearch", "WaitForMcpServers"]);
 /** The name of the MCP server Workstation's own tools come from. */
 export const OWN_SERVER = "ws";
 const OWN = `mcp__${OWN_SERVER}__`;
+/** How Claude Code names an agent it started. */
+export const AGENT_ID = /^a[0-9a-f]{8,}$/;
 
 const some = (args: Args): Args =>
   Object.fromEntries(
@@ -83,6 +85,15 @@ const STEPS: Record<string, Step> = {
         task: [description, prompt].filter(Boolean).join("\n\n"),
       }),
   },
+  SendMessage: {
+    ours: "agent",
+    to: ({ to, message }) =>
+      some({ action: "message", agent: to, text: message }),
+  },
+  TaskStop: {
+    ours: "agent",
+    to: ({ task_id }) => some({ action: "stop", agent: task_id }),
+  },
 };
 
 /** What Workstation calls the tools whose work Claude Code does itself. */
@@ -90,6 +101,10 @@ export const DONE_THERE: ReadonlySet<string> = new Set([
   ...Object.values(STEPS).map(({ ours }) => ours),
   OTHER_STEP,
 ]);
+
+/** Whether Claude Code does the work of a tool itself. `threads`: its agents are Workstation's, each a conversation of its own. */
+export const doneThere = (name: string, threads: boolean): boolean =>
+  DONE_THERE.has(name) && !(threads && name === "agent");
 
 /** Which of Workstation's switches one of Claude Code's own tools goes by; undefined for one that has none. */
 export const switchOf = (name: string): string | undefined =>
@@ -99,12 +114,15 @@ export const switchOf = (name: string): string | undefined =>
 export const newNames = (
   before: ReadonlySet<string>,
   now: ReadonlySet<string>,
+  threads = false,
 ): string[] =>
   [...now]
     .filter((name) => !before.has(name))
     .map(
       (name) =>
-        Object.keys(STEPS).find((step) => STEPS[step]?.ours === name) ??
+        (threads && name === "agent"
+          ? undefined
+          : Object.keys(STEPS).find((step) => STEPS[step]?.ours === name)) ??
         OWN + name,
     );
 

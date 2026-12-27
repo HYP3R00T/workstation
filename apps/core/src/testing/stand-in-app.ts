@@ -3,11 +3,15 @@
 //
 //   no-trial    does not start on an empty home       migrates    stores data in a way the others do not read
 //   no-start    does not start on the owner's data
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { startApp } from "../lifecycle/app.ts";
+import { allLeft, leftOf } from "../lifecycle/left.ts";
 import { runningCore, stopCore } from "../lifecycle/swap.ts";
+import { update } from "../lifecycle/update.ts";
 import { appAt, versionAt } from "../storage/app.ts";
 import { resolveHome } from "../storage/home.ts";
 import { freePort } from "./ports.ts";
@@ -40,10 +44,11 @@ const server = () => createServer((req, res) => {
   if (path === "/api/workspace") return req.headers.cookie ? res.end('{"conversations":[]}') : res.writeHead(401).end("{}");
   try { res.end(readFileSync(new URL("." + path, dist))); } catch { res.writeHead(404).end("{}"); }
 });
-server().listen(port, "127.0.0.1", () => {
-  if (!trial) server().listen(Number(process.env.WORKSTATION_WEB_PORT), "127.0.0.1");
-  writeFileSync(process.env.RUNNING_FILE ?? join(core, "none"), JSON.stringify({ pid: process.pid, url: "http://127.0.0.1:" + port }));
-});
+const listen = (at) => new Promise((done) => server().listen(at, "127.0.0.1", done));
+await listen(port);
+// Before it says that it runs, as Core does: who looks at once finds the page.
+if (!trial) await listen(Number(process.env.WORKSTATION_WEB_PORT));
+writeFileSync(process.env.RUNNING_FILE ?? join(core, "none"), JSON.stringify({ pid: process.pid, url: "http://127.0.0.1:" + port }));
 process.on("SIGTERM", () => process.exit(0));
 `;
 
@@ -72,6 +77,10 @@ writeFileSync(join(to, "app/open"), "");
 writeFileSync(join(to, "app/part.json"), JSON.stringify({ name: "desktop", version: "${version}", protocol: 1, platform: process.platform, arch: process.arch, program: "open" }));
 execFileSync("tar", ["-C", to, "-czf", join(to, "app.tar.gz"), "app"]);
 `;
+
+/** Copies a folder; its bytes are shared where the disk can, unlike with cpSync: a version holds a whole Node. */
+export const copyFolder = (from: string, to: string) =>
+  execFileSync("cp", ["-a", "--reflink=auto", from, to]);
 
 export function standIn(prefix: string) {
   const base = mkdtempSync(join(tmpdir(), prefix));
@@ -125,20 +134,42 @@ export function standIn(prefix: string) {
     if (core !== undefined) await stopCore(core);
   };
   const kept = { ...process.env };
+  /** Makes the repository, and leads what this process starts to homes and ports of its own. */
+  const begin = async () => {
+    mkdirSync(repo);
+    git("init", "-q", "-b", "main");
+    Object.assign(process.env, {
+      WORKSTATION_DATA: data,
+      WORKSTATION_CORE_PORT: String(await freePort()),
+      WORKSTATION_WEB_PORT: String(await freePort()),
+      RUNNING_FILE: home.running,
+      // Its Core starts and stops in a moment, and most of a test would be waiting for the next look at it.
+      WORKSTATION_LOOK_MS: "20",
+    });
+  };
+  const at = (path: string) =>
+    JSON.stringify(new URL(path, import.meta.url).href);
   return {
     ...{ base, repo, home, app, data, git, commit, stop },
     notes: join(data, "notes"),
     current: () => versionAt(app, "current")?.commit,
-    /** Makes the repository, and leads what this process starts to homes and ports of its own. */
-    begin: async () => {
-      mkdirSync(repo);
-      git("init", "-q", "-b", "main");
-      Object.assign(process.env, {
-        WORKSTATION_DATA: data,
-        WORKSTATION_CORE_PORT: String(await freePort()),
-        WORKSTATION_WEB_PORT: String(await freePort()),
-        RUNNING_FILE: home.running,
-      });
+    earlier: () => versionAt(app, "previous")?.commit,
+    lefts: () => allLeft(leftOf(app)).map(({ commit }) => commit),
+    /** A program that moves the app, to be cut off. */
+    moving: (code: string) =>
+      `import { goBack, update } from ${at("../lifecycle/update.ts")};
+       import { resolveHome } from ${at("../storage/home.ts")};
+       const home = resolveHome(${JSON.stringify(home.root)});
+       ${code}`,
+    begin,
+    /** Begins with a version that is installed and runs; gives its commit. */
+    beginInstalled: async (): Promise<string> => {
+      await begin();
+      const one = commit("one");
+      const made = await update(home, undefined, repo);
+      assert.equal(made.ok, true, made.detail);
+      assert.equal(await startApp(home), undefined);
+      return one;
     },
     end: async () => {
       await stop();

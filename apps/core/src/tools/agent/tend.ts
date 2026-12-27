@@ -1,5 +1,6 @@
 // Tending agents that work in the background: one more message, waiting for the answers it owes, stopping it, and the list.
 
+import { workers } from "../../agents/use.ts";
 import type { Context } from "../../engine/chord-context.ts";
 import type {
   ConversationId,
@@ -107,6 +108,11 @@ export async function waitForAgent(
     }
     return reply(answers.join("\n\n---\n\n"));
   }
+  if (workers.behind(api.conversationId))
+    return reply(
+      "You do not wait here: its report wakes you. End your turn, so that the person can reach you.",
+      true,
+    );
   const anchor = await anchorOf(args.id, api, context);
   if (anchor === undefined)
     return reply(`No running background agent ${args.id}.`, true);

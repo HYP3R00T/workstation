@@ -39,3 +39,9 @@ export function delegateArgs(json: string | undefined): {
     ...(found.task === undefined ? {} : { task: found.task }),
   };
 }
+
+/** The task of an agent that was started in the background, which its call answers with (tools/agent/start.ts in Core). */
+export function startedTask(output: string | undefined): number | undefined {
+  const found = /^Background agent (\d+) queued/.exec(output ?? "")?.[1];
+  return found === undefined ? undefined : Number(found);
+}

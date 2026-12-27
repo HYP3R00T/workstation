@@ -12,11 +12,17 @@ import {
   GitForkIcon,
   GlobeIcon,
   MessagesSquareIcon,
+  ShapesIcon,
   SlidersHorizontalIcon,
   SquareTerminalIcon,
   XIcon,
 } from "lucide-react";
 import { useContext, useEffect, useRef } from "react";
+import { ArtifactPanel } from "@/features/artifacts/ArtifactPanel.tsx";
+import {
+  pickArtifact,
+  useArtifactsOf,
+} from "@/features/artifacts/artifacts.ts";
 import { PagePanel } from "@/features/browser/PagePanel.tsx";
 import {
   ActivityPanel,
@@ -64,6 +70,7 @@ export function Toolbox({
     viewed !== undefined && viewed.conversationId === conversationId
       ? viewed
       : undefined;
+  const artifacts = useArtifactsOf(conversationId);
   const terminalOpen = useTerminalOpen();
   const place = placeOf(workspace, conversationId);
   const project = place.project;
@@ -112,6 +119,14 @@ export function Toolbox({
           toolbox.toggle(false);
           setView(undefined);
         }}
+      />
+    );
+  if (view === "artifact" && conversationId !== undefined)
+    return (
+      <ArtifactPanel
+        key={conversationId}
+        conversationId={conversationId}
+        inProject={project !== undefined}
       />
     );
   if (place.conversation?.coordinatorOf !== undefined && project !== undefined)
@@ -202,6 +217,21 @@ export function Toolbox({
             fact={["the page the agent uses"]}
             onClick={() => setView("page")}
           />
+          {artifacts.length === 0 || conversationId === undefined ? null : (
+            <Tool
+              icon={<ShapesIcon />}
+              title="Artifacts"
+              fact={[
+                artifacts.length === 1
+                  ? artifacts[0]?.title
+                  : `${artifacts.length} in this thread`,
+              ]}
+              onClick={() => {
+                pickArtifact(conversationId, undefined);
+                setView("artifact");
+              }}
+            />
+          )}
           <Tool
             icon={<SquareTerminalIcon />}
             title="Terminal"
@@ -270,6 +300,7 @@ const TITLES: Record<View, string> = {
   files: "Files",
   git: "Git",
   page: "Browser",
+  artifact: "Artifacts",
   agents: "Sub-agents",
   setup: "Setup",
   uses: "Can use",

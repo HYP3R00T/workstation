@@ -185,6 +185,8 @@ export type DataFolder = {
   readonly setup: string;
   /** `widgets/`: the widgets made for the owner, one file each, their data beside. */
   readonly widgets: string;
+  /** `artifacts/`: the pages agents made to look at, one folder each, not for git. */
+  readonly artifacts: string;
   /** `hooks/`: the owner's own hooks, one file each. */
   readonly hooks: string;
   /** `skills/` and `agents/`: skills and personas for every project. */
@@ -219,6 +221,7 @@ export function dataFolderAt(root: string): DataFolder {
     setup: join(root, "setup"),
     hooks: join(root, "hooks"),
     widgets: join(root, "widgets"),
+    artifacts: join(root, "artifacts"),
     skills: join(root, "skills"),
     agents: join(root, "agents"),
     studioCode: join(root, "studio"),
@@ -303,8 +306,9 @@ export async function resolveDataFolder(
 export const GITIGNORE = `# Written by Workstation. The live conversation store changes on every turn: back it up as a snapshot
 # (setup/README.md), never commit it.
 state/
-# What studios keep, conversations' files, and what widgets show.
+# What studios keep, conversations' files, pages to look at, and what widgets show.
 data/
+artifacts/
 conversations/
 widgets/*.json
 *.sqlite

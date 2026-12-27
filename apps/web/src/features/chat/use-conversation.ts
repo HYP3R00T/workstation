@@ -17,6 +17,10 @@ import type {
   Session,
 } from "@workstation/protocol";
 import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
+import {
+  artifactShown,
+  showArtifacts,
+} from "@/features/artifacts/artifacts.ts";
 import { showStudios, studioSaid } from "@/features/studios/runtime.ts";
 import { showWidgetData, showWidgets } from "@/features/widgets/surfaces.ts";
 import { call, compactConversation, create, read, request } from "@/lib/api.ts";
@@ -219,6 +223,10 @@ export function useConversation(
               return showWidgets(event.state);
             case "widget":
               return showWidgetData(event.id, event.data);
+            case "artifacts":
+              return showArtifacts(event.list);
+            case "artifact-shown":
+              return artifactShown(event);
             case "sign-ins":
               return showSignIns(event.waiting, event.asks);
           }

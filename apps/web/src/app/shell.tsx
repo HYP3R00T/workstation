@@ -213,6 +213,7 @@ function ShellInner({
     activity === "usage" ||
     activity === "inbox" ||
     activity === "studios" ||
+    activity === "artifacts" ||
     preferencesTab !== undefined;
   const hiddenForNew = useRef(false);
   const secondaryContent = secondary(activity, preferencesCategory);

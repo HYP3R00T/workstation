@@ -63,6 +63,11 @@ const ASKS: Record<string, string[]> = {
     "I need a password",
     "get a token from the person",
   ],
+  show_artifact: [
+    "show a mock-up",
+    "make slides",
+    "let me see a design before you build it",
+  ],
   start_afresh: ["clear my context", "handoff note"],
   admin_organize: [
     "rename a conversation",

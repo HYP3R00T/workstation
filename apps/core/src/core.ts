@@ -13,7 +13,6 @@ import {
   scheduling,
   studioTools,
   visitor,
-  widgetTools,
 } from "./builtins/kernel.ts";
 import { CLAUDE_CODE } from "./claude-code/models.ts";
 import {
@@ -62,6 +61,7 @@ import { openScheduler } from "./scheduler.ts";
 import { createStubProvider } from "./scripted/provider.ts";
 import { SecretStore } from "./secrets/store.ts";
 import { DEFAULT_PORT, originAt } from "./shared/address.ts";
+import { openShown } from "./shown.ts";
 import {
   dataUserHome,
   emptyStaging,
@@ -82,7 +82,6 @@ import { restingAfter } from "./studios/rest.ts";
 import { Rtk } from "./tools/rtk.ts";
 import { UsageDays } from "./usage/days.ts";
 import { openMeters } from "./usage/open.ts";
-import { WidgetHost } from "./widgets/host.ts";
 
 export type { CoreOptions, Discovery, RunningCore } from "./core-types.ts";
 
@@ -347,6 +346,7 @@ export async function startCore(
       log,
     });
     scheduler = await openScheduler(data.schedules, opened, log);
+    claude.tellCutOff();
     opened.runs.onEnded = (id, error) => void scheduler?.ended(id, error);
     scheduling.scheduler = scheduler;
     scheduling.workspace = () => opened.workspace();
@@ -407,21 +407,15 @@ export async function startCore(
     // Athena's trace (usage) reads the daily totals too.
     if (admin.ops !== undefined)
       admin.ops.usageDays = (count) => usageDays.list(count);
-    const widgets = await WidgetHost.open({
+    const shown = await openShown({
       data,
       yeses: home.widgets,
       conversations: opened,
-      fromStudios: () =>
-        studios
-          .list()
-          .studios.flatMap(({ enabled, widgets }) =>
-            enabled ? (widgets ?? []) : [],
-          ),
+      studios,
       log,
       watch: options.studios?.watch !== false,
     });
-    begun.push(() => widgets.close());
-    widgetTools.host = widgets;
+    begun.push(() => shown.close());
     const terminals = new Terminals();
     const updates = new Updates(home);
     const backups = new Backups(home, data.root, preferences);
@@ -473,7 +467,8 @@ export async function startCore(
       }),
       logs: home.logs,
       studios,
-      widgets,
+      widgets: shown.widgets,
+      artifacts: shown.artifacts,
       prompts: new PromptShelf(data.prompts),
       usageDays,
       subscriptions,
@@ -541,7 +536,7 @@ export async function startCore(
         closing ??= (async () => {
           endSweep();
           load.close();
-          widgets.close();
+          shown.close();
           updates.close();
           backups.close();
           await terminals.closeAll();
@@ -550,7 +545,6 @@ export async function startCore(
           await runningScheduler.close();
           scheduling.scheduler = undefined;
           studioTools.host = undefined;
-          widgetTools.host = undefined;
           studioTools.visit = undefined;
           await studios.close();
           providerHost.close();

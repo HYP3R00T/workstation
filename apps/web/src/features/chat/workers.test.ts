@@ -140,3 +140,30 @@ test("a background agent filed as a worker conversation gets one chip, the conve
     [["conversation:9", "done"]],
   );
 });
+
+test("what goes on inside Claude Code is a worker too, and an agent among it can be opened", () => {
+  const found = workersOf(
+    1,
+    workspace([
+      conversation({
+        id: 1,
+        helpers: [
+          { id: "a1", title: "Read the log", since: 5, step: "toolu_1" },
+          { id: "b2", title: "npm test", since: 6 },
+        ],
+      }),
+    ]),
+    [],
+  );
+  assert.deepEqual(
+    found.map((worker) => [
+      worker.title,
+      worker.state,
+      worker.kind === "helper" ? worker.step : "none",
+    ]),
+    [
+      ["Read the log", { kind: "working", since: 5 }, "toolu_1"],
+      ["npm test", { kind: "working", since: 6 }, undefined],
+    ],
+  );
+});

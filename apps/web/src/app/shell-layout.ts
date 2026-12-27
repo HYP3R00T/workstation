@@ -63,6 +63,7 @@ export function storedActivity(): Exclude<Activity, "preferences"> {
   return value === "home" ||
     value === "inbox" ||
     value === "studios" ||
+    value === "artifacts" ||
     value === "schedules" ||
     value === "activity" ||
     value === "usage" ||

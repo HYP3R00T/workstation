@@ -5,6 +5,7 @@ import { hashOf, type Place, placeOf } from "./places.ts";
 test("every place survives the trip to an address and back", () => {
   const places: Place[] = [
     { kind: "area", area: "home" },
+    { kind: "area", area: "artifacts" },
     { kind: "area", area: "inbox" },
     { kind: "area", area: "usage" },
     { kind: "preferences", tab: "keyboard" },

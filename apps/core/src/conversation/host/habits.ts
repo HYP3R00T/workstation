@@ -12,6 +12,8 @@ import {
 import { toItem } from "../../engine/mapping.ts";
 import { oneLine, showStep } from "../../engine/trace.ts";
 import type { Question } from "../../providers/decisions.ts";
+import { MESSAGE_TASK } from "../../tools/agent/tasks.ts";
+import { COMMAND_TASK } from "../../tools/command/task.ts";
 import {
   isCorrection,
   likeness,
@@ -75,7 +77,9 @@ export class Habits extends HostPart {
     const unkept = await this.host.versions.unkept(id);
     if (!on.promises && !on.corrections && !unkept) return undefined;
     const promise =
-      on.promises && tools.has("schedule") ? promiseIn(answer) : undefined;
+      on.promises && tools.has("schedule") && !this.#isWoken(id)
+        ? promiseIn(answer)
+        : undefined;
     if (promise === undefined && !on.corrections && !unkept) return undefined;
     const items = await recent();
     const at = items.findIndex((item) => item.kind === "user");
@@ -96,6 +100,22 @@ export class Habits extends HostPart {
     ]);
     const said = notes.filter((note) => note !== undefined);
     return said.length === 0 ? undefined : said.join("\n\n");
+  }
+
+  /** Something it started still runs, and wakes it when it ends: that is how it keeps such a promise. */
+  #isWoken(id: number): boolean {
+    return (
+      (this.env.claude?.code.behind(id).length ?? 0) > 0 ||
+      this.host.runs.tasks.some(
+        ({ conversationId, kind }) =>
+          conversationId === id &&
+          (kind === MESSAGE_TASK || kind === COMMAND_TASK),
+      ) ||
+      (this.store.state.work ?? []).some(
+        ({ requestedBy, state }) =>
+          requestedBy === id && (state === "running" || state === "queued"),
+      )
+    );
   }
 
   async #promised(id: number, promise: string): Promise<string | undefined> {

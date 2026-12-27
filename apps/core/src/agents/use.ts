@@ -258,6 +258,8 @@ export const workers: {
   ) => Promise<void>;
   /** Waits until the child may run: only so many do at once, and the rest wait in order. Rejects when `signal` aborts. */
   turn: (childId: number, signal: AbortSignal | undefined) => Promise<void>;
+  /** Whether this one stays free to talk, so that its children never hold up its turn. */
+  behind: (parentId: number) => boolean;
   /** Why Core stopped the child's last run, when it reached a limit. */
   limitOf: (childId: number) => string | undefined;
   /** Who the agent in a conversation is, for the messages it sends a child or a parent. Core names it. */
@@ -304,6 +306,7 @@ export const workers: {
 } = {
   register: async () => {},
   turn: async () => {},
+  behind: () => false,
   limitOf: () => undefined,
   checkoutOf: () => undefined,
   beside: async () => [],

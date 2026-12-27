@@ -35,7 +35,7 @@ Name a file for the one thing it holds, and begin it with a comment that says wh
 | `conversation/`                        | Conversations and the workspace. `host/` has one file per thing the host does; `host.ts` joins them               |
 | `engine/`                              | The only code that imports Pi                                                                                     |
 | `claude-code/`                         | The installed Claude Code as a model provider, and the setting for what agents run on ([Running on Claude Code](claude-code.md)) |
-| `tools/`, `builtins/`                  | The tools agents call: `bash` with its background commands, `wait`, `agent` and `ask_human` in `tools`; admin, abilities, schedule, studios, hooks, trace, models, web, search, browser, cards and afresh in `builtins` |
+| `tools/`, `builtins/`                  | The tools agents call: `bash` with its background commands, `wait`, `agent` and `ask_human` in `tools`; admin, abilities, schedule, studios, hooks, trace, models, web, search, browser, artifacts, cards and afresh in `builtins` |
 | `agents/`, `skills/`, `profiles/`      | Finding agent files and skills; Workstation's own three profiles                                                  |
 | `hooks/`                               | Finding, agreeing to and running the owner's hooks                                                                |
 | `providers/`, `usage/`                 | Model providers and their sign-ins; tokens, cost, subscriptions and spending limits                                          |
@@ -44,6 +44,7 @@ Name a file for the one thing it holds, and begin it with a comment that says wh
 | `scripted/`                            | The scripted model that tests and drills run on                                                                   |
 | `studios/`                             | The studio loader                                                                                                 |
 | `widgets/`                             | Where widgets sit, and the owner's own ones with their data and commands                                          |
+| `artifacts/`                           | Pages agents made to look at, and their versions ([Artifacts](artifacts.md))                                      |
 | `search/`                              | Notes and documents in the search index, and search by meaning                                                    |
 | `storage/`, `preferences/`, `secrets/` | Files on disk, settings, secrets                                                                                  |
 | `files/`                               | Folders and files: pickers, git summaries, terminals, documents as text, copies for undo                          |

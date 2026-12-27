@@ -42,7 +42,7 @@ export class Handoffs extends HostPart {
     const project = this.store.state.projects.find(
       (item) => item.coordinator === id,
     );
-    if (project === undefined || this.host.runs.busy.has(id)) return;
+    if (project === undefined || this.host.runs.unfinished.has(id)) return;
     const rows = (this.store.state.work ?? []).filter(
       (row) =>
         row.owner === "lead" &&

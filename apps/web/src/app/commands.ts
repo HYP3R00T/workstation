@@ -154,6 +154,14 @@ export function AppCommands({
         run: () => shellRef.current?.toggleActivity("schedules"),
       },
       {
+        id: "view.showArtifacts",
+        keywords: "mockups mock-up slides pages designs previews",
+        title: "Show Artifacts",
+        category: "View",
+        worksWhileTyping: true,
+        run: () => shellRef.current?.toggleActivity("artifacts"),
+      },
+      {
         id: "view.showActivity",
         keywords: "resources processes errors load cpu memory",
         title: "Show Activity",

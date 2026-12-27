@@ -26,6 +26,7 @@ Losing the machine folder costs sign-ins and logs, never work. Everything is rea
   tools/<name>.md       tools for every project
   mcp/<name>.json       MCP servers for every project
   widgets/<name>.astro  widgets, Workstation's own too; their data beside them
+  artifacts/<id>/       pages agents made to look at; not for git
   data/<id>/            what each studio keeps; not for git
   state/                durable.sqlite, the conversation store; not for git
 ```
@@ -55,7 +56,7 @@ Preferences, System, Backup makes one file, now or every day, and puts one back;
 - Daily backups are thinned out to the number chosen. Ones made by hand are never removed.
 - The file is an ordinary `.tar.gz`. It is compressed on up to four processor cores before an update, while Core is stopped, and on two otherwise (`lifecycle/gzip.ts`). `tar -xzf` and older versions read it as before.
 
-They go to `~/.workstation/backups` unless another folder is set. The folder can also be tracked with git, all but what its `.gitignore` names: `state/`, `data/`, `conversations/`, databases and keys.
+They go to `~/.workstation/backups` unless another folder is set. The folder can also be tracked with git, all but what its `.gitignore` names: `state/`, `data/`, `conversations/`, `artifacts/`, databases and keys.
 
 ## Taking a conversation out
 

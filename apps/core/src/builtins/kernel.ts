@@ -5,6 +5,8 @@
 export { ADMIN_TOOLS, adminTools, isAdminTool } from "./admin/admin.ts";
 export { adminQuestion as builtinQuestion } from "./admin/admin-mode.ts";
 export { admin, type ProjectReport } from "./admin/ops.ts";
+export { printed } from "./artifacts/look.ts";
+export { artifactTools } from "./artifacts/tool.ts";
 export { mediaTools } from "./media/lend.ts";
 export { extraModels } from "./models/tool.ts";
 export { createLook } from "./schedule/events.ts";

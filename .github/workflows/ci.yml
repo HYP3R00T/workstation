@@ -30,3 +30,48 @@ jobs:
           persist-credentials: false
       - name: Run prek checks
         uses: j178/prek-action@v3.1.2
+
+  # The whole suite, so that the computer it is written on need not run it. The log lists each test (↓: skipped), and
+  # docs/development.md says why those are.
+  tests:
+    name: Tests (${{ matrix.part.name }})
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - { name: 1 of 3, run: "--project '!core-long' --shard 1/3" }
+          - { name: 2 of 3, run: "--project '!core-long' --shard 2/3" }
+          - { name: 3 of 3, run: "--project '!core-long' --shard 3/3" }
+          - { name: updates and restore, run: "--project core-long" }
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up tools
+        uses: jdx/mise-action@v5
+        with:
+          install_args: node pnpm
+      # For the tests of work on other computers.
+      - name: Set up an SSH server
+        run: |
+          sudo apt-get update --quiet
+          sudo apt-get install --quiet --yes openssh-server rsync
+          # Where the tests look for it.
+          [ -e /usr/bin/sshd ] || sudo ln -s /usr/sbin/sshd /usr/bin/sshd
+      # Ubuntu lets programs make a fence only as its own rules for bubblewrap say: no browser works in there then.
+      - name: Let the fence work
+        run: |
+          sudo apt-get install --quiet --yes bubblewrap
+          sudo sysctl --write kernel.apparmor_restrict_unprivileged_userns=0
+          rules=/etc/apparmor.d/bwrap-userns-restrict
+          if [ -e "$rules" ]; then sudo apparmor_parser --remove "$rules"; fi
+          # Without a fence its tests are skipped, and nobody would hear of it. This stops here instead.
+          bwrap --ro-bind / / --dev /dev --bind /proc /proc --unshare-net bwrap --ro-bind / / true
+      - name: Install packages
+        run: pnpm install --frozen-lockfile
+      - name: Run the tests
+        run: pnpm exec vitest run --reporter verbose --reporter github-actions ${{ matrix.part.run }}

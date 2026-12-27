@@ -27,6 +27,7 @@ What the person can have here, which part fits a wish, and how you set it up. Th
 | Use a service that has no command line tool              | an MCP server: `mcp.md`              |
 | Somebody who plays a part: a reviewer, an editor         | a persona: `making.md`               |
 | See something at a glance                                | a widget: skill `build-studio`       |
+| Look at an idea before it is made: a mock-up, slides      | an artifact: skill `artifact`        |
 | An app with screens, to work in                          | a studio: skill `build-studio`       |
 | At a time, or when something happens                     | a schedule, with `schedule`          |
 

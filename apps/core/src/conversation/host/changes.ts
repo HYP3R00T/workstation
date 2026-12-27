@@ -54,6 +54,7 @@ export class Changes extends HostPart {
   #log: ChangeLog | undefined;
   #snapshots: Snapshots | undefined;
   readonly #open = new Map<string, Open>();
+  #tidying: NodeJS.Timeout[] = [];
 
   /** Where the records and the folders' copies are kept; without this nothing is. */
   start(folder: string): void {
@@ -69,11 +70,14 @@ export class Changes extends HostPart {
           error,
         });
       });
-    setTimeout(tidy, 60_000).unref();
-    setInterval(tidy, 86_400_000).unref();
+    this.#tidying = [
+      setTimeout(tidy, 60_000).unref(),
+      setInterval(tidy, 86_400_000).unref(),
+    ];
   }
 
   close(): Promise<void> {
+    for (const timer of this.#tidying) clearTimeout(timer);
     return this.#log?.close() ?? Promise.resolve();
   }
 

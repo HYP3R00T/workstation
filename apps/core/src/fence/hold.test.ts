@@ -52,7 +52,9 @@ test("without a group a program runs as it is", async (context) => {
   expect(endedByLinux()).toBe(0);
 });
 
-test("a program past its own limit ends, and is counted", async (context) => {
+test("a program past its own limit ends, and is counted", {
+  tags: ["fills-memory"],
+}, async (context) => {
   if (why !== undefined) context.skip();
   const before = endedByLinux();
   const wild = await ends(
@@ -67,7 +69,9 @@ test("a program past its own limit ends, and is counted", async (context) => {
   expect(calm).toEqual({ code: 0, out: "filled\n" });
 });
 
-test("together they are held too, and a shell outlives the command that ran wild", async (context) => {
+test("together they are held too, and a shell outlives the command that ran wild", {
+  tags: ["fills-memory"],
+}, async (context) => {
   if (why !== undefined) context.skip();
   const [node, args] = [process.execPath, fill(600)];
   const { out } = await ends(
@@ -84,7 +88,9 @@ test("it starts in an environment that has nothing", async (context) => {
   expect(usedBy("all")).toBeTypeOf("number");
 });
 
-test("a project has less of its own, which can be changed while it runs", async (context) => {
+test("a project has less of its own, which can be changed while it runs", {
+  tags: ["fills-memory"],
+}, async (context) => {
   if (why !== undefined) context.skip();
   const mine = { project: "p1" };
   await holdTo("project:p1", { memory: 120 * MB });
@@ -99,7 +105,9 @@ test("a project has less of its own, which can be changed while it runs", async 
   expect((await ends(held([process.execPath, fill(200)], mine))).code).toBe(0);
 });
 
-test("a studio's own limit reaches the one that runs", async (context) => {
+test("a studio's own limit reaches the one that runs", {
+  tags: ["fills-memory"],
+}, async (context) => {
   if (why !== undefined) context.skip();
   const running = ends(
     held(

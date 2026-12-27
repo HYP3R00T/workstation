@@ -31,6 +31,9 @@ import { context, HostPart } from "./part.ts";
 import { fromStudio } from "./studio-work.ts";
 
 export class Conversations extends HostPart {
+  /** The end of the last one that was deleted: only then is its folder free to go. */
+  #over: Promise<unknown> = Promise.resolve();
+
   /**
    * A new conversation in a section, working in its project's folder, or on its own. With a message, that message is
    * sent as its first, from `from`, and titles it.
@@ -270,7 +273,9 @@ export class Conversations extends HostPart {
       if (files && folder !== undefined) {
         const root = this.store.root();
         this.store.afterPublish.push(() => {
-          void removeConversationFolder(root, folder).catch(() => false);
+          void this.#over
+            .then(() => removeConversationFolder(root, folder))
+            .catch(() => false);
         });
       }
       this.host.changes.forget(id);
@@ -293,7 +298,15 @@ export class Conversations extends HostPart {
         id as ConversationId,
         context,
       );
-      await conversation?.abort(context, { background: true });
+      // Not awaited here: a worker that is just reporting waits for this very change of the workspace to be over.
+      if (conversation !== undefined)
+        this.store.afterPublish.push(() => {
+          this.#over = conversation
+            .abort(context, { background: true })
+            .catch((error) =>
+              this.env.log.warn(`could not stop conversation ${id}`, { error }),
+            );
+        });
       const channel = await this.host.channels.open
         .get(id)
         ?.catch(() => undefined);
@@ -466,6 +479,12 @@ export class Conversations extends HostPart {
     );
     const run = this.host.runs.runState(stored.id);
     if (failureSeen === true) delete run.failure;
+    const helpers = (this.env.claude?.code.behind(stored.id) ?? []).map(
+      ({ id, title, since, agent, step }) => ({
+        ...{ id, title, since },
+        ...(agent && step !== undefined ? { step } : {}),
+      }),
+    );
     const waiting = this.host.questions.waitingQuestions(state, stored.id);
     // At a spending limit the Inbox has one line for all that wait, so none of them needs the owner by itself.
     const parked =
@@ -478,6 +497,7 @@ export class Conversations extends HostPart {
       title: titleOf(stored),
       busy: this.host.runs.busy.has(stored.id),
       ...run,
+      ...(helpers.length === 0 ? {} : { helpers }),
       ...(parked ? { parked: true } : {}),
       model,
       thinkingLevel: thinking.level,

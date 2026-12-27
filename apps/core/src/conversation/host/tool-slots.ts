@@ -89,6 +89,7 @@ export function connectTools(
   workers.register = (parentId, childId, task, checkout, cast) =>
     host.coordinators.registerWorker(parentId, childId, task, checkout, cast);
   workers.turn = (childId, signal) => host.workerRuns.turn(childId, signal);
+  workers.behind = (id) => host.coordinators.handsOut(id);
   workers.limitOf = (childId) => host.workerRuns.limitOf(childId);
   agentDefs.effort = (parentId, model, effort) => {
     const parent = host.store.find(parentId);
@@ -142,8 +143,8 @@ export function connectTools(
     });
   };
   agentDefs.listed = (id) =>
-    // Claude Code's own agent tool starts none of them by name.
-    host.env.claude?.mode.claude === true
+    // Claude Code lists them itself, but for one whose agents are Workstation's own.
+    host.env.claude?.mode.claude === true && !host.coordinators.handsOut(id)
       ? "none"
       : (profileOf(host.store.state, host.store.find(id))?.agents ??
         // The agent a conversation has become says who it lists, as a profile does.

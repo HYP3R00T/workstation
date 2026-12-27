@@ -1,4 +1,4 @@
-// The rail: the app's spine, icons only, 52px. Home, Projects, Studios, Inbox, Activity, Usage and Schedules, with
+// The rail: the app's spine, icons only, 52px. Home, Projects, Studios, Artifacts, Inbox, Activity, Usage and Schedules, with
 // Preferences at the bottom. The Inbox carries the count of what needs you; the area on screen is marked. It keeps its
 // own solid surface everywhere, Home's scene included, so its icons read the same on every page and in every theme.
 import { cn, Hint } from "@workstation/ui";
@@ -11,6 +11,7 @@ import {
   InboxIcon,
   LayoutGridIcon,
   SettingsIcon,
+  ShapesIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useShortcut } from "@/commands/CommandProvider.tsx";
@@ -78,6 +79,7 @@ export function Rail({
       {item("home", "Home", <HomeIcon />)}
       {item("conversations", "Projects", <FolderIcon />)}
       {item("studios", "Studios", <LayoutGridIcon />)}
+      {item("artifacts", "Artifacts", <ShapesIcon />)}
       {item(
         "inbox",
         "Inbox",

@@ -32,6 +32,8 @@ export class StopAll extends HostPart {
     try {
       // Before the runs end: whoever handed out this work is then not woken to hear that it stopped.
       await work.park("The owner stopped everything.");
+      for (const id of this.env.claude?.code.stopAllBehind() ?? [])
+        stopped.add(id);
       let quietSince = Date.now();
       while (Date.now() < until) {
         const live = new Set(

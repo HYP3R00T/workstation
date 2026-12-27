@@ -13,6 +13,9 @@ export type Said = {
   num_turns?: number;
   task_id?: string;
   is_backgrounded?: boolean;
+  task_type?: string;
+  /** Set where a helper started it: it is the helper's to follow. */
+  owned_by_subagent?: boolean;
   patch?: { is_backgrounded?: boolean };
   description?: string;
   summary?: string;

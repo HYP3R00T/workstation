@@ -298,22 +298,22 @@ describe("message provenance", () => {
       prompt: "forward owner request: commit dev",
     })}`;
     await sendTo((await workspace()).coordinator, asked);
-    const result = await until(
+    const report = await until(
       async () =>
         (await allItems(core.url, cookie, 100, coordinator)).find(
-          (item): item is Extract<Item, { kind: "toolResult" }> =>
-            item.kind === "toolResult" && item.name === "agent",
+          (item): item is UserItem =>
+            item.kind === "user" &&
+            /^Background agent \d+ answered:/.test(item.text.text),
         ),
       30_000,
-      "the coordinator's forwarded request",
+      "the report on the coordinator's forwarded request",
     );
     // Core's quote of the owner, not the coordinator's or Athena's words, reaches the worker as the owner's request.
-    assert.equal(result.isError, false, result.output.text);
     assert.ok(
-      result.output.text.includes(
+      report.text.text.includes(
         `id="owner-request-reference" conversation="${(await workspace()).coordinator}" trust="system" wake="notice">\n${asked}\n</message>`,
       ),
-      result.output.text,
+      report.text.text,
     );
   });
 

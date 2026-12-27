@@ -95,8 +95,12 @@ export class Call {
   }
 
   /** Sends a page that Workstation did not write, for a frame of the app. */
-  sendApart(page: string | Buffer, scripts = true): typeof SENT {
-    return this.send("text/html; charset=utf-8", page, apartHeaders(scripts));
+  sendApart(page: string | Buffer, scripts = true, forms = false): typeof SENT {
+    return this.send(
+      "text/html; charset=utf-8",
+      page,
+      apartHeaders(scripts, forms),
+    );
   }
 
   send(type: string, body: string | Buffer, headers = {}): typeof SENT {

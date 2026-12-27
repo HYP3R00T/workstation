@@ -9,6 +9,7 @@ export type Activity =
   | "conversations"
   | "inbox"
   | "studios"
+  | "artifacts"
   | "schedules"
   | "activity"
   | "usage"

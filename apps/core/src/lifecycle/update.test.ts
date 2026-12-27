@@ -1,36 +1,43 @@
-// Installing the app and moving it, with a small stand-in for Workstation: what is built, what is tried, and the way back.
+// Installing the app and moving it, with a small stand-in for Workstation: what is built, what is tried, and the way
+// back. Most of what happens when one is cut off is in update-cut-off, update-returns, back-cut-off and back-with-data.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import {
-  cpSync,
-  existsSync,
-  readFileSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { afterAll, beforeAll, describe, test } from "vitest";
 import { fenced, openFence } from "../fence/fence.ts";
-import { readJson, versionAt, versionOf } from "../storage/app.ts";
+import { versionAt, versionOf } from "../storage/app.ts";
 import { downloadOf } from "../storage/download.ts";
 import { cutAt, everyCut } from "../testing/cut-off.ts";
 import { APP, standIn } from "../testing/stand-in-app.ts";
-import { point, startApp } from "./app.ts";
+import { startApp } from "./app.ts";
 import { installDesktop, installedDesktop } from "./desktop.ts";
-import { allLeft, finishSwitch, leftOf } from "./left.ts";
+import { finishSwitch } from "./left.ts";
 import { alive, runningCore } from "./swap.ts";
 import { goBack, update } from "./update.ts";
 
 const state = await openFence();
-const skip = !state.on;
 
-const { base, repo, home, app, notes, current, commit, stop, begin, end } =
-  standIn("ws-app-");
+const {
+  base,
+  repo,
+  home,
+  app,
+  notes,
+  current,
+  earlier,
+  lefts,
+  commit,
+  moving,
+  stop,
+  begin,
+  end,
+} = standIn("ws-app-");
 let one = "";
 let tried = "";
 
-describe("the app", { skip }, () => {
+describe("the app", { skip: !state.on }, () => {
   beforeAll(async () => {
     await begin();
     one = commit("one");
@@ -144,197 +151,6 @@ describe("the app", { skip }, () => {
     assert.equal(current(), now);
     assert.equal(runningCore(home)?.pid, pid);
     assert.equal((await goBack(home)).ok, true);
-  });
-
-  test("a switch that is cut off anywhere keeps its way back, and the data", async () => {
-    const two = commit("two for cuts");
-    assert.equal((await update(home)).ok, true);
-    assert.equal((await goBack(home)).ok, true);
-    let was = "";
-    const cuts = await everyCut(
-      `import { update } from ${JSON.stringify(new URL("./update.ts", import.meta.url).href)};
-       import { resolveHome } from ${JSON.stringify(new URL("../storage/home.ts", import.meta.url).href)};
-       await update(resolveHome(${JSON.stringify(home.root)}));`,
-      "left.json",
-      async (at, { said }) => {
-        const where = `cut ${at}: ${said}`;
-        assert.ok(readFileSync(notes, "utf8").startsWith(was), where);
-        if (current() === two) {
-          const back = await goBack(home, true);
-          assert.equal(back.ok, true, `${where} ${back.detail}`);
-          // What it was when the switch began.
-          assert.equal(readFileSync(notes, "utf8"), `${was}one\n`, where);
-        } else assert.equal(await startApp(home), undefined, where);
-        assert.equal(current(), one, where);
-      },
-      "kill",
-      async () => {
-        was = readFileSync(notes, "utf8");
-      },
-    );
-    assert.ok(cuts > 6, `${cuts} cuts`);
-  });
-
-  test("going back with the data, cut off anywhere, can be done again", async () => {
-    const two = commit("two for going back");
-    let then = "";
-    const seen = new Set<string | undefined>();
-    const cuts = await everyCut(
-      `import { goBack } from ${JSON.stringify(new URL("./update.ts", import.meta.url).href)};
-       import { resolveHome } from ${JSON.stringify(new URL("../storage/home.ts", import.meta.url).href)};
-       await goBack(resolveHome(${JSON.stringify(home.root)}), true);`,
-      "restoring.json",
-      async (at, { said, signal }) => {
-        const where = `cut ${at}: ${said}`;
-        seen.add(current());
-        if (signal !== null && current() === two) {
-          const back = await goBack(home, true);
-          assert.equal(back.ok, true, `${where} ${back.detail}`);
-        } else if (runningCore(home) === undefined)
-          assert.equal(await startApp(home), undefined, where);
-        assert.equal(current(), one, where);
-        assert.equal(readFileSync(notes, "utf8"), `${then}one\n`, where);
-      },
-      "kill",
-      async () => {
-        then = readFileSync(notes, "utf8");
-        const moved = await update(home);
-        assert.equal(moved.ok, true, moved.detail);
-      },
-    );
-    assert.ok(cuts > 6, `${cuts} cuts`);
-    assert.deepEqual([...seen].sort(), [one, two].sort());
-  });
-
-  /** A program that moves the app, to be cut off. */
-  const moving = (code: string) =>
-    `import { goBack, update } from ${JSON.stringify(new URL("./update.ts", import.meta.url).href)};
-     import { resolveHome } from ${JSON.stringify(new URL("../storage/home.ts", import.meta.url).href)};
-     const home = resolveHome(${JSON.stringify(home.root)});
-     ${code}`;
-  const earlier = () => versionAt(app, "previous")?.commit;
-  const lefts = () => allLeft(leftOf(app)).map(({ commit }) => commit);
-
-  test("going forth and back, cut off anywhere, leads to the one asked for", async () => {
-    const two = commit("two for forth and back");
-    assert.equal((await update(home)).ok, true);
-    for (const [to, other] of [
-      [one, two],
-      [two, one],
-    ])
-      await everyCut(
-        moving("await goBack(home);"),
-        "links.json",
-        async (at, { said, signal }) => {
-          const where = `to ${to === one ? "one" : "two"}, cut ${at}: ${said}`;
-          // Not there yet: asked once more, it gets there.
-          if (current() !== to || earlier() !== other) {
-            assert.notEqual(signal, null, where);
-            const again = await goBack(home);
-            assert.equal(again.ok, true, `${where} ${again.detail}`);
-          }
-          assert.equal(current(), to, where);
-          assert.equal(earlier(), other, where);
-        },
-        "kill",
-        async () => {
-          if (current() === to) assert.equal((await goBack(home)).ok, true);
-          assert.equal(current(), other);
-        },
-      );
-    if (current() !== one) assert.equal((await goBack(home)).ok, true);
-  });
-
-  test("an update that returns by itself, cut off anywhere, comes back to what ran", async () => {
-    const older = earlier() ?? "";
-    // Going back, as is checked after most cuts, leaves two others, so this one is put back for the next.
-    const olderAt = join(app.versions, older.slice(0, 12));
-    const aside = join(base, "older");
-    const copy = { recursive: true, verbatimSymlinks: true };
-    cpSync(olderAt, aside, copy);
-    commit("no-start");
-    const was = lefts();
-    await everyCut(
-      moving("await update(home);"),
-      "links.json",
-      async (at, { said }) => {
-        const where = `cut ${at}: ${said}`;
-        // On its way back already, or still there: only what never left has nothing to go back from.
-        const links = readJson<{ back: boolean }>(join(app.root, "links.json"));
-        if (current() === one && (links?.back !== true || earlier() === older))
-          await finishSwitch(app);
-        else {
-          const back = await goBack(home);
-          assert.equal(back.ok, true, `${where} ${back.detail}`);
-        }
-        assert.equal(current(), one, where);
-      },
-      "kill",
-      async () => {
-        await stop();
-        if (!existsSync(olderAt)) cpSync(aside, olderAt, copy);
-        await finishSwitch(app);
-        await point(app, join(app.versions, one.slice(0, 12)), olderAt);
-        assert.equal(await startApp(home), undefined);
-      },
-    );
-    assert.equal(earlier(), older);
-    assert.deepEqual(lefts(), was);
-  });
-
-  test("two updates cut off just before the switch forget no backup", async () => {
-    const two = commit("two for two cuts");
-    assert.equal((await update(home)).ok, true);
-    assert.equal(leftOf(app)?.commit, one);
-    commit("three for two cuts");
-    for (let times = 0; times < 3; times++) {
-      const { signal } = await cutAt(
-        moving("await update(home);"),
-        "links.json",
-        0,
-      );
-      assert.equal(signal, "SIGKILL");
-      assert.equal(current(), two);
-      assert.deepEqual(lefts(), [two, one]);
-    }
-    const back = await goBack(home, true);
-    assert.equal(back.ok, true, back.detail);
-    assert.equal(current(), one);
-  });
-
-  test("a plain way back, cut off anywhere, takes nothing from the data", async () => {
-    commit("two for a plain way back");
-    let was = "";
-    const seen = new Set<boolean>();
-    const cuts = await everyCut(
-      moving("await goBack(home);"),
-      "links.json",
-      async (at, { said }) => {
-        const where = `cut ${at}: ${said}`;
-        seen.add(current() === one);
-        if (current() !== one) {
-          const back = await goBack(home);
-          assert.equal(back.ok, true, `${where} ${back.detail}`);
-        } else if (runningCore(home) === undefined)
-          assert.equal(await startApp(home), undefined, where);
-        assert.equal(current(), one, where);
-        // It only went on: a start each, and nothing taken away.
-        assert.match(
-          readFileSync(notes, "utf8").slice(was.length),
-          /^(one\n)+$/,
-          where,
-        );
-        assert.ok(readFileSync(notes, "utf8").startsWith(was), where);
-      },
-      "kill",
-      async () => {
-        const moved = await update(home);
-        assert.equal(moved.ok, true, moved.detail);
-        was = readFileSync(notes, "utf8");
-      },
-    );
-    assert.ok(cuts > 5, `${cuts} cuts`);
-    assert.equal(seen.size, 2);
   });
 
   test("a full disk stops a switch before anything changed", async () => {
