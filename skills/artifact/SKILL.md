@@ -2,7 +2,7 @@
 name: artifact
 description: 'Make a page to look at and talk about: a mock-up, two designs to choose from, slides, an explanation. Temporary, beside the chat, and never in the project. Read before you write one.'
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Artifacts
@@ -28,7 +28,7 @@ When they like it and want it in the project, build it there in the project's ow
 
 - Everything is in the one file: styles, scripts, pictures as `data:` addresses. It has no network, so no fonts, scripts or pictures from other sites, no `localStorage`, and links go nowhere. Use fonts that are on every computer, or put one in as `data:`.
 - Scripts run. Make the parts that matter work: tabs, a filter, a form that says what it would do. Leave out what only pretends to work, or say in the chat that it does.
-- It is seen half a window wide, over the whole window, and at 390 pixels. It must read well at each, without scrolling sideways.
+- It is seen half a window wide, over the whole window, and at 390 pixels. It must read well at each, without scrolling sideways. Slides keep their own shape instead.
 - It has its own background and text colors: the app gives it none. Follow light and dark only when what you show would.
 - Under 5 MB.
 
@@ -43,9 +43,46 @@ When they like it and want it in the project, build it there in the project's ow
 
 ## Slides
 
-A presentation is an artifact too: one page with one slide on the screen at a time.
+A presentation is an artifact too: one page with one slide on the screen at a time. A slide is always 16:9, as large as fits, with the page's own color around it. Use another shape only when the person asks for one. Begin with this:
 
-- Each slide is a `<section>` that fills the page (`100vw` by `100dvh`). The arrow keys, a press and two small buttons go on and back, and the page says which slide of how many it is.
+```html
+<style>
+  body { margin: 0; background: #101418; color: #f4f4f2 }
+  .slide { display: none; position: fixed; inset: 0; margin: auto; box-sizing: border-box; overflow: hidden;
+    width: min(100vw, 100dvh * 16 / 9); aspect-ratio: 16 / 9; container-type: inline-size }
+  .slide.on { display: block }
+  .slide > * { margin-inline: 6cqw } .slide h1 { font-size: 6cqw } .slide p { font-size: 2.4cqw }
+  nav { position: fixed; right: 12px; bottom: 12px }
+  @page { size: 13.333in 7.5in; margin: 0 }
+  @media print {
+    * { print-color-adjust: exact }
+    .slide { display: block; position: relative; width: 13.333in; height: 7.5in; break-after: page }
+    .slide:last-of-type { break-after: auto }
+    nav { display: none }
+  }
+</style>
+<section class="slide on">…</section>
+<section class="slide">…</section>
+<nav><button aria-label="Back">‹</button> <span></span> <button aria-label="Next">›</button></nav>
+<script>
+  const slides = [...document.querySelectorAll(".slide")];
+  const [back, next] = document.querySelectorAll("nav button");
+  let at = 0;
+  const go = (to) => {
+    at = Math.max(0, Math.min(slides.length - 1, to));
+    slides.forEach((slide, n) => slide.classList.toggle("on", n === at));
+    document.querySelector("nav span").textContent = `${at + 1} / ${slides.length}`;
+  };
+  back.onclick = () => go(at - 1);
+  next.onclick = () => go(at + 1);
+  addEventListener("keydown", ({ key }) => {
+    if (key === "ArrowRight" || key === "PageDown") go(at + 1);
+    if (key === "ArrowLeft" || key === "PageUp") go(at - 1);
+  });
+  go(0);
+</script>
+```
+
+- Sizes of type, space and pictures inside a slide are in `cqw`, hundredths of the slide's width, so that it is the same slide at every size. No text under `1.6cqw`. What does not fit is cut off: say less, or make another slide.
 - One thought to a slide, said by its heading as a sentence: "It paid for itself in month nine", not "Costs". A number or a picture before a list.
-- Sizes follow the page (`clamp()`), so that it reads over the whole window and beside the chat.
-- `@media print` puts each slide on a page of its own, so that it can be printed.
+- Printed, or saved as a PDF from a browser, each slide is a page of its own.
