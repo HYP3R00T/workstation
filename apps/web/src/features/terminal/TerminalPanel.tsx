@@ -1,6 +1,7 @@
 // The terminal panel under the main area: the owner's shells on Core's machine, one tab each. A new one starts in the
 // open conversation's folder (its worker checkout, or its project's first folder), else the owner's home. Shells keep
-// running when the panel is hidden or the page reloads, until closed here or Core stops. The Run menu runs one of the
+// running when the panel is hidden or the page reloads, until closed here or Core stops. One that ends, as with `exit`,
+// closes its tab, and the last one the panel. The Run menu runs one of the
 // project's saved commands in a terminal of its own.
 
 import type { SavedCommand, TerminalInfo } from "@workstation/protocol";
@@ -24,6 +25,11 @@ const ICON_BUTTON =
 
 /** The first read of Core's shells while it is under way. */
 let opening: Promise<void> | undefined;
+
+/** A shell that fails this soon after it began never worked: its tab stays, to say why. */
+const NEVER_WORKED_MS = 2000;
+
+const forget = (id: string) => void call("DELETE", `/api/terminals/${id}`);
 
 function folderName(path: string): string {
   return path.split("/").filter(Boolean).at(-1) ?? path;
@@ -68,7 +74,10 @@ export function TerminalPanel({
     if (opening !== undefined) return;
     opening = read<{ terminals: TerminalInfo[] }>("/api/terminals")
       .then((body) => {
-        const found = body?.terminals ?? [];
+        const all = body?.terminals ?? [];
+        // Those that ended while no panel showed them.
+        const found = all.filter((item) => item.exitCode === undefined);
+        for (const item of all) if (!found.includes(item)) forget(item.id);
         setShells((current) => [
           ...found,
           ...(current ?? []).filter(
@@ -94,12 +103,23 @@ export function TerminalPanel({
     [create],
   );
 
+  // Several may end at once, before the page is drawn again.
+  const now = useRef(shells);
+  now.current = shells;
   const close = (id: string) => {
-    void call("DELETE", `/api/terminals/${id}`);
-    const rest = (shells ?? []).filter((item) => item.id !== id);
+    forget(id);
+    const rest = (now.current ?? []).filter((item) => item.id !== id);
+    now.current = rest;
     setShells(rest);
-    if (shown === id) setShown(rest.at(-1)?.id);
+    setShown((current) => (current === id ? rest.at(-1)?.id : current));
     if (rest.length === 0) setTerminalOpen(false);
+  };
+  const ended = ({ id, createdAt }: TerminalInfo, exitCode: number) => {
+    if (exitCode === 0 || Date.now() - createdAt > NEVER_WORKED_MS)
+      return close(id);
+    setShells((current) =>
+      current?.map((item) => (item.id === id ? { ...item, exitCode } : item)),
+    );
   };
 
   return (
@@ -246,13 +266,7 @@ export function TerminalPanel({
             key={shell.id}
             id={shell.id}
             shown={shell.id === shown}
-            onExit={(exitCode) =>
-              setShells((current) =>
-                current?.map((item) =>
-                  item.id === shell.id ? { ...item, exitCode } : item,
-                ),
-              )
-            }
+            onExit={(exitCode) => ended(shell, exitCode)}
           />
         ))}
       </div>
