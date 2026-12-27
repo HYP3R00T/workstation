@@ -24,6 +24,8 @@
     "@workstation/protocol": "workspace:*",
     "@workstation/studio-api": "workspace:*",
     "@workstation/ui": "workspace:*",
+    "micromark": "^4.0.3",
+    "micromark-extension-gfm": "^3.0.0",
     "node-pty": "^1.1.0",
     "pino": "^10.4.0",
     "rolldown": "1.4.0",

@@ -131,6 +131,26 @@ test("going back makes the older version the newest, and the agent hears of it",
   assert.equal(await readFile(file, "utf8"), "<h1>Half done</h1>");
 });
 
+test("a document is laid out from its Markdown, and nothing in it runs", async () => {
+  const file = join(scratch, "plan.md");
+  await writeFile(
+    file,
+    "---\ntag: x\n---\n# The plan\n\n## Costs & time\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\n- [x] done\n\n<script>alert(1)</script>\n\n[bad](javascript:alert) [good](https://example.org)\n",
+  );
+  const shown = await show({ file, title: "Plan <b>" });
+  assert.deepEqual(artifactIn(shown.text), { id: "plan-b", version: 1 });
+  const { text } = await page("plan-b", 1);
+  assert.match(text, /<main><h1 id="the-plan">The plan<\/h1>/);
+  assert.match(text, /<h2 id="costs--time">/);
+  assert.match(text, /<td>1<\/td>/);
+  assert.match(text, /<title>Plan &lt;b><\/title>/);
+  assert.match(text, /&lt;script&gt;alert/);
+  assert.doesNotMatch(text, /javascript:|tag: x/);
+  const kept = join(s.core.data.artifacts, "plan-b", "1.md");
+  assert.equal(await readFile(kept, "utf8"), await readFile(file, "utf8"));
+  await s.request("DELETE", "/api/artifacts/plan-b");
+});
+
 test("only a page from where the conversation works or keeps its files is shown", async () => {
   const outside = join(s.base, "outside.html");
   await writeFile(outside, "<p>secret</p>");

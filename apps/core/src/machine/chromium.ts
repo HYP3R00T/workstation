@@ -324,6 +324,17 @@ export class Page {
     });
     return data;
   }
+
+  /** The page printed: A4, unless it asks for paper of its own. */
+  async pdf(): Promise<Buffer> {
+    const { data } = await this.send("Page.printToPDF", {
+      printBackground: true,
+      preferCSSPageSize: true,
+      paperWidth: 8.27,
+      paperHeight: 11.69,
+    });
+    return Buffer.from(data, "base64");
+  }
 }
 
 export type WindowSize = {

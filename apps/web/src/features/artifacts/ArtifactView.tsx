@@ -1,6 +1,6 @@
 // One artifact with what can be done to it: look at an older version and go back to it, point at a part, see it at the
 // size of a phone or over the whole window, keep it, have it built in the project, delete it.
-import type { Artifact } from "@workstation/protocol";
+import { type Artifact, isDocument } from "@workstation/protocol";
 import {
   Button,
   DropdownMenu,
@@ -16,6 +16,7 @@ import {
   CheckIcon,
   ChevronDownIcon,
   EllipsisIcon,
+  FileDownIcon,
   HammerIcon,
   Maximize2Icon,
   Minimize2Icon,
@@ -25,11 +26,12 @@ import {
   TrashIcon,
   XIcon,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { ConfirmDialog, type ConfirmSpec } from "@/components/dialogs.tsx";
 import { PointButton } from "@/features/studios/PointButton.tsx";
 import { pointingNow } from "@/features/studios/selection.ts";
 import { agoPhrase } from "@/lib/ago.ts";
+import { activeTheme, onThemeChange } from "@/lib/theme.ts";
 import { prefillComposer } from "@/state/prefill.ts";
 import { ArtifactFrame } from "./ArtifactFrame.tsx";
 import {
@@ -39,6 +41,7 @@ import {
   pageOf,
   restoreArtifact,
 } from "./artifacts.ts";
+import { savePdf } from "./save-pdf.ts";
 
 export function ArtifactView({
   artifact,
@@ -70,6 +73,14 @@ export function ArtifactView({
     : newest;
   const [phone, setPhone] = useState(false);
   const [big, setBig] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const isText = isDocument(artifact);
+  const inDark = useSyncExternalStore(
+    onThemeChange,
+    () => activeTheme().mode === "dark",
+  );
+  // A page of HTML has colors of its own.
+  const dark = inDark && isText;
   const [asking, setAsking] = useState<ConfirmSpec>();
   const [problem, setProblem] = useState<string>();
   const run = (what: Promise<string | undefined>) => void what.then(setProblem);
@@ -169,14 +180,28 @@ export function ArtifactView({
                     onClick={() => {
                       leave();
                       prefillComposer(
-                        `I like the artifact "${title}" as it is in version ${version} (${file}). Build it in the project.`,
+                        `I like the artifact "${title}" as it is in version ${version} (${file}). ${isText ? "Add it to the project, where its documents are." : "Build it in the project."}`,
                       );
                     }}
                   >
                     <HammerIcon />
-                    Build it in the project
+                    {isText
+                      ? "Add it to the project"
+                      : "Build it in the project"}
                   </DropdownMenuItem>
                 ) : null}
+                <DropdownMenuItem
+                  disabled={saving}
+                  onClick={() => {
+                    setSaving(true);
+                    void savePdf(id, version, title)
+                      .then(setProblem)
+                      .finally(() => setSaving(false));
+                  }}
+                >
+                  <FileDownIcon />
+                  {saving ? "Making the PDF…" : "Save as PDF"}
+                </DropdownMenuItem>
                 <DropdownMenuItem
                   variant="destructive"
                   onClick={() =>
@@ -202,8 +227,10 @@ export function ArtifactView({
         }
       />
       <ArtifactFrame
-        key={`${id} ${version}`}
-        src={pageOf(id, version)}
+        key={`${id} ${version} ${dark}`}
+        src={`${pageOf(id, version)}${dark ? "?dark=1" : ""}`}
+        dark={dark}
+        links={isText}
         title={title}
         screen={`"${title}", version ${version}, file ${file}`}
         phone={phone}

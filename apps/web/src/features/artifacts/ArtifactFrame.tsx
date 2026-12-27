@@ -20,6 +20,8 @@ export function ArtifactFrame({
   title,
   screen,
   phone,
+  dark,
+  links,
   onEscape,
   onPicked,
 }: {
@@ -28,6 +30,10 @@ export function ArtifactFrame({
   /** What the agent is told about where the person pointed. */
   screen: string;
   phone: boolean;
+  /** It is drawn for a dark app. */
+  dark: boolean;
+  /** What it links to opens in the browser: only where no code of an agent's runs in it. */
+  links: boolean;
   onEscape: () => void;
   onPicked: () => void;
 }) {
@@ -48,6 +54,14 @@ export function ArtifactFrame({
         if (pointingNow()) setPointing(false);
         else act.current.onEscape();
       }
+      if (
+        links &&
+        typeof said.open === "string" &&
+        /^(https?|mailto):/.test(said.open) &&
+        !pointingNow() &&
+        navigator.userActivation.isActive
+      )
+        window.open(said.open, "_blank", "noopener,noreferrer");
       // Only what the person really pressed, and only while they point.
       if (said.part && pointingNow() && navigator.userActivation.isActive) {
         pick(ARTIFACT_STUDIO, screen, asPart(said.part));
@@ -56,7 +70,7 @@ export function ArtifactFrame({
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [screen]);
+  }, [screen, links]);
   const taught = useRef(false);
   useEffect(() => {
     if (!ready || (!pointing && !taught.current)) return;
@@ -96,7 +110,7 @@ export function ArtifactFrame({
         sandbox="allow-scripts allow-forms"
         referrerPolicy="no-referrer"
         // A page that sets no background is read on white, as in a browser.
-        className={`shrink-0 bg-white [color-scheme:light] ${phone ? "my-auto h-[844px] max-h-full w-[390px] max-w-full rounded-2xl" : "size-full"}`}
+        className={`shrink-0 ${dark ? "[color-scheme:dark]" : "bg-white [color-scheme:light]"} ${phone ? "my-auto h-[844px] max-h-full w-[390px] max-w-full rounded-2xl" : "size-full"}`}
         onLoad={() => {
           loads.current += 1;
           if (loads.current > 1) setLeft(true);

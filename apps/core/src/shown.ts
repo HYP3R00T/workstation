@@ -1,6 +1,6 @@
 // What agents make for the owner to see in the app itself: the widgets and the artifacts, with the tools that make them.
 import { Artifacts } from "./artifacts/artifacts.ts";
-import { artifactTools, widgetTools } from "./builtins/kernel.ts";
+import { artifactTools, printed, widgetTools } from "./builtins/kernel.ts";
 import type { ConversationHost } from "./conversation/host.ts";
 import type { Logger } from "./logging/logger.ts";
 import type { DataFolder } from "./storage/home.ts";
@@ -21,6 +21,7 @@ export async function openShown({
   const artifacts = await Artifacts.open({
     ...options,
     folder: options.data.artifacts,
+    print: printed,
   });
   const widgets = await WidgetHost.open({
     ...options,

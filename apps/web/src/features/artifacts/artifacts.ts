@@ -50,6 +50,7 @@ export const whole = createStore<Picked | undefined>(undefined);
 
 const path = (id: string) => `/api/artifacts/${encodeURIComponent(id)}`;
 export const pageOf = (id: string, n: number) => `${path(id)}/pages/${n}`;
+export const pdfOf = (id: string, n: number) => `${path(id)}/pdf/${n}`;
 export const pictureOf = (id: string, n: number) => `${path(id)}/pictures/${n}`;
 
 export const newestOf = ({ versions }: Artifact): number =>

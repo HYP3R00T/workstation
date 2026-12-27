@@ -1,7 +1,7 @@
 // Artifacts: pages an agent makes for the person to look at, kept in the owner's folder and never in a project's own:
 //
 //   ~/Workstation/artifacts/<id>/artifact.json    what it is, and its versions
-//   ~/Workstation/artifacts/<id>/<n>.html, .png   each version, and how it looks
+//   ~/Workstation/artifacts/<id>/<n>.html, .png   each version, and how it looks; a document is <n>.md
 //
 // The agent works on a file of its own and shows it; what it shows is copied here, so a version stays as the person saw
 // it. One that nobody keeps is deleted after a month without a change. The design is docs/designs/artifacts.md.
@@ -18,6 +18,7 @@ import {
   ARTIFACT_DAYS,
   Artifact,
   type ArtifactVersion,
+  isDocument,
   type ServerEvent,
 } from "@workstation/protocol";
 import type { ConversationHost } from "../conversation/host.ts";
@@ -25,6 +26,7 @@ import { readOpen } from "../fence/guard.ts";
 import type { Logger } from "../logging/logger.ts";
 import { messageOf, RequestError } from "../shared/errors.ts";
 import { writePrivateFile } from "../storage/home.ts";
+import { artifactPage, documentPage } from "./page.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SWEEP_MS = 6 * 60 * 60 * 1000;
@@ -40,6 +42,8 @@ type Options = {
   folder: string;
   conversations: Pick<ConversationHost, "folders" | "messages">;
   log: Logger;
+  /** The page at an address of the app, as a PDF. */
+  print?: (address: string) => Promise<Buffer | undefined>;
   now?: () => number;
 };
 
@@ -136,9 +140,35 @@ export class Artifacts {
     return version;
   }
 
-  page(id: string, n: number): Promise<string> {
+  /** Where a version's text is. */
+  #text(artifact: Pick<Artifact, "id" | "file">, n: number): string {
+    return this.#path(
+      artifact.id,
+      `${n}.${isDocument(artifact) ? "md" : "html"}`,
+    );
+  }
+
+  /** A version as the agent wrote it. */
+  source(id: string, n: number): Promise<string> {
     this.#version(id, n);
-    return readFile(this.#path(id, `${n}.html`), "utf8");
+    return readFile(this.#text(this.get(id), n), "utf8");
+  }
+
+  /** A version as a page for a frame of the app. */
+  async page(id: string, n: number, dark = false): Promise<string> {
+    const source = await this.source(id, n);
+    const artifact = this.get(id);
+    return isDocument(artifact)
+      ? documentPage(source, artifact.title, dark)
+      : artifactPage(source);
+  }
+
+  async pdf(id: string, n: number): Promise<Buffer> {
+    this.#version(id, n);
+    const pdf = await this.#options.print?.(`/api/artifacts/${id}/pages/${n}`);
+    if (pdf === undefined)
+      throw new RequestError(501, "There is no browser to make it with.");
+    return pdf;
   }
 
   /** The path of a version's picture. */
@@ -178,7 +208,7 @@ export class Artifacts {
     const at = this.#now();
     const n = (before.at(-1)?.n ?? 0) + 1;
     await mkdir(this.#path(artifact.id, ""), { recursive: true, mode: 0o700 });
-    await writeFile(this.#path(artifact.id, `${n}.html`), html);
+    await writeFile(this.#text(artifact, n), html);
     const versions = [
       ...before,
       { n, at, ...(note === undefined ? {} : { note }) },
@@ -186,8 +216,11 @@ export class Artifacts {
     const gone = versions.splice(0, versions.length - MOST_VERSIONS);
     const saved = await this.#save({ ...artifact, changedAt: at, versions });
     for (const old of gone)
-      for (const kind of ["html", "png"])
-        await rm(this.#path(artifact.id, `${old.n}.${kind}`), { force: true });
+      for (const path of [
+        this.#text(artifact, old.n),
+        this.#path(artifact.id, `${old.n}.png`),
+      ])
+        await rm(path, { force: true });
     return saved;
   }
 
@@ -204,8 +237,10 @@ export class Artifacts {
   }> {
     return this.#change(async () => {
       const { folders } = this.#options.conversations;
-      if (!/\.html?$/i.test(file))
-        throw new Error("Give an HTML file: name.html.");
+      if (!/\.(html?|md)$/i.test(file))
+        throw new Error(
+          "Give an HTML file, or a Markdown file for a document: name.html or name.md.",
+        );
       const path = await folders.madeFile(conversationId, file);
       if (path === undefined)
         throw new Error(
@@ -220,7 +255,7 @@ export class Artifacts {
       if (name === undefined) throw new Error("Give it a title.");
       const same =
         known !== undefined &&
-        (await this.page(known.id, newest(known)).catch(() => "")) === html;
+        (await this.source(known.id, newest(known)).catch(() => "")) === html;
       const about = { ...known, title: name, conversationId, file: path };
       const artifact = same
         ? await this.#save({ ...known, title: name, conversationId })
@@ -278,12 +313,12 @@ export class Artifacts {
     return this.#change(async () => {
       const artifact = this.get(id);
       const { picture } = this.#version(id, n);
-      const html = await this.page(id, n);
+      const html = await this.source(id, n);
       const { file, conversationId, versions } = artifact;
       const now = await readOpen(file).catch(() => undefined);
       const untouched =
         now !== undefined &&
-        now === (await this.page(id, newest(artifact))) &&
+        now === (await this.source(id, newest(artifact))) &&
         (await realpath(file)) === file;
       if (untouched) await writeFile(file, html);
       const back = await this.#add(
@@ -294,7 +329,7 @@ export class Artifacts {
       );
       this.#options.conversations.messages.news.set(
         conversationId,
-        `The person took the artifact "${artifact.title}" back to its version ${n}, which is now version ${newest(back)}. ${untouched ? `Your file ${file} is that version again: read it before you change it.` : `Your file ${file} is not: go on from ${this.#path(id, `${newest(back)}.html`)}.`}`,
+        `The person took the artifact "${artifact.title}" back to its version ${n}, which is now version ${newest(back)}. ${untouched ? `Your file ${file} is that version again: read it before you change it.` : `Your file ${file} is not: go on from ${this.#text(back, newest(back))}.`}`,
       );
       if (picture !== true) return back;
       const png = await readFile(this.#path(id, `${n}.png`), "base64");

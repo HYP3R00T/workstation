@@ -1,13 +1,13 @@
 ---
 name: artifact
-description: 'Make a page to look at and talk about: a mock-up, two designs to choose from, slides, an explanation. Temporary, beside the chat, and never in the project. Read before you write one.'
+description: 'Make a page to look at and talk about: a mock-up, two designs to choose from, slides, an explanation, a document. Temporary, beside the chat, and never in the project. Read before you write one.'
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # Artifacts
 
-An artifact is one HTML page you show beside the chat with `show_artifact`. The person looks at it, uses it, points at a part and says what works and what does not; you change it and show it again. It is for thinking together before anything is made for real, so it never goes in the project's folders or its git.
+An artifact is one HTML page, or one document in Markdown, that you show beside the chat with `show_artifact`. The person looks at it, uses it, points at a part and says what works and what does not; you change it and show it again. It is for thinking together before anything is made for real, so it never goes in the project's folders or its git.
 
 **Not for:** a short table, a chart or a choice (`show_card`), something to keep on Home (a widget), an app to work in (a studio), or a change to the project's own pages, which you make there and look at with `browser`.
 
@@ -31,6 +31,15 @@ When they like it and want it in the project, build it there in the project's ow
 - It is seen half a window wide, over the whole window, and at 390 pixels. It must read well at each, without scrolling sideways. Slides keep their own shape instead.
 - It has its own background and text colors: the app gives it none. Follow light and dark only when what you show would.
 - Under 5 MB.
+
+## Documents
+
+When what matters is the text, such as a plan, a proposal, a report, notes or a guide, write a Markdown file, `name.md`, and show that. It is laid out for reading, follows light and dark, and is a file the person can take along. Everything above about showing and changing one holds.
+
+- GitHub's kind of Markdown: headings, lists, tables, checkboxes, footnotes, code. Links open in the browser, and `[Costs](#costs)` goes to a heading.
+- HTML in it is shown as text, and diagrams and formulas are not drawn. When it needs those, or a layout of its own, make a page.
+- Pictures only as `data:` addresses.
+- Begin with one `#` title, then with what the reader most needs to know. Prose over lists of fragments, headings that say something, a table only for what is compared.
 
 ## Make it worth looking at
 

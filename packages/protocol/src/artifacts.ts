@@ -30,6 +30,10 @@ export const Artifact = z.object({
 
 export type Artifact = z.infer<typeof Artifact>;
 
+/** Whether it is a document, written in Markdown, rather than a page. */
+export const isDocument = ({ file }: Pick<Artifact, "file">): boolean =>
+  /\.md$/i.test(file);
+
 export const ARTIFACT_DAYS = 30;
 
 /** The agents' tool. */

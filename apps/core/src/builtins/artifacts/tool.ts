@@ -4,69 +4,23 @@ import { ARTIFACT_TOOL, shownArtifact } from "@workstation/protocol";
 import type { Artifacts } from "../../artifacts/artifacts.ts";
 import { defineExtension, defineTool } from "../../engine/durable.ts";
 import { obj, oneOf, opt, str } from "../../engine/schema.ts";
-import { withPage } from "../../machine/chromium.ts";
-import { troubleText, viewOf } from "../../machine/page-view.ts";
-import { SIZES } from "../../machine/pages.ts";
 import { messageOf } from "../../shared/errors.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
-import { inTurn, refusal, signIn } from "../studios/look.ts";
-import { studioTools } from "../studios/tool.ts";
+import { refusal } from "../studios/look.ts";
+import { look } from "./look.ts";
 
 /** What Core lends the tool. Set while Core runs. */
 export const artifactTools: { artifacts: Artifacts | undefined } = {
   artifacts: undefined,
 };
 
-const LOOK_MS = 60_000;
-
-type Look = { desktop: string; phone: string; trouble: string[] };
-
-/** The page in both sizes, as the app's frame shows it. Undefined where there is no app to open it in. */
-async function look(
-  address: string,
-  signal: AbortSignal | undefined,
-): Promise<Look | undefined> {
-  const { visit } = studioTools;
-  if (visit === undefined) return undefined;
-  return inTurn(async () => {
-    const signedIn = await visit();
-    try {
-      return await withPage(
-        { ...SIZES.desktop, timeoutMs: LOOK_MS, signal },
-        async (page) => {
-          await signIn(page, signedIn);
-          await page.open(`${signedIn.url}${address}`);
-          await page.settle();
-          const desktop = await page.picture();
-          const wide = (await viewOf(page))?.faults ?? [];
-          await page.size(SIZES.phone);
-          await page.settle();
-          const narrow = (await viewOf(page))?.faults ?? [];
-          return {
-            desktop,
-            phone: await page.picture(),
-            trouble: troubleText(page, [
-              ...wide,
-              ...narrow
-                .filter((fault) => !wide.includes(fault))
-                .map((fault) => `At phone size: ${fault}`),
-            ]),
-          };
-        },
-      );
-    } finally {
-      await signedIn.leave();
-    }
-  });
-}
-
 const showArtifact = defineTool({
   name: ARTIFACT_TOOL,
   deferred: true,
   description:
-    "Show the person a page to look at and talk about, beside the chat: a mock-up, a design in a few versions, slides, an explanation, a comparison. It is temporary and in no project. Write one HTML file with everything in it, in your scratch folder and never in the project, then give its path here. You get a picture of it, and what looks broken at desktop and phone size: mend that first. To change it, edit the same file and show it again, which makes its next version. The person can point at a part and say what to change. Read the skill `artifact` before you write the first one.",
+    "Show the person a page to look at and talk about, beside the chat: a mock-up, a design in a few versions, slides, an explanation, a comparison, a document. It is temporary and in no project. Write one HTML file with everything in it, or for a document to read a Markdown file, which is laid out for you, in your scratch folder and never in the project, then give its path here. You get a picture of it, and what looks broken at desktop and phone size: mend that first. To change it, edit the same file and show it again, which makes its next version. The person can point at a part and say what to change. Read the skill `artifact` before you write the first one.",
   parameters: obj({
-    file: str({ description: "The path of the .html file." }),
+    file: str({ description: "The path of the .html or .md file." }),
     title: opt(
       str({
         description: "What it is, in a few words. Needed the first time.",
@@ -141,7 +95,7 @@ export function artifactsGroup(): ToolGroupEntry {
     id: "artifacts",
     name: "Artifacts",
     description:
-      "Show you a page to look at and talk about, such as a mock-up or slides, outside your project.",
+      "Show you a page to look at and talk about, such as a mock-up, slides or a document, outside your project.",
     kind: "builtin",
     needsFolder: false,
     tools: [
@@ -151,7 +105,7 @@ export function artifactsGroup(): ToolGroupEntry {
         description: "Put a page beside the chat, and change it as you say.",
         enabledByDefault: true,
         card: {
-          use: "Something to look at before it is made for real, or that a picture says better: a mock-up, two designs to choose from, slides.",
+          use: "Something to look at before it is made for real, or that a picture says better: a mock-up, two designs to choose from, slides, a document to read and discuss.",
           avoid:
             "A small table or chart: show_card. A page of the project itself: browser. A place to work: a studio.",
           with: ["artifact"],
