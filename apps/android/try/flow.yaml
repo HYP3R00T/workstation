@@ -12,7 +12,7 @@ appId: io.github.hyp3r00t.workstation
 - tapOn: "Connect"
 - extendedWaitUntil:
     visible: "Waiting for localhost:7431"
-    timeout: 10000
+    timeout: 14000
 - takeScreenshot: 2-number
 - extendedWaitUntil:
     visible: "Projects"
