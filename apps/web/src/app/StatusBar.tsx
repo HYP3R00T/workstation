@@ -61,7 +61,8 @@ export function StatusBar({
   );
   const conversations = workspace?.conversations ?? [];
   const running = conversations.filter(
-    (item) => runState(item, false).kind === "working",
+    (item) =>
+      runState(item, false).kind === "working" || item.helpers !== undefined,
   );
   const needsYou = useNeedsYou(workspace);
   const signIns = useSignIns();

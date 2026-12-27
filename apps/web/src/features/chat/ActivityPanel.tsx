@@ -1,11 +1,12 @@
 // The steps of one answer, beside the chat: what the agent said it would do, and under it each thought, command, file and
 // question, with what went wrong marked. Everything Core kept of a step is here: its whole input, output and reason.
 // The chat's own line opens it (AgentTurn.tsx); the grouping is in activity.ts.
-import type { Item, Live, Workspace } from "@workstation/protocol";
+import type { HelperPage, Item, Live, Workspace } from "@workstation/protocol";
 import {
   CodeBlock,
   CodeBlockContent,
   cn,
+  ErrorLine,
   IconButton,
   PanelHeader,
   Spinner,
@@ -15,27 +16,38 @@ import {
   BotIcon,
   BrainIcon,
   CheckIcon,
+  ChevronRightIcon,
   FileIcon,
   GlobeIcon,
   type LucideIcon,
   MessageCircleQuestionIcon,
   MessageSquareIcon,
+  SquareIcon,
   SquareTerminalIcon,
   WrenchIcon,
   XIcon,
 } from "lucide-react";
 import {
   type ReactNode,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
+import { Markdown } from "@/components/Markdown.tsx";
 import { studioCard, useStudios } from "@/features/studios/runtime.ts";
+import { call } from "@/lib/api.ts";
+import { useFetched } from "@/lib/use-fetched.ts";
 import { useNow } from "@/lib/use-now.ts";
 import { useShell } from "@/state/shell.ts";
-import { useShownAnswer } from "@/state/shown-answer.ts";
+import {
+  type ShownHelper,
+  showHelper,
+  useShownAnswer,
+  useShownHelper,
+} from "@/state/shown-answer.ts";
 import { placeOf } from "@/state/workspace.ts";
 import { ActivityMessage } from "./ActivityMessage.tsx";
 import { AdminCard, isAdminStep } from "./AdminCard.tsx";
@@ -43,10 +55,12 @@ import {
   type ActivityPart,
   type ActivityStep,
   activityOf,
+  helperParts,
   waitedFor,
 } from "./activity.ts";
 import { DelegateCard } from "./DelegateCard.tsx";
 import { fieldOf } from "./delegate-args.ts";
+import { OpenHandoff, useOpenHandoff } from "./open-handoff.ts";
 import { StudioToolCard } from "./StudioToolCard.tsx";
 import { answerIn, type StepKind } from "./step-words.ts";
 import { isHandoff, pretty, type ToolStep } from "./ToolSteps.tsx";
@@ -91,6 +105,8 @@ export function ActivityPanel({
   onClose: () => void;
 }) {
   const { conversationId, items, live, workspace } = conversation;
+  const helper = useShownHelper(conversationId);
+  const openWork = useOpenHandoff(conversationId, workspace);
   const picked = useShownAnswer(conversationId);
   const { items: own, newest } = useMemo(
     () => answerWith(items, picked, live.busy),
@@ -101,7 +117,8 @@ export function ActivityPanel({
   const tools = working ? live.tools : undefined;
   const parts = useMemo(() => activityOf(own, tools), [own, tools]);
   const now = useNow(working && asks === 0 ? 1000 : 60_000);
-  const busySince = placeOf(workspace, conversationId).conversation?.busySince;
+  const { busySince, helpers } =
+    placeOf(workspace, conversationId).conversation ?? {};
   const took =
     working && busySince !== undefined
       ? workingFor(own, items, busySince, now)
@@ -122,6 +139,20 @@ export function ActivityPanel({
     before.current = asks;
   }, [covers, asks, onClose]);
 
+  if (helper !== undefined && conversationId !== undefined)
+    return (
+      <HelperActivity
+        key={helper.id}
+        conversationId={conversationId}
+        helper={helper}
+        starting={live.tools.some(({ callId }) => callId === helper.id)}
+        behind={(helpers ?? []).some(
+          ({ id, step }) => id === helper.id || step === helper.id,
+        )}
+        onBack={() => showHelper(conversationId, undefined)}
+        onClose={covers ? undefined : onClose}
+      />
+    );
   return (
     <aside aria-label="Activity" className="flex h-full min-h-0 flex-col">
       <PanelHeader
@@ -151,14 +182,132 @@ export function ActivityPanel({
               ),
             })}
       />
-      <Steps
-        // Another answer starts folded, and at its own end.
-        key={picked ?? "newest"}
-        parts={parts}
-        working={working}
-        writing={working ? conversation.text?.text : undefined}
-        loadFull={conversation.loadFull}
+      <OpenHandoff.Provider value={openWork}>
+        <Steps
+          // Another answer starts folded, and at its own end.
+          key={picked ?? "newest"}
+          parts={parts}
+          working={working}
+          writing={working ? conversation.text?.text : undefined}
+          behind={helpers?.map(({ step }) => step)}
+          loadFull={conversation.loadFull}
+        />
+      </OpenHandoff.Provider>
+    </aside>
+  );
+}
+
+/** What one of Claude Code's helpers was asked, does and answered, read again every two seconds while it works. */
+function HelperActivity({
+  conversationId,
+  helper,
+  starting,
+  behind,
+  onBack,
+  onClose,
+}: {
+  conversationId: number;
+  helper: ShownHelper;
+  /** Its step still runs, so there is more to come even when nothing is saved yet. */
+  starting: boolean;
+  /** It goes on while the conversation is free, so it can be stopped by itself. */
+  behind: boolean;
+  onBack: () => void;
+  onClose: (() => void) | undefined;
+}) {
+  const [whole, setWhole] = useState<readonly number[]>([]);
+  const [ended, setEnded] = useState(false);
+  const [problem, setProblem] = useState<string>();
+  const at = `/api/conversations/${conversationId}/helpers/${helper.id}`;
+  const { value, failed } = useFetched<HelperPage>(
+    whole.length === 0 ? at : `${at}?whole=${whole.join(",")}`,
+    ended && !starting && !behind ? 0 : 2000,
+  );
+  // The page with a text uncut is another address: what was read stays until it is there.
+  const last = useRef(value);
+  if (value !== undefined) last.current = value;
+  const page = last.current;
+  const running = page?.running === true;
+  const over = page === undefined ? failed : !running;
+  useEffect(() => setEnded(over), [over]);
+  const now = useNow(running ? 1000 : 60_000);
+  const { parts, answer } = useMemo(
+    () => helperParts(page?.items ?? [], running),
+    [page, running],
+  );
+  const until = page?.items.at(-1);
+  const took =
+    page === undefined
+      ? undefined
+      : running
+        ? now - page.since
+        : until?.kind === "assistant" && until.workFinishedAt !== undefined
+          ? until.workFinishedAt - page.since
+          : undefined;
+  return (
+    <aside aria-label="Helper" className="flex h-full min-h-0 flex-col">
+      <PanelHeader
+        title={
+          <>
+            {page?.title ?? (helper.title || "Helper")}
+            {took === undefined ? null : (
+              <span className="ml-2 font-normal text-muted-foreground tabular-nums">
+                {workTime(Math.max(0, took))}
+              </span>
+            )}
+          </>
+        }
+        onBack={onBack}
+        backLabel="Back to the answer"
+        actions={
+          <>
+            {running && behind ? (
+              <IconButton
+                label="Stop this helper"
+                onClick={() =>
+                  void call(
+                    "POST",
+                    `/api/conversations/${conversationId}/helpers/${page.id}/stop`,
+                  ).then(setProblem)
+                }
+              >
+                <SquareIcon />
+              </IconButton>
+            ) : null}
+            {onClose === undefined ? null : (
+              <IconButton label="Close" onClick={onClose}>
+                <XIcon />
+              </IconButton>
+            )}
+          </>
+        }
       />
+      <ErrorLine>{problem}</ErrorLine>
+      {page === undefined ? (
+        <p className="px-4 text-sm text-muted-foreground">
+          {failed && !starting && !behind
+            ? "What this helper did was not kept."
+            : "It is starting…"}
+        </p>
+      ) : (
+        <Steps
+          parts={parts}
+          working={running}
+          writing={undefined}
+          loadFull={async (id) => setWhole((ids) => [...ids, id])}
+          answer={
+            answer === undefined ? undefined : (
+              <div className="border-t px-2 pt-3 text-sm">
+                <Markdown text={answer.text.text} />
+                <More
+                  text={answer.text}
+                  onMore={() => setWhole((ids) => [...ids, answer.itemId])}
+                />
+              </div>
+            )
+          }
+        />
+      )}
     </aside>
   );
 }
@@ -190,11 +339,17 @@ function Steps({
   parts,
   working,
   writing,
+  behind,
+  answer,
   loadFull,
 }: {
   parts: readonly ActivityPart[];
   working: boolean;
   writing: string | undefined;
+  /** The steps whose work goes on after them. */
+  behind?: readonly (string | undefined)[] | undefined;
+  /** What it all led to, where no chat beside it says so. */
+  answer?: ReactNode;
   loadFull: (id: number) => Promise<void>;
 }) {
   const [filter, setFilter] = useState<Filter>();
@@ -322,7 +477,11 @@ function Steps({
                 : steps.map((step) => (
                     <StepRow
                       key={step.key}
-                      step={step}
+                      step={
+                        behind?.includes(step.key) === true
+                          ? { ...step, running: true }
+                          : step
+                      }
                       open={turned.get(step.key) ?? false}
                       onTurn={(next) => turn(step.key, next)}
                       loadFull={loadFull}
@@ -341,6 +500,7 @@ function Steps({
             </span>
           </p>
         )}
+        {chosen === undefined ? answer : null}
       </div>
     </>
   );
@@ -389,6 +549,7 @@ function StepRow({
   onTurn: (open: boolean) => void;
   loadFull: (id: number) => Promise<void>;
 }) {
+  const openWork = useContext(OpenHandoff);
   if (step.message?.from !== undefined)
     return (
       <div className="py-1 pl-8">
@@ -407,12 +568,23 @@ function StepRow({
       ? answerIn(output)
       : undefined;
   const why = step.failed ? whyIn(step.kind, output) : undefined;
+  // Work that was handed over is read where it is done; why it could not start is read here.
+  const work =
+    openWork === undefined ||
+    step.failed ||
+    step.call === undefined ||
+    isAdminStep(step.call) ||
+    !isHandoff(step.call)
+      ? undefined
+      : { open: openWork, call: step.call };
   return (
     <div className="flex flex-col">
       <button
         type="button"
-        aria-expanded={open}
-        onClick={() => onTurn(!open)}
+        aria-expanded={work === undefined ? open : undefined}
+        onClick={() =>
+          work === undefined ? onTurn(!open) : work.open(work.call)
+        }
         className={cn(
           "flex w-full items-start gap-2 rounded-md py-1 pr-2 pl-8 text-left text-xs leading-5 text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
           (open || step.running) && "text-foreground",
@@ -451,9 +623,16 @@ function StepRow({
           ) : step.call?.result === undefined ? null : (
             <CheckIcon className="size-3.5 opacity-60" />
           )}
+          {work === undefined ? null : (
+            <ChevronRightIcon
+              role="img"
+              aria-label="Show its work"
+              className="size-3.5"
+            />
+          )}
         </span>
       </button>
-      {open ? (
+      {open && work === undefined ? (
         <div className="flex min-w-0 flex-col gap-1.5 pt-1 pr-2 pb-2 pl-14">
           <Details step={step} loadFull={loadFull} />
         </div>

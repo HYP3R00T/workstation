@@ -2,7 +2,12 @@
 // the chat. Pure, so that the chat's one line and the panel beside it (ActivityPanel.tsx) can never disagree.
 // docs/designs/ui-conventions.md, "Steps and answers".
 import type { Item, Live, Text } from "@workstation/protocol";
-import { fieldOf, isHandoffCall } from "./delegate-args.ts";
+import {
+  delegateArgs,
+  fieldOf,
+  isHandoffCall,
+  startedTask,
+} from "./delegate-args.ts";
 import { answeredAfter, type ErrorGroup, groupErrors } from "./error-groups.ts";
 import { kindOfStep, type StepKind, wordsOf } from "./step-words.ts";
 import type { ToolStep } from "./ToolSteps.tsx";
@@ -166,7 +171,11 @@ export function activityOf(
     add({
       key: callId,
       kind: kindOfStep(name),
-      title: wordsOf(name, args),
+      // What works on by itself is not a helper of this answer.
+      title:
+        name === "agent" && startedTask(result?.output.text) !== undefined
+          ? `Handed over: ${firstSentence(delegateArgs(args?.text).task ?? "a task")}`
+          : wordsOf(name, args),
       itemId,
       failed: result?.isError === true,
       running: made.running === true,
@@ -239,6 +248,49 @@ export function activityOf(
   return parts
     .map(({ part, from }) => ({ ...part, ms: elapsedWork(from) }))
     .filter((part) => part.heading !== undefined || part.steps.length > 0);
+}
+
+/** A helper's saved work as the steps of an answer, and the answer it gave, which no chat shows. */
+export function helperParts(
+  items: readonly Item[],
+  running: boolean,
+): {
+  parts: ActivityPart[];
+  answer: { text: Text; itemId: number } | undefined;
+} {
+  const results = resultsIn(items);
+  // A step that has not come back is under way, or was cut off with it.
+  const underway = !running
+    ? []
+    : items.flatMap((item) =>
+        item.kind !== "assistant"
+          ? []
+          : item.blocks.flatMap((block) =>
+              block.type === "toolCall" && !results.has(block.callId)
+                ? [
+                    {
+                      callId: block.callId,
+                      name: block.name,
+                      status: "running" as const,
+                    },
+                  ]
+                : [],
+            ),
+      );
+  const last = items.at(-1);
+  const said =
+    last?.kind === "assistant"
+      ? last.blocks.findLast(
+          (block) => block.type === "text" && isAnswer(last, block),
+        )
+      : undefined;
+  return {
+    parts: activityOf(items, underway),
+    answer:
+      last !== undefined && said?.type === "text"
+        ? { text: said.text, itemId: last.id }
+        : undefined,
+  };
 }
 
 function firstSentence(text: string): string {

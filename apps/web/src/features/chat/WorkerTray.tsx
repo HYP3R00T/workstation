@@ -29,6 +29,7 @@ import { useFetched } from "@/lib/use-fetched.ts";
 import { requestAgent } from "@/state/open-agent.ts";
 import { FOR_MEMORY } from "@/state/run-state.ts";
 import { useShell } from "@/state/shell.ts";
+import { showHelper } from "@/state/shown-answer.ts";
 import { useOpenToolbox } from "@/state/toolbox.ts";
 import { type Worker, type WorkerState, workersOf } from "./workers.ts";
 
@@ -41,6 +42,10 @@ const underWay = (state: WorkerState) =>
   state.kind === "working" ||
   state.kind === "waiting" ||
   state.kind === "queued";
+
+/** A command that goes on behind the turn has no steps to read. */
+const opens = (worker: Worker) =>
+  worker.kind !== "helper" || worker.step !== undefined;
 
 function chipLabel(state: WorkerState): string {
   return state.kind === "failed"
@@ -123,6 +128,12 @@ export function WorkerTray({
   if (shown.length === 0) return null;
 
   const open = (worker: Worker) => {
+    if (worker.kind === "helper") {
+      if (worker.step === undefined) return;
+      showHelper(conversationId, { id: worker.id, title: worker.title });
+      openToolbox("activity");
+      return;
+    }
     // Opened, a chip that has ended has been seen.
     if (!underWay(worker.state))
       setSeen(
@@ -149,7 +160,12 @@ export function WorkerTray({
       active.map((worker) =>
         worker.kind === "conversation"
           ? call("POST", `/api/conversations/${worker.id}/stop`)
-          : call("POST", `/api/tasks/${worker.taskId}/stop`),
+          : worker.kind === "helper"
+            ? call(
+                "POST",
+                `/api/conversations/${conversationId}/helpers/${worker.id}/stop`,
+              )
+            : call("POST", `/api/tasks/${worker.taskId}/stop`),
       ),
     ).then((problems) => setProblem(problems.find((item) => item)));
   };
@@ -168,8 +184,10 @@ export function WorkerTray({
                 <button
                   type="button"
                   onClick={() => open(worker)}
+                  aria-disabled={!opens(worker)}
                   className={cn(
-                    "flex h-7 max-w-56 items-center gap-1.5 rounded-full px-2.5 text-xs outline-none hover:brightness-125 focus-visible:ring-2 focus-visible:ring-ring",
+                    "flex h-7 max-w-56 items-center gap-1.5 rounded-full px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    opens(worker) ? "hover:brightness-125" : "cursor-default",
                     STATUS[chipStatus(worker.state)].tint,
                   )}
                 />

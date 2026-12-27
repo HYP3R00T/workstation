@@ -82,7 +82,11 @@ export function wordsOf(name: string, args: Text | undefined): string {
     case "agent": {
       const action = get("action");
       if (action !== undefined && action !== "start")
-        return `Helpers: ${action}`;
+        return action === "message"
+          ? `Tell a helper: ${get("text") ?? "more"}`
+          : action === "stop"
+            ? "Stop a helper"
+            : `Helpers: ${action}`;
       return `${get("agent") ?? "Helper"}: ${get("task") ?? "a task"}`;
     }
     case "admin_delegate":

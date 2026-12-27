@@ -11,11 +11,10 @@ import {
   StatusIcon,
 } from "@workstation/ui";
 import { BotIcon, ChevronRightIcon, PanelRightOpenIcon } from "lucide-react";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { duration } from "@/lib/duration.ts";
-import { requestAgent } from "@/state/open-agent.ts";
-import { useOpenToolbox } from "@/state/toolbox.ts";
 import { delegateArgs } from "./delegate-args.ts";
+import { OpenHandoff } from "./open-handoff.ts";
 import type { ToolStep } from "./ToolSteps.tsx";
 
 /** The last thing the agent wrote or ran, for the line that says what it is doing now. */
@@ -33,7 +32,7 @@ function lastLine(output: string | undefined): string | undefined {
 }
 
 export function DelegateCard({ step }: { step: ToolStep }) {
-  const openToolbox = useOpenToolbox();
+  const openWork = useContext(OpenHandoff);
   const running = step.running === true;
   const failed = step.result?.isError === true;
   const [open, setOpen] = useState(failed);
@@ -56,15 +55,11 @@ export function DelegateCard({ step }: { step: ToolStep }) {
             {duration(step.result.durationMs)}
           </span>
         )}
-        <IconButton
-          label="Open in the panel"
-          onClick={() => {
-            requestAgent(asked.task ?? "", step.result?.conversationId);
-            openToolbox("agents");
-          }}
-        >
-          <PanelRightOpenIcon />
-        </IconButton>
+        {openWork === undefined ? null : (
+          <IconButton label="Show its work" onClick={() => openWork(step)}>
+            <PanelRightOpenIcon />
+          </IconButton>
+        )}
         <StatusIcon status={running ? "working" : failed ? "failed" : "done"} />
       </div>
       <CollapsibleTrigger

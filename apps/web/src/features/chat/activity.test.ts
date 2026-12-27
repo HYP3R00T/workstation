@@ -5,11 +5,13 @@ import { answerWith } from "./ActivityPanel.tsx";
 import {
   activityOf,
   countSteps,
+  helperParts,
   isAnswer,
   LONG_TEXT,
   nowDoing,
   waitedFor,
 } from "./activity.ts";
+import { startedTask } from "./delegate-args.ts";
 
 type Assistant = Extract<Item, { kind: "assistant" }>;
 type Block = Assistant["blocks"][number];
@@ -195,4 +197,41 @@ test("the panel shows the answer that was pressed, else the newest, also before 
     items: [],
     newest: true,
   });
+});
+
+test("a helper's saved work: steps that have not come back run while it does, and its last words are its answer", () => {
+  const begun = [
+    agent(2, "toolUse", [says("I look."), calls("a", "bash")]),
+    came(3, "a", "bash", "ok"),
+    agent(4, "toolUse", [calls("b", "read")]),
+  ];
+  const runs = (items: Item[], running: boolean) => {
+    const { parts, answer } = helperParts(items, running);
+    return {
+      running: parts.flatMap((part) => part.steps.map((step) => step.running)),
+      answer: answer?.text.text,
+    };
+  };
+  assert.deepEqual(runs(begun, true), {
+    running: [false, true],
+    answer: undefined,
+  });
+  assert.deepEqual(runs(begun, false).running, [false, false]);
+  const done = [
+    ...begun,
+    came(5, "b", "read", "text"),
+    agent(6, "stop", [says("It is fine.")]),
+  ];
+  assert.equal(runs(done, false).answer, "It is fine.");
+});
+
+test("a task handed over in the background is known by what its call answered", () => {
+  assert.equal(startedTask("Background agent 12 queued. It works in"), 12);
+  assert.equal(startedTask("The answer about Background agent 12"), undefined);
+  assert.equal(startedTask(undefined), undefined);
+  const [part] = activityOf([
+    agent(1, "toolUse", [calls("a", "agent", { task: "Add subtitles" })]),
+    came(2, "a", "agent", "Background agent 12 queued."),
+  ]);
+  assert.equal(part?.steps[0]?.title, "Handed over: Add subtitles");
 });

@@ -66,7 +66,21 @@ export function RunningPopup({
   const [stopping, setStopping] = useState<ReadonlySet<number>>(new Set());
   const stop = async (id: number) => {
     setStopping((current) => new Set(current).add(id));
-    const failed = await call("POST", `/api/conversations/${id}/stop`);
+    const item = running.find((one) => one.id === id);
+    // One that is free itself has only what it handed out to stop.
+    const failed =
+      item?.busy === false
+        ? (
+            await Promise.all(
+              (item.helpers ?? []).map((helper) =>
+                call(
+                  "POST",
+                  `/api/conversations/${id}/helpers/${helper.id}/stop`,
+                ),
+              ),
+            )
+          ).find((problem) => problem !== undefined)
+        : await call("POST", `/api/conversations/${id}/stop`);
     setProblem(failed);
     if (failed !== undefined)
       setStopping((current) => {
@@ -88,7 +102,12 @@ export function RunningPopup({
               stopping.has(item.id)
                 ? "stopping"
                 : item.busySince === undefined
-                  ? undefined
+                  ? item.helpers
+                      ?.map(
+                        ({ title, since }) =>
+                          `${title} ${elapsed(now - since)}`,
+                      )
+                      .join(", ")
                   : elapsed(now - item.busySince),
             ]
               .filter(Boolean)
