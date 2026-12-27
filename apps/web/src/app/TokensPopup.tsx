@@ -7,12 +7,12 @@ import { ThinBar } from "@/components/ThinBar.tsx";
 import { useModelNames } from "@/features/models/model-names.ts";
 import { SubscriptionShare } from "@/features/usage/SubscriptionShare.tsx";
 import { againstAverage, averageBefore } from "@/features/usage/usage-text.ts";
-import { compactTokens, useSubscriptions } from "@/state/machine.ts";
+import { compactTokens, useOtherSubscriptions } from "@/state/machine.ts";
 
 const MODELS = 4;
 
 export function TokensPopup({ days }: { days: readonly UsageDay[] }) {
-  const subscriptions = useSubscriptions();
+  const subscriptions = useOtherSubscriptions();
   const today = days.at(-1);
   const average = averageBefore(days);
   return (

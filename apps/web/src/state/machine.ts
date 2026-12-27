@@ -100,6 +100,14 @@ export function useSubscriptions(): SubscriptionUsage[] {
   return subscriptions()?.subscriptions ?? NONE;
 }
 
+/** Those but Claude's while agents run on Claude Code, whose accounts have their own place in the status bar. */
+export function useOtherSubscriptions(): SubscriptionUsage[] {
+  const all = useSubscriptions();
+  return usePreferences().value("agents.runsOn") === "claude-code"
+    ? all.filter(({ provider }) => provider !== "claude-code")
+    : all;
+}
+
 /** Reads them again now, once something changed what they say. */
 export const readSubscriptions = subscriptions.read;
 
