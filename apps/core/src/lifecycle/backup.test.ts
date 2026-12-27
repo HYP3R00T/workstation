@@ -172,6 +172,24 @@ test("secrets of another computer are left out, and said so", async () => {
   assert.deepEqual(await secrets(), ["NEW_HERE"]);
 });
 
+test("of many made in one second the newest stay", async () => {
+  const { home, data } = core;
+  const some = join(base, "one-second");
+  const made: string[] = [];
+  for (let count = 0; count < 5; count++) {
+    made.push(
+      await makeBackup({
+        ...{ home, data, into: some, now: new Date(0) },
+        ...{ kind: "update", keep: 3 },
+      }),
+    );
+    assert.deepEqual(
+      (await listBackups(some)).map(({ name }) => join(some, name)),
+      made.slice(-3).reverse(),
+    );
+  }
+});
+
 test("a damaged, foreign or newer file is refused and changes nothing", async () => {
   const { home, data } = core;
   const good = await makeBackup({ home, data, into, now: new Date(1000) });
