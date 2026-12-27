@@ -1,5 +1,6 @@
 // Background commands through a running Core: started by an agent, shown with Stop, read, and reported when they end.
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Item, Page, Project, Workspace } from "@workstation/protocol";
@@ -127,6 +128,9 @@ test("a restart ends it, says so, and does not start it again", async () => {
   const of = await chat(first);
   const command = await background("echo run >> runs; sleep 60", first, of);
   await until(async () => (await tasks(first))[0]);
+  // It is listed before its shell has done anything.
+  const runs = join(first.base, "project", "runs");
+  await until(async () => (existsSync(runs) ? true : undefined));
   await first.core.close();
   const again = await scriptedCore(options);
   try {
@@ -135,10 +139,7 @@ test("a restart ends it, says so, and does not start it again", async () => {
     );
     const { text } = await again.tool(of, "commands", { action: "list" });
     assert.match(text, new RegExp(`${command} {2}ended when Workstation`));
-    assert.equal(
-      await readFile(join(first.base, "project", "runs"), "utf8"),
-      "run\n",
-    );
+    assert.equal(await readFile(runs, "utf8"), "run\n");
     assert.ok(
       (await items(again, of)).every(
         (item) =>

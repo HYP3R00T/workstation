@@ -594,21 +594,24 @@ test("what Preferences says of thinking, Core's small jobs, summaries and tries 
     "agent.compactionKeepRecent": null,
   });
 
-  const tries = async (retries: string) => {
+  const tries = async (retries: string, ends: string) => {
     await set({ "agent.retries": retries });
     const chat = await make();
     await send(core.url, cookie, randomUUID(), "FAILS 1", chat);
     const end = await until(async () => {
       const item = (await allItems(core.url, cookie, 100, chat)).at(-1);
-      return item?.kind === "assistant" && (await info(chat))?.busy !== true
+      // That it is busy shows a moment later than its messages do, so a try that failed may not be the last.
+      return item?.kind === "assistant" &&
+        item.stopReason === ends &&
+        (await info(chat))?.busy !== true
         ? item
         : undefined;
     });
     rmSync(join(account, "fails"), { force: true });
     return end.stopReason;
   };
-  assert.equal(await tries("0"), "error");
-  assert.equal(await tries("1"), "stop");
+  assert.equal(await tries("0", "error"), "error");
+  assert.equal(await tries("1", "stop"), "stop");
   await set({ "agent.retries": null });
 });
 
