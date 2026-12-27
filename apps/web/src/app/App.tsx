@@ -13,7 +13,6 @@ import { SignInAsks } from "@/features/account/SignInAsks.tsx";
 import { ActivityPage } from "@/features/activity/ActivityPage.tsx";
 import { ThemePicker } from "@/features/appearance/ThemePicker.tsx";
 import { ArtifactsPage } from "@/features/artifacts/ArtifactsPage.tsx";
-import { WholeArtifact } from "@/features/artifacts/WholeArtifact.tsx";
 import { BranchDialog } from "@/features/chat/BranchDialog.tsx";
 import { ChangesDialog } from "@/features/chat/ChangesDialog.tsx";
 import { Chat } from "@/features/chat/Chat.tsx";
@@ -447,7 +446,6 @@ function Workbench({ conversation }: { conversation: Conversation }) {
           hideRight={
             conversation.conversationId === undefined ||
             board !== undefined ||
-            studioView ||
             // In a split, each pane has its toolbox inside it.
             (side !== undefined && side !== conversation.selected)
           }
@@ -481,7 +479,6 @@ function Workbench({ conversation }: { conversation: Conversation }) {
                 onShowChat={showStudioChat}
                 stays={studioStays}
               />
-              <WholeArtifact workspace={workspace} />
               <WindowCommands conversation={conversation} />
               <ConversationNews
                 workspace={workspace}

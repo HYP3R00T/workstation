@@ -192,6 +192,8 @@ function ShellInner({
   }>(undefined);
   /** On a narrow window, the one sidebar shown: the list in the page's place, or the right one as a drawer. */
   const [drawer, setDrawer] = useState<"secondary" | "right">();
+  /** Something in the right drawer needs room. */
+  const [roomy, setRoomy] = useState(false);
   const drawerBody = useRef<HTMLDivElement>(null);
   const [activity, setActivity] = useState<Activity>(startActivity);
   /** The Preferences category last shown, kept while another item is selected. */
@@ -328,6 +330,7 @@ function ShellInner({
       toggle: (id) => show(id, focus || !isOpen(id)),
       close: (id) => show(id, false),
       widen: (wide, share = WIDE) => {
+        setRoomy(wide);
         const handle = rightPanel.current;
         if (handle === null || handle.isCollapsed()) return;
         const { asPercentage } = handle.getSize();
@@ -352,7 +355,6 @@ function ShellInner({
       closePreferences: () => {
         if (activity === "preferences") choose(storedActivity());
       },
-      conversationPanes: !hideRight,
       focus,
       toggleFocus: () => {
         if (!focus) {
@@ -532,7 +534,13 @@ function ShellInner({
             showCloseButton={false}
             // Not its first button: that one's tooltip would open with it, over what is beside the button.
             initialFocus={drawerBody}
-            className="w-[min(88vw,360px)] gap-0 bg-sidebar p-0"
+            className={cn(
+              "gap-0 bg-sidebar p-0",
+              // Never all of it: what is under it stays in sight.
+              roomy
+                ? "data-[side=right]:w-[88vw] data-[side=right]:sm:max-w-none"
+                : "data-[side=right]:w-[min(88vw,360px)]",
+            )}
           >
             <SheetHeader className="sr-only">
               <SheetTitle>{TITLES.right.title}</SheetTitle>

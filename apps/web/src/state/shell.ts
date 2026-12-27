@@ -27,7 +27,7 @@ export type Shell = {
   close(sidebar: SidebarId): void;
   /**
    * Gives the right sidebar more room while something in it needs it, and takes it back: about half the window, or
-   * `share` percent of it.
+   * `share` percent of it. As a drawer it takes most of the window.
    */
   widen(wide: boolean, share?: number): void;
   /** The primary sidebar's selected item. */
@@ -44,8 +44,6 @@ export type Shell = {
   preferencesTab: PreferenceTab | undefined;
   openPreferences(tab?: PreferenceTab): void;
   closePreferences(): void;
-  /** Whether the main area shows an open conversation: the panel and the setup sidebar belong to it, and hide elsewhere. */
-  conversationPanes: boolean;
   /** Focus mode: every sidebar and the panel hidden, the main area alone. */
   focus: boolean;
   /** Enter focus mode, or leave it and bring back the panes that were open before. */

@@ -116,6 +116,7 @@ export function AgentTurn({
   const answer = working ? undefined : finalAnswer(items);
   const parts = useMemo(() => activityOf(items, liveTools), [items, liveTools]);
   const reply = replyOf({
+    conversationId,
     items,
     liveTools,
     working,
@@ -211,6 +212,7 @@ type Part = {
 
 /** What stays in the chat: answers, cards, files made to be looked at, and why an answer ended without one. */
 function replyOf({
+  conversationId,
   items,
   liveTools,
   working,
@@ -218,6 +220,7 @@ function replyOf({
   onRetry,
   past,
 }: {
+  conversationId: number | undefined;
   items: readonly Item[];
   liveTools: Live["tools"];
   working: boolean;
@@ -299,7 +302,7 @@ function replyOf({
         parts.push({
           key,
           artifact: artifact.id,
-          shown: <ArtifactCard {...artifact} />,
+          shown: <ArtifactCard {...artifact} conversationId={conversationId} />,
         });
         shown.push(fieldOf(block.arguments.text, "file") ?? "");
       }

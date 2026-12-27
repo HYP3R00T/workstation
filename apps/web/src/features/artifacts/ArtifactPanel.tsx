@@ -7,19 +7,30 @@ import { useShell } from "@/state/shell.ts";
 import { useToolbox } from "@/state/toolbox.ts";
 import { ArtifactTile } from "./ArtifactTile.tsx";
 import { ArtifactView } from "./ArtifactView.tsx";
-import { pickArtifact, useArtifactsOf, usePicked } from "./artifacts.ts";
+import {
+  pickArtifact,
+  useArtifacts,
+  useArtifactsOf,
+  usePicked,
+} from "./artifacts.ts";
 
 export function ArtifactPanel({
   conversationId,
   inProject,
+  backToToolbox = true,
 }: {
   conversationId: number;
   inProject: boolean;
+  /** It is a view of a toolbox, which the list leads back to. */
+  backToToolbox?: boolean;
 }) {
   const artifacts = useArtifactsOf(conversationId);
+  const all = useArtifacts();
   const picked = usePicked(conversationId);
   const toolbox = useToolbox();
-  const shell = useRef(useShell());
+  const now = useShell();
+  const shell = useRef(now);
+  shell.current = now;
   const { open } = toolbox;
   useEffect(() => {
     if (!open) return;
@@ -28,7 +39,8 @@ export function ArtifactPanel({
     return () => widen(false);
   }, [open]);
   const artifact =
-    artifacts.find((item) => item.id === picked?.id) ??
+    // One shown here may belong to another conversation since, which showed it later.
+    all?.find((item) => item.id === picked?.id) ??
     (artifacts.length === 1 ? artifacts[0] : undefined);
   const id = artifact?.id;
   // What was pointed at goes with the one it is on.
@@ -42,7 +54,7 @@ export function ArtifactPanel({
   };
   const latest = useRef(close);
   latest.current = close;
-  const none = artifacts.length === 0;
+  const none = artifact === undefined && artifacts.length === 0;
   // The last one was deleted.
   useEffect(() => {
     if (none) latest.current();
@@ -58,14 +70,19 @@ export function ArtifactPanel({
         inProject={inProject}
         onBack={artifacts.length > 1 ? toList : undefined}
         onClose={close}
+        {...(now.narrow ? { onLeave: close } : {})}
       />
     );
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PanelHeader
         title="Artifacts"
-        onBack={() => toolbox.setView(undefined)}
-        backLabel="Back to the toolbox"
+        {...(backToToolbox
+          ? {
+              onBack: () => toolbox.setView(undefined),
+              backLabel: "Back to the toolbox",
+            }
+          : {})}
         actions={
           <IconButton label="Close" onClick={close}>
             <XIcon />

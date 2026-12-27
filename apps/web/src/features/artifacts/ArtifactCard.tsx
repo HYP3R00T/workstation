@@ -1,15 +1,19 @@
-// An artifact in the chat, where the agent showed it: a press opens that version beside the chat, or over the window
-// where there is no room beside it.
-import { useContext } from "react";
-import { useShell } from "@/state/shell.ts";
-import { PaneContext, useOpenToolbox } from "@/state/toolbox.ts";
+// An artifact in the chat, where the agent showed it: a press opens that version beside the chat.
+import { useOpenToolbox } from "@/state/toolbox.ts";
 import { ArtifactPicture } from "./ArtifactTile.tsx";
-import { newestOf, pickArtifact, useArtifacts, whole } from "./artifacts.ts";
+import { newestOf, pickArtifact, useArtifacts } from "./artifacts.ts";
 
-export function ArtifactCard({ id, version }: { id: string; version: number }) {
+export function ArtifactCard({
+  id,
+  version,
+  conversationId,
+}: {
+  id: string;
+  version: number;
+  /** The conversation it is drawn in, beside which it opens. */
+  conversationId: number | undefined;
+}) {
   const all = useArtifacts();
-  const shell = useShell();
-  const inPane = useContext(PaneContext) !== undefined;
   const openToolbox = useOpenToolbox();
   if (all === undefined) return null;
   const artifact = all.find((item) => item.id === id);
@@ -21,10 +25,10 @@ export function ArtifactCard({ id, version }: { id: string; version: number }) {
     );
   const newest = version === newestOf(artifact);
   const open = () => {
-    const picked = { id, n: newest ? undefined : version };
-    if (shell.narrow || !(inPane || shell.conversationPanes))
-      return whole.set(picked);
-    pickArtifact(artifact.conversationId, picked);
+    pickArtifact(conversationId ?? artifact.conversationId, {
+      id,
+      n: newest ? undefined : version,
+    });
     openToolbox("artifact");
   };
   return (

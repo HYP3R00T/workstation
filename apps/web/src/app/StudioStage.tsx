@@ -2,6 +2,7 @@
 // whole chat opens as a panel on its left on demand. Both are the same conversation: the coordinator of the studio's
 // project, or whom the panel's menu names (TalkMenu.tsx).
 import {
+  cn,
   IconButton,
   ResizableHandle,
   ResizablePanel,
@@ -11,6 +12,7 @@ import { XIcon } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useDefaultLayout } from "react-resizable-panels";
 import { UsesButton } from "@/components/UsesButton.tsx";
+import { ArtifactPanel } from "@/features/artifacts/ArtifactPanel.tsx";
 import { ActivityPanel } from "@/features/chat/ActivityPanel.tsx";
 import { PointButton } from "@/features/studios/PointButton.tsx";
 import { trails } from "@/features/studios/trails.ts";
@@ -103,7 +105,7 @@ export function StudioStage({
     lead,
     conversation.selected,
   );
-  /** What shows in place of the chat: what the agent can use, or the steps of an answer. */
+  /** What shows in place of the chat: what the agent can use, or the steps of an answer. An artifact shows beside it. */
   const [view, setView] = useState<ToolboxView>();
   const uses = view === "uses";
   const steps = view === "activity";
@@ -117,7 +119,12 @@ export function StudioStage({
         view,
         // The other views have no room here.
         setView: (next) => {
-          if (next === undefined || next === "uses" || next === "activity")
+          if (
+            next === undefined ||
+            next === "uses" ||
+            next === "activity" ||
+            next === "artifact"
+          )
             setView(next);
         },
       },
@@ -231,6 +238,26 @@ export function StudioStage({
           )}
           {open && narrow ? (
             <div className="absolute inset-0 z-20">{panel}</div>
+          ) : null}
+          {/* In the studio's place, beside the chat; the studio stays as it is under it. */}
+          {open &&
+          view === "artifact" &&
+          conversation.selected !== undefined ? (
+            <div
+              className={cn(
+                "absolute inset-y-0 right-0 z-30 bg-sidebar",
+                narrow ? "w-[88%] shadow-xl" : "w-full",
+              )}
+            >
+              <PaneContext.Provider value={pane}>
+                <ArtifactPanel
+                  key={conversation.selected}
+                  conversationId={conversation.selected}
+                  inProject
+                  backToToolbox={false}
+                />
+              </PaneContext.Provider>
+            </div>
           ) : null}
         </div>
       </ResizablePanel>

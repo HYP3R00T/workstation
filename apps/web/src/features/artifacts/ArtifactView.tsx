@@ -1,5 +1,6 @@
 // One artifact with what can be done to it: look at an older version and go back to it, point at a part, see it at the
-// size of a phone or over the whole window, keep it, have it built in the project, delete it.
+// size of a phone, keep it, have it built in the project, delete it. It always stands beside something, never alone over
+// the window.
 import { type Artifact, isDocument } from "@workstation/protocol";
 import {
   Button,
@@ -18,18 +19,15 @@ import {
   EllipsisIcon,
   FileDownIcon,
   HammerIcon,
-  Maximize2Icon,
-  Minimize2Icon,
   MonitorIcon,
   PinIcon,
   SmartphoneIcon,
   TrashIcon,
   XIcon,
 } from "lucide-react";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { ConfirmDialog, type ConfirmSpec } from "@/components/dialogs.tsx";
 import { PointButton } from "@/features/studios/PointButton.tsx";
-import { pointingNow } from "@/features/studios/selection.ts";
 import { agoPhrase } from "@/lib/ago.ts";
 import { activeTheme, onThemeChange } from "@/lib/theme.ts";
 import { prefillComposer } from "@/state/prefill.ts";
@@ -48,10 +46,10 @@ export function ArtifactView({
   n,
   onVersion,
   inProject,
-  alone = false,
   canPoint = true,
   onBack,
   onClose,
+  onLeave,
 }: {
   artifact: Artifact;
   /** The version to show; the newest when undefined. */
@@ -59,12 +57,12 @@ export function ArtifactView({
   onVersion: (n: number | undefined) => void;
   /** Its conversation is a project's. */
   inProject: boolean;
-  /** It has the whole window already, and closes to what was there before. */
-  alone?: boolean;
   /** There is a chat to say something in about it. */
   canPoint?: boolean;
   onBack?: (() => void) | undefined;
   onClose: () => void;
+  /** Goes back to the chat, where this lies over it. */
+  onLeave?: () => void;
 }) {
   const { id, title, versions, kept, file } = artifact;
   const newest = newestOf(artifact);
@@ -72,7 +70,6 @@ export function ArtifactView({
     ? (n ?? newest)
     : newest;
   const [phone, setPhone] = useState(false);
-  const [big, setBig] = useState(false);
   const [saving, setSaving] = useState(false);
   const isText = isDocument(artifact);
   const inDark = useSyncExternalStore(
@@ -84,28 +81,11 @@ export function ArtifactView({
   const [asking, setAsking] = useState<ConfirmSpec>();
   const [problem, setProblem] = useState<string>();
   const run = (what: Promise<string | undefined>) => void what.then(setProblem);
-  const full = alone || big;
-  const leave = alone ? onClose : () => setBig(false);
-  useEffect(() => {
-    if (!full) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented || pointingNow())
-        return;
-      if (alone) onClose();
-      else setBig(false);
-    };
-    // Before the button that points hears it, so that Escape first ends the pointing.
-    document.addEventListener("keydown", onKey, true);
-    return () => document.removeEventListener("keydown", onKey, true);
-  }, [full, alone, onClose]);
   return (
-    <section
-      aria-label={title}
-      className={`flex min-h-0 flex-col ${full ? "fixed inset-0 z-40 bg-background" : "h-full"}`}
-    >
+    <section aria-label={title} className="flex h-full min-h-0 flex-col">
       <PanelHeader
         title={title}
-        {...(onBack === undefined || full
+        {...(onBack === undefined
           ? {}
           : { onBack, backLabel: "Back to the list" })}
         actions={
@@ -162,14 +142,6 @@ export function ArtifactView({
                 },
               ]}
             />
-            {alone ? null : (
-              <IconButton
-                label={big ? "Back beside the chat" : "Over the whole window"}
-                onClick={() => setBig(!big)}
-              >
-                {big ? <Minimize2Icon /> : <Maximize2Icon />}
-              </IconButton>
-            )}
             <DropdownMenu>
               <DropdownMenuTrigger render={<IconButton label="More" />}>
                 <EllipsisIcon />
@@ -178,7 +150,7 @@ export function ArtifactView({
                 {inProject && canPoint && version === newest ? (
                   <DropdownMenuItem
                     onClick={() => {
-                      leave();
+                      onLeave?.();
                       prefillComposer(
                         `I like the artifact "${title}" as it is in version ${version} (${file}). ${isText ? "Add it to the project, where its documents are." : "Build it in the project."}`,
                       );
@@ -218,11 +190,9 @@ export function ArtifactView({
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            {big ? null : (
-              <IconButton label="Close" onClick={onClose}>
-                <XIcon />
-              </IconButton>
-            )}
+            <IconButton label="Close" onClick={onClose}>
+              <XIcon />
+            </IconButton>
           </>
         }
       />
@@ -234,9 +204,9 @@ export function ArtifactView({
         title={title}
         screen={`"${title}", version ${version}, file ${file}`}
         phone={phone}
-        onEscape={() => full && leave()}
+        onEscape={() => onLeave?.()}
         // What to say about it is written in the chat.
-        onPicked={leave}
+        onPicked={() => onLeave?.()}
       />
       <ErrorLine className="px-3 pt-2 text-xs">{problem}</ErrorLine>
       <footer className="flex h-10 shrink-0 items-center gap-2 px-3 text-xs text-muted-foreground">

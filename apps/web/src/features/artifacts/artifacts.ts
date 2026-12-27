@@ -40,13 +40,17 @@ export const usePicked = (conversationId: number): Picked | undefined =>
 type Shown = Pick<
   Extract<ServerEvent, { type: "artifact-shown" }>,
   "id" | "conversationId" | "open"
->;
+> & {
+  /** The person chose it, so it opens also where it lies over the chat. */
+  asked?: boolean;
+};
 export const shownNow = createStore<Shown | undefined>(undefined);
-export const artifactShown = ({ id, conversationId, open }: Shown): void =>
-  shownNow.set({ id, conversationId, open });
-
-/** The one over the whole window: where there is no room beside a chat, or no chat. */
-export const whole = createStore<Picked | undefined>(undefined);
+export const artifactShown = ({
+  id,
+  conversationId,
+  open,
+  asked = false,
+}: Shown): void => shownNow.set({ id, conversationId, open, asked });
 
 const path = (id: string) => `/api/artifacts/${encodeURIComponent(id)}`;
 export const pageOf = (id: string, n: number) => `${path(id)}/pages/${n}`;

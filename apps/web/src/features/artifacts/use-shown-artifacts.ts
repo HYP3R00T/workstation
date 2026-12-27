@@ -19,7 +19,7 @@ export function useShownArtifacts(conversationId: number | undefined): void {
       const { open, view, setView, toggle } = latest.current;
       const watching = open && view === "artifact";
       // On a narrow window it would cover the chat: its card is there to press.
-      if (narrow || (!shown.open && !watching)) return;
+      if ((narrow && !shown.asked) || (!shown.open && !watching)) return;
       pickArtifact(shown.conversationId, { id: shown.id });
       setView("artifact");
       toggle(true);
