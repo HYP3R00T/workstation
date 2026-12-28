@@ -19,7 +19,11 @@ adb reverse tcp:7431 tcp:7431
 adb install "$apk"
 adb shell cmd uimode night yes
 adb logcat -c
-maestro test "$here/flow.yaml" && exit
+# Maestro keeps its pictures in a folder of its own.
+result=0
+maestro test "$here/flow.yaml" || result=$?
+find ~/.maestro/tests -name '*.png' -exec cp {} . \;
+[ "$result" = 0 ] && exit
 adb exec-out screencap -p > failed.png
 {
   echo "== The app"
