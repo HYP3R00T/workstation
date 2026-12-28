@@ -2,13 +2,13 @@
 // Code's own helpers, in the Activity panel. Both the step in that panel and its card open it.
 import type { SubagentList, Workspace } from "@workstation/protocol";
 import { createContext } from "react";
+import type { ToolStep } from "@/features/conversation/chat/steps/ToolSteps.tsx";
 import { read } from "@/lib/api.ts";
 import { useOnClaudeCode } from "@/state/mode.ts";
 import { requestAgent } from "@/state/open-agent.ts";
 import { showHelper } from "@/state/shown-answer.ts";
 import { useTools } from "@/state/tools.ts";
 import { delegateArgs, startedTask } from "./delegate-args.ts";
-import type { ToolStep } from "./ToolSteps.tsx";
 
 /** Opens the work of a step that handed it over; none where a card is drawn apart from its conversation. */
 export const OpenHandoff = createContext<

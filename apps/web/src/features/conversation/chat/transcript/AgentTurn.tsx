@@ -34,12 +34,6 @@ import {
 } from "@/features/apps/widgets/WidgetInChat.tsx";
 import { CardView } from "@/features/conversation/cards/CardView.tsx";
 import { cardFrom } from "@/features/conversation/cards/card.ts";
-import { FileCard } from "@/features/conversation/files/viewer.tsx";
-import { ReadAloud } from "@/features/conversation/media/ReadAloud.tsx";
-import { kindOf } from "@/lib/file-kinds.ts";
-import { showAnswer, useShownAnswer } from "@/state/shown-answer.ts";
-import { useTools } from "@/state/tools.ts";
-import { askedTrace } from "@/state/trace.ts";
 import {
   type ActivityPart,
   activityOf,
@@ -50,17 +44,23 @@ import {
   resultsIn,
   stepOf,
   wentBehind,
-} from "./activity.ts";
-import { fieldOf } from "./delegate-args.ts";
-import { ErrorGroupRow, PassedLimit } from "./ErrorGroupRow.tsx";
-import { RunCard } from "./RunCard.tsx";
-import { More, Notice } from "./transcript-parts.tsx";
+} from "@/features/conversation/chat/steps/activity.ts";
+import { RunCard } from "@/features/conversation/chat/steps/RunCard.tsx";
 import {
   elapsedWork,
   finalAnswer,
   workingFor,
   workTime,
-} from "./work-groups.ts";
+} from "@/features/conversation/chat/steps/work-groups.ts";
+import { fieldOf } from "@/features/conversation/chat/workers/delegate-args.ts";
+import { FileCard } from "@/features/conversation/files/viewer.tsx";
+import { ReadAloud } from "@/features/conversation/media/ReadAloud.tsx";
+import { kindOf } from "@/lib/file-kinds.ts";
+import { showAnswer, useShownAnswer } from "@/state/shown-answer.ts";
+import { useTools } from "@/state/tools.ts";
+import { askedTrace } from "@/state/trace.ts";
+import { ErrorGroupRow, PassedLimit } from "./ErrorGroupRow.tsx";
+import { More, Notice } from "./transcript-parts.tsx";
 
 export function AgentMessage({ children }: { children: ReactNode }) {
   return (

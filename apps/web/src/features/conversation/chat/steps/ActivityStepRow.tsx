@@ -16,16 +16,16 @@ import {
 } from "lucide-react";
 import { type ReactNode, useContext } from "react";
 import { studioCard, useStudios } from "@/features/apps/studios/runtime.ts";
+import { More } from "@/features/conversation/chat/transcript/transcript-parts.tsx";
+import { DelegateCard } from "@/features/conversation/chat/workers/DelegateCard.tsx";
+import { fieldOf } from "@/features/conversation/chat/workers/delegate-args.ts";
+import { OpenHandoff } from "@/features/conversation/chat/workers/open-handoff.ts";
 import { ActivityMessage } from "./ActivityMessage.tsx";
 import { AdminCard, isAdminStep } from "./AdminCard.tsx";
 import type { ActivityStep } from "./activity.ts";
-import { DelegateCard } from "./DelegateCard.tsx";
-import { fieldOf } from "./delegate-args.ts";
-import { OpenHandoff } from "./open-handoff.ts";
 import { StudioToolCard } from "./StudioToolCard.tsx";
 import { answerIn, type StepKind } from "./step-words.ts";
 import { isHandoff, pretty, type ToolStep } from "./ToolSteps.tsx";
-import { More } from "./transcript-parts.tsx";
 import { workTime } from "./work-groups.ts";
 
 export const KINDS: Record<StepKind, { label: string; Icon: LucideIcon }> = {

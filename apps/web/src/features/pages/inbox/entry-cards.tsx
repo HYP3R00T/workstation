@@ -8,7 +8,7 @@ import type {
 import { Button, StatusIcon } from "@workstation/ui";
 import { CheckIcon, Undo2Icon } from "lucide-react";
 import { SpendingWait } from "@/components/SpendingWait.tsx";
-import { AskCard } from "@/features/conversation/chat/AskCard.tsx";
+import { AskCard } from "@/features/conversation/chat/questions/AskCard.tsx";
 import { useConversation } from "@/features/conversation/chat/use-conversation.ts";
 import { ago } from "@/lib/ago.ts";
 import { decideProposal } from "@/state/inbox.ts";

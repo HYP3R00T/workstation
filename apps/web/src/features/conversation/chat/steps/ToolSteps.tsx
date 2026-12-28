@@ -23,12 +23,12 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { studioCard, useStudios } from "@/features/apps/studios/runtime.ts";
+import { DelegateCard } from "@/features/conversation/chat/workers/DelegateCard.tsx";
+import { isHandoffCall } from "@/features/conversation/chat/workers/delegate-args.ts";
 import { FileCard } from "@/features/conversation/files/viewer.tsx";
 import { duration } from "@/lib/duration.ts";
 import { kindOf } from "@/lib/file-kinds.ts";
 import { AdminCard, isAdminStep } from "./AdminCard.tsx";
-import { DelegateCard } from "./DelegateCard.tsx";
-import { isHandoffCall } from "./delegate-args.ts";
 import { StudioToolCard } from "./StudioToolCard.tsx";
 
 /** One tool call with what came back, when it has. */

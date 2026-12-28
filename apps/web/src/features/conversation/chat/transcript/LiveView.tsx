@@ -9,11 +9,11 @@ import {
 import { Button, Spinner } from "@workstation/ui";
 import { useEffect, useState } from "react";
 import { Markdown } from "@/components/Markdown.tsx";
+import { AskCard } from "@/features/conversation/chat/questions/AskCard.tsx";
+import { LONG_TEXT } from "@/features/conversation/chat/steps/activity.ts";
 import { unsent } from "@/state/prefill.ts";
 import { failureText } from "@/state/run-state.ts";
 import { AgentMessage } from "./AgentTurn.tsx";
-import { AskCard } from "./AskCard.tsx";
-import { LONG_TEXT } from "./activity.ts";
 import { ErrorGroupRow } from "./ErrorGroupRow.tsx";
 import { Notice } from "./transcript-parts.tsx";
 import { UserMessage } from "./UserMessage.tsx";

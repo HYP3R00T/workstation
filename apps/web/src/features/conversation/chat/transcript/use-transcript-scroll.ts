@@ -8,8 +8,8 @@ import {
   useRef,
   useState,
 } from "react";
+import type { useConversation } from "@/features/conversation/chat/use-conversation.ts";
 import { FOLD_TOGGLED } from "./FoldedText.tsx";
-import type { useConversation } from "./use-conversation.ts";
 
 type Shown = Pick<
   ReturnType<typeof useConversation>,

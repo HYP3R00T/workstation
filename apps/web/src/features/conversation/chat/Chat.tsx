@@ -13,6 +13,38 @@ import { STATUS } from "@/components/status.ts";
 import { loadedSkills } from "@/features/agent/agents/loaded-skills.ts";
 import { useShownArtifacts } from "@/features/apps/artifacts/use-shown-artifacts.ts";
 import { CardsContext } from "@/features/conversation/cards/card.ts";
+import { TurnChangeCard } from "@/features/conversation/chat/changes/TurnChangeCard.tsx";
+import { Composer } from "@/features/conversation/chat/composer/Composer.tsx";
+import { useBoxOffers } from "@/features/conversation/chat/composer/use-box-offers.ts";
+import { SkillNamesProvider } from "@/features/conversation/chat/mentions/mentions.tsx";
+import {
+  AthenaQuestions,
+  WorkerQuestions,
+} from "@/features/conversation/chat/questions/SharedQuestions.tsx";
+import {
+  isOwners,
+  joined,
+  turns,
+} from "@/features/conversation/chat/steps/work-groups.ts";
+import { AgentTurn } from "@/features/conversation/chat/transcript/AgentTurn.tsx";
+import {
+  LiveView,
+  QueuedMessages,
+} from "@/features/conversation/chat/transcript/LiveView.tsx";
+import { ProjectReports } from "@/features/conversation/chat/transcript/ProjectReports.tsx";
+import {
+  EmptyConversation,
+  ItemView,
+  LoadingTranscript,
+} from "@/features/conversation/chat/transcript/Transcript.tsx";
+import { DrawnPictures } from "@/features/conversation/chat/transcript/transcript-parts.tsx";
+import {
+  editKey,
+  Pending,
+} from "@/features/conversation/chat/transcript/UserMessage.tsx";
+import { useJump } from "@/features/conversation/chat/transcript/use-jump.ts";
+import { useTranscriptScroll } from "@/features/conversation/chat/transcript/use-transcript-scroll.ts";
+import { WorkerTray } from "@/features/conversation/chat/workers/WorkerTray.tsx";
 import { useChangedFiles } from "@/state/changes.ts";
 import { putDraft } from "@/state/drafts.ts";
 import {
@@ -22,29 +54,10 @@ import {
 } from "@/state/message-drafts.ts";
 import { FilesContext } from "@/state/talk-context.ts";
 import { placeOf, workspaceApi } from "@/state/workspace.ts";
-import { AgentTurn } from "./AgentTurn.tsx";
 import { ChatHeader, coordinatorProfile, DraftHeader } from "./ChatHeader.tsx";
-import { Composer } from "./Composer.tsx";
-import { LiveView, QueuedMessages } from "./LiveView.tsx";
-import { SkillNamesProvider } from "./mentions.tsx";
-import { ProjectReports } from "./ProjectReports.tsx";
-import { AthenaQuestions, WorkerQuestions } from "./SharedQuestions.tsx";
-import {
-  EmptyConversation,
-  ItemView,
-  LoadingTranscript,
-} from "./Transcript.tsx";
-import { TurnChangeCard } from "./TurnChangeCard.tsx";
-import { DrawnPictures } from "./transcript-parts.tsx";
-import { editKey, Pending } from "./UserMessage.tsx";
-import { useBoxOffers } from "./use-box-offers.ts";
 import { useCards } from "./use-cards.ts";
 import type { useConversation } from "./use-conversation.ts";
 import { useConversationCommands } from "./use-conversation-commands.ts";
-import { useJump } from "./use-jump.ts";
-import { useTranscriptScroll } from "./use-transcript-scroll.ts";
-import { WorkerTray } from "./WorkerTray.tsx";
-import { isOwners, joined, turns } from "./work-groups.ts";
 
 type Conversation = ReturnType<typeof useConversation>;
 

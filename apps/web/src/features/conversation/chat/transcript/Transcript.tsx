@@ -17,7 +17,8 @@ import {
 } from "@workstation/ui";
 import { LayoutGridIcon, ScrollTextIcon } from "lucide-react";
 import { Logo } from "@/components/Logo.tsx";
-import { ActivityMessage } from "./ActivityMessage.tsx";
+import { ActivityMessage } from "@/features/conversation/chat/steps/ActivityMessage.tsx";
+import { standsAlone } from "@/features/conversation/chat/steps/work-groups.ts";
 import { AgentTurn } from "./AgentTurn.tsx";
 import { imageUrl } from "./MessageImages.tsx";
 import { ProjectReports } from "./ProjectReports.tsx";
@@ -28,7 +29,6 @@ import {
   editKey,
   UserMessage,
 } from "./UserMessage.tsx";
-import { standsAlone } from "./work-groups.ts";
 
 export function LoadingTranscript() {
   return (

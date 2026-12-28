@@ -24,6 +24,11 @@ import {
   useState,
 } from "react";
 import { Markdown } from "@/components/Markdown.tsx";
+import { More } from "@/features/conversation/chat/transcript/transcript-parts.tsx";
+import {
+  OpenHandoff,
+  useOpenHandoff,
+} from "@/features/conversation/chat/workers/open-handoff.ts";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { useNow } from "@/lib/use-now.ts";
@@ -42,9 +47,7 @@ import {
   helperParts,
   waitedFor,
 } from "./activity.ts";
-import { OpenHandoff, useOpenHandoff } from "./open-handoff.ts";
 import type { StepKind } from "./step-words.ts";
-import { More } from "./transcript-parts.tsx";
 import { elapsedWork, turns, workingFor, workTime } from "./work-groups.ts";
 
 /** What the panel reads of a conversation. */

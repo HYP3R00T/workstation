@@ -1,5 +1,5 @@
 import type { Item } from "@workstation/protocol";
-import type { Report } from "./ProjectReports.tsx";
+import type { Report } from "@/features/conversation/chat/transcript/ProjectReports.tsx";
 
 type Answer = Extract<Item, { kind: "assistant" }>;
 type Turn =

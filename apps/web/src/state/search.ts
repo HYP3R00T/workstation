@@ -1,5 +1,5 @@
 // Finding what was said, and going to it: the palette asks Core's index while the owner types, and a chosen line
-// opens its conversation there (features/conversation/chat/use-jump.ts).
+// opens its conversation there (features/conversation/chat/transcript/use-jump.ts).
 import type { FoundLine, FoundPage } from "@workstation/protocol";
 import { useEffect, useState } from "react";
 import { read } from "@/lib/api.ts";

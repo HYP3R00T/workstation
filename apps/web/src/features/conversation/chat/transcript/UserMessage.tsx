@@ -13,14 +13,18 @@ import {
 import { BookmarkIcon, PencilIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { SelectionChip } from "@/features/apps/studios/SelectionChip.tsx";
+import type { Outgoing } from "@/features/conversation/chat/conversation-state.ts";
+import {
+  MarkedText,
+  useAgentNames,
+  useSkillNames,
+} from "@/features/conversation/chat/mentions/mentions.tsx";
 import { FileChip } from "@/features/conversation/files/FileChip.tsx";
 import { useDraft } from "@/state/drafts.ts";
 import { askedPrompt } from "@/state/saved-prompts.ts";
 import { CopyAction } from "./AgentTurn.tsx";
-import type { Outgoing } from "./conversation-state.ts";
 import { FoldedText } from "./FoldedText.tsx";
 import { MessageImages } from "./MessageImages.tsx";
-import { MarkedText, useAgentNames, useSkillNames } from "./mentions.tsx";
 
 /** How wide the owner's side gets: nearly all of a narrow pane, less of a wide one, where a line would get too long. */
 const OWN_WIDTH = "max-w-[95%] @lg/chat:max-w-[85%]";

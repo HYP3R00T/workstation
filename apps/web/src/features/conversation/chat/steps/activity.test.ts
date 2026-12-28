@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import type { Item, Live } from "@workstation/protocol";
 import { test } from "vitest";
+import { startedTask } from "@/features/conversation/chat/workers/delegate-args.ts";
 import { answerWith } from "./ActivityPanel.tsx";
 import {
   activityOf,
@@ -11,7 +12,6 @@ import {
   nowDoing,
   waitedFor,
 } from "./activity.ts";
-import { startedTask } from "./delegate-args.ts";
 
 type Assistant = Extract<Item, { kind: "assistant" }>;
 type Block = Assistant["blocks"][number];

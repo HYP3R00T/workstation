@@ -4,8 +4,16 @@
 // `@`, `#` and quotes, kept in the text but not shown) and the visible label. A link chip is one unit: its text is in
 // `data-text` and its label is not editable, so the browser moves over it, selects it and deletes it as a whole.
 
-import { iconMarkup, TOKEN_CLASS, TOKEN_ICON_CLASS } from "./token-icons.tsx";
-import { findTokens, type TokenContext, type TokenMatch } from "./tokens.ts";
+import {
+  iconMarkup,
+  TOKEN_CLASS,
+  TOKEN_ICON_CLASS,
+} from "@/features/conversation/chat/mentions/token-icons.tsx";
+import {
+  findTokens,
+  type TokenContext,
+  type TokenMatch,
+} from "@/features/conversation/chat/mentions/tokens.ts";
 
 const HIDDEN_CLASS = "hidden";
 

@@ -15,6 +15,7 @@ import {
   useLayoutEffect,
   useRef,
 } from "react";
+import { findTokens } from "@/features/conversation/chat/mentions/tokens.ts";
 import {
   expectedHtml,
   readSelection,
@@ -22,7 +23,6 @@ import {
   render,
   writeSelection,
 } from "./token-dom.ts";
-import { findTokens } from "./tokens.ts";
 
 /** What the message box offers the code around it, in the shape of the textarea it replaced. */
 export type TokenInputHandle = {

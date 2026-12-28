@@ -1,5 +1,6 @@
 // The card under a turn that changed files, whichever tool changed them.
 import type { Item } from "@workstation/protocol";
+import { ChangeCard } from "@/features/conversation/chat/transcript/transcript-parts.tsx";
 import { askedChanges } from "@/state/changes.ts";
 import {
   type ChangedCall,
@@ -10,7 +11,6 @@ import {
 } from "@/state/outputs.ts";
 import { useTools } from "@/state/tools.ts";
 import { closeFile } from "@/state/viewed-file.ts";
-import { ChangeCard } from "./transcript-parts.tsx";
 
 export function TurnChangeCard({
   conversationId,

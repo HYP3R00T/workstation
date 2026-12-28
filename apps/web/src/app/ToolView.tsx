@@ -1,7 +1,7 @@
 // What stands beside a conversation besides other conversations: its files, the steps of an answer, an artifact and so on.
 import { ArtifactPanel } from "@/features/apps/artifacts/ArtifactPanel.tsx";
 import { PagePanel } from "@/features/apps/browser/PagePanel.tsx";
-import { ActivityPanel } from "@/features/conversation/chat/ActivityPanel.tsx";
+import { ActivityPanel } from "@/features/conversation/chat/steps/ActivityPanel.tsx";
 import { SetupPanel } from "@/features/conversation/context/SetupPanel.tsx";
 import { FileExplorer } from "@/features/conversation/files/FileExplorer.tsx";
 import { FileViewer } from "@/features/conversation/files/viewer.tsx";

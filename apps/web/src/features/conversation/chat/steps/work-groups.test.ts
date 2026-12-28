@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import type { Item } from "@workstation/protocol";
 import { test } from "vitest";
-import { reportsTitle } from "./ProjectReports.tsx";
+import { reportsTitle } from "@/features/conversation/chat/transcript/ProjectReports.tsx";
 import {
   elapsedWork,
   finalAnswer,

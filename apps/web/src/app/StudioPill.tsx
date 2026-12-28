@@ -11,9 +11,9 @@ import {
   useState,
 } from "react";
 import { PointButton } from "@/features/apps/studios/PointButton.tsx";
-import { BoxButton } from "@/features/conversation/chat/BoxButton.tsx";
-import { Composer } from "@/features/conversation/chat/Composer.tsx";
-import { useBoxOffers } from "@/features/conversation/chat/use-box-offers.ts";
+import { BoxButton } from "@/features/conversation/chat/composer/BoxButton.tsx";
+import { Composer } from "@/features/conversation/chat/composer/Composer.tsx";
+import { useBoxOffers } from "@/features/conversation/chat/composer/use-box-offers.ts";
 import { useConversationCommands } from "@/features/conversation/chat/use-conversation-commands.ts";
 import { conversationPlace } from "@/state/message-drafts.ts";
 import { failureText } from "@/state/run-state.ts";

@@ -1,9 +1,10 @@
 // What a conversation's message box offers: the skills of `$`, the agents of `#` and the folder of `@`.
+
+import type { useConversation } from "@/features/conversation/chat/use-conversation.ts";
 import { call } from "@/lib/api.ts";
 import { useActiveAgent, useAgents } from "@/state/agents.ts";
 import { useSkills } from "@/state/skills.ts";
 import { placeOf } from "@/state/workspace.ts";
-import type { useConversation } from "./use-conversation.ts";
 
 export function useBoxOffers(
   conversation: Pick<

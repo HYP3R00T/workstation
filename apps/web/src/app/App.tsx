@@ -28,10 +28,10 @@ import {
 import { StudiosGallery } from "@/features/apps/studios/StudiosGallery.tsx";
 import { readTerminals } from "@/features/apps/terminal/terminals.ts";
 import { WidgetPlaceContext } from "@/features/apps/widgets/place.ts";
-import { BranchDialog } from "@/features/conversation/chat/BranchDialog.tsx";
-import { ChangesDialog } from "@/features/conversation/chat/ChangesDialog.tsx";
-import { SavePromptDialog } from "@/features/conversation/chat/SavePromptDialog.tsx";
-import { TraceDialog } from "@/features/conversation/chat/TraceDialog.tsx";
+import { BranchDialog } from "@/features/conversation/chat/changes/BranchDialog.tsx";
+import { ChangesDialog } from "@/features/conversation/chat/changes/ChangesDialog.tsx";
+import { SavePromptDialog } from "@/features/conversation/chat/composer/SavePromptDialog.tsx";
+import { TraceDialog } from "@/features/conversation/chat/steps/TraceDialog.tsx";
 import { SchedulesPage } from "@/features/conversation/schedules/SchedulesPage.tsx";
 import { ActivityPage } from "@/features/pages/activity/ActivityPage.tsx";
 import { HomeBackdrop, HomePage } from "@/features/pages/home/HomePage.tsx";

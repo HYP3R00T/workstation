@@ -3,12 +3,16 @@
 // docs/designs/ui-conventions.md, "Steps and answers".
 import type { Item, Live, Text } from "@workstation/protocol";
 import {
+  answeredAfter,
+  type ErrorGroup,
+  groupErrors,
+} from "@/features/conversation/chat/transcript/error-groups.ts";
+import {
   delegateArgs,
   fieldOf,
   isHandoffCall,
   startedTask,
-} from "./delegate-args.ts";
-import { answeredAfter, type ErrorGroup, groupErrors } from "./error-groups.ts";
+} from "@/features/conversation/chat/workers/delegate-args.ts";
 import { kindOfStep, type StepKind, wordsOf } from "./step-words.ts";
 import type { ToolStep } from "./ToolSteps.tsx";
 import { elapsedWork } from "./work-groups.ts";

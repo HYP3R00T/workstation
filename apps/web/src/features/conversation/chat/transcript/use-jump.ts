@@ -1,9 +1,9 @@
 // Goes to a message found by a search: loads older messages until it is there, brings the matched words into view and
 // marks them until the next jump.
 import { type RefObject, useEffect } from "react";
+import type { useConversation } from "@/features/conversation/chat/use-conversation.ts";
 import { goToWords } from "@/lib/mark-words.ts";
 import { jump } from "@/state/search.ts";
-import type { useConversation } from "./use-conversation.ts";
 
 export function useJump(
   {

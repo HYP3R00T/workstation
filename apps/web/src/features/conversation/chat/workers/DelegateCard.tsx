@@ -12,10 +12,10 @@ import {
 } from "@workstation/ui";
 import { BotIcon, ChevronRightIcon, PanelRightOpenIcon } from "lucide-react";
 import { useContext, useState } from "react";
+import type { ToolStep } from "@/features/conversation/chat/steps/ToolSteps.tsx";
 import { duration } from "@/lib/duration.ts";
 import { delegateArgs } from "./delegate-args.ts";
 import { OpenHandoff } from "./open-handoff.ts";
-import type { ToolStep } from "./ToolSteps.tsx";
 
 /** The last thing the agent wrote or ran, for the line that says what it is doing now. */
 function lastLine(output: string | undefined): string | undefined {

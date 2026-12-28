@@ -11,9 +11,9 @@ import {
   dropSelection,
   useSelection,
 } from "@/features/apps/studios/selection.ts";
-import { Removable } from "@/features/conversation/chat/AttachedRow.tsx";
-import { IMAGE_TYPES } from "@/features/conversation/chat/composer-images.ts";
-import { useAttached } from "@/features/conversation/chat/use-attached.ts";
+import { Removable } from "@/features/conversation/chat/composer/AttachedRow.tsx";
+import { IMAGE_TYPES } from "@/features/conversation/chat/composer/composer-images.ts";
+import { useAttached } from "@/features/conversation/chat/composer/use-attached.ts";
 import { DictateButton } from "@/features/conversation/media/DictateButton.tsx";
 import { call } from "@/lib/api.ts";
 import {

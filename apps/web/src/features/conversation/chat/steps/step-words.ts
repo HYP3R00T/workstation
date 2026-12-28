@@ -1,8 +1,8 @@
 // A tool call in the owner's words: what it did, in one line, and which kind of work it was. The agent's own description
 // comes first, where it gave one.
 import type { Text } from "@workstation/protocol";
+import { fieldOf } from "@/features/conversation/chat/workers/delegate-args.ts";
 import { nameOf } from "@/lib/file-kinds.ts";
-import { fieldOf } from "./delegate-args.ts";
 
 export type StepKind =
   | "thinking"

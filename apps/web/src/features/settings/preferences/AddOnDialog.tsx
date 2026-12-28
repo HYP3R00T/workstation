@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { refreshStudios } from "@/features/apps/studios/runtime.ts";
-import { Lines } from "@/features/conversation/chat/DiffLines.tsx";
+import { Lines } from "@/features/conversation/chat/changes/DiffLines.tsx";
 import { request } from "@/lib/api.ts";
 import { sizeText } from "@/lib/size.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
