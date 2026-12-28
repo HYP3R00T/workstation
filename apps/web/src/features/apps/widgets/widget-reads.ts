@@ -5,7 +5,7 @@ import { placeOf } from "@/features/apps/navigation/places.ts";
 import { leadsOut } from "@/features/apps/studios/frame-paths.ts";
 import { listen } from "@/features/apps/studios/runtime.ts";
 import { request } from "@/lib/api.ts";
-import { usePlanChanges } from "@/state/machine.ts";
+import { usePlanChanges } from "@/state/core/machine.ts";
 import { WidgetPlaceContext } from "./place.ts";
 
 const EVERY_MS = 60_000;

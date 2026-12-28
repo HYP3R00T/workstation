@@ -52,11 +52,13 @@ import { PageDialog } from "@/features/window/palette/PageDialog.tsx";
 import { ShortcutSheet } from "@/features/window/palette/ShortcutSheet.tsx";
 import { DEFAULT_FONT, useAppliedFonts } from "@/lib/fonts.ts";
 import { appearanceFrom, setAppearance } from "@/lib/theme.ts";
-import { useReadInbox } from "@/state/inbox.ts";
-import { useKeepAwake } from "@/state/keep-awake.ts";
-import { PreferencesProvider, usePreferences } from "@/state/preferences.tsx";
-import { runState } from "@/state/run-state.ts";
-import { type Activity, useShell } from "@/state/shell.ts";
+import { runState } from "@/state/conversations/run-state.ts";
+import {
+  PreferencesProvider,
+  usePreferences,
+} from "@/state/settings/preferences.tsx";
+import { useKeepAwake } from "@/state/window/keep-awake.ts";
+import { type Activity, useShell } from "@/state/window/shell.ts";
 import {
   ATHENA,
   BESIDE_PAGES,
@@ -64,16 +66,17 @@ import {
   onScreen,
   spaceIn,
   type Talk,
-} from "@/state/tab-moves.ts";
+} from "@/state/window/tab-moves.ts";
 import {
   openConversation,
   setWorkspace,
   startDraft,
   useSpace,
   useTabs,
-} from "@/state/tabs.ts";
-import { usedSide } from "@/state/used-side.ts";
-import { placeOf, workspaceApi } from "@/state/workspace.ts";
+} from "@/state/window/tabs.ts";
+import { usedSide } from "@/state/window/used-side.ts";
+import { useReadInbox } from "@/state/workspace/inbox.ts";
+import { placeOf, workspaceApi } from "@/state/workspace/workspace.ts";
 import { ConversationNews } from "./ConversationNews.tsx";
 import { AppCommands } from "./commands.ts";
 import { ModelQuickPicks, quickPick } from "./conversation-parts.tsx";

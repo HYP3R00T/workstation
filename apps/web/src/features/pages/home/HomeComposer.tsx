@@ -21,8 +21,8 @@ import {
   HOME,
   useGivenText,
   useMessageDraft,
-} from "@/state/message-drafts.ts";
-import { KEPT_BOX } from "@/state/typed.ts";
+} from "@/state/drafts/message-drafts.ts";
+import { KEPT_BOX } from "@/state/drafts/typed.ts";
 
 /** The composer on the horizon: a message to Athena. Enter hands it to her and opens her conversation. */
 export function HomeComposer({

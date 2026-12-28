@@ -1,5 +1,5 @@
 // The logo of a program agents run on, at the size of an icon in a menu, a switch or the status bar.
-import type { RunsOn } from "@/state/mode.ts";
+import type { RunsOn } from "@/state/settings/mode.ts";
 import { ProviderLogo } from "./ProviderLogo.tsx";
 
 export function ModeIcon({ mode }: { mode: RunsOn }) {

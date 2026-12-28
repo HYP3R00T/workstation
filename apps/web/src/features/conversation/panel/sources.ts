@@ -5,7 +5,7 @@ import {
   type Output,
   outputsOf,
   withSeen,
-} from "@/state/outputs.ts";
+} from "@/state/conversations/outputs.ts";
 
 export type Source = { path: string; count: number };
 

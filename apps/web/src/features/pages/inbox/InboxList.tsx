@@ -12,7 +12,7 @@ import {
   MessageCircleQuestionIcon,
 } from "lucide-react";
 import { ago } from "@/lib/ago.ts";
-import { markInboxRead } from "@/state/inbox.ts";
+import { markInboxRead } from "@/state/workspace/inbox.ts";
 import {
   chosenStore,
   type Entry,

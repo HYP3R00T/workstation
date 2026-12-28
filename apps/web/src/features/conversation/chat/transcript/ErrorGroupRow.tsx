@@ -27,7 +27,7 @@ import {
   WifiOffIcon,
 } from "lucide-react";
 import { useState } from "react";
-import { useShell } from "@/state/shell.ts";
+import { useShell } from "@/state/window/shell.ts";
 import type { ErrorGroup } from "./error-groups.ts";
 
 const ICONS: Record<FailureKind, typeof AlertTriangleIcon> = {

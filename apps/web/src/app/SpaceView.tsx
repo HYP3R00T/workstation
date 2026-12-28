@@ -16,17 +16,17 @@ import {
 } from "@/features/apps/studios/runtime.ts";
 import { StudioMain } from "@/features/apps/studios/StudioMain.tsx";
 import { trails } from "@/features/apps/studios/trails.ts";
-import { useShell } from "@/state/shell.ts";
-import { showAnswer } from "@/state/shown-answer.ts";
+import { useShell } from "@/state/window/shell.ts";
+import { showAnswer } from "@/state/window/shown-answer.ts";
 import {
   canCloseLeft,
   closeLeft,
   put,
   type Space,
   showStudio,
-} from "@/state/tab-moves.ts";
-import { changeSpace, toggleRight } from "@/state/tabs.ts";
-import { usedSide } from "@/state/used-side.ts";
+} from "@/state/window/tab-moves.ts";
+import { changeSpace, toggleRight } from "@/state/window/tabs.ts";
+import { usedSide } from "@/state/window/used-side.ts";
 import { useStudioReload } from "./ReloadStudio.tsx";
 import { RightSide } from "./RightSide.tsx";
 import { StudioPill } from "./StudioPill.tsx";

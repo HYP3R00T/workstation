@@ -10,9 +10,9 @@ import type {
 } from "@workstation/protocol";
 import type { Entry } from "@/features/pages/inbox/inbox-entries.ts";
 import { agoPhrase } from "@/lib/ago.ts";
-import type { Ask } from "@/state/ask.ts";
-import { spaceOf } from "@/state/spaces.ts";
-import { ATHENA } from "@/state/tab-moves.ts";
+import type { Ask } from "@/state/drafts/ask.ts";
+import { ATHENA } from "@/state/window/tab-moves.ts";
+import { spaceOf } from "@/state/workspace/spaces.ts";
 
 export type Need = {
   key: string;

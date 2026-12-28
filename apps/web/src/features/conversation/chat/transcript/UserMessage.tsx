@@ -20,8 +20,8 @@ import {
   useSkillNames,
 } from "@/features/conversation/chat/mentions/mentions.tsx";
 import { FileChip } from "@/features/conversation/files/FileChip.tsx";
-import { useDraft } from "@/state/drafts.ts";
-import { askedPrompt } from "@/state/saved-prompts.ts";
+import { useDraft } from "@/state/drafts/drafts.ts";
+import { askedPrompt } from "@/state/settings/saved-prompts.ts";
 import { CopyAction } from "./AgentTurn.tsx";
 import { FoldedText } from "./FoldedText.tsx";
 import { MessageImages } from "./MessageImages.tsx";

@@ -18,8 +18,8 @@ import { worded } from "@/lib/here.ts";
 import {
   allowNotifications,
   notificationProblem,
-} from "@/state/notifications.ts";
-import { usePreferences } from "@/state/preferences.tsx";
+} from "@/state/news/notifications.ts";
+import { usePreferences } from "@/state/settings/preferences.tsx";
 import { scopeLines } from "./ScopeBadges.tsx";
 
 export function SettingRow({

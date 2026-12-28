@@ -28,14 +28,14 @@ import type {
 import { RunStateIcon } from "@/features/conversation/conversation-list/RunStateMark.tsx";
 import { ago } from "@/lib/ago.ts";
 import { useNow } from "@/lib/use-now.ts";
-import { runState } from "@/state/run-state.ts";
+import { runState } from "@/state/conversations/run-state.ts";
+import { threadButton } from "@/state/conversations/threads-ahead.ts";
+import { asksBehind, openStudioIn } from "@/state/window/tabs.ts";
 import {
   type SpaceState,
   spaceState,
   spaceWords,
-} from "@/state/space-state.ts";
-import { asksBehind, openStudioIn } from "@/state/tabs.ts";
-import { threadButton } from "@/state/threads-ahead.ts";
+} from "@/state/workspace/space-state.ts";
 
 /** How many conversations without a project it names at first. */
 const MOST = 5;

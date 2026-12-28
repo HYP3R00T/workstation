@@ -45,15 +45,15 @@ import {
 import { useJump } from "@/features/conversation/chat/transcript/use-jump.ts";
 import { useTranscriptScroll } from "@/features/conversation/chat/transcript/use-transcript-scroll.ts";
 import { WorkerTray } from "@/features/conversation/chat/workers/WorkerTray.tsx";
-import { useChangedFiles } from "@/state/changes.ts";
-import { putDraft } from "@/state/drafts.ts";
+import { useChangedFiles } from "@/state/conversations/changes.ts";
+import { putDraft } from "@/state/drafts/drafts.ts";
 import {
   conversationPlace,
   giveBackMessage,
   NEW_CONVERSATION,
-} from "@/state/message-drafts.ts";
-import { FilesContext } from "@/state/talk-context.ts";
-import { placeOf, workspaceApi } from "@/state/workspace.ts";
+} from "@/state/drafts/message-drafts.ts";
+import { FilesContext } from "@/state/window/talk-context.ts";
+import { placeOf, workspaceApi } from "@/state/workspace/workspace.ts";
 import { ChatHeader, coordinatorProfile, DraftHeader } from "./ChatHeader.tsx";
 import { useCards } from "./use-cards.ts";
 import type { useConversation } from "./use-conversation.ts";

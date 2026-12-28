@@ -17,7 +17,7 @@ import { ToolDetails } from "@/features/agent/switches/ToolDetails.tsx";
 import { ConnectionsSection } from "@/features/settings/connections/ConnectionsSection.tsx";
 import { PlacePath } from "@/features/settings/connections/PlacePath.tsx";
 import { ServicesSection } from "@/features/settings/connections/ServicesSection.tsx";
-import { useOnClaudeCode } from "@/state/mode.ts";
+import { useOnClaudeCode } from "@/state/settings/mode.ts";
 import { useToolCatalog } from "./tool-catalog.ts";
 
 export function McpPage() {

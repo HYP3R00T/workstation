@@ -8,7 +8,7 @@ import { agoInWords } from "@/lib/ago.ts";
 import { call } from "@/lib/api.ts";
 import { HERE, here } from "@/lib/here.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { useSignIns } from "@/state/sign-ins.ts";
+import { useSignIns } from "@/state/core/sign-ins.ts";
 import { shortClient } from "./format.ts";
 import { signOut } from "./sign-out.ts";
 

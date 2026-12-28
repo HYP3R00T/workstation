@@ -13,8 +13,8 @@ import {
 } from "@workstation/ui";
 import { ChevronRightIcon } from "lucide-react";
 import { SettingSelect, SettingsRow } from "@/components/settings/layout.tsx";
-import { useOnClaudeCode } from "@/state/mode.ts";
-import { usePreferences } from "@/state/preferences.tsx";
+import { useOnClaudeCode } from "@/state/settings/mode.ts";
+import { usePreferences } from "@/state/settings/preferences.tsx";
 
 type Thresholds = NonNullable<ConversationInfo["compaction"]>;
 type Field = keyof Thresholds;

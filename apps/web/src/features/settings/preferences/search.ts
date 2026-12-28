@@ -9,7 +9,7 @@ import {
   type SettingDefinition,
 } from "@workstation/protocol/settings";
 import { worded } from "@/lib/here.ts";
-import { countsOn, type RunsOn } from "@/state/mode.ts";
+import { countsOn, type RunsOn } from "@/state/settings/mode.ts";
 import { GROUP_TITLES } from "./group-titles.ts";
 
 export type SearchEntry = {

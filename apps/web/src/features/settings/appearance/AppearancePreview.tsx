@@ -17,7 +17,7 @@ import {
 } from "react";
 import { MarkdownCode } from "@/components/Markdown.tsx";
 import { DEFAULT_FONT, type FontChoice, useFonts } from "@/lib/fonts.ts";
-import { usePreferences } from "@/state/preferences.tsx";
+import { usePreferences } from "@/state/settings/preferences.tsx";
 import { HomePreview } from "./HomePreview.tsx";
 
 export type PreviewPart = "theme" | "fonts" | "home" | "reading";

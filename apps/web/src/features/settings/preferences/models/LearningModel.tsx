@@ -4,7 +4,7 @@ import { settingDefinition } from "@workstation/protocol/settings";
 import { SettingsRow } from "@workstation/ui";
 import { ModelSelect } from "@/features/agent/models/ModelSelect.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { usePreferences } from "@/state/preferences.tsx";
+import { usePreferences } from "@/state/settings/preferences.tsx";
 
 export function LearningModel({ state }: { state: ProviderState | undefined }) {
   const preferences = usePreferences();

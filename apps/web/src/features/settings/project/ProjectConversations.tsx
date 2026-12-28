@@ -21,8 +21,8 @@ import {
 import { PromptView } from "@/features/conversation/context/PromptView.tsx";
 import { ThresholdRows } from "@/features/conversation/context/ThresholdRows.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { modelOn, useOnClaudeCode } from "@/state/mode.ts";
-import { usePreferences } from "@/state/preferences.tsx";
+import { modelOn, useOnClaudeCode } from "@/state/settings/mode.ts";
+import { usePreferences } from "@/state/settings/preferences.tsx";
 import { Choice, TextSetting } from "./project-fields.tsx";
 
 /** The files every agent in a folder reads first. */

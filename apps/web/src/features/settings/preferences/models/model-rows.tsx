@@ -8,8 +8,8 @@ import { SettingSelect, SettingsRow } from "@workstation/ui";
 import { ModelSelect } from "@/features/agent/models/ModelSelect.tsx";
 import { LESS_THAN_CLAUDE_CODE } from "@/features/agent/models/thinking.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { useOnClaudeCode } from "@/state/mode.ts";
-import { usePreferences } from "@/state/preferences.tsx";
+import { useOnClaudeCode } from "@/state/settings/mode.ts";
+import { usePreferences } from "@/state/settings/preferences.tsx";
 
 export function ModelRow({
   setting,

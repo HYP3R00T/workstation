@@ -11,7 +11,7 @@ import type {
   SendMode,
   Workspace,
 } from "@workstation/protocol";
-import type { Status } from "@/state/connection.ts";
+import type { Status } from "@/state/core/connection.ts";
 
 export type Outgoing = {
   /** The conversation it was written in. */

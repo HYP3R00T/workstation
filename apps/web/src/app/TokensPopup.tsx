@@ -10,7 +10,7 @@ import {
   againstAverage,
   averageBefore,
 } from "@/features/pages/usage/usage-text.ts";
-import { compactTokens, useOtherSubscriptions } from "@/state/machine.ts";
+import { compactTokens, useOtherSubscriptions } from "@/state/core/machine.ts";
 
 const MODELS = 4;
 

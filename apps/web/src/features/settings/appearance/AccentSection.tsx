@@ -11,7 +11,7 @@ import {
 import { ColorChoice, PickerGroup } from "@workstation/ui";
 import { useEffect, useReducer, useState } from "react";
 import { activeTheme, appearanceFrom, onThemeChange } from "@/lib/theme.ts";
-import { usePreferences } from "@/state/preferences.tsx";
+import { usePreferences } from "@/state/settings/preferences.tsx";
 import { tryInPreview } from "./AppearancePreview.tsx";
 
 export function themeKey(mode: ThemeMode) {

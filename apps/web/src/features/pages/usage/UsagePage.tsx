@@ -28,8 +28,8 @@ import { useEffect } from "react";
 import { money, shortCount } from "@/components/UsageChip.tsx";
 import { createStore } from "@/lib/store.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { readUsageDays, useUsageDays } from "@/state/machine.ts";
-import { openProjectPage } from "@/state/project-page.ts";
+import { readUsageDays, useUsageDays } from "@/state/core/machine.ts";
+import { openProjectPage } from "@/state/window/project-page.ts";
 
 type Period = "1" | "7" | "30" | "all";
 const PERIODS: { value: Period; label: string }[] = [

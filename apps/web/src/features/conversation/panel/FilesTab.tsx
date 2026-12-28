@@ -4,7 +4,7 @@ import { Hint } from "@workstation/ui";
 import { SetupSection } from "@/features/conversation/context/SetupSection.tsx";
 import { FileTypeIcon } from "@/features/conversation/files/FileTypeIcon.tsx";
 import { kindOf } from "@/lib/file-kinds.ts";
-import { showFile } from "@/state/viewed-file.ts";
+import { showFile } from "@/state/window/viewed-file.ts";
 import { Quiet } from "./Quiet.tsx";
 import type { filesOf } from "./sources.ts";
 

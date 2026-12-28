@@ -7,8 +7,8 @@ import {
 } from "@workstation/protocol";
 import type { Command } from "@/commands/registry.ts";
 import { groupTitle } from "@/features/agent/switches/skill-groups.ts";
-import type { AgentRef } from "@/state/agents.ts";
-import type { SkillRef } from "@/state/skills.ts";
+import type { AgentRef } from "@/state/conversations/agents.ts";
+import type { SkillRef } from "@/state/conversations/skills.ts";
 import { type Trigger, writePath } from "./composer-tokens.ts";
 import type { Option } from "./SuggestionList.tsx";
 

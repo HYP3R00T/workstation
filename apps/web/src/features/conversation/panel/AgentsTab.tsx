@@ -22,7 +22,10 @@ import { ago } from "@/lib/ago.ts";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { useNow } from "@/lib/use-now.ts";
-import { takeAgentRequest, useAgentRequest } from "@/state/open-agent.ts";
+import {
+  takeAgentRequest,
+  useAgentRequest,
+} from "@/state/window/open-agent.ts";
 
 /** The first line of a task, without its Markdown marks. */
 function titleOf(task: string, fallback: string): string {

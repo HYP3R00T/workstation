@@ -2,7 +2,7 @@
 import { Section, SettingsGroup } from "@workstation/ui";
 import { ThinBar } from "@/components/ThinBar.tsx";
 import { money } from "@/components/UsageChip.tsx";
-import { useSpending } from "@/state/machine.ts";
+import { useSpending } from "@/state/core/machine.ts";
 
 export function PaidKeys() {
   const state = useSpending();

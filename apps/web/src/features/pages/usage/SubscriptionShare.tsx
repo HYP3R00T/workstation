@@ -2,7 +2,7 @@
 import type { SubscriptionUsage } from "@workstation/protocol";
 import { ThinBar } from "@/components/ThinBar.tsx";
 import { useNow } from "@/lib/use-now.ts";
-import { compactTokens, useSwitchAt } from "@/state/machine.ts";
+import { compactTokens, useSwitchAt } from "@/state/core/machine.ts";
 import { limitText, usedText, windowName } from "./usage-text.ts";
 
 export function SubscriptionShare({

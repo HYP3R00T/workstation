@@ -27,7 +27,7 @@ import {
 } from "@/features/settings/preferences/PlaceSection.tsx";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { useOpenEditor } from "@/state/drafts.ts";
+import { useOpenEditor } from "@/state/drafts/drafts.ts";
 import { AgentEditor, agentDraftKey } from "./AgentEditor.tsx";
 import { AgentRow } from "./AgentRow.tsx";
 import {

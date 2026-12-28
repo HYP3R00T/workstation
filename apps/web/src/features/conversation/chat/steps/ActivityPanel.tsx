@@ -37,8 +37,8 @@ import {
   showHelper,
   useShownAnswer,
   useShownHelper,
-} from "@/state/shown-answer.ts";
-import { placeOf } from "@/state/workspace.ts";
+} from "@/state/window/shown-answer.ts";
+import { placeOf } from "@/state/workspace/workspace.ts";
 import { KINDS, StepRow } from "./ActivityStepRow.tsx";
 import {
   type ActivityPart,

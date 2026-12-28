@@ -1,12 +1,12 @@
 // After Workstation moved to another version, while this window still shows the one from before: the page, or the desktop
-// app around it. Either goes by itself once nothing gets lost (state/newer-page.ts). Until then it is a notification,
+// app around it. Either goes by itself once nothing gets lost (state/core/newer-page.ts). Until then it is a notification,
 // and stays under the bell (Notices.tsx) until it is done or cleared.
 import { useEffect } from "react";
 import { desktopApp } from "@/lib/desktop-app.ts";
-import { newerApp, newerPage, openNewer } from "@/state/newer-page.ts";
-import { takeBack } from "@/state/notice.ts";
-import { unlist } from "@/state/notice-list.ts";
-import { tell, useWays } from "@/state/notifications.ts";
+import { newerApp, newerPage, openNewer } from "@/state/core/newer-page.ts";
+import { takeBack } from "@/state/news/notice.ts";
+import { unlist } from "@/state/news/notice-list.ts";
+import { tell, useWays } from "@/state/news/notifications.ts";
 
 /** Opens what is there now. The app opens the page anew too. */
 export const moveToNewer = (app: boolean): void =>

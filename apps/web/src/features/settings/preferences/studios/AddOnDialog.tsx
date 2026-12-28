@@ -29,7 +29,7 @@ import { Lines } from "@/features/conversation/chat/changes/DiffLines.tsx";
 import { request } from "@/lib/api.ts";
 import { sizeText } from "@/lib/size.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { notify } from "@/state/notice.ts";
+import { notify } from "@/state/news/notice.ts";
 
 export function AddOnDialog({
   update,

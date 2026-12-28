@@ -20,7 +20,7 @@ import {
 import { useState } from "react";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { usePreferences } from "@/state/preferences.tsx";
+import { usePreferences } from "@/state/settings/preferences.tsx";
 import { DeclaredRows, SliderSetting, StepSlider } from "./DeclaredRows.tsx";
 
 const GB = 1024 ** 3;

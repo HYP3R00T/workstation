@@ -12,7 +12,7 @@ import {
 import { FolderInputIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { ProjectIcon } from "@/components/ProjectIcon.tsx";
-import { workspaceApi } from "@/state/workspace.ts";
+import { workspaceApi } from "@/state/workspace/workspace.ts";
 
 export function TitleControls({
   move,

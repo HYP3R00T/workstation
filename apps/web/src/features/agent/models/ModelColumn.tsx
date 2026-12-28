@@ -19,7 +19,7 @@ import {
 import { type ReactNode, useEffect, useState } from "react";
 import { read } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { usePreferences } from "@/state/preferences.tsx";
+import { usePreferences } from "@/state/settings/preferences.tsx";
 import {
   connectionText,
   contextLabel,

@@ -6,8 +6,8 @@ import {
   type PreferenceTab,
 } from "@workstation/protocol/settings";
 import type { StudioView } from "@/features/apps/studios/runtime.ts";
-import type { ProjectTab } from "@/state/project-page.ts";
-import type { Activity } from "@/state/shell.ts";
+import type { ProjectTab } from "@/state/window/project-page.ts";
+import type { Activity } from "@/state/window/shell.ts";
 
 export type Place =
   | {

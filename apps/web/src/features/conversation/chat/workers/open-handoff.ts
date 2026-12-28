@@ -4,10 +4,10 @@ import type { SubagentList, Workspace } from "@workstation/protocol";
 import { createContext } from "react";
 import type { ToolStep } from "@/features/conversation/chat/steps/ToolSteps.tsx";
 import { read } from "@/lib/api.ts";
-import { useOnClaudeCode } from "@/state/mode.ts";
-import { requestAgent } from "@/state/open-agent.ts";
-import { showHelper } from "@/state/shown-answer.ts";
-import { useTools } from "@/state/tools.ts";
+import { useOnClaudeCode } from "@/state/settings/mode.ts";
+import { requestAgent } from "@/state/window/open-agent.ts";
+import { showHelper } from "@/state/window/shown-answer.ts";
+import { useTools } from "@/state/window/tools.ts";
 import { delegateArgs, startedTask } from "./delegate-args.ts";
 
 /** Opens the work of a step that handed it over; none where a card is drawn apart from its conversation. */

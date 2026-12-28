@@ -13,7 +13,7 @@ import {
 } from "@workstation/ui";
 import { Fact } from "@/components/settings/DeclaredRows.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { usePreferences } from "@/state/preferences.tsx";
+import { usePreferences } from "@/state/settings/preferences.tsx";
 
 /** Which model draws pictures and which makes decisions: neither chats, so they are not in the model picker. */
 export function ExtraModelsSection() {

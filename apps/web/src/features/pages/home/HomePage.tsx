@@ -12,8 +12,8 @@ import {
   useNeedsYou,
 } from "@/features/pages/inbox/inbox-entries.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { useNotToday } from "@/state/not-today.ts";
-import { useBrief, useTasks } from "@/state/tasks.ts";
+import { useNotToday } from "@/state/workspace/not-today.ts";
+import { useBrief, useTasks } from "@/state/workspace/tasks.ts";
 import { Athena } from "./Athena.tsx";
 import { HomeMenu } from "./HomeMenu.tsx";
 import { useHome } from "./home.ts";

@@ -8,7 +8,7 @@ import type { UpdateCheck } from "@workstation/protocol";
 import { request } from "@/lib/api.ts";
 import { desktopApp } from "@/lib/desktop-app.ts";
 import { createStore } from "@/lib/store.ts";
-import { losesNothing } from "./typed.ts";
+import { losesNothing } from "@/state/drafts/typed.ts";
 
 /** The page this one was opened again for. If that did not bring it, trying on would never end. */
 const MOVED = "workstation.moved-to";

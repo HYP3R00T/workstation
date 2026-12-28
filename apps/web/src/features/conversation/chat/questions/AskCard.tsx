@@ -18,8 +18,8 @@ import {
 } from "@workstation/ui";
 import { ClockIcon, MessageCircleQuestionIcon } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useState } from "react";
-import { useDraft } from "@/state/drafts.ts";
-import { KEPT_BOX } from "@/state/typed.ts";
+import { useDraft } from "@/state/drafts/drafts.ts";
+import { KEPT_BOX } from "@/state/drafts/typed.ts";
 import { FormFields } from "./FormFields.tsx";
 import { formComplete, startValues } from "./form-values.ts";
 import { SecretCard } from "./SecretCard.tsx";

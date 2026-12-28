@@ -5,7 +5,7 @@ import { SlashIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { AgentFace } from "@/components/AgentFace.tsx";
 import { TOKEN_ICONS } from "@/features/conversation/chat/mentions/token-icons.tsx";
-import type { AgentRef } from "@/state/agents.ts";
+import type { AgentRef } from "@/state/conversations/agents.ts";
 /** One row of the list above the box. */
 export type Option = {
   key: string;

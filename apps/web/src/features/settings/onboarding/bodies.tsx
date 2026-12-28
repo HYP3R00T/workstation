@@ -35,9 +35,9 @@ import { useOwnPicture } from "@/features/pages/home/own-picture.ts";
 import { SCENES } from "@/features/pages/home/Scene.tsx";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { useOnClaudeCode } from "@/state/mode.ts";
-import { usePreferences } from "@/state/preferences.tsx";
-import { workspaceApi } from "@/state/workspace.ts";
+import { useOnClaudeCode } from "@/state/settings/mode.ts";
+import { usePreferences } from "@/state/settings/preferences.tsx";
+import { workspaceApi } from "@/state/workspace/workspace.ts";
 
 /** A labelled field, with an optional info button. */
 function Field({

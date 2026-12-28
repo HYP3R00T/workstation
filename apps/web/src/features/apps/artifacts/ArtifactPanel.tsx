@@ -2,8 +2,8 @@
 import { PanelHeader } from "@workstation/ui";
 import { useEffect, useRef } from "react";
 import { dropSelection } from "@/features/apps/studios/selection.ts";
-import { useShell } from "@/state/shell.ts";
-import { useTools } from "@/state/tools.ts";
+import { useShell } from "@/state/window/shell.ts";
+import { useTools } from "@/state/window/tools.ts";
 import { ArtifactTile } from "./ArtifactTile.tsx";
 import { ArtifactView } from "./ArtifactView.tsx";
 import {

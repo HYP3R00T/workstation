@@ -40,7 +40,7 @@ import {
 import { type ReactNode, useEffect, useState } from "react";
 import { FolderChooser } from "@/components/FolderChooser.tsx";
 import { request } from "@/lib/api.ts";
-import { useFormDraft } from "@/state/drafts.ts";
+import { useFormDraft } from "@/state/drafts/drafts.ts";
 import {
   emptyForm,
   type FormState,

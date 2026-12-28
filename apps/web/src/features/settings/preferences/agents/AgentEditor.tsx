@@ -32,8 +32,8 @@ import { AgentFace } from "@/components/AgentFace.tsx";
 import { FacePicker } from "@/components/FacePicker.tsx";
 import { ModelSelect } from "@/features/agent/models/ModelSelect.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { useFormDraft } from "@/state/drafts.ts";
-import { useOnClaudeCode } from "@/state/mode.ts";
+import { useFormDraft } from "@/state/drafts/drafts.ts";
+import { useOnClaudeCode } from "@/state/settings/mode.ts";
 import { type AgentForm, agentFile, NAME, parseAgent } from "./agent-file.ts";
 import { Chips, Field, Swatch } from "./editor-fields.tsx";
 

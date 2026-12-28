@@ -14,8 +14,8 @@ import {
 } from "@workstation/ui";
 import { ShapesIcon } from "lucide-react";
 import { useState } from "react";
-import { useShell } from "@/state/shell.ts";
-import { placeOf } from "@/state/workspace.ts";
+import { useShell } from "@/state/window/shell.ts";
+import { placeOf } from "@/state/workspace/workspace.ts";
 import { ArtifactTile } from "./ArtifactTile.tsx";
 import { ArtifactView } from "./ArtifactView.tsx";
 import { artifactShown, type Picked, useArtifacts } from "./artifacts.ts";

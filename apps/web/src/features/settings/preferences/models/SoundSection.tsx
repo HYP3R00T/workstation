@@ -24,7 +24,7 @@ import {
 import { AudioLinesIcon, PlusIcon } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
 import { request } from "@/lib/api.ts";
-import { media, useMedia } from "@/state/media.ts";
+import { media, useMedia } from "@/state/core/media.ts";
 
 type Kind = SaveEngine["kind"];
 const KINDS: { value: Kind; label: string }[] = [

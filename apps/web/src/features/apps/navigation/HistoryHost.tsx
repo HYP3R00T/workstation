@@ -12,13 +12,13 @@ import {
 } from "@/features/apps/studios/runtime.ts";
 import { goBackOrForward, trails } from "@/features/apps/studios/trails.ts";
 import { onBackOrForward } from "@/lib/side-buttons.ts";
-import { openProjectPage } from "@/state/project-page.ts";
+import { openProjectPage } from "@/state/window/project-page.ts";
 import {
   openProjectSettings,
   useProjectSettingsTarget,
-} from "@/state/project-settings.ts";
-import { useShell } from "@/state/shell.ts";
-import { ATHENA, leftOf, spaceIn } from "@/state/tab-moves.ts";
+} from "@/state/window/project-settings.ts";
+import { useShell } from "@/state/window/shell.ts";
+import { ATHENA, leftOf, spaceIn } from "@/state/window/tab-moves.ts";
 import {
   type Moment,
   momentOf,
@@ -29,7 +29,7 @@ import {
   startDraft,
   toggleBeside,
   useTabs,
-} from "@/state/tabs.ts";
+} from "@/state/window/tabs.ts";
 import { hashOf, type Place, placeOf } from "./places.ts";
 
 /** How long the app takes to settle on a place it was sent to; moves within it are its own, not yours. */

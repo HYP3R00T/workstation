@@ -3,7 +3,7 @@ import type { ClaudeCodeStatus } from "@workstation/protocol";
 import { settingDefinition } from "@workstation/protocol/settings";
 import { InfoTip, Segmented } from "@workstation/ui";
 import { ModeIcon } from "@/features/agent/models/ModeIcon.tsx";
-import { MODES, notReady, useMode } from "@/state/mode.ts";
+import { MODES, notReady, useMode } from "@/state/settings/mode.ts";
 
 export function RunsOn({ status }: { status: ClaudeCodeStatus | undefined }) {
   const { mode, setMode } = useMode();

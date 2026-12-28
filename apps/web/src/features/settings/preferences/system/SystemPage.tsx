@@ -15,7 +15,7 @@ import { UnfencedHelp, useUnfenced } from "@/components/Unfenced.tsx";
 import { AccountPanel } from "@/features/settings/account/AccountPanel.tsx";
 import { here } from "@/lib/here.ts";
 import { onCoreMachine } from "@/lib/same-machine.ts";
-import { usePreferences } from "@/state/preferences.tsx";
+import { usePreferences } from "@/state/settings/preferences.tsx";
 import { BackupSection } from "./BackupSection.tsx";
 import { FolderRow } from "./FolderRow.tsx";
 import { LoginStartSection } from "./LoginStartSection.tsx";

@@ -4,8 +4,8 @@
 // not run on now stays saved, and shows as none, which is what it means there.
 import type { ProviderState } from "@workstation/protocol";
 import { SettingSelect } from "@workstation/ui";
-import { modelOn, useOnClaudeCode } from "@/state/mode.ts";
-import { usePreferences } from "@/state/preferences.tsx";
+import { modelOn, useOnClaudeCode } from "@/state/settings/mode.ts";
+import { usePreferences } from "@/state/settings/preferences.tsx";
 import { pickerChoices } from "./ModelPicker.tsx";
 
 /** The value that stands for none: a Select item needs a non-empty value. */

@@ -13,7 +13,7 @@ import {
   uploadFont,
   useFonts,
 } from "@/lib/fonts.ts";
-import { usePreferences } from "@/state/preferences.tsx";
+import { usePreferences } from "@/state/settings/preferences.tsx";
 import { tryInPreview } from "./AppearancePreview.tsx";
 
 const KEYS = { ui: "appearance.uiFont", code: "appearance.codeFont" } as const;

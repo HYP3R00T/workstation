@@ -2,8 +2,8 @@
 
 import { PreferencesPage } from "@/features/settings/preferences/PreferencesPage.tsx";
 import { ProjectSettings } from "@/features/settings/project/ProjectSettings.tsx";
-import { useProjectSettingsTarget } from "@/state/project-settings.ts";
-import { useShell } from "@/state/shell.ts";
+import { useProjectSettingsTarget } from "@/state/window/project-settings.ts";
+import { useShell } from "@/state/window/shell.ts";
 import type { Conversation } from "./talk.ts";
 
 export function Preferences({

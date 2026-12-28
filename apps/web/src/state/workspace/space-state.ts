@@ -1,7 +1,7 @@
 // What goes on in a project or with Athena, all its conversations taken together: for its tab and for its row on Home.
 import type { Workspace } from "@workstation/protocol";
 import type { Status } from "@workstation/ui";
-import { runState } from "./run-state.ts";
+import { runState } from "@/state/conversations/run-state.ts";
 import { talksIn } from "./spaces.ts";
 
 export type SpaceState = {

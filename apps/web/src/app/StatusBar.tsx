@@ -15,7 +15,8 @@ import {
   useUpdate,
   useUpdateCheck,
 } from "@/features/settings/preferences/system/use-update.tsx";
-import type { Status } from "@/state/connection.ts";
+import { runState } from "@/state/conversations/run-state.ts";
+import type { Status } from "@/state/core/connection.ts";
 import {
   CPU_BUSY,
   compactTokens,
@@ -25,10 +26,9 @@ import {
   useOtherSubscriptions,
   useSwitchAt,
   useUsageDays,
-} from "@/state/machine.ts";
-import { runState } from "@/state/run-state.ts";
-import { useShell } from "@/state/shell.ts";
-import { useSignIns } from "@/state/sign-ins.ts";
+} from "@/state/core/machine.ts";
+import { useSignIns } from "@/state/core/sign-ins.ts";
+import { useShell } from "@/state/window/shell.ts";
 import { MachinePopup } from "./MachinePopup.tsx";
 import { ModeMenu } from "./ModeMenu.tsx";
 import { Notices } from "./Notices.tsx";

@@ -2,9 +2,9 @@
 
 import type { useConversation } from "@/features/conversation/chat/use-conversation.ts";
 import { call } from "@/lib/api.ts";
-import { useActiveAgent, useAgents } from "@/state/agents.ts";
-import { useSkills } from "@/state/skills.ts";
-import { placeOf } from "@/state/workspace.ts";
+import { useActiveAgent, useAgents } from "@/state/conversations/agents.ts";
+import { useSkills } from "@/state/conversations/skills.ts";
+import { placeOf } from "@/state/workspace/workspace.ts";
 
 export function useBoxOffers(
   conversation: Pick<

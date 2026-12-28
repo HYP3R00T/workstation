@@ -2,7 +2,7 @@
 // said at the foot of the window.
 import type { StudioActionResult, UndoStudio } from "@workstation/protocol";
 import { request } from "@/lib/api.ts";
-import { notify } from "@/state/notice.ts";
+import { notify } from "@/state/news/notice.ts";
 
 /** Does an action; gives what it said, or fails with why it did not work. */
 export async function runAction(

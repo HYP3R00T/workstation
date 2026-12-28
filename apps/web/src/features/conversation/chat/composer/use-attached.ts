@@ -1,12 +1,12 @@
 // The pictures and files that go with a message box's draft: read back when the box shows, and added within limits.
 import { useEffect, useMemo, useState } from "react";
-import { heldFile, readFiles } from "@/state/draft-files.ts";
+import { heldFile, readFiles } from "@/state/drafts/draft-files.ts";
 import {
   addToMessage,
   changeMessage,
   type MessageDraft,
   messageDraft,
-} from "@/state/message-drafts.ts";
+} from "@/state/drafts/message-drafts.ts";
 import {
   type Attached,
   type AttachedFile,

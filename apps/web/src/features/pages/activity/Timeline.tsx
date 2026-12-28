@@ -26,10 +26,10 @@ import { shortCount } from "@/components/UsageChip.tsx";
 import { useStudioJobs } from "@/features/apps/studios/runtime.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { useNow } from "@/lib/use-now.ts";
-import { elapsed } from "@/state/run-state.ts";
-import { threadButton } from "@/state/threads-ahead.ts";
-import { askedTrace } from "@/state/trace.ts";
-import { placeOf } from "@/state/workspace.ts";
+import { elapsed } from "@/state/conversations/run-state.ts";
+import { threadButton } from "@/state/conversations/threads-ahead.ts";
+import { askedTrace } from "@/state/window/trace.ts";
+import { placeOf } from "@/state/workspace/workspace.ts";
 
 export const REPORT_KIND: Record<string, string> = {
   storage_failed: "Storage failed",

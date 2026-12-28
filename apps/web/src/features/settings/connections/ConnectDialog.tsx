@@ -20,7 +20,7 @@ import { LaptopIcon } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { ProjectIcon } from "@/components/ProjectIcon.tsx";
 import { request } from "@/lib/api.ts";
-import { useOnClaudeCode } from "@/state/mode.ts";
+import { useOnClaudeCode } from "@/state/settings/mode.ts";
 import { ConnectionRows, SignIn } from "./ConnectionRows.tsx";
 import {
   type ConnectionsHere,

@@ -18,7 +18,7 @@ import { Markdown, MarkdownCode } from "@/components/Markdown.tsx";
 import { request } from "@/lib/api.ts";
 import { type FileKind, kindOf, languageOf, nameOf } from "@/lib/file-kinds.ts";
 import { sizeText } from "@/lib/size.ts";
-import { useOpenFile } from "@/state/viewed-file.ts";
+import { useOpenFile } from "@/state/window/viewed-file.ts";
 import { CsvTable } from "./CsvTable.tsx";
 import { FileTypeIcon } from "./FileTypeIcon.tsx";
 

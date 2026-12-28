@@ -1,4 +1,4 @@
-import { LOCAL_MACHINE } from "@/state/machines.ts";
+import { LOCAL_MACHINE } from "@/state/core/machines.ts";
 
 /** What each group is called in the nav and in front of its pages. */
 export const GROUP_TITLES = {

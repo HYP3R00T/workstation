@@ -19,9 +19,9 @@ import {
 } from "@/features/conversation/tasks/task-text.ts";
 import { call } from "@/lib/api.ts";
 import { useNow } from "@/lib/use-now.ts";
-import { elapsed } from "@/state/run-state.ts";
-import { threadButton } from "@/state/threads-ahead.ts";
-import { placeOf } from "@/state/workspace.ts";
+import { elapsed } from "@/state/conversations/run-state.ts";
+import { threadButton } from "@/state/conversations/threads-ahead.ts";
+import { placeOf } from "@/state/workspace/workspace.ts";
 import { type LiveState, liveWork } from "./live-work.ts";
 
 const SECTION: Record<LiveState, { title: string; status: Status }> = {

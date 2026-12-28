@@ -31,17 +31,17 @@ import {
 import { DictateButton } from "@/features/conversation/media/DictateButton.tsx";
 import { read } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import type { AgentRef } from "@/state/agents.ts";
+import type { AgentRef } from "@/state/conversations/agents.ts";
+import type { SkillRef } from "@/state/conversations/skills.ts";
 import {
   dropMessage,
   messageDraft,
   NOT_PLACED,
   useGivenText,
   useMessageDraft,
-} from "@/state/message-drafts.ts";
-import { usePreferences } from "@/state/preferences.tsx";
-import type { SkillRef } from "@/state/skills.ts";
-import { KEPT_BOX } from "@/state/typed.ts";
+} from "@/state/drafts/message-drafts.ts";
+import { KEPT_BOX } from "@/state/drafts/typed.ts";
+import { usePreferences } from "@/state/settings/preferences.tsx";
 import { AddMenu } from "./AddMenu.tsx";
 import { AttachedRow } from "./AttachedRow.tsx";
 import { ComposerButtons } from "./ComposerButtons.tsx";

@@ -4,8 +4,8 @@ import { Button, ErrorLine, StatusIcon, Textarea } from "@workstation/ui";
 import { HammerIcon } from "lucide-react";
 import { useState } from "react";
 import { create } from "@/lib/api.ts";
-import { useDraft } from "@/state/drafts.ts";
-import { decideProposal } from "@/state/inbox.ts";
+import { useDraft } from "@/state/drafts/drafts.ts";
+import { decideProposal } from "@/state/workspace/inbox.ts";
 
 export function OfferCard({
   proposal,

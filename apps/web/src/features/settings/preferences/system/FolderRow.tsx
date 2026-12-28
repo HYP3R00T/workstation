@@ -5,7 +5,7 @@ import {
 } from "@workstation/protocol/settings";
 import { Input, SettingsRow } from "@workstation/ui";
 import { useEffect, useState } from "react";
-import { usePreferences } from "@/state/preferences.tsx";
+import { usePreferences } from "@/state/settings/preferences.tsx";
 
 export function FolderRow({
   settingKey,

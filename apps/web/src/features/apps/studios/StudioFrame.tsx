@@ -13,8 +13,8 @@ import {
 } from "react";
 import { call } from "@/lib/api.ts";
 import { DEFAULT_FONT } from "@/lib/fonts.ts";
-import { notify } from "@/state/notice.ts";
-import { usePreferences } from "@/state/preferences.tsx";
+import { notify } from "@/state/news/notice.ts";
+import { usePreferences } from "@/state/settings/preferences.tsx";
 import { connect, lookNow } from "./frame.ts";
 import type { FromFrame, StudioPart } from "./frame-words.ts";
 import { drop } from "./kept.ts";

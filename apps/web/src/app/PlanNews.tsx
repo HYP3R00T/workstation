@@ -2,8 +2,8 @@
 import type { PlanNews as News } from "@workstation/protocol";
 import { useEffect, useRef } from "react";
 import { planNewsText } from "@/features/pages/usage/usage-text.ts";
-import { tell, useWays } from "@/state/notifications.ts";
-import { useShell } from "@/state/shell.ts";
+import { tell, useWays } from "@/state/news/notifications.ts";
+import { useShell } from "@/state/window/shell.ts";
 
 /** The last news this browser told: a reload does not tell it again. */
 const TOLD = "workstation.plan-news";

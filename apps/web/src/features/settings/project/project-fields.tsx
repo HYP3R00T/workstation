@@ -3,7 +3,7 @@
 import { InfoTip, Input, Textarea } from "@workstation/ui";
 import { useId, useState } from "react";
 import { SettingSelect } from "@/components/settings/layout.tsx";
-import { useSavedText } from "@/state/drafts.ts";
+import { useSavedText } from "@/state/drafts/drafts.ts";
 
 const MACHINE = "machine";
 

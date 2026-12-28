@@ -13,11 +13,14 @@ import {
 import type { ReactNode } from "react";
 import { ProjectIcon } from "@/components/ProjectIcon.tsx";
 import { useNow } from "@/lib/use-now.ts";
-import { boardOf } from "@/state/board.ts";
-import { openProjectPage, type ProjectTab } from "@/state/project-page.ts";
-import { openProjectSettings } from "@/state/project-settings.ts";
-import { useUnreadSet } from "@/state/run-state.ts";
-import { workspaceApi } from "@/state/workspace.ts";
+import { useUnreadSet } from "@/state/conversations/run-state.ts";
+import {
+  openProjectPage,
+  type ProjectTab,
+} from "@/state/window/project-page.ts";
+import { openProjectSettings } from "@/state/window/project-settings.ts";
+import { boardOf } from "@/state/workspace/board.ts";
+import { workspaceApi } from "@/state/workspace/workspace.ts";
 import { Overview } from "./Overview.tsx";
 import { ProjectBoard } from "./ProjectBoard.tsx";
 

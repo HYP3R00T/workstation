@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { PointButton } from "@/features/apps/studios/PointButton.tsx";
 import { setPointing, usePointing } from "@/features/apps/studios/selection.ts";
-import { usePreferences } from "@/state/preferences.tsx";
+import { usePreferences } from "@/state/settings/preferences.tsx";
 import { setScene, useHome } from "./home.ts";
 
 export function HomeMenu({ onArrange }: { onArrange: () => void }) {

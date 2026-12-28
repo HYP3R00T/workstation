@@ -29,16 +29,20 @@ import { RunStateIcon } from "@/features/conversation/conversation-list/RunState
 import { useRepository } from "@/features/conversation/panel/GitView.tsx";
 import { ago } from "@/lib/ago.ts";
 import { useNow } from "@/lib/use-now.ts";
-import { elapsed, runState, useUnreadSet } from "@/state/run-state.ts";
-import { talksIn } from "@/state/spaces.ts";
-import type { Space, Tool } from "@/state/tab-moves.ts";
+import {
+  elapsed,
+  runState,
+  useUnreadSet,
+} from "@/state/conversations/run-state.ts";
+import type { Space, Tool } from "@/state/window/tab-moves.ts";
 import {
   openBeside,
   openConversation,
   openHere,
   startDraftHere,
   useTabs,
-} from "@/state/tabs.ts";
+} from "@/state/window/tabs.ts";
+import { talksIn } from "@/state/workspace/spaces.ts";
 import { terminalFolder } from "./conversation-parts.tsx";
 import type { Conversation } from "./talk.ts";
 import { titleOf } from "./talk-title.ts";

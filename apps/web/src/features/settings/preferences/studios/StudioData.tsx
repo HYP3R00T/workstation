@@ -27,7 +27,7 @@ import { OwnLimits } from "@/components/settings/Limits.tsx";
 import { refreshStudios } from "@/features/apps/studios/runtime.ts";
 import { call, request } from "@/lib/api.ts";
 import { pageHeaders } from "@/lib/page-key.ts";
-import { notify } from "@/state/notice.ts";
+import { notify } from "@/state/news/notice.ts";
 import { AddOnDialog } from "./AddOnDialog.tsx";
 import { ShareDialog } from "./ShareDialog.tsx";
 import { StudioSettings } from "./StudioSettings.tsx";

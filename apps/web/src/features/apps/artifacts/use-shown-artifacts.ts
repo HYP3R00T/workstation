@@ -1,8 +1,8 @@
 // Opens the panel on what the agent of a conversation has just shown: the first time, and when it shows one again
 // unchanged, which is to bring it up. A new version alone opens nothing the person has closed.
 import { useEffect, useRef } from "react";
-import { useShell } from "@/state/shell.ts";
-import { useTools } from "@/state/tools.ts";
+import { useShell } from "@/state/window/shell.ts";
+import { useTools } from "@/state/window/tools.ts";
 import { pickArtifact, shownNow } from "./artifacts.ts";
 
 export function useShownArtifacts(conversationId: number | undefined): void {

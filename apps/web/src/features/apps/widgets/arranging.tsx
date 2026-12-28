@@ -16,8 +16,8 @@ import {
 } from "lucide-react";
 import { useContext } from "react";
 import { NamedIcon } from "@/components/NamedIcon.tsx";
-import { useAsk } from "@/state/ask.ts";
-import { ATHENA } from "@/state/tab-moves.ts";
+import { useAsk } from "@/state/drafts/ask.ts";
+import { ATHENA } from "@/state/window/tab-moves.ts";
 import { WidgetPlaceContext } from "./place.ts";
 import { deleteWidget, originalWidget, useWidgetState } from "./surfaces.ts";
 import type { Widget } from "./widgets.ts";

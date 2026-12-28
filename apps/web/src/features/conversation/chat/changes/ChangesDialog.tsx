@@ -16,7 +16,7 @@ import { useState } from "react";
 import { call, request } from "@/lib/api.ts";
 import { onCoreMachine } from "@/lib/same-machine.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { askedChanges } from "@/state/changes.ts";
+import { askedChanges } from "@/state/conversations/changes.ts";
 import { ChangedFile, KIND } from "./ChangedFile.tsx";
 import { type Comments, SendComments, useComments } from "./DiffLines.tsx";
 

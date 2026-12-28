@@ -1,5 +1,5 @@
 // An artifact in the chat, where the agent showed it: a press opens that version beside the chat.
-import { useTools } from "@/state/tools.ts";
+import { useTools } from "@/state/window/tools.ts";
 import { ArtifactPicture } from "./ArtifactTile.tsx";
 import { newestOf, pickArtifact, useArtifacts } from "./artifacts.ts";
 

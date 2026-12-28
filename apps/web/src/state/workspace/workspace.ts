@@ -10,7 +10,10 @@ import type {
   Workspace,
 } from "@workstation/protocol";
 import { call, create } from "@/lib/api.ts";
-import { conversationPlace, dropMessage } from "./message-drafts.ts";
+import {
+  conversationPlace,
+  dropMessage,
+} from "@/state/drafts/message-drafts.ts";
 
 const SELECTED_KEY = "workstation.conversation";
 

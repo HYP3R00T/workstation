@@ -5,8 +5,8 @@ import { cn, Hint, InputGroupButton, Spinner } from "@workstation/ui";
 import { MicIcon, SquareIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { request } from "@/lib/api.ts";
-import { useMedia } from "@/state/media.ts";
-import { useUnderWay } from "@/state/typed.ts";
+import { useMedia } from "@/state/core/media.ts";
+import { useUnderWay } from "@/state/drafts/typed.ts";
 import { speechOf } from "./wav.ts";
 
 /** What Core takes at once is a little more. */

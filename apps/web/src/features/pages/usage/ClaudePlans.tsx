@@ -8,7 +8,7 @@ import { agoInWords } from "@/lib/ago.ts";
 import { request } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { useNow } from "@/lib/use-now.ts";
-import { readSubscriptions, useSubscriptions } from "@/state/machine.ts";
+import { readSubscriptions, useSubscriptions } from "@/state/core/machine.ts";
 import { SubscriptionShare } from "./SubscriptionShare.tsx";
 
 const PATH = "/api/claude-code/usage";

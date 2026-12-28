@@ -7,8 +7,8 @@ import type { ComponentProps, ReactNode } from "react";
 import { ProjectIcon } from "@/components/ProjectIcon.tsx";
 import { AgentChips } from "@/features/agent/agents/AgentChips.tsx";
 import { CoordinatorFace } from "@/features/conversation/conversation-list/CoordinatorFace.tsx";
-import { openProjectPage } from "@/state/project-page.ts";
-import { placeOf } from "@/state/workspace.ts";
+import { openProjectPage } from "@/state/window/project-page.ts";
+import { placeOf } from "@/state/workspace/workspace.ts";
 import { TitleControls } from "./TitleControls.tsx";
 import type { useConversation } from "./use-conversation.ts";
 

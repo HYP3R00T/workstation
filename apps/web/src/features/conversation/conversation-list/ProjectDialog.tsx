@@ -28,8 +28,8 @@ import {
   ProjectIcon,
   useProjectColor,
 } from "@/components/ProjectIcon.tsx";
-import { useFormDraft } from "@/state/drafts.ts";
-import { workspaceApi } from "@/state/workspace.ts";
+import { useFormDraft } from "@/state/drafts/drafts.ts";
+import { workspaceApi } from "@/state/workspace/workspace.ts";
 
 type Draft = {
   name: string;

@@ -50,9 +50,9 @@ import {
 } from "@/features/settings/preferences/models/model-rows.tsx";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { useOnClaudeCode } from "@/state/mode.ts";
-import { usePreferences } from "@/state/preferences.tsx";
-import { workspaceApi } from "@/state/workspace.ts";
+import { useOnClaudeCode } from "@/state/settings/mode.ts";
+import { usePreferences } from "@/state/settings/preferences.tsx";
+import { workspaceApi } from "@/state/workspace/workspace.ts";
 import { SavedPromptsSection } from "./SavedPromptsSection.tsx";
 
 const DAY = 24 * 60 * 60 * 1000;

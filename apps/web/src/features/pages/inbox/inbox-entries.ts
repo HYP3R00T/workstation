@@ -13,10 +13,10 @@ import { useMemo } from "react";
 import { failureText } from "@/features/conversation/conversation-list/RunStateMark.tsx";
 import { createStore } from "@/lib/store.ts";
 import { useNow } from "@/lib/use-now.ts";
-import { boardOf } from "@/state/board.ts";
-import { useNotToday } from "@/state/not-today.ts";
-import { useUnreadSet } from "@/state/run-state.ts";
-import { placeOf } from "@/state/workspace.ts";
+import { useUnreadSet } from "@/state/conversations/run-state.ts";
+import { boardOf } from "@/state/workspace/board.ts";
+import { useNotToday } from "@/state/workspace/not-today.ts";
+import { placeOf } from "@/state/workspace/workspace.ts";
 
 const SAYS: Record<string, string> = {
   answered: "reported back",

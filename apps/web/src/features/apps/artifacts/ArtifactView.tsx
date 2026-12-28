@@ -30,7 +30,7 @@ import { ConfirmDialog, type ConfirmSpec } from "@/components/dialogs.tsx";
 import { PointButton } from "@/features/apps/studios/PointButton.tsx";
 import { agoPhrase } from "@/lib/ago.ts";
 import { activeTheme, onThemeChange } from "@/lib/theme.ts";
-import { prefillComposer } from "@/state/prefill.ts";
+import { prefillComposer } from "@/state/drafts/prefill.ts";
 import { ArtifactFrame } from "./ArtifactFrame.tsx";
 import {
   deleteArtifact,

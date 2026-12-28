@@ -15,8 +15,8 @@ import { useState } from "react";
 import { ConfirmDialog, type ConfirmSpec } from "@/components/dialogs.tsx";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { useFormDraft, useOpenEditor } from "@/state/drafts.ts";
-import { useOnClaudeCode } from "@/state/mode.ts";
+import { useFormDraft, useOpenEditor } from "@/state/drafts/drafts.ts";
+import { useOnClaudeCode } from "@/state/settings/mode.ts";
 import { ClaudeHooks } from "./ClaudeHooks.tsx";
 import { HookRow } from "./HookRow.tsx";
 

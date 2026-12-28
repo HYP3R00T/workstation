@@ -10,8 +10,8 @@ import {
 } from "@/features/pages/inbox/inbox-entries.ts";
 import { call } from "@/lib/api.ts";
 import { useNow } from "@/lib/use-now.ts";
-import { elapsed } from "@/state/run-state.ts";
-import { placeOf } from "@/state/workspace.ts";
+import { elapsed } from "@/state/conversations/run-state.ts";
+import { placeOf } from "@/state/workspace/workspace.ts";
 
 /** Past this many, the screen behind the readout has the rest. */
 const MOST = 6;

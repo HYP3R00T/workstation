@@ -28,10 +28,10 @@ import { type ReactNode, useState } from "react";
 import { ProjectIcon } from "@/components/ProjectIcon.tsx";
 import { agoPhrase } from "@/lib/ago.ts";
 import { useNow } from "@/lib/use-now.ts";
-import { useAsk } from "@/state/ask.ts";
-import { notify } from "@/state/notice.ts";
-import { ATHENA } from "@/state/tab-moves.ts";
-import { openConversation } from "@/state/tabs.ts";
+import { useAsk } from "@/state/drafts/ask.ts";
+import { notify } from "@/state/news/notice.ts";
+import { ATHENA } from "@/state/window/tab-moves.ts";
+import { openConversation } from "@/state/window/tabs.ts";
 import {
   addTask,
   answerSuggestion,
@@ -39,7 +39,7 @@ import {
   forgetTask,
   useBrief,
   useTasks,
-} from "@/state/tasks.ts";
+} from "@/state/workspace/tasks.ts";
 import { HomeCard } from "./HomeCard.tsx";
 
 /** How many it names before the rest wait behind a button. */

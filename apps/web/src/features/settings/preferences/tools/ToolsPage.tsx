@@ -29,7 +29,7 @@ import { ToolDetails } from "@/features/agent/switches/ToolDetails.tsx";
 import { toolParts } from "@/features/agent/switches/tool-parts.ts";
 import { read } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { useOnClaudeCode } from "@/state/mode.ts";
+import { useOnClaudeCode } from "@/state/settings/mode.ts";
 import { ComputersSection } from "./ComputersSection.tsx";
 import { useToolCatalog } from "./tool-catalog.ts";
 

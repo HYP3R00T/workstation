@@ -35,8 +35,8 @@ import { ConfirmDialog, type ConfirmSpec } from "@/components/dialogs.tsx";
 import { FacePicker } from "@/components/FacePicker.tsx";
 import { OpenFile, OpenIn } from "@/components/OpenIn.tsx";
 import { PromptView } from "@/features/conversation/context/PromptView.tsx";
-import { usePreferences } from "@/state/preferences.tsx";
-import { workspaceApi } from "@/state/workspace.ts";
+import { usePreferences } from "@/state/settings/preferences.tsx";
+import { workspaceApi } from "@/state/workspace/workspace.ts";
 import { AthenaTools } from "./AthenaTools.tsx";
 import { ADMIN_MODE_OPTIONS } from "./admin-modes.ts";
 

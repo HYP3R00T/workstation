@@ -18,8 +18,8 @@ import { CheckIcon, ExternalLinkIcon, InboxIcon } from "lucide-react";
 import { useEffect } from "react";
 import { chosenSchedule } from "@/features/conversation/schedules/chosen.ts";
 import { ago } from "@/lib/ago.ts";
-import { markInboxRead, updateWork } from "@/state/inbox.ts";
-import { useShell } from "@/state/shell.ts";
+import { useShell } from "@/state/window/shell.ts";
+import { markInboxRead, updateWork } from "@/state/workspace/inbox.ts";
 import { ProposalCard, Question, SpendingCard } from "./entry-cards.tsx";
 import { EntryIcon } from "./InboxList.tsx";
 import {

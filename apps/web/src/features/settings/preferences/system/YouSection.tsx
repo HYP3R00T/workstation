@@ -7,8 +7,8 @@ import {
   SettingsRow,
 } from "@workstation/ui";
 import { useState } from "react";
-import { useSavedText } from "@/state/drafts.ts";
-import { workspaceApi } from "@/state/workspace.ts";
+import { useSavedText } from "@/state/drafts/drafts.ts";
+import { workspaceApi } from "@/state/workspace/workspace.ts";
 
 export function YouSection({
   nickname,

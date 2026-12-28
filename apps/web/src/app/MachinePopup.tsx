@@ -10,8 +10,8 @@ import { cn } from "@workstation/ui";
 import { type ReactNode, useState } from "react";
 import { ThinBar } from "@/components/ThinBar.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { CPU_BUSY, gigabytes, memoryText } from "@/state/machine.ts";
-import { elapsed } from "@/state/run-state.ts";
+import { elapsed } from "@/state/conversations/run-state.ts";
+import { CPU_BUSY, gigabytes, memoryText } from "@/state/core/machine.ts";
 import { along, linePath, nearest } from "./load-graph.ts";
 import { PopupHeader } from "./Readout.tsx";
 

@@ -7,7 +7,7 @@ import type {
 import { Button } from "@workstation/ui";
 import { FileDiffIcon } from "lucide-react";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { askedBranch } from "@/state/changes.ts";
+import { askedBranch } from "@/state/conversations/changes.ts";
 import { Quiet } from "./Quiet.tsx";
 
 /** The project's first repository: its branch, how far ahead, and what is uncommitted. */

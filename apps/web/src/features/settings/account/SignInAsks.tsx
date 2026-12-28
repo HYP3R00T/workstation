@@ -3,8 +3,8 @@
 import { Button } from "@workstation/ui";
 import { call } from "@/lib/api.ts";
 import { NAME } from "@/lib/dev.ts";
-import { notify } from "@/state/notice.ts";
-import { useSignInAsks } from "@/state/sign-ins.ts";
+import { useSignInAsks } from "@/state/core/sign-ins.ts";
+import { notify } from "@/state/news/notice.ts";
 import { codeInTwo, shortClient } from "./format.ts";
 
 const settle = async (method: "POST" | "DELETE", path: string) => {

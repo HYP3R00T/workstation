@@ -34,8 +34,8 @@ import {
 import { useState } from "react";
 import { ProjectIcon } from "@/components/ProjectIcon.tsx";
 import { ProjectDialog } from "@/features/conversation/conversation-list/ProjectDialog.tsx";
-import { knownMachines, LOCAL_MACHINE } from "@/state/machines.ts";
-import { openProjectSettings } from "@/state/project-settings.ts";
+import { knownMachines, LOCAL_MACHINE } from "@/state/core/machines.ts";
+import { openProjectSettings } from "@/state/window/project-settings.ts";
 
 const CHIP = "h-7 gap-1.5 px-2 text-xs font-normal text-muted-foreground";
 

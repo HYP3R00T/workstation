@@ -2,7 +2,7 @@
 // thread that waits on the owner is not running, and neither is one that only has a reminder set for later.
 import type { TaskInfo, Workspace } from "@workstation/protocol";
 import { asksOwner } from "@/features/conversation/tasks/task-text.ts";
-import { runState } from "@/state/run-state.ts";
+import { runState } from "@/state/conversations/run-state.ts";
 
 export type LiveState = "waiting" | "working" | "parked" | "later";
 

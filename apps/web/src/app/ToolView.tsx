@@ -13,11 +13,11 @@ import {
 } from "@/features/conversation/panel/GitView.tsx";
 import { filesOf } from "@/features/conversation/panel/sources.ts";
 import { UsesPanel } from "@/features/settings/connections/UsesPanel.tsx";
-import { useChangedFiles } from "@/state/changes.ts";
-import type { Tool } from "@/state/tab-moves.ts";
-import { useTools } from "@/state/tools.ts";
-import { closeFile, useViewedFile } from "@/state/viewed-file.ts";
-import { placeOf } from "@/state/workspace.ts";
+import { useChangedFiles } from "@/state/conversations/changes.ts";
+import type { Tool } from "@/state/window/tab-moves.ts";
+import { useTools } from "@/state/window/tools.ts";
+import { closeFile, useViewedFile } from "@/state/window/viewed-file.ts";
+import { placeOf } from "@/state/workspace/workspace.ts";
 import type { Conversation } from "./talk.ts";
 
 export function ToolView({

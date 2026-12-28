@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import { Chat } from "@/features/conversation/chat/Chat.tsx";
 import { StartContext } from "@/features/conversation/chat/composer/StartContext.tsx";
-import { usedSide } from "@/state/used-side.ts";
+import { usedSide } from "@/state/window/used-side.ts";
 import { ComposerControls, DraftTitle } from "./conversation-parts.tsx";
 import type { Conversation } from "./talk.ts";
 

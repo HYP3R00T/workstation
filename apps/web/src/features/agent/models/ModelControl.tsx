@@ -16,7 +16,7 @@ import {
 } from "@workstation/ui";
 import { ChevronDownIcon, ChevronRightIcon, ChevronUpIcon } from "lucide-react";
 import { useId, useState } from "react";
-import { usePreferences } from "@/state/preferences.tsx";
+import { usePreferences } from "@/state/settings/preferences.tsx";
 import { type Choice, pickerChoices } from "./ModelPicker.tsx";
 import { useModelNames, useProviderModels } from "./model-names.ts";
 import { ModelLogo, ProviderLogo } from "./ProviderLogo.tsx";

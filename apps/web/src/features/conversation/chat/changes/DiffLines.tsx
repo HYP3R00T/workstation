@@ -10,8 +10,8 @@ import {
 import { MessageSquarePlusIcon, XIcon } from "lucide-react";
 import { type KeyboardEvent, useState } from "react";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { useDraft } from "@/state/drafts.ts";
-import { prefillComposer } from "@/state/prefill.ts";
+import { useDraft } from "@/state/drafts/drafts.ts";
+import { prefillComposer } from "@/state/drafts/prefill.ts";
 import {
   commentsMessage,
   type DiffLine,

@@ -6,7 +6,7 @@ import { ChevronRightIcon, FolderIcon } from "lucide-react";
 import { useState } from "react";
 import { kindOf } from "@/lib/file-kinds.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { showFile } from "@/state/viewed-file.ts";
+import { showFile } from "@/state/window/viewed-file.ts";
 import { FileTypeIcon } from "./FileTypeIcon.tsx";
 
 const STEP = 14;

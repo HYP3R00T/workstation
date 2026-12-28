@@ -15,7 +15,7 @@ import { Fact } from "@/components/settings/DeclaredRows.tsx";
 import { request } from "@/lib/api.ts";
 import { here } from "@/lib/here.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { usePreferences } from "@/state/preferences.tsx";
+import { usePreferences } from "@/state/settings/preferences.tsx";
 import { version as ownVersion } from "../../../../../package.json";
 import {
   newerText,

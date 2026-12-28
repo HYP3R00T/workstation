@@ -13,7 +13,7 @@ import { PlaceLine } from "@/components/OpenIn.tsx";
 import { kindOf } from "@/lib/file-kinds.ts";
 import { goToWords } from "@/lib/mark-words.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { openPage, wordsOf } from "@/state/search.ts";
+import { openPage, wordsOf } from "@/state/conversations/search.ts";
 
 export function PageDialog() {
   const page = openPage.use();

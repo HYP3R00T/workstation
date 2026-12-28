@@ -1,10 +1,10 @@
 // What the desktop app and the page tell each other while it is open: whether another version of the app waits for
-// it to open again (state/newer-page.ts), and whether to check spelling.
+// it to open again (state/core/newer-page.ts), and whether to check spelling.
 import type { AboutApp } from "@workstation/protocol";
 import { useEffect } from "react";
 import { desktopApp } from "@/lib/desktop-app.ts";
-import { appIsNewer } from "@/state/newer-page.ts";
-import { usePreferences } from "@/state/preferences.tsx";
+import { appIsNewer } from "@/state/core/newer-page.ts";
+import { usePreferences } from "@/state/settings/preferences.tsx";
 
 export function DesktopNews() {
   const spelling = usePreferences().value("appearance.spellCheck") === true;

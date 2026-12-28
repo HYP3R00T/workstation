@@ -1,7 +1,7 @@
 // What a live task is doing, in the owner's words: never the engine's names for its kinds, phases and states.
 import type { TaskInfo } from "@workstation/protocol";
 import { friendlyTime } from "@/features/conversation/schedules/form.ts";
-import { elapsed } from "@/state/run-state.ts";
+import { elapsed } from "@/state/conversations/run-state.ts";
 
 /** Whether it sleeps until the owner answers its question. */
 export function asksOwner(task: TaskInfo): boolean {

@@ -3,7 +3,7 @@ import { IconButton, Spinner } from "@workstation/ui";
 import { SquareIcon, Volume2Icon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { pageHeaders } from "@/lib/page-key.ts";
-import { useMedia } from "@/state/media.ts";
+import { useMedia } from "@/state/core/media.ts";
 import { spoken } from "./spoken.ts";
 
 /** Stops what is being read now. */

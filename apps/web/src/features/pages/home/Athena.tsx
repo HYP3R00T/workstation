@@ -10,11 +10,11 @@ import {
   useJoy,
   useNews,
 } from "@/features/conversation/conversation-list/use-face.ts";
-import { HOME, useMessageDraft } from "@/state/message-drafts.ts";
-import { useUnreadSet } from "@/state/run-state.ts";
-import { ATHENA } from "@/state/tab-moves.ts";
-import { asksBehind, openSpace } from "@/state/tabs.ts";
-import { threadButton } from "@/state/threads-ahead.ts";
+import { useUnreadSet } from "@/state/conversations/run-state.ts";
+import { threadButton } from "@/state/conversations/threads-ahead.ts";
+import { HOME, useMessageDraft } from "@/state/drafts/message-drafts.ts";
+import { ATHENA } from "@/state/window/tab-moves.ts";
+import { asksBehind, openSpace } from "@/state/window/tabs.ts";
 import { HomeComposer } from "./HomeComposer.tsx";
 
 /** What the two buttons write. The first is finished by the person. */

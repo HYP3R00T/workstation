@@ -1,5 +1,5 @@
 // The line a search found, on one line, with its matches bold.
-import { snippetRuns } from "@/state/search.ts";
+import { snippetRuns } from "@/state/conversations/search.ts";
 
 export function Snippet({ text }: { text: string }) {
   return snippetRuns(text).map(([run, hit], at) => (

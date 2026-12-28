@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { money, shortCount } from "@/components/UsageChip.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { askedTrace } from "@/state/trace.ts";
+import { askedTrace } from "@/state/window/trace.ts";
 
 /** "340 ms", "12.4 s", "3 min 5 s". */
 export function took(ms: number): string {

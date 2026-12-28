@@ -3,7 +3,7 @@
 import { type RefObject, useEffect } from "react";
 import type { useConversation } from "@/features/conversation/chat/use-conversation.ts";
 import { goToWords } from "@/lib/mark-words.ts";
-import { jump } from "@/state/search.ts";
+import { jump } from "@/state/conversations/search.ts";
 
 export function useJump(
   {

@@ -16,8 +16,8 @@ import {
   openProjectSettings,
   type ProjectSettingsTab,
   useProjectSettingsTab,
-} from "@/state/project-settings.ts";
-import { workspaceApi } from "@/state/workspace.ts";
+} from "@/state/window/project-settings.ts";
+import { workspaceApi } from "@/state/workspace/workspace.ts";
 import { ProjectConversations } from "./ProjectConversations.tsx";
 import { ProjectGeneral } from "./ProjectGeneral.tsx";
 import { ProjectToolsSkills } from "./ProjectToolsSkills.tsx";

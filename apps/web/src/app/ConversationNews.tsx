@@ -2,11 +2,11 @@
 // keeps which ones finished unseen.
 import type { Workspace } from "@workstation/protocol";
 import { useMemo } from "react";
-import { useNotifications } from "@/state/notifications.ts";
-import { useUnread } from "@/state/run-state.ts";
-import { useShell } from "@/state/shell.ts";
-import { onScreen } from "@/state/tab-moves.ts";
-import { openConversation, useSpace } from "@/state/tabs.ts";
+import { useUnread } from "@/state/conversations/run-state.ts";
+import { useNotifications } from "@/state/news/notifications.ts";
+import { useShell } from "@/state/window/shell.ts";
+import { onScreen } from "@/state/window/tab-moves.ts";
+import { openConversation, useSpace } from "@/state/window/tabs.ts";
 
 export function ConversationNews({
   workspace,

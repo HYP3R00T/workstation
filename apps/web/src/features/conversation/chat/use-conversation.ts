@@ -30,15 +30,21 @@ import { call, compactConversation, create, read, request } from "@/lib/api.ts";
 import { forgetAnswers } from "@/lib/kept.ts";
 import { openLine } from "@/lib/live.ts";
 import { holdKey } from "@/lib/page-key.ts";
-import type { Status } from "@/state/connection.ts";
-import { plansChanged } from "@/state/machine.ts";
-import { conversationPlace, giveBackMessage } from "@/state/message-drafts.ts";
-import { lookForNewer } from "@/state/newer-page.ts";
-import { prefillComposer, unsent } from "@/state/prefill.ts";
-import { showSignIns } from "@/state/sign-ins.ts";
-import { showTasks } from "@/state/tasks.ts";
-import { forgetThreads, threadAhead } from "@/state/threads-ahead.ts";
-import { useUnderWay } from "@/state/typed.ts";
+import {
+  forgetThreads,
+  threadAhead,
+} from "@/state/conversations/threads-ahead.ts";
+import type { Status } from "@/state/core/connection.ts";
+import { plansChanged } from "@/state/core/machine.ts";
+import { lookForNewer } from "@/state/core/newer-page.ts";
+import { showSignIns } from "@/state/core/sign-ins.ts";
+import {
+  conversationPlace,
+  giveBackMessage,
+} from "@/state/drafts/message-drafts.ts";
+import { prefillComposer, unsent } from "@/state/drafts/prefill.ts";
+import { useUnderWay } from "@/state/drafts/typed.ts";
+import { showTasks } from "@/state/workspace/tasks.ts";
 import {
   EMPTY_LIVE,
   loadOutbox,

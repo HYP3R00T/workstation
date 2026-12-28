@@ -11,9 +11,9 @@ import { SpendingWait } from "@/components/SpendingWait.tsx";
 import { AskCard } from "@/features/conversation/chat/questions/AskCard.tsx";
 import { useConversation } from "@/features/conversation/chat/use-conversation.ts";
 import { ago } from "@/lib/ago.ts";
-import { decideProposal } from "@/state/inbox.ts";
-import { threadButton } from "@/state/threads-ahead.ts";
-import { workspaceApi } from "@/state/workspace.ts";
+import { threadButton } from "@/state/conversations/threads-ahead.ts";
+import { decideProposal } from "@/state/workspace/inbox.ts";
+import { workspaceApi } from "@/state/workspace/workspace.ts";
 import { type Entry, proposalTitle } from "./inbox-entries.ts";
 
 /**

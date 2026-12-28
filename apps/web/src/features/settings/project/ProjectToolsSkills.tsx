@@ -41,7 +41,7 @@ import { PluginsSection } from "@/features/settings/connections/PluginsSection.t
 import { ServicesSection } from "@/features/settings/connections/ServicesSection.tsx";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { useOnClaudeCode } from "@/state/mode.ts";
+import { useOnClaudeCode } from "@/state/settings/mode.ts";
 import { ProjectCoordinator } from "./ProjectCoordinator.tsx";
 
 /** What this project gets: its own switch where it has one, the machine's otherwise. */

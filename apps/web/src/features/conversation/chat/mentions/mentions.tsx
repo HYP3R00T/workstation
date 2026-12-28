@@ -5,7 +5,7 @@
 
 import { Hint } from "@workstation/ui";
 import { createContext, type ReactNode, useContext, useMemo } from "react";
-import type { SkillRef } from "@/state/skills.ts";
+import type { SkillRef } from "@/state/conversations/skills.ts";
 import { TOKEN_CLASS, TOKEN_ICON_CLASS, tokenIcon } from "./token-icons.tsx";
 import { findTokens } from "./tokens.ts";
 

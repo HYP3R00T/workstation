@@ -14,11 +14,11 @@ import {
 import type { Entry } from "@/features/pages/inbox/inbox-entries.ts";
 import { OfferCard } from "@/features/pages/inbox/OfferCard.tsx";
 import { useNow } from "@/lib/use-now.ts";
-import { useAsk } from "@/state/ask.ts";
-import { markInboxRead } from "@/state/inbox.ts";
-import { notToday } from "@/state/not-today.ts";
-import { openConversation } from "@/state/tabs.ts";
-import { workspaceApi } from "@/state/workspace.ts";
+import { useAsk } from "@/state/drafts/ask.ts";
+import { openConversation } from "@/state/window/tabs.ts";
+import { markInboxRead } from "@/state/workspace/inbox.ts";
+import { notToday } from "@/state/workspace/not-today.ts";
+import { workspaceApi } from "@/state/workspace/workspace.ts";
 import { HomeCard } from "./HomeCard.tsx";
 import type { Need } from "./needs.ts";
 

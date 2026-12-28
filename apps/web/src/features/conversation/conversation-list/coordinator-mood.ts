@@ -4,7 +4,7 @@ import type { TaskInfo, Workspace } from "@workstation/protocol";
 import type { FaceMood } from "@/components/face-moods.ts";
 import { doing, taskRows } from "@/features/conversation/tasks/task-text.ts";
 import { createStore } from "@/lib/store.ts";
-import { runState } from "@/state/run-state.ts";
+import { runState } from "@/state/conversations/run-state.ts";
 
 /** Not opened for this long, it sleeps. */
 export const SLEEPS_AFTER_MS = 24 * 60 * 60_000;

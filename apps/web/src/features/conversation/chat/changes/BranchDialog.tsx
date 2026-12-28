@@ -9,7 +9,7 @@ import {
   Spinner,
 } from "@workstation/ui";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { askedBranch } from "@/state/changes.ts";
+import { askedBranch } from "@/state/conversations/changes.ts";
 import { ChangedFile, KIND } from "./ChangedFile.tsx";
 import { SendComments, useComments } from "./DiffLines.tsx";
 

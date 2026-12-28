@@ -15,9 +15,9 @@ import { useState } from "react";
 import { DeclaredRows } from "@/components/settings/DeclaredRows.tsx";
 import { SubscriptionShare } from "@/features/pages/usage/SubscriptionShare.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { useSubscriptions } from "@/state/machine.ts";
-import { useOnClaudeCode } from "@/state/mode.ts";
-import { usePreferences } from "@/state/preferences.tsx";
+import { useSubscriptions } from "@/state/core/machine.ts";
+import { useOnClaudeCode } from "@/state/settings/mode.ts";
+import { usePreferences } from "@/state/settings/preferences.tsx";
 import { ClaudeAccounts } from "./ClaudeAccounts.tsx";
 
 export function ClaudeCodeSection({

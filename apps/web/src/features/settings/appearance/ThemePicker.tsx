@@ -12,7 +12,7 @@ import {
 } from "@workstation/ui";
 import { useEffect, useState } from "react";
 import { activeTheme, appearanceFrom, previewTheme } from "@/lib/theme.ts";
-import { usePreferences } from "@/state/preferences.tsx";
+import { usePreferences } from "@/state/settings/preferences.tsx";
 
 export function ThemePicker({
   open,

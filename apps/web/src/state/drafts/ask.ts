@@ -2,15 +2,19 @@
 // message in its box, or sends it at once, as Preferences say.
 import type { Workspace } from "@workstation/protocol";
 import { call } from "@/lib/api.ts";
+import { usePreferences } from "@/state/settings/preferences.tsx";
+import {
+  openConversation,
+  openSpace,
+  startDraft,
+} from "@/state/window/tabs.ts";
+import { leadIn } from "@/state/workspace/spaces.ts";
 import { focusChatInput } from "./chat-input.ts";
 import {
   conversationPlace,
   NEW_CONVERSATION,
   offerMessage,
 } from "./message-drafts.ts";
-import { usePreferences } from "./preferences.tsx";
-import { leadIn } from "./spaces.ts";
-import { openConversation, openSpace, startDraft } from "./tabs.ts";
 
 export type Ask = {
   /** A project, or ATHENA. */

@@ -11,8 +11,12 @@ import { ArrowLeftIcon, PanelLeftIcon } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useShortcut } from "@/commands/CommandProvider.tsx";
 import { Sash } from "@/components/Sash.tsx";
-import { preferencesAsked } from "@/state/project-settings.ts";
-import { type Activity, type Shell, ShellContext } from "@/state/shell.ts";
+import { preferencesAsked } from "@/state/window/project-settings.ts";
+import {
+  type Activity,
+  type Shell,
+  ShellContext,
+} from "@/state/window/shell.ts";
 import {
   closeTab,
   openPage as goToPage,
@@ -20,8 +24,13 @@ import {
   spaceIn,
   spaceKey,
   tabOf,
-} from "@/state/tab-moves.ts";
-import { changeSpace, openPage, setTabs, useTabs } from "@/state/tabs.ts";
+} from "@/state/window/tab-moves.ts";
+import {
+  changeSpace,
+  openPage,
+  setTabs,
+  useTabs,
+} from "@/state/window/tabs.ts";
 import { DevMark } from "./DevMark.tsx";
 import {
   keepListWidth,

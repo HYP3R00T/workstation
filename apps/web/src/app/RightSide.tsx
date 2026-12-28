@@ -38,8 +38,11 @@ import {
   terminalEnded,
 } from "@/features/apps/terminal/terminals.ts";
 import { nameOf as fileName } from "@/lib/file-kinds.ts";
-import { useReadInbox } from "@/state/inbox.ts";
-import { runState, statusOf, useUnreadSet } from "@/state/run-state.ts";
+import {
+  runState,
+  statusOf,
+  useUnreadSet,
+} from "@/state/conversations/run-state.ts";
 import {
   drop,
   type Item,
@@ -49,11 +52,12 @@ import {
   showTalk,
   swap,
   type Tool,
-} from "@/state/tab-moves.ts";
-import { changeSpace } from "@/state/tabs.ts";
-import { usedSide } from "@/state/used-side.ts";
-import { useViewedFile } from "@/state/viewed-file.ts";
-import { workspaceApi } from "@/state/workspace.ts";
+} from "@/state/window/tab-moves.ts";
+import { changeSpace } from "@/state/window/tabs.ts";
+import { usedSide } from "@/state/window/used-side.ts";
+import { useViewedFile } from "@/state/window/viewed-file.ts";
+import { useReadInbox } from "@/state/workspace/inbox.ts";
+import { workspaceApi } from "@/state/workspace/workspace.ts";
 import { ModelQuickPicks } from "./conversation-parts.tsx";
 import { Overview } from "./Overview.tsx";
 import { TalkView } from "./TalkView.tsx";

@@ -18,8 +18,8 @@ import { turns } from "@/features/conversation/chat/steps/work-groups.ts";
 import { AgentTurn } from "@/features/conversation/chat/transcript/AgentTurn.tsx";
 import { DrawnPictures } from "@/features/conversation/chat/transcript/transcript-parts.tsx";
 import { useCards } from "@/features/conversation/chat/use-cards.ts";
-import { FilesContext } from "@/state/talk-context.ts";
-import { workspaceApi } from "@/state/workspace.ts";
+import { FilesContext } from "@/state/window/talk-context.ts";
+import { workspaceApi } from "@/state/workspace/workspace.ts";
 import type { Conversation } from "./talk.ts";
 
 export type PillAsk = {

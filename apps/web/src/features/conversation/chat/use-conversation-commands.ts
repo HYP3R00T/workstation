@@ -4,7 +4,7 @@ import { useMemo, useRef } from "react";
 import { useRegisterCommands } from "@/commands/CommandProvider.tsx";
 import type { Command } from "@/commands/registry.ts";
 import { exportConversation } from "@/components/export-conversation.tsx";
-import { askedBranch } from "@/state/changes.ts";
+import { askedBranch } from "@/state/conversations/changes.ts";
 import type { useConversation } from "./use-conversation.ts";
 
 type Conversation = ReturnType<typeof useConversation>;

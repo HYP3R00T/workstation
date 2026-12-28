@@ -2,7 +2,7 @@
 import { promptName } from "@workstation/protocol";
 import { useMemo } from "react";
 import { FormDialog } from "@/components/dialogs.tsx";
-import { askedPrompt, savePrompt } from "@/state/saved-prompts.ts";
+import { askedPrompt, savePrompt } from "@/state/settings/saved-prompts.ts";
 
 /** A name from its first words, to keep or type over. */
 const named = (text: string) =>

@@ -17,8 +17,8 @@ import {
 } from "@workstation/ui";
 import { RotateCcwIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { countsOn, useMode } from "@/state/mode.ts";
-import { usePreferences } from "@/state/preferences.tsx";
+import { countsOn, useMode } from "@/state/settings/mode.ts";
+import { usePreferences } from "@/state/settings/preferences.tsx";
 import { SettingRow } from "./SettingRow.tsx";
 
 /**

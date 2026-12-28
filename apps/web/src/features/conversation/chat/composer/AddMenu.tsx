@@ -18,7 +18,7 @@ import {
   SlashIcon,
 } from "lucide-react";
 import { TOKEN_ICONS } from "@/features/conversation/chat/mentions/token-icons.tsx";
-import { askedPrompt } from "@/state/saved-prompts.ts";
+import { askedPrompt } from "@/state/settings/saved-prompts.ts";
 import type { Mark } from "./ComposerHint.tsx";
 
 export function AddMenu({

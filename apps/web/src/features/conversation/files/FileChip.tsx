@@ -1,7 +1,7 @@
 // A file a message carries: its icon and name. A click opens it in the panel, once Core keeps it.
 import { Hint } from "@workstation/ui";
 import { kindOf, nameOf } from "@/lib/file-kinds.ts";
-import { useOpenFile } from "@/state/viewed-file.ts";
+import { useOpenFile } from "@/state/window/viewed-file.ts";
 import { FileTypeIcon } from "./FileTypeIcon.tsx";
 
 export function FileChip({ path }: { path: string }) {

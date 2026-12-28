@@ -3,7 +3,7 @@ import { test, vi } from "vitest";
 import { appIsNewer } from "./newer-page.ts";
 
 const at = vi.hoisted(() => ({ free: false, starts: 0 }));
-vi.mock("./typed.ts", () => ({ losesNothing: () => at.free }));
+vi.mock("@/state/drafts/typed.ts", () => ({ losesNothing: () => at.free }));
 vi.mock("@/lib/desktop-app.ts", () => ({
   desktopApp: {
     startAgain: async () => {

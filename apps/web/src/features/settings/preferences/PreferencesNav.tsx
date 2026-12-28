@@ -47,9 +47,9 @@ import { SkillIcon } from "@/components/icons.ts";
 import { ProjectIcon } from "@/components/ProjectIcon.tsx";
 import { STATUS } from "@/components/status.ts";
 import { ahead } from "@/lib/ahead.ts";
-import type { Status } from "@/state/connection.ts";
-import { useMode } from "@/state/mode.ts";
-import { useProjectSettingsTarget } from "@/state/project-settings.ts";
+import type { Status } from "@/state/core/connection.ts";
+import { useMode } from "@/state/settings/mode.ts";
+import { useProjectSettingsTarget } from "@/state/window/project-settings.ts";
 import { readPreferences, readProjectSettings } from "./ahead.ts";
 import { GROUP_TITLES } from "./group-titles.ts";
 import {

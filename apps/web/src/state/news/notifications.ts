@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { desktopApp } from "@/lib/desktop-app.ts";
 import { NAME } from "@/lib/dev.ts";
 import { worded } from "@/lib/here.ts";
+import { usePreferences } from "@/state/settings/preferences.tsx";
 import { alertsFor, needsYou, type Seen, seenOf, titleWith } from "./alerts.ts";
 import { type Notice, notify, takeBack } from "./notice.ts";
 import {
@@ -16,7 +17,6 @@ import {
   settledIn,
   unlist,
 } from "./notice-list.ts";
-import { usePreferences } from "./preferences.tsx";
 import { type Ways, wayFor } from "./ways.ts";
 
 /** Asks the browser to allow notifications; true when they are allowed. */

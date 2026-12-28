@@ -17,7 +17,7 @@ import remarkGfm from "remark-gfm";
 import { looksLikeFile, pathOfLink } from "@/lib/file-kinds.ts";
 import { withMaths } from "@/lib/maths.ts";
 import { useHighlightedCode } from "@/lib/use-highlighted-code.ts";
-import { useOpenFile } from "@/state/viewed-file.ts";
+import { useOpenFile } from "@/state/window/viewed-file.ts";
 import { Diagram } from "./Diagram.tsx";
 
 /** A fenced code block: shadcn/ui's Code Block, highlighted line by line as it streams. */

@@ -8,8 +8,12 @@ import {
   FormDialog,
   type FormSpec,
 } from "@/components/dialogs.tsx";
-import { useUnreadSet } from "@/state/run-state.ts";
-import { openConversation, openSpace, startDraft } from "@/state/tabs.ts";
+import { useUnreadSet } from "@/state/conversations/run-state.ts";
+import {
+  openConversation,
+  openSpace,
+  startDraft,
+} from "@/state/window/tabs.ts";
 import type { Actions } from "./list-types.ts";
 import { ProjectDialog } from "./ProjectDialog.tsx";
 

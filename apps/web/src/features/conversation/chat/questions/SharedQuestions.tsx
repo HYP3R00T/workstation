@@ -17,7 +17,7 @@ import {
 } from "@workstation/ui";
 import { ChevronRightIcon, ClockIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import { workspaceApi } from "@/state/workspace.ts";
+import { workspaceApi } from "@/state/workspace/workspace.ts";
 import { AskCard } from "./AskCard.tsx";
 
 /** How long a settled question stays as a line where it was answered, so a second view sees what happened. */

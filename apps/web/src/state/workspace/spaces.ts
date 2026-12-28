@@ -1,6 +1,6 @@
 // Which space a conversation belongs to: its project's, or Athena's for those outside every project.
 import type { ConversationInfo, Workspace } from "@workstation/protocol";
-import { ATHENA } from "./tab-moves.ts";
+import { ATHENA } from "@/state/window/tab-moves.ts";
 
 /** How far a worker of a worker is followed up. */
 const MOST_STEPS = 8;

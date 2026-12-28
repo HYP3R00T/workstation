@@ -21,15 +21,15 @@ import {
 } from "@/features/conversation/conversation-list/RunStateMark.tsx";
 import { ago } from "@/lib/ago.ts";
 import { call, read } from "@/lib/api.ts";
+import { threadButton } from "@/state/conversations/threads-ahead.ts";
 import {
   type Board,
   type Card,
   COLUMNS,
   lastAnswer,
   lastQuestion,
-} from "@/state/board.ts";
-import { markInboxRead } from "@/state/inbox.ts";
-import { threadButton } from "@/state/threads-ahead.ts";
+} from "@/state/workspace/board.ts";
+import { markInboxRead } from "@/state/workspace/inbox.ts";
 
 /** The board's five columns for one project. */
 export function ProjectBoard({

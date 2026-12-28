@@ -6,7 +6,7 @@ import {
   failureText,
   type RunState,
   statusOf,
-} from "@/state/run-state.ts";
+} from "@/state/conversations/run-state.ts";
 
 export { failureText };
 

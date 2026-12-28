@@ -3,9 +3,9 @@
 import type { ConversationInfo, Workspace } from "@workstation/protocol";
 import { cn } from "@workstation/ui";
 import { type MouseEvent, type ReactNode, useState } from "react";
-import { runState } from "@/state/run-state.ts";
-import { asksBehind } from "@/state/tabs.ts";
-import { threadButton } from "@/state/threads-ahead.ts";
+import { runState } from "@/state/conversations/run-state.ts";
+import { threadButton } from "@/state/conversations/threads-ahead.ts";
+import { asksBehind } from "@/state/window/tabs.ts";
 import { projectName } from "./in-project.ts";
 import { conversationMenu, MoreMenu, WithContextMenu } from "./list-menus.tsx";
 import type { Actions, Entry } from "./list-types.ts";

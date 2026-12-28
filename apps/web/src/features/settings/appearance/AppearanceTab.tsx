@@ -42,7 +42,7 @@ import {
   activeTheme,
   appearanceFrom,
 } from "@/lib/theme.ts";
-import { usePreferences } from "@/state/preferences.tsx";
+import { usePreferences } from "@/state/settings/preferences.tsx";
 import { AccentSection, themeKey, useShownTheme } from "./AccentSection.tsx";
 import { MiniApp, tryInPreview } from "./AppearancePreview.tsx";
 import { FontPicker } from "./FontPicker.tsx";

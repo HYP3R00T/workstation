@@ -5,7 +5,7 @@ import type { CoordinatorProfile, ProviderState } from "@workstation/protocol";
 import { Onboarding } from "@workstation/ui";
 import { Logo } from "@/components/Logo.tsx";
 import { SAND_PICTURE } from "@/features/pages/home/Scene.tsx";
-import { usePreferences } from "@/state/preferences.tsx";
+import { usePreferences } from "@/state/settings/preferences.tsx";
 import { onboardingSteps } from "./steps.tsx";
 
 /** Whether to show it: Core's preferences have arrived and say it is not done. */

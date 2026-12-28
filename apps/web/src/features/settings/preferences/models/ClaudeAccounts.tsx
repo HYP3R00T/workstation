@@ -26,7 +26,7 @@ import { AccountPlan } from "@/components/AccountPlan.tsx";
 import { ConfirmDialog, type ConfirmSpec } from "@/components/dialogs.tsx";
 import { runInTerminal } from "@/features/apps/terminal/terminals.ts";
 import { call } from "@/lib/api.ts";
-import { useClaudeAccount } from "@/state/mode.ts";
+import { useClaudeAccount } from "@/state/settings/mode.ts";
 
 /** How often to look whether a new account was signed in to. */
 const LOOK_MS = 4000;

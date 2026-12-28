@@ -9,7 +9,7 @@ import { OwnLimits } from "@/components/settings/Limits.tsx";
 import { NARROW, SettingsRow } from "@/components/settings/layout.tsx";
 import { useStudios } from "@/features/apps/studios/runtime.ts";
 import { IconPicker } from "@/features/conversation/conversation-list/ProjectDialog.tsx";
-import { useShell } from "@/state/shell.ts";
+import { useShell } from "@/state/window/shell.ts";
 import { ProjectComputer } from "./ProjectComputer.tsx";
 import { ProjectNetwork } from "./ProjectNetwork.tsx";
 import { NameField } from "./project-fields.tsx";

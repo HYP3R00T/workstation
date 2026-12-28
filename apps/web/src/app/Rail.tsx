@@ -7,7 +7,7 @@ import { useShortcut } from "@/commands/CommandProvider.tsx";
 import { prepareFrame } from "@/features/apps/studios/spare.ts";
 import { readPreferences } from "@/features/settings/preferences/ahead.ts";
 import { ahead } from "@/lib/ahead.ts";
-import { useShell } from "@/state/shell.ts";
+import { useShell } from "@/state/window/shell.ts";
 
 export function Rail({
   needsYou,

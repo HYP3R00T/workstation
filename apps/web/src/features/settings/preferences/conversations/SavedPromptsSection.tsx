@@ -9,7 +9,7 @@ import {
   askedPrompt,
   promptChanges,
   removePrompt,
-} from "@/state/saved-prompts.ts";
+} from "@/state/settings/saved-prompts.ts";
 
 export function SavedPromptsSection() {
   const prompts = useFetched<SavedPrompts>(

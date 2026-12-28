@@ -18,9 +18,12 @@ import {
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { ProjectIcon } from "@/components/ProjectIcon.tsx";
-import { openProjectPage, useProjectPage } from "@/state/project-page.ts";
-import { asksBehind } from "@/state/tabs.ts";
-import { workspaceApi } from "@/state/workspace.ts";
+import {
+  openProjectPage,
+  useProjectPage,
+} from "@/state/window/project-page.ts";
+import { asksBehind } from "@/state/window/tabs.ts";
+import { workspaceApi } from "@/state/workspace/workspace.ts";
 import {
   ConversationList,
   ICON_STEP,

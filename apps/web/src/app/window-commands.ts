@@ -16,7 +16,7 @@ import {
   spaceKey,
   stepTab,
   swap,
-} from "@/state/tab-moves.ts";
+} from "@/state/window/tab-moves.ts";
 import {
   changeSpace,
   openNewTab,
@@ -26,7 +26,7 @@ import {
   tabsNow,
   toggleBeside,
   toggleRight,
-} from "@/state/tabs.ts";
+} from "@/state/window/tabs.ts";
 import { terminalFolder } from "./conversation-parts.tsx";
 import type { Conversation } from "./talk.ts";
 

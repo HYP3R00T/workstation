@@ -1,7 +1,7 @@
-// Where the toasts (state/notice.ts) stand: over the foot of the window, on the right, clear of the message box. A
+// Where the toasts (state/news/notice.ts) stand: over the foot of the window, on the right, clear of the message box. A
 // browser that asks to sign in (SignInAsks.tsx) comes over them.
 import { Toaster } from "@workstation/ui";
-import { noticeList, unlist } from "@/state/notice-list.ts";
+import { noticeList, unlist } from "@/state/news/notice-list.ts";
 
 /** Closing one clears it from the bell's list too, but for a version that waits: that is still to be done. */
 function dismissed(id: string): void {

@@ -44,10 +44,10 @@ import {
   type ExportFormat,
   exportConversation,
 } from "@/components/export-conversation.tsx";
-import { openProjectPage } from "@/state/project-page.ts";
-import { openProjectSettings } from "@/state/project-settings.ts";
-import { markUnread } from "@/state/run-state.ts";
-import { workspaceApi } from "@/state/workspace.ts";
+import { markUnread } from "@/state/conversations/run-state.ts";
+import { openProjectPage } from "@/state/window/project-page.ts";
+import { openProjectSettings } from "@/state/window/project-settings.ts";
+import { workspaceApi } from "@/state/workspace/workspace.ts";
 import type { Actions, Entry } from "./list-types.ts";
 
 export function projectMenu(

@@ -11,7 +11,7 @@ import type {
 import { useSyncExternalStore } from "react";
 import { read as fetchJson } from "@/lib/api.ts";
 import { createStore } from "@/lib/store.ts";
-import { usePreferences } from "./preferences.tsx";
+import { usePreferences } from "@/state/settings/preferences.tsx";
 
 /** The CPU use from which the bar and its pop-up turn to the warning colour. */
 export const CPU_BUSY = 85;

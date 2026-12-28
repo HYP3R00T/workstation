@@ -13,7 +13,7 @@ import { DownloadIcon, LayoutGridIcon, SettingsIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ConfirmDialog, type ConfirmSpec } from "@/components/dialogs.tsx";
 import { ahead } from "@/lib/ahead.ts";
-import { useShell } from "@/state/shell.ts";
+import { useShell } from "@/state/window/shell.ts";
 import {
   openStudio,
   refreshStudios,

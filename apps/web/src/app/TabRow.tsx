@@ -19,16 +19,16 @@ import { type ReactNode, useEffect, useRef } from "react";
 import { useShortcut } from "@/commands/CommandProvider.tsx";
 import { LiveFace } from "@/components/LiveFace.tsx";
 import { ProjectIcon } from "@/components/ProjectIcon.tsx";
-import { useUnreadSet } from "@/state/run-state.ts";
-import { spaceState } from "@/state/space-state.ts";
+import { useUnreadSet } from "@/state/conversations/run-state.ts";
 import {
   ATHENA,
   closeTab,
   moveTab,
   type Page,
   type Tab,
-} from "@/state/tab-moves.ts";
-import { openNewTab, setTabs, useTabs } from "@/state/tabs.ts";
+} from "@/state/window/tab-moves.ts";
+import { openNewTab, setTabs, useTabs } from "@/state/window/tabs.ts";
+import { spaceState } from "@/state/workspace/space-state.ts";
 
 const PAGE_TABS: Record<Page, { name: string; icon: ReactNode }> = {
   home: { name: "Home", icon: <HomeIcon /> },

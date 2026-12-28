@@ -3,7 +3,7 @@
 import type { TerminalInfo } from "@workstation/protocol";
 import { call, read, request } from "@/lib/api.ts";
 import { createStore } from "@/lib/store.ts";
-import { notify } from "@/state/notice.ts";
+import { notify } from "@/state/news/notice.ts";
 import {
   BESIDE_PAGES,
   drop,
@@ -14,8 +14,8 @@ import {
   type Space,
   spaceIn,
   spaceKey,
-} from "@/state/tab-moves.ts";
-import { changeSpace, tabsNow } from "@/state/tabs.ts";
+} from "@/state/window/tab-moves.ts";
+import { changeSpace, tabsNow } from "@/state/window/tabs.ts";
 
 const shells = createStore<readonly TerminalInfo[]>([]);
 export const useShells = shells.use;

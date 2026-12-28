@@ -29,15 +29,15 @@ import {
 import { resetTime, windowName } from "@/features/pages/usage/usage-text.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { useNow } from "@/lib/use-now.ts";
-import { fullest, useSwitchAt } from "@/state/machine.ts";
+import { fullest, useSwitchAt } from "@/state/core/machine.ts";
 import {
   MODES,
   notReady,
   type RunsOn,
   useClaudeAccount,
   useMode,
-} from "@/state/mode.ts";
-import { usePreferences } from "@/state/preferences.tsx";
+} from "@/state/settings/mode.ts";
+import { usePreferences } from "@/state/settings/preferences.tsx";
 import { SEGMENT } from "./Readout.tsx";
 
 export function ModeMenu() {

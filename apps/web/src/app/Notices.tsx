@@ -1,4 +1,4 @@
-// The bell at the end of the status bar: every notification not cleared yet (state/notice-list.ts), each with what can
+// The bell at the end of the status bar: every notification not cleared yet (state/news/notice-list.ts), each with what can
 // be done about it, and cleared one by one or all at once. What needs an answer is in the Inbox too, which keeps it
 // when it is cleared here.
 import type { UpdateCheck } from "@workstation/protocol";
@@ -20,15 +20,15 @@ import {
 } from "@/features/settings/preferences/system/use-update.tsx";
 import { ago } from "@/lib/ago.ts";
 import { useNow } from "@/lib/use-now.ts";
-import { takeBackAll } from "@/state/notice.ts";
+import { takeBackAll } from "@/state/news/notice.ts";
 import {
   type Listed,
   listOpen,
   noticeList,
   unlist,
-} from "@/state/notice-list.ts";
-import { tell, useWays } from "@/state/notifications.ts";
-import { useShell } from "@/state/shell.ts";
+} from "@/state/news/notice-list.ts";
+import { tell, useWays } from "@/state/news/notifications.ts";
+import { useShell } from "@/state/window/shell.ts";
 import { moveToNewer, useNewer } from "./NewVersion.tsx";
 import { PopupHeader, SEGMENT } from "./Readout.tsx";
 

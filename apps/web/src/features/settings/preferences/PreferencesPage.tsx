@@ -32,8 +32,8 @@ import { McpPage } from "@/features/settings/preferences/tools/McpPage.tsx";
 import { PluginsPage } from "@/features/settings/preferences/tools/PluginsPage.tsx";
 import { SecretsPage } from "@/features/settings/preferences/tools/SecretsPage.tsx";
 import { ToolsPage } from "@/features/settings/preferences/tools/ToolsPage.tsx";
-import { countsOn, useMode } from "@/state/mode.ts";
-import { usePreferences } from "@/state/preferences.tsx";
+import { countsOn, useMode } from "@/state/settings/mode.ts";
+import { usePreferences } from "@/state/settings/preferences.tsx";
 import { Crumbs, crumbsOf } from "./Crumbs.tsx";
 
 export function PreferencesPage({

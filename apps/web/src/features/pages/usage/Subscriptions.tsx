@@ -3,8 +3,8 @@
 
 import { Section, SettingsGroup } from "@workstation/ui";
 import { useEffect } from "react";
-import { readSubscriptions, useSubscriptions } from "@/state/machine.ts";
-import { useOnClaudeCode } from "@/state/mode.ts";
+import { readSubscriptions, useSubscriptions } from "@/state/core/machine.ts";
+import { useOnClaudeCode } from "@/state/settings/mode.ts";
 import { ClaudePlans, useClaudePlans } from "./ClaudePlans.tsx";
 import { SubscriptionShare } from "./SubscriptionShare.tsx";
 

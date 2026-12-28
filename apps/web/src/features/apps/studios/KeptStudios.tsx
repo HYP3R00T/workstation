@@ -2,8 +2,8 @@
 // this computer needs its memory.
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { useMachine } from "@/state/machine.ts";
-import { usePreferences } from "@/state/preferences.tsx";
+import { useMachine } from "@/state/core/machine.ts";
+import { usePreferences } from "@/state/settings/preferences.tsx";
 import { drop, type Kept, keepAtMost, useKept } from "./kept.ts";
 import { type LoadedStudio, useStudios } from "./runtime.ts";
 import { StudioFrame } from "./StudioFrame.tsx";

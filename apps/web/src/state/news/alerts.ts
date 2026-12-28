@@ -2,7 +2,7 @@
 // asks or says. Read by comparing the workspace now with the one seen before, so what was already there when the page
 // loaded never notifies.
 import type { ConversationInfo, Workspace } from "@workstation/protocol";
-import { failureText, runState } from "./run-state.ts";
+import { failureText, runState } from "@/state/conversations/run-state.ts";
 
 export type Alert = {
   /** The conversation it is about, which it opens. */

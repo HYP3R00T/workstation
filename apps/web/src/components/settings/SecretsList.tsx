@@ -27,7 +27,7 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { agoInWords } from "@/lib/ago.ts";
 import { call, read } from "@/lib/api.ts";
-import { openProjectSettings } from "@/state/project-settings.ts";
+import { openProjectSettings } from "@/state/window/project-settings.ts";
 
 export const NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
 

@@ -43,10 +43,10 @@ import {
 import { compact } from "@/features/conversation/context/ContextBreakdown.tsx";
 import { SetupSection } from "@/features/conversation/context/SetupSection.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { useOnClaudeCode } from "@/state/mode.ts";
-import { openProjectSettings } from "@/state/project-settings.ts";
-import { useShell } from "@/state/shell.ts";
-import { placeOf, workspaceApi } from "@/state/workspace.ts";
+import { useOnClaudeCode } from "@/state/settings/mode.ts";
+import { openProjectSettings } from "@/state/window/project-settings.ts";
+import { useShell } from "@/state/window/shell.ts";
+import { placeOf, workspaceApi } from "@/state/workspace/workspace.ts";
 import { ConnectDialog } from "./ConnectDialog.tsx";
 import { ConnectionRows, PluginRows } from "./ConnectionRows.tsx";
 import { isConnected, isOnHere, useConnections } from "./connections.ts";

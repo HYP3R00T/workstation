@@ -11,8 +11,8 @@ import {
 import { settingOf } from "@/features/agent/models/ThinkingPicker.tsx";
 import { ContextMeter } from "@/features/conversation/context/ContextMeter.tsx";
 import { createStore } from "@/lib/store.ts";
-import { usePreferences } from "@/state/preferences.tsx";
-import { placeOf } from "@/state/workspace.ts";
+import { usePreferences } from "@/state/settings/preferences.tsx";
+import { placeOf } from "@/state/workspace/workspace.ts";
 import { quickPickChoices } from "./commands.ts";
 import type { Conversation } from "./talk.ts";
 
