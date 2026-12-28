@@ -8,25 +8,31 @@ import { test } from "vitest";
 
 const ROOT = import.meta.dirname;
 const MAX_LINES = 600;
-/** Long because they are one list or drawing. */
+/** Long because they are one list or drawing, or are put into other pages as one piece (in-page.js). */
 const LONG = new Set([
   "apps/web/src/features/window/gallery/examples.tsx",
   "apps/web/src/features/pages/home/pixel-city.ts",
+  "packages/protocol/src/in-page/in-page.js",
   "packages/protocol/src/settings/themes.ts",
 ]);
 
-const files = execFileSync(
-  "git",
-  ["ls-files", "-co", "--exclude-standard", "*.ts", "*.tsx"],
-  { cwd: ROOT, encoding: "utf8" },
-)
-  .split("\n")
-  .filter(
-    (file) =>
-      file !== "" && !file.includes(".test.") && existsSync(join(ROOT, file)),
-  );
+const sources = (...kinds: string[]) =>
+  execFileSync("git", ["ls-files", "-co", "--exclude-standard", ...kinds], {
+    cwd: ROOT,
+    encoding: "utf8",
+  })
+    .split("\n")
+    .filter(
+      (file) =>
+        file !== "" && !file.includes(".test.") && existsSync(join(ROOT, file)),
+    );
+const files = sources("*.ts", "*.tsx");
+const scripts = sources("*.js", "*.jsx", "*.mjs", "*.cjs");
 const text = new Map(
-  files.map((file) => [file, readFileSync(join(ROOT, file), "utf8")]),
+  [...files, ...scripts].map((file) => [
+    file,
+    readFileSync(join(ROOT, file), "utf8"),
+  ]),
 );
 
 const WEB = "apps/web/src/";
@@ -128,7 +134,7 @@ function folders(
 }
 
 test(`source files stay under ${MAX_LINES} lines`, () => {
-  const long = files
+  const long = [...files, ...scripts]
     .map((file) => ({ file, lines: text.get(file)?.split("\n").length ?? 0 }))
     .filter(({ file, lines }) => lines > MAX_LINES && !LONG.has(file))
     .map(({ file, lines }) => `${file}: ${lines} lines`);

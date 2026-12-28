@@ -18,7 +18,7 @@ Where things are and where new code goes. The aim is that a person or an agent f
 
 `structure.test.ts`, in the root folder, checks these in every test run:
 
-- A source file stays under 600 lines. The few long ones are named in the test: lists and drawings.
+- A source file stays under 600 lines, JavaScript too. The few long ones are named in the test: lists, drawings, and `in-page.js`, which is put into other pages as one piece.
 - No files import each other in a circle.
 - In the web app each layer uses only the ones below it: `lib`, `state`, `commands`, `components`, `features`, `app`. The groups of `features` do the same ([The web app](#the-web-app)), features use each other one way, and no file is outside these folders but what starts the page.
 - In Core each group uses only the ones below it when it runs ([Core](#core)); a type may come from above. The folders in a group use each other one way. The exception is `builtins` and `tools`: one holds tools and the other lists them.
