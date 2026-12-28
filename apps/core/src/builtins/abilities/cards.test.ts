@@ -243,7 +243,7 @@ test("a secret's value reaches the store and nothing else", async () => {
   assert.match(given.text, /^Saved for the project Tea\. .*\$TEA_KEY/);
   // It works: a command has it, and what it prints is masked.
   const used = await s.tool(id, "bash", {
-    command: "echo key=$TEA_KEY; echo ${#TEA_KEY}",
+    command: "echo key=$TEA_KEY; printf %s $TEA_KEY | wc -c",
   });
   assert.match(used.text, /key=\[secret TEA_KEY\]\n25/);
   await s.request("POST", `/api/conversations/${id}/messages`, {

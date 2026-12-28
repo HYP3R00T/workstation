@@ -29,7 +29,6 @@ import {
 } from "../storage/app.ts";
 import { flush, flushAll } from "../storage/flush.ts";
 import { type Home, writePrivateFile } from "../storage/home.ts";
-import { finished } from "../worktrees/finished.ts";
 import { pageProblem } from "./app.ts";
 import { buildEnv, inBuild, inRepository, layOut } from "./build.ts";
 import type { Report } from "./desktop.ts";

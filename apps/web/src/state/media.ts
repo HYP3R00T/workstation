@@ -5,12 +5,14 @@ import { read } from "@/lib/api.ts";
 import { createStore } from "@/lib/store.ts";
 
 export const media = createStore<MediaInfo | undefined>(undefined);
-let reading: Promise<void> | undefined;
+let asked = false;
 
 export function useMedia(): MediaInfo | undefined {
   useEffect(() => {
-    reading ??= read<MediaInfo>("/api/media").then((info) => {
-      if (info === undefined) reading = undefined;
+    if (asked) return;
+    asked = true;
+    void read<MediaInfo>("/api/media").then((info) => {
+      if (info === undefined) asked = false;
       else media.set(info);
     });
   }, []);

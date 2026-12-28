@@ -395,10 +395,14 @@ export class CorePart {
         },
         log: ({ message, detail }) =>
           log.info(`studio ${id}: ${message}`, detail),
-        open: async ({ key, title }) => (named(), own.open(key, title)),
-        send: async ({ key, text, ...options }) => (
-          named(), own.send(key, text, options)
-        ),
+        open: async ({ key, title }) => {
+          named();
+          return own.open(key, title);
+        },
+        send: async ({ key, text, ...options }) => {
+          named();
+          return own.send(key, text, options);
+        },
         list: () => own.list(),
         use: async ({ studio, offer, args }) => {
           // By what it asked for when it started, which is what the person agreed to.

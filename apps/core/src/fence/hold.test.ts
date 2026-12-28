@@ -75,7 +75,6 @@ test("together they are held too, and a shell outlives the command that ran wild
   if (why !== undefined) context.skip();
   const [node, args] = [process.execPath, fill(600)];
   const { out } = await ends(
-    // biome-ignore lint/suspicious/noTemplateCurlyInString: it is for the shell.
     held(["sh", ["-c", `"$0" "$@"; echo "ended with $?"`, node, ...args]]),
   );
   expect(out).toBe("ended with 137\n");

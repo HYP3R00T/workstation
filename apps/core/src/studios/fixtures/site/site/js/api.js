@@ -1,6 +1,6 @@
 export async function api(path, options) {
   const r = await fetch(
-    "/api" + path,
+    `/api${path}`,
     options && {
       ...options,
       headers: { "content-type": "application/json" },

@@ -1,12 +1,6 @@
 // The desktop app of the version that is installed, built from the same commit until there are releases to get it from.
 // Core comes first and never waits for it: what goes wrong here is said, and Core is as new as it is.
-import {
-  existsSync,
-  readdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-} from "node:fs";
+import { existsSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import {

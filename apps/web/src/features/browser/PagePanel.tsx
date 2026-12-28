@@ -273,7 +273,6 @@ function View({
 
   return (
     <div className="flex min-h-0 flex-1 items-start justify-center overflow-hidden">
-      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: keys typed here go to the page. */}
       <div
         ref={area}
         role="application"

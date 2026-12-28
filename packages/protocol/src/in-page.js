@@ -17,6 +17,11 @@
   };
   const byName = (ref) => byRef.get(ref)?.deref();
 
+  /** The words of it that a person can see. */
+  const visible = (item) =>
+    // biome-ignore lint/performance/useDomNodeTextContent: textContent also has the words that are hidden.
+    item?.innerText;
+
   const clean = (text) => (text ?? "").replace(/\s+/g, " ").trim();
   const short = (text, most = 120) =>
     text.length > most ? `${text.slice(0, most)}…` : text;
@@ -93,10 +98,8 @@
     const ids = item.getAttribute("aria-labelledby")?.split(/\s+/) ?? [];
     const labels = [
       item.getAttribute("aria-label"),
-      ids
-        .map((id) => item.ownerDocument.getElementById(id)?.innerText)
-        .join(" "),
-      ...[...(item.labels ?? [])].map((label) => label.innerText),
+      ids.map((id) => visible(item.ownerDocument.getElementById(id))).join(" "),
+      ...[...(item.labels ?? [])].map(visible),
       item.getAttribute("alt"),
       item.getAttribute("title"),
       item.getAttribute("placeholder"),
@@ -108,7 +111,7 @@
   const names = (item) =>
     [
       ...named(item),
-      clean(item.innerText),
+      clean(visible(item)),
       clean(item.querySelector?.("img")?.alt),
     ].filter((name) => name !== "");
 
@@ -195,7 +198,7 @@
         ) {
           out.push({
             depth,
-            text: `row: ${cells.map((cell) => short(clean(cell.innerText), 60)).join(" | ")}`,
+            text: `row: ${cells.map((cell) => short(clean(visible(cell)), 60)).join(" | ")}`,
           });
           return;
         }
@@ -231,7 +234,7 @@
       const used = USED.has(role) || presses;
       const own = named(node)[0] ?? "";
       const leaf = used || role === "heading";
-      const words = leaf ? clean(node.innerText) : "";
+      const words = leaf ? clean(visible(node)) : "";
       const name = own || words;
       const extra = [
         ...states(node, role),
@@ -252,7 +255,7 @@
         ].join(" "),
       });
       if (leaf && !presses) return;
-      if (presses && clean(node.innerText).length <= 120) return;
+      if (presses && clean(visible(node)).length <= 120) return;
       if (/^(IMG|VIDEO|AUDIO|CANVAS|IFRAME)$/.test(node.tagName)) return;
       for (const child of childrenOf(node)) walk(child, depth + 1);
       // A list item with one line in it is that line.
@@ -357,7 +360,7 @@
           (node) => node.nodeType === 3 && clean(node.data) !== "",
         )
       )
-        said.push(`The words ${quoted(item.innerText)} are cut off.`);
+        said.push(`The words ${quoted(visible(item))} are cut off.`);
     }
     return [...new Set(said)].slice(0, 12);
   };
@@ -547,9 +550,9 @@
       lines: [
         `Element: ${short(clean(tag), 300)}`,
         `Path: ${pathOf(item)}`,
-        ...(clean(item.innerText) === ""
+        ...(clean(visible(item)) === ""
           ? []
-          : [`Words: ${quoted(item.innerText)}`]),
+          : [`Words: ${quoted(visible(item))}`]),
         `Size: ${Math.round(width)}×${Math.round(height)}, in a window ${innerWidth} wide`,
         `Style: ${STYLES.map((name) => [name, style.getPropertyValue(name)])
           .filter(

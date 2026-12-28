@@ -10,7 +10,7 @@ async function draw() {
       const b = document.createElement("button");
       b.textContent = r.cooked ? "Again" : "Cooked";
       b.onclick = async () => {
-        await api("/recipes/" + r.id, {
+        await api(`/recipes/${r.id}`, {
           method: "PATCH",
           body: { cooked: !r.cooked },
         });
@@ -33,6 +33,6 @@ document.querySelector("#add").addEventListener("submit", async (e) => {
     e.target.reset();
     draw();
   } catch (error) {
-    document.querySelector("#note").textContent = "Error: " + error.message;
+    document.querySelector("#note").textContent = `Error: ${error.message}`;
   }
 });
