@@ -25,10 +25,10 @@ async function sources(dir: string): Promise<string[]> {
   return found;
 }
 
-/** The opening tags of `<Button`, `<InputGroupButton` and `<SidebarMenuButton` elements, with their line. */
+/** The opening tags of `<Button` and `<InputGroupButton` elements, with their line. */
 function openingTags(text: string): { tag: string; line: number }[] {
   const tags: { tag: string; line: number }[] = [];
-  const start = /<(Button|InputGroupButton|SidebarMenuButton)\b/g;
+  const start = /<(Button|InputGroupButton)\b/g;
   for (let match = start.exec(text); match !== null; match = start.exec(text)) {
     let depth = 0;
     let end = match.index;

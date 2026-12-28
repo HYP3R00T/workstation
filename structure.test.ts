@@ -8,12 +8,11 @@ import { test } from "vitest";
 
 const ROOT = import.meta.dirname;
 const MAX_LINES = 600;
-/** Long because they are one list or drawing, or come from shadcn as they are. */
+/** Long because they are one list or drawing. */
 const LONG = new Set([
   "apps/web/src/features/window/gallery/examples.tsx",
   "apps/web/src/features/pages/home/pixel-city.ts",
   "packages/protocol/src/settings/themes.ts",
-  "packages/ui/src/ui/sidebar.tsx",
 ]);
 
 const files = execFileSync(

@@ -20,8 +20,7 @@
     "class-variance-authority": "^0.7.1",
     "cmdk": "^1.1.1",
     "cn": "^0.5.2",
-    "lucide-react": "^1.89.0",
-    "react-resizable-panels": "^4.27.2"
+    "lucide-react": "^1.89.0"
   },
   "devDependencies": {
     "@types/node": "catalog:",
