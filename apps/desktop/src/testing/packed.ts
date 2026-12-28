@@ -1,7 +1,8 @@
-// Packs the desktop app once for the tests that need it packed (vitest.packed.config.ts), and gives them its folder.
+// Packs the desktop app once for the tests that need it packed (vitest.packed.config.ts), and gives them its folder. A
+// release names the one it just made in WORKSTATION_DESKTOP_PACKED, and nothing is packed then.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import type { TestProject } from "vitest/node";
 import { noDesk } from "./desk.ts";
 
@@ -16,6 +17,11 @@ const DESKTOP = join(import.meta.dirname, "../..");
 
 export default function setup(project: TestProject): () => void {
   if (noDesk !== undefined) throw new Error(noDesk);
+  const made = process.env.WORKSTATION_DESKTOP_PACKED;
+  if (made !== undefined) {
+    project.provide("app", resolve(made));
+    return () => {};
+  }
   // On the disk, not in memory: it is large.
   mkdirSync(join(DESKTOP, ".cache"), { recursive: true });
   const to = mkdtempSync(join(DESKTOP, ".cache/packed-"));

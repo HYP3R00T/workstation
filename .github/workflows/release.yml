@@ -28,7 +28,7 @@ on:
       - cliff.toml
       - install.sh
       - apps/core/src/install/pack/**
-      - apps/desktop/scripts/**
+      - apps/desktop/**
 
 permissions: {}
 
