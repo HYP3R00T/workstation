@@ -13,7 +13,7 @@ import { bool, obj, oneOf, opt, str } from "../../../models/engine/schema.ts";
 import { type AdminOps, admin } from "../admin/ops.ts";
 import { askPerson, finder, projectHere, WAITING } from "../agree.ts";
 import { switchHook } from "../hooks/hooks.ts";
-import { switchStudio } from "../studios/tool.ts";
+import { switchStudio } from "../studios/asking.ts";
 
 const text = (value: string): ToolExecutionResult<never> => ({
   output: [{ type: "text" as const, text: value }],

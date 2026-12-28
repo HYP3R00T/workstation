@@ -20,8 +20,8 @@ import {
 } from "../../../models/engine/durable.ts";
 import { int, obj, oneOf, opt, str } from "../../../models/engine/schema.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
+import { studioTools } from "../studios/lent.ts";
 import { refusal, takeALook } from "../studios/look.ts";
-import { studioTools } from "../studios/tool.ts";
 
 /** What Core lends the tool. Set while Core runs. */
 export const widgetTools: { host: WidgetHost | undefined } = {

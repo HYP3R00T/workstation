@@ -1,61 +1,11 @@
 // The `trace` tool: an agent looks back at what it, or another agent near it, did: the steps of a run with their times,
 // tokens and sizes, what happened lately, and what went wrong. A coordinator also reads what was spent. It only reads.
-import type { RecordEntry } from "@workstation/protocol";
-import {
-  defineExtension,
-  defineTool,
-  type ToolExecutionResult,
-} from "../../../models/engine/durable.ts";
+import { defineExtension, defineTool } from "../../../models/engine/durable.ts";
 import { int, obj, oneOf, opt, str } from "../../../models/engine/schema.ts";
-import { showRun, showStep, took, when } from "../../../models/engine/trace.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
-import { neededMode } from "../admin/admin-mode.ts";
-import { type AdminOps, admin } from "../admin/ops.ts";
-import { blockedByMode } from "../admin/tool.ts";
-import { showUsage, USAGE_VIEWS } from "../admin/usage.ts";
-import { studioTools } from "../studios/tool.ts";
-import { showAsked, showTroubles } from "./setbacks.ts";
-
-const text = (value: string): ToolExecutionResult<never> => ({
-  output: [{ type: "text" as const, text: value }],
-});
-const refusal = (value: string): ToolExecutionResult<never> => ({
-  ...text(value),
-  isError: true as const,
-});
-
-/** The conversations an agent may look at: Athena all, one in a project its project's, any other itself and its own. */
-function near(ops: AdminOps, caller: number): (id: number) => boolean {
-  const { store } = ops.host;
-  if (caller === store.coordinatorId) return () => true;
-  const { conversations, sections } = ops.host.workspace();
-  const projectOf = (id: number) => {
-    const found = conversations.find((item) => item.id === id);
-    return (
-      found?.coordinatorOf ??
-      sections.find((item) => item.id === found?.sectionId)?.projectId
-    );
-  };
-  const own = projectOf(caller);
-  return (id) =>
-    id === caller ||
-    store.find(id)?.workerOf === caller ||
-    (own !== undefined && projectOf(id) === own);
-}
-
-const showRecorded = (entry: RecordEntry): string =>
-  [
-    `${when(entry.at)}  ${entry.who}${entry.conversationId === undefined ? "" : ` (conversation ${entry.conversationId})`}`,
-    entry.kind === "ran" ? entry.tool : `said ${entry.kind}`,
-    entry.outcome,
-    entry.asked === undefined ? undefined : `asked by ${entry.asked}`,
-    entry.yes?.text === undefined
-      ? undefined
-      : `after the person's yes: ${entry.yes.text.split("\n")[0]}`,
-  ]
-    .filter((part) => part !== undefined)
-    .join("  ") +
-  `\n    ${entry.text.slice(0, 600).replaceAll("\n", "\n    ")}`;
+import { admin } from "../admin/ops.ts";
+import { USAGE_VIEWS } from "../admin/usage.ts";
+import { ACTIONS, near, refusal } from "./actions.ts";
 
 const traceTool = defineTool({
   name: "trace",
@@ -94,134 +44,19 @@ const traceTool = defineTool({
   }),
   outputLimits: { retain: "head" },
   replay: "safe",
-  execute: async (args, api, context) => {
-    const ops = admin.ops;
+  execute: async ({ action, conversation, ...args }, api, context) => {
+    const { ops } = admin;
     if (ops === undefined) return refusal("Workstation is not ready.");
     const caller = Number(api.conversationId);
+    const about = conversation ?? caller;
     const may = near(ops, caller);
+    if (!may(about))
+      return refusal("That conversation is not in your project.");
     const count = Math.min(50, Math.max(1, args.count ?? 10));
-    const id = args.conversation ?? caller;
-    const { traces, answerLog, workspace } = {
-      traces: ops.host.traces,
-      answerLog: ops.host.answerLog,
-      workspace: () => ops.host.workspace(),
-    };
-    if (!may(id)) return refusal("That conversation is not in your project.");
     try {
-      switch (args.action) {
-        case "runs":
-          return text(
-            (await traces.runs(id, count))
-              .toReversed()
-              .map(showRun)
-              .join("\n") || "No runs yet.",
-          );
-        case "run": {
-          const run = await traces.run(id, { entry: args.id });
-          return text(
-            [
-              showRun(run),
-              ...run.steps.map((step) => showStep(step, run.at)),
-            ].join("\n"),
-          );
-        }
-        case "usage": {
-          const scope = ops.scopeOf(caller);
-          const coordinates =
-            scope?.kind === "global" ||
-            ops.host.store.find(caller)?.coordinatorOf !== undefined;
-          if (scope === undefined || !coordinates)
-            return refusal("Only a coordinator reads what was spent.");
-          const blocked =
-            scope.kind === "global"
-              ? await blockedByMode(
-                  neededMode("trace", args),
-                  ops,
-                  api,
-                  context,
-                )
-              : undefined;
-          if (blocked !== undefined) return blocked;
-          return text(
-            await showUsage(
-              { view: args.view ?? "summary", limit: args.count ?? 20 },
-              { workspace: workspace(), scope, caller },
-              ops,
-            ),
-          );
-        }
-        case "record":
-          return text(
-            ops.host.env.record
-              .find({
-                query: args.query,
-                count,
-                ...(caller === ops.host.store.coordinatorId ? {} : { in: may }),
-              })
-              .entries.map(showRecorded)
-              .join("\n") || "Nothing found.",
-          );
-        case "failed":
-        case "refused":
-        case "asked": {
-          const { record } = ops.host.env;
-          const { query, before } = args;
-          const look = { query, before, count, in: may };
-          return text(
-            args.action === "asked"
-              ? showAsked(record, look)
-              : showTroubles(record, args.action, look),
-          );
-        }
-        case "activity":
-        case "errors": {
-          const events = (answerLog.activity?.list(500) ?? [])
-            .filter(
-              (event) =>
-                (event.conversationId === undefined
-                  ? args.action === "activity"
-                  : may(event.conversationId)) &&
-                (args.action === "activity" ||
-                  event.outcome === "failed" ||
-                  event.outcome === "stopped"),
-            )
-            .slice(0, count)
-            .map(
-              (event) =>
-                `${when(event.at)}  ${event.conversationId === undefined ? event.kind : `conversation ${event.conversationId}`}  "${event.title}"  ${event.outcome ?? ""} ${took(event.ms)}${event.tokens === undefined ? "" : ` ${event.tokens} tokens`}${event.text === undefined ? "" : `\n    ${event.text}`}`,
-            );
-          if (args.action === "activity")
-            return text(events.join("\n") || "Nothing yet.");
-          const own = ops.host.env.record
-            .warnings()
-            .filter(
-              (report) =>
-                report.conversationId === undefined ||
-                may(report.conversationId),
-            )
-            .slice(0, count)
-            .map(
-              (report) =>
-                `${when(report.at)}  ${report.kind}${report.extension === undefined ? "" : ` in ${report.extension}`}: ${report.message.slice(0, 500)}`,
-            );
-          const host = studioTools.host;
-          const studios = (host?.list().studios ?? []).flatMap((studio) =>
-            (host?.problems(studio.id) ?? [])
-              .slice(0, 3)
-              .map(
-                (problem) =>
-                  `${when(problem.at)}  studio ${studio.id}: ${problem.message}`,
-              ),
-          );
-          return text(
-            [
-              ...(events.length === 0 ? [] : ["Answers:", ...events]),
-              ...(own.length === 0 ? [] : ["Workstation:", ...own]),
-              ...(studios.length === 0 ? [] : ["Studios:", ...studios]),
-            ].join("\n") || "Nothing failed.",
-          );
-        }
-      }
+      return await ACTIONS[action]({
+        ...{ ops, args, caller, about, may, count, api, context },
+      });
     } catch (error) {
       return refusal(error instanceof Error ? error.message : String(error));
     }

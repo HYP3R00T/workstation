@@ -16,7 +16,7 @@ import {
 import { obj, str } from "../../../models/engine/schema.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
 import { type AdminOps, admin } from "../admin/ops.ts";
-import { studioTools } from "../studios/tool.ts";
+import { studioTools } from "../studios/lent.ts";
 import { widgetTools } from "../widgets/tool.ts";
 import { SECRET_TOOL, secretTool } from "./secret.ts";
 import { switchTool } from "./switch.ts";
