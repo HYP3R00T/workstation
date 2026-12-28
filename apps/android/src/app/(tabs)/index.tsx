@@ -8,31 +8,23 @@ import {
   Appbar,
   Button,
   Card,
-  Dialog,
-  Menu,
   Portal,
   Snackbar,
   Text,
   TouchableRipple,
   useTheme,
 } from "react-native-paper";
+import { Account } from "@/components/Account";
 import { Badge } from "@/components/Badge";
 import { Face } from "@/components/Face";
 import { LineState } from "@/components/LineState";
+import { LooseTalks } from "@/components/LooseTalks";
 import { QuestionSheet } from "@/components/QuestionSheet";
 import { TalkRow } from "@/components/TalkRow";
-import { hostOf } from "@/lib/address";
 import { workspace } from "@/lib/line";
-import { leadOf } from "@/lib/open";
-import { nameOf, stateOf, stateOfAll, talksIn, waiting } from "@/lib/places";
-import { call, forgetServer, server } from "@/lib/server";
+import { leadOf, openChat } from "@/lib/open";
+import { nameOf, stateOfAll, talksIn, waiting } from "@/lib/places";
 import { useNow } from "@/lib/use-now";
-
-/** How many conversations without a project Home lists. */
-const LOOSE = 5;
-
-const openChat = (id: number) =>
-  router.push({ pathname: "/chat/[id]", params: { id } });
 
 export default function Home() {
   const all = workspace.use();
@@ -154,7 +146,7 @@ export default function Home() {
               />
             );
           })}
-          <Loose now={now} />
+          <LooseTalks now={now} />
         </ScrollView>
       )}
       <QuestionSheet
@@ -175,89 +167,6 @@ export default function Home() {
         </Snackbar>
       </Portal>
     </View>
-  );
-}
-
-/** The newest conversations outside every project. */
-function Loose({ now }: { now: number }) {
-  const all = workspace.use();
-  const { colors } = useTheme();
-  const talks =
-    all === undefined ? [] : talksIn(all, undefined).slice(0, LOOSE);
-  if (talks.length === 0) return null;
-  return (
-    <>
-      <Text
-        variant="titleSmall"
-        style={[styles.section, { color: colors.onSurfaceVariant }]}
-      >
-        No project
-      </Text>
-      {talks.map((item) => (
-        <TalkRow
-          key={item.id}
-          picture={<Badge />}
-          name={item.title}
-          line={item.lastAnswer?.text}
-          state={stateOf(item)}
-          at={item.updatedAt}
-          now={now}
-          onPress={() => openChat(item.id)}
-        />
-      ))}
-    </>
-  );
-}
-
-/** Which computer this is, and the way to leave it. */
-function Account() {
-  const at = server.use();
-  const [open, setOpen] = useState(false);
-  const [asks, setAsks] = useState(false);
-  const leave = async () => {
-    // Core ends the sign-in. When it cannot be reached, it still ends here, and the computer can end it later.
-    await call("POST", "/api/logout");
-    forgetServer("This phone is signed out.");
-  };
-  return (
-    <>
-      <Menu
-        visible={open}
-        onDismiss={() => setOpen(false)}
-        anchorPosition="bottom"
-        anchor={
-          <Appbar.Action
-            icon="dots-vertical"
-            accessibilityLabel="More"
-            onPress={() => setOpen(true)}
-          />
-        }
-      >
-        <Menu.Item
-          leadingIcon="logout"
-          title="Sign out"
-          onPress={() => {
-            setOpen(false);
-            setAsks(true);
-          }}
-        />
-      </Menu>
-      <Portal>
-        <Dialog visible={asks} onDismiss={() => setAsks(false)}>
-          <Dialog.Title>Sign out?</Dialog.Title>
-          <Dialog.Content>
-            <Text variant="bodyMedium">
-              This phone leaves {at === undefined ? "" : hostOf(at.origin)}. To
-              come back, you allow it on the computer again.
-            </Text>
-          </Dialog.Content>
-          <Dialog.Actions>
-            <Button onPress={() => setAsks(false)}>Cancel</Button>
-            <Button onPress={() => void leave()}>Sign out</Button>
-          </Dialog.Actions>
-        </Dialog>
-      </Portal>
-    </>
   );
 }
 

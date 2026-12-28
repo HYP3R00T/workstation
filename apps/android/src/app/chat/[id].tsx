@@ -8,26 +8,20 @@ import {
   ActivityIndicator,
   Appbar,
   HelperText,
-  IconButton,
   Text,
-  TextInput,
-  useTheme,
 } from "react-native-paper";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Badge } from "@/components/Badge";
+import { Composer } from "@/components/Composer";
 import { Face } from "@/components/Face";
 import { LineState } from "@/components/LineState";
 import { QuestionSheet } from "@/components/QuestionSheet";
 import { Answer, AskCard, Queued, RowView, Sending } from "@/components/Rows";
 import { merged, withOlder } from "@/lib/chat";
 import { chat, watch, workspace } from "@/lib/line";
-import { outbox, send } from "@/lib/outbox";
+import { outbox } from "@/lib/outbox";
 import { nameOf, projectOf, roleOf } from "@/lib/places";
 import { rowsOf } from "@/lib/rows";
 import { call, request } from "@/lib/server";
-
-/** What was written and not sent, by conversation, until the app ends. */
-const drafts = new Map<number, string>();
 
 export default function ChatScreen() {
   const { id: named, write } = useLocalSearchParams<{
@@ -179,86 +173,10 @@ export default function ChatScreen() {
   );
 }
 
-function Composer({
-  id,
-  name,
-  focus,
-  busy,
-  onStop,
-}: {
-  id: number;
-  name: string;
-  focus: boolean;
-  busy: boolean;
-  onStop: () => void;
-}) {
-  const { colors } = useTheme();
-  const { bottom } = useSafeAreaInsets();
-  const [text, setText] = useState(() => drafts.get(id) ?? "");
-  const change = (next: string) => {
-    setText(next);
-    drafts.set(id, next);
-  };
-  const said = text.trim();
-  return (
-    <View style={[styles.composer, { paddingBottom: bottom + 8 }]}>
-      <TextInput
-        mode="flat"
-        dense
-        multiline
-        autoFocus={focus}
-        accessibilityLabel="Message"
-        placeholder={name === "" ? "Message" : `Message ${name}`}
-        value={text}
-        onChangeText={change}
-        underlineColor="transparent"
-        activeUnderlineColor="transparent"
-        selectionColor={colors.primary}
-        style={[styles.input, { backgroundColor: colors.elevation.level3 }]}
-      />
-      {busy && said === "" ? (
-        <IconButton
-          mode="contained-tonal"
-          size={24}
-          icon="stop"
-          accessibilityLabel="Stop"
-          onPress={onStop}
-        />
-      ) : (
-        <IconButton
-          mode="contained"
-          size={24}
-          icon="arrow-up"
-          accessibilityLabel="Send"
-          disabled={said === ""}
-          onPress={() => {
-            send(id, said);
-            change("");
-          }}
-        />
-      )}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   page: { flex: 1 },
   name: { marginLeft: 12 },
   loading: { marginTop: 64 },
   rows: { padding: 16, gap: 12 },
   now: { gap: 12 },
-  composer: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    paddingLeft: 16,
-    paddingRight: 8,
-    paddingTop: 8,
-  },
-  input: {
-    flex: 1,
-    maxHeight: 160,
-    borderRadius: 28,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-  },
 });
