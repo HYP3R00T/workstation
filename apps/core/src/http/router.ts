@@ -10,7 +10,7 @@ import type { z } from "zod";
 import { RequestError } from "../base/shared/errors.ts";
 import type { SessionInfo } from "../safety/auth/auth.ts";
 import { apartHeaders } from "./apart.ts";
-import type { HttpOptions } from "./handler.ts";
+import type { HttpOptions } from "./options.ts";
 import { FOR_PROGRAMS } from "./owner-only.ts";
 import { parse, readBytes, readJson, type Streams } from "./wire.ts";
 

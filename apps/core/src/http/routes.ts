@@ -2,7 +2,7 @@
 // answers. A handler's value is sent as JSON, nothing as `{ ok: true }`, and `SENT` says it wrote the answer itself. In
 // a path, `:n` is a number and any other name is text.
 import { RequestError } from "../base/shared/errors.ts";
-import type { HttpOptions } from "./handler.ts";
+import type { HttpOptions } from "./options.ts";
 import { type Api, answer, type Call, routeList, type SENT } from "./router.ts";
 import { artifactsRoutes } from "./routes/artifacts.ts";
 import { computersRoutes } from "./routes/computers.ts";

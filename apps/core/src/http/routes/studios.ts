@@ -19,7 +19,7 @@ import type { StudioHost } from "../../apps/studios/host.ts";
 import { RequestError } from "../../base/shared/errors.ts";
 import { given } from "../../base/shared/given.ts";
 import { staged } from "../../safety/fence/guard.ts";
-import type { HttpOptions } from "../handler.ts";
+import type { HttpOptions } from "../options.ts";
 import { type Api, type Call, have } from "../router.ts";
 import { readJson } from "../wire.ts";
 
