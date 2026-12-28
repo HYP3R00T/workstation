@@ -8,8 +8,8 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import type { Plugin } from "vite";
 
-const TREE = fileURLToPath(new URL("../../", import.meta.url));
-const ICON = fileURLToPath(new URL("public/favicon.svg", import.meta.url));
+const TREE = fileURLToPath(new URL("../../../", import.meta.url));
+const ICON = fileURLToPath(new URL("../public/favicon.svg", import.meta.url));
 const COLOUR = "#f59e0b";
 /** How long a page waits for Core, which starts again whenever its code changes. */
 const WAIT_MS = 15_000;

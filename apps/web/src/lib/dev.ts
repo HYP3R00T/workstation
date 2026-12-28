@@ -1,5 +1,5 @@
 // Whether this page is Workstation Dev's: its server says so in the page, with the branch and folder of the code
-// (apps/web/dev.ts).
+// (apps/web/dev-server/workstation-dev.ts).
 export const DEV_FROM: string | undefined =
   typeof document === "undefined"
     ? undefined

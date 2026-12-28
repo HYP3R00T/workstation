@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer as createVite, type ViteDevServer } from "vite";
 import { afterAll, beforeAll, test } from "vitest";
-import { workstationDev } from "./dev.ts";
+import { workstationDev } from "./workstation-dev.ts";
 
 const HOST = "dev.localhost:5174";
 let folder: string;
