@@ -13,8 +13,9 @@ import {
   type ToolRegistration,
 } from "../../../models/engine/durable.ts";
 import { AskSignal } from "../../tools/ask.ts";
+import { admin } from "../lent.ts";
 import { type AdminToolName, neededMode } from "./admin-mode.ts";
-import { type AdminOps, admin } from "./ops.ts";
+import type { AdminOps } from "./ops.ts";
 import type { Where } from "./scope.ts";
 
 export const modeRank = (mode: AdminMode): number => ADMIN_MODES.indexOf(mode);

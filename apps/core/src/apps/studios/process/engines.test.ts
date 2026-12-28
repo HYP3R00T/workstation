@@ -5,7 +5,7 @@ import { cp } from "node:fs/promises";
 import { join } from "node:path";
 import type { MediaInfo, StudioInfo } from "@workstation/protocol";
 import { afterAll, beforeAll, test } from "vitest";
-import { mediaTools } from "../../../agent/builtins/media/lend.ts";
+import { mediaTools } from "../../../agent/builtins/lent.ts";
 import type { Media } from "../../../models/media/media.ts";
 import { fenceState } from "../../../safety/fence/fence.ts";
 import {

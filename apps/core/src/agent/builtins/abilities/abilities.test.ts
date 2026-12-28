@@ -12,7 +12,7 @@ import {
   scriptedCore,
 } from "../../../testing/scripted-core.ts";
 import { createToolCatalog } from "../../tools/catalog.ts";
-import { admin } from "../admin/ops.ts";
+import { admin } from "../lent.ts";
 import { findAbilities } from "./tool.ts";
 
 let s: ScriptedCore;

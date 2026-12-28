@@ -63,6 +63,3 @@ export type ProjectReport = {
   summary: string;
   handoff?: string | undefined;
 };
-
-/** Core sets this when it starts. */
-export const admin: { ops: AdminOps | undefined } = { ops: undefined };

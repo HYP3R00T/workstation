@@ -15,8 +15,8 @@ import {
   type ScriptedCore,
   scriptedCore,
 } from "../../../testing/scripted-core.ts";
+import { mediaTools } from "../lent.ts";
 import { filmPace } from "./film.ts";
-import { mediaTools } from "./lend.ts";
 
 let s: ScriptedCore;
 let id: number;

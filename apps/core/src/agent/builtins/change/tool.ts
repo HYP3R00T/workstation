@@ -12,9 +12,9 @@ import {
 } from "../../../safety/fence/reach.ts";
 import { allows, sandboxOf } from "../../../safety/fence/sandbox.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
-import { admin } from "../admin/ops.ts";
 import { refusal, text } from "../admin/tool.ts";
 import { askPerson, WAITING } from "../agree.ts";
+import { admin } from "../lent.ts";
 import {
   cannotBe,
   isFolder,

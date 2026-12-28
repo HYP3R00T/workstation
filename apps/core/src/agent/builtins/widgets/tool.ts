@@ -1,5 +1,6 @@
 // The `widgets` tool: an agent makes a widget, keeps its data up to date, puts it on Home or a project's page, shows it
 // in the chat and looks at it. What it may run stays the person's to allow. The design is docs/designs/widgets.md.
+
 import {
   OWN_WIDGET,
   type Placed,
@@ -20,13 +21,8 @@ import {
 } from "../../../models/engine/durable.ts";
 import { int, obj, oneOf, opt, str } from "../../../models/engine/schema.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
-import { studioTools } from "../studios/lent.ts";
+import { studioTools, widgetTools } from "../lent.ts";
 import { refusal, takeALook } from "../studios/look.ts";
-
-/** What Core lends the tool. Set while Core runs. */
-export const widgetTools: { host: WidgetHost | undefined } = {
-  host: undefined,
-};
 
 const text = (value: string): ToolExecutionResult<never> => ({
   output: [{ type: "text" as const, text: value }],

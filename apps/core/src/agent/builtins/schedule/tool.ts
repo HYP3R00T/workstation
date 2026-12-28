@@ -1,6 +1,7 @@
 // The `schedule` tool: an agent makes, lists and cancels schedules in the same store the owner's Schedules page uses.
 // It is on by default and asks nothing: the owner switches it off where they do not want agents to schedule. A schedule sends
 // its prompt exactly as typed, so `$skill` and `#agent` in it expand when it runs.
+
 import type {
   CreateSchedule,
   GitHubEvent,
@@ -16,15 +17,10 @@ import {
 } from "../../../models/engine/durable.ts";
 import { int, obj, oneOf, opt, str } from "../../../models/engine/schema.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
+import { scheduling } from "../lent.ts";
 import { isEvent } from "./events.ts";
 import { describeWhen } from "./next.ts";
-import { ScheduleError, type Scheduler } from "./scheduler.ts";
-
-/** What Core lends the tool: the store, and the workspace to find sections and the caller's place. Set when Core starts. */
-export const scheduling: {
-  scheduler: Scheduler | undefined;
-  workspace: (() => Workspace) | undefined;
-} = { scheduler: undefined, workspace: undefined };
+import { ScheduleError } from "./scheduler.ts";
 
 const text = (value: string): ToolExecutionResult<never> => ({
   output: [{ type: "text" as const, text: value }],

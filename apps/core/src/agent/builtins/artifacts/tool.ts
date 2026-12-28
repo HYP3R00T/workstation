@@ -1,18 +1,14 @@
 // The `show_artifact` tool: puts a page the agent wrote beside the chat, and tells the agent how it looks and what looks
 // broken in it, on a desktop and on a phone. The design is docs/designs/artifacts.md.
+
 import { ARTIFACT_TOOL, shownArtifact } from "@workstation/protocol";
-import type { Artifacts } from "../../../apps/artifacts/artifacts.ts";
 import { messageOf } from "../../../base/shared/errors.ts";
 import { defineExtension, defineTool } from "../../../models/engine/durable.ts";
 import { obj, oneOf, opt, str } from "../../../models/engine/schema.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
+import { artifactTools } from "../lent.ts";
 import { refusal } from "../studios/look.ts";
 import { look } from "./look.ts";
-
-/** What Core lends the tool. Set while Core runs. */
-export const artifactTools: { artifacts: Artifacts | undefined } = {
-  artifacts: undefined,
-};
 
 const showArtifact = defineTool({
   name: ARTIFACT_TOOL,

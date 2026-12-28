@@ -11,8 +11,8 @@ import {
   str,
 } from "../../../models/engine/schema.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
+import { studioTools } from "../lent.ts";
 import { act } from "./actions.ts";
-import { studioTools } from "./lent.ts";
 import { SCREEN_TOOL, screenTool } from "./screen.ts";
 import { refusal } from "./show.ts";
 

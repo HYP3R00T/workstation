@@ -123,7 +123,7 @@ test("in a running Core: off stays off until the tool it is part of is switched,
         .flatMap((group) => group.tools)
         .find((item) => item.name === name);
     // As a store from before holds it.
-    const { host } = (await import("../builtins/admin/ops.ts")).admin.ops ?? {};
+    const { host } = (await import("../builtins/lent.ts")).admin.ops ?? {};
     assert.ok(host);
     const keep = (tools: Record<string, boolean>) =>
       host.store.update(async (state) => ({

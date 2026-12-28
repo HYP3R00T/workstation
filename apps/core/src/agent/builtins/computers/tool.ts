@@ -22,8 +22,8 @@ import { sandboxOf } from "../../../safety/fence/sandbox.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
 import { type CommandTask, inBackground } from "../../tools/command/task.ts";
 import { LIMIT_SECONDS } from "../../tools/command/tool.ts";
-import { admin } from "../admin/ops.ts";
 import { askPerson, projectHere, WAITING } from "../agree.ts";
+import { admin } from "../lent.ts";
 
 const refusal = (why: string) => ({
   output: [{ type: "text" as const, text: why }],

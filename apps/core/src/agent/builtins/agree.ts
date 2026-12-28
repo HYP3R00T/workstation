@@ -4,7 +4,8 @@ import type { AskQuestion } from "@workstation/protocol";
 import type { Context } from "../../models/engine/chord-context.ts";
 import type { ToolExecutionApi } from "../../models/engine/durable.ts";
 import { ASK_TOOL, AskSignal, OWN_SIGNAL } from "../tools/ask.ts";
-import { type AdminOps, admin } from "./admin/ops.ts";
+import type { AdminOps } from "./admin/ops.ts";
+import { admin } from "./lent.ts";
 
 /** The project a conversation is in, if any. */
 export function projectHere(id: number) {

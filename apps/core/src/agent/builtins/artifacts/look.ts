@@ -2,7 +2,7 @@
 import { type Page, withPage } from "../../../computer/machine/chromium.ts";
 import { troubleText, viewOf } from "../../../computer/machine/page-view.ts";
 import { SIZES } from "../../../computer/machine/pages.ts";
-import { studioTools } from "../studios/lent.ts";
+import { studioTools } from "../lent.ts";
 import { inTurn, signIn } from "../studios/look.ts";
 
 const LOOK_MS = 60_000;

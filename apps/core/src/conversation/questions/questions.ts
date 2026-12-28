@@ -1,13 +1,12 @@
 // Questions for the owner: one record per waiting call, shared by every view (docs/designs/agents.md).
+
 import {
   type AnswerAsk,
   type AnsweredBy,
-  type AskAnswer,
   type AskQuestion,
   type QuestionInfo,
   questionKey,
 } from "@workstation/protocol";
-import { studioTools } from "../../agent/builtins/kernel.ts";
 import { decisionMessage } from "../../agent/tools/agent/decisions.ts";
 import {
   AgentMessage,
@@ -40,6 +39,7 @@ import {
   titleOf,
   type WorkspaceState,
 } from "../workspace/workspace.ts";
+import { keepSecret } from "./keep-secret.ts";
 import { keepQuestions, projectAround, settled } from "./question-view.ts";
 
 export class Questions extends HostPart {
@@ -458,20 +458,6 @@ export class Questions extends HostPart {
     await this.#resolveQuestion(record.key, resolution);
   }
 
-  /** Puts what was typed into a secret's card where the card said, and gives back an answer without it. */
-  async #keepSecret(
-    { secret }: AskQuestion,
-    { outcome, value }: AskAnswer,
-  ): Promise<AskAnswer> {
-    if (outcome !== "answered") return { outcome };
-    if (secret === undefined || typeof value !== "string" || value === "")
-      throw new WorkspaceError(400, "Type the secret first.");
-    if (secret.studioId !== undefined)
-      await studioTools.host?.set(secret.studioId, { [secret.name]: value });
-    else await this.env.secrets?.set(secret.name, value, secret.projectId);
-    return { outcome, value: true };
-  }
-
   /** Delivers the owner's reply to a question an agent waits on, and keeps what gave it; the call wakes and goes on. */
   async answer(id: number, request: AnswerAsk, by: AnsweredBy): Promise<void> {
     const key = questionKey({ conversationId: id, callId: request.callId });
@@ -504,7 +490,7 @@ export class Questions extends HostPart {
         );
       const given =
         waiting.question.kind === "secret"
-          ? await this.#keepSecret(waiting.question, request.answer)
+          ? await keepSecret(this.env.secrets, waiting.question, request.answer)
           : request.answer;
       const problem = checkAnswer(waiting.question, given);
       if (problem !== undefined) throw new WorkspaceError(400, problem);

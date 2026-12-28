@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Workspace } from "@workstation/protocol";
 import { onTestFinished, test } from "vitest";
-import { admin } from "../../agent/builtins/admin/ops.ts";
+import { admin } from "../../agent/builtins/lent.ts";
 import { silentLogger } from "../../base/logging/logger.ts";
 import { type RunningCore, startCore } from "../../core.ts";
 import { client, signIn } from "../../testing/helpers.ts";

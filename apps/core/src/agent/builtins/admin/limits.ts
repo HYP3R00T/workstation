@@ -12,7 +12,7 @@ import { given } from "../../../base/shared/given.ts";
 import { room } from "../../../safety/fence/room.ts";
 import type { Kind } from "../../../safety/fence/shares.ts";
 import { askPerson, WAITING } from "../agree.ts";
-import { studioTools } from "../studios/lent.ts";
+import { studioTools } from "../lent.ts";
 import type { AdminOps } from "./ops.ts";
 import { projectFor, type Where } from "./scope.ts";
 import {

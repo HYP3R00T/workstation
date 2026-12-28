@@ -6,7 +6,7 @@ import { given } from "../../../base/shared/given.ts";
 import type { Context } from "../../../models/engine/chord-context.ts";
 import type { ToolExecutionApi } from "../../../models/engine/durable.ts";
 import { askPerson, WAITING } from "../agree.ts";
-import { studioTools } from "./lent.ts";
+import { studioTools } from "../lent.ts";
 import { asksText, refusal, show, text } from "./show.ts";
 
 /** Switches a studio. On asks the person first, unless the agent made it in this conversation and it asks for nothing. */

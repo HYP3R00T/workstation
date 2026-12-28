@@ -1,6 +1,7 @@
 // The tools for the models an agent can use: `generate_image` draws a picture into a file, `decide` asks a decision
 // model typed questions about some data (the background model where there is none), and `list_models` says which models
 // there are. The first two use the model picked in Preferences › Models & providers unless the call names another.
+
 import type { ExtraModelKind } from "@workstation/protocol";
 import type {
   ClassifierQuestion,
@@ -15,34 +16,13 @@ import {
   type ToolExecutionResult,
 } from "../../../models/engine/durable.ts";
 import { arr, obj, oneOf, opt, str } from "../../../models/engine/schema.ts";
-import type { BackgroundChoice } from "../../../models/providers/background.ts";
 import {
   type Answer,
   decide as ask,
   chooseDecider,
 } from "../../../models/providers/decisions.ts";
-import type { ExtraModelChoice } from "../../../models/providers/extra-models.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
-
-const NOT_READY = "Core is still starting: try again in a moment";
-
-/** What Core lends the tools: which models there are, and the owner's model picker. Set when Core starts. */
-export const extraModels: {
-  choice: ExtraModelChoice | undefined;
-  picker: () => readonly string[];
-  /** Why a conversation may not use a model now: a spending limit was reached. */
-  refusal: (
-    conversation: number,
-    model: { provider: string; id: string },
-  ) => Promise<string | undefined>;
-  /** The model for Core's own small jobs, which decides when no account has a decision model. */
-  background: BackgroundChoice["chosen"];
-} = {
-  choice: undefined,
-  background: () => ({ missing: NOT_READY }),
-  picker: () => [],
-  refusal: async () => undefined,
-};
+import { extraModels, NOT_READY } from "../lent.ts";
 
 function chosen<K extends ExtraModelKind>(kind: K, asked?: string) {
   return extraModels.choice?.chosen(kind, asked) ?? { missing: NOT_READY };

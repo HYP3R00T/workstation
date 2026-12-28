@@ -8,8 +8,9 @@ import { obj, opt, str } from "../../../models/engine/schema.ts";
 import type { Turn } from "../../../models/media/engine.ts";
 import { endingOf, typeOf, wavSeconds } from "../../../models/media/engine.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
+import { mediaTools } from "../lent.ts";
+import { refusal, usageOf } from "./answers.ts";
 import { makeVideo } from "./film.ts";
-import { mediaTools, refusal, usageOf } from "./lend.ts";
 
 const MOST_BYTES = 500 * 1024 * 1024;
 /** What an agent reads at once; the rest is in the file. */

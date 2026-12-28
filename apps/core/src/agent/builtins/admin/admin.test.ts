@@ -30,7 +30,7 @@ import {
   until,
 } from "../../../testing/helpers.ts";
 
-import { admin as adminSlot } from "./ops.ts";
+import { admin as adminSlot } from "../lent.ts";
 
 describe("admin tools", () => {
   let base: string;

@@ -6,8 +6,8 @@ import type {
   ToolExecutionApi,
   ToolExecutionResult,
 } from "../../../models/engine/durable.ts";
-import { admin } from "../admin/ops.ts";
 import { askPerson, projectHere, WAITING } from "../agree.ts";
+import { admin } from "../lent.ts";
 
 const text = (value: string): ToolExecutionResult<never> => ({
   output: [{ type: "text" as const, text: value }],

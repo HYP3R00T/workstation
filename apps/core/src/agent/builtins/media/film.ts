@@ -12,7 +12,8 @@ import type { Film, Filming } from "../../../models/media/engine.ts";
 import { endingOf } from "../../../models/media/engine.ts";
 import type { By, Media } from "../../../models/media/media.ts";
 import { askPerson, WAITING } from "../agree.ts";
-import { mediaTools, refusal, usageOf } from "./lend.ts";
+import { mediaTools } from "../lent.ts";
+import { refusal, usageOf } from "./answers.ts";
 
 /** How often it is looked at. */
 export const filmPace = { ms: 5000 };

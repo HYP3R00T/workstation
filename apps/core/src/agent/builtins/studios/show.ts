@@ -6,7 +6,7 @@ import {
   type StudioSave,
 } from "@workstation/protocol";
 import type { ToolExecutionResult } from "../../../models/engine/durable.ts";
-import { studioTools } from "./lent.ts";
+import { studioTools } from "../lent.ts";
 
 export const text = (value: string): ToolExecutionResult<never> => ({
   output: [{ type: "text" as const, text: value }],

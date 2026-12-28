@@ -8,7 +8,7 @@ import {
   type ScriptedCore,
   scriptedCore,
 } from "../../../testing/scripted-core.ts";
-import { admin } from "./ops.ts";
+import { admin } from "../lent.ts";
 
 let s: ScriptedCore;
 let athena: number;

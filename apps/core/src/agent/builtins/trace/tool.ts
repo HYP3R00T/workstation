@@ -3,8 +3,8 @@
 import { defineExtension, defineTool } from "../../../models/engine/durable.ts";
 import { int, obj, oneOf, opt, str } from "../../../models/engine/schema.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
-import { admin } from "../admin/ops.ts";
 import { USAGE_VIEWS } from "../admin/usage.ts";
+import { admin } from "../lent.ts";
 import { ACTIONS, near, refusal } from "./actions.ts";
 
 const traceTool = defineTool({

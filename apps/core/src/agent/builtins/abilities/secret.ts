@@ -8,9 +8,8 @@ import {
   type ToolExecutionResult,
 } from "../../../models/engine/durable.ts";
 import { obj, oneOf, opt, str } from "../../../models/engine/schema.ts";
-import { admin } from "../admin/ops.ts";
 import { askPerson, projectHere, WAITING } from "../agree.ts";
-import { studioTools } from "../studios/lent.ts";
+import { admin, studioTools } from "../lent.ts";
 
 const text = (value: string): ToolExecutionResult<never> => ({
   output: [{ type: "text" as const, text: value }],

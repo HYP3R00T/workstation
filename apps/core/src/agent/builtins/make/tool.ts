@@ -10,9 +10,10 @@ import {
 } from "../../../models/engine/durable.ts";
 import { obj, oneOf, opt, str } from "../../../models/engine/schema.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
-import { type AdminOps, admin } from "../admin/ops.ts";
+import type { AdminOps } from "../admin/ops.ts";
 import { askPerson, finder, projectHere, WAITING } from "../agree.ts";
 import { makeHook } from "../hooks/hooks.ts";
+import { admin } from "../lent.ts";
 import { findServers } from "./find-servers.ts";
 
 const NAME = "make";

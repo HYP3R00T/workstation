@@ -10,7 +10,7 @@ import { neededMode } from "../admin/admin-mode.ts";
 import type { AdminOps } from "../admin/ops.ts";
 import { blockedByMode } from "../admin/tool.ts";
 import { showUsage, type USAGE_VIEWS } from "../admin/usage.ts";
-import { studioTools } from "../studios/lent.ts";
+import { studioTools } from "../lent.ts";
 import { showAsked, showTroubles } from "./setbacks.ts";
 
 export const text = (value: string): ToolExecutionResult<never> => ({

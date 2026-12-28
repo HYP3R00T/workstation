@@ -4,11 +4,17 @@
 
 export { ADMIN_TOOLS, adminTools, isAdminTool } from "./admin/admin.ts";
 export { adminQuestion as builtinQuestion } from "./admin/admin-mode.ts";
-export { admin, type ProjectReport } from "./admin/ops.ts";
+export type { ProjectReport } from "./admin/ops.ts";
 export { printed } from "./artifacts/look.ts";
-export { artifactTools } from "./artifacts/tool.ts";
-export { mediaTools } from "./media/lend.ts";
-export { extraModels } from "./models/tool.ts";
+export {
+  admin,
+  artifactTools,
+  extraModels,
+  mediaTools,
+  scheduling,
+  studioTools,
+  widgetTools,
+} from "./lent.ts";
 export { agendaOf } from "./schedule/agenda.ts";
 export { createLook } from "./schedule/events.ts";
 export {
@@ -20,7 +26,4 @@ export {
   Scheduler,
   scheduleItem,
 } from "./schedule/scheduler.ts";
-export { scheduling } from "./schedule/tool.ts";
-export { studioTools } from "./studios/lent.ts";
 export { visitor } from "./studios/look.ts";
-export { widgetTools } from "./widgets/tool.ts";
