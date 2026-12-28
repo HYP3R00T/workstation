@@ -21,46 +21,103 @@ Where things are and where new code goes. The aim is that a person or an agent f
 - A source file stays under 600 lines. The few long ones are named in the test: lists, drawings and a shadcn file.
 - No files import each other in a circle.
 - In the web app each layer uses only the ones below it: `lib`, `state`, `commands`, `components`, `features`, `app`. Features use each other one way.
-- Core's folders use each other one way. The exception is `builtins` and `tools`: one holds tools and the other lists them.
+- In Core each group uses only the ones below it when it runs ([Core](#core)); a type may come from above. The folders in a group use each other one way. The exception is `builtins` and `tools`: one holds tools and the other lists them.
 
 Three more tests guard one boundary each: only `apps/core/src/models/engine` imports Pi packages (`models/engine/seam.test.ts`), the rest of Core reaches a built-in through `agent/builtins/kernel.ts` (`agent/builtins/door.test.ts`), and `packages/ui` stays independent (`independence.test.ts`).
 
-Name a file for the one thing it holds, and begin it with a comment that says what that is. When a file grows past its topic, split it by topic. When two folders need the same thing, move it down a layer instead of importing across.
+Name a file for the one thing it holds, and begin it with a comment that says what that is. When a file grows past its topic, split it by topic. When two folders need the same thing, move it down to the lowest group that needs it instead of importing across.
 
 ## Core
 
-| Folder                                 | What is in it                                                                                                     |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `main.ts`, `core.ts`                   | Starting and stopping                                                                                             |
-| `http/`                                | The router and one file of routes per topic in `routes/`                                                          |
-| `auth/`                                | Who may use Core's address: the owner token, login links, and browsers and phones that ask to sign in             |
-| `conversation/`                        | Conversations and the workspace. `host/` has one file per thing the host does; `host.ts` joins them               |
-| `provenance/`                          | The envelope around each message, which tells the model who sent it and how far it is trusted                     |
-| `prompts/`                             | Workstation's own texts to models, and the prompts the owner saved                                                |
-| `engine/`                              | The only code that imports Pi                                                                                     |
-| `claude-code/`                         | The installed Claude Code as a model provider, and the setting for what agents run on ([Running on Claude Code](claude-code.md)) |
-| `tools/`, `builtins/`                  | The tools agents call: `bash` with its background commands, `wait`, `agent` and `ask_human` in `tools`; admin, abilities, schedule, studios, hooks, trace, models, web, search, browser, artifacts, cards and afresh in `builtins` |
-| `agents/`, `skills/`, `profiles/`      | Finding agent files and skills; Workstation's own three profiles                                                  |
-| `hooks/`                               | Finding, agreeing to and running the owner's hooks                                                                |
-| `providers/`, `usage/`                 | Model providers and their sign-ins; tokens, cost, subscriptions and spending limits                                          |
-| `computers/`                           | Other computers of the owner's, and running a command on one over ssh ([Safety](safety.md#another-computer))       |
-| `machine/`                             | This computer: its load and programs, the agents' browser, opening terminals and editors, start at login; and Core's side of backups and updates |
-| `media/`                               | Engines for speech and video ([Sound and video](media.md))                                                         |
-| `scripted/`                            | The scripted model that tests and drills run on                                                                   |
-| `testing/`                             | What tests share: helpers, and stand-ins for model providers, Claude Code and the app                             |
-| `studios/`                             | The studio loader                                                                                                 |
-| `tasks/`                               | The owner's tasks and parked ideas                                                                                |
-| `widgets/`                             | Where widgets sit, and the owner's own ones with their data and commands                                          |
-| `artifacts/`                           | Pages agents made to look at, and their versions ([Artifacts](artifacts.md))                                      |
-| `search/`                              | Notes and documents in the search index, and search by meaning                                                    |
-| `storage/`, `preferences/`, `secrets/` | Files on disk, settings, secrets                                                                                  |
-| `logging/`                             | Core's log, with secrets removed                                                                                  |
-| `files/`                               | Folders and files: pickers, git summaries, terminals, documents as text, copies for undo                          |
-| `pack/`, `lifecycle/`, `cli/`          | Making the package; installing, moving and going back; the command `workstation` ([Parts](parts.md))              |
-| `worktrees/`                           | Dev worktrees and finished work                                                                                   |
-| `dev/`                                 | Workstation Dev: its fence, its desktop window, and starting it for Athena ([Development](../development.md#workstation-dev)) |
-| `fence/`                               | What keeps agents' programs and Core's own file reads away from Core's keys ([Safety](safety.md)), and to their share of the computer ([Limits](limits.md)) |
-| `shared/`                              | Small things several folders need                                                                                 |
+`apps/core/src` has ten groups, here from the bottom up. Each uses only the ones above it in this list, so `base` needs nothing and `cli` may use everything.
+
+| Group           | What it is for                                                                   |
+| --------------- | -------------------------------------------------------------------------------- |
+| `base/`         | What everything stands on: files on disk, settings, secrets, the log             |
+| `safety/`       | Who may use Core, and what agents and their programs may reach                   |
+| `computer/`     | This computer and the owner's others: files, git, programs, the browser, search  |
+| `models/`       | Everything that answers: model providers, Claude Code, sound; and what they cost |
+| `install/`      | Making the app, installing and updating it, backups, and Workstation Dev         |
+| `agent/`        | What an agent is and can do: instructions, skills, tools, hooks                  |
+| `conversation/` | Conversations and the workspace, where agents run                                |
+| `apps/`         | What people see besides the chat: studios, widgets, artifacts                    |
+| `http/`         | Core's web address                                                               |
+| `cli/`          | The command `workstation`, and the programs that run apart from Core             |
+
+Beside them are `main.ts` and `core.ts`, which start and stop Core and put the parts together, and `testing/`, what tests share: helpers, and stand-ins for model providers, Claude Code and the app. `main.ts` and `cli/` keep their paths, since installed versions call them when they update.
+
+### `base/`
+
+| Folder         | What is in it                                                                                    |
+| -------------- | ------------------------------------------------------------------------------------------------ |
+| `storage/`     | Where everything is on disk, and how it is read and written: `home.ts` has each path, `json-file.ts` reads a file that may be damaged |
+| `preferences/` | The settings                                                                                     |
+| `secrets/`     | The owner's secrets, encrypted                                                                   |
+| `logging/`     | Core's log, with secrets removed                                                                 |
+| `prompts/`     | Workstation's own texts to models, and the prompts the owner saved                               |
+| `provenance/`  | The envelope around each message, which tells the model who sent it and how far it is trusted    |
+| `shared/`      | Small things several folders need                                                                |
+
+### `safety/`
+
+| Folder   | What is in it                                                                                                      |
+| -------- | ------------------------------------------------------------------------------------------------------------------ |
+| `auth/`  | Who may use Core's address: the owner token, login links, and browsers and phones that ask to sign in              |
+| `fence/` | What keeps agents' programs and Core's own file reads away from Core's keys ([Safety](safety.md)), and to their share of the computer ([Limits](limits.md)) |
+
+### `computer/`
+
+| Folder       | What is in it                                                                                                |
+| ------------ | ------------------------------------------------------------------------------------------------------------ |
+| `machine/`   | This computer: its load and programs, the agents' browser, opening terminals and editors                     |
+| `files/`     | Folders and files: pickers, git summaries, terminals, documents as text, copies for undo                     |
+| `computers/` | Other computers of the owner's, and running a command on one over ssh ([Safety](safety.md#another-computer)) |
+| `worktrees/` | Dev worktrees and finished work                                                                              |
+| `search/`    | Notes and documents in the search index, and search by meaning                                               |
+
+### `models/`
+
+| Folder         | What is in it                                                                                                                    |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `engine/`      | The only code that imports Pi                                                                                                    |
+| `providers/`   | Model providers and their sign-ins                                                                                               |
+| `claude-code/` | The installed Claude Code as a model provider, and the setting for what agents run on ([Running on Claude Code](claude-code.md)) |
+| `usage/`       | Tokens, cost, subscriptions and spending limits                                                                                  |
+| `media/`       | Engines for speech and video ([Sound and video](media.md))                                                                       |
+| `scripted/`    | The scripted model that tests and drills run on                                                                                  |
+
+### `install/`
+
+| Folder       | What is in it                                                                                                                |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `pack/`      | Making the package ([Parts](parts.md))                                                                                       |
+| `lifecycle/` | Installing, updating and going back; backups and restoring them. It works while Core is stopped                              |
+| `running/`   | The running Core's side of that, for Preferences: looking for updates, starting them and backups, start at login             |
+| `dev/`       | Workstation Dev: its fence, its desktop window, and starting it for Athena ([Development](../development.md#workstation-dev)) |
+
+### `agent/`
+
+| Folder      | What is in it                                                                                                                             |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `agents/`   | Finding agent files, and becoming one                                                                                                     |
+| `profiles/` | Workstation's own three profiles                                                                                                          |
+| `skills/`   | Finding skills                                                                                                                            |
+| `tools/`    | The list of tools, and those close to a run: `bash` with its background commands, `wait`, `agent`, `ask_human`, the owner's own and MCP servers |
+| `builtins/` | The other tools, a folder each, such as `browser`, `schedule`, `studios` and `web`; `kernel.ts` is the way in from outside               |
+| `hooks/`    | Finding, agreeing to and running the owner's hooks                                                                                        |
+| `tasks/`    | The owner's tasks and parked ideas                                                                                                        |
+
+### `apps/`
+
+| Folder       | What is in it                                                            |
+| ------------ | ------------------------------------------------------------------------ |
+| `studios/`   | The studio loader                                                        |
+| `widgets/`   | Where widgets sit, and the owner's own ones with their data and commands |
+| `artifacts/` | Pages agents made to look at, and their versions ([Artifacts](artifacts.md)) |
+
+### `conversation/` and `http/`
+
+`conversation/host/` has one file per thing the host does, and `host.ts` joins them. `http/` has the router, and in `routes/` one file of routes per topic.
 
 ## The web app
 

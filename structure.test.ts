@@ -34,10 +34,29 @@ const text = new Map(
 
 const WEB = "apps/web/src/";
 const CORE = "apps/core/src/";
-/** Core's groups of folders (docs/designs/code-map.md). The other folders of Core stand by themselves. */
-const GROUPS =
-  /^(?:(?:base|safety|computer|models|agent|apps|install)\/)?[^/]+(?=\/)/;
-const folderOf = (path: string) => GROUPS.exec(path)?.[0];
+/** Core's groups, each of which uses only those before it (docs/designs/code-map.md). */
+const GROUPS = [
+  "base",
+  "safety",
+  "computer",
+  "models",
+  "install",
+  "agent",
+  "conversation",
+  "apps",
+  "http",
+  "cli",
+];
+/** These are one folder; the other groups hold folders. */
+const SINGLE = new Set(["conversation", "http", "cli"]);
+const groupOf = (path: string) =>
+  GROUPS.find((group) => path.startsWith(`${group}/`));
+/** The folder of Core that a file is in: `base/storage`, `conversation`. */
+const folderOf = (path: string) =>
+  path
+    .split("/")
+    .slice(0, SINGLE.has(groupOf(path) ?? "") ? 1 : 2)
+    .join("/");
 
 function importsOf(file: string, types: boolean): string[] {
   const found: string[] = [];
@@ -158,6 +177,40 @@ test("the web app's features depend on each other one way", () => {
     true,
   );
   assert.deepEqual(circles(graph), []);
+});
+
+test("Core's groups use only the ones below them", () => {
+  // A type may come from above: it is gone when Core runs. What starts Core and what tests share stand outside.
+  const upward = files
+    .filter((file) => file.startsWith(CORE))
+    .flatMap((file) => {
+      const from = groupOf(file.slice(CORE.length));
+      if (from === undefined) return [];
+      return importsOf(file, false)
+        .filter((target) => {
+          const to = groupOf(target.slice(CORE.length));
+          return to === undefined
+            ? target.startsWith(CORE)
+            : GROUPS.indexOf(to) > GROUPS.indexOf(from);
+        })
+        .map((target) => `${file} uses ${target}`);
+    });
+  assert.deepEqual(upward, []);
+});
+
+test("every folder of Core is in a group", () => {
+  const loose = files
+    .filter((file) => file.startsWith(CORE))
+    .map((file) => file.slice(CORE.length))
+    .filter((path) => path.includes("/") && !path.startsWith("testing/"))
+    .filter((path) => {
+      const group = groupOf(path);
+      return (
+        group === undefined ||
+        (!SINGLE.has(group) && path.split("/").length < 3)
+      );
+    });
+  assert.deepEqual(loose, []);
 });
 
 test("Core's folders depend on each other one way", () => {

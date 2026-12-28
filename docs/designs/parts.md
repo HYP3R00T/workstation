@@ -2,7 +2,7 @@
 
 Workstation is one package: Core, the page, the Node they run on and the command `workstation`, with one version. Everything the owner looks at is a way to talk with Core: the browser version, the terminal (`workstation chat`), a desktop app, a phone. Core needs none of them, and each can be closed while it works on.
 
-This page is what the desktop app, an installer or any other program goes by. The code is `pack/`, `lifecycle/` and `cli/workstation.ts` in Core, and `apps/desktop`.
+This page is what the desktop app, an installer or any other program goes by. The code is `install/pack/`, `install/lifecycle/` and `cli/workstation.ts` in Core, and `apps/desktop`.
 
 ## The package
 

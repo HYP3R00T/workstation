@@ -1,5 +1,4 @@
 // The agent a conversation has become with #name: found, merged into what the conversation runs with, and shown.
-
 import type { ActiveAgent, ModelRef, SendMessage } from "@workstation/protocol";
 import {
   beInstructions,

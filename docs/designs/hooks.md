@@ -59,4 +59,4 @@ It never holds up the work. A command that fails or takes too long is ended with
 
 ## How it is built
 
-`hooks/` in Core reads the files, keeps the yeses and runs one hook. `conversation/host/owner-hooks.ts` finds the ones for a moment and puts together what they want. The moments inside a run are Pi Durable's hook points, in `conversation/host/hook-points.ts`. What the hooks said about a call is kept with the call, so a call that waits for the owner's answer does not run them again when it wakes, also after a restart.
+`agent/hooks/` in Core reads the files, keeps the yeses and runs one hook. `conversation/host/owner-hooks.ts` finds the ones for a moment and puts together what they want. The moments inside a run are Pi Durable's hook points, in `conversation/host/hook-points.ts`. What the hooks said about a call is kept with the call, so a call that waits for the owner's answer does not run them again when it wakes, also after a restart.
