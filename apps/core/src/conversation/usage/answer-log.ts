@@ -1,6 +1,6 @@
 // What each answer came to: written down when it ends, for the Activity page and the usage, with what it spent meanwhile.
 import type { ConversationInfo, Usage } from "@workstation/protocol";
-import type { ActivityLog } from "../../base/logging/activity-log.ts";
+import type { ActivityLog } from "../../base/storage/activity-log.ts";
 import { type ConversationId, UsageDoc } from "../../models/engine/durable.ts";
 import {
   subtractUsage,

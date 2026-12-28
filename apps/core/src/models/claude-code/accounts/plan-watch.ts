@@ -6,9 +6,9 @@ import {
   type PlanNews,
   type SubscriptionUsage,
 } from "@workstation/protocol";
-import type { ActivityLog } from "../../../base/logging/activity-log.ts";
 import type { Logger } from "../../../base/logging/logger.ts";
 import type { PreferencesStore } from "../../../base/preferences/store.ts";
+import type { ActivityLog } from "../../../base/storage/activity-log.ts";
 import type { Subscriptions } from "../../usage/subscriptions.ts";
 import { CLAUDE_CODE } from "../models.ts";
 import type { ClaudeProgram } from "../program.ts";

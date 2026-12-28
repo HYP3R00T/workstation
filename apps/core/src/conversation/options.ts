@@ -2,10 +2,10 @@
 // follow, read at every use so a change applies from the next answer.
 import type { ModelRef } from "@workstation/protocol";
 import type { AdminMode } from "@workstation/protocol/settings";
-import type { ActivityLog } from "../base/logging/activity-log.ts";
 import type { Logger } from "../base/logging/logger.ts";
 import type { SecretStore } from "../base/secrets/store.ts";
 import type { StudioRoots } from "../base/shared/studio-roots.ts";
+import type { ActivityLog } from "../base/storage/activity-log.ts";
 import type { PlanWatch } from "../models/claude-code/accounts/plan-watch.ts";
 import type { ClaudeCode } from "../models/claude-code/claude-code.ts";
 import type { Mode } from "../models/claude-code/mode.ts";

@@ -74,10 +74,10 @@ Beside them are `main.ts`, which runs Core, `core.ts`, which lists the steps of 
 
 | Folder         | What is in it                                                                                    |
 | -------------- | ------------------------------------------------------------------------------------------------ |
-| `storage/`     | Where everything is on disk, and how it is read and written: `home.ts` has each path, `json-file.ts` reads a file that may be damaged |
+| `storage/`     | Where everything is on disk, and how it is read and written: `home.ts` has each path, `json-file.ts` reads a file that may be damaged, `activity-log.ts` keeps what happened for the Activity page |
 | `preferences/` | The settings                                                                                     |
 | `secrets/`     | The owner's secrets, encrypted                                                                   |
-| `logging/`     | Core's log, with secrets removed, and the list of what happened for the Activity page            |
+| `logging/`     | Core's log, with secrets removed            |
 | `prompts/`     | Workstation's own texts to models, and the prompts the owner saved                               |
 | `provenance/`  | The envelope around each message, which tells the model who sent it and how far it is trusted    |
 | `shared/`      | Small things several folders need                                                                |

@@ -1,10 +1,10 @@
 // First step: this Core's folders are its own, and what is kept in them is open: settings, secrets, the log.
 
-import { ActivityLog } from "../base/logging/activity-log.ts";
 import { heldLog } from "../base/logging/held.ts";
 import { createLogger, type LogLevel } from "../base/logging/logger.ts";
 import { PreferencesStore } from "../base/preferences/store.ts";
 import { SecretStore } from "../base/secrets/store.ts";
+import { ActivityLog } from "../base/storage/activity-log.ts";
 import {
   dataUserHome,
   emptyStaging,
