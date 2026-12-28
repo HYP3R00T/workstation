@@ -21,10 +21,13 @@ import {
   SwitchRows,
 } from "@/features/agent/switches/SwitchList.tsx";
 import { switchable, tally } from "@/features/agent/switches/skill-groups.ts";
+import { byPlace } from "@/features/settings/preferences/by-place.ts";
+import {
+  PlaceSection,
+  PluginFolds,
+} from "@/features/settings/preferences/PlaceSection.tsx";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { byPlace } from "./by-place.ts";
-import { PlaceSection, PluginFolds } from "./PlaceSection.tsx";
 import { SkillViewer } from "./SkillViewer.tsx";
 
 const PLACES = [

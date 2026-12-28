@@ -16,7 +16,7 @@ import { request } from "@/lib/api.ts";
 import { here } from "@/lib/here.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { usePreferences } from "@/state/preferences.tsx";
-import { version as ownVersion } from "../../../../package.json";
+import { version as ownVersion } from "../../../../../package.json";
 import {
   newerText,
   UPDATING,

@@ -14,7 +14,7 @@ import {
   UPDATING,
   useUpdate,
   useUpdateCheck,
-} from "@/features/settings/preferences/use-update.tsx";
+} from "@/features/settings/preferences/system/use-update.tsx";
 import type { Status } from "@/state/connection.ts";
 import {
   CPU_BUSY,

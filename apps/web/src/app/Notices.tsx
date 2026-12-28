@@ -17,7 +17,7 @@ import { type ReactNode, useEffect } from "react";
 import {
   newerText,
   type useUpdate,
-} from "@/features/settings/preferences/use-update.tsx";
+} from "@/features/settings/preferences/system/use-update.tsx";
 import { ago } from "@/lib/ago.ts";
 import { useNow } from "@/lib/use-now.ts";
 import { takeBackAll } from "@/state/notice.ts";

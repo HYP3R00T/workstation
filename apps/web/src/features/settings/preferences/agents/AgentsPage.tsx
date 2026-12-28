@@ -20,6 +20,11 @@ import {
 import { PlusIcon, RefreshCwIcon, RotateCcwIcon } from "lucide-react";
 import { useState } from "react";
 import { AppFolders } from "@/components/AppFolders.tsx";
+import { byPlace } from "@/features/settings/preferences/by-place.ts";
+import {
+  PlaceSection,
+  PluginFolds,
+} from "@/features/settings/preferences/PlaceSection.tsx";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { useOpenEditor } from "@/state/drafts.ts";
@@ -31,8 +36,6 @@ import {
   NEW_AGENT,
   parseAgent,
 } from "./agent-file.ts";
-import { byPlace } from "./by-place.ts";
-import { PlaceSection, PluginFolds } from "./PlaceSection.tsx";
 
 const PLACES = [
   {

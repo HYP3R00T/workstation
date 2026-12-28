@@ -44,12 +44,15 @@ import {
 import { SettingRow } from "@/components/settings/SettingRow.tsx";
 import { startChoices } from "@/features/agent/agents/start-choices.ts";
 import { MeaningRow } from "@/features/agent/memory/MeaningRow.tsx";
+import {
+  DefaultThinking,
+  ModelRow,
+} from "@/features/settings/preferences/models/model-rows.tsx";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { useOnClaudeCode } from "@/state/mode.ts";
 import { usePreferences } from "@/state/preferences.tsx";
 import { workspaceApi } from "@/state/workspace.ts";
-import { DefaultThinking, ModelRow } from "./model-rows.tsx";
 import { SavedPromptsSection } from "./SavedPromptsSection.tsx";
 
 const DAY = 24 * 60 * 60 * 1000;

@@ -18,23 +18,23 @@ import { ConfirmDialog, type ConfirmSpec } from "@/components/dialogs.tsx";
 import { PAGE_WIDTH, PageWidth } from "@/components/settings/layout.tsx";
 import { AppearanceTab } from "@/features/settings/appearance/AppearanceTab.tsx";
 import { CoordinatorPreferences } from "@/features/settings/coordinator/CoordinatorPreferences.tsx";
+import { AgentsPage } from "@/features/settings/preferences/agents/AgentsPage.tsx";
+import { BehaviourPage } from "@/features/settings/preferences/behaviour/BehaviourPage.tsx";
+import { ConversationsPage } from "@/features/settings/preferences/conversations/ConversationsPage.tsx";
+import { HooksPage } from "@/features/settings/preferences/hooks/HooksPage.tsx";
+import { KeyboardTab } from "@/features/settings/preferences/keyboard/KeyboardTab.tsx";
+import { ModelsPage } from "@/features/settings/preferences/models/ModelsPage.tsx";
+import { SkillsPage } from "@/features/settings/preferences/skills/SkillsPage.tsx";
+import { StudiosPage } from "@/features/settings/preferences/studios/StudiosPage.tsx";
+import { AboutPage } from "@/features/settings/preferences/system/AboutPage.tsx";
+import { SystemPage } from "@/features/settings/preferences/system/SystemPage.tsx";
+import { McpPage } from "@/features/settings/preferences/tools/McpPage.tsx";
+import { PluginsPage } from "@/features/settings/preferences/tools/PluginsPage.tsx";
+import { SecretsPage } from "@/features/settings/preferences/tools/SecretsPage.tsx";
+import { ToolsPage } from "@/features/settings/preferences/tools/ToolsPage.tsx";
 import { countsOn, useMode } from "@/state/mode.ts";
 import { usePreferences } from "@/state/preferences.tsx";
-import { AboutPage } from "./AboutPage.tsx";
-import { AgentsPage } from "./AgentsPage.tsx";
-import { BehaviourPage } from "./BehaviourPage.tsx";
-import { ConversationsPage } from "./ConversationsPage.tsx";
 import { Crumbs, crumbsOf } from "./Crumbs.tsx";
-import { HooksPage } from "./HooksPage.tsx";
-import { KeyboardTab } from "./KeyboardTab.tsx";
-import { McpPage } from "./McpPage.tsx";
-import { ModelsPage } from "./ModelsPage.tsx";
-import { PluginsPage } from "./PluginsPage.tsx";
-import { SecretsPage } from "./SecretsPage.tsx";
-import { SkillsPage } from "./SkillsPage.tsx";
-import { StudiosPage } from "./StudiosPage.tsx";
-import { SystemPage } from "./SystemPage.tsx";
-import { ToolsPage } from "./ToolsPage.tsx";
 
 export function PreferencesPage({
   tab,

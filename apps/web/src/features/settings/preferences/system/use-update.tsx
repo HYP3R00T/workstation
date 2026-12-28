@@ -37,7 +37,7 @@ const heard = ({ running }: UpdateCheck, askedAt: number) =>
 
 /**
  * What Core last found, read every `idle` ms, and often while an update runs; `again` as in `useFetched`. Whether one
- * runs is the same everywhere at every moment (features/settings/preferences/updating.ts), also in `value`.
+ * runs is the same everywhere at every moment (features/settings/preferences/system/updating.ts), also in `value`.
  */
 export function useUpdateCheck(again = "", idle = 60_000) {
   const running = updating.use();
