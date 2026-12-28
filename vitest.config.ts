@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
-import { Guarded } from "./vitest.guard.ts";
+import { Guarded } from "./tests/guard.ts";
 
 const at = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
@@ -87,13 +87,7 @@ export default defineConfig({
       { test: { name: "desktop", root: at("apps/desktop") } },
       { test: { name: "protocol", root: at("packages/protocol") } },
       { test: { name: "ui", root: at("packages/ui") } },
-      {
-        test: {
-          name: "repository",
-          root: at("."),
-          include: ["*.test.ts"],
-        },
-      },
+      { test: { name: "repository", root: at("tests") } },
     ],
   },
 });

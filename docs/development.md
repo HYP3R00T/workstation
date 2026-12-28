@@ -57,7 +57,7 @@ The whole suite runs on GitHub, on every pull request into `main`. This computer
 | When the desktop app changed                              | Those of the packed app: `pnpm exec vitest run --config apps/desktop/e2e/vitest.config.ts` |
 | When GitHub cannot be used                                | `mise run check`, or `pnpm exec vitest run --project core-long` for the long ones alone   |
 
-- **The guard.** More than 25 test files, or any of `core-long`, are a heavy run. [`vitest.guard.ts`](../vitest.guard.ts) looks at each run before its first test, whoever started it. A small run goes on as it is, with at most four files at once. A heavy one is started again within limits, by itself: at most 5 GB of memory and half of the processors, after whatever else wants them. It stops with one line that says why, and exit code 1, when:
+- **The guard.** More than 25 test files, or any of `core-long`, are a heavy run. [`tests/guard.ts`](../tests/guard.ts) looks at each run before its first test, whoever started it. A small run goes on as it is, with at most four files at once. A heavy one is started again within limits, by itself: at most 5 GB of memory and half of the processors, after whatever else wants them. It stops with one line that says why, and exit code 1, when:
   - another heavy run is going on this computer, in any folder;
   - the computer is busy: in the last minute programs waited 20% of the time for the processor or the disk, or 5% for memory, or the processor stays at 85 °C or more for five seconds, as while Whisper works;
   - the limits cannot be set, as inside Workstation's fence.

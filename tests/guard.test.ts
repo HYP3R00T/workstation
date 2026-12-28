@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { isHeavy, pressureIn, whyBusy } from "./vitest.guard.ts";
+import { isHeavy, pressureIn, whyBusy } from "./guard.ts";
 
 test("a desktop in normal use is not busy, and neither is one that says nothing", () => {
   expect(

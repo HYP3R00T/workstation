@@ -16,7 +16,7 @@ Where things are and where new code goes. The aim is that a person or an agent f
 
 ## Rules
 
-`structure.test.ts`, in the root folder, checks these in every test run:
+`tests/structure.test.ts` checks these in every test run:
 
 - A source file stays under 600 lines, JavaScript too. The few long ones are named in the test: lists, drawings, and `in-page.js`, which is put into other pages as one piece.
 - No files import each other in a circle.

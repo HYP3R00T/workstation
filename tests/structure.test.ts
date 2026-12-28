@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
 import { test } from "vitest";
 
-const ROOT = import.meta.dirname;
+const ROOT = join(import.meta.dirname, "..");
 const MAX_LINES = 600;
 /** Long because they are one list or drawing, or are put into other pages as one piece (in-page.js). */
 const LONG = new Set([

@@ -19,7 +19,7 @@ import { afterAll, beforeEach, test } from "vitest";
 import {
   fenceHelp,
   windowHelp,
-} from "./packages/protocol/src/computer/fence-help.ts";
+} from "../packages/protocol/src/computer/fence-help.ts";
 
 /** It is for Linux on x86-64. */
 const skip = process.platform !== "linux" || process.arch !== "x64";
@@ -61,7 +61,7 @@ beforeEach(() => {
 /** As `curl … | sh -s -- <args>` does. */
 const install = (...args: string[]) => {
   const { status, stdout, stderr } = spawnSync("sh", ["-s", "--", ...args], {
-    input: readFileSync(new URL("install.sh", import.meta.url)),
+    input: readFileSync(new URL("../install.sh", import.meta.url)),
     encoding: "utf8",
     env: {
       ...{ HOME: home, PATH: `${bin}:${process.env.PATH}` },
