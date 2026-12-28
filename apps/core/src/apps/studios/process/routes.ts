@@ -1,5 +1,9 @@
 // A studio's routes: paths with parts that may be anything, such as `/items/:id`, or `/files/*` for all below.
-import type { RouteHandler, StudioRequest } from "@workstation/studio-api";
+import type {
+  RouteHandler,
+  StudioRequest,
+  StudioResponse,
+} from "@workstation/studio-api";
 
 type Route = { method: string; parts: string[]; handler: RouteHandler };
 
@@ -58,4 +62,22 @@ export class Routes {
     }
     return best && { handler: best.route.handler, params: best.params };
   }
+}
+
+/** What a studio's route gives back, as a status and a body: one that says no status is a body. */
+export function answerOf(response: StudioResponse): {
+  status: number;
+  body: unknown;
+} {
+  if (
+    response !== null &&
+    typeof response === "object" &&
+    !Array.isArray(response) &&
+    typeof (response as { status?: unknown }).status === "number" &&
+    Object.keys(response).every((key) => key === "status" || key === "body")
+  ) {
+    const { status, body } = response as { status: number; body?: unknown };
+    return { status, body: body ?? null };
+  }
+  return { status: 200, body: response ?? null };
 }
