@@ -34,7 +34,7 @@ const { studios } = await widget.read("/api/studios");
 <style>p { margin: 0 }</style>
 ```
 
-- **What it is:** `title`, `icon`, `size`, `conversation`, `refresh` and `every`. Core reads them from the text without running it (`apps/widgets/source.ts`), so each is a plain value on one line.
+- **What it is:** `title`, `icon`, `size`, `conversation`, `refresh` and `every`. Core reads them from the text without running it (`base/shared/widget-source.ts`), so each is a plain value on one line.
 - **Where it runs.** On a site Astro runs a component on the server. Here all of it runs in the widget's own frame, so an agent's code needs no yes, and what it reads stays in there. It is drawn whole, and again when something it read or its data changed, or a minute went by; a field someone is typing in is left alone until they leave it. A `<script>` runs after each drawing.
 - **Compiling** (`apps/widgets/compiler.ts`) is done by Astro's own compiler, and its small runtime is packed with each widget: about 60 KB. Astro as a whole, with its server and routes, is not used. It happens in a program of its own that ends when it is done, for the widgets a page shows, all at once; Core keeps the results while it runs. Starting Core compiles nothing.
 - **What does not work:** imports, components for the browser (`client:*`), and a `<script>` with attributes. The widget then says so in its own card, and the agent is told when it writes it.

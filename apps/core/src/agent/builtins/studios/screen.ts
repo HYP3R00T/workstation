@@ -1,12 +1,12 @@
 // The `studio_screen` tool: opens a studio's screen in a headless browser of its own, does a few things in it, and
 // gives the agent a picture, the words on it and the errors the page logged (look.ts).
 import type { StudioHost } from "../../../apps/studios/host.ts";
-import { steps } from "../../../computer/machine/page-steps.ts";
 import {
   defineTool,
   type ToolRegistration,
 } from "../../../models/engine/durable.ts";
 import { obj, opt, str } from "../../../models/engine/schema.ts";
+import { steps } from "../page-steps.ts";
 import { refusal, takeALook, type Visit } from "./look.ts";
 
 export const SCREEN_TOOL = "studio_screen";

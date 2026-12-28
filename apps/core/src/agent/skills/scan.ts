@@ -4,20 +4,20 @@
 // reached twice (by links) counts once; a later skill with a name already taken is listed as shadowed. Only
 // `SKILL.md` files are read. The design note is docs/designs/agents.md
 import { readdir, realpath, stat } from "node:fs/promises";
-import { basename, dirname, extname, isAbsolute, join, sep } from "node:path";
+import { basename, dirname, join } from "node:path";
 import type {
   AbilityCard,
-  SkillFileContent,
   SkillGroup,
   SkillInfo,
   SkillRoot,
   SkillScope,
 } from "@workstation/protocol";
+import { parseFrontmatter, truthy } from "../../base/shared/frontmatter.ts";
 import { given } from "../../base/shared/given.ts";
 import { ownerPlaces, projectPlaces } from "../../base/shared/places.ts";
 import { type Plugin, partName, partsOf } from "../../base/shared/plugins.ts";
-import { readBytes, readOpen } from "../../safety/fence/guard.ts";
-import { parseFrontmatter, truthy } from "./frontmatter.ts";
+import { startsPrograms } from "../../models/claude-code/starts-programs.ts";
+import { readOpen } from "../../safety/fence/guard.ts";
 
 /** A root to look in. */
 type RootSpec = {
@@ -190,62 +190,6 @@ export async function skillRoots(
   return roots.filter((root) => !removed.has(root.path));
 }
 
-/** A text file larger than this is not shown. */
-const MAX_VIEW_BYTES = 512 * 1024;
-/** An image larger than this is not shown. */
-const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
-const IMAGES: Record<string, string> = {
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".gif": "image/gif",
-  ".webp": "image/webp",
-  ".svg": "image/svg+xml",
-};
-
-/**
- * The real path of `file` inside a skill's folder, or undefined when it is not a plain relative path to a file that
- * stays inside the folder once links are followed.
- */
-export async function fileInSkill(
-  dir: string,
-  file: string,
-): Promise<string | undefined> {
-  if (file === "" || isAbsolute(file) || file.split(/[\\/]/).includes(".."))
-    return undefined;
-  const base = await realpath(dir).catch(() => undefined);
-  const real = await realpath(join(dir, file)).catch(() => undefined);
-  if (base === undefined || real === undefined) return undefined;
-  if (real !== base && !real.startsWith(base + sep)) return undefined;
-  const info = await stat(real).catch(() => undefined);
-  return info?.isFile() === true ? real : undefined;
-}
-
-/** One file of a skill, for the read-only viewer: text, an image, or why it is not shown. */
-export async function viewFile(
-  dir: string,
-  file: string,
-): Promise<SkillFileContent | undefined> {
-  const real = await fileInSkill(dir, file);
-  if (real === undefined) return undefined;
-  const { size } = await stat(real);
-  const type = IMAGES[extname(real).toLowerCase()];
-  if (type !== undefined) {
-    if (size > MAX_IMAGE_BYTES) return { file, bytes: size, kind: "large" };
-    const data = await readBytes(real);
-    return {
-      file,
-      bytes: size,
-      kind: "image",
-      dataUrl: `data:${type};base64,${data.toString("base64")}`,
-    };
-  }
-  if (size > MAX_VIEW_BYTES) return { file, bytes: size, kind: "large" };
-  const data = await readBytes(real);
-  if (data.includes(0)) return { file, bytes: size, kind: "binary" };
-  return { file, bytes: size, kind: "text", text: data.toString("utf8") };
-}
-
 async function exists(path: string): Promise<boolean> {
   return (await stat(path).catch(() => undefined)) !== undefined;
 }
@@ -292,10 +236,6 @@ function cardOf(fields: Record<string, string>): AbilityCard | undefined {
   });
   return Object.keys(card).length === 0 ? undefined : card;
 }
-
-/** Whether its text has a command in the form that Claude Code runs before the model sees it, or anything close. */
-export const startsPrograms = (text: string): boolean =>
-  /!\s*`|`{3,}\s*!/.test(text);
 
 /** Reads one skill's `SKILL.md`; a skill that cannot be used comes back with a problem. */
 async function readSkill(

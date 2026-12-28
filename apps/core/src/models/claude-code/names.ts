@@ -1,6 +1,6 @@
 // Claude Code's tools and Workstation's names for them. A step Claude Code takes is shown, switched, recorded and asked
 // about under the name the same step has in Workstation, so a hook on `bash` or a switch for `write` counts in both modes.
-import { shownAlone } from "../../agent/tools/command/about.ts";
+import { shownAlone } from "../../base/shared/command-about.ts";
 
 type Args = Record<string, unknown>;
 

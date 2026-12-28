@@ -1,7 +1,6 @@
 // What an agent can do on a page, step by step, naming controls by the words on them: click, fill in, press a key. For
 // the `browser` and `studio_screen` tools.
 import { setTimeout as delay } from "node:timers/promises";
-import { arr, obj, opt, str } from "../../models/engine/schema.ts";
 import type { Page } from "./chromium.ts";
 
 export type Step = {
@@ -11,36 +10,6 @@ export type Step = {
   press?: string | undefined;
   scroll?: string | undefined;
 };
-
-/** The steps as a tool's parameter. */
-export const steps = (description: string) =>
-  opt(
-    arr(
-      obj({
-        click: opt(
-          str({
-            description: "The control to click: its ref, or its words.",
-          }),
-        ),
-        fill: opt(
-          str({
-            description:
-              "The field to fill in, or the list to choose from: its ref, or its label.",
-          }),
-        ),
-        text: opt(str({ description: "What to put in that field." })),
-        press: opt(
-          str({ description: "A key: Enter, Escape, Tab, PageDown…" }),
-        ),
-        scroll: opt(
-          str({
-            description: "up, down, top, bottom, or the control to scroll to.",
-          }),
-        ),
-      }),
-      { description, maxItems: 20 },
-    ),
-  );
 
 /** How long a page gets to take in a step before the next. */
 const SETTLE_MS = 250;

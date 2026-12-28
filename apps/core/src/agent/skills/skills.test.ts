@@ -14,6 +14,7 @@ import type {
 } from "@workstation/protocol";
 import { afterAll, beforeAll, describe, test } from "vitest";
 import { silentLogger } from "../../base/logging/logger.ts";
+import { parseFrontmatter } from "../../base/shared/frontmatter.ts";
 import { type RunningCore, startCore } from "../../core.ts";
 import {
   allItems,
@@ -23,7 +24,6 @@ import {
   until,
 } from "../../testing/helpers.ts";
 import { folderFiles } from "./folder-files.ts";
-import { parseFrontmatter } from "./frontmatter.ts";
 import { scanSkills, skillRoots } from "./scan.ts";
 import { resolveSkills, skillsList } from "./skills.ts";
 

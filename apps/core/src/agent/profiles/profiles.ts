@@ -4,8 +4,8 @@
 // Core knows what they are told or which tools they get. A persona the owner picks with `#name` is the same kind of
 // file, found on the machine (src/agents). The design note is docs/designs/agents.md.
 import { readFileSync } from "node:fs";
-import { parseFrontmatter } from "../skills/frontmatter.ts";
-import { listOf } from "../skills/lists.ts";
+import { parseFrontmatter } from "../../base/shared/frontmatter.ts";
+import { listOf } from "../../base/shared/frontmatter-lists.ts";
 
 export type Profile = {
   name: string;

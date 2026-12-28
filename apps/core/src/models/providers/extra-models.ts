@@ -3,8 +3,8 @@
 // here Core keeps which of them the owner's sign-ins reach and which one each tool uses: the one picked in
 // Preferences › Models & providers, else a sensible one of those there are.
 import type { ExtraModelKind, ExtraModels } from "@workstation/protocol";
-import { matchModel } from "../../agent/agents/be.ts";
 import type { Models, ModelTypeMap } from "../engine/ai.ts";
+import { matchModel } from "./match-model.ts";
 
 /** Pi's name for each kind. */
 const TYPES = { image: "image", decision: "classifier" } as const;

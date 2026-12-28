@@ -12,6 +12,7 @@ import type {
 } from "@workstation/protocol";
 import { afterAll, beforeAll, describe, test } from "vitest";
 import { silentLogger } from "../../base/logging/logger.ts";
+import { listOf } from "../../base/shared/frontmatter-lists.ts";
 import { startCore } from "../../core.ts";
 import {
   allItems,
@@ -20,7 +21,6 @@ import {
   signIn,
   until,
 } from "../../testing/helpers.ts";
-import { listOf } from "../skills/lists.ts";
 import { askMessage, parseHash } from "./be.ts";
 import { agentRoots, scanAgents } from "./scan.ts";
 import { resolveAgents } from "./switches.ts";

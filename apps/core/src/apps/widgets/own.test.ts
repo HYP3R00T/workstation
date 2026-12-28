@@ -6,6 +6,7 @@ import { join } from "node:path";
 import type { OwnWidget, WidgetState } from "@workstation/protocol";
 import { afterAll, beforeAll, test } from "vitest";
 import { silentLogger } from "../../base/logging/logger.ts";
+import { answeringTo, parseWidget } from "../../base/shared/widget-source.ts";
 import { type RunningCore, startCore } from "../../core.ts";
 import {
   allItems,
@@ -14,7 +15,6 @@ import {
   signIn,
   until,
 } from "../../testing/helpers.ts";
-import { answeringTo, parseWidget } from "./source.ts";
 
 let base: string;
 let core: RunningCore;

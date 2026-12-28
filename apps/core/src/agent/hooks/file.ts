@@ -16,7 +16,7 @@ import {
   type HookEffect,
   type HookEvent,
 } from "@workstation/protocol";
-import { parseFrontmatter } from "../skills/frontmatter.ts";
+import { parseFrontmatter } from "../../base/shared/frontmatter.ts";
 
 type HookFields = {
   name: string;

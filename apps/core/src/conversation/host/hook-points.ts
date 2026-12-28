@@ -3,8 +3,8 @@
 // put away) are run where they happen.
 import type { AskQuestion, Provenance } from "@workstation/protocol";
 import { AskSignal, HOOK_SIGNAL } from "../../agent/tools/ask.ts";
-import { shownAlone } from "../../agent/tools/command/about.ts";
 import { envelope } from "../../base/provenance/envelope.ts";
+import { shownAlone } from "../../base/shared/command-about.ts";
 import type { Context } from "../../models/engine/chord-context.ts";
 import type { JsonValue } from "../../models/engine/chord-json.ts";
 import {

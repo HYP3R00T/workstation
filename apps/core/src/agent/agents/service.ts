@@ -5,11 +5,11 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import type { SaveAgentDef } from "@workstation/protocol";
+import { parseFrontmatter } from "../../base/shared/frontmatter.ts";
 import type { Plugins } from "../../base/shared/plugins.ts";
 import { rootsOf, type StudioRoots } from "../../base/shared/studio-roots.ts";
 import { WorkspaceError } from "../../base/shared/workspace-error.ts";
 import { replaceProfiles } from "../profiles/profiles.ts";
-import { parseFrontmatter } from "../skills/frontmatter.ts";
 import {
   type AgentScan,
   type AgentSources,

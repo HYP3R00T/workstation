@@ -4,7 +4,7 @@
 import type { PageBox } from "@workstation/protocol";
 import type { Page } from "../../../computer/machine/chromium.ts";
 import { pictureOf } from "../../../computer/machine/page-pick.ts";
-import { steps, takeAll } from "../../../computer/machine/page-steps.ts";
+import { takeAll } from "../../../computer/machine/page-steps.ts";
 import {
   changesText,
   linesText,
@@ -19,6 +19,7 @@ import {
 import { defineExtension, defineTool } from "../../../models/engine/durable.ts";
 import { arr, obj, oneOf, opt, str } from "../../../models/engine/schema.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
+import { steps } from "../page-steps.ts";
 import { outside } from "../web/outside.ts";
 
 const refusal = (why: string) => ({

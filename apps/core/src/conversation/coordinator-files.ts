@@ -21,7 +21,7 @@ import type {
   InstructionSection,
 } from "@workstation/protocol";
 import { profileFile } from "../agent/profiles/profiles.ts";
-import { parseFrontmatter } from "../agent/skills/frontmatter.ts";
+import { parseFrontmatter } from "../base/shared/frontmatter.ts";
 import { fenced } from "../safety/fence/fence.ts";
 import { readOpen } from "../safety/fence/guard.ts";
 import { folderName } from "./folders.ts";

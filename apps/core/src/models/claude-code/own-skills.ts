@@ -14,11 +14,11 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { parseFrontmatter } from "../../agent/skills/frontmatter.ts";
-import { listOf } from "../../agent/skills/lists.ts";
-import { startsPrograms } from "../../agent/skills/scan.ts";
+import { parseFrontmatter } from "../../base/shared/frontmatter.ts";
+import { listOf } from "../../base/shared/frontmatter-lists.ts";
 import { readOpen } from "../../safety/fence/guard.ts";
 import { OWN_SERVER } from "./names.ts";
+import { startsPrograms } from "./starts-programs.ts";
 
 type Skill = { name: string; dir: string; path: string; description: string };
 

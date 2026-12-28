@@ -18,12 +18,13 @@ import {
   type ToolRegistration,
   type Tx,
 } from "../../models/engine/durable.ts";
+import { matchModel } from "../../models/providers/match-model.ts";
 import type { ToolCatalog } from "../tools/catalog.ts";
 
 export { checkoutNote };
 
 import { PROFILES, renderProfile } from "../profiles/profiles.ts";
-import { agentIntro, matchModel } from "./be.ts";
+import { agentIntro } from "./be.ts";
 import { agentLine } from "./scan.ts";
 import { narrowTools, ruledOut } from "./tools.ts";
 

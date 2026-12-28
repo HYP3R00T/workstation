@@ -1,9 +1,9 @@
 // The agent a conversation has become with #name: found, merged into what the conversation runs with, and shown.
+
 import type { ActiveAgent, ModelRef, SendMessage } from "@workstation/protocol";
 import {
   beInstructions,
   type HashCommand,
-  matchModel,
   parseHash,
 } from "../../agent/agents/be.ts";
 import { resolveAgents, switchedOn } from "../../agent/agents/switches.ts";
@@ -17,6 +17,7 @@ import {
 import { AGENT_TOOL } from "../../agent/tools/agent/tool.ts";
 import { given } from "../../base/shared/given.ts";
 import { WorkspaceError } from "../../base/shared/workspace-error.ts";
+import { matchModel } from "../../models/providers/match-model.ts";
 import { replaced } from "../edits.ts";
 import { folderFor, projectOf, type StoredConversation } from "../workspace.ts";
 import { claudeAgents } from "./claude-agents.ts";

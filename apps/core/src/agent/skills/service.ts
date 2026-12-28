@@ -12,6 +12,7 @@ import type {
 import { given } from "../../base/shared/given.ts";
 import type { Plugins } from "../../base/shared/plugins.ts";
 import { rootsOf, type StudioRoots } from "../../base/shared/studio-roots.ts";
+import { viewFile } from "../../computer/files/view-file.ts";
 import { readOpen } from "../../safety/fence/guard.ts";
 import { folderFiles } from "./folder-files.ts";
 import {
@@ -23,7 +24,6 @@ import {
   scanSkills,
   skillFiles,
   skillRoots,
-  viewFile,
 } from "./scan.ts";
 
 /** How long a scan is reused: long enough for one request, short enough that a new skill shows up at once. */

@@ -21,11 +21,11 @@
 // A step's text may use the tool's input and what earlier steps gave: {{topic}}, {{draft}}, or {{draft.title}} from
 // JSON. A command has them as INPUT_TOPIC and STEP_DRAFT, never written into it, so they cannot become code.
 
+import { truthy } from "../../../base/shared/frontmatter.ts";
 import { given } from "../../../base/shared/given.ts";
 import { quote } from "../../../base/shared/shell.ts";
 import type { ModelThinkingLevel } from "../../../models/engine/ai.ts";
 import type { JsonValue } from "../../../models/engine/chord-json.ts";
-import { truthy } from "../../skills/frontmatter.ts";
 
 const NAME = /^[a-z][a-z0-9_]{0,47}$/;
 const EFFORTS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];

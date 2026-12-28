@@ -1,11 +1,12 @@
 // The extension that keeps secrets out of what the model reads: every tool result's text has each secret's value
 // replaced by `[secret NAME]` before it is committed. A command's output as it streams live is not masked.
+
+import { maskSecrets } from "../../base/secrets/store.ts";
 import {
   defineExtension,
   hook,
   ToolTask,
 } from "../../models/engine/durable.ts";
-import { maskSecrets } from "./store.ts";
 
 export function createSecretsExtension(
   values: () => Readonly<Record<string, string>>,

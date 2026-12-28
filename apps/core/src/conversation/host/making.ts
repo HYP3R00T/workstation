@@ -8,7 +8,6 @@ import type {
   MadeTool,
   ServiceInfo,
 } from "@workstation/protocol";
-import { parseFrontmatter } from "../../agent/skills/frontmatter.ts";
 import {
   type MadeToolFile,
   parseTool,
@@ -16,6 +15,7 @@ import {
 } from "../../agent/tools/made/file.ts";
 import { parseServer } from "../../agent/tools/server/file.ts";
 import { SERVICES, serviceFile } from "../../agent/tools/server/services.ts";
+import { parseFrontmatter } from "../../base/shared/frontmatter.ts";
 import { given } from "../../base/shared/given.ts";
 import {
   ownerPlaces,

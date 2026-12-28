@@ -25,6 +25,10 @@ import { messageOf, RequestError } from "../../base/shared/errors.ts";
 import { fingerprint } from "../../base/shared/fingerprint.ts";
 import { given } from "../../base/shared/given.ts";
 import { inBackground } from "../../base/shared/in-background.ts";
+import {
+  parseWidget,
+  type WidgetFile,
+} from "../../base/shared/widget-source.ts";
 import { writePrivateFile } from "../../base/storage/home.ts";
 import { asRecord, readOrSetAside } from "../../base/storage/json-file.ts";
 import type { RunRecord } from "../../base/storage/run-record.ts";
@@ -33,7 +37,6 @@ import { readOpen } from "../../safety/fence/guard.ts";
 import { CompiledWidgets } from "./compiled.ts";
 import { widgetPage } from "./page.ts";
 import { ShippedWidgets } from "./shipped.ts";
-import { parseWidget, type WidgetFile } from "./source.ts";
 
 export const WIDGET_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const MOST_PAGE = 200_000;

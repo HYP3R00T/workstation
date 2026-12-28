@@ -1,9 +1,9 @@
 // Reading one file of a project for the viewer, read-only: text, an image, or why it is not shown. A path may be
 // relative to a project folder, or absolute when it lies inside one. Nothing outside the project's folders is ever
-// read, also through links: the real path must stay inside the folder (`fileInSkill` does the check).
+// read, also through links: the real path must stay inside the folder (`fileInside` does the check).
 import { isAbsolute, relative, resolve } from "node:path";
 import type { SkillFileContent } from "@workstation/protocol";
-import { fileInSkill, viewFile } from "../../agent/skills/scan.ts";
+import { fileInside, viewFile } from "./view-file.ts";
 
 /** `path` as a path relative to `folder`, or undefined when it points outside it. */
 export function relativeTo(folder: string, path: string): string | undefined {
@@ -21,7 +21,7 @@ async function locate(
   for (const folder of folders) {
     const rel = relativeTo(folder, path);
     if (rel === undefined) continue;
-    const real = await fileInSkill(folder, rel);
+    const real = await fileInside(folder, rel);
     if (real !== undefined) return { folder, rel, real };
   }
   return undefined;

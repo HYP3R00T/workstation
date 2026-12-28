@@ -1,5 +1,6 @@
 // The agents switched on for a conversation, as Claude Code starts them: the same files a child on pi is cast from.
-import { agentIntro, matchModel } from "../../agent/agents/be.ts";
+
+import { agentIntro } from "../../agent/agents/be.ts";
 import { narrowTools, ruledOut } from "../../agent/agents/tools.ts";
 import { agentDefs } from "../../agent/agents/use.ts";
 import { AGENT_TOOL } from "../../agent/tools/agent/tool.ts";
@@ -16,6 +17,7 @@ import {
 } from "../../models/claude-code/names.ts";
 import { HELPER_TOOLS, LEADS } from "../../models/claude-code/notes.ts";
 import type { ModelThinkingLevel } from "../../models/engine/ai.ts";
+import { matchModel } from "../../models/providers/match-model.ts";
 import { instructionLayers } from "../instruction-layers.ts";
 import {
   projectOf,

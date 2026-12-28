@@ -10,7 +10,6 @@ import {
   type ToolSource,
   type ToolState,
 } from "@workstation/protocol";
-import { createSecretsExtension } from "../../base/secrets/mask.ts";
 import { maskSecrets } from "../../base/secrets/store.ts";
 import { fewNames, shortList } from "../../base/shared/short-list.ts";
 import { switchAt } from "../../base/shared/switches.ts";
@@ -37,6 +36,7 @@ import { Commands } from "./command/process.ts";
 import { commandTask } from "./command/task.ts";
 import { commandsGroup } from "./command/tool.ts";
 import { madeGroup } from "./made/service.ts";
+import { createSecretsExtension } from "./mask-secrets.ts";
 import { readTool } from "./read.ts";
 import { type ShownGroup, usable, waits } from "./usable.ts";
 import { waitGroup } from "./wait/tool.ts";

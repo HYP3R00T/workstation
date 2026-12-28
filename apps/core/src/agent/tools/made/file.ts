@@ -14,8 +14,8 @@
 // and in bash as INPUT_CITY and so on. What it prints is the result. With `run: steps` there are steps for agents,
 // commands and other tools in place of a script (steps.ts).
 import type { AbilityCard } from "@workstation/protocol";
+import { parseFrontmatter } from "../../../base/shared/frontmatter.ts";
 import { given } from "../../../base/shared/given.ts";
-import { parseFrontmatter } from "../../skills/frontmatter.ts";
 import { parseSteps, type Step } from "./steps.ts";
 
 export const TOOL_NAME = /^[a-z][a-z0-9_]{1,47}$/;

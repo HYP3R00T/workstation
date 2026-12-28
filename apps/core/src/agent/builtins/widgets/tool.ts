@@ -9,7 +9,10 @@ import {
   widgetId,
 } from "@workstation/protocol";
 import type { WidgetHost } from "../../../apps/widgets/host.ts";
-import { answeringTo, parseWidget } from "../../../apps/widgets/source.ts";
+import {
+  answeringTo,
+  parseWidget,
+} from "../../../base/shared/widget-source.ts";
 import {
   defineExtension,
   defineTool,

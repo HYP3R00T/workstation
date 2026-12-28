@@ -13,11 +13,11 @@ import type {
   AgentDefRoot,
   AgentDefScope,
 } from "@workstation/protocol";
+import { parseFrontmatter } from "../../base/shared/frontmatter.ts";
+import { listOf } from "../../base/shared/frontmatter-lists.ts";
 import { ownerPlaces, projectPlaces } from "../../base/shared/places.ts";
 import { type Plugin, partsOf, pluginName } from "../../base/shared/plugins.ts";
 import { readOpen } from "../../safety/fence/guard.ts";
-import { parseFrontmatter } from "../skills/frontmatter.ts";
-import { listOf } from "../skills/lists.ts";
 
 type AgentRoot = {
   path: string;
