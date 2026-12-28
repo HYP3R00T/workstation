@@ -20,7 +20,7 @@ Where things are and where new code goes. The aim is that a person or an agent f
 
 - A source file stays under 600 lines. The few long ones are named in the test: lists, drawings and a shadcn file.
 - No files import each other in a circle.
-- In the web app each layer uses only the ones below it: `lib`, `state`, `commands`, `components`, `features`, `app`. Features use each other one way.
+- In the web app each layer uses only the ones below it: `lib`, `state`, `commands`, `components`, `features`, `app`. The groups of `features` do the same ([The web app](#the-web-app)), features use each other one way, and no file is outside these folders but what starts the page.
 - In Core each group uses only the ones below it when it runs ([Core](#core)); a type may come from above. The folders in a group use each other one way. The exception is `builtins` and `tools`: one holds tools and the other lists them.
 
 Three more tests guard one boundary each: only `apps/core/src/models/engine` imports Pi packages (`models/engine/seam.test.ts`), the rest of Core reaches a built-in through `agent/builtins/kernel.ts` (`agent/builtins/door.test.ts`), and `packages/ui` stays independent (`independence.test.ts`).
@@ -47,7 +47,12 @@ Paths without a package are in `apps/core/src`.
 | A command of `workstation`                    | `cli/workstation.ts`                                                                             |
 | How Core starts and stops                     | `core.ts` for the order, `start/` for each step                                                  |
 | Where something is on disk                    | `base/storage/home.ts`                                                                           |
-| A part of the page                            | `apps/web/src/features/`, a folder each                                                          |
+| A page of the app, or what is on one          | `apps/web/src/features/pages/`, a folder each; Preferences is in `features/settings/preferences/` |
+| The chat: message box, answers, questions     | `apps/web/src/features/conversation/chat/`: `composer/`, `transcript/`, `steps/`, `questions/`   |
+| The tabs, the status bar, the frame round it all | `apps/web/src/app/`                                                                              |
+| What the whole page knows                     | `apps/web/src/state/`, a folder per topic                                                        |
+| The frame a studio runs in                    | `apps/web/src/features/apps/studios/frame.ts` for the app's side, `apps/web/src/studio-frame/` for the page in it |
+| The page of Workstation Dev                   | `apps/web/dev-server/workstation-dev.ts`                                                         |
 | What the scripted model answers in tests      | `models/scripted/answers.ts`                                                                     |
 
 ## Core
@@ -190,14 +195,48 @@ In `models/claude-code/`, `claude-code.ts` is the provider and `program.ts` the 
 
 ## The web app
 
-| Folder        | What is in it                                                                             |
-| ------------- | ----------------------------------------------------------------------------------------- |
-| `lib/`        | Plain helpers. `api.ts` is the only way to call Core                                      |
-| `state/`      | What the whole page knows: the workspace, preferences, the tabs, the connection           |
-| `commands/`   | The command registry and key bindings                                                     |
-| `components/` | Pieces several features draw, such as Markdown, faces, dialogs and settings rows          |
-| `features/`   | One folder per part of the app                                                            |
-| `app/`        | The window: its tabs, what fills each side of one, the status bar                         |
+`apps/web` is one page, and a second one that runs inside each studio's frame. At its top, `index.html` and `studio-frame.html` are where those two begin: Vite looks for them there, and Core and the desktop app know the second by its address. `dev-server/` is what the page of Workstation Dev has besides, and is never part of a build. In `src/`, `main.tsx` starts the app, `studio-frame/` is the page in a studio's frame, and `styles/` holds the theme's CSS. The rest are layers, here from the bottom up. Each uses only the ones above it in this list:
+
+| Folder        | What is in it                                                                                      |
+| ------------- | -------------------------------------------------------------------------------------------------- |
+| `lib/`        | Plain helpers. `api.ts` is the only way to call Core                                               |
+| `state/`      | What the whole page knows, by topic                                                                |
+| `commands/`   | The command registry and key bindings                                                              |
+| `components/` | Pieces several features draw, such as Markdown and dialogs; faces in `faces/`, settings rows in `settings/` |
+| `features/`   | The parts of the app, in six groups                                                                |
+| `app/`        | The window: its tabs and rail. `tab/` is what fills a tab, `status-bar/` the bar with its pop-ups, `news/` what tells the owner that something happened |
+
+Something that one feature alone uses belongs in that feature's folder, not in `lib`, `state` or `components`.
+
+### `state/`
+
+| Folder           | What is in it                                                                                   |
+| ---------------- | ----------------------------------------------------------------------------------------------- |
+| `core/`          | The connection to Core, the computer it runs on, sign-ins that wait, a newer page               |
+| `settings/`      | The owner's preferences, whether agents run on Claude Code or pi, saved prompts                 |
+| `workspace/`     | Projects and their sections, the board, the inbox, tasks                                        |
+| `conversations/` | What each conversation is doing, what it changed, and the skills and agents it has              |
+| `drafts/`        | What is typed and not sent yet, with its files                                                  |
+| `window/`        | The tabs, what is open beside a conversation, and which side was used last                      |
+| `news/`          | Toasts and notifications                                                                        |
+
+### `features/`
+
+Each group uses only the ones above it in this list:
+
+| Group           | Its features                                                                                     |
+| --------------- | ------------------------------------------------------------------------------------------------ |
+| `apps/`         | What runs or shows inside the app: `studios`, `artifacts`, `widgets`, `browser` and `terminal`, and `navigation`, the address of each place |
+| `agent/`        | What an agent is made of: `models`, `switches`, `memory`, `agents`                               |
+| `conversation/` | Talking to one: `chat`, the `conversation-list`, `cards`, `files`, `media`, `panel` (what is beside a chat), `context` (what the agent is told and how full its context is), `tasks`, `schedules` |
+| `pages/`        | The pages: `home`, `inbox`, `projects`, `activity`, `usage`. The pages of studios, artifacts and schedules are with those features |
+| `settings/`     | What the owner sets: `preferences`, `project` (one project's settings), `appearance`, `account`, `connections` (connections, services and plugins), `coordinator`, `onboarding` |
+| `window/`       | What opens over everything: `palette`, and the `gallery` of components                           |
+
+Two features have folders by topic, with what holds them together at the top:
+
+- `conversation/chat/`: `composer/` is the message box, `mentions/` the marks in a message, `transcript/` the messages, `steps/` what an answer did, `questions/` what an agent asks, `changes/` what it changed in files, and `workers/` the work it handed out.
+- `settings/preferences/`: a folder per page or two that belong together, such as `models/`, `skills/` and `system/`.
 
 Switches for tools, skills and agents are drawn by `features/agent/switches` at every level. Do not write another list of them.
 

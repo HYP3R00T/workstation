@@ -151,10 +151,14 @@ test("no files import each other in a circle", () => {
   assert.deepEqual(circles(graph), []);
 });
 
+/** The web app's folders, each of which uses only those before it (docs/designs/code-map.md). */
+const LAYERS = ["lib", "state", "commands", "components", "features", "app"];
+/** These start the app and the page in a studio's frame, and style them: no other file uses them. */
+const STARTS = ["main.tsx", "studio-frame/", "styles/"];
+const layerOf = (path: string) =>
+  LAYERS.find((layer) => path.startsWith(`${layer}/`));
+
 test("the web app's layers use only the ones below them", () => {
-  const LAYERS = ["lib", "state", "commands", "components", "features", "app"];
-  const layerOf = (path: string) =>
-    LAYERS.find((layer) => path.startsWith(`${layer}/`));
   const upward = files
     .filter((file) => file.startsWith(WEB))
     .flatMap((file) => {
@@ -163,11 +167,31 @@ test("the web app's layers use only the ones below them", () => {
       return importsOf(file, true)
         .filter((target) => {
           const to = layerOf(target.slice(WEB.length));
-          return to !== undefined && LAYERS.indexOf(to) > LAYERS.indexOf(from);
+          return to === undefined
+            ? target.startsWith(WEB)
+            : LAYERS.indexOf(to) > LAYERS.indexOf(from);
         })
         .map((target) => `${file} uses ${target}`);
     });
   assert.deepEqual(upward, []);
+});
+
+test("every file of the web app is in a layer, and every feature in a group", () => {
+  const loose = execFileSync(
+    "git",
+    ["ls-files", "-co", "--exclude-standard", WEB],
+    { cwd: ROOT, encoding: "utf8" },
+  )
+    .split("\n")
+    .filter((file) => file !== "" && existsSync(join(ROOT, file)))
+    .map((file) => file.slice(WEB.length))
+    .filter((path) =>
+      path.startsWith("features/")
+        ? featureGroupOf(path) === undefined || path.split("/").length < 4
+        : layerOf(path) === undefined &&
+          !STARTS.some((start) => path.startsWith(start)),
+    );
+  assert.deepEqual(loose, []);
 });
 
 /** The groups of the web app's features, each of which uses only those before it (docs/designs/code-map.md). */
@@ -187,7 +211,7 @@ test("the groups of the web app's features use only the ones below them", () => 
     .filter((file) => file.startsWith(`${WEB}features/`))
     .flatMap((file) => {
       const from = featureGroupOf(file.slice(WEB.length));
-      if (from === undefined) return [`${file} is in no group`];
+      if (from === undefined) return [];
       return importsOf(file, true)
         .filter((target) => {
           const to = featureGroupOf(target.slice(WEB.length));
