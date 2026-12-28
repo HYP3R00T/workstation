@@ -55,6 +55,13 @@ run = [
   "node apps/core/src/cli/in-dev.ts pitchfork supervisor stop",
 ]
 
+[tasks."dev:website"]
+description = "Start the website, at http://localhost:4321"
+run = [
+  "pnpm install --frozen-lockfile --prefer-offline --silent",
+  "pnpm --filter @workstation/website dev",
+]
+
 [tasks.check]
 description = "Check everything, the Android app too: every prek hook, types, tests and the build"
 run = [

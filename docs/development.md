@@ -33,9 +33,10 @@ The Bash shell-entry hook also registers missing Git hooks when mise is activate
 | `mise run dev:web`     | Starts its page, after `dev:core`                                                                     |
 | `mise run dev:desktop` | Opens its desktop app, and starts Core and the page when they do not run: the app shows the live page |
 | `mise run dev:stop`    | Stops all of Workstation Dev, and nothing of the installed one                                        |
+| `mise run dev:website` | Starts the [website](../website), at <http://localhost:4321>. It needs nothing of Workstation Dev     |
 | `mise run check`       | Runs every prek hook, the type checks, the tests and the build, one after another                     |
 
-These six are all there is in [`mise.toml`](../mise.toml). To run one step of the check: `prek run --all-files`, `pnpm -r typecheck`, `pnpm --dir apps/android typecheck`, `pnpm exec vitest run` or `pnpm --filter @workstation/web build`. The check keeps its temporary files in `/tmp`, which is small and has a limit for each user: when several checkouts are tested at once, set `TMPDIR` to a short folder on the disk, as a merge does.
+These seven are all there is in [`mise.toml`](../mise.toml). Started by an agent, `dev:website` goes on in the background, as Astro does then: `pnpm --filter @workstation/website exec astro dev stop` ends it. To run one step of the check: `prek run --all-files`, `pnpm -r typecheck`, `pnpm --dir apps/android typecheck`, `pnpm exec vitest run` or `pnpm --filter @workstation/web build`. The check keeps its temporary files in `/tmp`, which is small and has a limit for each user: when several checkouts are tested at once, set `TMPDIR` to a short folder on the disk, as a merge does.
 
 ### Tests
 
