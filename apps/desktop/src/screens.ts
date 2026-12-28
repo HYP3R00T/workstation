@@ -9,6 +9,10 @@ export const looking: Screen = {
   busy: { text: "Opening" },
 };
 
+/** The README and the notes of every release say the same. */
+const ALPHA =
+  "Workstation is an early alpha. It changes often and things will break. It is used daily on one Linux computer (Arch); other systems are barely tested. Try it, but do not depend on it yet.";
+
 /** Without `size` this app came without the package it could install. */
 export const missing = (size: number | undefined): Screen =>
   size === undefined
@@ -20,6 +24,7 @@ export const missing = (size: number | undefined): Screen =>
     : {
         title: "Install Workstation",
         text: `It works in the background on this computer, also when this window is closed. It goes in your home folder and needs no password. The download is ${Math.round(size / 1e6)} MB.`,
+        note: ALPHA,
         button: { label: "Install", deed: "install" },
       };
 

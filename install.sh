@@ -106,6 +106,7 @@ main() {
   trap 'rm -rf "${work:?}"' EXIT
   trap 'exit 1' HUP INT TERM
 
+  say "Workstation is an early alpha: it changes often, and things will break. Do not depend on it yet."
   say "Downloading Workstation $version…"
   curl -fL --progress-bar -o "$work/$file" "$from/$file" || stop "The download did not come. Nothing was installed."
   curl -fsSL -o "$work/SHA256SUMS" "$from/SHA256SUMS" || stop "The checksums did not come. Nothing was installed."

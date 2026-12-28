@@ -3,8 +3,10 @@
 
 import type { AboutInfo, Licence } from "@workstation/protocol";
 import {
+  Badge,
   Button,
   FilterBox,
+  Hint,
   Section,
   SettingsGroup,
   SettingsRow,
@@ -40,7 +42,15 @@ export function AboutPage() {
       <header className="flex items-center gap-4">
         <Logo size={48} />
         <div>
-          <h2 className="text-xl font-semibold">Workstation</h2>
+          <h2 className="flex items-center gap-2 text-xl font-semibold">
+            Workstation
+            <Hint
+              label="It changes often and things will break. Do not depend on it yet."
+              render={<Badge variant="secondary" />}
+            >
+              Alpha
+            </Hint>
+          </h2>
           <p className="text-sm text-muted-foreground">
             One place for your agents, projects and studios.
           </p>

@@ -93,6 +93,8 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
           COMMIT: ${{ steps.version.outputs.commit }}
+          # The README and the first screen of the desktop app say the same.
+          ALPHA: "> **Alpha.** Workstation is an early alpha. It changes often and things will break. It is used daily on one Linux computer (Arch); other systems are barely tested. Try it, but do not depend on it yet."
         run: |
           mkdir about
           if [[ $VERSION == *-dev.* ]]; then
@@ -103,6 +105,8 @@ jobs:
             git cliff "${last:-6d12025}..HEAD" --tag-pattern '^v[0-9]+\.[0-9]+\.[0-9]+$' --output about/notes.md
           fi
           [ -s about/notes.md ] || echo "Changes inside only." > about/notes.md
+          printf '%s\n\n%s\n' "$ALPHA" "$(cat about/notes.md)" > about/notes.md.new
+          mv about/notes.md.new about/notes.md
           cat about/notes.md
           # An app built from one of these commits knows that this release is for it.
           git rev-list --max-count=5000 "$COMMIT" | cut -c1-12 |

@@ -5,6 +5,8 @@
 export type Screen = {
   title: string;
   text: string;
+  /** What to know before pressing the button. */
+  note?: string;
   /** For the owner to run in a terminal. */
   commands?: string[];
   /** What went wrong, and what to do. */

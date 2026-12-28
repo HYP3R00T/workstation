@@ -54,6 +54,13 @@ pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+#note {
+  margin-top: 16px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--track);
+  color: var(--text);
+}
 #problem {
   width: 100%;
   margin-top: 16px;
