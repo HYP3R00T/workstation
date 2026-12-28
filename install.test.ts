@@ -16,7 +16,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, beforeEach, test } from "vitest";
-import { fenceHelp, windowHelp } from "./packages/protocol/src/fence-help.ts";
+import {
+  fenceHelp,
+  windowHelp,
+} from "./packages/protocol/src/computer/fence-help.ts";
 
 /** It is for Linux on x86-64. */
 const skip = process.platform !== "linux" || process.arch !== "x64";

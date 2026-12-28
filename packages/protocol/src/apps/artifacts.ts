@@ -1,7 +1,7 @@
 // Artifacts: pages an agent makes for the person to look at and talk about, such as a mock-up or a few slides, kept
 // apart from the project's own files. The design is docs/designs/artifacts.md.
 import { z } from "zod";
-import { ConversationId } from "./base.ts";
+import { ConversationId } from "../base.ts";
 
 export const ArtifactVersion = z.object({
   n: z.number().int().min(1),

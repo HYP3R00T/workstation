@@ -7,7 +7,7 @@ import {
   provenance,
   QueuedMessage,
   trustOf,
-} from "./index.ts";
+} from "../index.ts";
 
 test("trust follows the source: only the owner is trusted as the owner", () => {
   assert.equal(trustOf({ kind: "owner" }), "owner");

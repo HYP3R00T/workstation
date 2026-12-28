@@ -1,6 +1,6 @@
 // Studios: the apps the owner adds to Workstation.
 import { z } from "zod";
-import { AbilityCard } from "./ability.ts";
+import { AbilityCard } from "../agents/ability.ts";
 import { WidgetInfo } from "./widgets.ts";
 
 /** One of a studio's settings, with its value. A secret says only whether it is given. */

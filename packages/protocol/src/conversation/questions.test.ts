@@ -6,7 +6,7 @@ import {
   questionKey,
   SaveQuestion,
   Workspace,
-} from "./index.ts";
+} from "../index.ts";
 
 const question: AskQuestion = {
   title: "Ship it?",

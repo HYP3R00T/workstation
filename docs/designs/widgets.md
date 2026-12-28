@@ -1,6 +1,6 @@
 # Widgets
 
-A widget is a card on Home or on a project's page. All are shown in the same way, whoever made them: `packages/protocol/src/widgets.ts` describes one, and `apps/web/src/features/apps/widgets` keeps the list and draws the frame.
+A widget is a card on Home or on a project's page. All are shown in the same way, whoever made them: `packages/protocol/src/apps/widgets.ts` describes one, and `apps/web/src/features/apps/widgets` keeps the list and draws the frame.
 
 - **Files** in the `widgets/` folder of the owner's. Workstation puts its own there too, such as Usage and Git activity, so an agent changes those as it changes one it wrote, without touching Workstation's code: see [One file](#one-file).
 - **A studio's** are named in its `studio.json`: a file in its folder ([A studio's file](#a-studios-file)), or drawn by its web part with `ctx.widgets.add(id, component)`.

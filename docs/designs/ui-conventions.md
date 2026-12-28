@@ -108,7 +108,7 @@ Three levels only: `text-foreground` for content and names, `text-foreground/80`
 
 A selected row has the raised fill, hover the same fill weaker, keyboard focus the ring, and a disabled control half the opacity. A toggle shows its state with a raised fill and `aria-pressed`.
 
-Every theme meets WCAG AA: 4.5:1 for text and 3:1 for the accent, the focus ring and status colours. `themeTokens` raises colours that fall short, in the owner's themes too, and `packages/protocol/src/themes.test.ts` checks every built-in theme with every accent.
+Every theme meets WCAG AA: 4.5:1 for text and 3:1 for the accent, the focus ring and status colours. `themeTokens` raises colours that fall short, in the owner's themes too, and `packages/protocol/src/settings/themes.test.ts` checks every built-in theme with every accent.
 
 ## Quick
 

@@ -1,7 +1,7 @@
 // What happens on the machine: live tasks, the Inbox, the activity log and Durable's reports.
 
 import { z } from "zod";
-import { ConversationId } from "./base.ts";
+import { ConversationId } from "../base.ts";
 
 /** `GET /api/workspace`, and the `workspace` event whenever it changes. Lists are oldest first. */
 /**

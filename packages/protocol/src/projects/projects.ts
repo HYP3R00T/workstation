@@ -1,8 +1,8 @@
 // Projects and their sections.
 
 import { z } from "zod";
-import { Folders, Instructions, Name } from "./base.ts";
-import { ModelRef } from "./models.ts";
+import { Folders, Instructions, Name } from "../base.ts";
+import { ModelRef } from "../models/models.ts";
 
 /** The icons a project can wear. The web app draws each with the lucide icon of that name. */
 export const PROJECT_ICONS = [

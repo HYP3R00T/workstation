@@ -1,7 +1,7 @@
 // What models cost: tokens, money and the limits of subscriptions.
 
 import { z } from "zod";
-import { WorkKind } from "./work.ts";
+import { WorkKind } from "../agents/work.ts";
 
 /** Tokens and cost, as the providers report them. Cost is in US dollars, from the model catalogue's prices. */
 export const Usage = z.object({

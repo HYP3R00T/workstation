@@ -1,7 +1,7 @@
 // Widgets: the cards of Home and of a project's page. Those in the owner's folder, which Workstation puts its own in too,
 // and those a studio brings are told of and drawn in the same way. The design is docs/designs/widgets.md.
 import { z } from "zod";
-import { ConversationId } from "./base.ts";
+import { ConversationId } from "../base.ts";
 
 /** Its width in twelfths of the page, and the rows it may be high: it is as high as what it shows, up to that. */
 export const WidgetSize = z.tuple([

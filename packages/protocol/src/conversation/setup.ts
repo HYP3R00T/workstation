@@ -1,10 +1,10 @@
 // What a conversation is told and has: its instruction layers, the prompt taken apart, and its setup.
 
 import { z } from "zod";
-import { AgentState } from "./agent-defs.ts";
-import { InstructionSection } from "./personalization.ts";
-import { FolderFile, SkillState } from "./skills.ts";
-import { ToolGroup, ToolState } from "./tools.ts";
+import { AgentState } from "../agents/agent-defs.ts";
+import { InstructionSection } from "../agents/personalization.ts";
+import { FolderFile, SkillState } from "../agents/skills.ts";
+import { ToolGroup, ToolState } from "../agents/tools.ts";
 
 /**
  * One part of a conversation's instructions, in the order the agent gets them. "workstation" (the base), "profile"

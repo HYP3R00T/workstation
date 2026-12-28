@@ -1,7 +1,7 @@
 // The coordinators' notes, and the changes to them that agents suggest.
 
 import { z } from "zod";
-import { ConversationId } from "./base.ts";
+import { ConversationId } from "../base.ts";
 
 /**
  * A note a coordinator keeps between conversations: Athena's own (`scope` "global") or a project coordinator's (the

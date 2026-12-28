@@ -14,7 +14,7 @@ Athena and a coordinator never wait, so that the owner can always reach them. Wh
 
 ## Who said what
 
-Every message carries who sent it, how far it is trusted and why it arrived, so another agent's request is never taken for the owner's approval (`packages/protocol/src/provenance.ts`, `apps/core/src/base/provenance/envelope.ts`).
+Every message carries who sent it, how far it is trusted and why it arrived, so another agent's request is never taken for the owner's approval (`packages/protocol/src/conversation/provenance.ts`, `apps/core/src/base/provenance/envelope.ts`).
 
 | Sent by                                        | Trust    |
 | ---------------------------------------------- | -------- |

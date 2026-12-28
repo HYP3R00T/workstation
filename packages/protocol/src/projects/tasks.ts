@@ -1,6 +1,6 @@
 // What the owner decided to do and what they parked for later: one list, kept by Core, for them and their assistant.
 import { z } from "zod";
-import { ConversationId } from "./base.ts";
+import { ConversationId } from "../base.ts";
 
 /** `task`: decided. `idea`: parked for later, without a date. */
 export const TaskKind = z.enum(["task", "idea"]);

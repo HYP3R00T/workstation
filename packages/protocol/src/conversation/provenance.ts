@@ -3,7 +3,7 @@
 // Core decides all three; nothing a client or a model sends can set them. The design note is
 // docs/designs/athena-and-projects.md.
 import { z } from "zod";
-import { AnsweredBy } from "./sign-in.ts";
+import { AnsweredBy } from "../access/sign-in.ts";
 
 /**
  * Who sent a message: the owner, another agent (a coordinator, a parent, a worker), Core itself, a schedule, or a

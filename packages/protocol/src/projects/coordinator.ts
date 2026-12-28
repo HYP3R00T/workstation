@@ -1,8 +1,11 @@
 // Athena's profile: her name, her look and the owner's words for her.
 
 import { z } from "zod";
-import { Instructions } from "./base.ts";
-import { InstructionSection, mergeSections } from "./personalization.ts";
+import {
+  InstructionSection,
+  mergeSections,
+} from "../agents/personalization.ts";
+import { Instructions } from "../base.ts";
 import { ProjectColor } from "./projects.ts";
 
 /** The coordinator's avatar: the seed of a DiceBear "gaze" face, which the web app draws. The same seed is always the same face. */

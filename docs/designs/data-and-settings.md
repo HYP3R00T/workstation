@@ -82,7 +82,7 @@ It is in the machine folder and not under `~/.local/share`, because the fence ca
 
 ## Settings
 
-Every setting is declared once in `packages/protocol/src/settings.ts`: its title, description, kind, default, and
+Every setting is declared once in `packages/protocol/src/settings/settings.ts`: its title, description, kind, default, and
 
 - `place`: this browser or the machine.
 - `scopes`: the levels that may set it. The most specific level that says something wins: conversation, project, machine.

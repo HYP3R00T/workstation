@@ -1,8 +1,8 @@
 // Questions an agent asks the owner, and their answers.
 
 import { z } from "zod";
-import { ConversationId } from "./base.ts";
-import { AnsweredBy } from "./sign-in.ts";
+import { AnsweredBy } from "../access/sign-in.ts";
+import { ConversationId } from "../base.ts";
 
 /** One choice in a question, with the agent's argument for it. */
 export const AskOption = z.object({

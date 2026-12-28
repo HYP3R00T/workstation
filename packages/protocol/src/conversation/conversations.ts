@@ -1,8 +1,8 @@
 // Conversations in the lists, and what a client asks of one: create, change, send, fork, summarize and reset.
 
 import { z } from "zod";
-import { ConversationId, EntryNumber, Instructions, Name } from "./base.ts";
-import { AnswerLength, ModelControls, ModelRef } from "./models.ts";
+import { ConversationId, EntryNumber, Instructions, Name } from "../base.ts";
+import { AnswerLength, ModelControls, ModelRef } from "../models/models.ts";
 import { Attachments, SendMode, saysSomething } from "./transcript.ts";
 
 /** A conversation: in a section of a project, or on its own. The coordinator is on its own too. */

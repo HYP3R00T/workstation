@@ -1,7 +1,7 @@
 // The work ledger: one row for each piece of work handed out.
 
 import { z } from "zod";
-import { ConversationId } from "./base.ts";
+import { ConversationId } from "../base.ts";
 
 /**
  * `GET /api/usage/breakdown`: the store's spend, split by project (conversations in none, and deleted ones, apart) and

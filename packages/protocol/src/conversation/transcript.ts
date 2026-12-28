@@ -1,12 +1,12 @@
 // A conversation as clients see it: its items, page by page, and what runs now.
 
 import { z } from "zod";
-import { EntryNumber, Text } from "./base.ts";
+import { StudioSelection } from "../apps/studios.ts";
+import { EntryNumber, Text } from "../base.ts";
+import { UsageSummary } from "../models/usage.ts";
 import { CardAnswer } from "./cards.ts";
 import { Provenance } from "./provenance.ts";
 import { AskQuestion } from "./questions.ts";
-import { StudioSelection } from "./studios.ts";
-import { UsageSummary } from "./usage.ts";
 
 export const AssistantBlock = z.discriminatedUnion("type", [
   z.object({

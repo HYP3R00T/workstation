@@ -12,8 +12,8 @@ const MAX_LINES = 600;
 const LONG = new Set([
   "apps/web/src/features/window/gallery/examples.tsx",
   "apps/web/src/features/pages/home/pixel-city.ts",
-  "packages/protocol/src/settings.ts",
-  "packages/protocol/src/themes.ts",
+  "packages/protocol/src/settings/settings.ts",
+  "packages/protocol/src/settings/themes.ts",
   "packages/ui/src/ui/sidebar.tsx",
 ]);
 
