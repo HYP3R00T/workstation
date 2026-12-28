@@ -24,7 +24,7 @@ export default function activate(ctx: StudioWebContext) {
     const [chosen, setChosen] = useState<number>();
     /** A tick shows at the press; the list that comes back takes its place. */
     const [ticked, setTicked] = useState<{ id: number; done: boolean }>();
-    // biome-ignore lint/correctness/useExhaustiveDependencies: a new list is the trigger
+    // A new list is the trigger.
     useEffect(() => setTicked(undefined), [items]);
     const item = items?.find(({ id }) => id === chosen);
 
