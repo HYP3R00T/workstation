@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { commandWith, fillJson, fillText, parseSteps } from "./steps.ts";
+import { commandWith, fillJson, fillText } from "./step-values.ts";
+import { parseSteps } from "./steps.ts";
 
 const problem = (text: string, input: string[] = []) => {
   const steps = parseSteps(text, input);

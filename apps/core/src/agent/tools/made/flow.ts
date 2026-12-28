@@ -3,115 +3,32 @@
 // While a step works this call sleeps. When it wakes, also after a restart, it goes through the steps again from the
 // first; those that ended give back what they gave, so nothing but the file needs to be kept.
 import type { RunStep } from "@workstation/protocol";
-import { given } from "../../../base/shared/given.ts";
 import type { Context } from "../../../models/engine/chord-context.ts";
 import type { JsonValue } from "../../../models/engine/chord-json.ts";
 import type {
   JsonObject,
-  NestedToolExecutionResult,
   TaskId,
   ToolExecutionApi,
   ToolRegistration,
 } from "../../../models/engine/durable.ts";
 import { hasOpenQuestions } from "../agent/child.ts";
-import {
-  commandWith,
-  fillJson,
-  fillText,
-  type Gave,
-  type Known,
-  type Step,
-} from "./steps.ts";
+import { callOf, gaveBy, verdictOf, words } from "./step-calls.ts";
+import type { Gave } from "./step-values.ts";
+import type { Step } from "./steps.ts";
 
 type Outcome = Awaited<ReturnType<ToolRegistration["execute"]>>;
+type Ended = Awaited<ReturnType<Flow["call"]>>["result"];
+/** Whether the run goes on with the next step, or with what `index` says now: the same step or an earlier one. */
+type Then = "next" | "again";
 
 /** How often a step that may run twice does so after restarts, before the owner is asked. */
 const MOST_AGAIN = 3;
 /** How much of what a step gave the report of a run that stopped holds. */
 const MOST_SHOWN = 1500;
+const SAID_NOTHING = "It failed and said nothing.";
 
 const cut = (text: string, most: number) =>
   text.length > most ? `${text.slice(0, most)}\n…` : text;
-
-const words = (value: JsonValue | undefined): string =>
-  typeof value === "string" ? value : JSON.stringify(value);
-
-/** What a step calls: a tool of the conversation, and its input. */
-function callOf(
-  step: Step,
-  known: Known,
-  before: Gave | undefined,
-): { name: string; args: JsonObject } {
-  if (step.kind === "command")
-    return {
-      name: "bash",
-      args: {
-        command: commandWith(step.body, known),
-        ...given({ timeout: step.timeout }),
-      },
-    };
-  if (step.kind === "tool")
-    return {
-      name: step.tool ?? "",
-      args: fillJson(JSON.parse(step.body || "{}"), known) as JsonObject,
-    };
-  const task = [
-    fillText(step.body, known),
-    ...(known.feedback === "" || /\{\{\s*feedback\s*\}\}/.test(step.body)
-      ? []
-      : [
-          ...(before === undefined
-            ? []
-            : [`Your earlier answer:\n${before.text}`]),
-          `What must change:\n${known.feedback}`,
-        ]),
-    step.back === undefined
-      ? "Your answer is handed on as it is: write only what was asked for, with no report around it."
-      : `You check this work. End with the line "Verdict: pass", or with "Verdict: back" when it must change: then say what, as all you wrote goes back to whoever did it.`,
-  ].join("\n\n");
-  return {
-    name: "agent",
-    args: {
-      task,
-      ...given({ agent: step.as, model: step.model, effort: step.effort }),
-    },
-  };
-}
-
-/** What a call gave, in words and as a value. */
-function gaveBy({
-  structuredOutput: value,
-  diagnostics,
-}: NestedToolExecutionResult): Gave {
-  if (value === undefined)
-    return {
-      text: diagnostics.map(({ message }) => message).join("\n"),
-      value: "",
-    };
-  // A command's value is what it printed.
-  const printed =
-    typeof value === "object" &&
-    value !== null &&
-    "exitCode" in value &&
-    "output" in value
-      ? value.output
-      : undefined;
-  const text = (
-    Array.isArray(value)
-      ? value.map((block) =>
-          typeof block === "object" && block !== null && "text" in block
-            ? String(block.text)
-            : "",
-        )
-      : [words(printed ?? value)]
-  )
-    .join("")
-    .trim();
-  return { text, value: printed === undefined ? value : text };
-}
-
-const verdictOf = (text: string): string | undefined =>
-  [...text.matchAll(/\bverdict\W+(pass|back)\b/gi)].at(-1)?.[1]?.toLowerCase();
 
 /** Thrown to let the call sleep until a step's call ends. */
 class Sleep {
@@ -128,26 +45,247 @@ class Stop {
   }
 }
 
-export async function runSteps(
+export function runSteps(
   steps: readonly Step[],
   input: Readonly<Record<string, unknown>>,
   api: ToolExecutionApi,
   context: Context,
 ): Promise<Outcome> {
-  const view: RunStep[] = steps.map(({ name, kind }) => ({
-    name,
-    kind,
-    state: "waiting",
-    tries: 0,
-  }));
-  const gave: Record<string, Gave> = {};
-  const backs = new Map<string, number>();
-  let feedback: { to: string; text: string } | undefined;
-  let calls = 0;
+  return new Flow(steps, input, api, context).run();
+}
+
+/** One run through the steps. */
+class Flow {
+  readonly #steps: readonly Step[];
+  readonly #input: Readonly<Record<string, unknown>>;
+  readonly #api: ToolExecutionApi;
+  readonly #context: Context;
+  /** The steps as the owner sees them. */
+  readonly #view: RunStep[];
+  readonly #gave: Record<string, Gave> = {};
+  /** How often each step that checks sent the work back. */
+  readonly #backs = new Map<string, number>();
+  #feedback: { to: string; text: string } | undefined;
+  #calls = 0;
+  #index = 0;
+  /** How often the step was made again after a restart. */
+  #again = 0;
+  /** The person said yes to the step. */
+  #agreed = false;
+
+  constructor(
+    steps: readonly Step[],
+    input: Readonly<Record<string, unknown>>,
+    api: ToolExecutionApi,
+    context: Context,
+  ) {
+    this.#steps = steps;
+    this.#input = input;
+    this.#api = api;
+    this.#context = context;
+    this.#view = steps.map(({ name, kind }) => ({
+      name,
+      kind,
+      state: "waiting",
+      tries: 0,
+    }));
+  }
+
+  async run(): Promise<Outcome> {
+    try {
+      for (;;) {
+        const step = this.#steps[this.#index];
+        const at = this.#view[this.#index];
+        if (step === undefined || at === undefined) break;
+        if ((await this.#take(step, at)) === "again") continue;
+        if (this.#feedback?.to === step.name) this.#feedback = undefined;
+        this.#again = 0;
+        this.#agreed = false;
+        at.state = "done";
+        this.#index++;
+      }
+    } catch (end) {
+      if (end instanceof Sleep) {
+        await this.#api.details(this.#shown(), this.#context);
+        return { kind: "wait", on: [end.on], policy: "allSettled" };
+      }
+      if (end instanceof Stop) return this.#stopped(end.why);
+      throw end;
+    }
+    const last = this.#gave[this.#steps.at(-1)?.name ?? ""];
+    return {
+      output: [{ type: "text", text: last?.text || "Done." }],
+      details: this.#shown(),
+    };
+  }
+
+  /** Takes one step: asks first where it says so, makes its call and looks at what came of it. */
+  async #take(step: Step, at: RunStep): Promise<Then> {
+    const next = this.#callOf(step);
+    if (step.ask !== undefined && !this.#agreed) {
+      const said = await this.#askBefore(step, step.ask, at, next.args);
+      if (said === "again") return said;
+      this.#agreed = true;
+    }
+    at.state = "working";
+    at.tries++;
+    const { result, ms } = await this.call(at, next.name, next.args);
+    at.ms = (at.ms ?? 0) + ms;
+    const child = (result.details as { conversationId?: number } | undefined)
+      ?.conversationId;
+    if (typeof child === "number") at.conversationId = child;
+    const got = gaveBy(result);
+    const then = result.diagnostics.some(({ code }) => code === "interrupted")
+      ? await this.#afterCutOff(step, at, got)
+      : step.kind === "agent"
+        ? await this.#afterAgent(step, at, result, got)
+        : this.#afterCall(step, at, result, got);
+    if (then === "next") this.#gave[step.name] = got;
+    return then;
+  }
+
+  #callOf(step: Step): ReturnType<typeof callOf> {
+    const { to, text } = this.#feedback ?? {};
+    const known = {
+      input: this.#input,
+      gave: this.#gave,
+      feedback: to === step.name ? (text ?? "") : "",
+    };
+    try {
+      return callOf(step, known, this.#gave[step.name]);
+    } catch (error) {
+      throw new Stop(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  /** The person's yes to a step. Words of their own say what to change, and send the work back. */
+  async #askBefore(
+    step: Step,
+    title: string,
+    at: RunStep,
+    args: JsonObject,
+  ): Promise<Then> {
+    const said = await this.#ask(at, {
+      title,
+      // All of it, however long: the yes is for this.
+      message:
+        step.kind === "command"
+          ? String(args.command)
+          : Object.entries(args)
+              .map(([key, value]) => `${key}: ${words(value)}`)
+              .join("\n"),
+      kind: "single",
+      options: [
+        { id: "yes", label: "Yes, go on" },
+        { id: "no", label: "No, stop here" },
+      ],
+      ...(step.back === undefined ? {} : { allowOther: true }),
+    });
+    if (said === "no") throw new Stop("The person said no.");
+    if (said === "yes") return "next";
+    this.#sendBack(step, String(said));
+    return "again";
+  }
+
+  /** A restart cut the call off, and nobody knows how far it came. */
+  async #afterCutOff(step: Step, at: RunStep, got: Gave): Promise<Then> {
+    if (step.repeat && ++this.#again <= MOST_AGAIN) return "again";
+    const said = await this.#ask(at, {
+      title: `A restart cut off ${step.name}. Run it again?`,
+      message: `It may have done its work already.\n\n${got.text}`,
+      kind: "single",
+      options: [
+        { id: "again", label: "Run it again" },
+        { id: "done", label: "It is done, go on" },
+        { id: "stop", label: "Stop here" },
+      ],
+    });
+    if (said === "stop") throw new Stop("The person stopped it.");
+    return said === "again" ? "again" : "next";
+  }
+
+  async #afterAgent(
+    step: Step,
+    at: RunStep,
+    { isError }: Ended,
+    got: Gave,
+  ): Promise<Then> {
+    if (isError) throw new Stop(got.text);
+    const verdict = step.back === undefined ? undefined : verdictOf(got.text);
+    if (verdict === undefined && hasOpenQuestions(got.text)) {
+      const said = await this.#ask(at, {
+        title: `${step.name} has a question`,
+        message: got.text,
+        kind: "text",
+      });
+      this.#feedback = {
+        to: step.name,
+        text: `The person answers your questions: ${String(said)}`,
+      };
+      this.#gave[step.name] = got;
+      return "again";
+    }
+    if (step.back === undefined || verdict === "pass") return "next";
+    return this.#failedCheck(step, at, got.text);
+  }
+
+  #afterCall(
+    step: Step,
+    at: RunStep,
+    { isError, structuredOutput }: Ended,
+    got: Gave,
+  ): Then {
+    if (!isError) return "next";
+    // One that never ran found nothing wrong with the work.
+    if (step.back === undefined || structuredOutput === undefined)
+      throw new Stop(got.text || SAID_NOTHING);
+    return this.#failedCheck(step, at, got.text || SAID_NOTHING);
+  }
+
+  #failedCheck(step: Step, at: RunStep, text: string): Then {
+    this.#agreed = false;
+    this.#sendBack(step, text);
+    at.state = "back";
+    return "again";
+  }
+
+  /** Sends the work back to an earlier step, where the run goes on. */
+  #sendBack(step: Step, text: string): void {
+    const to = this.#steps.findIndex((item) => item.name === step.back);
+    const times = (this.#backs.get(step.name) ?? 0) + 1;
+    this.#backs.set(step.name, times);
+    if (times > step.most)
+      throw new Stop(
+        `It sent the work back ${step.most} times and still finds:\n${text}`,
+      );
+    for (const item of this.#view.slice(to)) item.state = "waiting";
+    this.#feedback = { to: step.back ?? "", text };
+    this.#index = to;
+  }
+
+  /** Puts a question to the person and returns what they said. Without a yes or an answer the run stops. */
+  async #ask(at: RunStep, question: JsonObject): Promise<JsonValue> {
+    at.state = "asking";
+    const { result } = await this.call(at, "ask_human", question);
+    const said = result.details as
+      | { outcome?: string; value?: JsonValue; note?: string }
+      | undefined;
+    if (said?.outcome === "answered" && said.value !== undefined)
+      return said.value;
+    throw new Stop(
+      result.isError
+        ? `It needs the person here, and could not ask: ${gaveBy(result).text}`
+        : said?.outcome === "discuss"
+          ? "The person wrote in the chat instead of answering: end your turn and read it."
+          : "The person declined.",
+    );
+  }
 
   /** Makes a call, or finds it when it was made already, and returns what it gave once it has ended. */
-  const call = async (at: RunStep, name: string, args: JsonObject) => {
-    const key = `${at.name}-${++calls}`;
+  async call(at: RunStep, name: string, args: JsonObject) {
+    const api = this.#api;
+    const context = this.#context;
+    const key = `${at.name}-${++this.#calls}`;
     // As it was made first: a later version of Workstation may word a task in another way.
     const kept = await api.memo<JsonObject>(`args:${key}`, args, context);
     const since = await api.memo(`from:${key}`, api.now(), context);
@@ -164,168 +302,23 @@ export async function runSteps(
     const result = await made.result(context);
     const ended = await api.memo(`to:${key}`, api.now(), context);
     return { result, ms: ended - since };
-  };
+  }
 
-  /** Puts a question to the person and returns what they said. Without a yes or an answer the run stops. */
-  const ask = async (at: RunStep, question: JsonObject): Promise<JsonValue> => {
-    at.state = "asking";
-    const { result } = await call(at, "ask_human", question);
-    const said = result.details as
-      | { outcome?: string; value?: JsonValue; note?: string }
-      | undefined;
-    if (said?.outcome === "answered" && said.value !== undefined)
-      return said.value;
-    throw new Stop(
-      result.isError
-        ? `It needs the person here, and could not ask: ${gaveBy(result).text}`
-        : said?.outcome === "discuss"
-          ? "The person wrote in the chat instead of answering: end your turn and read it."
-          : "The person declined.",
-    );
-  };
-
-  /** Sends the work back to an earlier step. Returns where to go on. */
-  const sendBack = (step: Step, text: string): number => {
-    const to = steps.findIndex((item) => item.name === step.back);
-    const times = (backs.get(step.name) ?? 0) + 1;
-    backs.set(step.name, times);
-    if (times > step.most)
-      throw new Stop(
-        `It sent the work back ${step.most} times and still finds:\n${text}`,
-      );
-    for (const item of view.slice(to)) item.state = "waiting";
-    feedback = { to: step.back ?? "", text };
-    return to;
-  };
-
-  // Without fields that are undefined, which Durable does not keep.
-  const shown = (): JsonValue => JSON.parse(JSON.stringify({ steps: view }));
-  let index = 0;
-  let again = 0;
-  let agreed = false;
-  try {
-    for (;;) {
-      const step = steps[index];
-      const at = view[index];
-      if (step === undefined || at === undefined) break;
-      const known: Known = {
-        input,
-        gave,
-        feedback: feedback?.to === step.name ? feedback.text : "",
-      };
-      let next: ReturnType<typeof callOf>;
-      try {
-        next = callOf(step, known, gave[step.name]);
-      } catch (error) {
-        throw new Stop(error instanceof Error ? error.message : String(error));
-      }
-      if (step.ask !== undefined && !agreed) {
-        const said = await ask(at, {
-          title: step.ask,
-          // All of it, however long: the yes is for this.
-          message:
-            step.kind === "command"
-              ? String(next.args.command)
-              : Object.entries(next.args)
-                  .map(([key, value]) => `${key}: ${words(value)}`)
-                  .join("\n"),
-          kind: "single",
-          options: [
-            { id: "yes", label: "Yes, go on" },
-            { id: "no", label: "No, stop here" },
-          ],
-          ...(step.back === undefined ? {} : { allowOther: true }),
-        });
-        if (said === "no") throw new Stop("The person said no.");
-        // Their own words say what to change.
-        if (said !== "yes") {
-          index = sendBack(step, String(said));
-          continue;
-        }
-        agreed = true;
-      }
-      at.state = "working";
-      at.tries++;
-      const { result, ms } = await call(at, next.name, next.args);
-      at.ms = (at.ms ?? 0) + ms;
-      const child = (result.details as { conversationId?: number } | undefined)
-        ?.conversationId;
-      if (typeof child === "number") at.conversationId = child;
-      const got = gaveBy(result);
-
-      // A restart cut it off, and nobody knows how far it came.
-      if (result.diagnostics.some(({ code }) => code === "interrupted")) {
-        if (step.repeat && ++again <= MOST_AGAIN) continue;
-        const said = await ask(at, {
-          title: `A restart cut off ${step.name}. Run it again?`,
-          message: `It may have done its work already.\n\n${got.text}`,
-          kind: "single",
-          options: [
-            { id: "again", label: "Run it again" },
-            { id: "done", label: "It is done, go on" },
-            { id: "stop", label: "Stop here" },
-          ],
-        });
-        if (said === "again") continue;
-        if (said === "stop") throw new Stop("The person stopped it.");
-      } else if (step.kind === "agent") {
-        if (result.isError) throw new Stop(got.text);
-        const verdict =
-          step.back === undefined ? undefined : verdictOf(got.text);
-        if (verdict === undefined && hasOpenQuestions(got.text)) {
-          const said = await ask(at, {
-            title: `${step.name} has a question`,
-            message: got.text,
-            kind: "text",
-          });
-          feedback = {
-            to: step.name,
-            text: `The person answers your questions: ${String(said)}`,
-          };
-          gave[step.name] = got;
-          continue;
-        }
-        if (step.back !== undefined && verdict !== "pass") {
-          agreed = false;
-          index = sendBack(step, got.text);
-          at.state = "back";
-          continue;
-        }
-      } else if (result.isError) {
-        // One that never ran found nothing wrong with the work.
-        if (step.back === undefined || result.structuredOutput === undefined)
-          throw new Stop(got.text || "It failed and said nothing.");
-        agreed = false;
-        index = sendBack(step, got.text || "It failed and said nothing.");
-        at.state = "back";
-        continue;
-      }
-      gave[step.name] = got;
-      if (feedback?.to === step.name) feedback = undefined;
-      again = 0;
-      agreed = false;
-      at.state = "done";
-      index++;
-    }
-  } catch (end) {
-    if (end instanceof Sleep) {
-      await api.details(shown(), context);
-      return { kind: "wait", on: [end.on], policy: "allSettled" };
-    }
-    if (!(end instanceof Stop)) throw end;
-    const at = view[index];
+  #stopped(why: string): Outcome {
+    const at = this.#view[this.#index];
     if (at !== undefined) at.state = "failed";
-    const so = steps.flatMap(({ name }) =>
-      gave[name] === undefined
+    const so = this.#steps.flatMap(({ name }) => {
+      const gave = this.#gave[name];
+      return gave === undefined
         ? []
-        : [`## ${name}\n${cut(gave[name].text, MOST_SHOWN)}`],
-    );
+        : [`## ${name}\n${cut(gave.text, MOST_SHOWN)}`];
+    });
     return {
       output: [
         {
           type: "text",
           text: [
-            `Stopped at the step ${steps[index]?.name}. ${end.why}`,
+            `Stopped at the step ${this.#steps[this.#index]?.name}. ${why}`,
             ...(so.length === 0
               ? []
               : ["What the steps gave until then:", ...so]),
@@ -333,13 +326,12 @@ export async function runSteps(
         },
       ],
       isError: true,
-      details: shown(),
+      details: this.#shown(),
     };
   }
-  return {
-    output: [
-      { type: "text", text: gave[steps.at(-1)?.name ?? ""]?.text || "Done." },
-    ],
-    details: shown(),
-  };
+
+  /** Without fields that are undefined, which Durable does not keep. */
+  #shown(): JsonValue {
+    return JSON.parse(JSON.stringify({ steps: this.#view }));
+  }
 }
