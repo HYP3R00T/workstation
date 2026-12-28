@@ -1,5 +1,5 @@
 // A newer version, from its notice in the status bar and from Preferences, System: what is new in it, and Update, which
-// has Core fetch it, try it and move to it (apps/core/src/computer/machine/updates.ts).
+// has Core fetch it, try it and move to it (apps/core/src/install/running/updates.ts).
 import type { UpdateCheck } from "@workstation/protocol";
 import {
   Button,

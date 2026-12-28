@@ -1,4 +1,4 @@
-// Core as the systemd user service that Start at login writes (computer/machine/login-start.ts): what restarts it has to ask
+// Core as the systemd user service that Start at login writes (install/running/login-start.ts): what restarts it has to ask
 // systemd, so that it stays the service.
 import { execFileSync } from "node:child_process";
 import { existsSync, rmSync } from "node:fs";

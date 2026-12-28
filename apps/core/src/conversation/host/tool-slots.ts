@@ -8,11 +8,6 @@ import { workerDecisions } from "../../agent/tools/ask.ts";
 import { resolveHome } from "../../base/storage/home.ts";
 import { openFile } from "../../computer/machine/open-in.ts";
 import {
-  lastUpdate,
-  nextVersion,
-  startUpdate,
-} from "../../computer/machine/updates.ts";
-import {
   devAction,
   devFolder,
   mergeAction,
@@ -27,6 +22,11 @@ import {
   releaseStable,
   stableCandidate,
 } from "../../install/lifecycle/stable.ts";
+import {
+  lastUpdate,
+  nextVersion,
+  startUpdate,
+} from "../../install/running/updates.ts";
 import type { ConversationHost } from "../host.ts";
 import type { ConversationOptions } from "../options.ts";
 import {

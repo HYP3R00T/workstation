@@ -46,10 +46,7 @@ import { webIsOn } from "./base/storage/web-switch.ts";
 import { findNativePicker } from "./computer/files/native-picker.ts";
 import { findPathOpener } from "./computer/files/open-path.ts";
 import { Terminals } from "./computer/files/terminals.ts";
-import { Backups } from "./computer/machine/backups.ts";
 import { LoadHistory } from "./computer/machine/load.ts";
-import { ownLoginStart } from "./computer/machine/login-start.ts";
-import { Updates } from "./computer/machine/updates.ts";
 import { ActivityLog } from "./conversation/activity-log.ts";
 import { sweepArchives } from "./conversation/archive-sweep.ts";
 import { followed } from "./conversation/followed.ts";
@@ -57,6 +54,9 @@ import { ConversationHost } from "./conversation/host.ts";
 import type { CoreOptions, Discovery, RunningCore } from "./core-types.ts";
 import { createHandler } from "./http/handler.ts";
 import { Address } from "./http/listen.ts";
+import { Backups } from "./install/running/backups.ts";
+import { ownLoginStart } from "./install/running/login-start.ts";
+import { Updates } from "./install/running/updates.ts";
 import { CLAUDE_CODE } from "./models/claude-code/models.ts";
 import {
   followAccount,

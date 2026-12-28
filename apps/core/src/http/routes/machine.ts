@@ -12,12 +12,12 @@ import {
 } from "@workstation/protocol";
 import { RequestError } from "../../base/shared/errors.ts";
 import { given } from "../../base/shared/given.ts";
-import { aboutInfo } from "../../computer/machine/about.ts";
 import { findCommands } from "../../computer/machine/commands.ts";
 import { licences } from "../../computer/machine/licences.ts";
 import { findOpenInApps, openIn } from "../../computer/machine/open-in.ts";
 import { Programs } from "../../computer/machine/programs.ts";
 import { givenIn } from "../../conversation/host/recording.ts";
+import { aboutInfo } from "../../install/running/about.ts";
 import { signedInAs } from "../../safety/auth/auth.ts";
 import { room } from "../../safety/fence/room.ts";
 import { type Api, ownersYes } from "../router.ts";

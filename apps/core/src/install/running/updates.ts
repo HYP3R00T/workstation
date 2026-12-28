@@ -18,6 +18,7 @@ import {
   readJson,
 } from "../../base/storage/app.ts";
 import type { Home } from "../../base/storage/home.ts";
+import { type Finished, finished } from "../../computer/worktrees/finished.ts";
 import { lastLine } from "../../install/lifecycle/backup.ts";
 import { lockHeld } from "../../install/lifecycle/lock.ts";
 import {
@@ -28,7 +29,6 @@ import {
   noneYet,
   offered,
 } from "../../install/lifecycle/releases.ts";
-import { type Finished, finished } from "../worktrees/finished.ts";
 
 const NO_APP =
   "This Workstation runs from a folder of code, which does not update itself.";
