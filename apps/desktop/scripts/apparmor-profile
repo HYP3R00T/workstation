@@ -1,0 +1,10 @@
+# Ubuntu lets a program make user namespaces only with a permission like this one. The desktop app needs them for the
+# sandbox round its page. It names where `workstation` puts the app.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile workstation-desktop /home/*/.workstation/app/desktop/versions/*/workstation-desktop flags=(unconfined) {
+  userns,
+
+  include if exists <local/workstation-desktop>
+}

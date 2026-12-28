@@ -113,6 +113,10 @@ async function make(folder: string): Promise<void> {
   cpSync(join(HERE, "assets"), app, { recursive: true });
   if (values.dev) renameSync(join(app, "icon-dev.png"), join(app, "icon.png"));
   else rmSync(join(app, "icon-dev.png"));
+  cpSync(
+    join(HERE, "scripts", "apparmor-profile"),
+    join(folder, "resources", "apparmor-profile"),
+  );
   writeFileSync(
     join(app, "package.json"),
     JSON.stringify({

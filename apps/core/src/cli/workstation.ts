@@ -34,12 +34,14 @@ import {
   desktopDownload,
   installDesktop,
   installedDesktop,
+  NotOpened,
   openDesktop,
   removeDesktop,
   runningDesktop,
 } from "../install/lifecycle/desktop.ts";
 import { lockHeld } from "../install/lifecycle/lock.ts";
 import { memoryOf } from "../install/lifecycle/memory.ts";
+import { showOnScreen } from "../install/lifecycle/on-screen.ts";
 import {
   type Channel,
   channelOf,
@@ -373,7 +375,14 @@ async function desktop(what = "open"): Promise<void> {
         if (!(await askForDesktop("No desktop app found."))) return;
         if (!(await getDesktop())) return;
       }
-      await openDesktop(home, page);
+      try {
+        await openDesktop(home, page);
+      } catch (error) {
+        // Opened from the computer's applications, there is no terminal to say it in.
+        if (error instanceof NotOpened && !json && !process.stdout.isTTY)
+          await showOnScreen(error.help);
+        throw error;
+      }
       return say("Opened.", { pid: runningDesktop(home) });
     }
     case "close": {

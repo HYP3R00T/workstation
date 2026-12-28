@@ -15,6 +15,11 @@ import {
 import { basename, dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { PROTOCOL_VERSION } from "@workstation/protocol";
+import {
+  type FenceHelp,
+  helpText,
+  windowHelp,
+} from "@workstation/protocol/fence-help";
 import { needSystemProgram } from "../../base/shared/system-programs.ts";
 import {
   appAt,
@@ -25,6 +30,7 @@ import {
 } from "../../base/storage/app.ts";
 import { type Home, writePrivateFile } from "../../base/storage/home.ts";
 import { within } from "../../safety/fence/guard.ts";
+import { blockedHere } from "../../safety/fence/try.ts";
 import { fetchFile, type Report } from "./fetch-file.ts";
 import { allLeft, leftOf } from "./left.ts";
 import { alive } from "./swap.ts";
@@ -74,6 +80,15 @@ function openFolder(home: Home): string | undefined {
     : join(desktopOf(home).versions, basename(version));
 }
 
+/** The system does not let the app open, and the owner can change that. */
+export class NotOpened extends Error {
+  readonly help: FenceHelp;
+  constructor(help: FenceHelp) {
+    super(helpText(help));
+    this.help = help;
+  }
+}
+
 /** Opens the app, or brings its window to the front: a second start of it hands over to the first. */
 export async function openDesktop(home: Home, route?: string): Promise<void> {
   const part = installedDesktop(home);
@@ -97,6 +112,7 @@ export async function openDesktop(home: Home, route?: string): Promise<void> {
       stdio: "ignore",
     },
   );
+  // Where the system lets it make no sandbox, Chromium ends it before any of its own code runs.
   let failed: string | undefined;
   child.once("error", (error) => {
     failed = error.message;
@@ -106,6 +122,12 @@ export async function openDesktop(home: Home, route?: string): Promise<void> {
     await delay(100);
     if (runningDesktop(home) !== undefined) return;
     if (failed !== undefined || child.exitCode !== null) break;
+    if (child.signalCode !== null) {
+      const blocked = blockedHere();
+      if (blocked === undefined) break;
+      const profile = join(part.folder, "resources", "apparmor-profile");
+      throw new NotOpened(windowHelp(blocked, profile));
+    }
   }
   throw new Error(`The desktop app did not open. ${failed ?? ""}`.trim());
 }
