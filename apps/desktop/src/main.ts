@@ -33,6 +33,7 @@ import {
   tidy,
 } from "./places.ts";
 import { scrollWithMiddleClick } from "./scrolling/middle-click.ts";
+import { Leaving } from "./window/leaving.ts";
 import { checkSpelling } from "./window/spelling.ts";
 import { CoreWindow } from "./window/window.ts";
 
@@ -53,12 +54,12 @@ function open(place: Place): void {
     shown = undefined;
     if (isQuitting) app.quit();
   });
-  made.onStay = () => {
+  made.leaving.onStay = () => {
     again = undefined;
     isQuitting = false;
   };
-  made.onInstalled = () => void settleIn();
-  made.onUpdated = () => {
+  made.opening.onInstalled = () => void settleIn();
+  made.opening.onUpdated = () => {
     if (newer() === undefined) return false;
     startAgain();
     return true;
@@ -90,7 +91,7 @@ let again: (() => void) | undefined;
 let isQuitting = false;
 
 function startAgain(): void {
-  const route = shown?.route();
+  const route = shown?.opening.route();
   again = () =>
     app.relaunch({
       execPath: nextVersion()?.program ?? process.execPath,
@@ -147,12 +148,12 @@ function answerPages(): void {
     return shown;
   };
   ipcMain.handle(CHANNELS.screenNow, (event) => {
-    const { screen } = asking(event);
+    const screen = asking(event).first.now;
     log.add(`the first screen is there: ${screen.title}`);
     return screen;
   });
   ipcMain.handle(CHANNELS.screenDo, (event, deed: ScreenDeed) => {
-    void asking(event).do(deed);
+    void asking(event).opening.do(deed);
   });
 }
 
@@ -210,7 +211,7 @@ function begin(place: Place): void {
   void app.whenReady().then(() => {
     // Not sooner: Chromium has a handler of its own for this, set while it starts.
     process.on("SIGTERM", () => {
-      CoreWindow.mustEnd = true;
+      Leaving.mustEnd = true;
       app.quit();
     });
     answerPages();
