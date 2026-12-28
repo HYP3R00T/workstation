@@ -18,13 +18,18 @@ import { envelope } from "../../base/provenance/envelope.ts";
 import { given } from "../../base/shared/given.ts";
 import { currentSwitches } from "../../base/shared/renamed-tools.ts";
 import { HostPart } from "../host/part.ts";
+import type { StoredMessages } from "../messages/stored-messages.ts";
+import type { RunConfig } from "../runs/run-config.ts";
 import {
   profileOf,
   projectOf,
   type StoredConversation,
   type WorkspaceState,
 } from "../workspace/workspace.ts";
+import type { Instructions as ConversationInstructions } from "./instructions.ts";
 import { layerSource, segment, tokens } from "./prompt-preview.ts";
+
+type Agent = ReturnType<RunConfig["agentFor"]>;
 
 export class Prompt extends HostPart {
   /** The system prompt a conversation was last sent, section by section, and its tools then. */
@@ -45,6 +50,58 @@ export class Prompt extends HostPart {
    * sections), so what it shows is what the model gets.
    */
   async promptPreview(request: PromptPreviewRequest): Promise<PromptPreview> {
+    const { state, stored, projectId } = this.#drafted(request);
+    // operating.md stands in for her profile while the parts are worked out; nothing awaits in between.
+    const worked = withOperating(
+      request.target === "coordinator" ? request.draft?.operating : undefined,
+      () => ({
+        layers: this.host.instructions.layersOf(state, stored),
+        groups: this.env.tools.usable(
+          this.host.tools.toolGroups(state, stored),
+        ),
+        profile: profileOf(state, stored),
+      }),
+    );
+    const offered = new Set(
+      worked.groups.flatMap((group) =>
+        group.tools
+          .filter((tool) => tool.enabled && tool.unavailable === undefined)
+          .map((tool) => tool.name),
+      ),
+    );
+    const segments = [
+      ...(await this.#extensionParts(state, stored, offered, worked.profile)),
+      ...this.#layerParts(state, projectId, worked),
+      ...segment("secrets", this.env.shortenNote(), "Preferences, Tools"),
+      ...segment(
+        "secrets",
+        this.host.instructions.secretsNote(projectId),
+        "Preferences, Secrets",
+      ),
+    ];
+    return {
+      segments,
+      tools: worked.groups.flatMap((group) =>
+        group.tools.map((tool) => ({
+          name: tool.name,
+          label: tool.label,
+          group: group.name,
+          enabled: tool.enabled && tool.unavailable === undefined,
+          source: tool.source,
+          ...given({ unavailable: tool.unavailable }),
+        })),
+      ),
+      message: envelope(OWNER_MESSAGE, "Where are we on the release?"),
+      tokens: segments.reduce((sum, item) => sum + item.tokens, 0),
+    };
+  }
+
+  /** The conversation the preview is of, in a copy of the workspace that has the draft's changes. */
+  #drafted(request: PromptPreviewRequest): {
+    state: WorkspaceState;
+    stored: StoredConversation;
+    projectId: string | undefined;
+  } {
     const draft = request.draft ?? {};
     let state: WorkspaceState = this.store.state;
     let stored: StoredConversation;
@@ -99,24 +156,16 @@ export class Prompt extends HostPart {
         ...stored,
         tools: { ...currentSwitches(stored.tools ?? {}), ...draft.tools },
       };
-    // operating.md stands in for her profile while the parts are worked out; nothing awaits in between.
-    const worked = withOperating(
-      request.target === "coordinator" ? draft.operating : undefined,
-      () => ({
-        layers: this.host.instructions.layersOf(state, stored),
-        groups: this.env.tools.usable(
-          this.host.tools.toolGroups(state, stored),
-        ),
-        profile: profileOf(state, stored),
-      }),
-    );
-    const offered = new Set(
-      worked.groups.flatMap((group) =>
-        group.tools
-          .filter((tool) => tool.enabled && tool.unavailable === undefined)
-          .map((tool) => tool.name),
-      ),
-    );
+    return { state, stored, projectId };
+  }
+
+  /** The sections Durable sends before the instructions, in the order the extensions add them. */
+  async #extensionParts(
+    state: WorkspaceState,
+    stored: StoredConversation,
+    offered: ReadonlySet<string>,
+    profile: ReturnType<typeof profileOf>,
+  ): Promise<PromptPreview["segments"]> {
     const folder = this.host.folders.folderOf(state, stored);
     const agent = this.host.config.agentFor(state, stored);
     const window = this.host.models.modelOf(agent.model)?.contextWindow;
@@ -124,8 +173,7 @@ export class Prompt extends HostPart {
       stored.id === 0
         ? undefined
         : await this.host.skills.conversationSkills(stored.id);
-    // The sections Durable sends before the instructions, in the order the extensions add them.
-    const listed = worked.profile?.agents ?? "none";
+    const listed = profile?.agents ?? "none";
     const agents =
       offered.has(AGENT_TOOL) &&
       listed !== "none" &&
@@ -140,7 +188,7 @@ export class Prompt extends HostPart {
             ).filter((def) => listed === "all" || listed.includes(def.name)),
           )
         : undefined;
-    const sections = [
+    return [
       ...segment(
         "folder_files",
         folderFilesSection(found?.folderFiles ?? []),
@@ -168,45 +216,33 @@ export class Prompt extends HostPart {
         "Rarely used tools",
       ),
     ];
+  }
+
+  /** The instructions themselves, layer by layer. */
+  #layerParts(
+    state: WorkspaceState,
+    projectId: string | undefined,
+    {
+      layers,
+      profile,
+    }: {
+      layers: ReturnType<ConversationInstructions["layersOf"]>;
+      profile: ReturnType<typeof profileOf>;
+    },
+  ): PromptPreview["segments"] {
     const root =
       this.env.workstationFolder === undefined ? undefined : this.store.root();
     const project = state.projects.find((item) => item.id === projectId);
-    const layers = worked.layers.flatMap((layer) => {
+    return layers.flatMap((layer) => {
       const { source, ...where } = layerSource(layer, {
         root,
         project: project?.name,
         ownOperating:
-          worked.profile === PROFILES.athena &&
+          profile === PROFILES.athena &&
           this.store.state.profile.operating !== undefined,
       });
       return segment(layer.level, layer.text, source, where);
     });
-    const secrets = segment(
-      "secrets",
-      this.host.instructions.secretsNote(projectId),
-      "Preferences, Secrets",
-    );
-    const shorter = segment(
-      "secrets",
-      this.env.shortenNote(),
-      "Preferences, Tools",
-    );
-    const segments = [...sections, ...layers, ...shorter, ...secrets];
-    return {
-      segments,
-      tools: worked.groups.flatMap((group) =>
-        group.tools.map((tool) => ({
-          name: tool.name,
-          label: tool.label,
-          group: group.name,
-          enabled: tool.enabled && tool.unavailable === undefined,
-          source: tool.source,
-          ...given({ unavailable: tool.unavailable }),
-        })),
-      ),
-      message: envelope(OWNER_MESSAGE, "Where are we on the release?"),
-      tokens: segments.reduce((sum, item) => sum + item.tokens, 0),
-    };
   }
 
   /** What a conversation runs with: its tools, its folder, how full its context is, and its instructions. */
@@ -219,58 +255,21 @@ export class Prompt extends HostPart {
     const scan = await (
       await this.host.channels.channel(id)
     ).stored.contextScan();
-    const used = scan.used;
     const found = await this.host.skills.conversationSkills(id);
     const listing = skillsList(found?.skills ?? [], limit);
-    const skillsShown = agent.tools.some((tool) => tool.name === READ_TOOL);
-    const skillTokens = skillsShown ? tokens(listing.text?.length ?? 0) : 0;
-    const folderTokens = tokens(
-      folderFilesSection(found?.folderFiles ?? [])?.length ?? 0,
-    );
-    const instructionTokens = tokens(
-      this.host.instructions.instructionsOf(state, stored).length,
-    );
-    // The prompt it was last sent, or, before its first answer, the parts it will get.
-    const systemTotal = scan.systemChars
-      ? tokens(scan.systemChars)
-      : instructionTokens + skillTokens + folderTokens;
-    const system = Math.max(
-      0,
-      systemTotal - instructionTokens - skillTokens - folderTokens,
-    );
-    // Claude Code looks for them itself, as an agent with `abilities` does.
-    const searches =
-      hasSearch(agent.tools) || this.env.claude?.mode.claude === true;
-    const tools = tokens(
-      agent.tools.reduce(
-        (sum, tool) =>
-          searches && tool.deferred === true
-            ? sum
-            : sum +
-              tool.name.length +
-              (tool.description?.length ?? 0) +
-              JSON.stringify(tool.parameters ?? {}).length,
-        0,
-      ),
-    );
-    const messages =
-      used === undefined
-        ? tokens(scan.messageChars)
-        : Math.max(0, used - systemTotal - tools);
+    const instructions = this.host.instructions.instructionsOf(state, stored);
+    const folderFiles = folderFilesSection(found?.folderFiles ?? []);
     return {
       groups: this.env.tools.usable(this.host.tools.toolGroups(state, stored)),
       ...(folder === undefined ? {} : { folder }),
       context: {
-        ...(used === undefined ? {} : { used }),
+        ...given({ used: scan.used }),
         ...(limit === undefined || limit <= 0 ? {} : { limit }),
-        parts: {
-          system,
-          tools,
-          messages,
-          skills: skillTokens,
-          instructions: instructionTokens,
-          folderFiles: folderTokens,
-        },
+        parts: this.#contextParts(agent.tools, scan, {
+          skills: listing.text ?? "",
+          instructions,
+          folderFiles: folderFiles ?? "",
+        }),
       },
       mayChange: this.host.places.given(id),
       skills: (found?.skills ?? []).map(({ dir: _dir, ...skill }) =>
@@ -286,8 +285,54 @@ export class Prompt extends HostPart {
         this.host.switches.levels("tools", state, stored),
       ),
       folderFiles: found?.folderFiles ?? [],
-      instructions: this.host.instructions.instructionsOf(state, stored),
+      instructions,
       layers: this.host.instructions.layersOf(state, stored),
+    };
+  }
+
+  /** How much of what the model reads each part takes, in tokens. */
+  #contextParts(
+    tools: Agent["tools"],
+    scan: Awaited<ReturnType<StoredMessages["contextScan"]>>,
+    texts: { skills: string; instructions: string; folderFiles: string },
+  ): ConversationSetup["context"]["parts"] {
+    const skillsShown = tools.some((tool) => tool.name === READ_TOOL);
+    const skillTokens = skillsShown ? tokens(texts.skills.length) : 0;
+    const folderTokens = tokens(texts.folderFiles.length);
+    const instructionTokens = tokens(texts.instructions.length);
+    // The prompt it was last sent, or, before its first answer, the parts it will get.
+    const systemTotal = scan.systemChars
+      ? tokens(scan.systemChars)
+      : instructionTokens + skillTokens + folderTokens;
+    const system = Math.max(
+      0,
+      systemTotal - instructionTokens - skillTokens - folderTokens,
+    );
+    // Claude Code looks for them itself, as an agent with `abilities` does.
+    const searches = hasSearch(tools) || this.env.claude?.mode.claude === true;
+    const toolTokens = tokens(
+      tools.reduce(
+        (sum, tool) =>
+          searches && tool.deferred === true
+            ? sum
+            : sum +
+              tool.name.length +
+              (tool.description?.length ?? 0) +
+              JSON.stringify(tool.parameters ?? {}).length,
+        0,
+      ),
+    );
+    const messages =
+      scan.used === undefined
+        ? tokens(scan.messageChars)
+        : Math.max(0, scan.used - systemTotal - toolTokens);
+    return {
+      system,
+      tools: toolTokens,
+      messages,
+      skills: skillTokens,
+      instructions: instructionTokens,
+      folderFiles: folderTokens,
     };
   }
 }
