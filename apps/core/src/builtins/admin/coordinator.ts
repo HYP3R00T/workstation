@@ -1,6 +1,7 @@
 // A coordinator's own profile and files, and starting it afresh, as admin_self updates them.
 
 import type { UpdateCoordinator } from "@workstation/protocol";
+import { inBackground } from "../../shared/in-background.ts";
 import { parseColor } from "./items.ts";
 import type { AdminOps } from "./ops.ts";
 import type { Where } from "./scope.ts";
@@ -51,7 +52,15 @@ export async function updateSelf(
       'Only the global coordinator can update itself; a Lead changes its file "lead".',
     );
   if (args.clear) {
-    setTimeout(() => void ops.host.coordinators.clearCoordinator(), 0);
+    setTimeout(
+      () =>
+        inBackground(
+          ops.host.coordinators.clearCoordinator(),
+          ops.host.env.log,
+          "clear the coordinator conversation",
+        ),
+      0,
+    );
     return "Clearing the coordinator conversation now.";
   }
   const patch: UpdateCoordinator = {};

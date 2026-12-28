@@ -55,6 +55,7 @@ export type RunningCore = {
   readonly url: string;
   readonly home: Home;
   readonly data: DataFolder;
+  readonly log: Logger;
   /** A fresh one-time login link. */
   loginLink(): string;
   /** Stops new turns and waits for running ones to end, at most `timeoutMs`; returns those still running. */

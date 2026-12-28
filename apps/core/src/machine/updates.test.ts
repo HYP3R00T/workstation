@@ -7,6 +7,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, vi } from "vitest";
+import { silentLogger } from "../logging/logger.ts";
 import { resolveHome } from "../storage/home.ts";
 import { Updates } from "./updates.ts";
 
@@ -36,7 +37,7 @@ vi.mock("../storage/app.ts", async (original) => ({
 test("an update runs from its start, before it has the lock, until its process ends", async () => {
   const base = await mkdtemp(join(tmpdir(), "updates-"));
   const home = resolveHome(base);
-  const updates = new Updates(home);
+  const updates = new Updates(home, silentLogger);
   try {
     assert.equal((await updates.state()).running, false);
     await updates.run();

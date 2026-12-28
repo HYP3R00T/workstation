@@ -9,6 +9,8 @@ import { fenced, fenceState } from "../fence/fence.ts";
 import { held } from "../fence/hold.ts";
 import { room } from "../fence/room.ts";
 import type { Sandbox } from "../fence/sandbox.ts";
+import type { Logger } from "../logging/logger.ts";
+import { inBackground } from "../shared/in-background.ts";
 import { LITTLE_MEMORY } from "../shared/little-memory.ts";
 import { type CoreSide, Line, type StudioSide } from "./wire.ts";
 
@@ -32,6 +34,7 @@ type StudioProcessOptions = {
   sandbox: Sandbox;
   env: Record<string, string>;
   core: Omit<CoreSide, "crashed">;
+  log: Logger;
   /** What it prints. */
   print(line: string): void;
   stuckMs?: number | undefined;
@@ -57,6 +60,7 @@ export class StudioProcess {
     sandbox,
     env,
     core,
+    log,
     print,
     stuckMs = STUCK_MS,
   }: StudioProcessOptions) {
@@ -89,7 +93,13 @@ export class StudioProcess {
         this.#why ??= Object.assign(new Error(message), { stack });
       },
     });
-    child.on("message", (message) => void this.#line.take(message));
+    child.on("message", (message) =>
+      inBackground(
+        this.#line.take(message),
+        log,
+        `take what studio ${about.id} said`,
+      ),
+    );
     if (child.stdout !== null)
       createInterface(child.stdout).on("line", (line) => print(line));
     if (child.stderr !== null)

@@ -8,6 +8,7 @@ import {
   type Provider,
   type SimpleStreamOptions,
 } from "../engine/ai.ts";
+import { inBackground } from "../shared/in-background.ts";
 import { emptyAnswer, finish, follow, sayWhole } from "./answer.ts";
 import { ClaudeConnections } from "./connections.ts";
 import { Door } from "./door.ts";
@@ -91,7 +92,8 @@ export class ClaudeCode {
   private constructor(options: Options, door: Door) {
     this.#options = options;
     this.program = options.program;
-    this.connections = new ClaudeConnections(options.program, options.folder);
+    const { program, folder, log } = options;
+    this.connections = new ClaudeConnections(program, folder, log);
     this.#door = door;
     this.#saved = new SavedSessions(options.folder);
     this.#skills = new OwnSkills(options.shared);
@@ -147,6 +149,7 @@ export class ClaudeCode {
         request,
         options,
         out,
+        this.#options.log,
       );
     const { conversation } = asked;
     const key = (options?.sessionId ?? `conversation-${conversation}`).replace(
@@ -352,7 +355,7 @@ export class ClaudeCode {
 
   #follow(work: Work, session: Session, say: () => void): void {
     const { key, model, options, out, request } = work;
-    const { saved } = session;
+    const { saved, start } = session;
     const signal = options?.signal;
     const before = { inputs: saved.inputs, last: saved.last };
     // Named before it follows, which can end at once with what was said while nobody listened.
@@ -380,7 +383,7 @@ export class ClaudeCode {
     }
     signal?.addEventListener("abort", stop, { once: true });
     session.onLimits = (info) =>
-      void tellLimits(info, session.start.account, model, options);
+      tellLimits(info, start.account, model, options, this.#options.log);
     // Also before it says anything: whose limit it is that ends the answer.
     session.onLimits({});
     say();
@@ -394,8 +397,7 @@ export class ClaudeCode {
 
   /** What goes on behind a conversation's turn. */
   behind(conversation: number): Behind[] {
-    const live = this.#liveOf(conversation);
-    return live?.behind ?? [];
+    return this.#liveOf(conversation)?.behind ?? [];
   }
 
   /** What a helper of a conversation did so far, by its own id or that of the step that started it. */
@@ -453,10 +455,11 @@ export class ClaudeCode {
 
   /** Nothing to do for now: the process ends after a while, and the saved session waits. */
   #rest(key: string): void {
+    const { log } = this.#options;
     const timer = setTimeout(() => {
       // What it left running would end with it.
       if ((this.#live.get(key)?.behind.length ?? 0) > 0) this.#rest(key);
-      else void this.#leave(key);
+      else inBackground(this.#leave(key), log, "end a quiet Claude Code");
     }, this.#options.quietMs ?? QUIET_MS);
     timer.unref();
     this.#quiet.set(key, timer);

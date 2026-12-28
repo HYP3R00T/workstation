@@ -22,6 +22,7 @@ import type {
   Workspace,
 } from "@workstation/protocol";
 import { type CoreClient, connect } from "../lifecycle/client.ts";
+import { messageOf } from "../shared/errors.ts";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -132,6 +133,11 @@ async function main(client: CoreClient): Promise<void> {
     while (!stop.signal.aborted && !(await mayAnswer())) await delay(1_000);
     if (!stop.signal.aborted) hint();
   };
+  /** What went wrong beside the talk is said, and the chat goes on. */
+  const quietly = (work: Promise<unknown>): void =>
+    void work.catch((error: unknown) =>
+      stdout.write(`${dim(`! ${messageOf(error)}`)}\n`),
+    );
   /** Takes a line for the first card; false when it is for the chat. */
   const forCard = async (line: string): Promise<boolean> => {
     const [card] = cards;
@@ -141,7 +147,7 @@ async function main(client: CoreClient): Promise<void> {
       stdout.write(`${dim("Left for later: it waits in the Inbox.")}\n`);
       // Sending one message waits for its answer, not for a question left for later.
       if (once !== "") finished();
-      else void offer();
+      else quietly(offer());
       return true;
     }
     const value = answerOf(card.question, line);
@@ -159,7 +165,7 @@ async function main(client: CoreClient): Promise<void> {
     if (sent.status >= 400)
       stdout.write(`${dim(`! ${sent.body.error ?? sent.status}`)}\n`);
     else cards.splice(cards.indexOf(card), 1);
-    if (cards.length > 0) void offer();
+    if (cards.length > 0) quietly(offer());
     return true;
   };
 
@@ -188,7 +194,7 @@ async function main(client: CoreClient): Promise<void> {
           continue;
         }
         cards.push(card);
-        void offer();
+        quietly(offer());
       }
     if (live.busy) started = true;
     busy = live.busy;
@@ -251,7 +257,7 @@ async function main(client: CoreClient): Promise<void> {
   if (once !== "") {
     const sent = await send(once);
     if (sent.status >= 400) throw new Error(JSON.stringify(sent.body));
-    rl.on("line", (line) => void forCard(line.trim()));
+    rl.on("line", (line) => quietly(forCard(line.trim())));
     rl.on("close", () => {
       // Ctrl-D, or a pipe that ended: a card waits in the app.
       if (cards.length > 0) finished();

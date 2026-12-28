@@ -95,7 +95,14 @@ export function claudeOps(
       if (parts !== undefined)
         ran(parts, id, { ...step, helper: helper || "helper" });
     },
-    steered: async (id) => (await tools.waits.message(id)) === "next",
+    steered: (id) =>
+      tools.waits.message(id).then(
+        (comes) => comes === "next",
+        (error: unknown) => {
+          log.warn("could not look for a waiting message", { error });
+          return false;
+        },
+      ),
     handsOut: (id) => now().coordinators.handsOut(id),
     behindChanged: () => host()?.store.publish(),
     cutOff: (id, behind) => {

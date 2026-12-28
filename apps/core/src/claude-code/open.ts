@@ -1,6 +1,7 @@
 // Claude Code as Core opens it: what it follows in Preferences, and where it keeps its sessions.
 import type { Logger } from "../logging/logger.ts";
 import type { PreferencesStore } from "../preferences/store.ts";
+import { inBackground } from "../shared/in-background.ts";
 import { ClaudeAccounts } from "./accounts.ts";
 import { ClaudeCode } from "./claude-code.ts";
 import { Mode } from "./mode.ts";
@@ -56,12 +57,13 @@ export function followAccount(
 export function followMode(
   preferences: PreferencesStore,
   mode: Mode,
+  log: Logger,
   changed: () => Promise<void>,
 ): () => void {
   let before = mode.claude;
   return preferences.subscribe(() => {
     if (mode.claude === before) return;
     before = mode.claude;
-    void changed();
+    inBackground(changed(), log, "take the other program for agents");
   });
 }

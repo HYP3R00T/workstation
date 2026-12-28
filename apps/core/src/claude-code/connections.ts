@@ -18,6 +18,7 @@ import type {
   ConnectionLevel,
   Connections as Listed,
 } from "@workstation/protocol";
+import type { Logger } from "../logging/logger.ts";
 import { RequestError } from "../shared/errors.ts";
 import { given } from "../shared/given.ts";
 import { pluginKey } from "../shared/plugins.ts";
@@ -148,14 +149,15 @@ export class ClaudeConnections {
     string,
     { at: number; said: Promise<ServerSaid[]> }
   >();
-  readonly #signIns = new SignIns(() => this.#changed());
+  readonly #signIns: SignIns;
   /** Goes up with each change, so that a quiet conversation is started again for it. */
   #changes = 0;
 
   /** `folder` is where files for a start may be written, out of agents' reach. */
-  constructor(program: ClaudeProgram, folder: string) {
+  constructor(program: ClaudeProgram, folder: string, log: Logger) {
     this.#program = program;
     this.#folder = folder;
+    this.#signIns = new SignIns(() => this.#changed(), log);
     this.#onceReady = new OnceReady(join(folder, "once-ready.names"));
   }
 

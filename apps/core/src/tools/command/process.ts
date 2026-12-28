@@ -19,6 +19,8 @@ import { join } from "node:path";
 import { fenced } from "../../fence/fence.ts";
 import { held } from "../../fence/hold.ts";
 import { RAN_OUT, room } from "../../fence/room.ts";
+import { type Logger, silentLogger } from "../../logging/logger.ts";
+import { inBackground } from "../../shared/in-background.ts";
 
 export type CommandRecord = {
   id: number;
@@ -58,6 +60,7 @@ export class Commands {
   /** Bytes dropped from the front of a command's output, and where its reader is. */
   readonly #dropped = new Map<number, number>();
   readonly #read = new Map<number, number>();
+  log: Logger = silentLogger;
   /** Told when a command ended. */
   onEnd: (record: CommandRecord) => void = () => {};
   /** Whether something waits for this command's end. */
@@ -200,17 +203,30 @@ export class Commands {
         if (failed !== undefined) record.code = 127;
         if (this.isAwaited(id)) record.awaited = true;
         this.#running.delete(id);
-        this.#save(record);
+        try {
+          this.#save(record);
+        } catch (error) {
+          // Whoever waits for its end hears of it all the same.
+          this.log.warn(`could not write down how command ${id} ended`, {
+            error,
+          });
+        }
         resolve();
         this.onEnd(record);
       };
+      const finished = (code: number | null, signal?: string | null) =>
+        inBackground(
+          finish(code, signal),
+          this.log,
+          `see to the end of command ${id}`,
+        );
       child.on("error", (error) => {
         failed = error;
-        void finish(127);
+        finished(127);
       });
       // What it left behind ends with it, the watcher too; then its output closes.
       child.on("exit", () => kill("SIGKILL"));
-      child.on("close", (code, signal) => void finish(code, signal));
+      child.on("close", (code, signal) => finished(code, signal));
     });
     this.#running.set(id, { record, end, ended });
     return record;

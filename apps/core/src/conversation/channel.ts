@@ -36,6 +36,7 @@ import {
 } from "../engine/mapping.ts";
 import type { Logger } from "../logging/logger.ts";
 import { envelope, referenceNotice } from "../provenance/envelope.ts";
+import { inBackground } from "../shared/in-background.ts";
 import { ASK_TOOL, callOf, linkedAgent } from "../tools/ask.ts";
 import { parseQuestion } from "../tools/ask-check.ts";
 
@@ -137,10 +138,14 @@ export class Channel {
     watch.start(async (call) => {
       if (call.kind === "value") await this.#onView(call.value);
     });
-    void watch.closed.then((end) => {
-      if (end.kind !== "stopped")
-        this.#log.warn(`conversation watch ended: ${end.kind}`);
-    });
+    inBackground(
+      watch.closed.then((end) => {
+        if (end.kind !== "stopped")
+          this.#log.warn(`conversation watch ended: ${end.kind}`);
+      }),
+      this.#log,
+      "follow a conversation",
+    );
   }
 
   async #onView(view: ConversationView): Promise<void> {

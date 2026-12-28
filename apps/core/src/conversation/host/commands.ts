@@ -7,6 +7,7 @@ import {
   type SignalToken,
   type TaskId,
 } from "../../engine/durable.ts";
+import { inBackground } from "../../shared/in-background.ts";
 import type { CommandRecord } from "../../tools/command/process.ts";
 import { COMMAND_TASK, CommandEnded } from "../../tools/command/task.ts";
 import { WAIT_SIGNAL, WakeUp } from "../../tools/wait/tool.ts";
@@ -16,6 +17,8 @@ export class BackgroundCommands extends HostPart {
   /** Before work resumes: a command the last Core ran ended with it. */
   async start(): Promise<void> {
     const { commands, waits } = this.env.tools;
+    commands.log = this.env.log;
+    waits.log = this.env.log;
     waits.wake = (id, key) => void this.#signal(id, WakeUp, key, {});
     waits.message = async (id) => {
       const inbox = await this.env.harness.snapshot(
@@ -71,6 +74,7 @@ export class BackgroundCommands extends HostPart {
   stopAll(conversationId: number): void {
     const { commands } = this.env.tools;
     for (const { id } of commands.of(conversationId))
-      if (commands.isRunning(id)) void commands.stop(id);
+      if (commands.isRunning(id))
+        inBackground(commands.stop(id), this.env.log, `stop command ${id}`);
   }
 }

@@ -8,6 +8,7 @@ import type { CoreReport, Workspace } from "@workstation/protocol";
 import type { Report } from "../engine/durable.ts";
 import type { Pages } from "../machine/pages.ts";
 import { given } from "../shared/given.ts";
+import { inBackground } from "../shared/in-background.ts";
 import { ActiveAgents } from "./host/active-agent.ts";
 import { AgentCatalog } from "./host/agents.ts";
 import { Answers } from "./host/answers.ts";
@@ -218,7 +219,11 @@ export class ConversationHost implements HostParts {
       this.offers.start();
       this.dailyBrief.start();
     }
-    void ended.then((found) => this.work.closeEndedWorkers(found));
+    inBackground(
+      ended.then((found) => this.work.closeEndedWorkers(found)),
+      this.env.log,
+      "close the work of ended workers",
+    );
     void this.runs.fillActivity();
     this.answers.know();
     const note = settledQuestions(this);

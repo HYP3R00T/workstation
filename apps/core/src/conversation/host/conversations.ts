@@ -13,6 +13,7 @@ import type { ConversationId, EntryId } from "../../engine/durable.ts";
 import { USER_ENTRY, type UserEntryData } from "../../engine/mapping.ts";
 import { controlsFor } from "../../providers/provider-options.ts";
 import { given } from "../../shared/given.ts";
+import { inBackground } from "../../shared/in-background.ts";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { replaced, setInstructions } from "../edits.ts";
 import {
@@ -72,7 +73,11 @@ export class Conversations extends HostPart {
     this.host.commands.stopAll(stored.id);
     // Nothing was ever sent in it.
     if (stored.updatedAt === stored.createdAt) return;
-    void this.host.hooks.run("conversation-end", stored.id, {});
+    inBackground(
+      this.host.hooks.run("conversation-end", stored.id, {}),
+      this.env.log,
+      `run the hooks for the end of conversation ${stored.id}`,
+    );
   }
 
   #create(
@@ -314,7 +319,11 @@ export class Conversations extends HostPart {
       if (channel !== undefined)
         this.store.afterPublish.push(() => {
           channel.gone();
-          void channel.close();
+          inBackground(
+            channel.close(),
+            this.env.log,
+            `close conversation ${id}`,
+          );
         });
     }
   }

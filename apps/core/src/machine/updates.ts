@@ -16,8 +16,10 @@ import {
   noneYet,
   offered,
 } from "../lifecycle/releases.ts";
+import type { Logger } from "../logging/logger.ts";
 import type { PreferencesStore } from "../preferences/store.ts";
 import { RequestError } from "../shared/errors.ts";
+import { inBackground } from "../shared/in-background.ts";
 import {
   APP,
   type AppAbout,
@@ -103,14 +105,17 @@ export class Updates {
   #last: UpdateCheck | undefined;
   #timer: NodeJS.Timeout | undefined;
 
-  constructor(home: Home) {
+  readonly #log: Logger;
+
+  constructor(home: Home, log: Logger) {
     this.#home = home;
+    this.#log = log;
   }
 
   /** Looks now and then every hour, quietly. */
   start(): void {
-    void this.check();
-    this.#timer = setInterval(() => void this.check(), CHECK_EVERY_MS);
+    this.#checkSoon();
+    this.#timer = setInterval(() => this.#checkSoon(), CHECK_EVERY_MS);
     this.#timer.unref();
   }
 
@@ -132,8 +137,12 @@ export class Updates {
       const next = preferences.value(CHANNEL) as Channel;
       if (next === channel) return;
       channel = next;
-      void this.check();
+      this.#checkSoon();
     });
+  }
+
+  #checkSoon(): void {
+    inBackground(this.check(), this.#log, "look for a new version");
   }
 
   async check(): Promise<UpdateCheck> {

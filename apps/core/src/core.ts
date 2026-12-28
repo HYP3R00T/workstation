@@ -61,6 +61,7 @@ import { openScheduler } from "./scheduler.ts";
 import { createStubProvider } from "./scripted/provider.ts";
 import { SecretStore } from "./secrets/store.ts";
 import { DEFAULT_PORT, originAt } from "./shared/address.ts";
+import { inBackground } from "./shared/in-background.ts";
 import { openShown } from "./shown.ts";
 import {
   dataUserHome,
@@ -125,7 +126,8 @@ export async function startCore(
     // Workstation Dev signs every browser in by itself, so there is nothing to ask in another window.
     if (options.webOrigin !== undefined)
       auth.watch(() => {
-        for (const { id } of auth.waiting()) void auth.allow(id);
+        for (const { id } of auth.waiting())
+          inBackground(auth.allow(id), log, "let a browser in");
       });
     const opening = await openDataFolder(home, data);
     dataLock = opening.lock;
@@ -170,11 +172,11 @@ export async function startCore(
       log,
     });
     begun.push(
-      preferences.subscribe(() => void room.set()),
+      preferences.subscribe(() => room.changed()),
       () => room.close(),
     );
     const rtk = new Rtk(() => preferences.value("tools.shortOutput") !== false);
-    void rtk.status();
+    inBackground(rtk.status(), log, "look for rtk");
     const shorten = (command: string) => rtk.rewrite(command);
     const { claude, mode } = await openClaudeCode({
       folder: home.claudeCode,
@@ -254,14 +256,11 @@ export async function startCore(
     extraModels.picker = pickerModels;
     extraModels.background = () => background.chosen();
     const readCatalogs = () =>
-      void signIns
-        .refreshCatalogs()
-        .then(readChoices)
-        .catch((error: unknown) =>
-          logger.warn("could not list the accounts' models", {
-            error,
-          }),
-        );
+      inBackground(
+        signIns.refreshCatalogs().then(readChoices),
+        logger,
+        "list the accounts' models",
+      );
     readCatalogs();
     signIns.onCredential = (id) => {
       subscriptions.forget(id);
@@ -316,7 +315,7 @@ export async function startCore(
     mediaTools.media = media;
     unlimit = preferences.subscribe(() => opened.spending.look());
     begun.push(
-      followMode(preferences, mode, async () => {
+      followMode(preferences, mode, logger, async () => {
         await readChoices();
         await signIns.modeChanged();
         opened.store.publish();
@@ -324,7 +323,11 @@ export async function startCore(
       followAccount(preferences, (from, to) => {
         subscriptions.swap(CLAUDE_CODE, from, to);
         planWatch.changed();
-        void signIns.modeChanged();
+        inBackground(
+          signIns.modeChanged(),
+          logger,
+          "show the models of the other account",
+        );
       }),
     );
     providers.attach({
@@ -344,9 +347,15 @@ export async function startCore(
       leaveBuiltin: () => opened.models.leaveBuiltin(),
       log,
     });
-    scheduler = await openScheduler(data.schedules, opened, log);
+    const runningScheduler = await openScheduler(data.schedules, opened, log);
+    scheduler = runningScheduler;
     claude.tellCutOff();
-    opened.runs.onEnded = (id, error) => void scheduler?.ended(id, error);
+    opened.runs.onEnded = (id, error) =>
+      inBackground(
+        runningScheduler.ended(id, error),
+        logger,
+        "note how a scheduled run ended",
+      );
     scheduling.scheduler = scheduler;
     scheduling.workspace = () => opened.workspace();
     const webDist =
@@ -416,17 +425,13 @@ export async function startCore(
     });
     begun.push(() => shown.close());
     const terminals = new Terminals();
-    const updates = new Updates(home);
+    const updates = new Updates(home, log);
     const backups = new Backups(home, data.root, preferences);
     // The owner's own Core; tests and Workstation Dev have a machine folder of their own.
     const own =
       options.home === undefined && process.env.WORKSTATION_HOME === undefined;
     const loginStart = ownLoginStart(own);
-    void loginStart
-      .refresh()
-      .catch((error: unknown) =>
-        log.warn("could not renew the login service", { error }),
-      );
+    inBackground(loginStart.refresh(), log, "renew the login service");
     room.tidies(() => opened.pages.tidy());
     room.finds((whose) => opened.projects.whose(whose));
     room.onEnded = () =>
@@ -518,12 +523,12 @@ export async function startCore(
       log,
     );
     const providerHost = providers;
-    const runningScheduler = scheduler;
     let closing: Promise<void> | undefined;
     return {
       url,
       home,
       data,
+      log,
       loginLink: () => `${publicUrl()}/login?code=${auth.issueCode().code}`,
       drain: async (timeoutMs) => {
         // Scheduled messages wait for the next Core: none starts while this one drains.

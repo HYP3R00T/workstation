@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { StorageTooNew } from "./conversation/host/open.ts";
 import { startCore } from "./core.ts";
+import type { RunningCore } from "./core-types.ts";
 import { finishRestore } from "./lifecycle/restore.ts";
 import { DEFAULT_PORT, DEV_NAME, PAGE_PORT } from "./shared/address.ts";
 import { forgetLittleMemory } from "./shared/little-memory.ts";
@@ -12,6 +13,13 @@ import { isUsual, resolveHome } from "./storage/home.ts";
 import { CoreAlreadyRunning } from "./storage/lock.ts";
 
 forgetLittleMemory();
+
+let core: RunningCore | undefined;
+// The last net: work in the background that failed, and that nobody listened to, does not end Core and all it runs.
+process.on("unhandledRejection", (error) => {
+  if (core === undefined) console.error("core: background work failed", error);
+  else core.log.error("background work failed", { error });
+});
 
 const { values } = parseArgs({
   options: {
@@ -41,7 +49,7 @@ const tokensPerSecond = Number(process.env.WORKSTATION_STUB_TPS ?? 60);
 try {
   // Before anything makes an empty folder where the owner's was.
   await finishRestore(resolveHome());
-  const core = await startCore({
+  const running = await startCore({
     port,
     scripted,
     stubTokensPerSecond: tokensPerSecond,
@@ -50,18 +58,25 @@ try {
       ? { webDist: fileURLToPath(new URL("../../web/dist", import.meta.url)) }
       : { webOrigin }),
   });
+  core = running;
   console.log(
-    `core: listening on ${core.url} (pid ${process.pid}; your folder ${core.data.root}, this machine's in ${core.home.root})`,
+    `core: listening on ${running.url} (pid ${process.pid}; your folder ${running.data.root}, this machine's in ${running.home.root})`,
   );
   console.log(
-    `core: open this one-time login link within 5 minutes: ${core.loginLink()}`,
+    `core: open this one-time login link within 5 minutes: ${running.loginLink()}`,
   );
   console.log(
     `core: for another link, run \`${APP === undefined ? "node apps/core/src/cli/workstation.ts login" : "workstation login"}\``,
   );
   const stop = (signal: string) => {
     console.log(`core: ${signal}, stopping`);
-    void core.close().then(() => process.exit(0));
+    running.close().then(
+      () => process.exit(0),
+      (error: unknown) => {
+        console.error("core: could not stop as it should", error);
+        process.exit(1);
+      },
+    );
   };
   // SIGTERM (node --watch, systemd, cli/merge-dev.ts) and SIGUSR2 stop gracefully: no new turns, running ones get
   // up to WORKSTATION_DRAIN_SECONDS (90) to end; one still running then continues when Core starts again. A second
@@ -72,13 +87,18 @@ try {
     if (draining) return stop(signal);
     draining = true;
     console.log(`core: ${signal}, finishing running turns before stopping`);
-    void core.drain(drainMs).then((left) => {
-      if (left.length > 0)
-        console.log(
-          `core: ${left.length} turn${left.length === 1 ? "" : "s"} still running, continued on the next start`,
-        );
-      stop(signal);
-    });
+    running
+      .drain(drainMs)
+      .then((left) => {
+        if (left.length > 0)
+          console.log(
+            `core: ${left.length} turn${left.length === 1 ? "" : "s"} still running, continued on the next start`,
+          );
+      })
+      .catch((error: unknown) =>
+        running.log.warn("could not finish the running turns", { error }),
+      )
+      .finally(() => stop(signal));
   };
   process.once("SIGINT", () => stop("SIGINT"));
   process.on("SIGTERM", () => drain("SIGTERM"));
@@ -86,7 +106,6 @@ try {
 } catch (error) {
   if (error instanceof CoreAlreadyRunning || error instanceof StorageTooNew) {
     console.error(`core: ${error.message}`);
-    process.exit(1);
-  }
-  throw error;
+  } else console.error(error);
+  process.exit(1);
 }

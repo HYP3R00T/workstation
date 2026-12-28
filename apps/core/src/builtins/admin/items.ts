@@ -7,6 +7,7 @@ import {
   ProjectColor,
   ProjectIcon,
 } from "@workstation/protocol";
+import { inBackground } from "../../shared/in-background.ts";
 import type { AdminOps } from "./ops.ts";
 import { folderToAdd } from "./project-folder.ts";
 import {
@@ -58,7 +59,15 @@ export async function deleteItem(
         trimmed === "coordinator" ||
         Number(trimmed) === workspace.coordinator)
     ) {
-      setTimeout(() => void ops.host.coordinators.clearCoordinator(), 0);
+      setTimeout(
+        () =>
+          inBackground(
+            ops.host.coordinators.clearCoordinator(),
+            ops.host.env.log,
+            "clear the coordinator conversation",
+          ),
+        0,
+      );
       return "Clearing the coordinator conversation now.";
     }
     const found = conversationFor(w, args.id);

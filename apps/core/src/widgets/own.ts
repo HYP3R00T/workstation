@@ -26,6 +26,7 @@ import type { Logger } from "../logging/logger.ts";
 import { messageOf, RequestError } from "../shared/errors.ts";
 import { fingerprint } from "../shared/fingerprint.ts";
 import { given } from "../shared/given.ts";
+import { inBackground } from "../shared/in-background.ts";
 import { writePrivateFile } from "../storage/home.ts";
 import type { RunRecord } from "../storage/run-record.ts";
 import { CompiledWidgets } from "./compiled.ts";
@@ -242,7 +243,10 @@ export class OwnWidgets {
       await mkdir(folder, { recursive: true });
       this.#watcher = watch(folder, () => {
         clearTimeout(this.#soon);
-        this.#soon = setTimeout(() => void this.read(), QUIET_MS);
+        this.#soon = setTimeout(
+          () => inBackground(this.read(), log, "read the widgets"),
+          QUIET_MS,
+        );
       });
       this.#watcher.on("error", () => {});
     } catch (error) {
@@ -367,7 +371,11 @@ export class OwnWidgets {
         last?.hash !== refresh.hash ||
         Date.now() - last.at >= refresh.minutes * 60_000
       )
-        void this.#run(name);
+        inBackground(
+          this.#run(name),
+          this.#options.log,
+          `refresh the widget ${name}`,
+        );
     }
   }
 

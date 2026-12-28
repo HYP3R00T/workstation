@@ -13,6 +13,7 @@ import type {
 } from "../engine/ai.ts";
 import type { Logger } from "../logging/logger.ts";
 import { RequestError } from "../shared/errors.ts";
+import { inBackground } from "../shared/in-background.ts";
 
 const MAX_ERROR_CHARS = 400;
 
@@ -119,7 +120,7 @@ export class Logins {
     this.#login = login;
     const isActive = () => this.#login === login;
     const changed = () => {
-      if (isActive()) void this.#options.changed();
+      if (isActive()) this.#tell();
     };
 
     const interaction: AuthInteraction = {
@@ -159,7 +160,7 @@ export class Logins {
     };
 
     this.#log.info(`signing in to provider ${provider.id} (${method})`);
-    this.#options.models
+    const done = this.#options.models
       .login(provider.id, method, interaction, {
         getDeviceId: () => this.#deviceId(),
       })
@@ -184,8 +185,18 @@ export class Logins {
         },
       )
       .finally(changed);
+    inBackground(done, this.#log, `finish the sign-in to ${provider.id}`);
     await this.#options.changed();
     return structuredClone(login.state);
+  }
+
+  /** Whoever shows the sign-in hears how it stands. */
+  #tell(): void {
+    inBackground(
+      this.#options.changed(),
+      this.#log,
+      "tell how the sign-in stands",
+    );
   }
 
   answer(loginId: string, promptId: string, value: string): void {
@@ -197,13 +208,13 @@ export class Logins {
     login.pending = undefined;
     delete login.state.prompt;
     pending.resolve(value);
-    void this.#options.changed();
+    this.#tell();
   }
 
   cancel(loginId: string): void {
     this.#activeLogin(loginId);
     this.cancelActive();
-    void this.#options.changed();
+    this.#tell();
   }
 
   /** Clear a finished sign-in from the state. */
@@ -215,7 +226,7 @@ export class Logins {
       throw new ProviderError(409, "The sign-in is still running.");
     }
     this.#login = undefined;
-    void this.#options.changed();
+    this.#tell();
   }
 
   /** Ends the sign-in running now, if there is one. */

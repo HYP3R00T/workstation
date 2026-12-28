@@ -6,6 +6,7 @@ import { LoginLink, type ServerEvent } from "@workstation/protocol";
 import type { OwnClient } from "../auth/auth.ts";
 import type { Discovery } from "../core.ts";
 import { type Home, resolveHome } from "../storage/home.ts";
+import type { WebAnswer } from "../storage/web-switch.ts";
 
 export type CoreClient = {
   url: string;
@@ -56,10 +57,9 @@ export const loginLink = async (
     ).json(),
   ).url;
 
-/** Has a running Core look at the switch of the page again (storage/web-switch.ts). */
-export const tellWeb = async (home: Home): Promise<void> => {
-  await asOwner(home, "/api/web");
-};
+/** Has a running Core look at the switch of the page again (storage/web-switch.ts); gives why the page could not open. */
+export const tellWeb = async (home: Home): Promise<string | undefined> =>
+  ((await (await asOwner(home, "/api/web")).json()) as WebAnswer).problem;
 
 /** Has a running Core read again which versions the owner gets (releases.ts). */
 export const tellChannel = async (home: Home): Promise<void> => {

@@ -3,6 +3,7 @@
 // running. Who runs is read from the task graph, so nothing has to be given back when a child ends.
 import type { ConversationId } from "../../engine/durable.ts";
 import { room } from "../../fence/room.ts";
+import { inBackground } from "../../shared/in-background.ts";
 import { context, HostPart } from "./part.ts";
 
 /** How often the running children are held against their limits. */
@@ -120,7 +121,15 @@ export class WorkerRuns extends HostPart {
       this.#waiting.length > 0 ||
       (running.size > 0 && (minutes > 0 || tokens > 0));
     if (look) {
-      this.#timer ??= setInterval(() => void this.#look(), LOOK_MS).unref();
+      this.#timer ??= setInterval(
+        () =>
+          inBackground(
+            this.#look(),
+            this.env.log,
+            "hold running helpers to their limits",
+          ),
+        LOOK_MS,
+      ).unref();
     } else {
       clearInterval(this.#timer);
       this.#timer = undefined;

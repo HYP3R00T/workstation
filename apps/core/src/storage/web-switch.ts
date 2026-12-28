@@ -15,3 +15,6 @@ export function keepWeb(home: string, on: boolean): void {
     writeFileSync(file(home), "", { mode: 0o600 });
   }
 }
+
+/** What Core says when it was told to look at the switch again: `problem` is why the page could not open. */
+export type WebAnswer = { on: boolean; problem?: string };

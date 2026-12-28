@@ -199,6 +199,10 @@ function context(): StudioContext {
     join(dataFolder, STUDIO_JOBS),
     (list, ended) =>
       core.tell("jobs", { list, ...(ended === undefined ? {} : { ended }) }),
+    {
+      warn: (message, fields) =>
+        core.tell("log", { message, detail: failureOf(fields?.error) }),
+    },
     (since) => core.ask("admits", since),
   );
   jobs = work;

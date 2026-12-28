@@ -3,7 +3,9 @@
 import { readFileSync } from "node:fs";
 import type { StudioJobInfo } from "@workstation/protocol";
 import type { StudioJob } from "@workstation/studio-api";
+import type { Logger } from "../logging/logger.ts";
 import { messageOf } from "../shared/errors.ts";
+import { inBackground } from "../shared/in-background.ts";
 import { writePrivateFile } from "../storage/home.ts";
 
 /** Its file in the data folder: a name no studio can give one of `ctx.storage`. */
@@ -34,6 +36,7 @@ const over = ({ state }: StudioJobInfo): boolean =>
 export class Jobs {
   readonly #file: string;
   readonly #tell: (jobs: StudioJobInfo[], ended?: StudioJobInfo) => void;
+  readonly #log: Pick<Logger, "warn">;
   readonly #kinds = new Map<string, StudioJob<unknown, unknown>>();
   readonly #running = new Map<number, Running>();
   #kept: Kept[] = [];
@@ -49,12 +52,14 @@ export class Jobs {
   constructor(
     file: string,
     tell: (jobs: StudioJobInfo[], ended?: StudioJobInfo) => void,
+    log: Pick<Logger, "warn">,
     /** Whether one that has waited since then may start now. */
     admits: (since: number) => Promise<boolean> = async () => true,
   ) {
     this.#file = file;
     this.#admits = admits;
     this.#tell = tell;
+    this.#log = log;
     try {
       this.#kept = JSON.parse(readFileSync(file, "utf8")) as Kept[];
     } catch {
@@ -144,7 +149,8 @@ export class Jobs {
         );
         if (same.length >= (kind.atOnce ?? 1)) continue;
         if (this.#let.delete(job.id)) this.#run(job, kind);
-        else void this.#ask(job);
+        else
+          inBackground(this.#ask(job), this.#log, `start the job ${job.name}`);
       }
     }
   }
@@ -235,7 +241,7 @@ export class Jobs {
     else job.text = text.slice(0, 500);
     const ended = this.#kept.filter(over).slice(0, -KEEP_ENDED);
     this.#kept = this.#kept.filter((item) => !ended.includes(item));
-    void this.#save();
+    inBackground(this.#save(), this.#log, "save the jobs");
     clearTimeout(this.#telling);
     this.#telling = undefined;
     const { args: _args, saved: _saved, tries: _tries, ...info } = job;

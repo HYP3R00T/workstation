@@ -7,6 +7,7 @@ import { createInterface } from "node:readline";
 import type { Tool } from "../engine/ai.ts";
 import { room } from "../fence/room.ts";
 import type { Logger } from "../logging/logger.ts";
+import { inBackground } from "../shared/in-background.ts";
 import { promised } from "../shared/promised.ts";
 import {
   allowed,
@@ -154,7 +155,11 @@ export class Session implements Visitor {
       this.#leave();
       this.#ended.keep();
       this.#cutOff();
-      void this.#settleWaiting();
+      inBackground(
+        this.#settleWaiting(),
+        this.#log,
+        "read what came of the last steps",
+      );
       for (const { keep } of this.#arrived.values()) keep();
       this.#say({ type: "gone", result: why ?? this.#errors.trim() });
     };

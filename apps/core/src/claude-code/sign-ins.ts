@@ -2,7 +2,9 @@
 // own it also waits for the owner to come back from there. A connector of the Claude account is signed in to on
 // claude.ai alone, which tells nobody here, so the next list shows whether it was.
 import { accessSync, constants } from "node:fs";
+import type { Logger } from "../logging/logger.ts";
 import { RequestError } from "../shared/errors.ts";
+import { inBackground } from "../shared/in-background.ts";
 import type { Probe } from "./probe.ts";
 
 /** How long the owner has for a sign-in. */
@@ -39,8 +41,11 @@ export class SignIns {
   readonly #onAccountPage = new Set<string>();
   readonly #done: () => Promise<void>;
 
-  constructor(done: () => Promise<void>) {
+  readonly #log: Logger;
+
+  constructor(done: () => Promise<void>, log: Logger) {
     this.#done = done;
+    this.#log = log;
   }
 
   /** The page to sign in on. `folder` is where Claude Code keeps sign-ins. The probe is this one's to end. */
@@ -108,7 +113,10 @@ export class SignIns {
       stop();
       await this.#done();
     };
-    const timer = setInterval(() => void look(), 1000);
+    const timer = setInterval(
+      () => inBackground(look(), this.#log, `see the sign-in to ${name}`),
+      1000,
+    );
     timer.unref();
     this.#waiting.set(name, stop);
   }

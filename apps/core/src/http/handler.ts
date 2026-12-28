@@ -46,9 +46,11 @@ import type { BackgroundChoice } from "../providers/background.ts";
 import type { ExtraModelChoice } from "../providers/extra-models.ts";
 import type { ProviderHost } from "../providers/host.ts";
 import type { SecretStore } from "../secrets/store.ts";
-import { RequestError } from "../shared/errors.ts";
+import { messageOf, RequestError } from "../shared/errors.ts";
+import { given } from "../shared/given.ts";
+import { inBackground } from "../shared/in-background.ts";
 import { phoneAddress } from "../storage/phone-address.ts";
-import { webIsOn } from "../storage/web-switch.ts";
+import { type WebAnswer, webIsOn } from "../storage/web-switch.ts";
 import type { StudioHost } from "../studios/host.ts";
 import type { Rtk } from "../tools/rtk.ts";
 import type { UsageDays } from "../usage/days.ts";
@@ -85,7 +87,10 @@ export type HttpOptions = {
   /** The session cookie's name at the page's address: its own per machine folder (auth/auth.ts). */
   sessionCookie?: () => string;
   /** Which origins may call Core, and where login links lead. */
-  address: Pick<Address, "origins" | "page" | "lasting" | "showPage">;
+  address: Pick<
+    Address,
+    "origins" | "page" | "lasting" | "showPage" | "endLines"
+  >;
   log: Logger;
   /** This computer's own file picker, when Core runs on a desktop. */
   picker: NativePicker | undefined;
@@ -296,6 +301,24 @@ export function createHandler(options: HttpOptions) {
     sendJson(res, 200, answer);
   }
 
+  /** Does as the switch of the browser version says, and tells the command why the page could not open. */
+  async function turnWeb(res: ServerResponse): Promise<void> {
+    const { address } = options;
+    const on = webIsOn(options.machineHome);
+    let problem: string | undefined;
+    if (on)
+      await address.showPage(true).catch((error: unknown) => {
+        problem = messageOf(error);
+        log.warn("could not open the page", { error });
+      });
+    sendJson(res, 200, { on, ...given({ problem }) } satisfies WebAnswer);
+    // Once this is answered: the lines that end may include the one it came on.
+    setImmediate(() => {
+      address.endLines();
+      if (!on) inBackground(address.showPage(false), log, "close the page");
+    });
+  }
+
   async function api(
     req: IncomingMessage,
     res: ServerResponse,
@@ -303,13 +326,8 @@ export function createHandler(options: HttpOptions) {
   ): Promise<void> {
     if (req.method === "POST" && url.pathname === "/api/login-links")
       return fromOwner(req, res) ? loginLink(url, res) : undefined;
-    if (req.method === "POST" && url.pathname === "/api/web") {
-      if (!fromOwner(req, res)) return;
-      const on = webIsOn(options.machineHome);
-      sendJson(res, 200, { on });
-      // Once this is answered: it may close the line it came on.
-      return void setImmediate(() => void options.address.showPage(on));
-    }
+    if (req.method === "POST" && url.pathname === "/api/web")
+      return fromOwner(req, res) ? turnWeb(res) : undefined;
     if (req.method === "POST" && url.pathname === "/api/channel") {
       if (!fromOwner(req, res)) return;
       await options.preferences.reread("updates.channel");

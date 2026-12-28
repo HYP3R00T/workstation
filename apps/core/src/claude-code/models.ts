@@ -1,6 +1,8 @@
 // The models Claude Code is offered with, and how hard they think.
 import type { Api, Model, SimpleStreamOptions } from "../engine/ai.ts";
 import { builtinModels } from "../engine/ai-providers.ts";
+import type { Logger } from "../logging/logger.ts";
+import { inBackground } from "../shared/in-background.ts";
 import { ACCOUNT_HEADER } from "../usage/plan-windows.ts";
 
 export const CLAUDE_CODE = "claude-code";
@@ -67,12 +69,15 @@ export function limitHeaders(
   );
 }
 
-export async function tellLimits(
+export function tellLimits(
   info: Record<string, unknown>,
   account: string,
   model: Model<Api>,
   options: SimpleStreamOptions | undefined,
-): Promise<void> {
+  log: Logger,
+): void {
   const headers = { ...limitHeaders(info), [ACCOUNT_HEADER]: account };
-  await options?.onResponse?.({ status: 200, headers }, model);
+  const told = async () =>
+    options?.onResponse?.({ status: 200, headers }, model);
+  inBackground(told(), log, "tell what is left of a Claude plan");
 }

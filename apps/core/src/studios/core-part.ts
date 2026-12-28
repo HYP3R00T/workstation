@@ -13,6 +13,7 @@ import { onRefused } from "../fence/sandbox.ts";
 import type { Logger } from "../logging/logger.ts";
 import type { Media } from "../media/media.ts";
 import { messageOf } from "../shared/errors.ts";
+import { inBackground } from "../shared/in-background.ts";
 import { asksOf, buildsOf, environmentFor, sandboxFor } from "./asks.ts";
 import { built } from "./builds.ts";
 import { studioConversations, studioProject } from "./conversations.ts";
@@ -93,7 +94,7 @@ export class CorePart {
 
   constructor(options: CorePartOptions) {
     this.#options = options;
-    this.#rest = new Rest(() => void this.#sleep(), options.rest);
+    this.#rest = new Rest(() => this.#sleepSoon(), options.rest);
     this.#rhythms = new Rhythms((name) => this.#rhythm(name), options.rest);
   }
 
@@ -132,7 +133,12 @@ export class CorePart {
   /** Memory is short: its process ends now if nobody uses it. */
   tidy(): void {
     if (this.#process !== undefined && this.#rest.due(0, true))
-      void this.#sleep(true);
+      this.#sleepSoon(true);
+  }
+
+  #sleepSoon(short = false): void {
+    const { id, log } = this.#options;
+    inBackground(this.#sleep(short), log, `let studio ${id} rest`);
   }
 
   async #wake(): Promise<void> {
@@ -417,6 +423,7 @@ export class CorePart {
         },
         ...studioModels(conversations, this.#options.media, manifest.name),
       },
+      log,
       print: (line) => log.info(`studio ${id}: ${line}`),
       stuckMs: this.#options.stuckMs,
     });
@@ -490,16 +497,24 @@ export class CorePart {
         folders !== now.join("\n") &&
         this.#options.studio().manifest.folders?.some((it) => "project" in it)
       )
-        void this.#options.turn(() => this.load());
+        inBackground(
+          this.#options.turn(() => this.load()),
+          this.#options.log,
+          `load studio ${id} with its other folders`,
+        );
       folders = now.join("\n");
     });
-    void fresh.ended.then((error) => {
-      unfollow();
-      if (this.#process !== fresh) return;
-      this.#process = undefined;
-      if (Date.now() - fresh.startedAt > STEADY_MS) this.#crashes = 0;
-      this.#crash(error);
-    });
+    inBackground(
+      fresh.ended.then((error) => {
+        unfollow();
+        if (this.#process !== fresh) return;
+        this.#process = undefined;
+        if (Date.now() - fresh.startedAt > STEADY_MS) this.#crashes = 0;
+        this.#crash(error);
+      }),
+      this.#options.log,
+      `see to the end of studio ${id}`,
+    );
   }
 
   /** It ended by itself, or did not start again: another try after a pause, until there have been enough. */
@@ -521,7 +536,15 @@ export class CorePart {
       this.#dropTools();
     } else {
       this.error = `It crashed and starts again in ${Math.ceil(pause / 1000)} s: ${error.message}`;
-      this.#retry = setTimeout(() => void turn(() => this.#again()), pause);
+      this.#retry = setTimeout(
+        () =>
+          inBackground(
+            turn(() => this.#again()),
+            log,
+            `start studio ${id} again`,
+          ),
+        pause,
+      );
     }
     changed();
   }

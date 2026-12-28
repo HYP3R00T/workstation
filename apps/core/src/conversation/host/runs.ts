@@ -17,6 +17,7 @@ import {
 import { subtractUsage, toUsage, ZERO_USAGE } from "../../engine/mapping.ts";
 import { toTaskInfo } from "../../engine/tasks.ts";
 import { given } from "../../shared/given.ts";
+import { inBackground } from "../../shared/in-background.ts";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { MESSAGE_TASK } from "../../tools/agent/tasks.ts";
 import { COMMAND_TASK } from "../../tools/command/task.ts";
@@ -179,7 +180,11 @@ export class Runs extends HostPart {
           (item) => item.failureSeen === true && busy.has(item.id),
         )
       )
-        void this.host.inbox.seeFailures((id) => busy.has(id), undefined);
+        inBackground(
+          this.host.inbox.seeFailures((id) => busy.has(id), undefined),
+          this.env.log,
+          "take back that failures were seen",
+        );
       const before = this.activity;
       this.activity = activity;
       this.tasks = tasks;
@@ -189,27 +194,34 @@ export class Runs extends HostPart {
       this.host.workerRuns.changed();
       this.store.publish();
       if (stopped.length + over.length > 0)
-        void this.readFailures([...new Set([...stopped, ...over])]).then(
-          (found) => {
-            for (const [id, failure] of found) {
-              if (!stopped.includes(id)) continue;
-              void this.#logAnswer(id, failure, before.get(id)?.since);
-              void this.host.studioWork.ended(id, failure).catch((error) =>
-                this.env.log.warn("could not keep how a studio's work ended", {
-                  error,
-                }),
+        inBackground(
+          this.readFailures([...new Set([...stopped, ...over])]).then(
+            (found) => {
+              for (const [id, failure] of found) {
+                if (!stopped.includes(id)) continue;
+                void this.#logAnswer(id, failure, before.get(id)?.since);
+                void this.host.studioWork.ended(id, failure).catch((error) =>
+                  this.env.log.warn(
+                    "could not keep how a studio's work ended",
+                    {
+                      error,
+                    },
+                  ),
+                );
+                this.onEnded(
+                  id,
+                  failure === undefined || failure.reason === "aborted"
+                    ? undefined
+                    : inWords(failure),
+                );
+              }
+              return this.host.handoffs.tellDelegators(
+                new Map([...found].filter(([id]) => over.includes(id))),
               );
-              this.onEnded(
-                id,
-                failure === undefined || failure.reason === "aborted"
-                  ? undefined
-                  : inWords(failure),
-              );
-            }
-            return this.host.handoffs.tellDelegators(
-              new Map([...found].filter(([id]) => over.includes(id))),
-            );
-          },
+            },
+          ),
+          this.env.log,
+          "settle what ended",
         );
       for (const id of stopped) {
         if (!this.quiet) this.host.review.learnFrom(id);

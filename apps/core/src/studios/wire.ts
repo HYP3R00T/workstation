@@ -254,7 +254,10 @@ export class Line<Theirs> {
     const handler = this.#mine[it.call];
     if (handler === undefined) return;
     const { id } = it;
-    if (id === undefined) return void handler(it.data, NEVER);
+    if (id === undefined) {
+      await handler(it.data, NEVER);
+      return;
+    }
     const running = new AbortController();
     this.#running.set(id, running);
     const answer = (message: Message) => {

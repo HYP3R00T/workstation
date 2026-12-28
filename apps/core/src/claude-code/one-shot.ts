@@ -10,6 +10,7 @@ import type {
   SimpleStreamOptions,
 } from "../engine/ai.ts";
 import { held } from "../fence/hold.ts";
+import type { Logger } from "../logging/logger.ts";
 import { emptyAnswer, finish, sayWhole, whyFailed } from "./answer.ts";
 import { effortOf, tellLimits } from "./models.ts";
 import { type Block, blocksOf, type Request, wordsOf } from "./request.ts";
@@ -109,6 +110,7 @@ export async function answerOnce(
   request: Request,
   options: SimpleStreamOptions | undefined,
   out: AssistantMessageEventStream,
+  log: Logger,
 ): Promise<void> {
   const reply = await askOnce({
     command,
@@ -125,7 +127,7 @@ export async function answerOnce(
           : blocksOf(message),
     ),
     signal: options?.signal,
-    onLimits: (info) => void tellLimits(info, account, model, options),
+    onLimits: (info) => tellLimits(info, account, model, options, log),
   });
   const answer = emptyAnswer(model);
   const { usage } = answer;

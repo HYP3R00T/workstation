@@ -14,8 +14,9 @@ import {
   usualMemory,
   usualThreads,
 } from "@workstation/protocol";
-import type { Logger } from "../logging/logger.ts";
+import { type Logger, silentLogger } from "../logging/logger.ts";
 import { given } from "../shared/given.ts";
+import { inBackground } from "../shared/in-background.ts";
 import {
   closeHold,
   endedByLinux,
@@ -122,26 +123,29 @@ export class Room {
 
   /** Tells Linux what counts now. Called when the owner or an agent changed it; what is as it was costs nothing. */
   set(): Promise<void> {
-    this.#setting = this.#setting.then(async () => {
-      const projects = this.#shares?.all("project") ?? [];
-      const wanted = new Map<Group, Share>([
-        ["all", this.on ? this.whole : {}],
-        ...projects.map(([id]): [Group, Share] => [
-          `project:${id}`,
-          this.ofProject(id),
-        ]),
-      ]);
-      // Those that had one before, and studios that run.
-      for (const group of this.#told.keys())
-        if (!wanted.has(group))
-          wanted.set(
-            group,
-            group.startsWith("studio:")
-              ? this.ofStudio(group.slice("studio:".length))
-              : {},
-          );
-      for (const [group, share] of wanted) await this.#tell(group, share);
-    });
+    // One that failed does not keep the next from being set.
+    this.#setting = this.#setting
+      .catch(() => {})
+      .then(async () => {
+        const projects = this.#shares?.all("project") ?? [];
+        const wanted = new Map<Group, Share>([
+          ["all", this.on ? this.whole : {}],
+          ...projects.map(([id]): [Group, Share] => [
+            `project:${id}`,
+            this.ofProject(id),
+          ]),
+        ]);
+        // Those that had one before, and studios that run.
+        for (const group of this.#told.keys())
+          if (!wanted.has(group))
+            wanted.set(
+              group,
+              group.startsWith("studio:")
+                ? this.ofStudio(group.slice("studio:".length))
+                : {},
+            );
+        for (const [group, share] of wanted) await this.#tell(group, share);
+      });
     return this.#setting;
   }
 
@@ -331,6 +335,15 @@ export class Room {
         };
   }
 
+  /** The limits are others now, or may be. */
+  changed(): void {
+    inBackground(
+      this.set(),
+      this.#log ?? silentLogger,
+      "set the limits of agents and studios",
+    );
+  }
+
   /** `tidy` closes what nobody uses, each time memory is short. */
   tidies(tidy: () => void): () => void {
     this.#tidiers.add(tidy);
@@ -339,7 +352,7 @@ export class Room {
 
   look(): void {
     this.#weigh();
-    if (this.#over.size > 0) void this.set();
+    if (this.#over.size > 0) this.changed();
     // One look later, so that whoever ran it could say so first.
     if (this.#known < this.#seen) {
       this.#known = this.#seen;

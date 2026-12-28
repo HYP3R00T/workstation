@@ -448,7 +448,11 @@ async function run(): Promise<void> {
         return fail("Say on or off.");
       if (to !== undefined) {
         keepWeb(home.root, to === "on");
-        if (core !== undefined) await tellWeb(home);
+        const problem = core === undefined ? undefined : await tellWeb(home);
+        if (problem !== undefined)
+          return fail(
+            `The browser version is on, but its page could not open: ${problem}\nThen run this again: workstation web on`,
+          );
       }
       const on = webIsOn(home.root);
       return say(

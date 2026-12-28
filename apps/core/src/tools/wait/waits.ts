@@ -7,6 +7,8 @@ import { readdir, stat } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { BACKGROUND_CONTEXT } from "../../engine/chord-context.ts";
 import { NodeExecutionEnv } from "../../engine/durable-env.ts";
+import { type Logger, silentLogger } from "../../logging/logger.ts";
+import { inBackground } from "../../shared/in-background.ts";
 
 export type WaitFor = {
   conversationId: number;
@@ -24,6 +26,7 @@ const MOST_FILES = 20_000;
 
 export class Waits {
   readonly #armed = new Map<number, Armed>();
+  log: Logger = silentLogger;
   /** Wakes a parked call. */
   wake: (taskId: number, key: string) => void = () => {};
   /** Whether a message to the conversation has not been read yet, and comes next or only once the turn ends. */
@@ -48,9 +51,13 @@ export class Waits {
         [{ path, recursive: true, exclude: { hidden: true, names: NOISE } }],
         (change) => {
           if (change.kind === "failed") return;
-          void changed().then((yes) => {
-            if (yes) this.#wake(taskId, armed);
-          });
+          inBackground(
+            changed().then((yes) => {
+              if (yes) this.#wake(taskId, armed);
+            }),
+            this.log,
+            `see what changed in ${path}`,
+          );
         },
         BACKGROUND_CONTEXT,
       );
@@ -58,7 +65,12 @@ export class Waits {
         this.disarm(taskId);
         throw new Error(`${path} cannot be watched: ${watched.error.message}`);
       }
-      armed.stop = () => void watched.value.stop(BACKGROUND_CONTEXT);
+      armed.stop = () =>
+        inBackground(
+          watched.value.stop(BACKGROUND_CONTEXT),
+          this.log,
+          `stop watching ${path}`,
+        );
       if (this.#armed.get(taskId) !== armed) armed.stop();
     }
     if (await changed()) this.#wake(taskId, armed);

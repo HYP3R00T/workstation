@@ -8,6 +8,7 @@ import type {
 import type { ConversationId } from "../../engine/durable.ts";
 import { redactKeys } from "../../logging/redact.ts";
 import { maskSecrets } from "../../secrets/store.ts";
+import { inBackground } from "../../shared/in-background.ts";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { type AskWatch, Channel, IDLE_CHANNEL_MS } from "../channel.ts";
 import { conversationMarkdown } from "../export.ts";
@@ -85,7 +86,7 @@ export class Channels extends HostPart {
       )
         return;
       this.open.delete(id);
-      void channel.close();
+      inBackground(channel.close(), this.env.log, `close conversation ${id}`);
     }, IDLE_CHANNEL_MS);
     channel.idleTimer.unref?.();
   }
