@@ -267,3 +267,29 @@ How it works with Core is in [Parts](parts.md#a-desktop-app).
 | `e2e/`            | The end-to-end test: the app in an emulator against a scripted Core                            |
 
 It is a pnpm workspace of its own, with its own lockfile, and takes only `packages/protocol` from the others ([The Android app](parts.md#the-android-app)).
+
+## The packages
+
+### `protocol`
+
+Import from `@workstation/protocol`. What the web and Android apps take without Zod has a name of its own, such as `@workstation/protocol/settings`; `package.json` lists them. At the top of `src/` are `index.ts`, the few types everything shares (`base.ts`), the names and version (`names.ts`) and the whole workspace with its events (`workspace.ts`).
+
+| Folder          | What is in it                                                                                      |
+| --------------- | -------------------------------------------------------------------------------------------------- |
+| `access/`       | Signing in, secrets, and what Claude Code is connected to                                          |
+| `agents/`       | What an agent is made of: its file, tools, skills, hooks, memory and work                          |
+| `apps/`         | Studios, widgets and artifacts                                                                     |
+| `computer/`     | This computer: its load, limits, folders and terminals, other computers, and the desktop app       |
+| `conversation/` | A conversation: its messages, cards, questions, prompts, setup and search                          |
+| `models/`       | Models, sound and pictures, what they cost, and how they fail                                      |
+| `projects/`     | Projects, their coordinator, repository, schedules and tasks, and what happens in them             |
+| `settings/`     | The settings: `pages/` declares them, a file for each page of Preferences, and `list.ts` joins them in the order they are found in. The themes are here too |
+| `in-page/`      | The two scripts that let an agent see and use a web page, and a person point at things in it. They run inside the page, so each is one JavaScript file with no imports |
+
+### `ui`
+
+`src/ui/` has the shadcn/ui components, `src/components/` what is built on them, and `src/lib/` the class names helper. All of it comes from `@workstation/ui`, so a new file needs a line in `index.ts`.
+
+### `studio-api`
+
+Types only: what Core gives a studio (`index.ts`), its long work (`jobs.ts`) and the models it brings (`engines.ts`).
