@@ -70,6 +70,124 @@ const running = async (api: ToolExecutionApi, context: Context) => ({
   job: await api.memo<Job>("job", context),
 });
 
+type Wanted = Omit<Film, "from"> & { from: string | undefined };
+type Answer = ReturnType<typeof refusal> | typeof WAITING;
+
+/** Has the engine start, once the person agreed to the price; or what the call answers meanwhile. */
+async function agreed(
+  { from, ...asked }: Wanted,
+  media: Media,
+  known: Quote | undefined,
+  api: ToolExecutionApi,
+  context: Context,
+): Promise<{ quote: Quote; job: Job } | { answer: Answer }> {
+  const no = (why: string) => ({ answer: refusal(why) });
+  const by = { conversation: Number(api.conversationId) };
+  let quote = known;
+  if ((await api.memo<string>("key", context)) !== undefined)
+    return no(
+      `Workstation stopped just as ${quote?.name ?? "the engine"} was asked. The video may have been made and paid there. Ask the person before you try again.`,
+    );
+  const film: Film = {
+    ...asked,
+    ...(await pictureFor(from, api, context)),
+  };
+  quote ??= await api.memo<Quote>(
+    "quote",
+    await media.quote(film, by),
+    context,
+  );
+  const said = await askPerson(
+    {
+      title: `Make a video ${costOf(quote)}?`,
+      message: [
+        `${[quote.name, asked.seconds === undefined ? undefined : `${asked.seconds} seconds`, asked.shape, asked.size, from === undefined ? undefined : `from ${from}`].filter(Boolean).join(", ")}`,
+        asked.prompt,
+      ].join("\n\n"),
+      kind: "confirm",
+      cardOnly: true,
+    },
+    "a conversation of their own",
+    api,
+    context,
+  );
+  if (said.kind === "wait") return { answer: WAITING };
+  if (said.kind === "no") return no(said.why);
+  const key = await api.memo<string>("key", randomUUID(), context);
+  const job = await api.memo<Job>(
+    "job",
+    {
+      id: await media.startFilm(quote.engine, film, key),
+      since: api.now(),
+    },
+    context,
+  );
+  return { quote, job };
+}
+
+type Making = { quote: Quote; job: Job; to: string };
+
+/** Looks how far it is: sleeps on, or saves the video. */
+async function looked(
+  { quote, job, to }: Making,
+  media: Media,
+  env: NonNullable<ToolExecutionApi["env"]>,
+  api: ToolExecutionApi,
+  context: Context,
+) {
+  const by = { conversation: Number(api.conversationId) };
+  const { misses = 0 } = (api.checkpoint ?? {}) as { misses?: number };
+  let now: Filming;
+  let missed = 0;
+  try {
+    now = await media.lookFilm(quote.engine, job.id);
+  } catch (error) {
+    missed = misses + 1;
+    if (missed > MOST_MISSES)
+      return refusal(
+        `${messageOf(error)} It may still be made there, as job ${job.id}.`,
+      );
+    now = { state: "working" };
+  }
+  if (now.state === "working") {
+    if (api.now() - job.since > MOST_MS)
+      return refusal(
+        `${quote.name} is not done after two hours, and may still make it, as job ${job.id}.`,
+      );
+    api.output(
+      `${quote.name} is making it${now.share === undefined ? "" : `: ${Math.round(now.share * 100)}%`}\n`,
+    );
+    return {
+      kind: "sleep" as const,
+      until: api.now() + filmPace.ms,
+      checkpoint: { misses: missed },
+    };
+  }
+  const cost = now.cost ?? (now.state === "done" ? (quote.price ?? 0) : 0);
+  await paid(media, cost, by, api, context);
+  if (now.state === "failed")
+    return {
+      ...refusal(`${quote.name} made no video: ${now.why}`),
+      ...usageOf(cost),
+    };
+  const path = `${to.replace(/\.(mp4|webm|mov|mkv)$/i, "")}.${endingOf(now.film.type)}`;
+  const wrote = await env.writeFile(path, now.film.data, context);
+  return wrote.ok
+    ? {
+        output: [
+          {
+            type: "text" as const,
+            text: `Saved ${path}, made by ${quote.name}${cost > 0 ? ` for ${dollars(cost)}` : ""}.`,
+          },
+        ],
+        ...usageOf(cost),
+      }
+    : {
+        ...refusal(`Could not save ${path}: ${wrote.error.message}`),
+        ...usageOf(cost),
+      };
+}
+
 export const makeVideo = defineTool({
   name: "make_video",
   deferred: true,
@@ -99,100 +217,21 @@ export const makeVideo = defineTool({
     const { media } = mediaTools;
     if (env === undefined || media === undefined)
       return refusal("There is no folder to work in.");
-    const by = { conversation: Number(api.conversationId) };
     let { quote, job } = await running(api, context);
     try {
       if (job === undefined) {
-        if ((await api.memo<string>("key", context)) !== undefined)
-          return refusal(
-            `Workstation stopped just as ${quote?.name ?? "the engine"} was asked. The video may have been made and paid there. Ask the person before you try again.`,
-          );
-        const film: Film = {
-          ...asked,
-          ...(await pictureFor(from, api, context)),
-        };
-        quote ??= await api.memo<Quote>(
-          "quote",
-          await media.quote(film, by),
-          context,
-        );
-        const said = await askPerson(
-          {
-            title: `Make a video ${costOf(quote)}?`,
-            message: [
-              `${[quote.name, asked.seconds === undefined ? undefined : `${asked.seconds} seconds`, asked.shape, asked.size, from === undefined ? undefined : `from ${from}`].filter(Boolean).join(", ")}`,
-              asked.prompt,
-            ].join("\n\n"),
-            kind: "confirm",
-            cardOnly: true,
-          },
-          "a conversation of their own",
+        const started = await agreed(
+          { ...asked, from },
+          media,
+          quote,
           api,
           context,
         );
-        if (said.kind === "wait") return WAITING;
-        if (said.kind === "no") return refusal(said.why);
-        const key = await api.memo<string>("key", randomUUID(), context);
-        job = await api.memo<Job>(
-          "job",
-          {
-            id: await media.startFilm(quote.engine, film, key),
-            since: api.now(),
-          },
-          context,
-        );
+        if ("answer" in started) return started.answer;
+        ({ quote, job } = started);
       }
       if (quote === undefined) return refusal("What it was asked is gone.");
-      const { misses = 0 } = (api.checkpoint ?? {}) as { misses?: number };
-      let now: Filming;
-      let missed = 0;
-      try {
-        now = await media.lookFilm(quote.engine, job.id);
-      } catch (error) {
-        missed = misses + 1;
-        if (missed > MOST_MISSES)
-          return refusal(
-            `${messageOf(error)} It may still be made there, as job ${job.id}.`,
-          );
-        now = { state: "working" };
-      }
-      if (now.state === "working") {
-        if (api.now() - job.since > MOST_MS)
-          return refusal(
-            `${quote.name} is not done after two hours, and may still make it, as job ${job.id}.`,
-          );
-        api.output(
-          `${quote.name} is making it${now.share === undefined ? "" : `: ${Math.round(now.share * 100)}%`}\n`,
-        );
-        return {
-          kind: "sleep" as const,
-          until: api.now() + filmPace.ms,
-          checkpoint: { misses: missed },
-        };
-      }
-      const cost = now.cost ?? (now.state === "done" ? (quote.price ?? 0) : 0);
-      await paid(media, cost, by, api, context);
-      if (now.state === "failed")
-        return {
-          ...refusal(`${quote.name} made no video: ${now.why}`),
-          ...usageOf(cost),
-        };
-      const path = `${to.replace(/\.(mp4|webm|mov|mkv)$/i, "")}.${endingOf(now.film.type)}`;
-      const wrote = await env.writeFile(path, now.film.data, context);
-      return wrote.ok
-        ? {
-            output: [
-              {
-                type: "text" as const,
-                text: `Saved ${path}, made by ${quote.name}${cost > 0 ? ` for ${dollars(cost)}` : ""}.`,
-              },
-            ],
-            ...usageOf(cost),
-          }
-        : {
-            ...refusal(`Could not save ${path}: ${wrote.error.message}`),
-            ...usageOf(cost),
-          };
+      return await looked({ quote, job, to }, media, env, api, context);
     } catch (error) {
       return refusal(messageOf(error));
     }
