@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { afterAll, inject, test } from "vitest";
-import { openDesk } from "./testing/desk.ts";
+import { openDesk } from "./desk.ts";
 
 const APP = inject("app");
 const base = mkdtempSync(join(tmpdir(), "wsd-"));

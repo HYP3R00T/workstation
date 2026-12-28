@@ -1,5 +1,5 @@
 // The packed app and a Core that does not run: opening the app starts it, and one the owner stops while the app is open
-// stays stopped. A stand-in for the command notes what it is asked. It runs as fence.test.ts does.
+// stays stopped. A stand-in for the command notes what it is asked. It runs as agents-reach.test.ts does.
 import assert from "node:assert/strict";
 import { type ChildProcess, spawn } from "node:child_process";
 import {
@@ -17,7 +17,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { afterAll, beforeAll, inject, test } from "vitest";
-import { openDesk } from "./testing/desk.ts";
+import { openDesk } from "./desk.ts";
 
 const APP = inject("app");
 const skip = APP === undefined;

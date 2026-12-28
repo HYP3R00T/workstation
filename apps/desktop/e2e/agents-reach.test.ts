@@ -1,7 +1,7 @@
 // What an agent's program could try on the desktop app, on the app as it is packed. It needs that and an invisible
-// desktop to run on, so an ordinary run skips it. testing/packed.ts packs the app and gives it to the tests:
+// desktop to run on, so an ordinary run skips it. packed.ts packs the app and gives it to the tests:
 //
-//   pnpm exec vitest run --config apps/desktop/vitest.packed.config.ts
+//   pnpm exec vitest run --config apps/desktop/e2e/vitest.config.ts
 import assert from "node:assert/strict";
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import {
@@ -26,7 +26,7 @@ import {
 } from "../../core/src/base/storage/home.ts";
 import { fenced, openFence } from "../../core/src/safety/fence/fence.ts";
 import { guard } from "../../core/src/safety/fence/guard.ts";
-import { openDesk } from "./testing/desk.ts";
+import { openDesk } from "./desk.ts";
 
 const APP = inject("app");
 const SECRET = "the-sign-in";

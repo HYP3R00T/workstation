@@ -95,7 +95,7 @@ jobs:
           sudo apt-get install --quiet --yes bubblewrap sway libasound2 libatk-bridge2.0-0 libgbm1 libgtk-3-0 libnss3
           export XDG_RUNTIME_DIR="$RUNNER_TEMP/desk"
           mkdir --mode=700 "$XDG_RUNTIME_DIR"
-          pnpm exec vitest run --config apps/desktop/vitest.packed.config.ts
+          pnpm exec vitest run --config apps/desktop/e2e/vitest.config.ts
       - name: Keep the files
         if: inputs.keep
         uses: actions/upload-artifact@v7

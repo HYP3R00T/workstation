@@ -86,7 +86,7 @@ The desktop app holds a sign-in as a browser does, and it is a program that can 
 - **The page is a page:** in Chromium's sandbox, without Node, and with the few calls of `src/bridge.ts`, which the app answers only to the top frame of the owner's own Workstation.
 - **It loads from Core's address alone.** Links to other sites open in the owner's browser, and every other request is refused, another port of this computer included. Chromium itself asks Google for one thing, a dictionary, and only when the owner turned on Spell check.
 
-An agent can start the app, but inside the fence it finds no sign-in and does not reach the window that is open. `apps/desktop/src/fence.test.ts` tries these on the packed app, and `reach.test.ts` and `arguments.test.ts` the rules.
+An agent can start the app, but inside the fence it finds no sign-in and does not reach the window that is open. `apps/desktop/e2e/agents-reach.test.ts` tries these on the packed app, and `reach.test.ts` and `arguments.test.ts` the rules.
 
 ## Workstation Dev
 
