@@ -7,6 +7,7 @@ export const CODE = {
 } as const;
 
 export default defineConfig({
+  site: "https://workstation.hyperoot.dev",
   server: { port: 4321 },
   prefetch: { prefetchAll: true },
   markdown: { shikiConfig: CODE },

@@ -36,7 +36,7 @@ The desktop app needs a permission as well. The installer names it at the end.
 ## Install
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/HYP3R00T/workstation/main/install.sh | sh -s -- --dev
+curl -fsSL https://workstation.hyperoot.dev/install.sh | sh -s -- --dev
 ```
 
 This gets the newest version, checks it, and installs the command `workstation`, the program that runs in the background and the desktop app. Then it starts. Everything goes into your home folder, for you alone.

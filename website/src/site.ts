@@ -2,6 +2,6 @@
 
 export const REPOSITORY = "https://github.com/HYP3R00T/workstation";
 
-/** The installer. It moves to an address of the website's own later: docs/install.md names it too. */
+/** The installer, which this site serves itself: pages/install.sh.ts. docs/install.md names the address too. */
 export const INSTALL =
-  "curl -fsSL https://raw.githubusercontent.com/HYP3R00T/workstation/main/install.sh | sh -s -- --dev";
+  "curl -fsSL https://workstation.hyperoot.dev/install.sh | sh -s -- --dev";
