@@ -75,7 +75,7 @@ Claude Code itself runs outside the fence, as the program the owner installed. W
 
 - Its commands run in the fence: Core puts the fence's own command in place of the one Claude Code was about to run.
 - The files it reads and writes are checked first, and a refusal names `ask_to_change`. The check comes before the step, so a link that changes in between is not caught, as it is with Core's own file tools.
-- Its helpers take the same way, and cannot use Workstation's own tools. Of Claude Code's own they have what a worker has on pi, so a coordinator's helper edits files though the coordinator does not. Claude Code has one list of tools for both, so the check before a step tells them apart.
+- Its helpers take the same way, and cannot use Workstation's own tools. Of Claude Code's own they have what a worker has on pi. Claude Code has one list of tools for both, so the check before a step tells them apart.
 - Its settings and sign-in, `~/.claude`, `~/.claude.json` and the other accounts' folders, cannot be changed by an agent.
 - Its MCP servers, plugins and hooks run as they do in Claude Code: outside the fence, since the owner put them there. A hook in its settings cannot rewrite a step; one of a plugin can ([Abilities](abilities.md#hooks)).
 - Workstation's own skills are given to it without what would start a program outside the fence ([Abilities](abilities.md#skills)).
@@ -103,13 +103,13 @@ Workstation keeps which steps were let go and when (`saved.ts`), and Claude Code
 
 ## What is different on Claude Code
 
-- Preferences, project settings and the search show only what does something on the program in use. The rest is left out whole, not greyed out, and keeps its value for when the program is changed back. A setting names its program in its declaration (`runsOn` in `packages/protocol/src/settings/settings.ts`).
+- Preferences, project settings and the search show only what does something on the program in use. The rest is left out whole, not greyed out, and keeps its value for when the program is changed back. A setting names its program in its declaration (`runsOn` in `packages/protocol/src/settings/definition.ts`).
 - Models & providers has Claude Code's program, accounts and plan in place of pi's accounts and models. The background model, the model for summaries and retries are there for both ([Preferences](preferences.md)). Retries are Core's, after Claude Code gave up on its own. The limits in dollars show only where a key pays: for Claude Code without a plan, or for pictures.
 - Making pictures, sound and video still uses the providers connected for pi.
 - Code mode and Workstation's own summaries are not there. Claude Code summarizes by itself, by its own limit unless the owner picks one: then Context limit, a setting apart from pi's (`claudeCode.contextLimit`), becomes its `autoCompactWindow`. The switch for automatic summaries, also a project's or a conversation's own, is its `autoCompactEnabled`. It summarizes about 33,000 tokens before the limit, and takes no notice of one below 100,000. In 2.1.358 its own is 400,000 for all four models, though each has a window of a million; `claude -p --model <id> /context` shows it (at an update, check `CLAUDE_USUAL_CONTEXT`). It has nothing for Summarize at or for summarizing ahead. A summary asked for with `/compact` is Core's: the model chosen for summaries writes it, and the recent messages are kept word for word as on pi.
 - Its helpers are its own, also those that run as one of the owner's agents: they take no worktree, and have no limits on their number, time or tokens. A project's Lead is told nothing of those.
 - It thinks at low or more: there is no level below, and none of its models can be told not to think.
-- A helper shows one line on what it does, and cannot be opened.
+- A helper has no conversation of its own to write in. What it does can be read, by pressing its step.
 - Spending limits do not count the plan. How much of the plan is used is what Claude Code says with its answers.
 
 ## At an update of Claude Code

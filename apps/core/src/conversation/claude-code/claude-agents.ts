@@ -29,7 +29,7 @@ import {
 /** A tool of one of Claude Code's own MCP servers, which an agent's file may name. */
 const THEIRS = /^mcp__(?!ws__)/;
 
-/** The tools a helper of this conversation may use: the same as a worker's on pi, where a coordinator's files are off and its helpers' are not. */
+/** The tools a helper of this conversation may use: the same as a worker's on pi. */
 export function helperToolsOf(
   { store, tools }: HostParts,
   id: number,

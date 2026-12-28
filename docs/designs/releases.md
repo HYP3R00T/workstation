@@ -46,7 +46,7 @@ pi, whose releases this follows, has entries written by hand under `[Unreleased]
 | `workstation-installer-<version>-linux-x64.tar.gz` | The desktop app as the download for a computer without Workstation                |
 | `workstation-<version>-android.apk`                | The phone app, when it changed                                                    |
 | `release.json`                                     | Its version, its commit, and the commits it holds                                 |
-| `SHA256SUMS`                                       | The checksums of these                                                            |
+| `SHA256SUMS`                                       | The checksums of these, but for the APK, which is added after them                |
 
 It is published as a draft first, so nobody is offered one that has only some of its files. The jobs that build may only read the repository; the one that publishes runs nothing of what was built.
 

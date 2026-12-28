@@ -27,7 +27,7 @@ It gets the newest stable version, checks it, installs the command, Core and the
 - `--no-desktop` to leave the desktop app out.
 - `--no-start` to install only.
 
-There is nothing to install until the first release is published ([Releases](releases.md#what-a-release-has)); it says so then.
+Until the first stable version is published ([Releases](releases.md#what-a-release-has)) only `--dev` finds one to install, and the script says so.
 
 ## Running
 

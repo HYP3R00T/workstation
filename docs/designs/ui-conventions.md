@@ -62,7 +62,7 @@ Below 900px a list and the page chosen from it take turns, never one over the ot
 
 ## One place for each fact
 
-- What needs the owner is one list (`useNeedsYou`): the Inbox, its badge on the rail, the count in the status bar and the card on Home, which adds pull requests whose checks are over and results nobody read. The status bar leaves its count out on Home. Not today puts one off until tomorrow, everywhere (`state/workspace/not-today.ts`).
+- What needs the owner is one list (`useNeedsYou`): the Inbox, the badge of Home on the rail, the count in the status bar and the card on Home, which adds pull requests whose checks are over and results nobody read. The status bar leaves its count out on Home. Not today puts one off until tomorrow, everywhere (`state/workspace/not-today.ts`).
 - The computer's load is in the status bar and its pop-up, and nowhere else.
 - A subscription shows how much of it is used, never what is left, and `SubscriptionShare` draws it everywhere. Cost is always said to be at list prices, because a subscription bills its own price.
 - A row that names a thread, a project or a schedule opens it.
@@ -116,7 +116,7 @@ Every theme meets WCAG AA: 4.5:1 for text and 3:1 for the accent, the focus ring
 - A page that is opened again within a minute shows its last answer at once and reads it anew (`lib/kept-answers.ts`, behind `useFetched`). Every change made from the page forgets what was kept.
 - The studios used last stay loaded out of sight ([Studios](studios.md#quick-to-open-and-there-when-you-come-back)). To bring in all icons by name, import `every-icon`, never `lucide-react` as a whole: that would put every icon in the code each page loads first.
 - Nothing that takes longer than a frame or two runs in the page itself: Home's places are painted in a worker, and a language's first highlighting waits for a quiet moment.
-- No live blur anywhere (`backdrop-blur`, a `blur` on a picture), which can be drawn anew in every frame. Behind a dialog or a side panel lies a plain dark layer. The picture behind Home is as sharp as its file, under a layer of the page's own ground, and the words over the welcome's bring a shadow. Where a blurred background is wanted, use a picture that is blurred already.
+- No live blur anywhere (`backdrop-blur`, a `blur` on a picture), which can be drawn anew in every frame. Behind a dialog or a side panel lies a plain dark layer. The picture behind Home is as sharp as its file, under a layer of the page's own ground, and the welcome's lies under a plain dark one. Where a blurred background is wanted, use a picture that is blurred already.
 
 ## The coordinator's face
 

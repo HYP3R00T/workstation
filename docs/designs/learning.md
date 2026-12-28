@@ -27,7 +27,7 @@ This is a count, not a proof: fewer corrections can also mean that less was done
 
 ## What is remembered
 
-It is all in files in the owner's folder: Athena's notes, which only Athena reads; the topics in which Athena wrote something down at length; and each project's notes, which every agent in that project reads, and which the project's page shows too. No page lists the rest: the owner asks Athena what is known, has a line changed or dropped, or has the file opened in their editor (`admin_open`).
+It is all in files in the owner's folder: Athena's notes, which only Athena reads; the topics in which Athena wrote something down at length; and each project's notes, which every agent in that project reads, and which the project's page shows too. No page lists the rest: the owner asks Athena what is known, has a line changed or dropped, or has the file opened in their editor (`admin_self`, open).
 
 What is private about the owner stays out of projects: every agent is told so, a project's notes are in the owner's own folder and never in its repository, and Athena's notes are in no other agent's instructions.
 

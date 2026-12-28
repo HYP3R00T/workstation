@@ -14,7 +14,7 @@ This page is what the desktop app, an installer or any other program goes by. Th
 | `bin/workstation`, `bin/node`                      | The command, and the Node it runs on. `bin/workstation run` is Core           |
 | `core/`                                            | Core and the programs apart from it, as JavaScript                            |
 | `apps/web/dist/`                                   | The page, which Core serves                                                   |
-| `apps/core/`, `packages/`, `skills/`, `studios/`   | The source, which studios are built with and Core reads files from            |
+| `apps/core/`, `packages/`, `skills/`               | The source, which studios are built with and Core reads files from            |
 | `node_modules/`, `licences.json`                   | The packages with compiled parts; what everything is made of                  |
 
 `format` is 1. It goes up when something in this table moves. `desktop` in `package.json`, when the package was made with one (`--desktop <file>`), says which desktop app belongs with this version: `{ version, protocol, url, sha256 }`, where `url` is `https:`, or `file:` for one built here.

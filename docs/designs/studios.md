@@ -17,7 +17,7 @@ AGENTS.md        how an agent edits this studio
 
 `folders`, `network`, `programs`, `uses`, `sound`, `microphone` and `asksAgents` say what the studio needs beyond its own code and data (`asks.ts`). Preferences and the agent's card show that in a few words, and it runs after the owner's yes to exactly that. When a new version asks for something else, the old one goes on until the owner agrees. A folder can be the value of a setting: one the owner chooses in Preferences counts as their yes, and one an agent sets waits for it.
 
-A new studio starts as a copy of `apps/core/src/apps/studios/template`: a small list with one tool, one screen and one test, which works as it is.
+A new studio starts as a copy of `apps/core/src/apps/studios/template`: a small list with one tool, one screen, one widget and some tests, which works as it is.
 
 ## What it can bring
 
@@ -44,13 +44,13 @@ Either part of the code can be left out. Both export `activate(ctx)`. They never
 
 The web part can also be a web page, `"web": "site/index.html"`. Core packs it with its styles, scripts and pictures into one script (`page.ts`), and it becomes the one screen, with its own look instead of the app's. Its `fetch` is answered by the studio's routes, whose paths may have named parts such as `/items/:id`, so a website keeps its front end and only its server is rewritten. What cannot work in a frame, such as something loaded from the network, is named among the studio's errors.
 
-No studio comes with Workstation: each one is made by the owner and their agents, or added from a folder or a repository. A web part with no screen, only widgets or cards, says `"screens": false`, and is then no place to open and has no project.
+No studio comes with Workstation: each one is made by the owner and their agents, or added from a folder or a repository. A web part with no screen, only widgets or cards, says `"screens": false`, and is then no place to open. Without a Core part either, it has no project.
 
 Core looks in `studio/` in the owner's folder (`~/Workstation/studio` unless moved), in `~/.workstation/studios`, where studios were kept before, and in the folders added in Preferences, Studios & widgets. It looks again every two seconds, so a studio folder that is added, changed or removed is noticed without a restart, and open pages are told. A `studio.json` that cannot be read is named with the reason, and the studio it broke keeps running as it was. Every studio is off until switched on. Agents have the `studios` tool, on by default, which makes a studio from the template in `studio/`, switches studios on and off, reloads them and reads their errors. A studio the agent made in the same conversation needs no question. Switching on any other waits for the owner's yes, as does one that asks for something; an agent that cannot ask is refused. It can also add a studio kept in another folder, or make one there, which asks too: the studio runs from where it is and stays a repository of its own.
 
 ### Folders and removing
 
-Preferences, Studios & widgets starts with the folders Core looks in, each with how many studios it has. `studio/` in the owner's folder is always one of them and cannot be taken off. A folder is searched one level down and no deeper, so a wide one such as the home folder says "No studios" instead of finding those in its projects.
+Preferences, Studios & widgets lists the folders Core looks in under Folders, each with how many studios it has. `studio/` in the owner's folder is always one of them and cannot be taken off. A folder is searched one level down and no deeper, so a wide one such as the home folder says "No studios" instead of finding those in its projects.
 
 Remove takes a studio off the list (`folders.ts`): it is switched off and its folder is kept under `removed` in `studios.json`. Its files, data, settings, save points, project and the owner's yes stay. The page keeps no list of removed studios: adding the studio's own folder again, or the one round it, brings it back, switched off. What is removed is the folder and not the ID, so the same studio kept elsewhere is found in its place and goes on with the same data. While both are listed, the first is used and the page names the other. One from a link goes aside instead ([From a link](#from-a-link)). An agent can forget a studio kept elsewhere, but not take one off the owner's studio folder, nor make one with the ID of a removed one, which would get its data.
 

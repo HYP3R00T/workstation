@@ -10,7 +10,7 @@ Athena is the owner's coordinator above every project. Each project has a coordi
 
 Athena and a coordinator never wait, so that the owner can always reach them. Whatever they start runs behind the turn (`workers.behind`), waiting for it is refused, and its report wakes them. While it runs they count as free: `runs.busy` leaves out the task that brings the report, and `runs.unfinished` has it, for what must know that more is to come.
 
-**Admin mode** (Preferences) is how far the admin tools may go: off, inspect, organize, settings or full. A call that needs more asks the owner on a card, and a yes raises the mode.
+**Admin mode** (Preferences) is how far the admin tools may go: off, inspect, organize, settings or full. A call that needs more asks the owner on a card, and a yes raises the mode; a merge is refused below organize.
 
 ## Who said what
 

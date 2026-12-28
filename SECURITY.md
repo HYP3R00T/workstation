@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Security fixes are provided for the latest released version of Workstation. Before Workstation has a release, the current default branch is the supported development version. Older versions may not receive security updates.
+Security fixes are provided for the latest released version of Workstation. Before Workstation has a stable release, the newest dev version, made from the default branch, is the supported one. Older versions may not receive security updates.
 
 ## Report a vulnerability
 

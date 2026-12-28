@@ -53,4 +53,4 @@ The files in `mcp/` reach Claude Code through the server Core has for its own to
 ## Not done
 
 - Workstation has many tools of its own. Fewer would do; that is for later.
-- Installing a plugin from Workstation is still a pasted command ([Reach](claude-code.md#reach)).
+- Installing a plugin from Workstation is still a pasted command ([Connections](claude-code.md#connections)).
