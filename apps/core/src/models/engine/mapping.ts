@@ -124,51 +124,34 @@ function liveSteps(
   return steps === undefined ? {} : { steps };
 }
 
+type Message = NonNullable<EntryRecord["model"]>[number] | undefined;
+type Shown<Kind extends Item["kind"]> = Extract<Item, { kind: Kind }>;
+
 /** Maps one entry, or returns undefined for entries clients do not show. `full` leaves long texts whole. */
 export function toItem(entry: EntryRecord, full = false): Item | undefined {
+  if (entry.kind === "pi.system") return undefined;
   const limits: Limits = full ? NO_LIMITS : PREVIEW_CHARS;
   const message = entry.model?.[0];
+  return known(entry, message, limits) ?? otherNote(entry, message, limits);
+}
+
+/** The entries with a form of their own; undefined for others, and for one that holds nothing it should. */
+function known(
+  entry: EntryRecord,
+  message: Message,
+  limits: Limits,
+): Item | undefined {
   switch (entry.kind) {
-    case "pi.system":
-      return undefined;
-    case PROJECT_UPDATE_ENTRY: {
-      const data = entry.data as
-        | (NonNullable<Extract<Item, { kind: "note" }>["projectUpdate"]> & {
-            reference?: unknown;
-          })
-        | undefined;
-      if (data === undefined) break;
-      // The owner's quote rides along for Athena's next step; the transcript shows the update alone.
-      const { reference: _reference, ...update } = data;
-      return {
-        kind: "note",
-        id: entry.id,
-        entryKind: entry.kind,
-        text: update.summary,
-        projectUpdate: update,
-      };
-    }
+    case PROJECT_UPDATE_ENTRY:
+      return projectUpdate(entry);
     case QUESTION_ANSWER_ENTRY: {
       const text = (entry.data as { text?: unknown } | undefined)?.text;
-      if (typeof text !== "string") break;
-      return { kind: "note", id: entry.id, entryKind: entry.kind, text };
+      return typeof text === "string"
+        ? { kind: "note", id: entry.id, entryKind: entry.kind, text }
+        : undefined;
     }
-    case USER_ENTRY: {
-      const data = entry.data as UserEntryData | undefined;
-      const text =
-        data?.text ?? (message?.role === "user" ? textOf(message.content) : "");
-      return {
-        kind: "user",
-        id: entry.id,
-        text: clip(text, limits.text),
-        ...(data?.clientId === undefined ? {} : { clientId: data.clientId }),
-        ...imageCount(message?.content),
-        ...(data?.from === undefined ? {} : { from: data.from }),
-        ...(data?.files === undefined ? {} : { files: data.files }),
-        ...(data?.card === undefined ? {} : { card: data.card }),
-        ...(data?.selection === undefined ? {} : { selection: data.selection }),
-      };
-    }
+    case USER_ENTRY:
+      return userItem(entry, message, limits);
     case "pi.user":
       return {
         kind: "user",
@@ -179,78 +162,137 @@ export function toItem(entry: EntryRecord, full = false): Item | undefined {
         ),
         from: UNTAGGED_INPUT,
       };
-    case "pi.assistant": {
-      if (message?.role !== "assistant") break;
-      const blocks: AssistantBlock[] = [];
-      for (const block of message.content) {
-        if (block.type === "text")
-          blocks.push({
-            type: "text",
-            text: clip(block.text, limits.text),
-            ...phaseOf(block.textSignature),
-          });
-        else if (block.type === "thinking")
-          blocks.push({
-            type: "thinking",
-            text: clip(block.thinking, limits.text),
-          });
-        else if (block.type === "toolCall") {
-          blocks.push({
-            type: "toolCall",
-            callId: block.id,
-            name: block.name,
-            arguments: clip(
-              JSON.stringify(block.arguments, null, 2),
-              // A card is drawn from its arguments, so they go out whole.
-              block.name === CARD_TOOL ? undefined : limits.arguments,
-            ),
-          });
-        }
-      }
-      return {
-        kind: "assistant",
-        id: entry.id,
-        blocks,
-        stopReason: message.stopReason,
-        ...(message.errorMessage === undefined
-          ? {}
-          : { error: message.errorMessage }),
-      };
-    }
-    case "pi.tool-result": {
-      if (message?.role !== "toolResult") break;
-      const diagnostics = (
-        entry.data as { diagnostics?: ToolDiagnostic[] } | undefined
-      )?.diagnostics;
-      const durationMs = (message as { durationMs?: number }).durationMs;
-      const { details } = message as { details?: unknown };
-      const child = (details as { conversationId?: unknown } | undefined)
-        ?.conversationId;
-      const steps = stepsIn(details);
-      const data = (details as { studioData?: unknown } | undefined)
-        ?.studioData;
-      let text = textOf(message.content as Content);
-      // Durable ends the model's copy with the remarks rendered; they are shown apart.
-      if (diagnostics !== undefined && diagnostics.length > 0)
-        text = text.replace(/\n?<harness>\n[\s\S]*<\/harness>$/, "");
-      return {
-        kind: "toolResult",
-        id: entry.id,
-        callId: message.toolCallId,
-        name: message.toolName,
-        isError: message.isError,
-        output: clip(text, limits.output),
-        ...(diagnostics === undefined || diagnostics.length === 0
-          ? {}
-          : { diagnostics }),
-        ...(durationMs === undefined ? {} : { durationMs }),
-        ...(typeof child === "number" ? { conversationId: child } : {}),
-        ...(steps === undefined ? {} : { steps }),
-        ...(data === undefined ? {} : { data }),
-        ...imageCount(message.content),
-      };
-    }
+    case "pi.assistant":
+      return assistantItem(entry, message, limits);
+    case "pi.tool-result":
+      return resultItem(entry, message, limits);
+    default:
+      return undefined;
   }
+}
+
+function projectUpdate(entry: EntryRecord): Shown<"note"> | undefined {
+  const data = entry.data as
+    | (NonNullable<Shown<"note">["projectUpdate"]> & { reference?: unknown })
+    | undefined;
+  if (data === undefined) return undefined;
+  // The owner's quote rides along for Athena's next step; the transcript shows the update alone.
+  const { reference: _reference, ...update } = data;
+  return {
+    kind: "note",
+    id: entry.id,
+    entryKind: entry.kind,
+    text: update.summary,
+    projectUpdate: update,
+  };
+}
+
+/** What someone wrote in Workstation: the text as they wrote it, with what came along. */
+function userItem(
+  entry: EntryRecord,
+  message: Message,
+  limits: Limits,
+): Shown<"user"> {
+  const data = entry.data as UserEntryData | undefined;
+  const text =
+    data?.text ?? (message?.role === "user" ? textOf(message.content) : "");
+  return {
+    kind: "user",
+    id: entry.id,
+    text: clip(text, limits.text),
+    ...(data?.clientId === undefined ? {} : { clientId: data.clientId }),
+    ...imageCount(message?.content),
+    ...(data?.from === undefined ? {} : { from: data.from }),
+    ...(data?.files === undefined ? {} : { files: data.files }),
+    ...(data?.card === undefined ? {} : { card: data.card }),
+    ...(data?.selection === undefined ? {} : { selection: data.selection }),
+  };
+}
+
+function assistantItem(
+  entry: EntryRecord,
+  message: Message,
+  limits: Limits,
+): Shown<"assistant"> | undefined {
+  if (message?.role !== "assistant") return undefined;
+  const blocks: AssistantBlock[] = [];
+  for (const block of message.content) {
+    if (block.type === "text")
+      blocks.push({
+        type: "text",
+        text: clip(block.text, limits.text),
+        ...phaseOf(block.textSignature),
+      });
+    else if (block.type === "thinking")
+      blocks.push({
+        type: "thinking",
+        text: clip(block.thinking, limits.text),
+      });
+    else if (block.type === "toolCall")
+      blocks.push({
+        type: "toolCall",
+        callId: block.id,
+        name: block.name,
+        arguments: clip(
+          JSON.stringify(block.arguments, null, 2),
+          // A card is drawn from its arguments, so they go out whole.
+          block.name === CARD_TOOL ? undefined : limits.arguments,
+        ),
+      });
+  }
+  return {
+    kind: "assistant",
+    id: entry.id,
+    blocks,
+    stopReason: message.stopReason,
+    ...(message.errorMessage === undefined
+      ? {}
+      : { error: message.errorMessage }),
+  };
+}
+
+function resultItem(
+  entry: EntryRecord,
+  message: Message,
+  limits: Limits,
+): Shown<"toolResult"> | undefined {
+  if (message?.role !== "toolResult") return undefined;
+  const diagnostics =
+    (entry.data as { diagnostics?: ToolDiagnostic[] } | undefined)
+      ?.diagnostics ?? [];
+  const { durationMs } = message as { durationMs?: number };
+  const { details } = message as { details?: unknown };
+  const { conversationId: child, studioData: data } = (details ?? {}) as {
+    conversationId?: unknown;
+    studioData?: unknown;
+  };
+  const steps = stepsIn(details);
+  let text = textOf(message.content as Content);
+  // Durable ends the model's copy with the remarks rendered; they are shown apart.
+  if (diagnostics.length > 0)
+    text = text.replace(/\n?<harness>\n[\s\S]*<\/harness>$/, "");
+  return {
+    kind: "toolResult",
+    id: entry.id,
+    callId: message.toolCallId,
+    name: message.toolName,
+    isError: message.isError,
+    output: clip(text, limits.output),
+    ...(diagnostics.length === 0 ? {} : { diagnostics }),
+    ...(durationMs === undefined ? {} : { durationMs }),
+    ...(typeof child === "number" ? { conversationId: child } : {}),
+    ...(steps === undefined ? {} : { steps }),
+    ...(data === undefined ? {} : { data }),
+    ...imageCount(message.content),
+  };
+}
+
+/** Any other entry, as a line that says what happened. */
+function otherNote(
+  entry: EntryRecord,
+  message: Message,
+  limits: Limits,
+): Shown<"note"> {
   // A compaction's summary and a reset's handoff note are what the model sees from there on.
   const said =
     (entry.kind === "pi.compaction" || entry.kind === "pi.reset") &&
