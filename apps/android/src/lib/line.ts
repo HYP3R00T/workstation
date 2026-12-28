@@ -2,14 +2,12 @@
 // not on screen, and opens again by itself.
 
 import type { ServerEvent, StudioInfo, Workspace } from "@workstation/protocol";
+import { PROTOCOL_VERSION } from "@workstation/protocol/names";
 import { AppState } from "react-native";
 import { type Chat, changed } from "./chat";
 import { settle } from "./outbox";
 import { request, server } from "./server";
 import { createStore } from "./store";
-
-/** The version of Core's protocol this app speaks (PROTOCOL_VERSION in packages/protocol). */
-const SPEAKS = 1;
 
 /** Core says something every 10 seconds. After this long without a word the line is dead. */
 const SILENCE = 25_000;
@@ -114,7 +112,7 @@ function take(event: ServerEvent): boolean {
       studios.set(event.list.studios);
       return true;
     case "snapshot":
-      if (event.protocol !== SPEAKS) {
+      if (event.protocol !== PROTOCOL_VERSION) {
         status.set("other-version");
         return true;
       }

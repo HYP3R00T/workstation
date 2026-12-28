@@ -1,8 +1,5 @@
-// The version, the errors and the small shapes the other files share.
+// The errors and the small shapes the other files share.
 import { z } from "zod";
-
-/** Protocol version, sent in every snapshot. A client that sees another major version reloads. */
-export const PROTOCOL_VERSION = 1;
 
 /** Entry numbers are Durable's entry IDs: positive integers that only grow. */
 export const EntryNumber = z.number().int().positive();

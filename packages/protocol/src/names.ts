@@ -1,5 +1,8 @@
-// Names that signing in goes by, and what a version is, written once for Core, the page and the desktop app. Without Zod, so that the desktop
-// app can take them in without it.
+// The protocol's version, names that signing in goes by, and what a version is, written once for Core, the page and the
+// desktop and Android apps. Without Zod, so that those two apps can take them in without it.
+
+/** Protocol version, sent in every snapshot. A client that sees another major version reloads. */
+export const PROTOCOL_VERSION = 1;
 
 /** The cookie of a sign-in. Another Core or another address on this computer puts its own ending after it. */
 export const SESSION_COOKIE = "workstation_session";
