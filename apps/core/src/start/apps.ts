@@ -1,11 +1,10 @@
 // Fifth step: what the owner sees besides the chat: studios, widgets, artifacts, and the usage of each day.
 import { homedir } from "node:os";
 import { resolve } from "node:path";
-import { admin } from "../agent/builtins/admin/ops.ts";
-import { studioTools, visitor } from "../agent/builtins/kernel.ts";
-import { clearBuilds } from "../apps/studios/builds.ts";
+import { admin, studioTools, visitor } from "../agent/builtins/kernel.ts";
+import { clearBuilds } from "../apps/studios/build/builds.ts";
 import { StudioHost } from "../apps/studios/host.ts";
-import { restingAfter } from "../apps/studios/rest.ts";
+import { restingAfter } from "../apps/studios/process/rest.ts";
 import type { CoreOptions } from "../core-types.ts";
 import type { Address } from "../http/listen.ts";
 import { CLAUDE_CODE } from "../models/claude-code/models.ts";
