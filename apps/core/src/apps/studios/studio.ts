@@ -128,7 +128,7 @@ export class Studio {
       use: (use, args) => options.use(this.manifest.name, use, args),
       changed: () => this.publishInfo(),
       jobEnded: ({ label, state, text, startedAt, endedAt = Date.now() }) =>
-        options.conversations.runs.activityLog?.add({
+        options.conversations.answerLog.activity?.add({
           at: endedAt,
           kind: "job",
           title: `${this.manifest.name}: ${label}`,

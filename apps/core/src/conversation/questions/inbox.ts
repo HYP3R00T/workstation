@@ -32,7 +32,7 @@ export class Inbox extends HostPart {
     if (all || failures !== undefined)
       await this.seeFailures(
         (id) =>
-          this.host.runs.failures.has(id) &&
+          this.host.failures.of(id) !== undefined &&
           (all || failures?.includes(id) === true),
         true,
       );

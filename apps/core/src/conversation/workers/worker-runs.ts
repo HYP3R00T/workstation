@@ -155,7 +155,7 @@ export class WorkerRuns extends HostPart {
       const over =
         minutes > 0 && Date.now() - since >= minutes * 60_000
           ? `It was stopped at the limit of ${minutes} minutes per task.`
-          : tokens > 0 && (await runs.spentNow(id)) >= tokens
+          : tokens > 0 && (await this.host.answerLog.spentNow(id)) >= tokens
             ? `It was stopped at the limit of ${tokens.toLocaleString("en")} tokens per task.`
             : undefined;
       if (over === undefined || !runs.busy.has(id)) continue;

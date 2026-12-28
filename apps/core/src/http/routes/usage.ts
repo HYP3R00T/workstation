@@ -7,7 +7,7 @@ import type { Api } from "../router.ts";
 export function usageRoutes({ on, options }: Api): void {
   const { conversation, providers } = options;
   on("GET", "/api/activity", (c) => ({
-    events: conversation.runs.activityLog?.list(c.count("count", 1000)) ?? [],
+    events: conversation.answerLog.activity?.list(c.count("count", 1000)) ?? [],
   }));
   on("GET", "/api/record", (c) =>
     conversation.env.record.find({

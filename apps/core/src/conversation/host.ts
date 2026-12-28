@@ -10,6 +10,7 @@ import { inBackground } from "../base/shared/in-background.ts";
 import type { Pages } from "../computer/machine/pages.ts";
 import type { Report } from "../models/engine/durable.ts";
 import { ActiveAgents } from "./abilities/active-agent.ts";
+import { connectAgents } from "./abilities/agent-tools.ts";
 import { AgentCatalog } from "./abilities/agents.ts";
 import { Making } from "./abilities/making.ts";
 import { Skills } from "./abilities/skills.ts";
@@ -20,8 +21,10 @@ import { FolderVersions } from "./changes/versions.ts";
 import { CoordinatorProfiles } from "./coordinators/coordinator-profile.ts";
 import { Coordinators } from "./coordinators/coordinators.ts";
 import { DailyBrief } from "./coordinators/daily-brief.ts";
+import { EditTurns } from "./coordinators/edit-turns.ts";
 import { Notes } from "./coordinators/notes.ts";
 import { OwnerHooks } from "./hooks/owner-hooks.ts";
+import { connectAdmin } from "./host/admin-ops.ts";
 import { BackgroundModel } from "./host/background-model.ts";
 import {
   type HostEnv,
@@ -36,7 +39,6 @@ import { context } from "./host/part.ts";
 import type { HostParts } from "./host/parts.ts";
 import { Reports } from "./host/reports.ts";
 import { WorkspaceStore } from "./host/store.ts";
-import { connectTools } from "./host/tool-slots.ts";
 import { Instructions } from "./instructions/instructions.ts";
 import { Prompt } from "./instructions/prompt.ts";
 import { Habits } from "./learning/habits.ts";
@@ -52,12 +54,14 @@ import type { ConversationOptions } from "./options.ts";
 import { Inbox } from "./questions/inbox.ts";
 import { Questions } from "./questions/questions.ts";
 import { BackgroundCommands } from "./runs/commands.ts";
+import { RunFailures } from "./runs/failures.ts";
 import { ModelChoices } from "./runs/models.ts";
 import { settledQuestions } from "./runs/recording.ts";
 import { RunConfig } from "./runs/run-config.ts";
 import { Runs } from "./runs/runs.ts";
 import { StopAll } from "./runs/stop-all.ts";
 import { Traces } from "./runs/traces.ts";
+import { AnswerLog } from "./usage/answer-log.ts";
 import { Answers } from "./usage/answers.ts";
 import { SpendingLimits } from "./usage/spending.ts";
 import { UsageTotals } from "./usage/usage.ts";
@@ -69,6 +73,7 @@ import { Subagents } from "./workers/subagents.ts";
 import { WorkLedger } from "./workers/work-ledger.ts";
 import { WorkerPlaces } from "./workers/worker-places.ts";
 import { WorkerRuns } from "./workers/worker-runs.ts";
+import { connectWorkers } from "./workers/worker-tools.ts";
 import { Conversations } from "./workspace/conversations.ts";
 import { Folders } from "./workspace/folders.ts";
 import { Places } from "./workspace/places.ts";
@@ -94,6 +99,9 @@ export class ConversationHost implements HostParts {
   readonly questions = new Questions(this);
   readonly inbox = new Inbox(this);
   readonly runs = new Runs(this);
+  readonly failures = new RunFailures(this);
+  readonly answerLog = new AnswerLog(this);
+  readonly editTurns = new EditTurns(this);
   readonly answers = new Answers(this);
   readonly history = new History(this);
   readonly places = new Places(this);
@@ -147,10 +155,13 @@ export class ConversationHost implements HostParts {
   ) {
     this.env = env;
     this.store = new WorkspaceStore(this, state);
-    this.runs.activityLog = options.activity;
+    this.answerLog.activity = options.activity;
     this.#reports = reports;
     this.#merges = mergeRecovery(this, options);
-    connectTools(this, options);
+    // Tools are registered before there is a host and know nothing of it, so each offers a place that is filled here.
+    connectAdmin(this, options);
+    connectWorkers(this);
+    connectAgents(this);
     if (options.machineHome !== undefined)
       this.changes.start(options.machineHome);
   }
@@ -204,7 +215,7 @@ export class ConversationHost implements HostParts {
     await this.coordinatorFiles.takeOldTexts();
     await this.runs.watchBusy();
     await this.work.reconcileStandalone();
-    const ended = this.runs.readFailures(
+    const ended = this.failures.read(
       this.store.state.conversations
         .map((conversation) => conversation.id)
         .filter((id) => !this.runs.busy.has(id)),
@@ -224,7 +235,7 @@ export class ConversationHost implements HostParts {
       this.env.log,
       "close the work of ended workers",
     );
-    void this.runs.fillActivity();
+    void this.answerLog.fill();
     this.answers.know();
     const note = settledQuestions(this);
     note();

@@ -1,5 +1,5 @@
 // What the admin tools reach in the running Workstation. The conversation host fills `admin.ops` when it opens
-// (conversation/host/tool-slots.ts).
+// (conversation/host/admin-ops.ts).
 
 import type { MessageSource, Proposal, UsageDay } from "@workstation/protocol";
 import type { AdminMode } from "@workstation/protocol/settings";

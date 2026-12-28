@@ -116,7 +116,7 @@ export async function openEngine(
             hook(ToolTask, {
               beforeTool: async (call, api) => {
                 if (!SIDE_LACKS.includes(call.name)) return undefined;
-                const block = await host()?.runs.refuseEdit(
+                const block = await host()?.editTurns.refuse(
                   Number(api.conversationId),
                   String(call.arguments.path ?? ""),
                 );

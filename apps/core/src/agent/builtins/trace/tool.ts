@@ -101,9 +101,9 @@ const traceTool = defineTool({
     const may = near(ops, caller);
     const count = Math.min(50, Math.max(1, args.count ?? 10));
     const id = args.conversation ?? caller;
-    const { traces, runs, workspace } = {
+    const { traces, answerLog, workspace } = {
       traces: ops.host.traces,
-      runs: ops.host.runs,
+      answerLog: ops.host.answerLog,
       workspace: () => ops.host.workspace(),
     };
     if (!may(id)) return refusal("That conversation is not in your project.");
@@ -175,7 +175,7 @@ const traceTool = defineTool({
         }
         case "activity":
         case "errors": {
-          const events = (runs.activityLog?.list(500) ?? [])
+          const events = (answerLog.activity?.list(500) ?? [])
             .filter(
               (event) =>
                 (event.conversationId === undefined
