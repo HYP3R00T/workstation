@@ -12,7 +12,7 @@
     "./in-page-pick": "./src/in-page/in-page-pick.js",
     "./limit-steps": "./src/computer/limit-steps.ts",
     "./names": "./src/names.ts",
-    "./settings": "./src/settings/settings.ts",
+    "./settings": "./src/settings/index.ts",
     "./themes": "./src/settings/themes.ts"
   },
   "scripts": {

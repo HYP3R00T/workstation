@@ -1,4 +1,4 @@
-// Preferences and keyboard shortcuts as Core sends and takes them. Each setting is described in settings.ts.
+// Preferences and keyboard shortcuts as Core sends and takes them. Each setting is described in pages/.
 import { z } from "zod";
 
 /** A user key rule, as in VS Code's keybindings.json. A command starting with "-" removes earlier rules for it. */

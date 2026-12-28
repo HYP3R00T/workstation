@@ -12,7 +12,7 @@ Where a setting is, and why there. Rajesh settled the structure on 2026-12-26, a
 | **Projects**, in it           | A page for each project, which goes over the computer's                                                                        |
 | **About**, outside and last   | What Workstation is, its credits and licences. Nothing is set there                                                            |
 
-`PREFERENCE_TABS` in `packages/protocol/src/settings/settings.ts` declares the pages and their groups, and the header of each page says where it is, as in This computer / Abilities / Skills (`Crumbs.tsx`).
+`PREFERENCE_TABS` in `packages/protocol/src/settings/tabs.ts` declares the pages and their groups, and the header of each page says where it is, as in This computer / Abilities / Skills (`Crumbs.tsx`).
 
 - **App is not a computer's.** How the app looks and behaves belongs to who looks at it. The name "This browser" said how it was stored, not what it was for.
 - **Projects are inside the computer,** because their folders are on it.

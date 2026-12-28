@@ -1,10 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import {
-  choicesWith,
-  settingDefinition,
-  validSettingValue,
-} from "./settings.ts";
+import { choicesWith, settingDefinition, validSettingValue } from "./index.ts";
 
 function choice(key: string) {
   const setting = settingDefinition(key);

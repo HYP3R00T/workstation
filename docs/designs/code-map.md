@@ -39,7 +39,7 @@ Paths without a package are in `apps/core/src`.
 | What an agent is told                         | `agent/profiles/*.md` for the three profiles, `conversation/instructions/` for the layers, `base/prompts/registry.ts` for Core's other texts |
 | An address of the API                         | `http/routes/`, a file per topic; its types in `packages/protocol/src`; called with `apps/web/src/lib/api.ts` |
 | Signing in                                    | `safety/auth/`, `http/sign-in.ts`                                                                |
-| A setting                                     | Declared in `packages/protocol/src/settings/settings.ts`, drawn by `apps/web/src/features/settings/preferences`; conversations read theirs in `conversation/followed.ts` |
+| A setting                                     | Declared in `packages/protocol/src/settings/pages`, drawn by `apps/web/src/features/settings/preferences`; conversations read theirs in `conversation/followed.ts` |
 | What a studio can do                          | `packages/studio-api/src/index.ts` for its types, `apps/studios/inside/runner.ts` for its side, `apps/studios/process/` for Core's |
 | A model provider                              | `models/providers/host.ts`; the owner's own in `models/providers/own-providers.ts`               |
 | Claude Code                                   | `models/claude-code/claude-code.ts`, one running session in `models/claude-code/session/`        |

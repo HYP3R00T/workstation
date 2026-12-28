@@ -55,9 +55,7 @@ test("findTheme falls back to the default for the mode", () => {
 });
 
 test("a list of custom themes must be valid and not repeat", async () => {
-  const { settingDefinition, validSettingValue } = await import(
-    "./settings.ts"
-  );
+  const { settingDefinition, validSettingValue } = await import("./index.ts");
   const setting = settingDefinition("appearance.customThemes");
   assert.ok(setting);
   const mine = { ...BUILTIN_THEMES[1], id: "custom-mine" };
