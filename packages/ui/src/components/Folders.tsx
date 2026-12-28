@@ -56,9 +56,9 @@ export function Folders({
 }: {
   folders: readonly (string | FolderItem)[];
   /** Gets the full paths to add, none of them listed yet; may answer with an error text, shown under the area. */
-  onAdd: (
-    paths: string[],
-  ) => string | undefined | void | Promise<string | undefined | void>;
+  onAdd:
+    | ((paths: string[]) => void)
+    | ((paths: string[]) => string | undefined | Promise<string | undefined>);
   onRemove: (path: string) => void;
   /** Gives each folder its switch. Leave out where a folder has no on or off. */
   onSwitch?: (path: string, on: boolean) => void;

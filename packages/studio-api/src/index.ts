@@ -3,6 +3,7 @@
 // docs/designs/studios.md.
 
 import type { StudioEngine, StudioSound } from "./engines.ts";
+import type { StudioJob, StudioJobState } from "./jobs.ts";
 
 /** The version of this API, for Core. Raise it when a change here breaks studios written before. */
 export const STUDIO_API = 1;
@@ -171,6 +172,7 @@ export type StudioProvider = {
 };
 
 export type * from "./engines.ts";
+export type * from "./jobs.ts";
 
 /** JSON Schema of a tool's arguments, as the model is offered it. */
 export type JsonSchema = { readonly [keyword: string]: unknown };
@@ -195,7 +197,10 @@ export type ToolResult =
     };
 
 /** Takes back a change; what it returns, if anything, makes the change again. */
-export type UndoChange = () => void | UndoChange | Promise<void | UndoChange>;
+export type UndoChange =
+  | (() => void)
+  | (() => Promise<void>)
+  | (() => UndoChange | undefined | Promise<UndoChange | undefined>);
 
 export type DatabaseValue =
   | string
@@ -330,47 +335,6 @@ export type StudioModels = {
   }>;
   /** Reads a text aloud, with the engine the person chose. */
   speak(text: string, options?: { voice?: string }): Promise<StudioSound>;
-};
-
-/** Long work that Activity shows with Stop, and that goes on after a restart. */
-export type StudioJob<Args = Record<string, unknown>, Saved = unknown> = {
-  name: string;
-  /** What the person reads, such as "Render". `start` can give a better one for each. */
-  label?: string;
-  /** How many of it run side by side; the others wait. 1 if absent. */
-  atOnce?: number;
-  /**
-   * Does it, and gives a few words on what came of it. Pass `signal` on to whatever takes long, and end soon once it is
-   * aborted. After a restart it is run again from the start with the same arguments: use `saved` to skip what is done.
-   */
-  run(
-    args: Args,
-    job: {
-      id: number;
-      signal: AbortSignal;
-      /** What `save` was last given, before it was cut off. */
-      saved: Saved | undefined;
-      /** Keeps how far it is, as JSON. */
-      save(value: Saved): Promise<void>;
-      /** `share` from 0 to 1, or undefined when nobody can say; `text` is what it is at. */
-      progress(share: number | undefined, text?: string): void;
-    },
-  ): Promise<string | void> | string | void;
-};
-
-/** How a job stands. The newest twenty that ended are kept. */
-export type StudioJobState = {
-  id: number;
-  name: string;
-  label: string;
-  state: "waiting" | "running" | "done" | "failed" | "stopped";
-  /** When it was asked for, first ran, and ended, in milliseconds since the epoch. */
-  at: number;
-  startedAt?: number | undefined;
-  endedAt?: number | undefined;
-  progress?: number | undefined;
-  /** What it is at; once it ended, what came of it. */
-  text?: string | undefined;
 };
 
 /** What the studio's Core part is given. Everything it registers is taken back when it stops or reloads. */

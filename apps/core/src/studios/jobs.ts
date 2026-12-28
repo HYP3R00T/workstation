@@ -209,7 +209,7 @@ export class Jobs {
       (said) => {
         // One that returns because it was told to stop has not finished.
         if (job.state === "running" && !stop.signal.aborted)
-          this.#end(job, "done", said ?? undefined);
+          this.#end(job, "done", typeof said === "string" ? said : undefined);
       },
       (error: unknown) => {
         // Cut off by the studio's own stop: it stays, to go on later.

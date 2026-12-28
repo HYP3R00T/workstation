@@ -6,7 +6,10 @@ import { AsyncLocalStorage } from "node:async_hooks";
 const KEPT = 100;
 
 /** Takes back one change; what it returns, if anything, does it again. */
-export type Back = () => void | Back | Promise<void | Back>;
+export type Back =
+  | (() => void)
+  | (() => Promise<void>)
+  | (() => Back | undefined | Promise<Back | undefined>);
 
 export type Step = {
   id: number;
@@ -83,7 +86,7 @@ export class Steps {
       async () => {
         for (const back of step.back.toReversed()) {
           const again = await back();
-          if (again !== undefined) this.now?.back.push(again);
+          if (typeof again === "function") this.now?.back.push(again);
         }
       },
     );
