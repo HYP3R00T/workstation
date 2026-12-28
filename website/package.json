@@ -11,7 +11,10 @@
     "typecheck": "ASTRO_TELEMETRY_DISABLED=1 astro sync && tsc"
   },
   "devDependencies": {
+    "@fontsource-variable/geist": "^6.0.1",
+    "@fontsource-variable/geist-mono": "^6.0.1",
     "astro": "^7.5.3",
+    "minisearch": "^7.3.0",
     "typescript": "catalog:"
   }
 }

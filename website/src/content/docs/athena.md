@@ -1,0 +1,40 @@
+---
+title: Athena, Leads and workers
+description: Who does what, so that you know whom to ask.
+group: Use
+order: 2
+---
+
+## Three roles
+
+| Who | Looks after | Talk to them for |
+| --- | --- | --- |
+| **Athena** | Everything, above all projects | Where things stand, new projects, settings, "park this idea" |
+| **A Lead** | One project | Any work in that project |
+| **A worker** | One task | More detail on the task it is doing |
+
+Athena and the Leads hand work on and never wait for it, so they always have time for you. Each worker has a conversation of its own. You can open it, read along and write in it.
+
+You do not have to choose. Tell Athena anything and it goes to the right place. `Ctrl+I` opens her, and `Ctrl+J` puts her beside what is on screen.
+
+## What they know
+
+- **Athena** gets a short summary before every answer: your projects, what runs, what waits for you.
+- **A project's notes** are read by every agent in the project. Write there what should always hold.
+- **Everything that was said** can be searched. Ask "what did we decide about the prices?", or search it yourself with `Ctrl+K`.
+
+Athena's own files are in `~/Workstation/coordinator`. Ask her to change how she talks or works, or edit them yourself.
+
+## Reports are checked
+
+When a worker says that it committed, pushed or tested something, Workstation looks whether that really ran. A claim that nothing shows goes back to the worker once. After that the Lead reads what is missing.
+
+## Several at once
+
+Workers of a project can have copies of the repository of their own, so that they do not get in each other's way. Their work is brought together on the branch `dev` when they finish. Switch it on in the project's settings.
+
+Three workers answer at the same time unless you choose another number in **Preferences, Conversations**. The rest wait their turn.
+
+## How far Athena may go
+
+**Preferences, Athena, Admin mode** says what she may do with Workstation itself: nothing, look, organize, change settings, or everything. For anything above that she asks you on a card.

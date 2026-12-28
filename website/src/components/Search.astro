@@ -1,0 +1,146 @@
+---
+// Search over all of the documentation. Its index is /search.json, which loads when the box first opens.
+---
+
+<button type="button" class="open" data-search-open aria-keyshortcuts="Control+K Meta+K">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4.5 4.5"></path></svg>
+  <span>Search</span>
+  <kbd>Ctrl K</kbd>
+</button>
+
+<dialog data-search aria-label="Search the documentation">
+  <input
+    type="search"
+    placeholder="Search the documentation"
+    aria-label="Search the documentation"
+    autocomplete="off"
+    spellcheck="false"
+  />
+  <ul></ul>
+  <p role="status"></p>
+</dialog>
+
+<script>
+  import "../lib/search.ts";
+</script>
+
+<style>
+  svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-width: 2;
+  }
+
+  .open {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--panel);
+    color: var(--muted);
+    font-size: 15px;
+  }
+
+  .open:hover {
+    border-color: var(--edge);
+    color: var(--ink);
+  }
+
+  kbd {
+    margin-left: 22px;
+    font: 13px var(--sans);
+  }
+
+  dialog {
+    width: min(640px, calc(100vw - 24px));
+    margin: 12vh auto auto;
+    padding: 8px;
+    border: 1px solid var(--edge);
+    border-radius: 18px;
+    background: var(--panel);
+    color: var(--ink);
+    box-shadow: 0 40px 90px -20px #000;
+  }
+
+  dialog::backdrop {
+    background: rgb(4 5 6 / 72%);
+  }
+
+  input {
+    width: 100%;
+    min-height: 52px;
+    padding: 0 14px;
+    border: 0;
+    outline: none;
+    background: none;
+    font-size: 18px;
+  }
+
+  input::placeholder {
+    color: var(--muted);
+  }
+
+  ul {
+    max-height: 54vh;
+    overflow-y: auto;
+    list-style: none;
+  }
+
+  ul :global(a) {
+    display: block;
+    padding: 11px 14px;
+    border-radius: 11px;
+    text-decoration: none;
+  }
+
+  ul :global(a[data-on]) {
+    background: #232428;
+  }
+
+  ul :global(b) {
+    font-weight: 500;
+  }
+
+  ul :global(b span) {
+    color: var(--muted);
+    font-weight: 400;
+  }
+
+  ul :global(small) {
+    display: block;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 15px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  p {
+    padding: 6px 14px 10px;
+    color: var(--muted);
+    font-size: 15px;
+  }
+
+  p:empty {
+    display: none;
+  }
+
+  @media (max-width: 760px) {
+    .open {
+      width: 44px;
+      justify-content: center;
+      padding: 0;
+    }
+
+    .open span,
+    kbd {
+      display: none;
+    }
+  }
+</style>

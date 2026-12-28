@@ -1,0 +1,22 @@
+---
+import Mark from "../assets/logo.svg";
+---
+
+<a class="logo" href="/"><Mark width="26" height="26" aria-hidden="true" />Workstation</a>
+
+<style>
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    text-decoration: none;
+  }
+
+  .logo :global(svg) {
+    flex: none;
+  }
+</style>

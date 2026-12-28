@@ -1,0 +1,24 @@
+---
+import Page from "../layouts/Page.astro";
+---
+
+<Page title="Not found | Workstation" description="There is no page at this address.">
+  <main class="wrap">
+    <h1>Nothing is here</h1>
+    <p>The page may have moved. The documentation lists all there are.</p>
+    <a class="button" href="/docs/">Open the documentation</a>
+  </main>
+</Page>
+
+<style>
+  main {
+    display: grid;
+    justify-items: start;
+    gap: 24px;
+    padding-block: 18vh;
+  }
+
+  h1 {
+    font-size: clamp(42px, 7vw, 96px);
+  }
+</style>
