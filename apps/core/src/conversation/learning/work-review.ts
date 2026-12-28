@@ -15,6 +15,7 @@ import {
 } from "../coordinators/coordinator-files.ts";
 import { athenaNotesFile, notesFile } from "../coordinators/notes-file.ts";
 import { HostPart } from "../host/part.ts";
+import type { SearchIndex } from "../messages/search-index.ts";
 import { isCorrection } from "./habit-checks.ts";
 import { byOwner } from "./habits.ts";
 import { countOf, type Moment, type Signal, signalsIn } from "./learning.ts";
@@ -85,52 +86,13 @@ export class WorkReview extends HostPart {
     await this.host.notes.readNotes("global");
     for (const project of state.projects)
       await this.host.notes.readNotes(project.id);
-    const scopeName = (scope: string) =>
-      state.projects.find((item) => item.id === scope)?.name ?? "global";
     const secrets = this.env.secrets?.allValues() ?? {};
     const answer = await this.host.background
       .askBackground(
         "learning",
         undefined,
         prompts.text("review.work"),
-        maskSecrets(
-          [
-            "What came up again and again:",
-            ...signals.map(
-              (signal, at) =>
-                `S${at + 1} ${signal.kind}${signal.tool === undefined ? "" : ` of ${signal.tool}`}, ${signal.times} times in ${signal.conversations} conversations: ${signal.text}`,
-            ),
-            "",
-            `Projects: ${state.projects.map((item) => item.name).join(", ") || "(none)"}`,
-            "",
-            "Notes now:",
-            ...(this.store.state.notes ?? []).map(
-              (note) => `- [${scopeName(note.scope)}] ${note.text}`,
-            ),
-            "",
-            "Turned down before, not to be proposed again:",
-            ...(state.proposals ?? [])
-              .filter((item) => item.state === "rejected")
-              .slice(0, 20)
-              .map(
-                (item) =>
-                  `- ${(item.edit?.after ?? item.note?.text)?.slice(0, 300)}`,
-              ),
-            "",
-            "Texts you may change:",
-            ...texts.map(
-              (item, at) =>
-                `F${at + 1} ${item.kind} ${item.name}\n<<<\n${item.text}\n>>>`,
-            ),
-            "",
-            "What was said since the last review:",
-            ...lines.map(
-              (line) =>
-                `[${titles.get(line.conversationId) ?? line.conversationId}] ${line.role === "user" ? "Message" : "Agent"}: ${line.text}`,
-            ),
-          ].join("\n"),
-          secrets,
-        ),
+        maskSecrets(this.#asked(signals, texts, lines, titles), secrets),
         { maxTokens: 6000, timeout: 5 * 60_000 },
       )
       .finally(() =>
@@ -159,6 +121,52 @@ export class WorkReview extends HostPart {
       if (proposal !== undefined) made.push(proposal);
     }
     return made;
+  }
+
+  /** What the learning model reads: what came up, what is noted, what it may change, and what was said. */
+  #asked(
+    signals: readonly Signal[],
+    texts: readonly Text[],
+    lines: ReturnType<SearchIndex["recent"]>,
+    titles: ReadonlyMap<number, string>,
+  ): string {
+    const { state } = this.store;
+    const scopeName = (scope: string) =>
+      state.projects.find((item) => item.id === scope)?.name ?? "global";
+    return [
+      "What came up again and again:",
+      ...signals.map(
+        (signal, at) =>
+          `S${at + 1} ${signal.kind}${signal.tool === undefined ? "" : ` of ${signal.tool}`}, ${signal.times} times in ${signal.conversations} conversations: ${signal.text}`,
+      ),
+      "",
+      `Projects: ${state.projects.map((item) => item.name).join(", ") || "(none)"}`,
+      "",
+      "Notes now:",
+      ...(this.store.state.notes ?? []).map(
+        (note) => `- [${scopeName(note.scope)}] ${note.text}`,
+      ),
+      "",
+      "Turned down before, not to be proposed again:",
+      ...(state.proposals ?? [])
+        .filter((item) => item.state === "rejected")
+        .slice(0, 20)
+        .map(
+          (item) => `- ${(item.edit?.after ?? item.note?.text)?.slice(0, 300)}`,
+        ),
+      "",
+      "Texts you may change:",
+      ...texts.map(
+        (item, at) =>
+          `F${at + 1} ${item.kind} ${item.name}\n<<<\n${item.text}\n>>>`,
+      ),
+      "",
+      "What was said since the last review:",
+      ...lines.map(
+        (line) =>
+          `[${titles.get(line.conversationId) ?? line.conversationId}] ${line.role === "user" ? "Message" : "Agent"}: ${line.text}`,
+      ),
+    ].join("\n");
   }
 
   /** What a suggestion would change, or undefined when it cannot be done as it is written. */

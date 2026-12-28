@@ -7,7 +7,9 @@ import { prompts } from "../../base/prompts/registry.ts";
 import { maskSecrets } from "../../base/secrets/store.ts";
 import { given } from "../../base/shared/given.ts";
 import { pullsOf } from "../../computer/files/git-home.ts";
+import type { HostEnv } from "../host/env.ts";
 import { HostPart } from "../host/part.ts";
+import type { SearchIndex } from "../messages/search-index.ts";
 import { briefing } from "./briefing.ts";
 
 const HOUR = 60 * 60_000;
@@ -120,6 +122,49 @@ export function dayOf(at: number): number {
   return day.getTime();
 }
 
+type Tasks = ReturnType<HostEnv["tasks"]["state"]>["items"];
+/** What a brief is made of. */
+type Material = {
+  needs: Need[];
+  items: Tasks;
+  /** The tasks still to do. */
+  open: Tasks;
+  talks: Map<number, Workspace["conversations"][number]>;
+  said: ReturnType<SearchIndex["recent"]>;
+};
+
+/** What the background model reads. */
+function asked(
+  { needs, items, open, talks, said }: Material,
+  workspace: Workspace,
+  declined: readonly string[],
+  now: number,
+): string {
+  return [
+    `Now: ${new Date(now).toString()}`,
+    "",
+    "What needs the owner:",
+    ...needs.map(({ text }, at) => `N${at + 1} ${text}`),
+    "",
+    "Their tasks:",
+    ...open.map(({ text }, at) => `T${at + 1} ${text}`),
+    "",
+    "Parked, finished or turned down, not to be suggested:",
+    ...items
+      .filter((item) => !open.includes(item))
+      .map(({ text }) => `- ${text}`),
+    ...declined.map((text) => `- ${text}`),
+    "",
+    briefing(workspace, { caller: workspace.coordinator, now }),
+    "",
+    "What was said lately:",
+    ...said.map(
+      ({ conversationId, role, text }) =>
+        `C${conversationId} [${talks.get(conversationId)?.title}] ${role === "user" ? "Message" : "Agent"}: ${text}`,
+    ),
+  ].join("\n");
+}
+
 export class DailyBrief extends HostPart {
   #timer: NodeJS.Timeout | undefined;
   #tried = 0;
@@ -181,42 +226,29 @@ export class DailyBrief extends HostPart {
       this.env.search?.recent(now - READ, new Set(talks.keys()), SAID_CHARS) ??
       [];
     if (needs.length + open.length + said.length === 0) return undefined;
+    const material: Material = { needs, items, open, talks, said };
     const secrets = this.env.secrets?.allValues() ?? {};
     const answer = readBrief(
       await this.host.background.askBackground(
         "daily brief",
         undefined,
         prompts.text("brief.daily"),
-        maskSecrets(
-          [
-            `Now: ${new Date(now).toString()}`,
-            "",
-            "What needs the owner:",
-            ...needs.map(({ text }, at) => `N${at + 1} ${text}`),
-            "",
-            "Their tasks:",
-            ...open.map(({ text }, at) => `T${at + 1} ${text}`),
-            "",
-            "Parked, finished or turned down, not to be suggested:",
-            ...items
-              .filter((item) => !open.includes(item))
-              .map(({ text }) => `- ${text}`),
-            ...tasks.declined.map((text) => `- ${text}`),
-            "",
-            briefing(workspace, { caller: workspace.coordinator, now }),
-            "",
-            "What was said lately:",
-            ...said.map(
-              ({ conversationId, role, text }) =>
-                `C${conversationId} [${talks.get(conversationId)?.title}] ${role === "user" ? "Message" : "Agent"}: ${text}`,
-            ),
-          ].join("\n"),
-          secrets,
-        ),
+        maskSecrets(asked(material, workspace, tasks.declined, now), secrets),
       ),
     );
     if (answer === undefined)
       throw new Error("The background model wrote no brief.");
+    const brief = this.#briefOf(answer, material, now);
+    await tasks.brief(brief);
+    return brief;
+  }
+
+  /** The brief an answer makes: only what the model was shown, by its keys, and no task that is already known. */
+  #briefOf(
+    answer: z.infer<typeof Said>,
+    { needs, items, open, talks, said }: Material,
+    now: number,
+  ): Brief {
     const keyOf = (ref: string) => {
       const [, kind, number] = /^([NT])(\d+)$/.exec(ref.trim()) ?? [];
       const at = Number(number) - 1;
@@ -225,11 +257,11 @@ export class DailyBrief extends HostPart {
     const { start } = answer;
     const key = start && keyOf(start.ref);
     const known = new Set(
-      [...items.map(({ text }) => text), ...tasks.declined].map((text) =>
-        text.toLowerCase(),
+      [...items.map(({ text }) => text), ...this.env.tasks.declined].map(
+        (text) => text.toLowerCase(),
       ),
     );
-    const brief: Brief = {
+    return {
       at: now,
       order: [
         ...new Set(
@@ -271,7 +303,5 @@ export class DailyBrief extends HostPart {
         })
         .slice(0, MOST_TASKS),
     };
-    await tasks.brief(brief);
-    return brief;
   }
 }
