@@ -17,6 +17,34 @@ import {
 } from "../workspace/workspace.ts";
 import { finished, putWork, settled } from "./work.ts";
 
+/** What Athena reads when a project's coordinator reports. */
+function updateText(
+  project: string,
+  lead: number,
+  {
+    outcome,
+    task,
+    summary,
+    handoff,
+  }: Pick<ProjectReport, "outcome" | "task" | "summary"> & {
+    handoff: string | undefined;
+  },
+): string {
+  return envelope(
+    {
+      source: {
+        kind: "agent",
+        name: `${project} Lead`,
+        conversationId: lead,
+      },
+      trust: "peer",
+      wake: "worker_report",
+      ...(handoff === undefined ? {} : { handoff }),
+    },
+    `Project update from ${project}, ${outcome}: ${task}. ${summary}\n${outcome === "done" ? "The owner sees this card, not the details. If what the owner asked for has a next step that is yours (a merge, a follow-up handoff), take it now. Otherwise tell the owner the result in a few sentences, with what they can try, and check the coordinator's conversation when the summary is not enough." : "The owner sees this card. Work around the blocker if you can (another route, a follow-up handoff with what was missing); tell the owner only what you cannot settle yourself."}`,
+  );
+}
+
 export class Handoffs extends HostPart {
   /**
    * A project coordinator went idle with Athena's handoff still open and no report: wakes the conversation that handed
@@ -144,20 +172,11 @@ export class Handoffs extends HostPart {
     );
   }
 
-  /**
-   * Posts a project coordinator's milestone to Athena's chat as an update entry and wakes her, without writing an owner
-   * message. One update per request and outcome: a retry or a repeat finds the first, and a blocked update after the
-   * request's completion is refused. A request is Athena's handoff, or the owner's own message to the coordinator.
-   */
-  async reportProject(id: number, report: ProjectReport): Promise<void> {
-    const project = this.store.state.projects.find(
-      (item) => item.coordinator === id,
-    );
-    if (project === undefined)
-      throw new WorkspaceError(
-        403,
-        "Only the current project coordinator can report.",
-      );
+  /** A report as it is told to Athena, or an error that says why it cannot be. */
+  async #checked(
+    id: number,
+    report: ProjectReport,
+  ): Promise<{ task: string; summary: string; named: string | undefined }> {
     const oneLine = (value: string, limit: number) =>
       value.trim().replace(/\s+/g, " ").slice(0, limit);
     const task = oneLine(report.task, 100);
@@ -176,6 +195,24 @@ export class Handoffs extends HostPart {
         409,
         "A question for the owner is waiting: its card in Athena is the update. Report again when the work is done or blocked on something else.",
       );
+    return { task, summary, named };
+  }
+
+  /**
+   * Posts a project coordinator's milestone to Athena's chat as an update entry and wakes her, without writing an owner
+   * message. One update per request and outcome: a retry or a repeat finds the first, and a blocked update after the
+   * request's completion is refused. A request is Athena's handoff, or the owner's own message to the coordinator.
+   */
+  async reportProject(id: number, report: ProjectReport): Promise<void> {
+    const project = this.store.state.projects.find(
+      (item) => item.coordinator === id,
+    );
+    if (project === undefined)
+      throw new WorkspaceError(
+        403,
+        "Only the current project coordinator can report.",
+      );
+    const { task, summary, named } = await this.#checked(id, report);
     const request =
       named === undefined ? await this.#currentRequest(id) : undefined;
     const handoff = named ?? request?.handoff;
@@ -240,19 +277,9 @@ export class Handoffs extends HostPart {
               ...given({ handoff, reference }),
             },
           },
-          content: envelope(
-            {
-              source: {
-                kind: "agent",
-                name: `${project.name} Lead`,
-                conversationId: id,
-              },
-              trust: "peer",
-              wake: "worker_report",
-              ...(handoff === undefined ? {} : { handoff }),
-            },
-            `Project update from ${project.name}, ${report.outcome}: ${task}. ${summary}\n${report.outcome === "done" ? "The owner sees this card, not the details. If what the owner asked for has a next step that is yours (a merge, a follow-up handoff), take it now. Otherwise tell the owner the result in a few sentences, with what they can try, and check the coordinator's conversation when the summary is not enough." : "The owner sees this card. Work around the blocker if you can (another route, a follow-up handoff with what was missing); tell the owner only what you cannot settle yourself."}`,
-          ),
+          content: updateText(project.name, id, {
+            ...{ outcome: report.outcome, task, summary, handoff },
+          }),
         });
         // Duplicate reports do not settle a row reopened since the first admission.
         const row =
