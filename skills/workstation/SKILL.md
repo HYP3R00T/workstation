@@ -2,7 +2,7 @@
 name: workstation
 description: 'How Workstation works, and how to add to it. Read before you explain it, or make a skill, hook, tool, workflow, persona, schedule or MCP server, or choose which of them fits a wish.'
 metadata:
-  version: "2.0.2"
+  version: "2.0.3"
 ---
 
 # Workstation, for agents
@@ -56,7 +56,7 @@ When the wish does not say, take the narrowest that serves it. Of two with one n
 
 `schedule` sends a prompt later or again and again: a reminder, a check, a weekly report. The prompt runs as a message to an agent, so write it complete: what to look at, what to do, what to say when there is nothing to say. It may use `$skill` and `#agent`. The person sees them all under Schedules, and what they produced in the Inbox.
 
-A schedule can also start on an event: a new file in a folder, or a new issue, pull request, comment or failed check in a project's GitHub repository. What is new is added to the prompt. When the work writes files, let it write into another folder than the one it watches, or name only the wanted files with `match`.
+A schedule can also start on an event: a new file in a folder, a new issue, pull request, comment or failed check in a project's GitHub repository, or new mail in the person's Gmail, which they switch on themselves under Schedules. What is new is added to the prompt. When the work writes files, let it write into another folder than the one it watches, or name only the wanted files with `match`.
 
 A schedule runs while Workstation runs. Work that must happen when it is off belongs to the system's own timers.
 
