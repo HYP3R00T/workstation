@@ -1,7 +1,8 @@
 // `workstation chat` in a real terminal: a card can be answered there once the owner allowed it in the app, not before.
 import assert from "node:assert/strict";
-import { spawn, spawnSync } from "node:child_process";
+import { execFile, spawn, spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
+import { promisify } from "node:util";
 import type { QuestionInfo, SessionList } from "@workstation/protocol";
 import { test } from "vitest";
 import { until } from "../testing/helpers.ts";
@@ -61,6 +62,27 @@ test("a card in the terminal waits for the owner's Allow, then takes the next li
     await until(() => (chat.exitCode === null ? undefined : true));
   } finally {
     chat.kill();
+    await s.close();
+  }
+});
+
+test("one message prints its answer and leaves", async () => {
+  const s = await scriptedCore();
+  try {
+    const { stdout } = await promisify(execFile)(
+      process.execPath,
+      [join(import.meta.dirname, "chat.ts"), "hello"],
+      {
+        env: {
+          ...process.env,
+          WORKSTATION_HOME: dirname(dirname(s.core.home.token)),
+        },
+        timeout: 30_000,
+      },
+    );
+    assert.notEqual(stdout.trim(), "");
+    assert.doesNotMatch(stdout, /quit to leave/);
+  } finally {
     await s.close();
   }
 });
