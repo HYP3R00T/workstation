@@ -69,7 +69,7 @@ export class Proposals extends HostPart {
   async undoLearned(id: string, caller: number): Promise<Proposal> {
     const channel = await this.host.channels.channel(caller);
     try {
-      const { items } = await channel.page(undefined, 200);
+      const { items } = await channel.stored.page(undefined, 200);
       if (!ownerAsked(items))
         throw new WorkspaceError(
           403,

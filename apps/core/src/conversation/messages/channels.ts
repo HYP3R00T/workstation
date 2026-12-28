@@ -12,8 +12,9 @@ import { WorkspaceError } from "../../base/shared/workspace-error.ts";
 import type { ConversationId } from "../../models/engine/durable.ts";
 import { context, HostPart } from "../host/part.ts";
 import { titleOf } from "../workspace/workspace.ts";
-import { type AskWatch, Channel, IDLE_CHANNEL_MS } from "./channel.ts";
+import { Channel, IDLE_CHANNEL_MS } from "./channel.ts";
 import { conversationMarkdown } from "./export.ts";
+import type { AskWatch } from "./waiting-questions.ts";
 
 export type Client = (event: ServerEvent) => void;
 
@@ -98,7 +99,7 @@ export class Channels extends HostPart {
   ): Promise<Page> {
     const channel = await this.channel(id);
     try {
-      return await channel.page(before, limit);
+      return await channel.stored.page(before, limit);
     } finally {
       // The page reads conversations ahead that are then not opened: nobody else would close their watch.
       this.releaseChannel(id, channel);
@@ -106,7 +107,7 @@ export class Channels extends HostPart {
   }
 
   async item(id: number, itemId: number): Promise<Item | undefined> {
-    return (await this.channel(id)).item(itemId);
+    return (await this.channel(id)).stored.item(itemId);
   }
 
   /** The conversation as a document, with every secret's value and whatever looks like a key taken out. */
@@ -131,7 +132,7 @@ export class Channels extends HostPart {
           conversationMarkdown(
             title,
             athena ? title : "Agent",
-            await channel.everything(),
+            await channel.stored.everything(),
           ),
         ),
       };
@@ -146,7 +147,7 @@ export class Channels extends HostPart {
     itemId: number,
     n: number,
   ): Promise<{ mimeType: string; bytes: Buffer } | undefined> {
-    return (await this.channel(id)).image(itemId, n);
+    return (await this.channel(id)).stored.image(itemId, n);
   }
 
   async closeAll(): Promise<void> {

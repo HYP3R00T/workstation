@@ -29,7 +29,9 @@ import { layerSource, segment, tokens } from "./prompt-preview.ts";
 export class Prompt extends HostPart {
   /** The system prompt a conversation was last sent, section by section, and its tools then. */
   async finalPrompt(id: number): Promise<FinalPrompt> {
-    const scan = await (await this.host.channels.channel(id)).contextScan();
+    const scan = await (
+      await this.host.channels.channel(id)
+    ).stored.contextScan();
     return {
       sections: scan.sections.map(([key, text]) => ({ key, text })),
       tools: scan.tools,
@@ -214,7 +216,9 @@ export class Prompt extends HostPart {
     const folder = this.host.folders.folderOf(state, stored);
     const agent = this.host.config.agentFor(state, stored);
     const limit = this.host.models.modelOf(agent.model)?.contextWindow;
-    const scan = await (await this.host.channels.channel(id)).contextScan();
+    const scan = await (
+      await this.host.channels.channel(id)
+    ).stored.contextScan();
     const used = scan.used;
     const found = await this.host.skills.conversationSkills(id);
     const listing = skillsList(found?.skills ?? [], limit);

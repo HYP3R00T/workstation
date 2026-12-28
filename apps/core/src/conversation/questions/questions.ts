@@ -33,7 +33,7 @@ import { WorkspaceError } from "../../base/shared/workspace-error.ts";
 import type { ConversationId, TaskId } from "../../models/engine/durable.ts";
 import { QUESTION_ANSWER_ENTRY } from "../../models/engine/mapping.ts";
 import { context, HostPart } from "../host/part.ts";
-import type { WaitingAsks } from "../messages/channel.ts";
+import type { WaitingAsks } from "../messages/waiting-questions.ts";
 import { answered } from "../runs/recording.ts";
 import {
   type StoredQuestion,
@@ -496,7 +496,7 @@ export class Questions extends HostPart {
         return;
       }
       const channel = await this.host.channels.channel(id);
-      const waiting = channel.waitingAsk(request.callId);
+      const waiting = channel.questions.find(request.callId);
       if (waiting === undefined)
         throw new WorkspaceError(
           404,

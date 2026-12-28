@@ -23,6 +23,7 @@ import { fromStudio } from "../workers/studio-work.ts";
 import { replaced } from "../workspace/edits.ts";
 import { type StoredConversation, titleFrom } from "../workspace/workspace.ts";
 import type { Channel } from "./channel.ts";
+import { submitMessage } from "./submit.ts";
 
 /** A hook or a spending limit held the message back: 422 with its reason, or 428 when the owner's yes would let it through. */
 export class HookRefusal extends WorkspaceError {}
@@ -68,7 +69,8 @@ export class Messages extends HostPart {
     const news = this.news.get(id);
     if (news !== undefined) notices.push(newsNotice(news));
     const files = await this.host.folders.keepFiles(id, message.files ?? []);
-    const result = await channel.send(
+    const result = await submitMessage(
+      channel.conversation,
       message,
       from,
       this.env.images,
@@ -87,7 +89,7 @@ export class Messages extends HostPart {
       const stored = this.store.find(id);
       const coordinated =
         stored?.coordinatorOf !== undefined || stored?.workerOf !== undefined;
-      for (const ask of channel.waitingAsks()) {
+      for (const ask of channel.questions.all()) {
         const key = questionKey({ conversationId: id, callId: ask.callId });
         const record = (this.store.state.questions ?? []).find(
           (item) => item.key === key,
@@ -179,7 +181,7 @@ export class Messages extends HostPart {
     if (ask.length > 0 && !(owner && message.confirmed === true))
       throw new HookRefusal(owner ? 428 : 422, ask.join("\n\n"));
     if (limit !== undefined) await this.host.spending.allow(limit.key);
-    const first = (await channel.page(undefined, 1)).items.length === 0;
+    const first = (await channel.stored.page(undefined, 1)).items.length === 0;
     const start = first
       ? await hooks.run("conversation-start", channel.id, step)
       : undefined;

@@ -122,7 +122,7 @@ Beside them are `main.ts`, which runs Core, `core.ts`, which lists the steps of 
 
 | Folder          | What is in it                                                                                                 |
 | --------------- | ------------------------------------------------------------------------------------------------------------- |
-| `host/`         | What the pieces stand on: opening Durable and the tools, the workspace record, what the tools get from here   |
+| `host/`         | What the pieces stand on: opening Durable and the tools, the workspace record, what the admin tools get      |
 | `workspace/`    | Projects, sections and conversations: made, moved, archived, deleted; their folders and switches              |
 | `messages/`     | Sending, the live stream a client follows, search, and a conversation as a document                          |
 | `runs/`         | An answer while it runs: what it runs with, its models, its record, summaries, and stopping everything        |

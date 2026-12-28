@@ -142,7 +142,7 @@ export class Habits extends HostPart {
       if (hit.conversationId === id && hit.entryId >= asked.id) continue;
       if (likeness(words, hit.snippet.replace(/[«»]/g, "")) < 0.5) continue;
       const channel = await this.host.channels.channel(hit.conversationId);
-      const item = await channel.item(hit.entryId);
+      const item = await channel.stored.item(hit.entryId);
       this.host.channels.releaseChannel(hit.conversationId, channel);
       if (byOwner(item) && isCorrection(item.text.text))
         before.push({ text: item.text.text, at: hit.at });

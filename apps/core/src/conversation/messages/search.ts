@@ -165,7 +165,7 @@ export class ConversationSearch extends HostPart {
     await index.update(inScope, async (id, after, limit) => {
       const channel = await this.host.channels.channel(id);
       try {
-        return await channel.transcript(after, limit);
+        return await channel.stored.transcript(after, limit);
       } finally {
         this.host.channels.releaseChannel(id, channel);
       }

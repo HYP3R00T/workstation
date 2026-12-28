@@ -99,7 +99,7 @@ export class Subagents extends HostPart {
     before: number | undefined,
     limit: number,
   ): Promise<Page> {
-    return (await this.#childChannel(id)).page(before, limit);
+    return (await this.#childChannel(id)).stored.page(before, limit);
   }
 
   async #childChannel(id: number): Promise<Channel> {

@@ -290,7 +290,7 @@ export class WorkReview extends HostPart {
       if (this.store.find(line.conversation) === undefined) continue;
       const channel = await this.host.channels.channel(line.conversation);
       try {
-        if (byOwner(await channel.item(line.entry))) found.push(line);
+        if (byOwner(await channel.stored.item(line.entry))) found.push(line);
       } finally {
         this.host.channels.releaseChannel(line.conversation, channel);
       }
