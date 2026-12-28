@@ -1,7 +1,7 @@
 // What paid keys cost today and this month, against the limits set in Preferences.
 import { Section, SettingsGroup } from "@workstation/ui";
 import { ThinBar } from "@/components/ThinBar.tsx";
-import { money } from "@/features/conversation/chat/UsageChip.tsx";
+import { money } from "@/components/UsageChip.tsx";
 import { useSpending } from "@/state/machine.ts";
 
 export function PaidKeys() {

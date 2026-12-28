@@ -7,7 +7,7 @@ import {
   TableHeader,
   TableRow,
 } from "@workstation/ui";
-import { parseCsv } from "@/lib/csv.ts";
+import { parseCsv } from "./csv.ts";
 
 const MOST_ROWS = 500;
 

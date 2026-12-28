@@ -22,8 +22,8 @@ import {
   PowerIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { shortCount } from "@/components/UsageChip.tsx";
 import { useStudioJobs } from "@/features/apps/studios/runtime.ts";
-import { shortCount } from "@/features/conversation/chat/UsageChip.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { useNow } from "@/lib/use-now.ts";
 import { elapsed } from "@/state/run-state.ts";

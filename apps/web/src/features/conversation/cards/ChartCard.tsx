@@ -3,7 +3,7 @@ import type { CardOf } from "@workstation/protocol";
 import { IconButton } from "@workstation/ui";
 import { ChartColumnIcon, TableIcon } from "lucide-react";
 import { useState } from "react";
-import { Chart } from "@/components/Chart.tsx";
+import { Chart } from "./Chart.tsx";
 import { SortableTable } from "./SortableTable.tsx";
 
 export function ChartCard({ card }: { card: CardOf<"chart"> }) {

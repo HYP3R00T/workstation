@@ -37,9 +37,9 @@ import {
 import { displayChord } from "@/commands/keys.ts";
 import type { Command } from "@/commands/registry.ts";
 import { highlightRuns, searchCommands } from "@/commands/search.ts";
-import { Snippet } from "@/components/Snippet.tsx";
 import { type RunState, statusOf } from "@/state/run-state.ts";
 import { jumpTo, openPage, useFound, useFoundPages } from "@/state/search.ts";
+import { Snippet } from "./Snippet.tsx";
 
 const RECENT_KEY = "workstation.palette.recent";
 const RECENT_LIMIT = 5;

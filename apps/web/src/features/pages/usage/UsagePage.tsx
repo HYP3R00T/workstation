@@ -25,7 +25,7 @@ import {
 } from "@workstation/ui";
 import { CoinsIcon, RefreshCwIcon } from "lucide-react";
 import { useEffect } from "react";
-import { money, shortCount } from "@/features/conversation/chat/UsageChip.tsx";
+import { money, shortCount } from "@/components/UsageChip.tsx";
 import { createStore } from "@/lib/store.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { readUsageDays, useUsageDays } from "@/state/machine.ts";

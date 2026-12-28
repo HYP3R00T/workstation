@@ -3,7 +3,7 @@
 // docs/designs/agents.md
 
 import type { Project, UsageSummary, Workspace } from "@workstation/protocol";
-import { UsageChip } from "@/features/conversation/chat/UsageChip.tsx";
+import { UsageChip } from "@/components/UsageChip.tsx";
 import { ContextTab } from "./ContextTab.tsx";
 import { FinalPromptButton } from "./FinalPrompt.tsx";
 
