@@ -4,13 +4,13 @@ import type {
   ModelOptions,
   ModelRef,
 } from "@workstation/protocol";
+import { given } from "../../base/shared/given.ts";
+import { WorkspaceError } from "../../base/shared/workspace-error.ts";
 import {
   clampThinkingLevel,
   getSupportedThinkingLevels,
   type ModelThinkingLevel,
-} from "../../engine/ai.ts";
-import { given } from "../../shared/given.ts";
-import { WorkspaceError } from "../../shared/workspace-error.ts";
+} from "../../models/engine/ai.ts";
 import { replaced } from "../edits.ts";
 import {
   type ModelOptionValues,

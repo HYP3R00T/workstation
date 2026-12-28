@@ -1,14 +1,21 @@
 // The agents switched on for a conversation, as Claude Code starts them: the same files a child on pi is cast from.
-import { agentIntro, matchModel } from "../../agents/be.ts";
-import { narrowTools, ruledOut } from "../../agents/tools.ts";
-import { agentDefs } from "../../agents/use.ts";
-import type { HelperAgent, HelperAgents } from "../../claude-code/helpers.ts";
-import { effortOf } from "../../claude-code/models.ts";
-import { DONE_THERE, newNames, toolsFor } from "../../claude-code/names.ts";
-import { HELPER_TOOLS, LEADS } from "../../claude-code/notes.ts";
-import type { ModelThinkingLevel } from "../../engine/ai.ts";
-import { given } from "../../shared/given.ts";
-import { AGENT_TOOL } from "../../tools/agent/tool.ts";
+import { agentIntro, matchModel } from "../../agent/agents/be.ts";
+import { narrowTools, ruledOut } from "../../agent/agents/tools.ts";
+import { agentDefs } from "../../agent/agents/use.ts";
+import { AGENT_TOOL } from "../../agent/tools/agent/tool.ts";
+import { given } from "../../base/shared/given.ts";
+import type {
+  HelperAgent,
+  HelperAgents,
+} from "../../models/claude-code/helpers.ts";
+import { effortOf } from "../../models/claude-code/models.ts";
+import {
+  DONE_THERE,
+  newNames,
+  toolsFor,
+} from "../../models/claude-code/names.ts";
+import { HELPER_TOOLS, LEADS } from "../../models/claude-code/notes.ts";
+import type { ModelThinkingLevel } from "../../models/engine/ai.ts";
 import { instructionLayers } from "../instruction-layers.ts";
 import {
   projectOf,

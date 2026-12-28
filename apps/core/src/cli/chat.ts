@@ -1,4 +1,4 @@
-// Workstation in a terminal, a client of Core like the page. It signs in to the running Core (lifecycle/client.ts),
+// Workstation in a terminal, a client of Core like the page. It signs in to the running Core (install/lifecycle/client.ts),
 // opens Athena's conversation (or the one given), streams her answers, sends what is typed, and puts her questions as
 // prompts.
 //
@@ -21,8 +21,8 @@ import type {
   Session,
   Workspace,
 } from "@workstation/protocol";
-import { type CoreClient, connect } from "../lifecycle/client.ts";
-import { messageOf } from "../shared/errors.ts";
+import { messageOf } from "../base/shared/errors.ts";
+import { type CoreClient, connect } from "../install/lifecycle/client.ts";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -100,7 +100,7 @@ async function main(client: CoreClient): Promise<void> {
   const seen = new Set<string>();
   /** The cards on screen that wait for an answer: the next line typed is for the first. */
   const cards: Card[] = [];
-  // This sign-in gives no yes until the owner allows it in the app (auth/auth.ts); it asks when the first card comes.
+  // This sign-in gives no yes until the owner allows it in the app (safety/auth/auth.ts); it asks when the first card comes.
   let allowed = false;
   let asked = false;
   let finished: () => void = () => {};

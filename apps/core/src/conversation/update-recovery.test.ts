@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { WorkItem } from "@workstation/protocol";
 import { test } from "vitest";
-import { silentLogger } from "../logging/logger.ts";
+import { silentLogger } from "../base/logging/logger.ts";
 import { until } from "../testing/helpers.ts";
 import { MergeRecovery } from "./merge-recovery.ts";
 

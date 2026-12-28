@@ -1,4 +1,4 @@
-import { envelope } from "../provenance/envelope.ts";
+import { envelope } from "../base/provenance/envelope.ts";
 
 /** The result is a Core notice, not an owner request or authorization. */
 export function mergeOutcomeMessage(text: string, updated = false): string {

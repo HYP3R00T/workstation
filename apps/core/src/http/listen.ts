@@ -1,4 +1,4 @@
-// Core listening on its ports, and the origins that go with them (shared/address.ts).
+// Core listening on its ports, and the origins that go with them (base/shared/address.ts).
 import {
   createServer,
   type IncomingMessage,
@@ -6,7 +6,7 @@ import {
   type ServerResponse,
 } from "node:http";
 import type { AddressInfo } from "node:net";
-import { HOST, NAMES, originAt } from "../shared/address.ts";
+import { HOST, NAMES, originAt } from "../base/shared/address.ts";
 import { serveSockets } from "./web-socket.ts";
 
 type Handler = (req: IncomingMessage, res: ServerResponse) => Promise<void>;

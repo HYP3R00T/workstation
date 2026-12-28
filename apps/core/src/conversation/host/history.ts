@@ -8,11 +8,11 @@ import {
   SETTINGS,
   type SettingDefinition,
 } from "@workstation/protocol/settings";
-import { readOpen } from "../../fence/guard.ts";
-import { redactKeys } from "../../logging/redact.ts";
-import { maskSecrets } from "../../secrets/store.ts";
-import { TextHistory } from "../../storage/history.ts";
-import { resolveHome } from "../../storage/home.ts";
+import { redactKeys } from "../../base/logging/redact.ts";
+import { maskSecrets } from "../../base/secrets/store.ts";
+import { TextHistory } from "../../base/storage/history.ts";
+import { resolveHome } from "../../base/storage/home.ts";
+import { readOpen } from "../../safety/fence/guard.ts";
 import { HostPart } from "./part.ts";
 
 /** A moment, so that several changes make one version. */

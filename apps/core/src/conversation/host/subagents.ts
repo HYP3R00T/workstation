@@ -1,8 +1,8 @@
 // Child conversations a tool call owns: read-only, and never in the conversation list.
 import type { Page, SubagentInfo, SubagentList } from "@workstation/protocol";
-import type { ConversationId } from "../../engine/durable.ts";
-import { WorkspaceError } from "../../shared/workspace-error.ts";
-import { ANCHOR_TASK, MESSAGE_TASK } from "../../tools/agent/tasks.ts";
+import { ANCHOR_TASK, MESSAGE_TASK } from "../../agent/tools/agent/tasks.ts";
+import { WorkspaceError } from "../../base/shared/workspace-error.ts";
+import type { ConversationId } from "../../models/engine/durable.ts";
 import type { Channel } from "../channel.ts";
 import { context, HostPart } from "./part.ts";
 

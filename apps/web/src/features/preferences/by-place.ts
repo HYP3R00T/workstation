@@ -14,7 +14,7 @@ export type Placed<T> = {
 type Found = { plugin?: string | undefined; scope: string };
 type Root = { path: string; label: string };
 
-/** What Core calls the folders of each place (skills/scan.ts and agents/scan.ts). */
+/** What Core calls the folders of each place (agent/skills/scan.ts and agent/agents/scan.ts). */
 const PLACE_OF: Readonly<Record<string, PlaceId>> = {
   "Claude Code": "claude",
   "Claude synced": "claude",

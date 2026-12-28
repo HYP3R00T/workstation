@@ -1,6 +1,12 @@
-import type { Usage as PiUsage } from "../../engine/ai.ts";
-import { type ConversationId, recordUsage } from "../../engine/durable.ts";
-import { prompts } from "../../prompts/registry.ts";
+import { prompts } from "../../base/prompts/registry.ts";
+import { maskSecrets } from "../../base/secrets/store.ts";
+import { messageOf } from "../../base/shared/errors.ts";
+import { WorkspaceError } from "../../base/shared/workspace-error.ts";
+import type { Usage as PiUsage } from "../../models/engine/ai.ts";
+import {
+  type ConversationId,
+  recordUsage,
+} from "../../models/engine/durable.ts";
 import {
   type Answer,
   type Asked,
@@ -8,10 +14,7 @@ import {
   type Decided,
   type Decider,
   decide,
-} from "../../providers/decisions.ts";
-import { maskSecrets } from "../../secrets/store.ts";
-import { messageOf } from "../../shared/errors.ts";
-import { WorkspaceError } from "../../shared/workspace-error.ts";
+} from "../../models/providers/decisions.ts";
 import { replaced } from "../edits.ts";
 import { titleFrom } from "../workspace.ts";
 import { context, HostPart } from "./part.ts";

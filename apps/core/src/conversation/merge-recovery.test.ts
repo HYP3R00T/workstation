@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { Workspace } from "@workstation/protocol";
 import { test } from "vitest";
+import { silentLogger } from "../base/logging/logger.ts";
 import { startCore } from "../core.ts";
-import { silentLogger } from "../logging/logger.ts";
 import { allItems, signIn, until } from "../testing/helpers.ts";
 import { scriptedCore } from "../testing/scripted-core.ts";
 

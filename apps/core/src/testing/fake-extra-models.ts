@@ -1,6 +1,6 @@
 // A provider for tests and drills with an image model and two decision models and no chat model: it draws a one-pixel
 // picture and answers every question the same way, inside the process.
-import { createProvider, type Provider } from "../engine/ai.ts";
+import { createProvider, type Provider } from "../models/engine/ai.ts";
 import { createFakeProvider } from "./fake-provider.ts";
 
 /** A 1x1 red PNG. */

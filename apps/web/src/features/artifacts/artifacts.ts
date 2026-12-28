@@ -1,5 +1,5 @@
 // The artifacts as Core sends them, which one each conversation shows, and what an agent has just put in front of the
-// person. Core keeps the pages themselves (artifacts/artifacts.ts there).
+// person. Core keeps the pages themselves (apps/artifacts/artifacts.ts there).
 import type { Artifact, ServerEvent } from "@workstation/protocol";
 import { useMemo } from "react";
 import { call } from "@/lib/api.ts";

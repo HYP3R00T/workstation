@@ -2,7 +2,7 @@
 // asks the conversation's own model through `completeSimple`, which it uses for nothing else, so that call is turned
 // to the chosen model here. When that one cannot do it, the conversation's own does: a conversation that is full and
 // gets no summary cannot go on.
-import type { Models, Usage } from "../../engine/ai.ts";
+import type { Models, Usage } from "../../models/engine/ai.ts";
 
 type Options = {
   /** As provider/model; empty for the conversation's own. */

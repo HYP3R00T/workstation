@@ -9,10 +9,10 @@ import type {
   SkillFile,
   SkillFileContent,
 } from "@workstation/protocol";
-import { WorkspaceError } from "../shared/workspace-error.ts";
-import type { SkillScan } from "../skills/scan.ts";
-import { SkillService } from "../skills/service.ts";
-import { resolveSkills } from "../skills/skills.ts";
+import type { SkillScan } from "../agent/skills/scan.ts";
+import { SkillService } from "../agent/skills/service.ts";
+import { resolveSkills } from "../agent/skills/skills.ts";
+import { WorkspaceError } from "../base/shared/workspace-error.ts";
 import type { WorkspaceState } from "./workspace.ts";
 
 /** What the admin needs of the host: the current workspace, and one change at a time to it. */

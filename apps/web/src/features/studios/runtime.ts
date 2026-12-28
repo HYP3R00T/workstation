@@ -1,5 +1,5 @@
 // The studios in the app: the list from Core, the screens and chat cards each switched-on studio registers, and its
-// events. A studio's screens are one script Core builds (studios/host.ts in Core), and each screen, widget and card
+// events. A studio's screens are one script Core builds (apps/studios/host.ts in Core), and each screen, widget and card
 // runs in a frame of its own (StudioFrame.tsx), away from the app. Here a hidden one runs first, once for every build,
 // and tells what the studio has. The design note is docs/designs/studios.md.
 

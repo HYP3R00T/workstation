@@ -5,9 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Workspace } from "@workstation/protocol";
 import { test } from "vitest";
+import { silentLogger } from "../base/logging/logger.ts";
 import { startCore } from "../core.ts";
-import type { Report } from "../engine/durable.ts";
-import { silentLogger } from "../logging/logger.ts";
+import type { Report } from "../models/engine/durable.ts";
 import { signIn } from "../testing/helpers.ts";
 import { Reports, toCoreReport } from "./reports.ts";
 

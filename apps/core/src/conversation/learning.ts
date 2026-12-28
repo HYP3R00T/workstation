@@ -2,8 +2,8 @@
 // failing. A review gives these to a model with what was said, and the same counting tells later whether a change helped.
 // Only whether two requests ask for the same is a decision model's to say, where one is connected.
 import type { Evidence } from "@workstation/protocol";
-import { oneLine } from "../engine/trace.ts";
-import type { Answer, Question } from "../providers/decisions.ts";
+import { oneLine } from "../models/engine/trace.ts";
+import type { Answer, Question } from "../models/providers/decisions.ts";
 import { isCorrection, subjectOf } from "./habits.ts";
 
 /** Something the owner said, or a call that failed. */

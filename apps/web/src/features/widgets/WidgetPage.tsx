@@ -1,5 +1,5 @@
 // The page of a widget that is a file, the owner's own or a studio's: it runs in a frame that can reach neither
-// Workstation nor the network (widgets/page.ts and http/apart.ts in Core). The frame is given its data, the theme's
+// Workstation nor the network (apps/widgets/page.ts and http/apart.ts in Core). The frame is given its data, the theme's
 // colours and what it asks to read (widget-reads.ts), and hands back what the person did in it. An answer or a link counts
 // only while the person is really pressing something, so a page cannot send or open any by itself.
 import { ProjectColor, WIDGET_STUDIO } from "@workstation/protocol";

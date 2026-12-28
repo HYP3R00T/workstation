@@ -11,8 +11,8 @@ import type {
   Workspace,
 } from "@workstation/protocol";
 import { afterAll, beforeAll, describe, test } from "vitest";
+import { silentLogger } from "../base/logging/logger.ts";
 import { type RunningCore, startCore } from "../core.ts";
-import { silentLogger } from "../logging/logger.ts";
 import {
   allItems,
   assistantText,

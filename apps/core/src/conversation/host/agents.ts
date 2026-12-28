@@ -6,7 +6,7 @@ import type {
   SetAgentRoots,
   SetAgents,
 } from "@workstation/protocol";
-import { resolveAgents } from "../../agents/switches.ts";
+import { resolveAgents } from "../../agent/agents/switches.ts";
 import { AgentsAdmin } from "../agents-admin.ts";
 import { folderFor } from "../workspace.ts";
 import { HostPart } from "./part.ts";

@@ -2,7 +2,9 @@
 // answer to the owner's own message waits until the limit starts over, is raised, or the owner lets it go on, and the
 // Inbox says so. The owner's own message is asked about once, when it is sent, and then goes through.
 import type { MessageSource, SpendingWait } from "@workstation/protocol";
-import type { Context } from "../../engine/chord-context.ts";
+import { given } from "../../base/shared/given.ts";
+import { WorkspaceError } from "../../base/shared/workspace-error.ts";
+import type { Context } from "../../models/engine/chord-context.ts";
 import {
   type ConversationId,
   defineExtension,
@@ -10,15 +12,13 @@ import {
   GenerationTask,
   type HookApi,
   hook,
-} from "../../engine/durable.ts";
+} from "../../models/engine/durable.ts";
 import {
   PROJECT_UPDATE_ENTRY,
   USER_ENTRY,
   type UserEntryData,
-} from "../../engine/mapping.ts";
-import { given } from "../../shared/given.ts";
-import { WorkspaceError } from "../../shared/workspace-error.ts";
-import type { Reached, Who } from "../../usage/spending.ts";
+} from "../../models/engine/mapping.ts";
+import type { Reached, Who } from "../../models/usage/spending.ts";
 import { context, HostPart } from "./part.ts";
 import type { HostParts } from "./parts.ts";
 

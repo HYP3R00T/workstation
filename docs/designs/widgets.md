@@ -34,9 +34,9 @@ const { studios } = await widget.read("/api/studios");
 <style>p { margin: 0 }</style>
 ```
 
-- **What it is:** `title`, `icon`, `size`, `conversation`, `refresh` and `every`. Core reads them from the text without running it (`widgets/source.ts`), so each is a plain value on one line.
+- **What it is:** `title`, `icon`, `size`, `conversation`, `refresh` and `every`. Core reads them from the text without running it (`apps/widgets/source.ts`), so each is a plain value on one line.
 - **Where it runs.** On a site Astro runs a component on the server. Here all of it runs in the widget's own frame, so an agent's code needs no yes, and what it reads stays in there. It is drawn whole, and again when something it read or its data changed, or a minute went by; a field someone is typing in is left alone until they leave it. A `<script>` runs after each drawing.
-- **Compiling** (`widgets/compiler.ts`) is done by Astro's own compiler, and its small runtime is packed with each widget: about 60 KB. Astro as a whole, with its server and routes, is not used. It happens in a program of its own that ends when it is done, for the widgets a page shows, all at once; Core keeps the results while it runs. Starting Core compiles nothing.
+- **Compiling** (`apps/widgets/compiler.ts`) is done by Astro's own compiler, and its small runtime is packed with each widget: about 60 KB. Astro as a whole, with its server and routes, is not used. It happens in a program of its own that ends when it is done, for the widgets a page shows, all at once; Core keeps the results while it runs. Starting Core compiles nothing.
 - **What does not work:** imports, components for the browser (`client:*`), and a `<script>` with attributes. The widget then says so in its own card, and the agent is told when it writes it.
 - **Data** is apart from the file, in `widgets/disk.json`. Core follows the folder, so whatever writes the file changes what the widget shows: an agent with its tool, a scheduled one, a script. The component has it as `widget.data`.
 - **A command** can make the data instead (`refresh`, and `every` in minutes). Core runs it while a page is open, and takes what it writes, JSON or text. It runs as the owner, so it waits for their yes in the widget, given to the command and the files it names exactly as they are; a change in any asks again. The yes is kept on this computer, not in the owner's folder, so a copied folder starts nothing.
@@ -45,7 +45,7 @@ const { studios } = await widget.read("/api/studios");
 - **Icons** come with `await widget.icon(name)`, as markup for `set:html`: a Lucide icon by its name, or a project's own, also an emoji. The app draws it, as the page can load nothing. A project's colour is `var(--project-blue)` and the like.
 - **A link** opens with `data-open` on an element, or `widget.open(address)`, on a press: a place in the app (`#/c/12`), or a web address that stands whole in what the widget was given. It cannot open one it put together, so what it reads cannot leave in an address.
 
-`widget.ago`, `widget.idle` and a few styles, such as those of a list's rows, save each file from writing the same again; `widgets/page.ts` has them all.
+`widget.ago`, `widget.idle` and a few styles, such as those of a list's rows, save each file from writing the same again; `apps/widgets/page.ts` has them all.
 
 The page runs apart, as HTML cards in the chat do: a frame with an origin of its own, no network, no session and no way into the app. It gets the theme's colours as CSS variables and simple styles for text, tables and controls. When its code fails, the error stands in its own card.
 
@@ -53,19 +53,19 @@ The page runs apart, as HTML cards in the chat do: a frame with an origin of its
 
 Home starts with three: Coming up, Gone quiet and Where the week went. What the status bar, the list of projects or Needs you already shows is not among them, and can be added.
 
-Coming up draws the next seven days from `/api/agenda` (`builtins/schedule/agenda.ts`): the runs of schedules, one a day for what repeats, those of today that are over, and the days a studio told of with `ctx.dates.set`. Core keeps those in the studio's data folder, so they are known while the studio rests. Amber is a run that failed today or a date its studio marked. Any widget may read this list, so a studio puts nothing in a title that another may not know.
+Coming up draws the next seven days from `/api/agenda` (`agent/builtins/schedule/agenda.ts`): the runs of schedules, one a day for what repeats, those of today that are over, and the days a studio told of with `ctx.dates.set`. Core keeps those in the studio's data folder, so they are known while the studio rests. Amber is a run that failed today or a date its studio marked. Any widget may read this list, so a studio puts nothing in a title that another may not know.
 
 Where the week went shares out the time agents worked, from the activity log. Gone quiet names projects without a word for three days, and is idle while there are none.
 
 Usage draws the tokens of the last 14 days from `/api/usage/days`, which counts what this Workstation spent, on Claude Code and on pi alike, cached tokens included. A day before Workstation first counted is left empty. How much of a plan is used is what the provider says, for every app that uses it. Projects are listed with the ones that need the owner first, then those at work, then by their last message.
 
-They are in `apps/core/src/widgets/shipped`, and Core copies them to the owner's folder when it starts. `widgets/.shipped` there holds the mark of each text it wrote. A file that still has that mark is brought up to date with a new Workstation; a changed one is kept. **Customize** then shows the way back to the original on that widget, in colour when a newer one has come, and the tool has it as the action `original`. The text that was there is kept beside it as `<name>.changed.astro`. One the owner deleted stays away. Changes are not merged: a merge of two pages by lines is right too seldom, and an agent that is asked can read both.
+They are in `apps/core/src/apps/widgets/shipped`, and Core copies them to the owner's folder when it starts. `widgets/.shipped` there holds the mark of each text it wrote. A file that still has that mark is brought up to date with a new Workstation; a changed one is kept. **Customize** then shows the way back to the original on that widget, in colour when a newer one has come, and the tool has it as the action `original`. The text that was there is kept beside it as `<name>.changed.astro`. One the owner deleted stays away. Changes are not merged: a merge of two pages by lines is right too seldom, and an agent that is asked can read both.
 
 Widgets were HTML files until Workstation 0.2. Core no longer reads those and leaves them where they are, because the version before, to which an update can go back, does.
 
 ## A studio's file
 
-A widget in `studio.json` with a `file`, such as `widgets/open.astro`, is the same kind of component, compiled and shown in the same way (`studios/widget-files.ts`). What it is stands in `studio.json`. `widget.read("/items")` reads the studio's own route, and one that starts with `/api/` reads Workstation. An answer goes to the studio's route `POST /widgets/<id>`, not to a conversation. It takes no command and no data file: its studio has both.
+A widget in `studio.json` with a `file`, such as `widgets/open.astro`, is the same kind of component, compiled and shown in the same way (`apps/studios/widget-files.ts`). What it is stands in `studio.json`. `widget.read("/items")` reads the studio's own route, and one that starts with `/api/` reads Workstation. An answer goes to the studio's route `POST /widgets/<id>`, not to a conversation. It takes no command and no data file: its studio has both.
 
 It costs less than one the web part draws. That one says every five minutes that someone looks, so a widget on Home would keep its studio's process for as long as Home shows. This one reads when it opens and when the studio says that its data changed, and otherwise lets it rest.
 

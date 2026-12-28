@@ -1,7 +1,7 @@
 // How a page of tools is parted: on Claude Code its own first, then what Workstation adds, which starts folded; on pi all
 // are one list.
 
-/** What Claude Code has itself, which the same switches count for (claude-code/reach.ts in Core). */
+/** What Claude Code has itself, which the same switches count for (models/claude-code/reach.ts in Core). */
 const ITS_OWN: readonly string[] = ["files", "commands", "agents", "web"];
 
 type Part = {

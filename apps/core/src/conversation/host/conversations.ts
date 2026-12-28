@@ -9,12 +9,12 @@ import {
   type SendMessage,
   type UpdateConversation,
 } from "@workstation/protocol";
-import type { ConversationId, EntryId } from "../../engine/durable.ts";
-import { USER_ENTRY, type UserEntryData } from "../../engine/mapping.ts";
-import { controlsFor } from "../../providers/provider-options.ts";
-import { given } from "../../shared/given.ts";
-import { inBackground } from "../../shared/in-background.ts";
-import { WorkspaceError } from "../../shared/workspace-error.ts";
+import { given } from "../../base/shared/given.ts";
+import { inBackground } from "../../base/shared/in-background.ts";
+import { WorkspaceError } from "../../base/shared/workspace-error.ts";
+import type { ConversationId, EntryId } from "../../models/engine/durable.ts";
+import { USER_ENTRY, type UserEntryData } from "../../models/engine/mapping.ts";
+import { controlsFor } from "../../models/providers/provider-options.ts";
 import { replaced, setInstructions } from "../edits.ts";
 import {
   makeConversationFolder,

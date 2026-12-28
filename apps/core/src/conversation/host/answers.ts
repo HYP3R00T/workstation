@@ -1,20 +1,24 @@
-// Writes down each answer as a row of numbers and names (storage/answers.ts), and counts what Claude Code's helpers spent
+// Writes down each answer as a row of numbers and names (base/storage/answers.ts), and counts what Claude Code's helpers spent
 // in it. All of it happens after the answer has ended, but for noting which instructions it starts with.
 import type { Usage } from "@workstation/protocol";
-import { helpersSpent } from "../../claude-code/helper-usage.ts";
-import { OTHER_STEP } from "../../claude-code/names.ts";
-import { plainSkill } from "../../claude-code/own-skills.ts";
+import { AGENT_TOOL } from "../../agent/tools/agent/tool.ts";
+import { given } from "../../base/shared/given.ts";
+import type { AnswerPart, AnswerRow } from "../../base/storage/answers.ts";
+import { CODE, nameOf, packageIn } from "../../base/storage/app.ts";
+import { textHash } from "../../base/storage/history.ts";
+import { helpersSpent } from "../../models/claude-code/helper-usage.ts";
+import { OTHER_STEP } from "../../models/claude-code/names.ts";
+import { plainSkill } from "../../models/claude-code/own-skills.ts";
 import {
   type ConversationId,
   type EntryRecord,
   recordUsage,
-} from "../../engine/durable.ts";
-import { addUsage, subtractUsage, ZERO_USAGE } from "../../engine/mapping.ts";
-import { given } from "../../shared/given.ts";
-import type { AnswerPart, AnswerRow } from "../../storage/answers.ts";
-import { CODE, nameOf, packageIn } from "../../storage/app.ts";
-import { textHash } from "../../storage/history.ts";
-import { AGENT_TOOL } from "../../tools/agent/tool.ts";
+} from "../../models/engine/durable.ts";
+import {
+  addUsage,
+  subtractUsage,
+  ZERO_USAGE,
+} from "../../models/engine/mapping.ts";
 import { projectOf, type StoredConversation } from "../workspace.ts";
 import { notesPath } from "./history.ts";
 import { context, HostPart } from "./part.ts";

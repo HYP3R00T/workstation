@@ -2,11 +2,11 @@
 // steps of its own helpers.
 
 import { provenance } from "@workstation/protocol";
-import type { ClaudeOps } from "../../claude-code/guard.ts";
-import { cutOffWith } from "../../claude-code/notes.ts";
-import { maskSecrets } from "../../secrets/store.ts";
-import { agentInput } from "../../tools/agent/child.ts";
-import type { ToolCatalog } from "../../tools/catalog.ts";
+import { agentInput } from "../../agent/tools/agent/child.ts";
+import type { ToolCatalog } from "../../agent/tools/catalog.ts";
+import { maskSecrets } from "../../base/secrets/store.ts";
+import type { ClaudeOps } from "../../models/claude-code/guard.ts";
+import { cutOffWith } from "../../models/claude-code/notes.ts";
 import type { ConversationOptions } from "../options.ts";
 import { compactionFor, projectOf } from "../workspace.ts";
 import { claudeAgents, helperToolsOf } from "./claude-agents.ts";

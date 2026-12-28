@@ -9,10 +9,13 @@ import type {
   SkillFileContent,
   WorkspaceFolders,
 } from "@workstation/protocol";
-import { projectFilePath, readProjectFile } from "../../files/project-files.ts";
-import { listProjectPaths } from "../../files/project-paths.ts";
-import { WorkspaceError } from "../../shared/workspace-error.ts";
-import { dataFolderAt } from "../../storage/home.ts";
+import { WorkspaceError } from "../../base/shared/workspace-error.ts";
+import { dataFolderAt } from "../../base/storage/home.ts";
+import {
+  projectFilePath,
+  readProjectFile,
+} from "../../computer/files/project-files.ts";
+import { listProjectPaths } from "../../computer/files/project-paths.ts";
 import { keepFile, projectScratch } from "../folders.ts";
 import {
   folderFor,

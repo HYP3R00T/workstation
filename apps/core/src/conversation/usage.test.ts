@@ -11,8 +11,8 @@ import type {
   Workspace,
 } from "@workstation/protocol";
 import { test } from "vitest";
+import { silentLogger } from "../base/logging/logger.ts";
 import { startCore } from "../core.ts";
-import { silentLogger } from "../logging/logger.ts";
 import { signIn, until } from "../testing/helpers.ts";
 
 test("usage is split by project, with each conversation that spent", async () => {

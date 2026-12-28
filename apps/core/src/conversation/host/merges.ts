@@ -1,6 +1,6 @@
 // What the merge recovery needs from the host: the ledger's rows, and a way to tell the conversation that asked.
 import { join } from "node:path";
-import { QUESTION_ANSWER_ENTRY } from "../../engine/mapping.ts";
+import { QUESTION_ANSWER_ENTRY } from "../../models/engine/mapping.ts";
 import { MergeRecovery } from "../merge-recovery.ts";
 import { mergeOutcomeMessage } from "../merge-settle.ts";
 import type { ConversationOptions } from "../options.ts";

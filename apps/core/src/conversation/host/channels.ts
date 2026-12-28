@@ -5,11 +5,11 @@ import type {
   Page,
   ServerEvent,
 } from "@workstation/protocol";
-import type { ConversationId } from "../../engine/durable.ts";
-import { redactKeys } from "../../logging/redact.ts";
-import { maskSecrets } from "../../secrets/store.ts";
-import { inBackground } from "../../shared/in-background.ts";
-import { WorkspaceError } from "../../shared/workspace-error.ts";
+import { redactKeys } from "../../base/logging/redact.ts";
+import { maskSecrets } from "../../base/secrets/store.ts";
+import { inBackground } from "../../base/shared/in-background.ts";
+import { WorkspaceError } from "../../base/shared/workspace-error.ts";
+import type { ConversationId } from "../../models/engine/durable.ts";
 import { type AskWatch, Channel, IDLE_CHANNEL_MS } from "../channel.ts";
 import { conversationMarkdown } from "../export.ts";
 import { titleOf } from "../workspace.ts";

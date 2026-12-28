@@ -1,4 +1,4 @@
-// The command `workstation` (storage/app.ts): the one way in to everything Workstation is made of. It is part of the
+// The command `workstation` (base/storage/app.ts): the one way in to everything Workstation is made of. It is part of the
 // package Core is in, and needs no running Core for what starts, stops, tells or goes back. Its words are what the
 // owner reads: few, and what to do next. With `--json` each line is an object, for a program: docs/designs/parts.md.
 
@@ -9,22 +9,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { PROTOCOL_VERSION } from "@workstation/protocol";
 import { shownVersion } from "@workstation/protocol/names";
-import { isApp, pageOf, startApp } from "../lifecycle/app.ts";
-import { loginLink, tellWeb } from "../lifecycle/client.ts";
-import {
-  closeDesktop,
-  desktopDownload,
-  installDesktop,
-  installedDesktop,
-  openDesktop,
-  removeDesktop,
-  runningDesktop,
-} from "../lifecycle/desktop.ts";
-import { lockHeld } from "../lifecycle/lock.ts";
-import { memoryOf } from "../lifecycle/memory.ts";
-import { type Channel, channelOf, keepChannel } from "../lifecycle/releases.ts";
-import { type Running, runningCore, stopCore } from "../lifecycle/swap.ts";
-import { systemProgram } from "../shared/system-programs.ts";
+import { systemProgram } from "../base/shared/system-programs.ts";
 import {
   type AppAbout,
   appAt,
@@ -33,14 +18,37 @@ import {
   packageIn,
   readJson,
   versionAt,
-} from "../storage/app.ts";
-import { resolveHome } from "../storage/home.ts";
+} from "../base/storage/app.ts";
+import { resolveHome } from "../base/storage/home.ts";
 import {
   keepPhoneAddress,
   phoneAddress,
   phoneOrigin,
-} from "../storage/phone-address.ts";
-import { keepWeb, webIsOn } from "../storage/web-switch.ts";
+} from "../base/storage/phone-address.ts";
+import { keepWeb, webIsOn } from "../base/storage/web-switch.ts";
+import { isApp, pageOf, startApp } from "../install/lifecycle/app.ts";
+import { loginLink, tellWeb } from "../install/lifecycle/client.ts";
+import {
+  closeDesktop,
+  desktopDownload,
+  installDesktop,
+  installedDesktop,
+  openDesktop,
+  removeDesktop,
+  runningDesktop,
+} from "../install/lifecycle/desktop.ts";
+import { lockHeld } from "../install/lifecycle/lock.ts";
+import { memoryOf } from "../install/lifecycle/memory.ts";
+import {
+  type Channel,
+  channelOf,
+  keepChannel,
+} from "../install/lifecycle/releases.ts";
+import {
+  type Running,
+  runningCore,
+  stopCore,
+} from "../install/lifecycle/swap.ts";
 
 const HELP = `workstation                  what is installed, what runs, and its memory
 workstation start            start it in the background
@@ -285,7 +293,9 @@ async function install(): Promise<void> {
   const later = flag("no-start");
   const wanted = rest.find((arg) => !arg.startsWith("--"));
   const isNew = !existsSync(home.core);
-  const { installPackage, update } = await import("../lifecycle/update.ts");
+  const { installPackage, update } = await import(
+    "../install/lifecycle/update.ts"
+  );
   const outcome =
     packageIn(CODE) === undefined
       ? await update(home, wanted, CODE, report)
@@ -321,7 +331,7 @@ async function channel(to: string | undefined): Promise<void> {
 /** Asks before the desktop app is fetched; false also when there is none. */
 async function askForDesktop(first = ""): Promise<boolean> {
   const { ELECTRON_MB, mustBuildDesktop } = await import(
-    "../lifecycle/desktop-build.ts"
+    "../install/lifecycle/desktop-build.ts"
   );
   const building = mustBuildDesktop(home);
   if (!building && desktopDownload(home) === undefined) {
@@ -335,7 +345,7 @@ async function askForDesktop(first = ""): Promise<boolean> {
 
 async function getDesktop(): Promise<boolean> {
   const { buildDesktop, mustBuildDesktop } = await import(
-    "../lifecycle/desktop-build.ts"
+    "../install/lifecycle/desktop-build.ts"
   );
   if (mustBuildDesktop(home)) {
     if (!json) say("Building it. The first time takes some minutes.");
@@ -388,7 +398,7 @@ async function desktop(what = "open"): Promise<void> {
 const forDevelopment = (): boolean =>
   command === "update" && rest[0] !== undefined && !rest[0].startsWith("-");
 
-/** The address the owner's phone opens Workstation at (storage/phone-address.ts). */
+/** The address the owner's phone opens Workstation at (base/storage/phone-address.ts). */
 async function phone(to: string | undefined): Promise<void> {
   if (to !== undefined) {
     const origin = to === "off" ? undefined : phoneOrigin(to);
@@ -493,7 +503,7 @@ async function run(): Promise<void> {
       return void (await import("./chat.ts"));
     case "uninstall": {
       if (!(await ask("Remove Workstation? Your data stays."))) return;
-      const { uninstall } = await import("../lifecycle/uninstall.ts");
+      const { uninstall } = await import("../install/lifecycle/uninstall.ts");
       await uninstall(home);
       return say(
         `Removed. Your data stays in ~/Workstation and ${short(home.root)}.`,

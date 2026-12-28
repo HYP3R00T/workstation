@@ -1,4 +1,4 @@
-// A web page put up in a studio's frame as it was made (Core packs it: apps/core/src/studios/page.ts). It has the frame
+// A web page put up in a studio's frame as it was made (Core packs it: apps/core/src/apps/studios/page.ts). It has the frame
 // to itself, without the app's styles, and what it fetches from its own server is asked of the studio's routes.
 import type { StudioWebContext } from "@workstation/studio-api";
 import { createElement, useEffect } from "react";

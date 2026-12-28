@@ -11,16 +11,16 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, test } from "vitest";
-import { startCore } from "./core.ts";
-import { silentLogger } from "./logging/logger.ts";
+import { silentLogger } from "./base/logging/logger.ts";
 import {
   type DataFolder,
   dataUserHome,
   type Home,
   resolveDataFolder,
   resolveHome,
-} from "./storage/home.ts";
-import { DamagedFile } from "./storage/json-file.ts";
+} from "./base/storage/home.ts";
+import { DamagedFile } from "./base/storage/json-file.ts";
+import { startCore } from "./core.ts";
 import { coreProcess } from "./testing/core-process.ts";
 
 const CUT = '{ "values": { "a": "kept-by-the-owner';

@@ -2,16 +2,16 @@
 // follow, read at every use so a change applies from the next answer.
 import type { ModelRef } from "@workstation/protocol";
 import type { AdminMode } from "@workstation/protocol/settings";
-import type { ClaudeCode } from "../claude-code/claude-code.ts";
-import type { Mode } from "../claude-code/mode.ts";
-import type { PlanWatch } from "../claude-code/plan-watch.ts";
-import type { Models } from "../engine/ai.ts";
-import type { Logger } from "../logging/logger.ts";
-import type { BackgroundChoice } from "../providers/background.ts";
-import type { ExtraModelChoice } from "../providers/extra-models.ts";
-import type { SecretStore } from "../secrets/store.ts";
-import type { StudioRoots } from "../shared/studio-roots.ts";
-import type { Spending } from "../usage/spending.ts";
+import type { Logger } from "../base/logging/logger.ts";
+import type { SecretStore } from "../base/secrets/store.ts";
+import type { StudioRoots } from "../base/shared/studio-roots.ts";
+import type { ClaudeCode } from "../models/claude-code/claude-code.ts";
+import type { Mode } from "../models/claude-code/mode.ts";
+import type { PlanWatch } from "../models/claude-code/plan-watch.ts";
+import type { Models } from "../models/engine/ai.ts";
+import type { BackgroundChoice } from "../models/providers/background.ts";
+import type { ExtraModelChoice } from "../models/providers/extra-models.ts";
+import type { Spending } from "../models/usage/spending.ts";
 import type { ActivityLog } from "./activity-log.ts";
 import type { ExtraSettings } from "./harness-settings.ts";
 

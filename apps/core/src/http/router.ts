@@ -7,8 +7,8 @@ import { basename } from "node:path";
 import { pipeline } from "node:stream/promises";
 import type { Project } from "@workstation/protocol";
 import type { z } from "zod";
-import type { SessionInfo } from "../auth/auth.ts";
-import { RequestError } from "../shared/errors.ts";
+import { RequestError } from "../base/shared/errors.ts";
+import type { SessionInfo } from "../safety/auth/auth.ts";
 import { apartHeaders } from "./apart.ts";
 import type { HttpOptions } from "./handler.ts";
 import { FOR_PROGRAMS } from "./owner-only.ts";
@@ -23,7 +23,7 @@ export class Call {
   readonly res: ServerResponse;
   readonly url: URL;
   readonly session: SessionInfo;
-  /** It gives no yes until the owner allows it (`mayAnswer` in auth/auth.ts). */
+  /** It gives no yes until the owner allows it (`mayAnswer` in safety/auth/auth.ts). */
   readonly waits: boolean;
   constructor(
     req: IncomingMessage,

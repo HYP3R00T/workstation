@@ -1,7 +1,7 @@
 // Stop everything: every answer, worker, background command, wait and open question ends, and nothing is told or asked
 // about it. Work set for a time stays set.
 import type { StoppedAll } from "@workstation/protocol";
-import type { ConversationId } from "../../engine/durable.ts";
+import type { ConversationId } from "../../models/engine/durable.ts";
 import { context, HostPart } from "./part.ts";
 
 /** How long it goes on; what is left then is named in the answer. */

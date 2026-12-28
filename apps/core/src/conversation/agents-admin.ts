@@ -3,8 +3,8 @@
 import { stat } from "node:fs/promises";
 import { isAbsolute, resolve } from "node:path";
 import type { SetAgentRoots } from "@workstation/protocol";
-import type { AgentService } from "../agents/service.ts";
-import { WorkspaceError } from "../shared/workspace-error.ts";
+import type { AgentService } from "../agent/agents/service.ts";
+import { WorkspaceError } from "../base/shared/workspace-error.ts";
 import type { WorkspaceAccess } from "./skills-admin.ts";
 
 export class AgentsAdmin {

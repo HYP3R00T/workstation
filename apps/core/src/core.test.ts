@@ -9,10 +9,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { SessionList } from "@workstation/protocol";
 import { afterAll, beforeAll, describe, test } from "vitest";
+import { silentLogger } from "./base/logging/logger.ts";
+import { CoreAlreadyRunning } from "./base/storage/lock.ts";
 import { type RunningCore, startCore } from "./core.ts";
-import { silentLogger } from "./logging/logger.ts";
-import { longAnswer } from "./scripted/answers.ts";
-import { CoreAlreadyRunning } from "./storage/lock.ts";
+import { longAnswer } from "./models/scripted/answers.ts";
 import {
   allItems,
   assistantText,
@@ -87,7 +87,7 @@ describe("Core", () => {
           "--input-type=module-typescript",
           "-e",
           `import { startCore } from ${JSON.stringify(new URL("./core.ts", import.meta.url).href)};
-           import { silentLogger as log } from ${JSON.stringify(new URL("./logging/logger.ts", import.meta.url).href)};
+           import { silentLogger as log } from ${JSON.stringify(new URL("./base/logging/logger.ts", import.meta.url).href)};
            await startCore({ scripted: true, home: ${JSON.stringify(other)}, port: ${port}, log }).catch(() => console.log("failed"));`,
         ],
         { encoding: "utf8", timeout: 30_000 },

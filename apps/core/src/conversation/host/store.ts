@@ -6,7 +6,7 @@ import type {
   Section,
   Workspace,
 } from "@workstation/protocol";
-import { WorkspaceError } from "../../shared/workspace-error.ts";
+import { WorkspaceError } from "../../base/shared/workspace-error.ts";
 import { workstationRoot } from "../folders.ts";
 import {
   projectOf,

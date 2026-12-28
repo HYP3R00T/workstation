@@ -1,6 +1,6 @@
 # Limits on memory and processor
 
-What agents and studios run can take all of a computer: a build with many processes, a test that never frees anything, five studios at once. Workstation is meant to use little by itself. These limits are for when it does not, so that the computer stays usable and the rest of Workstation goes on. They are off until the owner turns them on. The code is `fence/hold.ts`, which has Linux hold a group of programs to a limit, `fence/room.ts`, which decides what counts and when new work waits, and `fence/shares.ts`, which keeps what single projects and studios may use.
+What agents and studios run can take all of a computer: a build with many processes, a test that never frees anything, five studios at once. Workstation is meant to use little by itself. These limits are for when it does not, so that the computer stays usable and the rest of Workstation goes on. They are off until the owner turns them on. The code is `safety/fence/hold.ts`, which has Linux hold a group of programs to a limit, `safety/fence/room.ts`, which decides what counts and when new work waits, and `safety/fence/shares.ts`, which keeps what single projects and studios may use.
 
 ## Three steps
 

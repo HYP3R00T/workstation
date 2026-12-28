@@ -4,7 +4,7 @@ An agent works as the owner: it can read their files, change their projects, use
 
 ## The fence
 
-Every program Core starts for an agent, a hook, a widget or a studio runs inside a fence: shell commands in front and in the background, studios' processes with what they start, the agents' browser, and also what Core itself starts on files an agent can change: git and gh, because a repository's settings can name a program to run, `rtk`, the checks of an update or a merge, and the script behind `admin_dev`. The fence is [bubblewrap](https://github.com/containers/bubblewrap), which gives the program its own view of the disk. It lives in `apps/core/src/fence`.
+Every program Core starts for an agent, a hook, a widget or a studio runs inside a fence: shell commands in front and in the background, studios' processes with what they start, the agents' browser, and also what Core itself starts on files an agent can change: git and gh, because a repository's settings can name a program to run, `rtk`, the checks of an update or a merge, and the script behind `admin_dev`. The fence is [bubblewrap](https://github.com/containers/bubblewrap), which gives the program its own view of the disk. It lives in `apps/core/src/safety/fence`.
 
 **Why it is there.** An agent's program runs on the owner's account. Without the fence it could read the owner token, sign in with it as the owner's browser does, and say yes to its own card.
 
@@ -20,8 +20,8 @@ Inside, what is there to read is as usual, except as listed here. What can be ch
 - **The settings can only be read.** Agents change a setting with the admin tools, which refuse what is the owner's to change.
 - **The installed app can only be read,** with its Node, its older versions, the link to the one that runs and the desktop app. It is apart from the folder Workstation is developed in ([The installed app](data-and-settings.md#the-installed-app)).
 - **Browsers' profiles are empty,** since they hold the sign-in to Workstation.
-- **Only the devices work needs are there** (`fence/devices.ts`): those every program expects, such as `/dev/null`, terminals of its own, and the graphics cards for computing and drawing. The camera, the microphones, the owner's terminals, disks and what makes a virtual keyboard or mouse are not, and neither is a device that is plugged in later. The file tools open no device at all.
-- **Sound can be played and not recorded.** The sound server runs outside and does everything for everyone who reaches it: it records, shows the camera, and loads modules, one of which opens it to the network. So its own sockets are not there. Programs find one of Core's, where each command passes a filter and only what playing needs goes on (`fence/sound-filter.ts`). The filter is a process that runs only while something plays.
+- **Only the devices work needs are there** (`safety/fence/devices.ts`): those every program expects, such as `/dev/null`, terminals of its own, and the graphics cards for computing and drawing. The camera, the microphones, the owner's terminals, disks and what makes a virtual keyboard or mouse are not, and neither is a device that is plugged in later. The file tools open no device at all.
+- **Sound can be played and not recorded.** The sound server runs outside and does everything for everyone who reaches it: it records, shows the camera, and loads modules, one of which opens it to the network. So its own sockets are not there. Programs find one of Core's, where each command passes a filter and only what playing needs goes on (`safety/fence/sound-filter.ts`). The filter is a process that runs only while something plays.
 - **Nothing else can be asked to run a program outside:** the desktop and its launchers, systemd, Docker, Podman, tmux, Herdr, the ssh server systemd keeps for this computer itself, a browser that is open, and `sudo`. The desktop bus passes through a filter (`xdg-dbus-proxy`) that lets only the keyring and notifications through, because git and gh keep their sign-ins in the keyring.
 - **Core and other programs outside cannot be looked into** with a debugger or through `/proc`.
 
@@ -31,11 +31,11 @@ The few programs Core starts outside it (bubblewrap itself and the filters for t
 
 When a command fails for one of these reasons, its output says so.
 
-The file tools run in Core itself, so they are guarded there (`guard.ts`, `engine/fenced-env.ts`): the file is opened first and then checked where it really is, so a link that changes in between leads nowhere. The same guard holds for what Core reads from a place an agent can write, such as a skill, an `AGENTS.md`, a new file in a branch or a studio's code while it is built. And what Core writes to use a moment later, such as an add-on it fetched, is never in `/tmp`, where agents could change it or put a link in its way: it goes in `~/.workstation/staging`, which they can only read (`staged` in `guard.ts`). A studio's stylesheet cannot name a Tailwind plugin, which would be a script running in Core.
+The file tools run in Core itself, so they are guarded there (`guard.ts`, `models/engine/fenced-env.ts`): the file is opened first and then checked where it really is, so a link that changes in between leads nowhere. The same guard holds for what Core reads from a place an agent can write, such as a skill, an `AGENTS.md`, a new file in a branch or a studio's code while it is built. And what Core writes to use a moment later, such as an add-on it fetched, is never in `/tmp`, where agents could change it or put a link in its way: it goes in `~/.workstation/staging`, which they can only read (`staged` in `guard.ts`). A studio's stylesheet cannot name a Tailwind plugin, which would be a script running in Core.
 
 ## What agents can change
 
-The whole disk is there to read only, except these places (`fence/reach.ts`):
+The whole disk is there to read only, except these places (`safety/fence/reach.ts`):
 
 - **Workstation's own working folders:** `~/Workstation`, without its settings and `state/`, and in `~/.workstation` the studios with their saves and the scratch folders.
 - **The projects' folders,** with their worktrees and a git folder that lies elsewhere.
@@ -47,7 +47,7 @@ Adding a folder to a project lets agents change it for good, so an agent can onl
 
 A folder counts as the place it was when the owner added it. Refused as a project's folder are the home folder and what is above it, and a folder that holds the installed app, Core's own files, browsers' profiles or keys (`~/.ssh`, `~/.gnupg`, the keyring, `~/.config/gh`, Claude Code's `~/.claude`), also through a link. When a link stands in a folder's place later, the folder is closed until the owner adds it again, and a command cannot move a folder that is open away while it runs.
 
-For another file or folder an agent asks on a card, with `ask_to_change` (`builtins/change`). What it meets first is an error that names this tool. The card names the place and shows the agent's reason in its own words. It says so when what is changed there can start programs outside the fence, as with `~/.bashrc` or `~/.config/hypr`: a yes to one of those trusts the agent with more than the file. The same line comes up when the owner adds such a folder to a project themselves.
+For another file or folder an agent asks on a card, with `ask_to_change` (`agent/builtins/change`). What it meets first is an error that names this tool. The card names the place and shows the agent's reason in its own words. It says so when what is changed there can start programs outside the fence, as with `~/.bashrc` or `~/.config/hypr`: a yes to one of those trusts the agent with more than the file. The same line comes up when the owner adds such a folder to a project themselves.
 
 - **A yes holds for that place in that conversation, for a day,** and for its helpers, workers and background commands. The day is there because Athena's conversation has no end. The conversation's panel lists the places under May change, and there the owner takes a yes back. The next command then has it no more, but one that is running keeps it until it ends. A project that is added is the lasting yes.
 - **Helpers and workers cannot ask.** They are refused, and say so in their report.
@@ -61,13 +61,13 @@ What it costs: an agent can then change a start file, a program in `~/.local/bin
 
 It does not touch a project with a sandbox of its own, nor a studio's process: both keep to what they were given. An agent that a studio writes to is held as any other agent.
 
-What runs without a conversation has the first list of places and nothing more, also with the switch on: hooks, widgets' commands, MCP servers, tools from files, and the git that Core runs. Some of them come from other people, and nobody sees what they write. A studio has only what it asked for, and never what starts programs outside the fence, such as `~/.config/hypr` or `~/.bashrc`, when that lies in a folder it was given (`fence/starts.ts`).
+What runs without a conversation has the first list of places and nothing more, also with the switch on: hooks, widgets' commands, MCP servers, tools from files, and the git that Core runs. Some of them come from other people, and nobody sees what they write. A studio has only what it asked for, and never what starts programs outside the fence, such as `~/.config/hypr` or `~/.bashrc`, when that lies in a folder it was given (`safety/fence/starts.ts`).
 
-`fence/reach.test.ts` tries each way in, in a home folder made for the test.
+`safety/fence/reach.test.ts` tries each way in, in a home folder made for the test.
 
-A merge with `admin_dev` runs from the installed app, with its script and its Node. The script itself is outside the fence; git, gh and the checks of what it merges run inside, where they can change the repository they merge in, temporary folders and caches, and nothing else. A yes to a merge with the update is for the commit on the card: the update does not follow when the merge holds anything else. An update runs what it builds inside the fence too, where that can write only to its own new version (`lifecycle/update.ts`).
+A merge with `admin_dev` runs from the installed app, with its script and its Node. The script itself is outside the fence; git, gh and the checks of what it merges run inside, where they can change the repository they merge in, temporary folders and caches, and nothing else. A yes to a merge with the update is for the commit on the card: the update does not follow when the merge holds anything else. An update runs what it builds inside the fence too, where that can write only to its own new version (`install/lifecycle/update.ts`).
 
-`apps/core/src/fence/fence.test.ts` tries each of these as an attack, `lifecycle/update.test.ts` the installed app, and `planted.test.ts` what an agent leaves for Core to pick up.
+`apps/core/src/safety/fence/fence.test.ts` tries each of these as an attack, `install/lifecycle/update.test.ts` the installed app, and `planted.test.ts` what an agent leaves for Core to pick up.
 
 ## Installing
 
@@ -90,11 +90,11 @@ An agent can start the app, but inside the fence it finds no sign-in and does no
 
 [Workstation Dev](../development.md#workstation-dev) runs code that agents wrote and nobody has checked yet, so its programs are inside the fence. There they can write to `~/.workstation-dev`, and not to the code, the installed Workstation or the owner's folder, and Core's keys of the installed one are not there. Without a fence it does not start.
 
-The process manager that starts them (`pitchfork.toml`) is in there with them. Whoever reaches its socket can have it start any program, so outside the fence it would be a way out for every agent. The socket is in `~/.workstation-dev/logs`, which no agent sees. `dev/places.ts` makes this fence, for the tasks in `mise.toml` and for `admin_dev` alike, and `dev/places.test.ts` tries it.
+The process manager that starts them (`pitchfork.toml`) is in there with them. Whoever reaches its socket can have it start any program, so outside the fence it would be a way out for every agent. The socket is in `~/.workstation-dev/logs`, which no agent sees. `install/dev/places.ts` makes this fence, for the tasks in `mise.toml` and for `admin_dev` alike, and `install/dev/places.test.ts` tries it.
 
 Its page signs in whoever opens it, so every program on this computer can use it: read what is in it, spend from a provider that is connected in it, answer its cards, switch on what its agents may change, and have commands run through it. That gets a program no further than Dev itself, because the fence is round Dev as a whole and no setting in it moves that. There `~/.workstation-dev` is all that can be changed. The caches and `/tmp` that other commands in the fence may change are folders of its own in there, so an agent in a project's sandbox does not get to them through Dev either. What Dev can read is what an agent outside a sandbox can read, which is more than a sandbox shows. So nothing that matters belongs in Dev, and it is stopped when work in a sandbox must not see the rest of the home folder. Other computers do not reach it. A website that is open in the same browser can neither read the data in it nor change anything, since Core refuses other sites there as everywhere. It can read the code of the page, which Vite gives to any studio's frame. A key in the shell's environment is not used: Dev has only the providers connected in it, and none after a reset.
 
-Its desktop app (`dev/window.ts`) is code in development too, so it runs in the fence, with two ways out:
+Its desktop app (`install/dev/window.ts`) is code in development too, so it runs in the fence, with two ways out:
 
 - **The screen.** A program that reaches it could type a yes of the owner's in another window. So Dev's Core and page server, through which any program can run commands, can only read the app and the command it runs, cannot see what it keeps, and have no way to the screen themselves. The code of the app has it: opening Dev's app trusts that code as far as typing and looking go.
 - **Links,** for signing in to a provider. The app writes an address in a pipe that those two cannot see, and a program outside the fence opens it in the owner's browser: web and mail addresses, and nothing else.
@@ -103,7 +103,7 @@ It has a name of its own, `dev.localhost`, because a browser would send the inst
 
 ## A project's sandbox
 
-The fence lets a project's agents read the owner's other files and change the other projects. A project can ask for more with Run in a sandbox, in its settings (`fence/sandbox.ts`). It goes over the fence, is bubblewrap's work too, and goes by the folder something runs in. So it holds commands, background commands, hooks, tools from files, MCP servers, the agents' browser and the git that Core runs there, and the file tools follow the same rule.
+The fence lets a project's agents read the owner's other files and change the other projects. A project can ask for more with Run in a sandbox, in its settings (`safety/fence/sandbox.ts`). It goes over the fence, is bubblewrap's work too, and goes by the folder something runs in. So it holds commands, background commands, hooks, tools from files, MCP servers, the agents' browser and the git that Core runs there, and the file tools follow the same rule.
 
 - **It can change** the project's folders with their worktrees and git folder, the project's scratch folder, and a `/tmp` of its own.
 - **Tool caches are the project's own** (`~/.cache`, npm, pnpm's store, Cargo, Go, Bun), kept in `~/.workstation/sandbox`. Something left in one cannot run in another project or for the owner. The price is that a project downloads its packages once more.
@@ -114,7 +114,7 @@ The fence lets a project's agents read the owner's other files and change the ot
 
 ### Its network
 
-The network is on, off, or open to named sites only (`fence/network.ts`). Off or limited, the project's work has a network of its own with nothing in it, which its commands and browser share. A program that ignores the limit reaches nothing, and no name is looked up. The one way out is a proxy in Core, which passes on what goes to a named site and refuses a name that leads back to this computer. Common tools (git over https, gh, curl, npm, pnpm, uv, Go, Node) use it by themselves. What Core fetches itself for the work follows the list at each step, also where a site leads on to another: `web_fetch`, the search for MCP servers, and MCP servers at an address with their sign-in (`fetchFor`). Web search needs an open network. A page that is open in the browser when the limits change, by the agent or by the owner, is closed before the agent's next look. A server started in there is offered on this computer under the same port.
+The network is on, off, or open to named sites only (`safety/fence/network.ts`). Off or limited, the project's work has a network of its own with nothing in it, which its commands and browser share. A program that ignores the limit reaches nothing, and no name is looked up. The one way out is a proxy in Core, which passes on what goes to a named site and refuses a name that leads back to this computer. Common tools (git over https, gh, curl, npm, pnpm, uv, Go, Node) use it by themselves. What Core fetches itself for the work follows the list at each step, also where a site leads on to another: `web_fetch`, the search for MCP servers, and MCP servers at an address with their sign-in (`fetchFor`). Web search needs an open network. A page that is open in the browser when the limits change, by the agent or by the owner, is closed before the agent's next look. A server started in there is offered on this computer under the same port.
 
 What the limit cannot do:
 
@@ -131,11 +131,11 @@ What the limit cannot do:
 - **MCP servers at a web address,** which run elsewhere, and commands that ran before the switch.
 - **A folder in two projects** has the sandbox for both when one asks for it.
 
-`fence/sandbox.test.ts` and `network.test.ts` try to get out, in a home folder made for the test.
+`safety/fence/sandbox.test.ts` and `network.test.ts` try to get out, in a home folder made for the test.
 
 ## Another computer
 
-`run_there` runs a command on another computer that the owner added in Preferences, Tools (`computers/there.sh`). It is ssh and rsync, started inside the fence and the project's sandbox. A new one is switched off. Each run asks on a card, except in a project whose settings name that computer: that is a standing yes to send it the project's files and to run any command there.
+`run_there` runs a command on another computer that the owner added in Preferences, Tools (`computer/computers/there.sh`). It is ssh and rsync, started inside the fence and the project's sandbox. A new one is switched off. Each run asks on a card, except in a project whose settings name that computer: that is a standing yes to send it the project's files and to run any command there.
 
 - **What goes there:** the folder the agent works in, without `.git`, `.env` files and what `.gitignore` names. A file with a secret in it that git knows goes too. Outside git the whole folder goes. The saved secrets, the sign-ins to models and Core's environment stay here, and neither the ssh agent nor a port is passed on. Nothing listens on this computer.
 - **What comes back:** only the paths the agent named, inside its folder, and no link that leads out of it. A file that was changed here meanwhile is left as it is, and the agent is told.
@@ -144,13 +144,13 @@ What the limit cannot do:
 
 What is not protected: there is no fence there. The command can do all that the owner's account can do on that computer, use its network, and read what other work left there. The copies stay until the owner deletes them. Nor is this a wall around ssh itself: outside a project with a limited network, an agent's shell can use the owner's ssh keys as they can, with or without this tool. Because that computer has its own network, `run_there` refuses where the project's is off or limited.
 
-`builtins/computers/computers.test.ts` runs it against an ssh server made for the test.
+`agent/builtins/computers/computers.test.ts` runs it against an ssh server made for the test.
 
 pi has `pi-env`, which puts a conversation's whole environment on another computer. It is not used: it installs a service there, and moves every file and command instead of the heavy one.
 
 ## A studio
 
-A studio's process runs in a sandbox of its own, made from what its `studio.json` asks for (`studios/asks.ts`). It is stricter than a project's: of the owner's home folder only these are there.
+A studio's process runs in a sandbox of its own, made from what its `studio.json` asks for (`apps/studios/asks.ts`). It is stricter than a project's: of the owner's home folder only these are there.
 
 - **Its own code** to read, and its data folder to change. Core builds its code elsewhere, where a link the studio plants cannot lead Core's writing.
 - **The folders it named**, to read or to change.
@@ -188,7 +188,7 @@ A lost phone is signed out in Preferences, System, Signed-in browsers, and remov
 
 A program or address that the owner connects to Claude Code runs outside the fence with their rights, or gets what agents send it. Connect says which before it is added, and only the owner can add one ([Connections](claude-code.md#connections)).
 
-An agent that needs something switched on, or a password or key, asks on a card, and its call waits (`apps/core/src/builtins/agree.ts`).
+An agent that needs something switched on, or a password or key, asks on a card, and its call waits (`apps/core/src/agent/builtins/agree.ts`).
 
 - **A yes is a click on that card.** `switch_ability`, `studios` and `make` name the one thing and where it applies, and act on what the card showed, also when it changed meanwhile. Athena may pass on what the owner wrote for an ordinary question, never for one of these. A helper cannot ask: it is refused, and says so in its report.
 - **The owner token alone gives no yes.** A program that can read it signs in to talk and to look. Of what changes something it may ask for what `FOR_PROGRAMS` lists (`http/owner-only.ts`), and a route made later is refused until it is listed: answers on cards, permissions of studios, tools, hooks, widgets and computers, settings, secrets, sign-ins, updates and restores are the owner's. The look an agent takes at a studio's screen has such a sign-in too, so nothing it presses there is a yes.
@@ -201,7 +201,7 @@ An agent that needs something switched on, or a password or key, asks on a card,
 
 Limits in Preferences, Models & providers hold what models cost: dollars per day and per month for paid keys, and the share of a subscription after which work without the owner stops. All are off until the owner sets them, and no agent can change them.
 
-- **One meter.** `usage/spending.ts` wraps the models once, so conversations, helpers, summaries, pictures, decisions and what studios ask all count.
+- **One meter.** `models/usage/spending.ts` wraps the models once, so conversations, helpers, summaries, pictures, decisions and what studios ask all count.
 - **Work waits, nothing fails.** Each request of a conversation asks first (`conversation/host/spending.ts`). At a limit it waits until the limit starts over, is raised, or the owner lets it go on. The Inbox and the conversation say so. What Core and studios ask on their own is turned away, and so is a picture or a decision.
 - **The owner's own message goes through** after one question. That covers the answer to it and the helpers that answer waits for, not what goes on after it.
 - **A yes is worth the limit once more,** so there is always a next stop, also for an answer that runs all night.
@@ -210,7 +210,7 @@ What this leaves open: costs come from list prices, and a model without a price 
 
 ## The record
 
-Activity, Record lists every tool call of an agent: the command or the arguments, in which conversation, whose message it answers, how it ended, and the owner's yes that let it. Calls that were refused are in it too, and a call that did not come to its end keeps why ([Answers and history](answers-and-history.md)). So are the steps of helpers inside Claude Code, the runs of hooks and of widgets' commands, the starts of studios, and what the owner answered, allowed, took back or changed in Preferences and in what a project may do (`storage/run-record.ts`).
+Activity, Record lists every tool call of an agent: the command or the arguments, in which conversation, whose message it answers, how it ended, and the owner's yes that let it. Calls that were refused are in it too, and a call that did not come to its end keeps why ([Answers and history](answers-and-history.md)). So are the steps of helpers inside Claude Code, the runs of hooks and of widgets' commands, the starts of studios, and what the owner answered, allowed, took back or changed in Preferences and in what a project may do (`base/storage/run-record.ts`).
 
 - **It is only added to.** It lies among Core's own files, which the fence keeps from every program an agent starts, and nothing in Core changes a line that is written, but for counting what a widget or hook does over and over.
 - **It cannot be flooded.** It keeps 200,000 lines. Beyond that the oldest go from whoever filled it most, and never a yes.

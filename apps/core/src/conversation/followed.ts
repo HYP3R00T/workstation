@@ -3,8 +3,8 @@ import {
   type AdminMode,
   DEFAULT_ADMIN_MODE,
 } from "@workstation/protocol/settings";
-import type { Mode } from "../claude-code/mode.ts";
-import type { PreferencesStore } from "../preferences/store.ts";
+import type { PreferencesStore } from "../base/preferences/store.ts";
+import type { Mode } from "../models/claude-code/mode.ts";
 import { harnessSettingsFrom } from "./harness-settings.ts";
 import type { ConversationOptions } from "./options.ts";
 

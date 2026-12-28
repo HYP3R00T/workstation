@@ -1,7 +1,7 @@
 // What happened and what it cost: the activity log, tokens and subscriptions.
 
 import { GoOnSpending } from "@workstation/protocol";
-import { CLAUDE_CODE } from "../../claude-code/models.ts";
+import { CLAUDE_CODE } from "../../models/claude-code/models.ts";
 import type { Api } from "../router.ts";
 
 export function usageRoutes({ on, options }: Api): void {

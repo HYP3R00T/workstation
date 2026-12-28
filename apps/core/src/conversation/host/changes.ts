@@ -12,12 +12,8 @@ import type {
   TurnQuery,
   UndoChanges,
 } from "@workstation/protocol";
-import {
-  type ConversationId,
-  defineExtension,
-  hook,
-  ToolTask,
-} from "../../engine/durable.ts";
+import { messageOf } from "../../base/shared/errors.ts";
+import { WorkspaceError } from "../../base/shared/workspace-error.ts";
 import {
   FolderLeftOut,
   KEEP_DAYS,
@@ -25,9 +21,13 @@ import {
   type Snapshot,
   Snapshots,
   same,
-} from "../../files/snapshots.ts";
-import { messageOf } from "../../shared/errors.ts";
-import { WorkspaceError } from "../../shared/workspace-error.ts";
+} from "../../computer/files/snapshots.ts";
+import {
+  type ConversationId,
+  defineExtension,
+  hook,
+  ToolTask,
+} from "../../models/engine/durable.ts";
 import {
   ChangeLog,
   type ChangeRecord,

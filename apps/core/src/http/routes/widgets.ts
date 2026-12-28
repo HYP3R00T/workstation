@@ -1,4 +1,4 @@
-// Widgets: where they sit, and the owner's own ones (widgets/host.ts).
+// Widgets: where they sit, and the owner's own ones (apps/widgets/host.ts).
 
 import {
   AllowRefresh,

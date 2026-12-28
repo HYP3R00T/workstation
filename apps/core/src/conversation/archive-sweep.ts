@@ -1,5 +1,5 @@
 // Archived conversations older than Preferences' days are deleted: at once, then every hour.
-import type { Logger } from "../logging/logger.ts";
+import type { Logger } from "../base/logging/logger.ts";
 import type { ConversationHost } from "./host.ts";
 
 const EVERY_MS = 60 * 60 * 1000;

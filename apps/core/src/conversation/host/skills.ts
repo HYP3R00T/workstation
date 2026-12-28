@@ -7,10 +7,7 @@ import type {
   SkillFile,
   SkillFileContent,
 } from "@workstation/protocol";
-import { OTHER_STEP } from "../../claude-code/names.ts";
-import { ownSkillName } from "../../claude-code/own-skills.ts";
-import { WorkspaceError } from "../../shared/workspace-error.ts";
-import type { FoundSkill } from "../../skills/scan.ts";
+import type { FoundSkill } from "../../agent/skills/scan.ts";
 import {
   type CallAs,
   type ConversationSkills,
@@ -18,7 +15,10 @@ import {
   expandSkillMentions,
   resolveSkills,
   skillText,
-} from "../../skills/skills.ts";
+} from "../../agent/skills/skills.ts";
+import { WorkspaceError } from "../../base/shared/workspace-error.ts";
+import { OTHER_STEP } from "../../models/claude-code/names.ts";
+import { ownSkillName } from "../../models/claude-code/own-skills.ts";
 import { rootChoices, SkillsAdmin } from "../skills-admin.ts";
 import { folderFor, type StoredConversation } from "../workspace.ts";
 import { HostPart } from "./part.ts";

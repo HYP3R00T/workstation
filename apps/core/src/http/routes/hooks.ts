@@ -5,7 +5,7 @@ import {
   SwitchHook,
   TryHook,
 } from "@workstation/protocol";
-import { given } from "../../shared/given.ts";
+import { given } from "../../base/shared/given.ts";
 import type { Api } from "../router.ts";
 
 export function hooksRoutes({ on, options }: Api): void {

@@ -7,9 +7,9 @@ import { join } from "node:path";
 import type { ConversationInfo, Workspace } from "@workstation/protocol";
 import { provenance } from "@workstation/protocol";
 import { test } from "vitest";
-import { scheduleItem } from "../builtins/kernel.ts";
+import { scheduleItem } from "../agent/builtins/kernel.ts";
+import { silentLogger } from "../base/logging/logger.ts";
 import { startCore } from "../core.ts";
-import { silentLogger } from "../logging/logger.ts";
 import { signIn, until } from "../testing/helpers.ts";
 
 test("a schedule's run is listed under the schedule's name", () => {

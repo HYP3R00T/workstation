@@ -18,7 +18,7 @@ import type {
   Project,
 } from "@workstation/protocol";
 import { onTestFinished, test } from "vitest";
-import { setOperating } from "../profiles/profiles.ts";
+import { setOperating } from "../agent/profiles/profiles.ts";
 import { scriptedCore } from "../testing/scripted-core.ts";
 import {
   applyEdit,

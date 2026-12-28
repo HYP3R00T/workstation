@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { MemoryNote } from "@workstation/protocol";
-import { readOpen } from "../fence/guard.ts";
+import { readOpen } from "../safety/fence/guard.ts";
 import { folderName } from "./folders.ts";
 
 /** The most Athena's own notes may hold, in characters: they are in her prompt on every turn. */

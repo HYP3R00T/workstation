@@ -1,16 +1,16 @@
 // The background commands and the waiting calls of the conversations: tells each command's task when its process ended,
-// wakes the calls that wait for it, and ends the commands whose conversation is over. The tools are in tools/command/
-// and tools/wait/.
+// wakes the calls that wait for it, and ends the commands whose conversation is over. The tools are in agent/tools/command/
+// and agent/tools/wait/.
+import type { CommandRecord } from "../../agent/tools/command/process.ts";
+import { COMMAND_TASK, CommandEnded } from "../../agent/tools/command/task.ts";
+import { WAIT_SIGNAL, WakeUp } from "../../agent/tools/wait/tool.ts";
+import { inBackground } from "../../base/shared/in-background.ts";
 import {
   type ConversationId,
   InboxDoc,
   type SignalToken,
   type TaskId,
-} from "../../engine/durable.ts";
-import { inBackground } from "../../shared/in-background.ts";
-import type { CommandRecord } from "../../tools/command/process.ts";
-import { COMMAND_TASK, CommandEnded } from "../../tools/command/task.ts";
-import { WAIT_SIGNAL, WakeUp } from "../../tools/wait/tool.ts";
+} from "../../models/engine/durable.ts";
 import { context, HostPart } from "./part.ts";
 
 export class BackgroundCommands extends HostPart {

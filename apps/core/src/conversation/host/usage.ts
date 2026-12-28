@@ -4,13 +4,13 @@ import type {
   UsageBreakdown,
   UsageSummary,
 } from "@workstation/protocol";
-import { type ConversationId, UsageDoc } from "../../engine/durable.ts";
+import { type ConversationId, UsageDoc } from "../../models/engine/durable.ts";
 import {
   addUsage,
   subtractUsage,
   toUsage,
   ZERO_USAGE,
-} from "../../engine/mapping.ts";
+} from "../../models/engine/mapping.ts";
 import { outcomeRollup } from "../work.ts";
 import { projectOf, titleOf } from "../workspace.ts";
 import { context, HostPart } from "./part.ts";

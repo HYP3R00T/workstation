@@ -5,7 +5,7 @@ import {
   type FauxResponseFactory,
   fauxAssistantMessage,
   fauxToolCall,
-} from "../src/engine/ai-faux.ts";
+} from "../src/models/engine/ai-faux.ts";
 import {
   lastPrompt,
   lastUserText,
@@ -13,7 +13,7 @@ import {
   systemText,
   textOf,
   toolsOffered,
-} from "../src/scripted/read.ts";
+} from "../src/models/scripted/read.ts";
 import { paidProvider } from "../src/testing/paid-provider.ts";
 import { LiveCore } from "./harness.ts";
 import { buildsStudio, handsOver, learns } from "./work.ts";

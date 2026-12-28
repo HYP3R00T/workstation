@@ -1,6 +1,6 @@
 // The steps of a conversation a hook would have seen, to try one on.
 import type { HookEvent, Item } from "@workstation/protocol";
-import type { HookInput } from "../../hooks/run.ts";
+import type { HookInput } from "../../agent/hooks/run.ts";
 
 export type Step = Omit<
   HookInput,

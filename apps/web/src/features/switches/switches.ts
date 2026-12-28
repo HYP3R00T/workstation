@@ -1,5 +1,5 @@
 // Tools, skills and agents are switched the same way at three levels: the machine, a project and one conversation, the
-// most specific winning (Core's shared/switches.ts). This is the one place that knows where a change goes.
+// most specific winning (Core's base/shared/switches.ts). This is the one place that knows where a change goes.
 import { call } from "@/lib/api.ts";
 
 export type SwitchKind = "tools" | "skills" | "agents";

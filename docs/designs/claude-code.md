@@ -54,7 +54,7 @@ What Claude Code reaches is its own: MCP servers, the connectors of the Claude a
 
 ## How a conversation runs
 
-Claude Code is a provider to pi (`claude-code/claude-code.ts`), so Durable keeps the conversation as it does for any model, and the rest of Workstation sees no difference.
+Claude Code is a provider to pi (`models/claude-code/claude-code.ts`), so Durable keeps the conversation as it does for any model, and the rest of Workstation sees no difference.
 
 - **One process for each conversation** (`session.ts`), started at a message and ended after ten quiet minutes. A quiet process costs no tokens. The next message goes on with the session Claude Code saved.
 - **Its steps are Durable's tool calls**, under Workstation's names (`names.ts`). Before a step, Claude Code asks Core through a hook and waits. Durable's own machinery decides: switches, the owner's hooks, cards. Then Claude Code takes the step, and Durable records what came of it (`extension.ts`).

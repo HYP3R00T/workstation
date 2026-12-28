@@ -7,7 +7,7 @@
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { raiseVersion, versionOf } from "../lifecycle/raise-version.ts";
+import { raiseVersion, versionOf } from "../install/lifecycle/raise-version.ts";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,

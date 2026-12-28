@@ -57,7 +57,7 @@ test("restart settles a legacy standalone answer from its original submission", 
   const { DatabaseSync } = await import("node:sqlite");
   const { join } = await import("node:path");
   const { startCore } = await import("../core.ts");
-  const { silentLogger } = await import("../logging/logger.ts");
+  const { silentLogger } = await import("../base/logging/logger.ts");
   const { signIn } = await import("../testing/helpers.ts");
   const s = await scriptedCore({ adminMode: "full" });
   let core = s.core;

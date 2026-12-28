@@ -5,9 +5,9 @@ import type {
   FoundPage,
   SkillFileContent,
 } from "@workstation/protocol";
-import { readProjectFile } from "../../files/project-files.ts";
-import { type PagePlace, TEXT, textsIn } from "../../search/pages.ts";
-import { RequestError } from "../../shared/errors.ts";
+import { RequestError } from "../../base/shared/errors.ts";
+import { readProjectFile } from "../../computer/files/project-files.ts";
+import { type PagePlace, TEXT, textsIn } from "../../computer/search/pages.ts";
 import { athenaNotesFile, notesFile } from "../notes-file.ts";
 import { projectOf, type StoredConversation, titleOf } from "../workspace.ts";
 import { HostPart } from "./part.ts";

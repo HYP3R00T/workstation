@@ -1,8 +1,8 @@
-// The desktop app of Workstation Dev (dev/window.ts), for the tasks dev:desktop and dev:stop: opens it and stays until its
+// The desktop app of Workstation Dev (install/dev/window.ts), for the tasks dev:desktop and dev:stop: opens it and stays until its
 // last window closes, or closes it.
 import { fileURLToPath } from "node:url";
-import { openDev } from "../dev/places.ts";
-import { closeWindow, openWindow } from "../dev/window.ts";
+import { openDev } from "../install/dev/places.ts";
+import { closeWindow, openWindow } from "../install/dev/window.ts";
 
 const TREE = fileURLToPath(new URL("../../../../", import.meta.url));
 

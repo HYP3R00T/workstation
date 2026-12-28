@@ -7,18 +7,13 @@ import {
   type QuestionInfo,
   questionKey,
 } from "@workstation/protocol";
-import { studioTools } from "../../builtins/kernel.ts";
-import type { ConversationId, TaskId } from "../../engine/durable.ts";
-import { QUESTION_ANSWER_ENTRY } from "../../engine/mapping.ts";
-import { envelope } from "../../provenance/envelope.ts";
-import { given } from "../../shared/given.ts";
-import { WorkspaceError } from "../../shared/workspace-error.ts";
-import { decisionMessage } from "../../tools/agent/decisions.ts";
+import { studioTools } from "../../agent/builtins/kernel.ts";
+import { decisionMessage } from "../../agent/tools/agent/decisions.ts";
 import {
   AgentMessage,
   agentLive,
   MESSAGE_TASK,
-} from "../../tools/agent/tasks.ts";
+} from "../../agent/tools/agent/tasks.ts";
 import {
   AskSignal,
   answerKey,
@@ -26,12 +21,17 @@ import {
   type HeldQuestion,
   heldId,
   type WorkerLink,
-} from "../../tools/ask.ts";
+} from "../../agent/tools/ask.ts";
 import {
   answerSummary,
   checkAnswer,
   decisionText,
-} from "../../tools/ask-check.ts";
+} from "../../agent/tools/ask-check.ts";
+import { envelope } from "../../base/provenance/envelope.ts";
+import { given } from "../../base/shared/given.ts";
+import { WorkspaceError } from "../../base/shared/workspace-error.ts";
+import type { ConversationId, TaskId } from "../../models/engine/durable.ts";
+import { QUESTION_ANSWER_ENTRY } from "../../models/engine/mapping.ts";
 import type { WaitingAsks } from "../channel.ts";
 import {
   type StoredQuestion,

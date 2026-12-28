@@ -4,11 +4,11 @@ import type {
   OpenCoordinator,
   WorkItem,
 } from "@workstation/protocol";
-import type { Cast } from "../../agents/use.ts";
-import { voiceText } from "../../agents/voice.ts";
-import { given } from "../../shared/given.ts";
-import { WorkspaceError } from "../../shared/workspace-error.ts";
-import type { Checkout } from "../../worktrees/checkouts.ts";
+import type { Cast } from "../../agent/agents/use.ts";
+import { voiceText } from "../../agent/agents/voice.ts";
+import { given } from "../../base/shared/given.ts";
+import { WorkspaceError } from "../../base/shared/workspace-error.ts";
+import type { Checkout } from "../../computer/worktrees/checkouts.ts";
 import { replaced } from "../edits.ts";
 import { putWork, workKind, workTitle } from "../work.ts";
 import {

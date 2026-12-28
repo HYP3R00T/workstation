@@ -23,7 +23,7 @@ Where things are and where new code goes. The aim is that a person or an agent f
 - In the web app each layer uses only the ones below it: `lib`, `state`, `commands`, `components`, `features`, `app`. Features use each other one way.
 - Core's folders use each other one way. The exception is `builtins` and `tools`: one holds tools and the other lists them.
 
-Three more tests guard one boundary each: only `apps/core/src/engine` imports Pi packages (`engine/seam.test.ts`), the rest of Core reaches a built-in through `builtins/kernel.ts` (`builtins/door.test.ts`), and `packages/ui` stays independent (`independence.test.ts`).
+Three more tests guard one boundary each: only `apps/core/src/models/engine` imports Pi packages (`models/engine/seam.test.ts`), the rest of Core reaches a built-in through `agent/builtins/kernel.ts` (`agent/builtins/door.test.ts`), and `packages/ui` stays independent (`independence.test.ts`).
 
 Name a file for the one thing it holds, and begin it with a comment that says what that is. When a file grows past its topic, split it by topic. When two folders need the same thing, move it down a layer instead of importing across.
 

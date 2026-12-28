@@ -7,16 +7,16 @@ import {
   type PromptPreview,
   type PromptPreviewRequest,
 } from "@workstation/protocol";
-import { resolveAgents, switchedOn } from "../../agents/switches.ts";
-import { agentsList } from "../../agents/use.ts";
-import { PROFILES, withOperating } from "../../profiles/profiles.ts";
-import { envelope } from "../../provenance/envelope.ts";
-import { given } from "../../shared/given.ts";
-import { currentSwitches } from "../../shared/renamed-tools.ts";
-import { folderFilesSection } from "../../skills/folder-files.ts";
-import { READ_TOOL, skillsList } from "../../skills/skills.ts";
-import { AGENT_TOOL } from "../../tools/agent/tool.ts";
-import { hasSearch } from "../../tools/catalog.ts";
+import { resolveAgents, switchedOn } from "../../agent/agents/switches.ts";
+import { agentsList } from "../../agent/agents/use.ts";
+import { PROFILES, withOperating } from "../../agent/profiles/profiles.ts";
+import { folderFilesSection } from "../../agent/skills/folder-files.ts";
+import { READ_TOOL, skillsList } from "../../agent/skills/skills.ts";
+import { AGENT_TOOL } from "../../agent/tools/agent/tool.ts";
+import { hasSearch } from "../../agent/tools/catalog.ts";
+import { envelope } from "../../base/provenance/envelope.ts";
+import { given } from "../../base/shared/given.ts";
+import { currentSwitches } from "../../base/shared/renamed-tools.ts";
 import { layerSource, segment, tokens } from "../prompt-preview.ts";
 import {
   profileOf,

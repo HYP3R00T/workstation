@@ -7,13 +7,13 @@ import type {
   ServerEvent,
   Workspace,
 } from "@workstation/protocol";
-import type { OwnClient } from "../auth/auth.ts";
 import { instructionsFor } from "../conversation/instruction-layers.ts";
 import {
   DEFAULT_PROFILE,
   type WorkspaceState,
 } from "../conversation/workspace.ts";
-import { FINDS } from "../scripted/answers.ts";
+import { FINDS } from "../models/scripted/answers.ts";
+import type { OwnClient } from "../safety/auth/auth.ts";
 
 /** Signs in as a browser does, or as one of Workstation's own programs. */
 export async function signIn(

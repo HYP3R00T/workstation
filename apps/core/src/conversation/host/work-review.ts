@@ -4,10 +4,10 @@
 // in a project's, so nothing private can end up there. docs/designs/learning.md.
 import { join } from "node:path";
 import type { Learning, Proposal } from "@workstation/protocol";
-import { prompts } from "../../prompts/registry.ts";
-import { maskSecrets } from "../../secrets/store.ts";
-import { given } from "../../shared/given.ts";
-import { WorkspaceError } from "../../shared/workspace-error.ts";
+import { prompts } from "../../base/prompts/registry.ts";
+import { maskSecrets } from "../../base/secrets/store.ts";
+import { given } from "../../base/shared/given.ts";
+import { WorkspaceError } from "../../base/shared/workspace-error.ts";
 import { coordinatorFile, readText } from "../coordinator-files.ts";
 import { isCorrection } from "../habits.ts";
 import { countOf, type Moment, type Signal, signalsIn } from "../learning.ts";

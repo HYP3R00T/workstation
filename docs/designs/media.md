@@ -1,8 +1,8 @@
 # Sound and video
 
-Pi has no models for sound or video, so Workstation has engines of its own (`apps/core/src/media/`). Rajesh asked for it on 2026-12-23: transcripts of calls, dictation, narration and hands-free use.
+Pi has no models for sound or video, so Workstation has engines of its own (`apps/core/src/models/media/`). Rajesh asked for it on 2026-12-23: transcripts of calls, dictation, narration and hands-free use.
 
-An **engine** (`media/engine.ts`) is one small shape whatever runs it, and everything goes through `media/media.ts`, which picks the engine, asks the spending limits, and counts the cost in Usage. There are four kinds:
+An **engine** (`models/media/engine.ts`) is one small shape whatever runs it, and everything goes through `models/media/media.ts`, which picks the engine, asks the spending limits, and counts the cost in Usage. There are four kinds:
 
 - **A program on this computer.** Rajesh gives the line that runs it. To hear, it gets the sound as a file and prints the text; to speak, it reads the text and writes a sound file. It runs inside the fence, and nothing leaves the computer.
 - **An address that speaks OpenAI's audio API**, such as `llama-server` here or a service elsewhere.
@@ -21,4 +21,4 @@ No engine or model comes with Workstation, and none is downloaded. With no engin
 
 ## Video
 
-No engine for video comes with Workstation: Rajesh has yet to choose a service, and one comes as an add-on. The shape (`films` in `media/engine.ts`) is what the services have in common, looked up on 2026-12-23: a job that is started and asked about, a share done that not all of them tell, a price that is known before or only after, and a stop that only some have. A studio has no way to it of its own, because a yes needs a card in a conversation: it asks its agent.
+No engine for video comes with Workstation: Rajesh has yet to choose a service, and one comes as an add-on. The shape (`films` in `models/media/engine.ts`) is what the services have in common, looked up on 2026-12-23: a job that is started and asked about, a share done that not all of them tell, a price that is known before or only after, and a stop that only some have. A studio has no way to it of its own, because a yes needs a card in a conversation: it asks its agent.

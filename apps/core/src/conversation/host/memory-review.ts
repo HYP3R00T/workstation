@@ -1,6 +1,6 @@
 // The reviews that suggest changes to the notes: on request, and after a coordinator's turn.
 import type { Proposal } from "@workstation/protocol";
-import { prompts } from "../../prompts/registry.ts";
+import { prompts } from "../../base/prompts/registry.ts";
 import { athenaNotesFile, notesFile } from "../notes-file.ts";
 import { parseSuggestions } from "../proposals.ts";
 import { HostPart } from "./part.ts";

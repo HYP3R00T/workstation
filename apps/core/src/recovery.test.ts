@@ -8,8 +8,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, test } from "vitest";
-import { longAnswer } from "./scripted/answers.ts";
-import { resolveHome } from "./storage/home.ts";
+import { resolveHome } from "./base/storage/home.ts";
+import { longAnswer } from "./models/scripted/answers.ts";
 import { coreProcess } from "./testing/core-process.ts";
 import {
   allItems,

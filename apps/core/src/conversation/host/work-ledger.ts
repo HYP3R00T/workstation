@@ -1,14 +1,14 @@
 import type { UpdateWork, WorkItem, WorkOutcome } from "@workstation/protocol";
-import { type ConversationId, UsageDoc } from "../../engine/durable.ts";
+import { type AnswerMessage, reportOf } from "../../agent/tools/agent/child.ts";
+import { given } from "../../base/shared/given.ts";
+import { WorkspaceError } from "../../base/shared/workspace-error.ts";
+import { type ConversationId, UsageDoc } from "../../models/engine/durable.ts";
 import {
   toUsage,
   USER_ENTRY,
   type UserEntryData,
-} from "../../engine/mapping.ts";
-import { toolRuns } from "../../engine/tool-runs.ts";
-import { given } from "../../shared/given.ts";
-import { WorkspaceError } from "../../shared/workspace-error.ts";
-import { type AnswerMessage, reportOf } from "../../tools/agent/child.ts";
+} from "../../models/engine/mapping.ts";
+import { toolRuns } from "../../models/engine/tool-runs.ts";
 import {
   aboutReport,
   gradeReport,

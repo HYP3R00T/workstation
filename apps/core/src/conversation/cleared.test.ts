@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ToolCatalog, Workspace } from "@workstation/protocol";
 import { onTestFinished, test } from "vitest";
+import { silentLogger } from "../base/logging/logger.ts";
 import { type RunningCore, startCore } from "../core.ts";
-import { silentLogger } from "../logging/logger.ts";
 import { client, signIn } from "../testing/helpers.ts";
 
 test("a cleared name and switches stay cleared after a restart", async () => {

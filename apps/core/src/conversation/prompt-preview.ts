@@ -5,7 +5,7 @@ import {
   type PromptSegment,
   promptLabel,
 } from "@workstation/protocol";
-import { PROFILES, profileFile } from "../profiles/profiles.ts";
+import { PROFILES, profileFile } from "../agent/profiles/profiles.ts";
 import { coordinatorFile, leadFile } from "./coordinator-files.ts";
 
 /** A rough token estimate: four characters a token. */

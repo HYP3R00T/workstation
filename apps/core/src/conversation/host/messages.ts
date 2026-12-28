@@ -7,16 +7,16 @@ import {
   type SendMessage,
   type SendResult,
 } from "@workstation/protocol";
-import { askMessage } from "../../agents/be.ts";
+import { askMessage } from "../../agent/agents/be.ts";
+import { AskSignal, answerKey } from "../../agent/tools/ask.ts";
+import { prompts } from "../../base/prompts/registry.ts";
+import { newsNotice, selectionNotice } from "../../base/provenance/envelope.ts";
+import { WorkspaceError } from "../../base/shared/workspace-error.ts";
 import {
   ConversationBusy,
   type ConversationId,
   type Harness,
-} from "../../engine/durable.ts";
-import { prompts } from "../../prompts/registry.ts";
-import { newsNotice, selectionNotice } from "../../provenance/envelope.ts";
-import { WorkspaceError } from "../../shared/workspace-error.ts";
-import { AskSignal, answerKey } from "../../tools/ask.ts";
+} from "../../models/engine/durable.ts";
 import type { Channel } from "../channel.ts";
 import { replaced } from "../edits.ts";
 import { type StoredConversation, titleFrom } from "../workspace.ts";

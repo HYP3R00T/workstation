@@ -7,9 +7,9 @@ import type {
   UpdateProject,
   UpdateSection,
 } from "@workstation/protocol";
-import { within } from "../../fence/guard.ts";
-import type { Whose } from "../../fence/hold.ts";
-import { WorkspaceError } from "../../shared/workspace-error.ts";
+import { WorkspaceError } from "../../base/shared/workspace-error.ts";
+import { within } from "../../safety/fence/guard.ts";
+import type { Whose } from "../../safety/fence/hold.ts";
 import { replaced, setInstructions } from "../edits.ts";
 import { checkFolders } from "../folder-picker.ts";
 import { makeProjectFolder } from "../folders.ts";
@@ -18,7 +18,7 @@ import { HostPart } from "./part.ts";
 
 export class Projects extends HostPart {
   /**
-   * A new project, with a "General" section to start in. `studio` marks it as that studio's own (studios/host.ts), and
+   * A new project, with a "General" section to start in. `studio` marks it as that studio's own (apps/studios/host.ts), and
    * `agreed` is the folder the owner said yes to on a card.
    */
   createProject(

@@ -7,9 +7,13 @@ import {
   mergeCoordinatorSections,
   type Project,
 } from "@workstation/protocol";
-import { PROFILES, type Profile, renderProfile } from "../profiles/profiles.ts";
-import { renamedNote } from "../shared/renamed-tools.ts";
-import { checkoutNote } from "../worktrees/checkouts.ts";
+import {
+  PROFILES,
+  type Profile,
+  renderProfile,
+} from "../agent/profiles/profiles.ts";
+import { renamedNote } from "../base/shared/renamed-tools.ts";
+import { checkoutNote } from "../computer/worktrees/checkouts.ts";
 import {
   BASE,
   DELETE_RULE,

@@ -6,10 +6,10 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Project } from "@workstation/protocol";
 import { test } from "vitest";
+import { devWorktree } from "../computer/worktrees/checkouts.ts";
+import { endTurn, takeTurn, turns } from "../computer/worktrees/folder-lock.ts";
 import { until } from "../testing/helpers.ts";
 import { scriptedCore } from "../testing/scripted-core.ts";
-import { devWorktree } from "../worktrees/checkouts.ts";
-import { endTurn, takeTurn, turns } from "../worktrees/folder-lock.ts";
 
 test("she edits the dev worktree, not the owner's folder, and not while a worker has it", async () => {
   const s = await scriptedCore({ adminMode: "full" });

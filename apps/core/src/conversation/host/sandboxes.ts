@@ -4,13 +4,17 @@ import { rm } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import type { Project } from "@workstation/protocol";
-import { fenceState } from "../../fence/fence.ts";
-import { limitNetwork } from "../../fence/network.ts";
-import { whyNever } from "../../fence/reach.ts";
-import { clearTemp, holdSandboxes, type Sandbox } from "../../fence/sandbox.ts";
-import { WorkspaceError } from "../../shared/workspace-error.ts";
-import { CODE } from "../../storage/app.ts";
-import { dataFolderAt } from "../../storage/home.ts";
+import { WorkspaceError } from "../../base/shared/workspace-error.ts";
+import { CODE } from "../../base/storage/app.ts";
+import { dataFolderAt } from "../../base/storage/home.ts";
+import { fenceState } from "../../safety/fence/fence.ts";
+import { limitNetwork } from "../../safety/fence/network.ts";
+import { whyNever } from "../../safety/fence/reach.ts";
+import {
+  clearTemp,
+  holdSandboxes,
+  type Sandbox,
+} from "../../safety/fence/sandbox.ts";
 import { projectScratch } from "../folders.ts";
 import { projectOf } from "../workspace.ts";
 import { HostPart } from "./part.ts";
@@ -110,7 +114,7 @@ export class Sandboxes extends HostPart {
           : [join(dataFolderAt(owner).studioData, project.studio)]),
         join(CODE, "skills"),
         // The script that runs a command on another computer.
-        join(CODE, "apps/core/src/computers"),
+        join(CODE, "apps/core/src/computer/computers"),
         // Node may be in a folder that is otherwise not there.
         ...(process.execPath.startsWith(homedir())
           ? [dirname(dirname(process.execPath))]

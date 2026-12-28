@@ -1,4 +1,4 @@
-// One of the owner's own widgets: a file an agent wrote (widgets/own.ts in Core), with what is wrong with it and the ask
+// One of the owner's own widgets: a file an agent wrote (apps/widgets/own.ts in Core), with what is wrong with it and the ask
 // for its command above its page.
 import type { OwnWidget } from "@workstation/protocol";
 import type { StudioWidgetProps } from "@workstation/studio-api";

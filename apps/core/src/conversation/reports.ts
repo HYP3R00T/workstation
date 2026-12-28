@@ -3,7 +3,7 @@
 // them, until the owner clears them.
 
 import type { CoreReport } from "@workstation/protocol";
-import type { Report } from "../engine/durable.ts";
+import type { Report } from "../models/engine/durable.ts";
 
 const KEEP = 20;
 

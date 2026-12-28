@@ -19,13 +19,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { afterAll, beforeAll, describe, inject, test } from "vitest";
-import { fenced, openFence } from "../../core/src/fence/fence.ts";
-import { guard } from "../../core/src/fence/guard.ts";
 import {
   dataFolderAt,
   guardedOf,
   resolveHome,
-} from "../../core/src/storage/home.ts";
+} from "../../core/src/base/storage/home.ts";
+import { fenced, openFence } from "../../core/src/safety/fence/fence.ts";
+import { guard } from "../../core/src/safety/fence/guard.ts";
 import { openDesk } from "./testing/desk.ts";
 
 const APP = inject("app");

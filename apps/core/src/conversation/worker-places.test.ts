@@ -5,9 +5,9 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { ConversationInfo, Project } from "@workstation/protocol";
 import { test } from "vitest";
+import { devWorktree, git } from "../computer/worktrees/checkouts.ts";
 import { until } from "../testing/helpers.ts";
 import { scriptedCore } from "../testing/scripted-core.ts";
-import { devWorktree, git } from "../worktrees/checkouts.ts";
 
 /** A project with a repository on `branch`, and two workers started one after the other. */
 async function twoWorkers(

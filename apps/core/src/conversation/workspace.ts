@@ -18,12 +18,12 @@ import type {
   Section,
   WorkItem,
 } from "@workstation/protocol";
+import { PROFILES, type Profile } from "../agent/profiles/profiles.ts";
 import {
   type CompactionSettings,
   defineDoc,
   type JsonObject,
-} from "../engine/durable.ts";
-import { PROFILES, type Profile } from "../profiles/profiles.ts";
+} from "../models/engine/durable.ts";
 import type { StudioAnswer } from "./briefing.ts";
 
 /** A conversation as stored: the protocol's, less what Core works out live. */

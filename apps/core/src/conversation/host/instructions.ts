@@ -3,7 +3,7 @@ import type {
   Personalization,
   UpdatePersonalization,
 } from "@workstation/protocol";
-import { PROFILES } from "../../profiles/profiles.ts";
+import { PROFILES } from "../../agent/profiles/profiles.ts";
 import { type BriefingWork, briefing } from "../briefing.ts";
 import { clashNote } from "../coordinator-files.ts";
 import { instructionLayers, instructionsFor } from "../instruction-layers.ts";

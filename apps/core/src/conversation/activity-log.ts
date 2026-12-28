@@ -3,8 +3,8 @@
 // list across them, so Core writes a line as each thing ends. Kept owner-only beside Core's other files, newest last.
 import { readFile } from "node:fs/promises";
 import type { ActivityEvent, Item } from "@workstation/protocol";
-import type { Logger } from "../logging/logger.ts";
-import { writePrivateFile } from "../storage/home.ts";
+import type { Logger } from "../base/logging/logger.ts";
+import { writePrivateFile } from "../base/storage/home.ts";
 
 const KEEP = 1000;
 const TEXT = 200;

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import type { TaskState } from "@workstation/protocol";
 import { test } from "vitest";
-import { admin } from "../builtins/kernel.ts";
+import { admin } from "../agent/builtins/kernel.ts";
 import { allItems, until } from "../testing/helpers.ts";
 import { scriptedCore } from "../testing/scripted-core.ts";
 import { dayOf, readBrief } from "./host/daily-brief.ts";

@@ -1,4 +1,4 @@
-// Studios: the list and switches, and each one's screens and routes (studios/host.ts).
+// Studios: the list and switches, and each one's screens and routes (apps/studios/host.ts).
 
 import { rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -14,11 +14,11 @@ import {
   type StudioWeb,
   UndoStudio,
 } from "@workstation/protocol";
-import { staged } from "../../fence/guard.ts";
-import { RequestError } from "../../shared/errors.ts";
-import { given } from "../../shared/given.ts";
-import type { StudioHost } from "../../studios/host.ts";
-import { SeveralAddOns } from "../../studios/link.ts";
+import type { StudioHost } from "../../apps/studios/host.ts";
+import { SeveralAddOns } from "../../apps/studios/link.ts";
+import { RequestError } from "../../base/shared/errors.ts";
+import { given } from "../../base/shared/given.ts";
+import { staged } from "../../safety/fence/guard.ts";
 import type { HttpOptions } from "../handler.ts";
 import { type Api, type Call, have } from "../router.ts";
 import { readJson } from "../wire.ts";

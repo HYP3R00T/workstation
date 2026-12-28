@@ -7,7 +7,10 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     root: import.meta.dirname,
-    include: ["src/fence/hold.test.ts", "src/studios/process.test.ts"],
+    include: [
+      "src/safety/fence/hold.test.ts",
+      "src/apps/studios/process.test.ts",
+    ],
     env: { WORKSTATION_FIND_CLAUDE: "0" },
     tags: [{ name: "fills-memory" }],
     fileParallelism: false,

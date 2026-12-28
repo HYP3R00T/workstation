@@ -1,11 +1,15 @@
 // What agents make for the owner to see in the app itself: the widgets and the artifacts, with the tools that make them.
-import { Artifacts } from "./artifacts/artifacts.ts";
-import { artifactTools, printed, widgetTools } from "./builtins/kernel.ts";
+import {
+  artifactTools,
+  printed,
+  widgetTools,
+} from "./agent/builtins/kernel.ts";
+import { Artifacts } from "./apps/artifacts/artifacts.ts";
+import type { StudioHost } from "./apps/studios/host.ts";
+import { WidgetHost } from "./apps/widgets/host.ts";
+import type { Logger } from "./base/logging/logger.ts";
+import type { DataFolder } from "./base/storage/home.ts";
 import type { ConversationHost } from "./conversation/host.ts";
-import type { Logger } from "./logging/logger.ts";
-import type { DataFolder } from "./storage/home.ts";
-import type { StudioHost } from "./studios/host.ts";
-import { WidgetHost } from "./widgets/host.ts";
 
 export async function openShown({
   studios,

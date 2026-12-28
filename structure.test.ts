@@ -34,6 +34,10 @@ const text = new Map(
 
 const WEB = "apps/web/src/";
 const CORE = "apps/core/src/";
+/** Core's groups of folders (docs/designs/code-map.md). The other folders of Core stand by themselves. */
+const GROUPS =
+  /^(?:(?:base|safety|computer|models|agent|apps|install)\/)?[^/]+(?=\/)/;
+const folderOf = (path: string) => GROUPS.exec(path)?.[0];
 
 function importsOf(file: string, types: boolean): string[] {
   const found: string[] = [];
@@ -158,8 +162,8 @@ test("the web app's features depend on each other one way", () => {
 
 test("Core's folders depend on each other one way", () => {
   // `builtins` holds tools and `tools` lists them: the one pair that needs each other.
-  const graph = folders(CORE, (path) => /^([^/]+)\//.exec(path)?.[1], false);
-  assert.deepEqual(circles(graph), [["builtins", "tools"]]);
+  const graph = folders(CORE, folderOf, false);
+  assert.deepEqual(circles(graph), [["agent/builtins", "agent/tools"]]);
 });
 
 test("the pages that code and docs point to exist", () => {

@@ -6,8 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ConversationInfo, Workspace } from "@workstation/protocol";
 import { afterAll, beforeAll, test } from "vitest";
+import { silentLogger } from "../base/logging/logger.ts";
 import { type RunningCore, startCore } from "../core.ts";
-import { silentLogger } from "../logging/logger.ts";
 import {
   allItems,
   client,

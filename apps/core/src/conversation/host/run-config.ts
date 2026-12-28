@@ -1,7 +1,10 @@
 // What a conversation runs with (model, folder, instructions, tools, limits), brought up to date before each answer.
-import type { CompactionSettings, Conversation } from "../../engine/durable.ts";
-import { given } from "../../shared/given.ts";
-import { hasSearch } from "../../tools/catalog.ts";
+import { hasSearch } from "../../agent/tools/catalog.ts";
+import { given } from "../../base/shared/given.ts";
+import type {
+  CompactionSettings,
+  Conversation,
+} from "../../models/engine/durable.ts";
 import {
   compactionFor,
   projectOf,

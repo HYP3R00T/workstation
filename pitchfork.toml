@@ -1,6 +1,6 @@
 #:schema https://pitchfork.jdx.dev/schema.json
 # The two programs of Workstation Dev, this folder's code live beside the installed Workstation. The dev tasks in
-# mise.toml start pitchfork inside the fence (apps/core/src/dev/places.ts): do not start it here without them.
+# mise.toml start pitchfork inside the fence (apps/core/src/install/dev/places.ts): do not start it here without them.
 
 namespace = "workstation-dev"
 

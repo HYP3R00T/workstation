@@ -1,7 +1,7 @@
 // The project and the switches that say what Claude Code brings there. Its connections and plugins are switched beside
 // the tools, under names no tool has (`connectionKey`, `pluginKey`).
 import type { Project } from "@workstation/protocol";
-import type { Place } from "../../claude-code/connections.ts";
+import type { Place } from "../../models/claude-code/connections.ts";
 
 type Switches = Readonly<Record<string, boolean>> | undefined;
 

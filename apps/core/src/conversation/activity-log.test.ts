@@ -11,8 +11,8 @@ import type {
   Workspace,
 } from "@workstation/protocol";
 import { onTestFinished, test } from "vitest";
+import { silentLogger } from "../base/logging/logger.ts";
 import { type RunningCore, startCore } from "../core.ts";
-import { silentLogger } from "../logging/logger.ts";
 import { client, signIn, until } from "../testing/helpers.ts";
 import { answersIn, oneLine } from "./activity-log.ts";
 

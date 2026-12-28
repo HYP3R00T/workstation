@@ -1,11 +1,11 @@
 // What the fence (../../fence/reach.ts) lets agents change here: Workstation's working folders, the projects' folders
 // with their worktrees, and what the owner said yes to in one conversation, worked out from the workspace at every use.
 import { join } from "node:path";
-import type { ConversationId } from "../../engine/durable.ts";
-import { realSync } from "../../fence/guard.ts";
-import { holdReach, whyNever } from "../../fence/reach.ts";
-import { gitFolderOf } from "../../fence/sandbox.ts";
-import { WorkspaceError } from "../../shared/workspace-error.ts";
+import { WorkspaceError } from "../../base/shared/workspace-error.ts";
+import type { ConversationId } from "../../models/engine/durable.ts";
+import { realSync } from "../../safety/fence/guard.ts";
+import { holdReach, whyNever } from "../../safety/fence/reach.ts";
+import { gitFolderOf } from "../../safety/fence/sandbox.ts";
 import { replaced } from "../edits.ts";
 import type { StoredConversation } from "../workspace.ts";
 import { context, HostPart } from "./part.ts";

@@ -98,7 +98,7 @@ node apps/desktop/scripts/pack.ts --to <another folder> --core <the package's fi
 
 A missing or broken desktop app is never an error for Core.
 
-A release's package says where its desktop app is, which `workstation update` fetches when one is installed. An update to a commit builds both from the source: Core first, and once that runs the desktop app of the same commit, if one is installed (`lifecycle/desktop-build.ts`). When that fails, Core is as new as it is, the command says so, and the next update tries again. The first build of each version of Electron downloads about 120 MB, which is kept in `app/from-source/store/electron`. The app's file stays with the version it belongs to, about as much again.
+A release's package says where its desktop app is, which `workstation update` fetches when one is installed. An update to a commit builds both from the source: Core first, and once that runs the desktop app of the same commit, if one is installed (`install/lifecycle/desktop-build.ts`). When that fails, Core is as new as it is, the command says so, and the next update tries again. The first build of each version of Electron downloads about 120 MB, which is kept in `app/from-source/store/electron`. The app's file stays with the version it belongs to, about as much again.
 
 ### Its window
 
@@ -121,7 +121,7 @@ Core is on all day and rests most of it, so what it holds then counts. Measured 
 | As one bundle, with building studios in a program of its own   | 143             | 128                |
 | And with less memory for Node and the C library                | 107             | 117                |
 
-The last row costs a little time when much is asked at once: reading every conversation took 250 ms of the processor in place of 180, a search 14 ms in place of 6. A long answer costs the same. The settings are in `shared/little-memory.ts`, for Core and for the processes of studios, and what they start does not get them. A test of the package (`pack/pack.test.ts`) fails when Core at rest is over 120.
+The last row costs a little time when much is asked at once: reading every conversation took 250 ms of the processor in place of 180, a search 14 ms in place of 6. A long answer costs the same. The settings are in `base/shared/little-memory.ts`, for Core and for the processes of studios, and what they start does not get them. A test of the package (`install/pack/pack.test.ts`) fails when Core at rest is over 120.
 
 Studios that nothing needs have no process: [Studios](studios.md#resting). With all of them at rest and no window open, Workstation holds about 80 MB that nothing else shares, or 108 as `ps` counts it. Run from the source it was about 820, most of it the web dev server.
 
@@ -139,7 +139,7 @@ Core listens on this computer alone. A private network the owner has set up, suc
 2. `workstation phone <that address>` has Core answer to it. Until then Core refuses every name but this computer's own.
 3. The phone opens the address and asks to be signed in, and the owner presses Allow on the computer.
 
-`workstation phone off` ends it at once. Only the command changes the address, which is kept where no agent reaches (`storage/phone-address.ts`). The browser version has to be on. What else holds there is in [Safety](safety.md#the-phones-address).
+`workstation phone off` ends it at once. Only the command changes the address, which is kept where no agent reaches (`base/storage/phone-address.ts`). The browser version has to be on. What else holds there is in [Safety](safety.md#the-phones-address).
 
 ### The Android app
 
@@ -161,4 +161,4 @@ It reloads by itself only when nothing gets lost by it (`losesNothing` in `state
 
 ## Cookies and ports
 
-A browser sends a cookie to every port of a host. So each address has a cookie name of its own (`cookieAt` in `auth/auth.ts`), and a sign-in at a second one leaves the first alone.
+A browser sends a cookie to every port of a host. So each address has a cookie name of its own (`cookieAt` in `safety/auth/auth.ts`), and a sign-in at a second one leaves the first alone.

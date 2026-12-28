@@ -6,8 +6,8 @@ import type {
   CoordinatorProfile,
   UpdateCoordinator,
 } from "@workstation/protocol";
-import { parseProfile, setOperating } from "../../profiles/profiles.ts";
-import { WorkspaceError } from "../../shared/workspace-error.ts";
+import { parseProfile, setOperating } from "../../agent/profiles/profiles.ts";
+import { WorkspaceError } from "../../base/shared/workspace-error.ts";
 import {
   applyEdit as applyFileEdit,
   coordinatorFile,

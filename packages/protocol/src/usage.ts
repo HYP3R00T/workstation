@@ -83,7 +83,7 @@ export const UsageDay = z.object({
 
 export type UsageDay = z.infer<typeof UsageDay>;
 
-/** What Core knows of one subscription (usage/subscriptions.ts). `GET /api/usage/subscriptions`. */
+/** What Core knows of one subscription (models/usage/subscriptions.ts). `GET /api/usage/subscriptions`. */
 export const SubscriptionUsage = z.object({
   provider: z.string(),
   name: z.string(),

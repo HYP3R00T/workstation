@@ -1,9 +1,9 @@
 // The files agents changed, one record for each tool call that changed any, kept for two weeks beside Core's other
 // files. A turn's changes are its calls' put together.
 import { appendFile, readFile } from "node:fs/promises";
-import { type FileChange, same } from "../files/snapshots.ts";
-import type { Logger } from "../logging/logger.ts";
-import { writePrivateFile } from "../storage/home.ts";
+import type { Logger } from "../base/logging/logger.ts";
+import { writePrivateFile } from "../base/storage/home.ts";
+import { type FileChange, same } from "../computer/files/snapshots.ts";
 
 export type ChangeRecord = {
   at: number;

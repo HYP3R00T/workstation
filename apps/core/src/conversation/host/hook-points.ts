@@ -2,9 +2,11 @@
 // when a turn ends, and before a summary. The moments Core has itself (a message sent, a helper's report, a conversation
 // put away) are run where they happen.
 import type { AskQuestion, Provenance } from "@workstation/protocol";
-
-import type { Context } from "../../engine/chord-context.ts";
-import type { JsonValue } from "../../engine/chord-json.ts";
+import { AskSignal, HOOK_SIGNAL } from "../../agent/tools/ask.ts";
+import { shownAlone } from "../../agent/tools/command/about.ts";
+import { envelope } from "../../base/provenance/envelope.ts";
+import type { Context } from "../../models/engine/chord-context.ts";
+import type { JsonValue } from "../../models/engine/chord-json.ts";
 import {
   CompactionTask,
   defineExtension,
@@ -12,10 +14,7 @@ import {
   type HookApi,
   hook,
   ToolTask,
-} from "../../engine/durable.ts";
-import { envelope } from "../../provenance/envelope.ts";
-import { AskSignal, HOOK_SIGNAL } from "../../tools/ask.ts";
-import { shownAlone } from "../../tools/command/about.ts";
+} from "../../models/engine/durable.ts";
 import type { OwnerHooks } from "./owner-hooks.ts";
 
 /** A hook's words reach a model as Core's own: the owner agreed to the hook. */

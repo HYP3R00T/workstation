@@ -1,7 +1,7 @@
 // The machine's message queue preferences as Durable harness settings, read at every use so a change applies from the
 // next request. Durable's other settings (retries, stream, restarts, progress) keep its own values. The design note is
 // docs/designs/core-and-protocol.md.
-import type { HarnessSettings } from "../engine/durable.ts";
+import type { HarnessSettings } from "../models/engine/durable.ts";
 
 /** What the host adds to Durable's harness settings. */
 export type ExtraSettings = Partial<HarnessSettings>;

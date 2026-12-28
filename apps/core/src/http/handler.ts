@@ -16,47 +16,47 @@ import {
   PAGE_KEY_PATH,
   SESSION_COOKIE,
 } from "@workstation/protocol/names";
-import type { Artifacts } from "../artifacts/artifacts.ts";
+import type { Scheduler } from "../agent/builtins/kernel.ts";
+import type { Rtk } from "../agent/tools/rtk.ts";
+import type { Artifacts } from "../apps/artifacts/artifacts.ts";
+import type { StudioHost } from "../apps/studios/host.ts";
+import type { WidgetHost } from "../apps/widgets/host.ts";
+import type { Logger } from "../base/logging/logger.ts";
+import {
+  PreferencesError,
+  type PreferencesStore,
+} from "../base/preferences/store.ts";
+import type { PromptShelf } from "../base/prompts/saved.ts";
+import type { SecretStore } from "../base/secrets/store.ts";
+import { messageOf, RequestError } from "../base/shared/errors.ts";
+import { given } from "../base/shared/given.ts";
+import { inBackground } from "../base/shared/in-background.ts";
+import { phoneAddress } from "../base/storage/phone-address.ts";
+import { type WebAnswer, webIsOn } from "../base/storage/web-switch.ts";
+import type { NativePicker } from "../computer/files/native-picker.ts";
+import type { PathOpener } from "../computer/files/open-path.ts";
+import type { Terminals } from "../computer/files/terminals.ts";
+import type { Backups } from "../computer/machine/backups.ts";
+import type { LoadHistory } from "../computer/machine/load.ts";
+import type { LoginStart } from "../computer/machine/login-start.ts";
+import type { Updates } from "../computer/machine/updates.ts";
+import type { ConversationHost } from "../conversation/host.ts";
+import type { ClaudeConnections } from "../models/claude-code/connections.ts";
+import type { ClaudeProgram } from "../models/claude-code/program.ts";
+import type { Media } from "../models/media/media.ts";
+import type { BackgroundChoice } from "../models/providers/background.ts";
+import type { ExtraModelChoice } from "../models/providers/extra-models.ts";
+import type { ProviderHost } from "../models/providers/host.ts";
+import type { UsageDays } from "../models/usage/days.ts";
+import type { Spending } from "../models/usage/spending.ts";
+import type { Subscriptions } from "../models/usage/subscriptions.ts";
 import {
   type Auth,
   cookieAt,
   OWN_CLIENTS,
   readCookie,
   type SessionInfo,
-} from "../auth/auth.ts";
-import type { Scheduler } from "../builtins/kernel.ts";
-import type { ClaudeConnections } from "../claude-code/connections.ts";
-import type { ClaudeProgram } from "../claude-code/program.ts";
-import type { ConversationHost } from "../conversation/host.ts";
-import type { NativePicker } from "../files/native-picker.ts";
-import type { PathOpener } from "../files/open-path.ts";
-import type { Terminals } from "../files/terminals.ts";
-import type { Logger } from "../logging/logger.ts";
-import type { Backups } from "../machine/backups.ts";
-import type { LoadHistory } from "../machine/load.ts";
-import type { LoginStart } from "../machine/login-start.ts";
-import type { Updates } from "../machine/updates.ts";
-import type { Media } from "../media/media.ts";
-import {
-  PreferencesError,
-  type PreferencesStore,
-} from "../preferences/store.ts";
-import type { PromptShelf } from "../prompts/saved.ts";
-import type { BackgroundChoice } from "../providers/background.ts";
-import type { ExtraModelChoice } from "../providers/extra-models.ts";
-import type { ProviderHost } from "../providers/host.ts";
-import type { SecretStore } from "../secrets/store.ts";
-import { messageOf, RequestError } from "../shared/errors.ts";
-import { given } from "../shared/given.ts";
-import { inBackground } from "../shared/in-background.ts";
-import { phoneAddress } from "../storage/phone-address.ts";
-import { type WebAnswer, webIsOn } from "../storage/web-switch.ts";
-import type { StudioHost } from "../studios/host.ts";
-import type { Rtk } from "../tools/rtk.ts";
-import type { UsageDays } from "../usage/days.ts";
-import type { Spending } from "../usage/spending.ts";
-import type { Subscriptions } from "../usage/subscriptions.ts";
-import type { WidgetHost } from "../widgets/host.ts";
+} from "../safety/auth/auth.ts";
 import { FRAME_POLICY } from "./apart.ts";
 import type { Address } from "./listen.ts";
 import { Call, SENT } from "./router.ts";
@@ -84,7 +84,7 @@ export type HttpOptions = {
   logs: string;
   /** The folder of the built web app, or undefined when another server (Vite) serves it. */
   webDist: string | undefined;
-  /** The session cookie's name at the page's address: its own per machine folder (auth/auth.ts). */
+  /** The session cookie's name at the page's address: its own per machine folder (safety/auth/auth.ts). */
   sessionCookie?: () => string;
   /** Which origins may call Core, and where login links lead. */
   address: Pick<
@@ -106,15 +106,15 @@ export type HttpOptions = {
   widgets: WidgetHost;
   /** The pages agents made to look at. */
   artifacts: Artifacts;
-  /** Tokens and cost per day (usage/days.ts). */
+  /** Tokens and cost per day (models/usage/days.ts). */
   usageDays?: UsageDays | undefined;
-  /** What each subscription has used (usage/subscriptions.ts). */
+  /** What each subscription has used (models/usage/subscriptions.ts). */
   subscriptions: Subscriptions;
-  /** What paid keys cost and the limits on it (usage/spending.ts). */
+  /** What paid keys cost and the limits on it (models/usage/spending.ts). */
   spending: Spending;
-  /** The image and decision models (providers/extra-models.ts). */
+  /** The image and decision models (models/providers/extra-models.ts). */
   extras: ExtraModelChoice;
-  /** The engines for sound (media/media.ts). */
+  /** The engines for sound (models/media/media.ts). */
   media: Media;
   /** The Claude Code installed here, for Preferences. */
   claudeCode: Pick<
@@ -128,7 +128,7 @@ export type HttpOptions = {
   >;
   /** What it brings to conversations: its MCP servers and plugins. */
   connections: ClaudeConnections;
-  /** The model for Core's own small jobs (providers/background.ts). */
+  /** The model for Core's own small jobs (models/providers/background.ts). */
   background: BackgroundChoice;
   /** rtk, for Tools › Shorter command output. */
   rtk?: Rtk;
@@ -159,7 +159,7 @@ function pathOf(req: IncomingMessage): string {
 
 export function createHandler(options: HttpOptions) {
   const { auth, log } = options;
-  /** Whether a request came by the owner's private network (storage/phone-address.ts). */
+  /** Whether a request came by the owner's private network (base/storage/phone-address.ts). */
   const fromPhone = (req: IncomingMessage): boolean => {
     const phone = phoneAddress(options.machineHome);
     return phone !== undefined && new URL(phone).host === req.headers.host;
@@ -268,7 +268,7 @@ export function createHandler(options: HttpOptions) {
     } satisfies LoginLink);
   }
 
-  /** What a browser may ask without a sign-in: to be given one, and how that stands (auth/asks.ts). */
+  /** What a browser may ask without a sign-in: to be given one, and how that stands (safety/auth/asks.ts). */
   async function askSignIn(
     req: IncomingMessage,
     res: ServerResponse,

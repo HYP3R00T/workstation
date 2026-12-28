@@ -5,18 +5,18 @@ import {
   type HashCommand,
   matchModel,
   parseHash,
-} from "../../agents/be.ts";
-import { resolveAgents, switchedOn } from "../../agents/switches.ts";
-import { narrowTools, ruledOut } from "../../agents/tools.ts";
-import { agentDefs, findAgent } from "../../agents/use.ts";
+} from "../../agent/agents/be.ts";
+import { resolveAgents, switchedOn } from "../../agent/agents/switches.ts";
+import { narrowTools, ruledOut } from "../../agent/agents/tools.ts";
+import { agentDefs, findAgent } from "../../agent/agents/use.ts";
 import {
   expandTools,
   type Profile,
   startsOf,
-} from "../../profiles/profiles.ts";
-import { given } from "../../shared/given.ts";
-import { WorkspaceError } from "../../shared/workspace-error.ts";
-import { AGENT_TOOL } from "../../tools/agent/tool.ts";
+} from "../../agent/profiles/profiles.ts";
+import { AGENT_TOOL } from "../../agent/tools/agent/tool.ts";
+import { given } from "../../base/shared/given.ts";
+import { WorkspaceError } from "../../base/shared/workspace-error.ts";
 import { replaced } from "../edits.ts";
 import { folderFor, projectOf, type StoredConversation } from "../workspace.ts";
 import { claudeAgents } from "./claude-agents.ts";

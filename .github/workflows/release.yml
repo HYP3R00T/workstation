@@ -27,7 +27,7 @@ on:
       - .github/workflows/release*.yml
       - cliff.toml
       - install.sh
-      - apps/core/src/pack/**
+      - apps/core/src/install/pack/**
       - apps/desktop/scripts/**
 
 permissions: {}

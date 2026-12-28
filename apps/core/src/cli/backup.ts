@@ -11,18 +11,22 @@ import { appendFile, mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { makeBackup } from "../lifecycle/backup.ts";
-import { oneAtATime } from "../lifecycle/lock.ts";
-import { finishRestore, prepareRestore } from "../lifecycle/restore.ts";
+import { messageOf } from "../base/shared/errors.ts";
+import {
+  dataFolderAt,
+  dataUserHome,
+  resolveHome,
+} from "../base/storage/home.ts";
+import { makeBackup } from "../install/lifecycle/backup.ts";
+import { oneAtATime } from "../install/lifecycle/lock.ts";
+import { finishRestore, prepareRestore } from "../install/lifecycle/restore.ts";
 import {
   dataFolderOf,
   healthy,
   launch,
   runningCore,
   stopCore,
-} from "../lifecycle/swap.ts";
-import { messageOf } from "../shared/errors.ts";
-import { dataFolderAt, dataUserHome, resolveHome } from "../storage/home.ts";
+} from "../install/lifecycle/swap.ts";
 
 const { values } = parseArgs({
   options: {

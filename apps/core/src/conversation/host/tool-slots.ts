@@ -1,16 +1,32 @@
 // Gives the tools what they need from the host. Tools are registered before a host exists and know nothing of it, so
 // each offers a slot (admin.ops, workers, agentDefs, workerDecisions) that is filled here.
 
-import { resolveAgents, switchedOn } from "../../agents/switches.ts";
-import { agentDefs, workers } from "../../agents/use.ts";
-import { admin } from "../../builtins/kernel.ts";
-import { DEV_PAGE, devRuns, startDev, stopDev } from "../../dev/programs.ts";
-import { releaseStable, stableCandidate } from "../../lifecycle/stable.ts";
-import { openFile } from "../../machine/open-in.ts";
-import { lastUpdate, nextVersion, startUpdate } from "../../machine/updates.ts";
-import { resolveHome } from "../../storage/home.ts";
-import { workerDecisions } from "../../tools/ask.ts";
-import { devAction, devFolder, mergeAction } from "../../worktrees/dev.ts";
+import { resolveAgents, switchedOn } from "../../agent/agents/switches.ts";
+import { agentDefs, workers } from "../../agent/agents/use.ts";
+import { admin } from "../../agent/builtins/kernel.ts";
+import { workerDecisions } from "../../agent/tools/ask.ts";
+import { resolveHome } from "../../base/storage/home.ts";
+import { openFile } from "../../computer/machine/open-in.ts";
+import {
+  lastUpdate,
+  nextVersion,
+  startUpdate,
+} from "../../computer/machine/updates.ts";
+import {
+  devAction,
+  devFolder,
+  mergeAction,
+} from "../../computer/worktrees/dev.ts";
+import {
+  DEV_PAGE,
+  devRuns,
+  startDev,
+  stopDev,
+} from "../../install/dev/programs.ts";
+import {
+  releaseStable,
+  stableCandidate,
+} from "../../install/lifecycle/stable.ts";
 import type { ConversationHost } from "../host.ts";
 import type { ConversationOptions } from "../options.ts";
 import {

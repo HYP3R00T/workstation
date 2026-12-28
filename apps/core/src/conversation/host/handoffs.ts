@@ -1,14 +1,14 @@
 import type { Provenance, WorkItem } from "@workstation/protocol";
-import type { ProjectReport } from "../../builtins/kernel.ts";
-import type { ConversationId } from "../../engine/durable.ts";
+import type { ProjectReport } from "../../agent/builtins/kernel.ts";
+import { envelope } from "../../base/provenance/envelope.ts";
+import { given } from "../../base/shared/given.ts";
+import { WorkspaceError } from "../../base/shared/workspace-error.ts";
+import type { ConversationId } from "../../models/engine/durable.ts";
 import {
   PROJECT_UPDATE_ENTRY,
   USER_ENTRY,
   type UserEntryData,
-} from "../../engine/mapping.ts";
-import { envelope } from "../../provenance/envelope.ts";
-import { given } from "../../shared/given.ts";
-import { WorkspaceError } from "../../shared/workspace-error.ts";
+} from "../../models/engine/mapping.ts";
 import { finished, putWork, settled } from "../work.ts";
 import { store, WorkspaceDoc, type WorkspaceState } from "../workspace.ts";
 import { context, HostPart } from "./part.ts";

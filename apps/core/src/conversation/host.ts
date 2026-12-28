@@ -5,10 +5,10 @@
 
 import { dirname, join } from "node:path";
 import type { CoreReport, Workspace } from "@workstation/protocol";
-import type { Report } from "../engine/durable.ts";
-import type { Pages } from "../machine/pages.ts";
-import { given } from "../shared/given.ts";
-import { inBackground } from "../shared/in-background.ts";
+import { given } from "../base/shared/given.ts";
+import { inBackground } from "../base/shared/in-background.ts";
+import type { Pages } from "../computer/machine/pages.ts";
+import type { Report } from "../models/engine/durable.ts";
 import { ActiveAgents } from "./host/active-agent.ts";
 import { AgentCatalog } from "./host/agents.ts";
 import { Answers } from "./host/answers.ts";

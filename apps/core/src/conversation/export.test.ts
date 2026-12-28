@@ -8,7 +8,7 @@ import type {
   Page,
 } from "@workstation/protocol";
 import { test } from "vitest";
-import { redactKeys } from "../logging/redact.ts";
+import { redactKeys } from "../base/logging/redact.ts";
 import { until } from "../testing/helpers.ts";
 import { scriptedCore } from "../testing/scripted-core.ts";
 import { conversationMarkdown } from "./export.ts";

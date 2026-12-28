@@ -3,17 +3,17 @@
 // way three times by its trace and a push to try another way. Words are checked first, here, and a small model is asked
 // only about what those checks pick out, so an ordinary turn costs no call.
 import type { Item } from "@workstation/protocol";
+import { MESSAGE_TASK } from "../../agent/tools/agent/tasks.ts";
+import { COMMAND_TASK } from "../../agent/tools/command/task.ts";
 import {
   defineExtension,
   GenerationTask,
   hook,
   ToolTask,
-} from "../../engine/durable.ts";
-import { toItem } from "../../engine/mapping.ts";
-import { oneLine, showStep } from "../../engine/trace.ts";
-import type { Question } from "../../providers/decisions.ts";
-import { MESSAGE_TASK } from "../../tools/agent/tasks.ts";
-import { COMMAND_TASK } from "../../tools/command/task.ts";
+} from "../../models/engine/durable.ts";
+import { toItem } from "../../models/engine/mapping.ts";
+import { oneLine, showStep } from "../../models/engine/trace.ts";
+import type { Question } from "../../models/providers/decisions.ts";
 import {
   isCorrection,
   likeness,

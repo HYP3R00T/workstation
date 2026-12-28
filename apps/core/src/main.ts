@@ -2,16 +2,16 @@
 // proxies to Core, and login links point there; without it, Core serves the built web app itself, with `--page` at the page's own port too.
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { DEFAULT_PORT, DEV_NAME, PAGE_PORT } from "./base/shared/address.ts";
+import { forgetLittleMemory } from "./base/shared/little-memory.ts";
+import { APP } from "./base/storage/app.ts";
+import { isUsual, resolveHome } from "./base/storage/home.ts";
+import { DamagedFile } from "./base/storage/json-file.ts";
+import { CoreAlreadyRunning } from "./base/storage/lock.ts";
 import { StorageTooNew } from "./conversation/host/open.ts";
 import { startCore } from "./core.ts";
 import type { RunningCore } from "./core-types.ts";
-import { finishRestore } from "./lifecycle/restore.ts";
-import { DEFAULT_PORT, DEV_NAME, PAGE_PORT } from "./shared/address.ts";
-import { forgetLittleMemory } from "./shared/little-memory.ts";
-import { APP } from "./storage/app.ts";
-import { isUsual, resolveHome } from "./storage/home.ts";
-import { DamagedFile } from "./storage/json-file.ts";
-import { CoreAlreadyRunning } from "./storage/lock.ts";
+import { finishRestore } from "./install/lifecycle/restore.ts";
 
 forgetLittleMemory();
 

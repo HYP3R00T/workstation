@@ -6,14 +6,14 @@ import type {
   ToolCatalog as ToolCatalogInfo,
   ToolSourceFile,
 } from "@workstation/protocol";
-import { ADMIN_TOOLS, isAdminTool } from "../../builtins/kernel.ts";
-import type { Profile } from "../../profiles/profiles.ts";
-import { given } from "../../shared/given.ts";
-import { pluginSwitch } from "../../shared/plugins.ts";
-import { currentSwitches, nowNamed } from "../../shared/renamed-tools.ts";
-import { WorkspaceError } from "../../shared/workspace-error.ts";
-import type { ToolGroupEntry } from "../../tools/catalog.ts";
-import { readOrigin, toolOrigin } from "../../tools/origins.ts";
+import { ADMIN_TOOLS, isAdminTool } from "../../agent/builtins/kernel.ts";
+import type { Profile } from "../../agent/profiles/profiles.ts";
+import type { ToolGroupEntry } from "../../agent/tools/catalog.ts";
+import { readOrigin, toolOrigin } from "../../agent/tools/origins.ts";
+import { given } from "../../base/shared/given.ts";
+import { pluginSwitch } from "../../base/shared/plugins.ts";
+import { currentSwitches, nowNamed } from "../../base/shared/renamed-tools.ts";
+import { WorkspaceError } from "../../base/shared/workspace-error.ts";
 import {
   profileOf,
   projectOf,

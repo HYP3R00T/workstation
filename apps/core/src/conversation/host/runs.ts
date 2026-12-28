@@ -6,6 +6,18 @@ import {
   type TaskInfo,
   type Usage,
 } from "@workstation/protocol";
+import { MESSAGE_TASK } from "../../agent/tools/agent/tasks.ts";
+import { COMMAND_TASK } from "../../agent/tools/command/task.ts";
+import { WAIT_SIGNAL } from "../../agent/tools/wait/tool.ts";
+import { given } from "../../base/shared/given.ts";
+import { inBackground } from "../../base/shared/in-background.ts";
+import { WorkspaceError } from "../../base/shared/workspace-error.ts";
+import {
+  devPath,
+  devWorktree,
+  mainTree,
+} from "../../computer/worktrees/checkouts.ts";
+import { endTurn, takeFreeTurn } from "../../computer/worktrees/folder-lock.ts";
 import {
   type ConversationId,
   LiveDoc,
@@ -13,17 +25,13 @@ import {
   type TaskGraphWatch,
   type TaskId,
   UsageDoc,
-} from "../../engine/durable.ts";
-import { subtractUsage, toUsage, ZERO_USAGE } from "../../engine/mapping.ts";
-import { toTaskInfo } from "../../engine/tasks.ts";
-import { given } from "../../shared/given.ts";
-import { inBackground } from "../../shared/in-background.ts";
-import { WorkspaceError } from "../../shared/workspace-error.ts";
-import { MESSAGE_TASK } from "../../tools/agent/tasks.ts";
-import { COMMAND_TASK } from "../../tools/command/task.ts";
-import { WAIT_SIGNAL } from "../../tools/wait/tool.ts";
-import { devPath, devWorktree, mainTree } from "../../worktrees/checkouts.ts";
-import { endTurn, takeFreeTurn } from "../../worktrees/folder-lock.ts";
+} from "../../models/engine/durable.ts";
+import {
+  subtractUsage,
+  toUsage,
+  ZERO_USAGE,
+} from "../../models/engine/mapping.ts";
+import { toTaskInfo } from "../../models/engine/tasks.ts";
 import { type ActivityLog, answersIn, oneLine } from "../activity-log.ts";
 import { titleOf } from "../workspace.ts";
 import { context, HostPart } from "./part.ts";

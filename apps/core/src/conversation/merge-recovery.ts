@@ -4,7 +4,7 @@
 // work ledger. A merge that an update follows is one piece of work, told when the update has ended.
 import { readFile } from "node:fs/promises";
 import type { WorkItem } from "@workstation/protocol";
-import type { Logger } from "../logging/logger.ts";
+import type { Logger } from "../base/logging/logger.ts";
 import { finished } from "./work.ts";
 
 /** How often it looks; tests look more often. */

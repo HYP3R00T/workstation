@@ -4,8 +4,7 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { PROTOCOL_VERSION } from "@workstation/protocol";
-import { Auth, sessionCookieName } from "./auth/auth.ts";
-import { admin } from "./builtins/admin/ops.ts";
+import { admin } from "./agent/builtins/admin/ops.ts";
 import {
   extraModels,
   mediaTools,
@@ -13,57 +12,24 @@ import {
   scheduling,
   studioTools,
   visitor,
-} from "./builtins/kernel.ts";
-import { CLAUDE_CODE } from "./claude-code/models.ts";
-import {
-  followAccount,
-  followMode,
-  openClaudeCode,
-} from "./claude-code/open.ts";
-import { PlanWatch } from "./claude-code/plan-watch.ts";
-import { ActivityLog } from "./conversation/activity-log.ts";
-import { sweepArchives } from "./conversation/archive-sweep.ts";
-import { followed } from "./conversation/followed.ts";
-import { ConversationHost } from "./conversation/host.ts";
-import type { CoreOptions, Discovery, RunningCore } from "./core-types.ts";
-import { openFence } from "./fence/fence.ts";
-import { guard } from "./fence/guard.ts";
-import { room } from "./fence/room.ts";
-import { Shares } from "./fence/shares.ts";
-import { findNativePicker } from "./files/native-picker.ts";
-import { findPathOpener } from "./files/open-path.ts";
-import { Terminals } from "./files/terminals.ts";
-import { createHandler } from "./http/handler.ts";
-import { Address } from "./http/listen.ts";
-import { heldLog } from "./logging/held.ts";
+} from "./agent/builtins/kernel.ts";
+import { Rtk } from "./agent/tools/rtk.ts";
+import { firstRoots } from "./apps/studios/brings.ts";
+import { clearBuilds } from "./apps/studios/builds.ts";
+import { StudioHost } from "./apps/studios/host.ts";
+import { restingAfter } from "./apps/studios/rest.ts";
+import { heldLog } from "./base/logging/held.ts";
 import {
   createLogger,
   type Logger,
   type LogLevel,
   silentLogger,
-} from "./logging/logger.ts";
-import { Backups } from "./machine/backups.ts";
-import { LoadHistory } from "./machine/load.ts";
-import { ownLoginStart } from "./machine/login-start.ts";
-import { Updates } from "./machine/updates.ts";
-import { countsTo, Media } from "./media/media.ts";
-import { PreferencesStore } from "./preferences/store.ts";
-import { PromptShelf } from "./prompts/saved.ts";
-import { smallModelChoices } from "./providers/background.ts";
-import { createEchoProvider } from "./providers/echo.ts";
-import { ExtraModelChoice } from "./providers/extra-models.ts";
-import { ProviderHost } from "./providers/host.ts";
-import {
-  followConnections,
-  offerNewVersions,
-  prunePicker,
-} from "./providers/picker.ts";
-import { openScheduler } from "./scheduler.ts";
-import { createStubProvider } from "./scripted/provider.ts";
-import { SecretStore } from "./secrets/store.ts";
-import { DEFAULT_PORT, originAt } from "./shared/address.ts";
-import { inBackground } from "./shared/in-background.ts";
-import { openShown } from "./shown.ts";
+} from "./base/logging/logger.ts";
+import { PreferencesStore } from "./base/preferences/store.ts";
+import { PromptShelf } from "./base/prompts/saved.ts";
+import { SecretStore } from "./base/secrets/store.ts";
+import { DEFAULT_PORT, originAt } from "./base/shared/address.ts";
+import { inBackground } from "./base/shared/in-background.ts";
 import {
   dataUserHome,
   emptyStaging,
@@ -73,17 +39,51 @@ import {
   resolveDataFolder,
   resolveHome,
   writePrivateFile,
-} from "./storage/home.ts";
-import { openDataFolder } from "./storage/layout.ts";
-import { acquireLock } from "./storage/lock.ts";
-import { webIsOn } from "./storage/web-switch.ts";
-import { firstRoots } from "./studios/brings.ts";
-import { clearBuilds } from "./studios/builds.ts";
-import { StudioHost } from "./studios/host.ts";
-import { restingAfter } from "./studios/rest.ts";
-import { Rtk } from "./tools/rtk.ts";
-import { UsageDays } from "./usage/days.ts";
-import { openMeters } from "./usage/open.ts";
+} from "./base/storage/home.ts";
+import { openDataFolder } from "./base/storage/layout.ts";
+import { acquireLock } from "./base/storage/lock.ts";
+import { webIsOn } from "./base/storage/web-switch.ts";
+import { findNativePicker } from "./computer/files/native-picker.ts";
+import { findPathOpener } from "./computer/files/open-path.ts";
+import { Terminals } from "./computer/files/terminals.ts";
+import { Backups } from "./computer/machine/backups.ts";
+import { LoadHistory } from "./computer/machine/load.ts";
+import { ownLoginStart } from "./computer/machine/login-start.ts";
+import { Updates } from "./computer/machine/updates.ts";
+import { ActivityLog } from "./conversation/activity-log.ts";
+import { sweepArchives } from "./conversation/archive-sweep.ts";
+import { followed } from "./conversation/followed.ts";
+import { ConversationHost } from "./conversation/host.ts";
+import type { CoreOptions, Discovery, RunningCore } from "./core-types.ts";
+import { createHandler } from "./http/handler.ts";
+import { Address } from "./http/listen.ts";
+import { CLAUDE_CODE } from "./models/claude-code/models.ts";
+import {
+  followAccount,
+  followMode,
+  openClaudeCode,
+} from "./models/claude-code/open.ts";
+import { PlanWatch } from "./models/claude-code/plan-watch.ts";
+import { countsTo, Media } from "./models/media/media.ts";
+import { smallModelChoices } from "./models/providers/background.ts";
+import { createEchoProvider } from "./models/providers/echo.ts";
+import { ExtraModelChoice } from "./models/providers/extra-models.ts";
+import { ProviderHost } from "./models/providers/host.ts";
+import {
+  followConnections,
+  offerNewVersions,
+  prunePicker,
+} from "./models/providers/picker.ts";
+import { createStubProvider } from "./models/scripted/provider.ts";
+import { UsageDays } from "./models/usage/days.ts";
+import { openMeters } from "./models/usage/open.ts";
+import { Auth, sessionCookieName } from "./safety/auth/auth.ts";
+import { openFence } from "./safety/fence/fence.ts";
+import { guard } from "./safety/fence/guard.ts";
+import { room } from "./safety/fence/room.ts";
+import { Shares } from "./safety/fence/shares.ts";
+import { openScheduler } from "./scheduler.ts";
+import { openShown } from "./shown.ts";
 
 export type { CoreOptions, Discovery, RunningCore } from "./core-types.ts";
 

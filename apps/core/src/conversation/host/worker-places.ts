@@ -5,12 +5,12 @@ import {
   type Checkout,
   devWorktree,
   syncDev,
-} from "../../worktrees/checkouts.ts";
+} from "../../computer/worktrees/checkouts.ts";
 import {
   endTurn,
   takeFreeTurn,
   takeTurn,
-} from "../../worktrees/folder-lock.ts";
+} from "../../computer/worktrees/folder-lock.ts";
 import {
   besides,
   bringIn,
@@ -18,7 +18,7 @@ import {
   isOwn,
   openTree,
   ownTree,
-} from "../../worktrees/worker-trees.ts";
+} from "../../computer/worktrees/worker-trees.ts";
 import { HostPart } from "./part.ts";
 
 export class WorkerPlaces extends HostPart {

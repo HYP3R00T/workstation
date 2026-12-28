@@ -1,9 +1,9 @@
 // How the children agents start share this machine: only so many answer at once, and one that reaches its limit of time or
 // tokens is stopped. A child waits here before its message is sent, so a queued one is just a conversation with nothing
 // running. Who runs is read from the task graph, so nothing has to be given back when a child ends.
-import type { ConversationId } from "../../engine/durable.ts";
-import { room } from "../../fence/room.ts";
-import { inBackground } from "../../shared/in-background.ts";
+import { inBackground } from "../../base/shared/in-background.ts";
+import type { ConversationId } from "../../models/engine/durable.ts";
+import { room } from "../../safety/fence/room.ts";
 import { context, HostPart } from "./part.ts";
 
 /** How often the running children are held against their limits. */

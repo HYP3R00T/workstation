@@ -13,19 +13,23 @@ import {
   type Project,
   type TryHook,
 } from "@workstation/protocol";
-import type { Hook } from "../../hooks/file.ts";
-import { type Effects, type HookInput, runHook } from "../../hooks/run.ts";
+import type { Hook } from "../../agent/hooks/file.ts";
+import {
+  type Effects,
+  type HookInput,
+  runHook,
+} from "../../agent/hooks/run.ts";
 import {
   type FoundHook,
   type HookPlace,
   hookName,
   nearestOf,
-} from "../../hooks/service.ts";
-import { maskSecrets } from "../../secrets/store.ts";
-import { messageOf } from "../../shared/errors.ts";
-import { isCallOf } from "../../shared/renamed-tools.ts";
-import { switchAt } from "../../shared/switches.ts";
-import { WorkspaceError } from "../../shared/workspace-error.ts";
+} from "../../agent/hooks/service.ts";
+import { maskSecrets } from "../../base/secrets/store.ts";
+import { messageOf } from "../../base/shared/errors.ts";
+import { isCallOf } from "../../base/shared/renamed-tools.ts";
+import { switchAt } from "../../base/shared/switches.ts";
+import { WorkspaceError } from "../../base/shared/workspace-error.ts";
 import { folderFor, projectOf } from "../workspace.ts";
 import { argumentsOf, type Step, stepsIn } from "./hook-steps.ts";
 import { HostPart } from "./part.ts";
@@ -79,7 +83,7 @@ export class OwnerHooks extends HostPart {
     tool?: string,
     args?: unknown,
   ): Promise<(FoundHook & { hook: Hook })[]> {
-    // Claude Code has hooks of its own (claude-code/own-hooks.ts); these are for pi, which has none.
+    // Claude Code has hooks of its own (models/claude-code/own-hooks.ts); these are for pi, which has none.
     if (this.env.claude?.mode.claude === true) return [];
     const found = await this.env.hooks.scan(this.#place(id, cwd));
     return this.#running(found, this.#levels(id, cwd)).filter(

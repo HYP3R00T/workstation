@@ -2,7 +2,7 @@
 // kept as files the owner can open, edit and version, and that Workstation's upgrades never overwrite.
 //
 //   persona.md     her name (frontmatter) and her voice, personality and focus, one `## ` section each
-//   operating.md   how she works: a copy of the built-in profile (profiles/athena.md), frontmatter and all
+//   operating.md   how she works: a copy of the built-in profile (agent/profiles/athena.md), frontmatter and all
 //   notes.md       the facts she keeps, one bullet each, in her prompt on every turn (src/conversation/notes-file.ts)
 //   topics/*.md    details she reads when a task needs them
 //
@@ -20,10 +20,10 @@ import type {
   CoordinatorProfile,
   InstructionSection,
 } from "@workstation/protocol";
-import { fenced } from "../fence/fence.ts";
-import { readOpen } from "../fence/guard.ts";
-import { profileFile } from "../profiles/profiles.ts";
-import { parseFrontmatter } from "../skills/frontmatter.ts";
+import { profileFile } from "../agent/profiles/profiles.ts";
+import { parseFrontmatter } from "../agent/skills/frontmatter.ts";
+import { fenced } from "../safety/fence/fence.ts";
+import { readOpen } from "../safety/fence/guard.ts";
 import { folderName } from "./folders.ts";
 
 /** Her folder in the owner's folder. */

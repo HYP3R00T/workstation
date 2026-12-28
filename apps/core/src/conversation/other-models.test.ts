@@ -10,7 +10,7 @@ import {
   type FauxResponseFactory,
   fauxAssistantMessage,
   fauxToolCall,
-} from "../engine/ai-faux.ts";
+} from "../models/engine/ai-faux.ts";
 import { until } from "../testing/helpers.ts";
 import { keysFor, paidProvider } from "../testing/paid-provider.ts";
 import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";

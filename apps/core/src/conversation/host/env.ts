@@ -1,25 +1,25 @@
 // What the pieces of the host share and never change: Durable, the models, the tool catalog and the preferences.
 import { dirname, join } from "node:path";
 import type { ModelRef } from "@workstation/protocol";
-import { AgentService } from "../../agents/service.ts";
-import { Computers } from "../../computers/computers.ts";
-import type { Models } from "../../engine/ai.ts";
-import type { Harness } from "../../engine/durable.ts";
-import type { ImageProcessor } from "../../engine/durable-tools.ts";
-import { HookService } from "../../hooks/service.ts";
-import type { Logger } from "../../logging/logger.ts";
-import type { BackgroundChoice } from "../../providers/background.ts";
-import type { ExtraModelChoice } from "../../providers/extra-models.ts";
-import type { SecretStore } from "../../secrets/store.ts";
-import { SkillService } from "../../skills/service.ts";
-import { resolveHome } from "../../storage/home.ts";
-import { RunRecord } from "../../storage/run-record.ts";
-import { Yeses } from "../../storage/yeses.ts";
-import { Tasks } from "../../tasks/tasks.ts";
-import type { ToolCatalog } from "../../tools/catalog.ts";
-import { MadeTools } from "../../tools/made/service.ts";
-import { McpServers } from "../../tools/server/service.ts";
-import type { Spending } from "../../usage/spending.ts";
+import { AgentService } from "../../agent/agents/service.ts";
+import { HookService } from "../../agent/hooks/service.ts";
+import { SkillService } from "../../agent/skills/service.ts";
+import { Tasks } from "../../agent/tasks/tasks.ts";
+import type { ToolCatalog } from "../../agent/tools/catalog.ts";
+import { MadeTools } from "../../agent/tools/made/service.ts";
+import { McpServers } from "../../agent/tools/server/service.ts";
+import type { Logger } from "../../base/logging/logger.ts";
+import type { SecretStore } from "../../base/secrets/store.ts";
+import { resolveHome } from "../../base/storage/home.ts";
+import { RunRecord } from "../../base/storage/run-record.ts";
+import { Yeses } from "../../base/storage/yeses.ts";
+import { Computers } from "../../computer/computers/computers.ts";
+import type { Models } from "../../models/engine/ai.ts";
+import type { Harness } from "../../models/engine/durable.ts";
+import type { ImageProcessor } from "../../models/engine/durable-tools.ts";
+import type { BackgroundChoice } from "../../models/providers/background.ts";
+import type { ExtraModelChoice } from "../../models/providers/extra-models.ts";
+import type { Spending } from "../../models/usage/spending.ts";
 import {
   type ConversationOptions,
   DEFAULT_RUN,

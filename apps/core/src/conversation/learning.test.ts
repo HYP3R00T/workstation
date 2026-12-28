@@ -10,7 +10,7 @@ import type {
   Proposal,
 } from "@workstation/protocol";
 import { test } from "vitest";
-import { admin } from "../builtins/admin/ops.ts";
+import { admin } from "../agent/builtins/admin/ops.ts";
 import { allItems, until } from "../testing/helpers.ts";
 import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";
 import { ownerAsked } from "./host/proposals.ts";

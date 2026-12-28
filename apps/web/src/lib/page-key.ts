@@ -1,5 +1,5 @@
 // The key that shows Core a change comes from this page. The sign-in's cookie goes to every port of this computer, so
-// also to a page an agent serves; this key is kept for this address only (auth/auth.ts in Core).
+// also to a page an agent serves; this key is kept for this address only (safety/auth/auth.ts in Core).
 import type { PageKey, Session } from "@workstation/protocol";
 import { PAGE_KEY, PAGE_KEY_PATH } from "@workstation/protocol/names";
 

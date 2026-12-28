@@ -8,23 +8,23 @@ import type {
   MadeTool,
   ServiceInfo,
 } from "@workstation/protocol";
-import { readOpen } from "../../fence/guard.ts";
-import { given } from "../../shared/given.ts";
+import { parseFrontmatter } from "../../agent/skills/frontmatter.ts";
+import {
+  type MadeToolFile,
+  parseTool,
+  TOOL_NAME,
+} from "../../agent/tools/made/file.ts";
+import { parseServer } from "../../agent/tools/server/file.ts";
+import { SERVICES, serviceFile } from "../../agent/tools/server/services.ts";
+import { given } from "../../base/shared/given.ts";
 import {
   ownerPlaces,
   type Place,
   type PlaceKind,
   projectPlaces,
-} from "../../shared/places.ts";
-import { WorkspaceError } from "../../shared/workspace-error.ts";
-import { parseFrontmatter } from "../../skills/frontmatter.ts";
-import {
-  type MadeToolFile,
-  parseTool,
-  TOOL_NAME,
-} from "../../tools/made/file.ts";
-import { parseServer } from "../../tools/server/file.ts";
-import { SERVICES, serviceFile } from "../../tools/server/services.ts";
+} from "../../base/shared/places.ts";
+import { WorkspaceError } from "../../base/shared/workspace-error.ts";
+import { readOpen } from "../../safety/fence/guard.ts";
 import { projectOf } from "../workspace.ts";
 import { HostPart } from "./part.ts";
 

@@ -8,12 +8,12 @@ import {
   SignInConnection,
   SwitchConnection,
 } from "@workstation/protocol";
-import { signedInAs } from "../../auth/auth.ts";
-import type { AddCommand } from "../../claude-code/add-command.ts";
-import { pluginList } from "../../claude-code/plugin-list.ts";
+import { pluginKey } from "../../base/shared/plugins.ts";
 import { placeFor } from "../../conversation/host/claude-place.ts";
 import { changed } from "../../conversation/host/recording.ts";
-import { pluginKey } from "../../shared/plugins.ts";
+import type { AddCommand } from "../../models/claude-code/add-command.ts";
+import { pluginList } from "../../models/claude-code/plugin-list.ts";
+import { signedInAs } from "../../safety/auth/auth.ts";
 import type { Api } from "../router.ts";
 
 /** Without its settings, which can hold keys. */

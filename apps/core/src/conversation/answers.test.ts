@@ -15,8 +15,8 @@ import type {
   UsageSummary,
 } from "@workstation/protocol";
 import { test } from "vitest";
-import { makeBackup } from "../lifecycle/backup.ts";
-import type { AnswerRow } from "../storage/answers.ts";
+import type { AnswerRow } from "../base/storage/answers.ts";
+import { makeBackup } from "../install/lifecycle/backup.ts";
 import { until } from "../testing/helpers.ts";
 import { scriptedCore } from "../testing/scripted-core.ts";
 

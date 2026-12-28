@@ -4,10 +4,10 @@ import { readdir, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import type { FolderListing } from "@workstation/protocol";
-import { realSync } from "../fence/guard.ts";
-import { whyNever } from "../fence/reach.ts";
-import { startsIn } from "../fence/starts.ts";
-import { WorkspaceError } from "../shared/workspace-error.ts";
+import { WorkspaceError } from "../base/shared/workspace-error.ts";
+import { realSync } from "../safety/fence/guard.ts";
+import { whyNever } from "../safety/fence/reach.ts";
+import { startsIn } from "../safety/fence/starts.ts";
 
 /** Expands `~`, makes the path absolute and checks it is a folder Core can see. */
 async function checkFolder(folder: string): Promise<string> {

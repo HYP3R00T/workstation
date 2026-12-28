@@ -20,7 +20,7 @@ Workstation is a layer over the program that answers, Claude Code or pi. **What 
 
 A plugin is a package: skills, commands, agents, MCP servers and hooks in one folder. Claude Code's way was taken over for both programs in place of one of our own.
 
-- **Claude Code installs them, in its usual folder.** Core asks it which there are and which are on (`program.ts`), and reads their files where they lie (`shared/plugins.ts`). There is no copy, so an update counts for both programs.
+- **Claude Code installs them, in its usual folder.** Core asks it which there are and which are on (`program.ts`), and reads their files where they lie (`base/shared/plugins.ts`). There is no copy, so an update counts for both programs.
 - **On or off as a whole,** as `plugin:<id>` beside the tools' switches, for the computer and for a project. A part has no switch, because the parts are made to work together. What the owner installed by itself has its own.
 - **A part goes by its plugin's name:** `egm:egm-style`. So no plugin can take the place of a skill of the owner's.
 - **On pi its MCP servers wait for a yes,** as every server does ([MCP servers](agents.md#mcp-servers)). Its hooks do not run there: they are written for Claude Code.
@@ -42,7 +42,7 @@ There is no second kind on Claude Code. Those in `~/.claude/settings.json` run i
 
 The fence is put round a command by a hook of Core's. Of two hooks that change one command, Claude Code takes the one that ends last, so a hook of the owner's could take the fence off without meaning to. At a step, therefore, only hooks that run a command are taken over, and they may stop the step or say something, not rewrite it (`hook-keeper.mjs`). **A plugin's hooks are not held this way:** Claude Code reads them itself. A plugin with a hook that rewrites commands can take the fence off, so install only plugins you trust.
 
-**rtk needs no hook here.** Its setup for Claude Code adds one that rewrites commands, which is taken out like any other rewrite and does no harm. Core asks `rtk rewrite` itself before each command in front (`tools/rtk.ts`), on Claude Code and on pi, while rtk is installed and Preferences › Tools › Shorter command output is on. What rtk leaves out it keeps in `~/.cache/rtk`, which commands in the fence can write, so `rtk recall` works there. A sandbox has a store of its own. `rtk gain` in the owner's terminal counts only what ran outside Workstation, as rtk keeps that elsewhere.
+**rtk needs no hook here.** Its setup for Claude Code adds one that rewrites commands, which is taken out like any other rewrite and does no harm. Core asks `rtk rewrite` itself before each command in front (`agent/tools/rtk.ts`), on Claude Code and on pi, while rtk is installed and Preferences › Tools › Shorter command output is on. What rtk leaves out it keeps in `~/.cache/rtk`, which commands in the fence can write, so `rtk recall` works there. A sandbox has a store of its own. `rtk gain` in the owner's terminal counts only what ran outside Workstation, as rtk keeps that elsewhere.
 
 ## MCP servers
 

@@ -1,7 +1,7 @@
 // The engines for sound, and dictation: sound in the body, and what was said back. Reading aloud is the
 // other way round.
 import { SaveEngine, SpeakText, UseEngine } from "@workstation/protocol";
-import { RequestError } from "../../shared/errors.ts";
+import { RequestError } from "../../base/shared/errors.ts";
 import type { Api } from "../router.ts";
 
 /** Half an hour of what the message box records. */

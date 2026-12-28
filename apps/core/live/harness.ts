@@ -19,10 +19,10 @@ import type {
   UsageSummary,
   Workspace,
 } from "@workstation/protocol";
+import { silentLogger } from "../src/base/logging/logger.ts";
+import { NoBrowser, withPage } from "../src/computer/machine/chromium.ts";
 import { type RunningCore, startCore } from "../src/core.ts";
-import type { Provider } from "../src/engine/ai.ts";
-import { silentLogger } from "../src/logging/logger.ts";
-import { NoBrowser, withPage } from "../src/machine/chromium.ts";
+import type { Provider } from "../src/models/engine/ai.ts";
 import { allItems, assistantText, signIn } from "../src/testing/helpers.ts";
 import { keysFor } from "../src/testing/paid-provider.ts";
 

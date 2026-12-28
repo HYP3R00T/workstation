@@ -1,5 +1,5 @@
 // What people ask for in their own words, and what an agent should reach for. The search for abilities is checked on
-// it with every test run (builtins/abilities/requests.test.ts), and a real model on demand (live/requests.live.ts).
+// it with every test run (agent/builtins/abilities/requests.test.ts), and a real model on demand (live/requests.live.ts).
 
 export type Request = {
   /** The owner's words. */

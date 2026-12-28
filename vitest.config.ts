@@ -11,8 +11,8 @@ const at = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
 /** They make whole versions of the app, a Node in each: too much for /tmp, which is in memory. */
 const LONG = [
-  "src/lifecycle/{update,update-*,back-*,release-update,restore}.test.ts",
-  "src/pack/pack.test.ts",
+  "src/install/lifecycle/{update,update-*,back-*,release-update,restore}.test.ts",
+  "src/install/pack/pack.test.ts",
 ];
 const onDisk = process.env.TMPDIR ?? join(homedir(), ".cache/ws-tests");
 mkdirSync(onDisk, { recursive: true });
@@ -58,8 +58,8 @@ export default defineConfig({
           env,
           root: at("apps/core"),
           include: ["{src,live}/**/*.test.ts"],
-          // Tests that a new studio starts with: src/studios/template.test.ts runs them, as its maker does.
-          exclude: ["src/studios/template/**", ...LONG],
+          // Tests that a new studio starts with: src/apps/studios/template.test.ts runs them, as its maker does.
+          exclude: ["src/apps/studios/template/**", ...LONG],
         },
       },
       {

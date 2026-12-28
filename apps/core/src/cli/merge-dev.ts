@@ -5,7 +5,7 @@
 //   node apps/core/src/cli/merge-dev.ts [--repo <development folder>] [--home <machine folder>] [--work <ledger row>]
 //                             [--commit <commit> [--update]]
 //
-// Only committed work on dev is merged, with one commit more that gives it its version (lifecycle/raise-version.ts), and what the owner runs does not change: `workstation update` does that. With
+// Only committed work on dev is merged, with one commit more that gives it its version (install/lifecycle/raise-version.ts), and what the owner runs does not change: `workstation update` does that. With
 // --commit nothing is merged unless dev is at that commit, and with --update what the owner runs moves to the merge when
 // that holds exactly what the commit does: their yes was to that.
 //
@@ -33,18 +33,18 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { realSync } from "../fence/guard.ts";
-import { holdReach } from "../fence/reach.ts";
-import { oneAtATime } from "../lifecycle/lock.ts";
-import { raiseVersion } from "../lifecycle/raise-version.ts";
+import { resolveHome } from "../base/storage/home.ts";
+import { oneAtATime } from "../install/lifecycle/lock.ts";
+import { raiseVersion } from "../install/lifecycle/raise-version.ts";
 import {
   fenceFor,
   git,
   inFence,
   type Outcome,
   tail,
-} from "../lifecycle/swap.ts";
-import { resolveHome } from "../storage/home.ts";
+} from "../install/lifecycle/swap.ts";
+import { realSync } from "../safety/fence/guard.ts";
+import { holdReach } from "../safety/fence/reach.ts";
 
 const DEV_BRANCH = "dev";
 /** What the owner said yes to, with the commit of its version. */

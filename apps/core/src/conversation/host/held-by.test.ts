@@ -1,11 +1,11 @@
 // Each guard is told by its own words, taken here from the guards themselves, so that a new wording is noticed.
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { notForHelpers, notForYou } from "../../claude-code/notes.ts";
-import { whyStopped } from "../../engine/fenced-env.ts";
-import { fenceState } from "../../fence/fence.ts";
-import { NotForAgents } from "../../fence/guard.ts";
-import { whyReadOnly } from "../../fence/reach.ts";
+import { notForHelpers, notForYou } from "../../models/claude-code/notes.ts";
+import { whyStopped } from "../../models/engine/fenced-env.ts";
+import { fenceState } from "../../safety/fence/fence.ts";
+import { NotForAgents } from "../../safety/fence/guard.ts";
+import { whyReadOnly } from "../../safety/fence/reach.ts";
 import { heldBy } from "./held-by.ts";
 
 test("what held a step back is told from what the guard says", () => {

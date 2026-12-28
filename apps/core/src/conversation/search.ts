@@ -4,11 +4,11 @@
 // last one. See docs/designs/athena-and-projects.md.
 import { DatabaseSync } from "node:sqlite";
 import type { FoundLine } from "@workstation/protocol";
-import { Meaning } from "../search/meaning.ts";
-import { MeaningModel } from "../search/model.ts";
-import { Pages } from "../search/pages.ts";
-import { type Row, together, Vectors } from "../search/vectors.ts";
-import { queries, SNIPPET } from "../shared/search-words.ts";
+import { queries, SNIPPET } from "../base/shared/search-words.ts";
+import { Meaning } from "../computer/search/meaning.ts";
+import { MeaningModel } from "../computer/search/model.ts";
+import { Pages } from "../computer/search/pages.ts";
+import { type Row, together, Vectors } from "../computer/search/vectors.ts";
 
 type TranscriptLine = {
   id: number;

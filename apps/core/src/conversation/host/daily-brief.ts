@@ -3,10 +3,10 @@
 import { randomUUID } from "node:crypto";
 import type { DailyBrief as Brief, Workspace } from "@workstation/protocol";
 import { z } from "zod";
-import { pullsOf } from "../../files/git-home.ts";
-import { prompts } from "../../prompts/registry.ts";
-import { maskSecrets } from "../../secrets/store.ts";
-import { given } from "../../shared/given.ts";
+import { prompts } from "../../base/prompts/registry.ts";
+import { maskSecrets } from "../../base/secrets/store.ts";
+import { given } from "../../base/shared/given.ts";
+import { pullsOf } from "../../computer/files/git-home.ts";
 import { briefing } from "../briefing.ts";
 import { HostPart } from "./part.ts";
 

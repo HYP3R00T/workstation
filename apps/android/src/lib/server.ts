@@ -1,5 +1,5 @@
 // The computer this phone is signed in to, and requests to its Core. The sign-in itself is a cookie, which Android keeps
-// for the app; the key beside it goes with every change (apps/core/src/auth/auth.ts).
+// for the app; the key beside it goes with every change (apps/core/src/safety/auth/auth.ts).
 
 import type {
   AskedSignIn,

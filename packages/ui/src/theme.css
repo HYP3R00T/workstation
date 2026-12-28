@@ -1,6 +1,6 @@
 /*
  * The app's theme tokens as Tailwind colours, radii and fonts, and its `dark` variant: shared by the app's own build
- * and the build Core makes of each studio's screens (apps/core/src/studios/styles.ts), so a studio's classes mean the
+ * and the build Core makes of each studio's screens (apps/core/src/apps/studios/styles.ts), so a studio's classes mean the
  * same as the app's. The values themselves (--primary, --radius, ...) are set by the app.
  */
 @custom-variant dark (&:is(.dark *));

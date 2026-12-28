@@ -11,7 +11,7 @@ import {
   SetSkills,
   SetTools,
 } from "@workstation/protocol";
-import { RequestError } from "../../shared/errors.ts";
+import { RequestError } from "../../base/shared/errors.ts";
 import type { Api } from "../router.ts";
 
 export function switchesRoutes({ on, options }: Api): void {

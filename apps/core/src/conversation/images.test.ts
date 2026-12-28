@@ -6,8 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ConversationInfo, Item } from "@workstation/protocol";
 import { afterAll, beforeAll, describe, test } from "vitest";
+import { silentLogger } from "../base/logging/logger.ts";
 import { type RunningCore, startCore } from "../core.ts";
-import { silentLogger } from "../logging/logger.ts";
 import { allItems, assistantText, signIn, until } from "../testing/helpers.ts";
 
 /** A 1x1 red PNG. */

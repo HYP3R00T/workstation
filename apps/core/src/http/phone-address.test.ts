@@ -7,7 +7,7 @@ import {
   keepPhoneAddress,
   phoneAddress,
   phoneOrigin,
-} from "../storage/phone-address.ts";
+} from "../base/storage/phone-address.ts";
 import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";
 
 const PHONE = "https://computer.example.ts.net";

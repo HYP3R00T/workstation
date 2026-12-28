@@ -1,11 +1,20 @@
 // Opens what the host runs on: the tools, Durable over its SQLite file, and the workspace record in it.
 
-import { agentDefs } from "../../agents/use.ts";
+import { agentDefs } from "../../agent/agents/use.ts";
+import { skillsExtension } from "../../agent/skills/skills.ts";
+import {
+  createToolCatalog,
+  type ToolCatalog,
+} from "../../agent/tools/catalog.ts";
+import { Commands } from "../../agent/tools/command/process.ts";
+import type { SecretStore } from "../../base/secrets/store.ts";
+import { given } from "../../base/shared/given.ts";
+import { movedPaths } from "../../base/storage/layout.ts";
 import {
   claudeExtension,
   claudeStepGroup,
-} from "../../claude-code/extension.ts";
-import { CodemodeSandbox } from "../../engine/codemode-sandbox.ts";
+} from "../../models/claude-code/extension.ts";
+import { CodemodeSandbox } from "../../models/engine/codemode-sandbox.ts";
 import {
   createRegistry,
   defineExtension,
@@ -13,21 +22,15 @@ import {
   hook,
   type Report,
   ToolTask,
-} from "../../engine/durable.ts";
-import { durableVersion } from "../../engine/durable-info.ts";
-import { createNodePiImages } from "../../engine/durable-pi-images.ts";
-import { openNodeSqliteStorage } from "../../engine/durable-sqlite.ts";
-import type { ImageProcessor } from "../../engine/durable-tools.ts";
-import { FencedEnv } from "../../engine/fenced-env.ts";
-import { longerCacheExtension } from "../../providers/longer-cache.ts";
-import { providerOptionsExtension } from "../../providers/provider-options.ts";
-import { createStubToolGroup } from "../../scripted/tools.ts";
-import type { SecretStore } from "../../secrets/store.ts";
-import { given } from "../../shared/given.ts";
-import { skillsExtension } from "../../skills/skills.ts";
-import { movedPaths } from "../../storage/layout.ts";
-import { createToolCatalog, type ToolCatalog } from "../../tools/catalog.ts";
-import { Commands } from "../../tools/command/process.ts";
+} from "../../models/engine/durable.ts";
+import { durableVersion } from "../../models/engine/durable-info.ts";
+import { createNodePiImages } from "../../models/engine/durable-pi-images.ts";
+import { openNodeSqliteStorage } from "../../models/engine/durable-sqlite.ts";
+import type { ImageProcessor } from "../../models/engine/durable-tools.ts";
+import { FencedEnv } from "../../models/engine/fenced-env.ts";
+import { longerCacheExtension } from "../../models/providers/longer-cache.ts";
+import { providerOptionsExtension } from "../../models/providers/provider-options.ts";
+import { createStubToolGroup } from "../../models/scripted/tools.ts";
 import { type ConversationOptions, DEFAULT_RUN } from "../options.ts";
 import {
   fromStored,

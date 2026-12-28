@@ -13,7 +13,7 @@ The tool and the skill are the same whether agents run on pi or on Claude Code. 
 
 ## What Core keeps
 
-`artifacts/<id>/` in the owner's folder holds `artifact.json` and for each version its page and picture (`apps/core/src/artifacts/artifacts.ts`).
+`artifacts/<id>/` in the owner's folder holds `artifact.json` and for each version its page and picture (`apps/core/src/apps/artifacts/artifacts.ts`).
 
 - **Which one it is** goes by the file it was read from. The same file is the same artifact, also from another conversation, which it then belongs to. A file that did not change makes no version and is only brought up again.
 - **Where a file may be:** where the conversation works or keeps its files. It must be HTML or Markdown and under 5 MB. The newest 50 versions are kept.
@@ -22,7 +22,7 @@ The tool and the skill are the same whether agents run on pi or on Claude Code. 
 
 ## The page
 
-It runs in a frame as other code of agents does ([Safety](safety.md#the-page)): an origin of its own, no network, no sign-in. Its forms reach its own scripts and send nothing. Core adds one small script, which tells the app what the owner points at and that Escape was pressed (`artifacts/page.ts`). A page that sets no background stands on white, also when the app is dark, since it is its own page and not a part of the app.
+It runs in a frame as other code of agents does ([Safety](safety.md#the-page)): an origin of its own, no network, no sign-in. Its forms reach its own scripts and send nothing. Core adds one small script, which tells the app what the owner points at and that Escape was pressed (`apps/artifacts/page.ts`). A page that sets no background stands on white, also when the app is dark, since it is its own page and not a part of the app.
 
 **A document** is Markdown, kept as the agent wrote it and laid out when it is shown (`documentPage`), light or dark as the app is. HTML in it is text, so no code of an agent's runs, and what it links to opens in the browser. In a page of HTML such a link does nothing: its address could carry out what the page holds.
 

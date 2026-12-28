@@ -1,10 +1,14 @@
 // The scheduler on the running conversations: where a due prompt goes, where an event rule looks, and who hears that a
 // schedule keeps failing.
 import { randomUUID } from "node:crypto";
-import { createLook, Scheduler, scheduleItem } from "./builtins/kernel.ts";
+import {
+  createLook,
+  Scheduler,
+  scheduleItem,
+} from "./agent/builtins/kernel.ts";
+import type { Logger } from "./base/logging/logger.ts";
 import type { ConversationHost } from "./conversation/host.ts";
-import { room } from "./fence/room.ts";
-import type { Logger } from "./logging/logger.ts";
+import { room } from "./safety/fence/room.ts";
 
 export function openScheduler(
   path: string,

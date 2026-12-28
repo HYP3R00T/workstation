@@ -38,7 +38,7 @@ A coordinator's page and a project's settings show the whole prompt live, each p
 
 With `background` the command becomes a task of the conversation, so it is in Activity with Stop, and the call returns at once. `commands` lists, reads and stops them. When one ends by itself or by its time limit the agent gets a message with the last lines, unless it was waiting for it. Stopping one tells nobody.
 
-The process belongs to Core (`tools/command/process.ts`): the task only sleeps until it ends. Each group has a small watcher that holds a pipe from Core, so the group ends with Core even when Core is killed. A restart does not start a command again. A helper's commands end with its answer, and a conversation's when it is archived or deleted.
+The process belongs to Core (`agent/tools/command/process.ts`): the task only sleeps until it ends. Each group has a small watcher that holds a pipe from Core, so the group ends with Core even when Core is killed. A restart does not start a command again. A helper's commands end with its answer, and a conversation's when it is archived or deleted.
 
 Output is kept in `~/.workstation/core/commands` for a week, the newest 5 to 10 MB of each. Secrets are masked in what the agent reads, not in those files.
 
@@ -50,7 +50,7 @@ A folder counts with everything in it, but hidden files, `node_modules` and `__p
 
 ## Schedules
 
-A schedule sends its prompt at a time, on a repeat, or on an event, into a conversation or a new one each time (`builtins/schedule`). The Schedules page and the `schedule` tool use the same store.
+A schedule sends its prompt at a time, on a repeat, or on an event, into a conversation or a new one each time (`agent/builtins/schedule`). The Schedules page and the `schedule` tool use the same store.
 
 An event is a new file in a folder, or a new issue, pull request, comment by someone else or failed check in a project's GitHub repository, or new mail. Core looks for it: in a folder every 30 seconds, on GitHub and in the mail every five minutes, on GitHub through the owner's `gh`. A schedule remembers what it has seen, and what was there when it was made is not news. The prompt gets a list of what is new, all of it in one run. A file that is still being written waits for the next look. Nothing listens for calls from outside.
 
@@ -62,7 +62,7 @@ A schedule fails when it cannot start, cannot look, or its run ends with an erro
 
 ## Traces
 
-A run's trace is every model request and tool call of it, with its time, tokens and result size. It is read from the conversation's stored entries (`engine/trace.ts`), so nothing extra is recorded and old runs can be read too. The chart button under an answer and beside an Activity row opens it.
+A run's trace is every model request and tool call of it, with its time, tokens and result size. It is read from the conversation's stored entries (`models/engine/trace.ts`), so nothing extra is recorded and old runs can be read too. The chart button under an answer and beside an Activity row opens it.
 
 The `trace` tool gives an agent the same, with recent activity, errors, the record of what ran ([Safety](safety.md)), and what failed, was refused or was asked of the owner ([Answers and history](answers-and-history.md)). An agent sees its project's conversations, one outside every project sees itself and the workers it started, and Athena sees all.
 
@@ -84,10 +84,10 @@ The words are checked in code first (`conversation/habits.ts`). Only what that p
 
 `web_search`, `web_fetch` and `browser` are on by default and switched like any tool. What they bring back stands in an `<outside>` envelope that names its source and says it gives no orders.
 
-- **Search** asks its sources in turn (`builtins/web/search.ts`): a provider whose key is saved as a secret, then DuckDuckGo, then Marginalia and Wikipedia, whose interfaces are open to programs. A source that blocks or fails is named in the answer, so a blocked search never reads as "nothing found". Core does not pretend to be a person to get around a block.
-- **Reading** gives a page's text. A page that is empty without its scripts is opened in the headless browser first. PDF and Office files come as text, read in a thread with limits of its own (`files/documents`), so a hostile file cannot take Core down. The `read` tool uses the same reader.
-- **The browser** (`builtins/browser`, `machine/chromium.ts`) has an empty profile, never the owner's. Each conversation has one page (`machine/pages.ts`), which stays open between turns and closes after ten quiet minutes. It may use 1.5 GB where systemd can enforce that and downloads nothing. At most two are open at once: a third closes the one longest unused. The agent reads the page as short lines with a ref for each thing it can use, and after its steps only what changed (`packages/protocol/src/in-page.js`, `machine/page-view.ts`). It is also told of console errors, failed requests, and what a program can see is broken: controls that overlap, a page wider than its window, words cut off, pictures that did not load. `in-page.js` runs in a script world of its own, so the page cannot tamper with it. `studio_screen` reads studios' screens in the same way.
-- **Pointing at things.** The Browser beside the chat shows that page live, as pictures Chromium sends whenever it changes, and the person can use it too, also while the agent works. With pointing on, the thing under the pointer is outlined and named; a press picks it, more presses pick more, and a drag marks an area. What they picked shows over the message box and goes with the next message: its path, words, size and styles, a picture with its surroundings, and its component and source file where the dev server tells (React, Vue, Svelte). The agent later asks for a picture of the same part and gets two, before and after, which the chat shows side by side (`machine/page-pick.ts`). Studio screens and widgets are picked in the same way inside their frames (`in-page-pick.js`), without a picture, and there pointing ends after one pick. The page's words stay marked as outside content. A page the person watches is not closed for being quiet, and a sign-in they do there stays for the agent until the page closes.
+- **Search** asks its sources in turn (`agent/builtins/web/search.ts`): a provider whose key is saved as a secret, then DuckDuckGo, then Marginalia and Wikipedia, whose interfaces are open to programs. A source that blocks or fails is named in the answer, so a blocked search never reads as "nothing found". Core does not pretend to be a person to get around a block.
+- **Reading** gives a page's text. A page that is empty without its scripts is opened in the headless browser first. PDF and Office files come as text, read in a thread with limits of its own (`computer/files/documents`), so a hostile file cannot take Core down. The `read` tool uses the same reader.
+- **The browser** (`agent/builtins/browser`, `computer/machine/chromium.ts`) has an empty profile, never the owner's. Each conversation has one page (`computer/machine/pages.ts`), which stays open between turns and closes after ten quiet minutes. It may use 1.5 GB where systemd can enforce that and downloads nothing. At most two are open at once: a third closes the one longest unused. The agent reads the page as short lines with a ref for each thing it can use, and after its steps only what changed (`packages/protocol/src/in-page.js`, `computer/machine/page-view.ts`). It is also told of console errors, failed requests, and what a program can see is broken: controls that overlap, a page wider than its window, words cut off, pictures that did not load. `in-page.js` runs in a script world of its own, so the page cannot tamper with it. `studio_screen` reads studios' screens in the same way.
+- **Pointing at things.** The Browser beside the chat shows that page live, as pictures Chromium sends whenever it changes, and the person can use it too, also while the agent works. With pointing on, the thing under the pointer is outlined and named; a press picks it, more presses pick more, and a drag marks an area. What they picked shows over the message box and goes with the next message: its path, words, size and styles, a picture with its surroundings, and its component and source file where the dev server tells (React, Vue, Svelte). The agent later asks for a picture of the same part and gets two, before and after, which the chat shows side by side (`computer/machine/page-pick.ts`). Studio screens and widgets are picked in the same way inside their frames (`in-page-pick.js`), without a picture, and there pointing ends after one pick. The page's words stay marked as outside content. A page the person watches is not closed for being quiet, and a sign-in they do there stays for the agent until the page closes.
 
 ### Why our own browser
 
@@ -109,7 +109,7 @@ Both are good, and both can use the installed Chromium. We kept ours because it 
 
 ## Undo
 
-Core looks at the folder before and after each tool that can change files (`write`, `edit`, `bash`, `generate_image`; a tool group names its own in `changes`), so what a call changed is known whatever a command did. The card under an answer opens the list: each file's lines, undo for one or all, and do it again. The code is `files/snapshots.ts`, `conversation/changes.ts` and `conversation/host/changes.ts`.
+Core looks at the folder before and after each tool that can change files (`write`, `edit`, `bash`, `generate_image`; a tool group names its own in `changes`), so what a call changed is known whatever a command did. The card under an answer opens the list: each file's lines, undo for one or all, and do it again. The code is `computer/files/snapshots.ts`, `conversation/changes.ts` and `conversation/host/changes.ts`.
 
 - A folder's copies are in a git store of Workstation's own, `~/.workstation/restore/`, for two weeks. The project's repository, index and branches are never written, and a folder without git works too.
 - A file is put back only while it is exactly as the agent left it. One that someone changed since, or between two calls, stays, and the list says so. Something the person saves while a command is running cannot be told from the command's work, so nothing is undone before the list was shown, and an undo can itself be undone.
@@ -147,7 +147,7 @@ Files are looked for in the places below, then in `.claude/agents` and the agent
 
 ## Places
 
-Skills, personas (agent files), hooks, tools and MCP servers (`mcp`) are looked for in the same places, nearest first (`shared/places.ts`):
+Skills, personas (agent files), hooks, tools and MCP servers (`mcp`) are looked for in the same places, nearest first (`base/shared/places.ts`):
 
 1. `.agents/<kind>` in the project's folder and its parents up to the repository's root. In a studio's folder its own `<kind>` folder counts as well, whether or not the studio is on: a studio that is on and names the folder in `studio.json` brings it to every project.
 2. `<kind>` in the owner's folder, for every project.
@@ -157,7 +157,7 @@ Of two with one name the nearest is used. The interface marks it as replacing th
 
 ## Tools from files
 
-A file in `tools/` is a tool: a few fields, its inputs and a script in bash, node or python, or steps (`tools/made/file.ts` has the format). It is offered as Workstation's own tools are, with the same switches, and needs no restart: the files are read before each answer (`tools/made/service.ts`).
+A file in `tools/` is a tool: a few fields, its inputs and a script in bash, node or python, or steps (`agent/tools/made/file.ts` has the format). It is offered as Workstation's own tools are, with the same switches, and needs no restart: the files are read before each answer (`agent/tools/made/service.ts`).
 
 - **It runs after the owner's yes** to the file exactly as it is, given on a card or in Preferences, Tools. A change in the file, or in a file its script names, waits for a new yes. The yeses are in the machine folder, so another computer asks again. What a script loads in ways its text does not show is not covered.
 - **It can do what an agent's shell can**: it runs inside the same fence, in the conversation's folder, with the project's secrets by name. Its results are masked and cut as any tool's.
@@ -167,9 +167,9 @@ The `make` tool writes, tests, moves and deletes skills, personas and tools (`ho
 
 ### Tools of several steps
 
-With `run: steps` the file has steps in place of a script, each done by an agent, a command or another tool, one after the other (`tools/made/steps.ts`). This is how Workstation does workflows. It is a kind of tool, not a thing beside tools, so the yes, the levels, the switches, search and `make` need nothing new.
+With `run: steps` the file has steps in place of a script, each done by an agent, a command or another tool, one after the other (`agent/tools/made/steps.ts`). This is how Workstation does workflows. It is a kind of tool, not a thing beside tools, so the yes, the levels, the switches, search and `make` need nothing new.
 
-- **A step is a call of the conversation's own tools**, made by the run and owned by it (`tools/made/flow.ts`): `agent`, `bash`, `ask_human` or the tool it names. So a run can do nothing its conversation could not, and hooks, the fence, limits, the record and Stop hold for each step.
+- **A step is a call of the conversation's own tools**, made by the run and owned by it (`agent/tools/made/flow.ts`): `agent`, `bash`, `ask_human` or the tool it names. So a run can do nothing its conversation could not, and hooks, the fence, limits, the record and Stop hold for each step.
 - **Data is handed on as data.** A place such as `{{draft}}` is filled in after a tool's input was read as JSON, and a command has values in its environment, so no text becomes code.
 - **A check sends work back** to an earlier step with what it found, at most as often as the file says. An agent that checks ends with a verdict; without one the work goes back.
 - **Nothing keeps a run but Durable.** It sleeps while a step works. When it wakes, also after a restart, it goes through the steps again from the first, and those that ended give their stored result. The file is kept as it was at the start. A command that a restart cut off may have done its work, so the owner is asked before it runs again, unless its step says `repeat: yes`. Taking back the yes ends a run at its next step.
@@ -183,13 +183,13 @@ This is how they are on pi. Those of Claude Code are its own: [Connections](clau
 
 A file `mcp/<name>.json` is one entry of the `mcpServers` shape other programs share: a program on this computer, or an address. Rajesh had turned MCP down on 2026-12-13 and asked for it on 2026-12-22, for each project and studio, with agents that find, research and add a server on his yes.
 
-- **The yes is for the file and for the tools** the server offered then (`tools/server/service.ts`). When either changes, all its tools wait for a new yes, and the card says which are new, changed or gone. A package without a version can still change inside: the card points that out.
+- **The yes is for the file and for the tools** the server offered then (`agent/tools/server/service.ts`). When either changes, all its tools wait for a new yes, and the card says which are new, changed or gone. A package without a version can still change inside: the card points that out.
 - **Its tools are like any others**, `mcp__<server>__<tool>`, a group with the usual switches, and always found with `abilities`. The prompt only says how many there are.
-- **What it says is a stranger's text.** Each description and answer is introduced as the server's words. An answer is cut at 20 KB and masked. A script gets a tool's data too when the server says its shape, and that shape is part of the yes (`tools/server/data.ts`).
+- **What it says is a stranger's text.** Each description and answer is introduced as the server's words. An answer is cut at 20 KB and masked. A script gets a tool's data too when the server says its shape, and that shape is part of the yes (`agent/tools/server/data.ts`).
 - **It gets little.** A program runs inside the fence, as a studio does, with a short environment and only the secrets its file names as `${NAME}`. It starts at the first call and ends after some minutes without one. Its sign-in is in the machine folder, which agents cannot read, and goes when the yes is taken back.
 - **What it can still do:** a program can read what an agent's shell can read and use the network, and a server on the network keeps what agents send it.
 
-**Ready services** (`tools/server/services.ts`, asked for on 2026-12-22): Gmail, Google Calendar and Drive, GitHub, Slack, Notion, Linear, and Jira with Confluence, each with its maker's own server. Connecting one writes its file with the rights for only reading, unless Rajesh allows changes, and his click is the yes. The rights are fixed in the code because a server offers every one it has when asked. Google and Slack take only apps they know, so he registers one of his own there; its secret is kept with his secrets. Connected for one project, a service has its file in the project's folder and a sign-in of its own, so each project can be in another account. A server that is set up with an app is signed in to before it is used, since Google's lets anyone connect and refuses only the calls.
+**Ready services** (`agent/tools/server/services.ts`, asked for on 2026-12-22): Gmail, Google Calendar and Drive, GitHub, Slack, Notion, Linear, and Jira with Confluence, each with its maker's own server. Connecting one writes its file with the rights for only reading, unless Rajesh allows changes, and his click is the yes. The rights are fixed in the code because a server offers every one it has when asked. Google and Slack take only apps they know, so he registers one of his own there; its secret is kept with his secrets. Connected for one project, a service has its file in the project's folder and a sign-in of its own, so each project can be in another account. A server that is set up with an app is signed in to before it is used, since Google's lets anyone connect and refuses only the calls.
 
 The search in `make` names a ready service first, then searches the official registry; how to look into one is in `mcp.md` of the skill `workstation`.
 
@@ -204,13 +204,13 @@ A new conversation starts as the agent its project names, or else the machine's,
 
 ## Switches
 
-Tools, skills, agents and hooks are switched at three levels: the machine, a project, a conversation. The most specific level that says something wins, and clearing it goes back to the level below. All three are read by `apps/core/src/shared/switches.ts`.
+Tools, skills, agents and hooks are switched at three levels: the machine, a project, a conversation. The most specific level that says something wins, and clearing it goes back to the level below. All three are read by `apps/core/src/base/shared/switches.ts`.
 
 A profile's own defaults come between the project and the conversation: a project's Lead has reading, commands and helpers on, and file editing off. What is switched off for a project is off for its Lead too; editing switched on for a project stays off for the Lead, which hands that work out. Only the Lead's own switch goes over both.
 
 **One tool for what belongs together.** A tool has several actions where they are about one thing: `admin_organize` for projects, sections and conversations, `admin_settings`, `admin_self` for a coordinator's own notes and files, `admin_work` for the ledger and the questions, `admin_dev` for Workstation's own development, `make` for everything that is a file, and `trace` also for what was spent. Until 2026-12-25 these were 17 more tools. What a call needs is still decided by its action: the Admin mode, a card, or being Athena. The cost is that actions of one tool share one switch.
 
-The old names still count where someone wrote them down (`shared/renamed-tools.ts`): a switch that was off keeps the whole tool it went into off until someone switches that one, a switch that was on gives nothing more, a hook for an old tool still runs on its calls alone, and an agent whose own instructions name one is told what it is called now.
+The old names still count where someone wrote them down (`base/shared/renamed-tools.ts`): a switch that was off keeps the whole tool it went into off until someone switches that one, a switch that was on gives nothing more, a hook for an old tool still runs on its calls alone, and an agent whose own instructions name one is told what it is called now.
 
 **What a list shows.** A conversation's tools, on its setup, leave out what no switch makes work there: tools only for workers or only for Athena, those that wait for something to be set up in Preferences, and on Claude Code those whose work it does itself. The test tool `stub_report` is there only with the scripted model.
 
@@ -218,7 +218,7 @@ The old names still count where someone wrote them down (`shared/renamed-tools.t
 
 A tool, a skill and a studio can each have a card: when to use it, when something else is better, and what it goes well with. A tool's is beside its entry in its group, a skill's is `when-to-use`, `when-not-to-use` and `goes-with` in its frontmatter, and a studio's is `card` in `studio.json`. Cards are not part of the prompt. People see them where they switch the thing.
 
-**One search.** The `abilities` tool searches everything there is by the job: tools, MCP servers' tools, skills, agent profiles, widgets and studios, on or off. The prompt holds only short lists: the nearest skills and agents with a line each, more by name, and the rest as a number (`shared/short-list.ts`).
+**One search.** The `abilities` tool searches everything there is by the job: tools, MCP servers' tools, skills, agent profiles, widgets and studios, on or off. The prompt holds only short lists: the nearest skills and agents with a line each, more by name, and the rest as a number (`base/shared/short-list.ts`).
 
 **Rarely used tools** are marked `deferred`, Durable's word for them; tools from files and from MCP servers always are. Their names stand on one line of the prompt, and `abilities` loads what it finds for the next step. Where `abilities` is off, they are all sent in full. A test shows that the search finds each built-in one among all there is; how well real models look is still to be seen in use.
 
@@ -232,7 +232,7 @@ What a conversation is sent before its first message, in tokens, counted as four
 
 ## The `agent` tool
 
-One tool hands work to another agent and tends the ones left running (`apps/core/src/tools/agent`).
+One tool hands work to another agent and tends the ones left running (`apps/core/src/agent/tools/agent`).
 
 - `start` with a `task`: a child does it and its answer comes back. `agent` names the role it plays. With `background`, the caller goes on and the answer arrives as a message.
 - `message`, `wait`, `stop` and `list` are for background agents.

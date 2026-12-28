@@ -8,7 +8,7 @@ Every merge into `main` that changes the app becomes a dev version, by itself. A
 2. Right before the merge every package gets the next dev version, such as `0.2.0-dev.5`, in one commit on that branch: `node apps/core/src/cli/raise-version.ts`. Athena's merge does it by itself.
 3. The merge into `main` starts `.github/workflows/release.yml`. It reads the version from the files. When no release has it, it writes the notes from the commits with [git-cliff](https://git-cliff.org), has the files built and started once, and publishes them as a pre-release. When one has it, there is nothing to do.
 4. Workstation on the Dev channel says that there is an update. Its notes are under What's new. Update fetches the package and its desktop app, checks and tries it, and once running answers have ended makes a backup and restarts into it. A version that does not run well is left again by itself.
-5. When the newest dev version has proved itself, the owner tells Athena, who asks on a card (`admin_dev`, release, `lifecycle/stable.ts`): patch, minor or major, with the one that the commits call for named. Their choice starts Release on GitHub. It can be started by hand there too (Actions, Release, Run workflow). The same code is built again with the stable version in its files, and every channel gets it.
+5. When the newest dev version has proved itself, the owner tells Athena, who asks on a card (`admin_dev`, release, `install/lifecycle/stable.ts`): patch, minor or major, with the one that the commits call for named. Their choice starts Release on GitHub. It can be started by hand there too (Actions, Release, Run workflow). The same code is built again with the stable version in its files, and every channel gets it.
 
 The files say what was released: `main` has the version of its newest dev release, and every tag has its own. So a tag is all it takes to go back to a version. All packages have one version, and the structure test holds them to it: they are built into one app, and apart nobody could say which of them fit together. They use each other as `workspace:*`, which becomes that exact version when one is packed for npm. None is published there yet.
 
@@ -22,7 +22,7 @@ The APK takes about a quarter of an hour, so computers do not wait for it: it is
 
 ## Versions
 
-They follow [Semantic Versioning](https://semver.org). `lifecycle/raise-version.ts` finds the next one from the tags of the releases, by the rules in `shared/version.ts`, and `pnpm version` writes it into the packages.
+They follow [Semantic Versioning](https://semver.org). `install/lifecycle/raise-version.ts` finds the next one from the tags of the releases, by the rules in `base/shared/version.ts`, and `pnpm version` writes it into the packages.
 
 - Dev versions count on: `0.2.0-dev.1`, `0.2.0-dev.2`. After the stable `0.2.0` they go on at `0.2.1-dev.1`, the lowest that comes next. What the changes amount to is decided with the stable version.
 - A pull request that changes the app and has a version that is out already fails its check Version. A version that never came out, because a check failed, is used again. When two pull requests have the same one, the second gets its next version after `main` is merged into it.
@@ -54,12 +54,12 @@ Nothing is published while the repository variable `PUBLISH_RELEASES` is not `tr
 
 ## What a release leaves out
 
-Core offers the sign-ins that pi's library has. Anthropic lets no other product offer the sign-in with a Claude plan, open source or not, and whatever library is underneath. So Workstation has none, in a release or built from the source (`withKeyOnly` in `providers/host.ts`): Claude works there with an API key, and a plan that was signed in to before is not used. A Claude plan is used through the [Claude Code installed on the computer](claude-code.md). The Google AI Ultra plan is in neither, since pi's library leaves it out: Google approves each app's own client.
+Core offers the sign-ins that pi's library has. Anthropic lets no other product offer the sign-in with a Claude plan, open source or not, and whatever library is underneath. So Workstation has none, in a release or built from the source (`withKeyOnly` in `models/providers/host.ts`): Claude works there with an API key, and a plan that was signed in to before is not used. A Claude plan is used through the [Claude Code installed on the computer](claude-code.md). The Google AI Ultra plan is in neither, since pi's library leaves it out: Google approves each app's own client.
 
 ## In the app
 
 - **The Stable or Dev switch** at the top of Preferences › System says which releases count. It belongs to this computer, and only the owner changes it: there, or with `workstation channel`, which writes the file of settings that no agent can write and has a running Core read it again. `workstation update` in a terminal goes by it too.
-- The code is `lifecycle/releases.ts` (what GitHub lists) and `lifecycle/release-update.ts` (moving to one). A file that does not have the checksum GitHub gives for it is not used. The checksum comes from the same place as the file, so it finds a damaged download, not a stranger with the rights to this repository.
+- The code is `install/lifecycle/releases.ts` (what GitHub lists) and `install/lifecycle/release-update.ts` (moving to one). A file that does not have the checksum GitHub gives for it is not used. The checksum comes from the same place as the file, so it finds a damaged download, not a stranger with the rights to this repository.
 - Asking GitHub sends nothing about the owner. It needs no sign-in.
 - Changing from Dev to Stable never goes to an older version, which might not read the data. The next stable version ends the dev versions.
 

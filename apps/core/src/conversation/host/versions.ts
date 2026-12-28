@@ -2,8 +2,8 @@
 // turn that starts while another runs shares its start, so work done side by side goes in with whichever ends first.
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { type Unsaved, Versions } from "../../files/versions.ts";
-import { maskSecrets } from "../../secrets/store.ts";
+import { maskSecrets } from "../../base/secrets/store.ts";
+import { type Unsaved, Versions } from "../../computer/files/versions.ts";
 import { titleOf } from "../workspace.ts";
 import { HostPart } from "./part.ts";
 

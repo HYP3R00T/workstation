@@ -1,12 +1,12 @@
 // A provider for tests that is signed in with an API key and charges the same for every answer.
+import { unwrap } from "../base/provenance/envelope.ts";
 import {
   createAssistantMessageEventStream,
   type FauxResponseFactory,
   fauxAssistantMessage,
   fauxProvider,
   type Provider,
-} from "../engine/ai.ts";
-import { unwrap } from "../provenance/envelope.ts";
+} from "../models/engine/ai.ts";
 
 export type PaidProvider = Provider & {
   /** What each request asked, by its newest user message. */

@@ -5,9 +5,9 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
-import { silentLogger } from "../src/logging/logger.ts";
-import { createEchoProvider } from "../src/providers/echo.ts";
-import { ProviderHost } from "../src/providers/host.ts";
+import { silentLogger } from "../src/base/logging/logger.ts";
+import { createEchoProvider } from "../src/models/providers/echo.ts";
+import { ProviderHost } from "../src/models/providers/host.ts";
 import { REQUESTS } from "../src/testing/requests.ts";
 import { WORK_TURNS } from "./work.ts";
 

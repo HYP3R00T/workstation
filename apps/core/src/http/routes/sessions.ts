@@ -7,9 +7,9 @@ import {
   type Session,
   type SessionList,
 } from "@workstation/protocol";
-import { type SessionInfo, signedInAs } from "../../auth/auth.ts";
+import { RequestError } from "../../base/shared/errors.ts";
 import { givenIn } from "../../conversation/host/recording.ts";
-import { RequestError } from "../../shared/errors.ts";
+import { type SessionInfo, signedInAs } from "../../safety/auth/auth.ts";
 import { type Api, type Call, ownersYes, SENT } from "../router.ts";
 
 export function sessionsRoutes({
@@ -58,7 +58,7 @@ export function sessionsRoutes({
       throw new RequestError(404, "No such session.");
     log.info(`allowed session ${id} to give the owner's yes`);
   });
-  // A browser that asked for a sign-in (auth/asks.ts). Not in FOR_PROGRAMS, so only who may give the owner's yes gets here.
+  // A browser that asked for a sign-in (safety/auth/asks.ts). Not in FOR_PROGRAMS, so only who may give the owner's yes gets here.
   on("POST", "/api/sign-in-asks/:id/allow", (c, id) => {
     const by = signedInAs(ownersYes(c));
     const ask = auth.asks.settle(id, true);

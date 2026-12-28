@@ -11,7 +11,7 @@ import type {
   Proposal,
 } from "@workstation/protocol";
 import { test } from "vitest";
-import { queries } from "../shared/search-words.ts";
+import { queries } from "../base/shared/search-words.ts";
 import { allItems, signIn, until } from "../testing/helpers.ts";
 import { scriptedCore } from "../testing/scripted-core.ts";
 import { SearchIndex } from "./search.ts";

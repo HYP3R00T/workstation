@@ -5,11 +5,11 @@ import { mkdir, mkdtemp, rm, stat, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "vitest";
-import { checksOf } from "../files/git-home.ts";
+import { checksOf } from "../computer/files/git-home.ts";
 import {
   controlsFor,
   withProviderOptions,
-} from "../providers/provider-options.ts";
+} from "../models/providers/provider-options.ts";
 import {
   folderName,
   makeConversationFolder,

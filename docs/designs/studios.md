@@ -1,6 +1,6 @@
 # Studios
 
-A studio is a folder that adds to Workstation: screens and tools, and also skills, agents, hooks, settings, commands, schedules and models. It is the one format for add-ons, and every part of it is optional. It is loaded like an Obsidian plugin: a folder of code Core runs as it changes. Unlike one, it is held to what it asks for ([Safety](safety.md)). The loader is `apps/core/src/studios`, the web side is `apps/web/src/features/studios`, and a studio is written against the types in `packages/studio-api`.
+A studio is a folder that adds to Workstation: screens and tools, and also skills, agents, hooks, settings, commands, schedules and models. It is the one format for add-ons, and every part of it is optional. It is loaded like an Obsidian plugin: a folder of code Core runs as it changes. Unlike one, it is held to what it asks for ([Safety](safety.md)). The loader is `apps/core/src/apps/studios`, the web side is `apps/web/src/features/studios`, and a studio is written against the types in `packages/studio-api`.
 
 ## On disk
 
@@ -17,7 +17,7 @@ AGENTS.md        how an agent edits this studio
 
 `folders`, `network`, `programs`, `uses`, `sound`, `microphone` and `asksAgents` say what the studio needs beyond its own code and data (`asks.ts`). Preferences and the agent's card show that in a few words, and it runs after the owner's yes to exactly that. When a new version asks for something else, the old one goes on until the owner agrees. A folder can be the value of a setting: one the owner chooses in Preferences counts as their yes, and one an agent sets waits for it.
 
-A new studio starts as a copy of `apps/core/src/studios/template`: a small list with one tool, one screen and one test, which works as it is.
+A new studio starts as a copy of `apps/core/src/apps/studios/template`: a small list with one tool, one screen and one test, which works as it is.
 
 ## What it can bring
 

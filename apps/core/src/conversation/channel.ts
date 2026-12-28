@@ -10,9 +10,17 @@ import {
   type SendResult,
   type ServerEvent,
 } from "@workstation/protocol";
-import { builtinQuestion } from "../builtins/kernel.ts";
-import type { ImageContent, TextContent } from "../engine/ai.ts";
-import { BACKGROUND_CONTEXT, type Context } from "../engine/chord-context.ts";
+import { builtinQuestion } from "../agent/builtins/kernel.ts";
+import { ASK_TOOL, callOf, linkedAgent } from "../agent/tools/ask.ts";
+import { parseQuestion } from "../agent/tools/ask-check.ts";
+import type { Logger } from "../base/logging/logger.ts";
+import { envelope, referenceNotice } from "../base/provenance/envelope.ts";
+import { inBackground } from "../base/shared/in-background.ts";
+import type { ImageContent, TextContent } from "../models/engine/ai.ts";
+import {
+  BACKGROUND_CONTEXT,
+  type Context,
+} from "../models/engine/chord-context.ts";
 import type {
   Conversation,
   ConversationView,
@@ -24,21 +32,19 @@ import type {
   TaskId,
   UsageState,
   WatchHandle,
-} from "../engine/durable.ts";
-import { fitImage } from "../engine/durable-images-fit.ts";
-import { type ImageProcessor, imageLimits } from "../engine/durable-tools.ts";
+} from "../models/engine/durable.ts";
+import { fitImage } from "../models/engine/durable-images-fit.ts";
+import {
+  type ImageProcessor,
+  imageLimits,
+} from "../models/engine/durable-tools.ts";
 import {
   liveText,
   toItem,
   toLive,
   type UserEntryData,
   userEntry,
-} from "../engine/mapping.ts";
-import type { Logger } from "../logging/logger.ts";
-import { envelope, referenceNotice } from "../provenance/envelope.ts";
-import { inBackground } from "../shared/in-background.ts";
-import { ASK_TOOL, callOf, linkedAgent } from "../tools/ask.ts";
-import { parseQuestion } from "../tools/ask-check.ts";
+} from "../models/engine/mapping.ts";
 
 const DEFAULT_PAGE_SIZE = 30;
 

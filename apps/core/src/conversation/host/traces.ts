@@ -1,8 +1,8 @@
 // What a run did, step by step, read from the conversation's stored entries.
 import type { RunTrace } from "@workstation/protocol";
-import type { ConversationId } from "../../engine/durable.ts";
-import { runsOf } from "../../engine/trace.ts";
-import { WorkspaceError } from "../../shared/workspace-error.ts";
+import { WorkspaceError } from "../../base/shared/workspace-error.ts";
+import type { ConversationId } from "../../models/engine/durable.ts";
+import { runsOf } from "../../models/engine/trace.ts";
 import { context, HostPart } from "./part.ts";
 
 /** How far back a look for a run goes at a time, and at most. */
