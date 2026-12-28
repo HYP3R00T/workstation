@@ -40,4 +40,4 @@ The same three parts as the computer: **General** (name, folders, studios, comma
 
 ## Adding a setting
 
-Ask what it is about, not where it is kept. How the app acts for the person looking goes to App; what the computer does goes to its page; what one project does differently goes to that project. Then give it that `tab` in its declaration: the search and the command palette find it by itself. An old address of a page that moved lands on the new one (`MOVED` in `features/navigation/places.ts`).
+Ask what it is about, not where it is kept. How the app acts for the person looking goes to App; what the computer does goes to its page; what one project does differently goes to that project. Then give it that `tab` in its declaration: the search and the command palette find it by itself. An old address of a page that moved lands on the new one (`MOVED` in `features/apps/navigation/places.ts`).

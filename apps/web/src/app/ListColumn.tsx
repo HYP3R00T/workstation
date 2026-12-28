@@ -1,11 +1,11 @@
 // The list beside what is in view: the projects beside a conversation, or the parts of a page that has some.
 
 import type { PreferenceTab } from "@workstation/protocol/settings";
-import { ActivityList } from "@/features/activity/ActivityList.tsx";
-import { ConversationsPanel } from "@/features/conversations/ConversationsPanel.tsx";
-import { GalleryNav } from "@/features/gallery/GalleryNav.tsx";
-import { InboxList } from "@/features/inbox/InboxList.tsx";
-import { PreferencesNav } from "@/features/preferences/PreferencesNav.tsx";
+import { ConversationsPanel } from "@/features/conversation/conversation-list/ConversationsPanel.tsx";
+import { ActivityList } from "@/features/pages/activity/ActivityList.tsx";
+import { InboxList } from "@/features/pages/inbox/InboxList.tsx";
+import { PreferencesNav } from "@/features/settings/preferences/PreferencesNav.tsx";
+import { GalleryNav } from "@/features/window/gallery/GalleryNav.tsx";
 import { openProjectSettings } from "@/state/project-settings.ts";
 import { type Activity, useShell } from "@/state/shell.ts";
 import { itemOn, leftOf } from "@/state/tab-moves.ts";

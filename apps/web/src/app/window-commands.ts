@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { useRegisterCommands } from "@/commands/CommandProvider.tsx";
 import type { Command } from "@/commands/registry.ts";
-import { toggleTerminal } from "@/features/terminal/terminals.ts";
+import { toggleTerminal } from "@/features/apps/terminal/terminals.ts";
 import { desktopApp } from "@/lib/desktop-app.ts";
 import {
   ATHENA,

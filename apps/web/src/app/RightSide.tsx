@@ -28,9 +28,15 @@ import {
   XIcon,
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
-import { useArtifacts, usePicked } from "@/features/artifacts/artifacts.ts";
-import { TerminalView } from "@/features/terminal/TerminalView.tsx";
-import { closeTerminal, terminalEnded } from "@/features/terminal/terminals.ts";
+import {
+  useArtifacts,
+  usePicked,
+} from "@/features/apps/artifacts/artifacts.ts";
+import { TerminalView } from "@/features/apps/terminal/TerminalView.tsx";
+import {
+  closeTerminal,
+  terminalEnded,
+} from "@/features/apps/terminal/terminals.ts";
 import { nameOf as fileName } from "@/lib/file-kinds.ts";
 import { useReadInbox } from "@/state/inbox.ts";
 import { runState, statusOf, useUnreadSet } from "@/state/run-state.ts";

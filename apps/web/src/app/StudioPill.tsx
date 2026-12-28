@@ -10,11 +10,11 @@ import {
   useRef,
   useState,
 } from "react";
-import { BoxButton } from "@/features/chat/BoxButton.tsx";
-import { Composer } from "@/features/chat/Composer.tsx";
-import { useBoxOffers } from "@/features/chat/use-box-offers.ts";
-import { useConversationCommands } from "@/features/chat/use-conversation-commands.ts";
-import { PointButton } from "@/features/studios/PointButton.tsx";
+import { PointButton } from "@/features/apps/studios/PointButton.tsx";
+import { BoxButton } from "@/features/conversation/chat/BoxButton.tsx";
+import { Composer } from "@/features/conversation/chat/Composer.tsx";
+import { useBoxOffers } from "@/features/conversation/chat/use-box-offers.ts";
+import { useConversationCommands } from "@/features/conversation/chat/use-conversation-commands.ts";
 import { conversationPlace } from "@/state/message-drafts.ts";
 import { failureText } from "@/state/run-state.ts";
 import { ComposerControls } from "./conversation-parts.tsx";

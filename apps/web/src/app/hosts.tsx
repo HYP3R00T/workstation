@@ -4,8 +4,7 @@ import type { Workspace } from "@workstation/protocol";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useRegisterCommands } from "@/commands/CommandProvider.tsx";
 import type { Command } from "@/commands/registry.ts";
-import { revealSetting, searchEntries } from "@/features/preferences/search.ts";
-import { doAction } from "@/features/studios/actions.tsx";
+import { doAction } from "@/features/apps/studios/actions.tsx";
 import {
   onStudioShown,
   openStudio,
@@ -14,8 +13,12 @@ import {
   setStudioView,
   studioInView,
   useStudios,
-} from "@/features/studios/runtime.ts";
-import { runInTerminal } from "@/features/terminal/terminals.ts";
+} from "@/features/apps/studios/runtime.ts";
+import { runInTerminal } from "@/features/apps/terminal/terminals.ts";
+import {
+  revealSetting,
+  searchEntries,
+} from "@/features/settings/preferences/search.ts";
 import { request } from "@/lib/api.ts";
 import { focusChatInput } from "@/state/chat-input.ts";
 import { conversationPlace, offerMessage } from "@/state/message-drafts.ts";

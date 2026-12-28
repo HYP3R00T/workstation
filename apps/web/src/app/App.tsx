@@ -16,37 +16,40 @@ import { Box } from "@/components/Box.tsx";
 import { HookQuestion } from "@/components/HookQuestion.tsx";
 import { StopEverythingDialog } from "@/components/StopEverything.tsx";
 import { Toasts } from "@/components/Toasts.tsx";
-import { SignedOut } from "@/features/account/SignedOut.tsx";
-import { SignInAsks } from "@/features/account/SignInAsks.tsx";
-import { ActivityPage } from "@/features/activity/ActivityPage.tsx";
-import { ThemePicker } from "@/features/appearance/ThemePicker.tsx";
-import { ArtifactsPage } from "@/features/artifacts/ArtifactsPage.tsx";
-import { BranchDialog } from "@/features/chat/BranchDialog.tsx";
-import { ChangesDialog } from "@/features/chat/ChangesDialog.tsx";
-import { SavePromptDialog } from "@/features/chat/SavePromptDialog.tsx";
-import { TraceDialog } from "@/features/chat/TraceDialog.tsx";
-import { GalleryPage } from "@/features/gallery/GalleryPage.tsx";
-import { HomeBackdrop, HomePage } from "@/features/home/HomePage.tsx";
-import { InboxPage } from "@/features/inbox/InboxPage.tsx";
-import { useNeedsYou } from "@/features/inbox/inbox-entries.ts";
-import { HistoryHost } from "@/features/navigation/HistoryHost.tsx";
-import { FirstRun, useFirstRunDue } from "@/features/onboarding/FirstRun.tsx";
-import { CommandPalette } from "@/features/palette/CommandPalette.tsx";
-import { PageDialog } from "@/features/palette/PageDialog.tsx";
-import { ShortcutSheet } from "@/features/palette/ShortcutSheet.tsx";
-import { ProjectPage } from "@/features/projects/ProjectPage.tsx";
-import { SchedulesPage } from "@/features/schedules/SchedulesPage.tsx";
-import { KeptStudios } from "@/features/studios/KeptStudios.tsx";
+import { ArtifactsPage } from "@/features/apps/artifacts/ArtifactsPage.tsx";
+import { HistoryHost } from "@/features/apps/navigation/HistoryHost.tsx";
+import { KeptStudios } from "@/features/apps/studios/KeptStudios.tsx";
 import {
   openStudio,
   studioState,
   useStudios,
   viewOf,
-} from "@/features/studios/runtime.ts";
-import { StudiosGallery } from "@/features/studios/StudiosGallery.tsx";
-import { readTerminals } from "@/features/terminal/terminals.ts";
-import { UsageSpace } from "@/features/usage/UsageSpace.tsx";
-import { WidgetPlaceContext } from "@/features/widgets/place.ts";
+} from "@/features/apps/studios/runtime.ts";
+import { StudiosGallery } from "@/features/apps/studios/StudiosGallery.tsx";
+import { readTerminals } from "@/features/apps/terminal/terminals.ts";
+import { WidgetPlaceContext } from "@/features/apps/widgets/place.ts";
+import { BranchDialog } from "@/features/conversation/chat/BranchDialog.tsx";
+import { ChangesDialog } from "@/features/conversation/chat/ChangesDialog.tsx";
+import { SavePromptDialog } from "@/features/conversation/chat/SavePromptDialog.tsx";
+import { TraceDialog } from "@/features/conversation/chat/TraceDialog.tsx";
+import { SchedulesPage } from "@/features/conversation/schedules/SchedulesPage.tsx";
+import { ActivityPage } from "@/features/pages/activity/ActivityPage.tsx";
+import { HomeBackdrop, HomePage } from "@/features/pages/home/HomePage.tsx";
+import { InboxPage } from "@/features/pages/inbox/InboxPage.tsx";
+import { useNeedsYou } from "@/features/pages/inbox/inbox-entries.ts";
+import { ProjectPage } from "@/features/pages/projects/ProjectPage.tsx";
+import { UsageSpace } from "@/features/pages/usage/UsageSpace.tsx";
+import { SignedOut } from "@/features/settings/account/SignedOut.tsx";
+import { SignInAsks } from "@/features/settings/account/SignInAsks.tsx";
+import { ThemePicker } from "@/features/settings/appearance/ThemePicker.tsx";
+import {
+  FirstRun,
+  useFirstRunDue,
+} from "@/features/settings/onboarding/FirstRun.tsx";
+import { GalleryPage } from "@/features/window/gallery/GalleryPage.tsx";
+import { CommandPalette } from "@/features/window/palette/CommandPalette.tsx";
+import { PageDialog } from "@/features/window/palette/PageDialog.tsx";
+import { ShortcutSheet } from "@/features/window/palette/ShortcutSheet.tsx";
 import { DEFAULT_FONT, useAppliedFonts } from "@/lib/fonts.ts";
 import { appearanceFrom, setAppearance } from "@/lib/theme.ts";
 import { useReadInbox } from "@/state/inbox.ts";

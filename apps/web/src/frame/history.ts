@@ -1,7 +1,7 @@
 // `history` for a studio's page. The browser has one history for the app and all its frames, so what a studio put there
 // would lie between the places of the app. Here a studio's page has one of its own: `pushState`, `back`, `popstate` and
-// links to a `#` work as in any browser, and the app goes back and forward in it (features/studios/trail.ts).
-import type { FromFrame } from "@/features/studios/frame-words.ts";
+// links to a `#` work as in any browser, and the app goes back and forward in it (features/apps/studios/trail.ts).
+import type { FromFrame } from "@/features/apps/studios/frame-words.ts";
 
 type Place = { state: unknown; url: string };
 

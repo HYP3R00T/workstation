@@ -1,6 +1,6 @@
 // The page inside a studio's frame. Studios are code that agents write, so it never runs in the app's own page, which
 // can do all the person can: the frame has an origin of its own (`sandbox` without `allow-same-origin`), no sign-in and
-// no network, and only asks the app for what features/studios/frame-words.ts names. The app hands it the studio's
+// no network, and only asks the app for what features/apps/studios/frame-words.ts names. The app hands it the studio's
 // bundle, which takes React, the shared UI and the icons from here.
 import type { PagePart, StudioInfo } from "@workstation/protocol";
 import type { Component, StudioWebContext } from "@workstation/studio-api";
@@ -26,7 +26,7 @@ import type {
   Look,
   StudioPart,
   ToFrame,
-} from "@/features/studios/frame-words.ts";
+} from "@/features/apps/studios/frame-words.ts";
 import { useAppliedFonts } from "@/lib/fonts.ts";
 import { onBackOrForward } from "@/lib/side-buttons.ts";
 import { type App, contextOf } from "./context.ts";

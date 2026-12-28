@@ -13,9 +13,10 @@ import {
   SquareTerminalIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { pickArtifact, useArtifacts } from "@/features/artifacts/artifacts.ts";
-import { RunStateIcon } from "@/features/conversations/RunStateMark.tsx";
-import { useRepository } from "@/features/panel/GitView.tsx";
+import {
+  pickArtifact,
+  useArtifacts,
+} from "@/features/apps/artifacts/artifacts.ts";
 import {
   looseShells,
   nameOf,
@@ -23,7 +24,9 @@ import {
   runInTerminal,
   showTerminal,
   useShells,
-} from "@/features/terminal/terminals.ts";
+} from "@/features/apps/terminal/terminals.ts";
+import { RunStateIcon } from "@/features/conversation/conversation-list/RunStateMark.tsx";
+import { useRepository } from "@/features/conversation/panel/GitView.tsx";
 import { ago } from "@/lib/ago.ts";
 import { useNow } from "@/lib/use-now.ts";
 import { elapsed, runState, useUnreadSet } from "@/state/run-state.ts";

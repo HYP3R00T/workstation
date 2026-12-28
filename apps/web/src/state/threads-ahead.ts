@@ -1,5 +1,5 @@
 // A conversation's newest messages, read while the pointer rests on its row, so that it opens with them. Its own live
-// line brings the rest and what came since (features/chat/use-conversation.ts).
+// line brings the rest and what came since (features/conversation/chat/use-conversation.ts).
 import type { Page } from "@workstation/protocol";
 import { ahead } from "@/lib/ahead.ts";
 import { read } from "@/lib/api.ts";

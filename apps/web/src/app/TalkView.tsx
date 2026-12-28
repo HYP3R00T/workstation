@@ -1,7 +1,7 @@
 // A conversation in one of the window's places: at the left, or beside the one there.
 import type { ReactNode } from "react";
-import { Chat } from "@/features/chat/Chat.tsx";
-import { StartContext } from "@/features/chat/StartContext.tsx";
+import { Chat } from "@/features/conversation/chat/Chat.tsx";
+import { StartContext } from "@/features/conversation/chat/StartContext.tsx";
 import { usedSide } from "@/state/used-side.ts";
 import { ComposerControls, DraftTitle } from "./conversation-parts.tsx";
 import type { Conversation } from "./talk.ts";

@@ -4,9 +4,12 @@ import type { UsageDay } from "@workstation/protocol";
 import { cn } from "@workstation/ui";
 import { useState } from "react";
 import { ThinBar } from "@/components/ThinBar.tsx";
-import { useModelNames } from "@/features/models/model-names.ts";
-import { SubscriptionShare } from "@/features/usage/SubscriptionShare.tsx";
-import { againstAverage, averageBefore } from "@/features/usage/usage-text.ts";
+import { useModelNames } from "@/features/agent/models/model-names.ts";
+import { SubscriptionShare } from "@/features/pages/usage/SubscriptionShare.tsx";
+import {
+  againstAverage,
+  averageBefore,
+} from "@/features/pages/usage/usage-text.ts";
 import { compactTokens, useOtherSubscriptions } from "@/state/machine.ts";
 
 const MODELS = 4;

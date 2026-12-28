@@ -21,9 +21,12 @@ import { ChevronUpIcon } from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
 import { AccountPlan } from "@/components/AccountPlan.tsx";
 import { ThinBar } from "@/components/ThinBar.tsx";
-import { ModeIcon } from "@/features/models/ModeIcon.tsx";
-import { checkPlans, useClaudePlans } from "@/features/usage/ClaudePlans.tsx";
-import { resetTime, windowName } from "@/features/usage/usage-text.ts";
+import { ModeIcon } from "@/features/agent/models/ModeIcon.tsx";
+import {
+  checkPlans,
+  useClaudePlans,
+} from "@/features/pages/usage/ClaudePlans.tsx";
+import { resetTime, windowName } from "@/features/pages/usage/usage-text.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { useNow } from "@/lib/use-now.ts";
 import { fullest, useSwitchAt } from "@/state/machine.ts";

@@ -1,6 +1,6 @@
 # Studios
 
-A studio is a folder that adds to Workstation: screens and tools, and also skills, agents, hooks, settings, commands, schedules and models. It is the one format for add-ons, and every part of it is optional. It is loaded like an Obsidian plugin: a folder of code Core runs as it changes. Unlike one, it is held to what it asks for ([Safety](safety.md)). The loader is `apps/core/src/apps/studios`, the web side is `apps/web/src/features/studios`, and a studio is written against the types in `packages/studio-api`.
+A studio is a folder that adds to Workstation: screens and tools, and also skills, agents, hooks, settings, commands, schedules and models. It is the one format for add-ons, and every part of it is optional. It is loaded like an Obsidian plugin: a folder of code Core runs as it changes. Unlike one, it is held to what it asks for ([Safety](safety.md)). The loader is `apps/core/src/apps/studios`, the web side is `apps/web/src/features/apps/studios`, and a studio is written against the types in `packages/studio-api`.
 
 ## On disk
 

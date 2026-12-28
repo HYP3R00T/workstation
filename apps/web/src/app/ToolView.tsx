@@ -1,15 +1,18 @@
 // What stands beside a conversation besides other conversations: its files, the steps of an answer, an artifact and so on.
-import { ArtifactPanel } from "@/features/artifacts/ArtifactPanel.tsx";
-import { PagePanel } from "@/features/browser/PagePanel.tsx";
-import { ActivityPanel } from "@/features/chat/ActivityPanel.tsx";
-import { FileExplorer } from "@/features/files/FileExplorer.tsx";
-import { FileViewer } from "@/features/files/viewer.tsx";
-import { AgentsTab } from "@/features/panel/AgentsTab.tsx";
-import { FilesTab } from "@/features/panel/FilesTab.tsx";
-import { GitView, useRepository } from "@/features/panel/GitView.tsx";
-import { filesOf } from "@/features/panel/sources.ts";
-import { SetupPanel } from "@/features/setup/SetupPanel.tsx";
-import { UsesPanel } from "@/features/uses/UsesPanel.tsx";
+import { ArtifactPanel } from "@/features/apps/artifacts/ArtifactPanel.tsx";
+import { PagePanel } from "@/features/apps/browser/PagePanel.tsx";
+import { ActivityPanel } from "@/features/conversation/chat/ActivityPanel.tsx";
+import { SetupPanel } from "@/features/conversation/context/SetupPanel.tsx";
+import { FileExplorer } from "@/features/conversation/files/FileExplorer.tsx";
+import { FileViewer } from "@/features/conversation/files/viewer.tsx";
+import { AgentsTab } from "@/features/conversation/panel/AgentsTab.tsx";
+import { FilesTab } from "@/features/conversation/panel/FilesTab.tsx";
+import {
+  GitView,
+  useRepository,
+} from "@/features/conversation/panel/GitView.tsx";
+import { filesOf } from "@/features/conversation/panel/sources.ts";
+import { UsesPanel } from "@/features/settings/connections/UsesPanel.tsx";
 import { useChangedFiles } from "@/state/changes.ts";
 import type { Tool } from "@/state/tab-moves.ts";
 import { useTools } from "@/state/tools.ts";

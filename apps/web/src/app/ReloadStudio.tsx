@@ -3,7 +3,7 @@
 import { ErrorLine, IconButton } from "@workstation/ui";
 import { RefreshCwIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { reloadStudio, useStudios } from "@/features/studios/runtime.ts";
+import { reloadStudio, useStudios } from "@/features/apps/studios/runtime.ts";
 
 /** The button, and the line that says why it did not work, for the bar to place. */
 export function useStudioReload(studio: string): {

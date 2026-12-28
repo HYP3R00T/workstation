@@ -1,7 +1,7 @@
 // Says when the Claude account in use is nearly full or at its limit, and which one answers now where Core switched.
 import type { PlanNews as News } from "@workstation/protocol";
 import { useEffect, useRef } from "react";
-import { planNewsText } from "@/features/usage/usage-text.ts";
+import { planNewsText } from "@/features/pages/usage/usage-text.ts";
 import { tell, useWays } from "@/state/notifications.ts";
 import { useShell } from "@/state/shell.ts";
 

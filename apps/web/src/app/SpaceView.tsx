@@ -7,15 +7,15 @@ import { type ReactNode, type RefObject, useRef, useState } from "react";
 import { useShortcut } from "@/commands/CommandProvider.tsx";
 import { Box } from "@/components/Box.tsx";
 import { Sash } from "@/components/Sash.tsx";
-import { PointButton } from "@/features/studios/PointButton.tsx";
+import { PointButton } from "@/features/apps/studios/PointButton.tsx";
 import {
   openStudio,
   studiosWithScreens,
   useStudios,
   viewOf,
-} from "@/features/studios/runtime.ts";
-import { StudioMain } from "@/features/studios/StudioMain.tsx";
-import { trails } from "@/features/studios/trails.ts";
+} from "@/features/apps/studios/runtime.ts";
+import { StudioMain } from "@/features/apps/studios/StudioMain.tsx";
+import { trails } from "@/features/apps/studios/trails.ts";
 import { useShell } from "@/state/shell.ts";
 import { showAnswer } from "@/state/shown-answer.ts";
 import {

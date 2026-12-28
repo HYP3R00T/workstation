@@ -6,7 +6,7 @@ An artifact is a page an agent makes for the owner to look at and talk about bef
 
 1. The agent writes one HTML file, or a Markdown file for a document, in the conversation's scratch folder and calls `show_artifact` with its path. The skill `artifact` says how to make a good one.
 2. Core copies the page, and the app shows it beside the chat. The agent gets a picture of it and what looks broken at desktop and phone size.
-3. The owner uses it, points at a part and says what to change. What was pointed at goes with the message, as from a studio's screen (`features/studios/selection.ts`).
+3. The owner uses it, points at a part and says what to change. What was pointed at goes with the message, as from a studio's screen (`features/apps/studios/selection.ts`).
 4. The agent changes the same file and shows it again. That is the next version, and the open page changes to it.
 
 The tool and the skill are the same whether agents run on pi or on Claude Code. Claude Code has an Artifact tool of its own, but it publishes to claude.ai and is off where Workstation runs it.
@@ -30,7 +30,7 @@ It runs in a frame as other code of agents does ([Safety](safety.md#the-page)): 
 
 ## In the app
 
-- **Beside the chat** (`features/artifacts/ArtifactPanel.tsx`), about half the window wide. It opens by itself the first time and when the agent brings one up again. A new version of one the owner closed opens nothing.
+- **Beside the chat** (`features/apps/artifacts/ArtifactPanel.tsx`), about half the window wide. It opens by itself the first time and when the agent brings one up again. A new version of one the owner closed opens nothing.
 - **In the chat** a card stands where it was shown, one for each answer. Pressed, it opens that version.
 - **Artifacts**, a page of its own in the command palette, lists all of them. Choosing one opens the chat it came from with it beside. The overview on the right side lists those of its project.
 - **Never over the whole window.** It always stands beside something: its chat, in a studio the studio's chat, and the list of artifacts when its chat is gone.

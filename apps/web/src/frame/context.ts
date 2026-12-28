@@ -12,13 +12,14 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import type { Asks, FromFrame } from "@/features/studios/frame-words.ts";
+import type { Asks, FromFrame } from "@/features/apps/studios/frame-words.ts";
 
 const NONE: [] = [];
 
 /** Loaded once a studio draws one: it brings the app's components with it. */
 const ActionButton = lazy(async () => ({
-  default: (await import("@/features/studios/ActionButton.tsx")).ActionButton,
+  default: (await import("@/features/apps/studios/ActionButton.tsx"))
+    .ActionButton,
 }));
 
 export type App = {

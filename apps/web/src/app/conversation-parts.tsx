@@ -2,14 +2,14 @@
 
 import type { Workspace } from "@workstation/protocol";
 import { ProjectIcon } from "@/components/ProjectIcon.tsx";
-import { ModelControl } from "@/features/models/ModelControl.tsx";
+import { ModelControl } from "@/features/agent/models/ModelControl.tsx";
 import {
   type QuickPick,
   QuickPicks,
   quickPickItems,
-} from "@/features/models/QuickPicks.tsx";
-import { settingOf } from "@/features/models/ThinkingPicker.tsx";
-import { ContextMeter } from "@/features/setup/ContextMeter.tsx";
+} from "@/features/agent/models/QuickPicks.tsx";
+import { settingOf } from "@/features/agent/models/ThinkingPicker.tsx";
+import { ContextMeter } from "@/features/conversation/context/ContextMeter.tsx";
 import { createStore } from "@/lib/store.ts";
 import { usePreferences } from "@/state/preferences.tsx";
 import { placeOf } from "@/state/workspace.ts";

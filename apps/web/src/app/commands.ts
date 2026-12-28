@@ -7,9 +7,9 @@ import {
 } from "@/commands/CommandProvider.tsx";
 import type { Choice, Command } from "@/commands/registry.ts";
 import { askToStopEverything } from "@/components/StopEverything.tsx";
-import { signOut } from "@/features/account/sign-out.ts";
-import type { QuickPick } from "@/features/models/QuickPicks.tsx";
-import { openShortcutSheet } from "@/features/palette/ShortcutSheet.tsx";
+import type { QuickPick } from "@/features/agent/models/QuickPicks.tsx";
+import { signOut } from "@/features/settings/account/sign-out.ts";
+import { openShortcutSheet } from "@/features/window/palette/ShortcutSheet.tsx";
 import { here } from "@/lib/here.ts";
 import { activeTheme } from "@/lib/theme.ts";
 import { focusChatInput } from "@/state/chat-input.ts";

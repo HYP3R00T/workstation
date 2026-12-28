@@ -11,7 +11,7 @@ const ALLOWED = new Set([
   "screen-wake-lock",
 ]);
 
-/** The page in every frame of a studio (apps/web, features/studios/frame.ts). */
+/** The page in every frame of a studio (apps/web, features/apps/studios/frame.ts). */
 const STUDIO_FRAME = "/studio-frame.html";
 
 export function openOutside(url: string): void {

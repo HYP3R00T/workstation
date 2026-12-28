@@ -10,8 +10,8 @@ const ROOT = import.meta.dirname;
 const MAX_LINES = 600;
 /** Long because they are one list or drawing, or come from shadcn as they are. */
 const LONG = new Set([
-  "apps/web/src/features/gallery/examples.tsx",
-  "apps/web/src/features/home/pixel-city.ts",
+  "apps/web/src/features/window/gallery/examples.tsx",
+  "apps/web/src/features/pages/home/pixel-city.ts",
   "packages/protocol/src/settings.ts",
   "packages/protocol/src/themes.ts",
   "packages/ui/src/ui/sidebar.tsx",
@@ -170,10 +170,41 @@ test("the web app's layers use only the ones below them", () => {
   assert.deepEqual(upward, []);
 });
 
+/** The groups of the web app's features, each of which uses only those before it (docs/designs/code-map.md). */
+const FEATURE_GROUPS = [
+  "apps",
+  "agent",
+  "conversation",
+  "pages",
+  "settings",
+  "window",
+];
+const featureGroupOf = (path: string) =>
+  FEATURE_GROUPS.find((group) => path.startsWith(`features/${group}/`));
+
+test("the groups of the web app's features use only the ones below them", () => {
+  const upward = files
+    .filter((file) => file.startsWith(`${WEB}features/`))
+    .flatMap((file) => {
+      const from = featureGroupOf(file.slice(WEB.length));
+      if (from === undefined) return [`${file} is in no group`];
+      return importsOf(file, true)
+        .filter((target) => {
+          const to = featureGroupOf(target.slice(WEB.length));
+          return (
+            to !== undefined &&
+            FEATURE_GROUPS.indexOf(to) > FEATURE_GROUPS.indexOf(from)
+          );
+        })
+        .map((target) => `${file} uses ${target}`);
+    });
+  assert.deepEqual(upward, []);
+});
+
 test("the web app's features depend on each other one way", () => {
   const graph = folders(
     WEB,
-    (path) => /^features\/([^/]+)\//.exec(path)?.[1],
+    (path) => /^features\/([^/]+\/[^/]+)\//.exec(path)?.[1],
     true,
   );
   assert.deepEqual(circles(graph), []);

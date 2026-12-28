@@ -1,6 +1,6 @@
 // A conversation as the window shows it: its live stream, and where it stands. One not started yet has a stream too, of
 // the workspace alone.
-import { useConversation } from "@/features/chat/use-conversation.ts";
+import { useConversation } from "@/features/conversation/chat/use-conversation.ts";
 import { ATHENA, type Talk } from "@/state/tab-moves.ts";
 import { hasBegun, moveDraft, openMade } from "@/state/tabs.ts";
 

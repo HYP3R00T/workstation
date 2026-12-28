@@ -7,7 +7,7 @@ import {
   chooseEntry,
   type Entry,
   entryStatus,
-} from "@/features/inbox/inbox-entries.ts";
+} from "@/features/pages/inbox/inbox-entries.ts";
 import { call } from "@/lib/api.ts";
 import { useNow } from "@/lib/use-now.ts";
 import { elapsed } from "@/state/run-state.ts";

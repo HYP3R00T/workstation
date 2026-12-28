@@ -8,13 +8,13 @@ import { KeyRoundIcon, ShieldAlertIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { STATUS as CONNECTION } from "@/components/status.ts";
 import { UnfencedHelp, useUnfenced } from "@/components/Unfenced.tsx";
-import { shortClient } from "@/features/account/format.ts";
-import { useNeedsYou } from "@/features/inbox/inbox-entries.ts";
+import { useNeedsYou } from "@/features/pages/inbox/inbox-entries.ts";
+import { shortClient } from "@/features/settings/account/format.ts";
 import {
   UPDATING,
   useUpdate,
   useUpdateCheck,
-} from "@/features/preferences/use-update.tsx";
+} from "@/features/settings/preferences/use-update.tsx";
 import type { Status } from "@/state/connection.ts";
 import {
   CPU_BUSY,
