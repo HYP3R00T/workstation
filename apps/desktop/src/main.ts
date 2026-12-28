@@ -1,14 +1,6 @@
 // The desktop app: a window on the page Core serves. It holds nothing of Workstation itself: the page, its version and
 // all data are Core's, which works on when the app is closed. What it goes by is docs/designs/parts.md.
-//
-//   arguments.ts, places.ts, log.ts   what it may be started with, where it keeps what, what it did
-//   bridge.ts, preload.ts             what its pages may ask of it
-//   core/          finds, installs, starts and signs in to Core
-//   window/        the window with its keys and spelling
-//   first-screen/  what shows while there is no page
-//   find/          finds text in the page
-//   scrolling/     scrolls with the middle mouse button
-//   safety/        holds a page to what it may reach
+// Where what is: docs/designs/code-map.md.
 import { watch } from "node:fs";
 import type { AboutApp } from "@workstation/protocol";
 import { app, Menu } from "electron";

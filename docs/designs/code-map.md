@@ -201,6 +201,23 @@ In `models/claude-code/`, `claude-code.ts` is the provider and `program.ts` the 
 
 Switches for tools, skills and agents are drawn by `features/switches` at every level. Do not write another list of them.
 
+## The desktop app
+
+Its code is `apps/desktop`. At the top of `src/`, `main.ts` starts the app, `preload.ts` and `bridge.ts` are what its pages may ask of it, `arguments.ts` is what it may be started with, `places.ts` where it keeps what, and `log.ts` what it did. The folders use each other from the bottom of this table up, and all may use `bridge.ts`, `arguments.ts`, `places.ts` and `log.ts`:
+
+| Folder              | What is in it                                                                                                      |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `src/window/`       | The window (`window.ts`), its way to the page (`opening.ts`), the question about unsent files (`leaving.ts`), the answers to its pages (`requests.ts`), keys and spelling |
+| `src/scrolling/`    | Scrolling with the middle mouse button; `in-each-frame.ts` runs among the page's own code                          |
+| `src/find/`         | Finding text in the page: the bar, and the small page in it                                                        |
+| `src/first-screen/` | What shows while there is no page: its words (`screens.ts`) and the small page that draws them                     |
+| `src/core/`         | Finding, installing, starting and signing in to Core, through the command `workstation`                            |
+| `src/safety/`       | What a page may reach                                                                                              |
+| `scripts/`          | `pack.ts` makes the app's file. Computers that build from the source call it by this path                          |
+| `e2e/`              | The tests of the packed app, on an invisible desktop ([Development](../development.md#tests))                      |
+
+How it works with Core is in [Parts](parts.md#a-desktop-app).
+
 ## The Android app
 
 | Folder            | What is in it                                                                                  |
