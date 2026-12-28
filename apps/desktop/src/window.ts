@@ -27,6 +27,7 @@ import { bringKeys } from "./keys.ts";
 import {
   FOLDER,
   keep,
+  log,
   PRIVATE_TMP,
   partIn,
   readJson,
@@ -119,6 +120,7 @@ export class CoreWindow {
     });
     page.on("render-process-gone", (_event, { reason }) => {
       if (reason === "clean-exit") return;
+      log.add(`the page's process ended: ${reason}`);
       this.#onScreen = false;
       this.#show(crashed);
     });
@@ -203,6 +205,15 @@ export class CoreWindow {
 
   #show(screen: Screen): void {
     if (this.window.isDestroyed()) return;
+    const { title, busy, problem } = screen;
+    if (
+      title !== this.#screen.title ||
+      busy?.text !== this.#screen.busy?.text ||
+      problem !== this.#screen.problem
+    )
+      log.add(
+        `screen: ${[title, busy?.text, problem].filter(Boolean).join(", ")}`,
+      );
     this.#screen = screen;
     const page = this.contents;
     // While it still loads, it asks for the screen itself once it is there.
@@ -289,6 +300,7 @@ export class CoreWindow {
       this.#route = undefined;
       this.#onScreen = false;
       this.#openedAt = Date.now();
+      log.add("opens the page of Core");
       await this.#page.open(new URL(origin).origin, route);
     } catch (error) {
       this.#show(failed(notOpened, problem ?? error));

@@ -2,7 +2,7 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { createInterface } from "node:readline";
-import { COMMAND, HOME, IS_USUAL } from "./places.ts";
+import { COMMAND, HOME, IS_USUAL, log } from "./places.ts";
 
 /** By its whole path: the first folders of PATH are often the owner's, where an agent can put programs. */
 const SYSTEMD_RUN = "/usr/bin/systemd-run";
@@ -48,7 +48,7 @@ export function run<T>(
   args: readonly string[],
   onStep: (step: Step) => void = () => {},
 ): Promise<T & Last> {
-  return new Promise((done, fail) => {
+  return new Promise<T & Last>((done, fail) => {
     const child = spawn(program, [...args, "--json"], {
       env: environment(),
       stdio: ["ignore", "pipe", "pipe"],
@@ -67,14 +67,21 @@ export function run<T>(
     });
     child.once("error", fail);
     // Not `close`: Core, which it may start, can hold these lines open. What was printed last is read first.
-    child.once("exit", () =>
+    child.once("exit", () => {
       setTimeout(
         () => fail(new Error(noise.trim() || "Workstation gave no answer.")),
         200,
-      ),
-    );
+      );
+    });
+  }).catch((error) => {
+    log.add(`the command ${named(args)} failed`, error);
+    throw error;
   });
 }
+
+/** What the command was asked, also behind systemd-run and the program's path. */
+const named = (args: readonly string[]) =>
+  args.includes("--") ? args[args.indexOf("--") + 2] : args[0];
 
 const workstation = <T>(...args: string[]) => run<T>(COMMAND, args);
 

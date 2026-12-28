@@ -5,6 +5,7 @@
 //   places.ts     where it keeps what, and its own version
 //   command.ts    finds, starts and signs in to Core, through the command `workstation`
 //   install.ts    puts Workstation on a computer that has none
+//   log.ts        what it did and what went wrong
 //   window.ts     the window: Core's page (core-page.ts) or the first screen (screens.ts, screen/)
 //   find-bar.ts   finds text in the page (its bar is in find/)
 //   middle-click.ts scrolls with the middle mouse button
@@ -24,6 +25,7 @@ import {
   IS_INSTALLED,
   KEPT,
   keep,
+  log,
   makePlaces,
   nextVersion,
   PRIVATE_TMP,
@@ -111,8 +113,9 @@ async function settleIn(): Promise<void> {
     if ((await status()).desktop.available === undefined) return;
     await run(COMMAND, ["desktop", "install", "--yes"]);
     startAgain();
-  } catch {
+  } catch (error) {
     // This one works as well.
+    log.add("the app was not installed", error);
   }
 }
 
@@ -145,7 +148,11 @@ function answerPages(): void {
       throw new Error("Only the first screen may ask.");
     return shown;
   };
-  ipcMain.handle(CHANNELS.screenNow, (event) => asking(event).screen);
+  ipcMain.handle(CHANNELS.screenNow, (event) => {
+    const { screen } = asking(event);
+    log.add(`the first screen is there: ${screen.title}`);
+    return screen;
+  });
   ipcMain.handle(CHANNELS.screenDo, (event, deed: ScreenDeed) => {
     void asking(event).do(deed);
   });
@@ -179,6 +186,13 @@ function begin(place: Place): void {
     app.exit(0);
     return;
   }
+  log.add(
+    `started ${VERSION} on Electron ${process.versions.electron}, ${IS_INSTALLED ? "installed" : "from a download"}, ${process.env.XDG_SESSION_TYPE ?? "unknown"} session${accelerated ? "" : ", without the graphics card"}`,
+  );
+  process.on("uncaughtExceptionMonitor", (error) => log.add("failed", error));
+  app.on("child-process-gone", (_event, { type, reason }) => {
+    if (reason !== "clean-exit") log.add(`${type} process ended: ${reason}`);
+  });
   tidy();
   // At once: `workstation desktop close` must find it, also while its first window is still being made.
   sayRunning(VERSION);
@@ -191,6 +205,7 @@ function begin(place: Place): void {
   });
   app.on("will-quit", () => {
     sayEnded();
+    log.add("ended");
     again?.();
   });
   Menu.setApplicationMenu(null);
