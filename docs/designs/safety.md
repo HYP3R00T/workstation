@@ -29,7 +29,9 @@ Inside, what is there to read is as usual, except as listed here. What can be ch
 
 Core notes where it runs in two places. `~/.workstation/core.json` is for any program to read. A program that then sends the owner token there, or stops that process, goes by `core/running.json`, which agents cannot reach: a read-only file stays read-only for a program only until Core writes it anew.
 
-The few programs Core starts outside it (bubblewrap itself and the filters for the bus and for sound, systemd, tar, the file manager and the file picker) are taken only from folders that the owner's account cannot change, by their full path (`system-programs.ts`). Core's PATH begins with folders an agent can write, such as `~/.local/bin`, and a program left there under one of those names would otherwise run with everything the owner has.
+The programs Core starts outside it (bubblewrap itself and the filters for the bus and for sound, systemd, `at`, `ps`, tar, the file manager, the file picker, git for Core's own history and for add-ons, and `gh` for a stable release and for a studio's sign-in) are taken only from folders that the owner's account cannot change, by their full path (`system-programs.ts`). Core's PATH begins with folders of the owner's, such as `~/.local/bin`, which an agent can write in once the owner opens them, and a program left there under one of those names would otherwise run with everything the owner has.
+
+Some are started by their name all the same, from wherever `PATH` finds them. Herdr, editors and terminals are the owner's own and often lie in the home folder; one the system has comes first, but for Herdr. An update from the source asks pnpm where it lies, as mise puts it in the home folder too, and uses `tar` and `tail` by name; Workstation Dev's window does so with `mkfifo`. Until the owner opens such a folder, no agent can leave a program there ([What agents can change](#what-agents-can-change)).
 
 When a command fails for one of these reasons, its output says so.
 
@@ -157,7 +159,7 @@ A studio's process runs in a sandbox of its own, made from what its `studio.json
 - **Its own code** to read, and its data folder to change. Core builds its code elsewhere, where a link the studio plants cannot lead Core's writing.
 - **The folders it named**, to read or to change.
 - **The sites it named**, through the same proxy as a project's. One that names none has no network at all.
-- **What the programs it named keep under their own name**, such as `~/.config/ffmpeg`. The keyring stays shut. For `gh`, Core hands over `gh`'s own sign-in alone.
+- **What the programs it named keep under their own name**, such as `~/.config/ffmpeg`. The keyring stays shut. For `gh`, Core hands over `gh`'s own sign-in alone, and asks only a `gh` that is installed system-wide for it.
 - **The programs themselves**, and Workstation's code, to read.
 - **The speakers**, for one that asks for `sound`, through the same filter as every program in the fence. Recording, from a microphone or from what plays, is a request of its own (`microphone`): a yes to playing is none to that. No request opens the camera or the screen.
 

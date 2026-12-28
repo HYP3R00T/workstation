@@ -10,6 +10,7 @@ import { promisify } from "node:util";
 import type { StudioAsks } from "@workstation/protocol";
 import type { StudioManifest, StudioUse } from "@workstation/studio-api";
 import { sha256 } from "../../../base/shared/fingerprint.ts";
+import { systemProgram } from "../../../base/shared/system-programs.ts";
 import type { Yeses } from "../../../base/storage/yeses.ts";
 import { findOnPath } from "../../../computer/machine/commands.ts";
 import { fenceState } from "../../../safety/fence/fence.ts";
@@ -218,15 +219,16 @@ const run = promisify(execFile);
 const PASSED =
   /^(PATH|HOME|USER|LOGNAME|SHELL|LANG|LC_\w+|TZ|TERM|COLORTERM|NODE_ENV|XDG_\w+)$/;
 
-/** Core's environment holds more than a studio is to know. `gh` keeps its sign-in in the keyring, which stays shut. */
+/** Core's environment holds more than a studio is to know. `gh` keeps its sign-in in the keyring, which stays shut. Only the system's own `gh` is asked for it. */
 export async function environmentFor({
   programs,
 }: Asks): Promise<Record<string, string>> {
   const env: Record<string, string> = {};
   for (const [name, value] of Object.entries(process.env))
     if (value !== undefined && PASSED.test(name)) env[name] = value;
-  if (programs.includes("gh")) {
-    const token = await run("gh", ["auth", "token"], {
+  const gh = programs.includes("gh") ? systemProgram("gh") : undefined;
+  if (gh !== undefined) {
+    const token = await run(gh, ["auth", "token"], {
       timeout: 10_000,
     }).then(
       ({ stdout }) => stdout,

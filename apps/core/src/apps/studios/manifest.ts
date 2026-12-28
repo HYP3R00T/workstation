@@ -11,6 +11,7 @@ import {
 import { STUDIO_API, type StudioManifest } from "@workstation/studio-api";
 import { z } from "zod";
 import { messageOf } from "../../base/shared/errors.ts";
+import { systemProgram } from "../../base/shared/system-programs.ts";
 import { findOnPath } from "../../computer/machine/commands.ts";
 import { readOpen } from "../../safety/fence/guard.ts";
 
@@ -225,8 +226,17 @@ export async function readStudio(
 }
 
 async function missingOf({ programs = [] }: StudioManifest): Promise<string[]> {
-  const found = await Promise.all(programs.map((name) => findOnPath(name)));
-  return programs.filter((_name, index) => found[index] === undefined);
+  const found = await Promise.all(
+    programs.map(async (name) => {
+      // Core asks it for the owner's sign-in, outside the fence, so one in a folder of the owner's does not count.
+      if (name === "gh")
+        return systemProgram(name) === undefined
+          ? ["gh (it has to be installed system-wide)"]
+          : [];
+      return (await findOnPath(name)) === undefined ? [name] : [];
+    }),
+  );
+  return found.flat();
 }
 
 /** Why this Workstation cannot run the studio, when it is written for another version of the studio API. */

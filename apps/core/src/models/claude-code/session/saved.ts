@@ -11,6 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { needSystemProgram } from "../../../base/shared/system-programs.ts";
 import type { Behind } from "./under-way.ts";
 
 type SavedCall = {
@@ -49,11 +50,15 @@ export type Saved = {
 /** When a process began, as the system tells it; undefined when there is none. */
 export function beganAt(pid: number): string | undefined {
   try {
-    const said = execFileSync("ps", ["-o", "lstart=", "-p", String(pid)], {
-      encoding: "utf8",
-      env: { ...process.env, LC_ALL: "C" },
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
+    const said = execFileSync(
+      needSystemProgram("ps"),
+      ["-o", "lstart=", "-p", String(pid)],
+      {
+        encoding: "utf8",
+        env: { ...process.env, LC_ALL: "C" },
+        stdio: ["ignore", "pipe", "ignore"],
+      },
+    ).trim();
     return said === "" ? undefined : said;
   } catch {
     return undefined;

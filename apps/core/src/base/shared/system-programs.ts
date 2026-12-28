@@ -4,7 +4,7 @@
 import { accessSync, constants, lstatSync, realpathSync } from "node:fs";
 import { delimiter, dirname, isAbsolute, join } from "node:path";
 
-const found = new Map<string, string | undefined>();
+const found = new Map<string, string>();
 
 /** Whether neither the file nor a folder above it is this user's to change. */
 function fixed(path: string): boolean {
@@ -36,10 +36,11 @@ function look(name: string): string | undefined {
   return undefined;
 }
 
-/** The full path of a program that only the computer's administrator can change, looked up once. */
+/** The full path of a program that only the computer's administrator can change. Once found it is not looked up again. */
 export function systemProgram(name: string): string | undefined {
-  if (!found.has(name)) found.set(name, look(name));
-  return found.get(name);
+  const path = found.get(name) ?? look(name);
+  if (path !== undefined) found.set(name, path);
+  return path;
 }
 
 /** The same, for what cannot go on without it. */

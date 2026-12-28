@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { afterAll, beforeAll, describe, test } from "vitest";
+import { environmentFor } from "../../apps/studios/exchange/asks.ts";
 import { systemProgram } from "../../base/shared/system-programs.ts";
 import {
   dataFolderAt,
@@ -30,6 +31,7 @@ import {
   inFence,
   git as inside,
 } from "../../install/lifecycle/swap.ts";
+import { beganAt } from "../../models/claude-code/session/saved.ts";
 import {
   type ScriptedCore,
   scriptedCore,
@@ -43,7 +45,7 @@ const notes = join(base, "notes");
 const OUTSIDE = readlinkSync("/proc/self/ns/mnt");
 const PLANTED = [
   ...["bwrap", "xdg-dbus-proxy", "systemd-run", "systemctl", "tar", "rtk"],
-  ...["git", "pnpm"],
+  ...["git", "pnpm", "gh", "ps"],
 ];
 mkdirSync(bin);
 writeFileSync(notes, "");
@@ -106,6 +108,27 @@ describe("a program planted first on Core's PATH", { skip }, () => {
       into: join(base, "backups"),
     });
     assert.deepEqual(outside(), []);
+  });
+
+  test("is not asked for the owner's sign-in to GitHub, or when a process began", async () => {
+    process.env.GH_TOKEN = "made up";
+    try {
+      const env = await environmentFor({
+        folders: [],
+        network: [],
+        programs: ["gh"],
+        agents: false,
+      });
+      // What the system's gh answers, where there is one.
+      assert.equal(
+        env.GH_TOKEN,
+        systemProgram("gh") === undefined ? undefined : "made up",
+      );
+      assert.notEqual(beganAt(process.pid), undefined);
+    } finally {
+      delete process.env.GH_TOKEN;
+    }
+    assert.doesNotMatch(readFileSync(notes, "utf8"), /^(gh|ps) /m);
   });
 
   test("cannot reach the files Core is about to use", async () => {
