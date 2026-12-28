@@ -162,6 +162,9 @@ vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
 
+# Vitest reports
+.vitest/
+
 # Astro generated types
 .astro/
 
