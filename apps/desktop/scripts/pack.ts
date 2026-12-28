@@ -93,6 +93,7 @@ async function make(folder: string): Promise<void> {
     ["preload", "src/preload.ts", "browser"],
     ["screen", "src/first-screen/screen.ts", "browser"],
     ["find", "src/find/find.ts", "browser"],
+    ["in-each-frame", "src/scrolling/in-each-frame.ts", "browser"],
   ] as const)
     await build({
       input: join(HERE, from),
@@ -101,7 +102,7 @@ async function make(folder: string): Promise<void> {
       logLevel: "warn",
       output: {
         file: join(app, `${name}.js`),
-        format: name === "screen" || name === "find" ? "iife" : "cjs",
+        format: name === "main" || name === "preload" ? "cjs" : "iife",
         minify: { compress: true, mangle: false },
       },
     });
