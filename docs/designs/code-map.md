@@ -13,6 +13,7 @@ Where things are and where new code goes. The aim is that a person or an agent f
 | `packages/protocol`   | What Core and the web, desktop and Android apps say to each other, and the declared settings     |
 | `packages/ui`         | Components any project could use. Imports nothing else of this workspace                         |
 | `packages/studio-api` | The types a studio is written against                                                            |
+| `website`             | The website, made with Astro. Its pages of documentation are in `src/content/docs`               |
 
 ## Rules
 
