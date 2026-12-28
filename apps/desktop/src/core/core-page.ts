@@ -3,7 +3,7 @@
 import { get } from "node:http";
 import { PAGE_KEY_PATH, SESSION_COOKIE } from "@workstation/protocol/names";
 import type { Session, WebContents } from "electron";
-import { pageAt } from "./arguments.ts";
+import { pageAt } from "../arguments.ts";
 import { signInLink } from "./command.ts";
 
 /** How long Core may be away before that is more than a restart. */

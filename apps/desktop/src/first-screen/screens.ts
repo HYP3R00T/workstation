@@ -1,7 +1,7 @@
 // The first screen's words: what is the matter with Workstation on this computer, and what the one button does.
 import type { FenceHelp } from "@workstation/protocol/fence-help";
-import type { Screen } from "./bridge.ts";
-import type { Status, Step } from "./command.ts";
+import type { Screen } from "../bridge.ts";
+import type { Status, Step } from "../core/command.ts";
 
 export const looking: Screen = {
   title: "Workstation",

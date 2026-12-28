@@ -4,7 +4,6 @@ import { describe, test, vi } from "vitest";
 import { guardSession } from "./guard.ts";
 
 vi.mock("electron", () => ({ shell: {} }));
-vi.mock("./spelling.ts", () => ({ holdDictionaries: () => {} }));
 
 const ORIGIN = "http://127.0.0.1:5173";
 const STUDIO = `${ORIGIN}/studio-frame.html`;
@@ -27,6 +26,8 @@ function guarded(isOwn = false) {
     setPermissionCheckHandler: () => {},
     setDevicePermissionHandler: () => {},
     on: () => {},
+    setSpellCheckerDictionaryDownloadURL: () => {},
+    setSpellCheckerEnabled: () => {},
   };
   guardSession(
     session as unknown as Session,

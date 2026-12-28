@@ -2,7 +2,7 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { createInterface } from "node:readline";
-import { COMMAND, HOME, IS_USUAL, log } from "./places.ts";
+import { COMMAND, HOME, IS_USUAL, log } from "../places.ts";
 
 /** By its whole path: the first folders of PATH are often the owner's, where an agent can put programs. */
 const SYSTEMD_RUN = "/usr/bin/systemd-run";

@@ -6,8 +6,8 @@ import {
   type WebContents,
   WebContentsView,
 } from "electron";
-import { CHANNELS, type FindCount, type FindStep } from "./bridge.ts";
-import { guardSession } from "./guard.ts";
+import { CHANNELS, type FindCount, type FindStep } from "../bridge.ts";
+import { guardSession } from "../safety/guard.ts";
 
 const SIZE = { width: 340, height: 44 };
 const FROM_EDGE = 12;

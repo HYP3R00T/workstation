@@ -91,7 +91,7 @@ async function make(folder: string): Promise<void> {
   for (const [name, from, platform] of [
     ["main", "src/main.ts", "node"],
     ["preload", "src/preload.ts", "browser"],
-    ["screen", "src/screen/screen.ts", "browser"],
+    ["screen", "src/first-screen/screen.ts", "browser"],
     ["find", "src/find/find.ts", "browser"],
   ] as const)
     await build({
@@ -106,7 +106,7 @@ async function make(folder: string): Promise<void> {
       },
     });
   for (const name of [
-    ...["src/screen/screen.html", "src/screen/screen.css"],
+    ...["src/first-screen/screen.html", "src/first-screen/screen.css"],
     ...["src/find/find.html", "src/find/find.css"],
   ])
     cpSync(join(HERE, name), join(app, basename(name)));

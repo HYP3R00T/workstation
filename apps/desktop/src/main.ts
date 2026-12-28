@@ -1,23 +1,20 @@
 // The desktop app: a window on the page Core serves. It holds nothing of Workstation itself: the page, its version and
 // all data are Core's, which works on when the app is closed. What it goes by is docs/designs/parts.md.
 //
-//   arguments.ts  what it may be started with
-//   places.ts     where it keeps what, and its own version
-//   command.ts    finds, starts and signs in to Core, through the command `workstation`
-//   install.ts    puts Workstation on a computer that has none
-//   log.ts        what it did and what went wrong
-//   window.ts     the window: Core's page (core-page.ts) or the first screen (screens.ts, screen/)
-//   find-bar.ts   finds text in the page (its bar is in find/)
-//   middle-click.ts scrolls with the middle mouse button
-//   spelling.ts   checks spelling, when the owner wants it
-//   guard.ts      holds a page to what it may reach (reach.ts)
+//   arguments.ts, places.ts, log.ts   what it may be started with, where it keeps what, what it did
+//   bridge.ts, preload.ts             what its pages may ask of it
+//   core/          finds, installs, starts and signs in to Core
+//   window/        the window with its keys and spelling
+//   first-screen/  what shows while there is no page
+//   find/          finds text in the page
+//   scrolling/     scrolls with the middle mouse button
+//   safety/        holds a page to what it may reach
 import { watch } from "node:fs";
 import type { AboutApp } from "@workstation/protocol";
 import { app, ipcMain, Menu } from "electron";
 import { type Place, placeFrom, placeOf, ROUTE } from "./arguments.ts";
 import { CHANNELS, type ScreenDeed } from "./bridge.ts";
-import { run, status } from "./command.ts";
-import { scrollWithMiddleClick } from "./middle-click.ts";
+import { run, status } from "./core/command.ts";
 import {
   COMMAND,
   FOLDER,
@@ -35,8 +32,9 @@ import {
   settings,
   tidy,
 } from "./places.ts";
-import { checkSpelling } from "./spelling.ts";
-import { CoreWindow } from "./window.ts";
+import { scrollWithMiddleClick } from "./scrolling/middle-click.ts";
+import { checkSpelling } from "./window/spelling.ts";
+import { CoreWindow } from "./window/window.ts";
 
 const VERSION = partIn(FOLDER)?.version ?? "0";
 const accelerated = settings().acceleration;

@@ -8,8 +8,8 @@ import {
   type MenuItemConstructorOptions,
   type WebContents,
 } from "electron";
-import { openOutside } from "./guard.ts";
-import { isOutside } from "./reach.ts";
+import { openOutside } from "../safety/guard.ts";
+import { isOutside } from "../safety/reach.ts";
 import { spellingItems } from "./spelling.ts";
 
 type Key = { key: string; control: boolean; alt: boolean; shift: boolean };

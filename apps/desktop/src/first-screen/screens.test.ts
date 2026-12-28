@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { fenceHelp } from "@workstation/protocol/fence-help";
 import { test } from "vitest";
-import type { Status } from "./command.ts";
+import type { Status } from "../core/command.ts";
 import {
   during,
   failed,

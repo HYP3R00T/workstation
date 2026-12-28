@@ -9,30 +9,19 @@ import {
   nativeTheme,
   type WebContents,
 } from "electron";
-import type { Place } from "./arguments.ts";
-import { CHANNELS, type Screen, type ScreenDeed } from "./bridge.ts";
+import type { Place } from "../arguments.ts";
+import { CHANNELS, type Screen, type ScreenDeed } from "../bridge.ts";
 import {
   isInstalled,
   type Status,
   type Step,
   start,
   status,
-} from "./command.ts";
-import { CorePage } from "./core-page.ts";
-import { fenceProblem } from "./fence-check.ts";
-import { FindBar } from "./find-bar.ts";
-import { guardPage, guardSession } from "./guard.ts";
-import { type CorePackage, install } from "./install.ts";
-import { bringKeys } from "./keys.ts";
-import {
-  FOLDER,
-  keep,
-  log,
-  PRIVATE_TMP,
-  partIn,
-  readJson,
-  settings,
-} from "./places.ts";
+} from "../core/command.ts";
+import { CorePage } from "../core/core-page.ts";
+import { fenceProblem } from "../core/fence-check.ts";
+import { type CorePackage, install } from "../core/install.ts";
+import { FindBar } from "../find/find-bar.ts";
 import {
   crashed,
   during,
@@ -45,7 +34,18 @@ import {
   stopped,
   unfenced,
   updating,
-} from "./screens.ts";
+} from "../first-screen/screens.ts";
+import {
+  FOLDER,
+  keep,
+  log,
+  PRIVATE_TMP,
+  partIn,
+  readJson,
+  settings,
+} from "../places.ts";
+import { guardPage, guardSession } from "../safety/guard.ts";
+import { bringKeys } from "./keys.ts";
 
 /** How long an update may keep Core away. After that the screen offers Start, as for any Core that is stopped. */
 const UPDATES_WITHIN_MS = 15 * 60_000;

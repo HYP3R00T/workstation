@@ -2,7 +2,6 @@
 // shows what agents write, and here a mistake in it would have the owner's sign-in.
 import { type Session, shell, type WebContents } from "electron";
 import { isOutside, mayLoad } from "./reach.ts";
-import { holdDictionaries } from "./spelling.ts";
 
 /** What the page uses: the notifications of Preferences, copying, dictation and keeping the screen on. */
 const ALLOWED = new Set([
@@ -17,6 +16,18 @@ const STUDIO_FRAME = "/studio-frame.html";
 
 export function openOutside(url: string): void {
   if (isOutside(url)) void shell.openExternal(url);
+}
+
+/** An address of this computer where nothing answers. */
+const NOWHERE = "http://127.0.0.1:1/";
+
+/**
+ * Before there is a page: Chromium gets a dictionary with the first page that could need one, whatever the owner chose,
+ * and it does not go through the requests that are refused here. spelling.ts lets it, once the owner wants it.
+ */
+function holdDictionaries(session: Session): void {
+  session.setSpellCheckerDictionaryDownloadURL(NOWHERE);
+  session.setSpellCheckerEnabled(false);
 }
 
 /**

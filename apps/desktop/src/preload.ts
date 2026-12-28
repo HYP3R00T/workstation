@@ -9,7 +9,7 @@ import {
   type Screen,
   type ScreenBridge,
 } from "./bridge.ts";
-import { scrollAroundFrames } from "./scroll-around.ts";
+import { scrollAroundFrames } from "./scrolling/scroll-around.ts";
 
 if (location.protocol === "file:" && location.pathname.endsWith("/find.html")) {
   const bridge: FindBridge = {

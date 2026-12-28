@@ -9,18 +9,8 @@ import type {
 import { app } from "electron";
 import { dictionariesFor } from "./dictionaries.ts";
 
-/** Where Chromium gets its dictionaries, and an address of this computer where nothing answers. */
+/** Where Chromium gets its dictionaries. Until then guard.ts gives it an address where nothing answers. */
 const GOOGLE = "https://redirector.gvt1.com/edgedl/chrome/dict/";
-const NOWHERE = "http://127.0.0.1:1/";
-
-/**
- * Before there is a page: Chromium gets a dictionary with the first page that could need one, whatever the owner chose,
- * and it does not go through the requests that guard.ts refuses.
- */
-export function holdDictionaries(session: Session): void {
-  session.setSpellCheckerDictionaryDownloadURL(NOWHERE);
-  session.setSpellCheckerEnabled(false);
-}
 
 export function checkSpelling(session: Session, on: boolean): void {
   session.setSpellCheckerEnabled(on);
