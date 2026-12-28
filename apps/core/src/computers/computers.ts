@@ -2,7 +2,7 @@
 // one of them (there.sh). Only the owner's own page changes them. docs/designs/safety.md says what is not protected there.
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import type {
@@ -12,9 +12,11 @@ import type {
 } from "@workstation/protocol";
 import type { z } from "zod";
 import { fenced } from "../fence/fence.ts";
+import type { Logger } from "../logging/logger.ts";
 import { quote } from "../shared/shell.ts";
 import { WorkspaceError } from "../shared/workspace-error.ts";
 import { writePrivateFile } from "../storage/home.ts";
+import { asList, readOrSetAside } from "../storage/json-file.ts";
 
 const THERE = fileURLToPath(new URL("there.sh", import.meta.url));
 const CHECK_MS = 30_000;
@@ -89,12 +91,10 @@ export class Computers {
   }
 
   /** Kept in `file`, or in memory only without one. */
-  static async open(file: string | undefined): Promise<Computers> {
+  static async open(file: string | undefined, log: Logger): Promise<Computers> {
     const computers = new Computers(file);
     if (file !== undefined)
-      computers.#all = await readFile(file, "utf8")
-        .then((text) => JSON.parse(text) as Computer[])
-        .catch(() => []);
+      computers.#all = readOrSetAside(file, asList<Computer>, log) ?? [];
     return computers;
   }
 

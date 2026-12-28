@@ -3,7 +3,7 @@
 import { fencedCommand, pathFor, whyStopped } from "../engine/fenced-env.ts";
 import { fenced } from "../fence/fence.ts";
 import { free } from "../fence/guard.ts";
-import { systemProgram } from "../fence/system-programs.ts";
+import { systemProgram } from "../shared/system-programs.ts";
 import { AGENT_ID } from "./names.ts";
 
 type Input = Record<string, unknown>;

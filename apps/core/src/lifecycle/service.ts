@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { needSystemProgram } from "../fence/system-programs.ts";
+import { needSystemProgram } from "../shared/system-programs.ts";
 
 export const SERVICE = "workstation.service";
 

@@ -12,7 +12,7 @@
 //   ---
 //   <strong>{widget.data}</strong>
 import { type FSWatcher, watch } from "node:fs";
-import { mkdir, readdir, readFile, rm } from "node:fs/promises";
+import { mkdir, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import {
   OWN_WIDGET,
@@ -28,6 +28,7 @@ import { fingerprint } from "../shared/fingerprint.ts";
 import { given } from "../shared/given.ts";
 import { inBackground } from "../shared/in-background.ts";
 import { writePrivateFile } from "../storage/home.ts";
+import { asRecord, readOrSetAside } from "../storage/json-file.ts";
 import type { RunRecord } from "../storage/run-record.ts";
 import { CompiledWidgets } from "./compiled.ts";
 import { widgetPage } from "./page.ts";
@@ -86,9 +87,8 @@ export class OwnWidgets {
       options,
       await ShippedWidgets.settle(options.folder),
     );
-    own.#yeses = await readFile(options.yeses, "utf8")
-      .then((text) => JSON.parse(text) as Record<string, string>)
-      .catch(() => ({}));
+    own.#yeses =
+      readOrSetAside(options.yeses, asRecord<string>, options.log) ?? {};
     await own.read();
     if (options.watch !== false) await own.#follow();
     return own;

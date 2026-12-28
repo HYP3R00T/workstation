@@ -1,7 +1,6 @@
 // The widgets as Core knows them: where each sits on Home and on the projects' pages, kept in the owner's folder, and the
 // ones made for the owner (own.ts). The design is docs/designs/widgets.md.
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import {
   type Placed,
   provenance,
@@ -17,6 +16,7 @@ import type { ConversationHost } from "../conversation/host.ts";
 import type { Logger } from "../logging/logger.ts";
 import { RequestError } from "../shared/errors.ts";
 import { writePrivateFile } from "../storage/home.ts";
+import { readOrSetAside } from "../storage/json-file.ts";
 import { OwnWidgets } from "./own.ts";
 
 type Listener = (
@@ -50,9 +50,12 @@ export class WidgetHost {
   }
 
   static async open(options: Options): Promise<WidgetHost> {
-    const stored = await readFile(options.data.surfaces, "utf8")
-      .then((text) => withNames(Surfaces.parse(JSON.parse(text))))
-      .catch((): Surfaces => ({}));
+    const stored =
+      readOrSetAside(
+        options.data.surfaces,
+        (value) => withNames(Surfaces.parse(value)),
+        options.log,
+      ) ?? {};
     const host = new WidgetHost(options, stored);
     host.#own = await OwnWidgets.open({
       folder: options.data.widgets,

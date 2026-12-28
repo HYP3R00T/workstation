@@ -374,7 +374,7 @@ export class CorePart {
       ),
     );
     if (this.#closed) throw new Error("Core is stopping.");
-    const own = studioConversations(conversations, manifest, dataFolder);
+    const own = studioConversations(conversations, manifest, dataFolder, log);
     const named = () => {
       if (!asks.agents)
         throw new Error('Add "asksAgents": true to studio.json first.');

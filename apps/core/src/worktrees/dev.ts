@@ -10,8 +10,8 @@ import { mkdir, readFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { needSystemProgram, systemProgram } from "../fence/system-programs.ts";
 import { quote } from "../shared/shell.ts";
+import { needSystemProgram, systemProgram } from "../shared/system-programs.ts";
 import { APP, CODE, DEVELOPMENT, packageIn } from "../storage/app.ts";
 import {
   DEV_BRANCH,

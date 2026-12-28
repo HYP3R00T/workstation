@@ -7,8 +7,8 @@ import { rm } from "node:fs/promises";
 import { promisify } from "node:util";
 import type { AddOnChoice } from "@workstation/protocol";
 import { staged } from "../fence/guard.ts";
-import { needSystemProgram } from "../fence/system-programs.ts";
 import { RequestError } from "../shared/errors.ts";
+import { needSystemProgram } from "../shared/system-programs.ts";
 import { gitSignInFor } from "./git-sign-in.ts";
 
 /**

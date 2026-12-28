@@ -6,8 +6,8 @@
 import { spawn } from "node:child_process";
 import { stat } from "node:fs/promises";
 import { homedir } from "node:os";
-import { systemProgram } from "../fence/system-programs.ts";
 import { RequestError } from "../shared/errors.ts";
+import { systemProgram } from "../shared/system-programs.ts";
 import { findCommands } from "./commands.ts";
 import { HERDR, openInHerdr } from "./herdr.ts";
 

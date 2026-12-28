@@ -1,7 +1,6 @@
 // The engines the owner has for sound and video, which one is used, and the way to it for agents, studios and the message
 // box. Kept
 // in `core/media.json` on this computer with their keys, which never come back out. docs/designs/media.md.
-import { readFile } from "node:fs/promises";
 import type {
   MediaEngine,
   MediaInfo,
@@ -13,6 +12,7 @@ import { messageOf } from "../shared/errors.ts";
 import { given } from "../shared/given.ts";
 import { WorkspaceError } from "../shared/workspace-error.ts";
 import { writePrivateFile } from "../storage/home.ts";
+import { asObject, readOrStop } from "../storage/json-file.ts";
 import {
   ELEVENLABS_HEARS,
   ELEVENLABS_SPEAKS,
@@ -153,12 +153,8 @@ export class Media {
   }
 
   static async open(options: Options): Promise<Media> {
-    const file = await readFile(options.path, "utf8")
-      .then((text) => JSON.parse(text) as Partial<FileShape>)
-      .catch((error: NodeJS.ErrnoException): Partial<FileShape> => {
-        if (error.code === "ENOENT") return {};
-        throw error;
-      });
+    // It holds keys.
+    const file = readOrStop(options.path, asObject<FileShape>) ?? {};
     return new Media(options, {
       version: 1,
       engines: file.engines ?? [],

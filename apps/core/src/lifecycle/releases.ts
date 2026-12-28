@@ -18,6 +18,7 @@ import {
   readJson,
 } from "../storage/app.ts";
 import { type Home, writePrivateFile } from "../storage/home.ts";
+import { asObject, readOrStop } from "../storage/json-file.ts";
 import { tellChannel } from "./client.ts";
 import { runningCore } from "./swap.ts";
 
@@ -79,7 +80,8 @@ export function channelOf(home: Home): Channel {
  */
 export async function keepChannel(home: Home, to: Channel): Promise<void> {
   const file = home.localPreferences;
-  const kept = readJson<{ values?: Record<string, unknown> }>(file) ?? {};
+  const kept =
+    readOrStop(file, asObject<{ values: Record<string, unknown> }>) ?? {};
   mkdirSync(home.core, { recursive: true, mode: 0o700 });
   await writePrivateFile(
     file,

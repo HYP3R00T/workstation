@@ -1,12 +1,14 @@
 // What the owner set about studios, kept in their folder: which are switched on, the extra folders to look in, and which
 // conversation each one an agent made came from.
 
-import { copyFile, readFile, stat } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { z } from "zod";
+import type { Logger } from "../logging/logger.ts";
 import { RequestError } from "../shared/errors.ts";
 import { given } from "../shared/given.ts";
 import { writePrivateFile } from "../storage/home.ts";
+import { readOrSetAside } from "../storage/json-file.ts";
 import type { Source } from "./link.ts";
 
 /** What a newer version keeps there stays, for when it is back. */
@@ -51,15 +53,12 @@ export class StudioConfig {
     this.#stored = stored;
   }
 
-  static async open(path: string): Promise<StudioConfig> {
-    try {
-      const text = await readFile(path, "utf8");
-      return new StudioConfig(path, Stored.parse(JSON.parse(text)));
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT")
-        await copyFile(path, `${path}.unread`);
-      return new StudioConfig(path, Stored.parse({}));
-    }
+  static async open(
+    path: string,
+    log: Pick<Logger, "warn">,
+  ): Promise<StudioConfig> {
+    const stored = readOrSetAside(path, (value) => Stored.parse(value), log);
+    return new StudioConfig(path, stored ?? Stored.parse({}));
   }
 
   get folders(): string[] {

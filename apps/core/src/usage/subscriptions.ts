@@ -5,7 +5,6 @@
 // - When a subscription's limit is reached, the same request goes to the closest model by price in the owner's picker
 //   on another signed-in subscription, until the limit resets. From `switchAt` percent used, only conversations not
 //   already running on it move. The conversation's chosen model is never changed, and a paid API key is never used instead.
-import { readFile } from "node:fs/promises";
 import { isDeepStrictEqual } from "node:util";
 import {
   baseProvider,
@@ -20,6 +19,7 @@ import {
 } from "../engine/ai.ts";
 import type { Logger } from "../logging/logger.ts";
 import { writePrivateFile } from "../storage/home.ts";
+import { asRecord, readOrSetAside } from "../storage/json-file.ts";
 import {
   ACCOUNT_HEADER,
   limitReached,
@@ -106,9 +106,8 @@ export class Subscriptions {
   }
 
   static async open(options: SubscriptionsOptions): Promise<Subscriptions> {
-    const records = await readFile(options.path, "utf8")
-      .then((text) => JSON.parse(text) as Record<string, Record_>)
-      .catch(() => ({}));
+    const records =
+      readOrSetAside(options.path, asRecord<Record_>, options.log) ?? {};
     return new Subscriptions(options, records);
   }
 

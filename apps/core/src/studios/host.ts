@@ -134,7 +134,7 @@ export class StudioHost {
   static async open(options: StudioHostOptions): Promise<StudioHost> {
     const host = new StudioHost(
       options,
-      await StudioConfig.open(options.config),
+      await StudioConfig.open(options.config, options.log),
     );
     await mkdir(options.home, { recursive: true });
     // One that is slow to start does not hold up Core.

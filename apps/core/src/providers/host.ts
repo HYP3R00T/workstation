@@ -150,7 +150,12 @@ export class ProviderHost {
       models.setProvider(provider);
     }
     options.claude?.mode.limit(models);
-    const own = await OwnProviders.open(options.ownPath, models, credentials);
+    const own = await OwnProviders.open(
+      options.ownPath,
+      models,
+      credentials,
+      options.log,
+    );
     return new ProviderHost(models, credentials, own, options);
   }
 

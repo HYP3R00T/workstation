@@ -1,7 +1,7 @@
 // MCP servers the person agreed to, from files in `mcp/`. The yes is for the file and for the tools the server offered
 // then: when either changes it waits for a new one. A server starts at the first call and ends after a while without
 // any. What it says of its tools and what they answer is a stranger's text. See docs/designs/agents.md.
-import { mkdir, readdir, readFile } from "node:fs/promises";
+import { mkdir, readdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import type { MadeTool } from "@workstation/protocol";
@@ -29,6 +29,7 @@ import type { Plugins } from "../../shared/plugins.ts";
 import type { StudioRoots } from "../../shared/studio-roots.ts";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { writePrivateFile } from "../../storage/home.ts";
+import { asRecord, readOrSetAside } from "../../storage/json-file.ts";
 import type { Yeses } from "../../storage/yeses.ts";
 import type { ToolCatalog, ToolGroupEntry } from "../catalog.ts";
 import { scopes, type ToolProject } from "../made/scopes.ts";
@@ -93,12 +94,10 @@ export class McpServers {
     const { files } = options;
     return new McpServers(
       options,
-      await SignIns.open(files?.signIns),
+      await SignIns.open(files?.signIns, options.log),
       files === undefined
         ? {}
-        : await readFile(files.servers, "utf8")
-            .then((text) => JSON.parse(text) as Record<string, Kept>)
-            .catch(() => ({})),
+        : (readOrSetAside(files.servers, asRecord<Kept>, options.log) ?? {}),
     );
   }
 

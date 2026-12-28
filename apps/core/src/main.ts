@@ -10,6 +10,7 @@ import { DEFAULT_PORT, DEV_NAME, PAGE_PORT } from "./shared/address.ts";
 import { forgetLittleMemory } from "./shared/little-memory.ts";
 import { APP } from "./storage/app.ts";
 import { isUsual, resolveHome } from "./storage/home.ts";
+import { DamagedFile } from "./storage/json-file.ts";
 import { CoreAlreadyRunning } from "./storage/lock.ts";
 
 forgetLittleMemory();
@@ -104,8 +105,9 @@ try {
   process.on("SIGTERM", () => drain("SIGTERM"));
   process.on("SIGUSR2", () => drain("SIGUSR2"));
 } catch (error) {
-  if (error instanceof CoreAlreadyRunning || error instanceof StorageTooNew) {
-    console.error(`core: ${error.message}`);
-  } else console.error(error);
+  const plain = [CoreAlreadyRunning, StorageTooNew, DamagedFile].some(
+    (kind) => error instanceof kind,
+  );
+  console.error(plain ? `core: ${(error as Error).message}` : error);
   process.exit(1);
 }

@@ -23,7 +23,7 @@ export async function openClaudeCode(options: {
   const program = new ClaudeProgram(
     () => String(preferences.value("claudeCode.command") ?? ""),
     { ...cleanEnv(), ...options.env },
-    new ClaudeAccounts(options.accounts),
+    new ClaudeAccounts(options.accounts, log),
     () => accountIn(preferences),
   );
   return {

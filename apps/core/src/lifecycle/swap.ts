@@ -14,7 +14,7 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { fenced, openFence } from "../fence/fence.ts";
 import { guard } from "../fence/guard.ts";
-import { systemProgram } from "../fence/system-programs.ts";
+import { systemProgram } from "../shared/system-programs.ts";
 import {
   type DataFolder,
   guardedOf,

@@ -6,7 +6,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { endedWith, runBash, runProgram } from "../fence/bash.ts";
-import { systemProgram } from "../fence/system-programs.ts";
+import { systemProgram } from "../shared/system-programs.ts";
 import { type Engine, endingOf, soundType } from "./engine.ts";
 
 async function inFolder<T>(work: (folder: string) => Promise<T>): Promise<T> {

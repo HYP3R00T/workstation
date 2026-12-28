@@ -6,15 +6,7 @@ import { constants, readlinkSync, realpathSync } from "node:fs";
 import { type FileHandle, mkdtemp, open, realpath } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
-
-export type Guarded = {
-  /** Folders and files no agent may read or change. */
-  hidden: readonly string[];
-  /** Those they may read only. */
-  readOnly: readonly string[];
-  /** One of `readOnly`, where Core puts files down that it then uses itself. */
-  staging?: string | undefined;
-};
+import type { Guarded } from "../storage/home.ts";
 
 /** One entry per Core in this process: tests run several. */
 const guarded = new Set<Guarded>();

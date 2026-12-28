@@ -12,6 +12,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { basename, join, sep } from "node:path";
+import { type Logger, silentLogger } from "../logging/logger.ts";
 import { given } from "../shared/given.ts";
 import {
   DATA_LAYOUT,
@@ -22,6 +23,7 @@ import {
   prepareDataFolder,
   writePrivateFile,
 } from "./home.ts";
+import { asRecord, readOrSetAside } from "./json-file.ts";
 import { acquireLock, type Lock } from "./lock.ts";
 
 /** Layout 1 to 2. */
@@ -35,27 +37,18 @@ const REBUILT = new Set(["node_modules", ".build", ".venv", "__pycache__"]);
 /** What was moved, and where the copy from before is. */
 export type Moved = { folders: string[]; left: string[]; copy: string };
 
-async function readMarker(
-  data: DataFolder,
-): Promise<Record<string, unknown> | undefined> {
-  try {
-    return JSON.parse(await readFile(data.marker, "utf8"));
-  } catch {
-    return undefined;
-  }
-}
-
 /** Takes the owner's folder for this Core, brings it to the layout, and makes what is missing. */
 export async function openDataFolder(
   home: Home,
   data: DataFolder,
+  log: Pick<Logger, "warn">,
 ): Promise<{ lock: Lock; moved?: Moved; newComputer: boolean }> {
   await mkdir(data.state, { recursive: true, mode: 0o700 });
   const lock = acquireLock(join(data.state, "core.lock"));
   try {
-    const moved = await moveToLayout(home, data);
+    const moved = await moveToLayout(home, data, log);
     await prepareDataFolder(data);
-    const newComputer = await noteComputer(home, data);
+    const newComputer = await noteComputer(home, data, log);
     return { lock, ...given({ moved }), newComputer };
   } catch (error) {
     lock.release();
@@ -70,8 +63,9 @@ export async function openDataFolder(
 export async function moveToLayout(
   home: Home,
   data: DataFolder,
+  log: Pick<Logger, "warn"> = silentLogger,
 ): Promise<Moved | undefined> {
-  const marker = await readMarker(data);
+  const marker = readOrSetAside(data.marker, asRecord<unknown>, log);
   if (Number(marker?.layout) >= DATA_LAYOUT) return undefined;
   const old = RENAMED.filter(([from]) => existsSync(join(data.root, from)));
   const done: Moved = { folders: [], left: [], copy: "" };

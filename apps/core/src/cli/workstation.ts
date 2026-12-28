@@ -9,7 +9,6 @@ import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { PROTOCOL_VERSION } from "@workstation/protocol";
 import { shownVersion } from "@workstation/protocol/names";
-import { systemProgram } from "../fence/system-programs.ts";
 import { isApp, pageOf, startApp } from "../lifecycle/app.ts";
 import { loginLink, tellWeb } from "../lifecycle/client.ts";
 import {
@@ -25,6 +24,7 @@ import { lockHeld } from "../lifecycle/lock.ts";
 import { memoryOf } from "../lifecycle/memory.ts";
 import { type Channel, channelOf, keepChannel } from "../lifecycle/releases.ts";
 import { type Running, runningCore, stopCore } from "../lifecycle/swap.ts";
+import { systemProgram } from "../shared/system-programs.ts";
 import {
   type AppAbout,
   appAt,

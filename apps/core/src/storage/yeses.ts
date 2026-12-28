@@ -1,8 +1,10 @@
 // What the owner agreed to on this computer, each with the mark of exactly what they saw (shared/fingerprint.ts). A change in
 // the thing asks again, and a folder copied to another computer brings none of these along.
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
+import { type Logger, silentLogger } from "../logging/logger.ts";
 import { writePrivateFile } from "./home.ts";
+import { asRecord, readOrSetAside } from "./json-file.ts";
 import { RunRecord } from "./run-record.ts";
 
 export type Agreed = "on" | "off" | "changed";
@@ -33,12 +35,11 @@ export class Yeses {
   static async open(
     file: string | undefined,
     record = new RunRecord(),
+    log: Pick<Logger, "warn"> = silentLogger,
   ): Promise<Yeses> {
     const yeses = new Yeses(file, record);
     if (file !== undefined)
-      yeses.#marks = await readFile(file, "utf8")
-        .then((text) => JSON.parse(text) as Record<string, string>)
-        .catch(() => ({}));
+      yeses.#marks = readOrSetAside(file, asRecord<string>, log) ?? {};
     return yeses;
   }
 

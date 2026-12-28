@@ -21,6 +21,7 @@ import {
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { systemProgram } from "../shared/system-programs.ts";
 import { devices } from "./devices.ts";
 import { guardedPaths, keyPlaces, realSync, within } from "./guard.ts";
 import {
@@ -35,7 +36,6 @@ import { boxed, joins, type Sandbox, sandboxOf } from "./sandbox.ts";
 import { openSound, SOUND } from "./sound.ts";
 import type { Sound } from "./sound-filter.ts";
 import { startsWithin } from "./starts.ts";
-import { systemProgram } from "./system-programs.ts";
 
 export type FenceState = { on: true } | { on: false; why: string };
 

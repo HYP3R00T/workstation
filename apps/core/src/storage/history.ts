@@ -12,7 +12,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { needSystemProgram } from "../fence/system-programs.ts";
+import { needSystemProgram } from "../shared/system-programs.ts";
 
 /** How big its past may grow. Then a new one begins, and one old one is kept. */
 const MOST_KB = 200 * 1024;

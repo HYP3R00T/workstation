@@ -20,11 +20,11 @@ import { makeBackup } from "../lifecycle/backup.ts";
 import { isService } from "../lifecycle/service.ts";
 import { fenceFor, inFence, git as inside } from "../lifecycle/swap.ts";
 import { NoBrowser, withPage } from "../machine/chromium.ts";
+import { systemProgram } from "../shared/system-programs.ts";
 import { dataFolderAt, guardedOf, resolveHome } from "../storage/home.ts";
 import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";
 import { fenced, fenceState, openFence } from "./fence.ts";
 import { guard, staged } from "./guard.ts";
-import { systemProgram } from "./system-programs.ts";
 
 const base = mkdtempSync(join(tmpdir(), "ws-planted-"));
 const bin = join(base, "bin");

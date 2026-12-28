@@ -129,7 +129,7 @@ export async function openMade(
       : resolveHome(options.machineHome);
   const secrets = (project?: string) => options.secrets?.values(project) ?? {};
   const projectOf = (id: number) => host()?.store.projectIdOf(id);
-  const yeses = await Yeses.open(home?.yeses, record);
+  const yeses = await Yeses.open(home?.yeses, record, options.log);
   const program = options.claude?.code.program;
   const shared = {
     owner: ownerFolder(options),
@@ -147,7 +147,7 @@ export async function openMade(
   };
   return {
     yeses,
-    computers: await Computers.open(home?.computers),
+    computers: await Computers.open(home?.computers, options.log),
     made: new MadeTools({ ...shared, secrets: (id) => secrets(projectOf(id)) }),
     servers: await McpServers.open({
       ...shared,

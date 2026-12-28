@@ -21,7 +21,9 @@ import {
 import { readFile } from "node:fs/promises";
 import type { AnsweredBy } from "@workstation/protocol";
 import { SESSION_COOKIE } from "@workstation/protocol/names";
+import type { Logger } from "../logging/logger.ts";
 import { writePrivateFile } from "../storage/home.ts";
+import { asRecord, readOrSetAside } from "../storage/json-file.ts";
 import { SignInAsks } from "./asks.ts";
 
 /**
@@ -175,6 +177,7 @@ export class Auth {
   static async open(options: {
     tokenPath: string;
     sessionsPath: string;
+    log: Pick<Logger, "warn">;
     now?: () => number;
   }): Promise<Auth> {
     const auth = new Auth(
@@ -182,7 +185,7 @@ export class Auth {
       options.sessionsPath,
       options.now ?? Date.now,
     );
-    await auth.#loadSessions();
+    auth.#loadSessions(options.log);
     return auth;
   }
 
@@ -403,15 +406,14 @@ export class Auth {
     this.#saveTimer.unref();
   }
 
-  async #loadSessions(): Promise<void> {
-    let text: string;
-    try {
-      text = await readFile(this.#sessionsPath, "utf8");
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
-      throw error;
-    }
-    const stored = JSON.parse(text) as Record<string, Partial<StoredSession>>;
+  /** Damaged ones are set aside: signing in again is all it takes. */
+  #loadSessions(log: Pick<Logger, "warn">): void {
+    const stored =
+      readOrSetAside(
+        this.#sessionsPath,
+        asRecord<Partial<StoredSession>>,
+        log,
+      ) ?? {};
     const now = this.#now();
     for (const [key, session] of Object.entries(stored)) {
       if ((session.expiresAt ?? 0) <= now) continue;

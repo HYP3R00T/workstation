@@ -6,8 +6,8 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import type { LoginStartState } from "@workstation/protocol";
-import { needSystemProgram } from "../fence/system-programs.ts";
 import { SERVICE, units as unitsFolder } from "../lifecycle/service.ts";
+import { needSystemProgram } from "../shared/system-programs.ts";
 import { WorkspaceError } from "../shared/workspace-error.ts";
 import { APP } from "../storage/app.ts";
 

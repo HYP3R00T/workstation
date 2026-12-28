@@ -1,12 +1,12 @@
 // A studio's long work, inside its process: each job is written down before it runs, so that one a crash or a restart cut
 // off runs again with what it saved. Core is told how each stands, for Activity and the studio's screens.
-import { readFileSync } from "node:fs";
 import type { StudioJobInfo } from "@workstation/protocol";
 import type { StudioJob } from "@workstation/studio-api";
 import type { Logger } from "../logging/logger.ts";
 import { messageOf } from "../shared/errors.ts";
 import { inBackground } from "../shared/in-background.ts";
 import { writePrivateFile } from "../storage/home.ts";
+import { asList, readOrSetAside } from "../storage/json-file.ts";
 
 /** Its file in the data folder: a name no studio can give one of `ctx.storage`. */
 export const STUDIO_JOBS = ".jobs";
@@ -60,11 +60,7 @@ export class Jobs {
     this.#admits = admits;
     this.#tell = tell;
     this.#log = log;
-    try {
-      this.#kept = JSON.parse(readFileSync(file, "utf8")) as Kept[];
-    } catch {
-      // None yet.
-    }
+    this.#kept = readOrSetAside(file, asList<Kept>, log) ?? [];
   }
 
   register(job: StudioJob<unknown, unknown>): void {

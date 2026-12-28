@@ -1,7 +1,6 @@
 // What the owner added to Pi's providers: models at an address of their own (a local server, or any service that speaks
 // OpenAI's chat API), more accounts at a provider, and models a provider listed that Pi's catalog does not have yet.
 // Kept in `core/providers.json` on this computer; keys and sign-ins stay in the credential store, one per id.
-import { readFile } from "node:fs/promises";
 import type {
   AddProvider,
   ModelAbilities,
@@ -16,8 +15,10 @@ import {
   type Provider,
 } from "../engine/ai.ts";
 import { openAICompletionsApi } from "../engine/ai-completions.ts";
+import type { Logger } from "../logging/logger.ts";
 import { messageOf } from "../shared/errors.ts";
 import { writePrivateFile } from "../storage/home.ts";
+import { asObject, readOrSetAside } from "../storage/json-file.ts";
 import { accountOf, nextAccountId } from "./accounts.ts";
 import type { FileCredentialStore } from "./credentials.ts";
 import {
@@ -85,13 +86,9 @@ export class OwnProviders {
     path: string,
     models: MutableModels,
     credentials: FileCredentialStore,
+    log: Logger,
   ): Promise<OwnProviders> {
-    const file = await readFile(path, "utf8")
-      .then((text) => JSON.parse(text) as Partial<FileShape>)
-      .catch((error: unknown): Partial<FileShape> => {
-        if ((error as NodeJS.ErrnoException).code === "ENOENT") return {};
-        throw error;
-      });
+    const file = readOrSetAside(path, asObject<FileShape>, log) ?? {};
     return new OwnProviders(path, models, credentials, {
       version: 1,
       custom: file.custom ?? [],

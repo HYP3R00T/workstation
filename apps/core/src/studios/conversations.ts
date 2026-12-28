@@ -1,27 +1,23 @@
 // The conversations a studio opens and writes to: only in its own project, each found again by a key the studio chose.
 
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { type Project, provenance } from "@workstation/protocol";
 import type { StudioContext } from "@workstation/studio-api";
 import type { ConversationHost } from "../conversation/host.ts";
+import type { Logger } from "../logging/logger.ts";
 import { writePrivateFile } from "../storage/home.ts";
+import { asRecord, readOrSetAside } from "../storage/json-file.ts";
 
 /** The studio's conversations: only in its own project, found again by key in its data folder. */
 export function studioConversations(
   host: ConversationHost,
   studio: { id: string; name: string },
   dataFolder: string,
+  log: Logger,
 ): StudioContext["conversations"] {
   const file = join(dataFolder, "conversations.json");
-  const read = async (): Promise<Record<string, number>> => {
-    try {
-      return JSON.parse(await readFile(file, "utf8")) as Record<string, number>;
-    } catch {
-      return {};
-    }
-  };
+  const read = () => readOrSetAside(file, asRecord<number>, log) ?? {};
   const live = (id: number | undefined) => {
     if (id === undefined) return undefined;
     const project = studioProject(host, studio.id);
@@ -42,7 +38,7 @@ export function studioConversations(
       "studio_event",
     );
   const open = async (key: string, title?: string) => {
-    const keys = await read();
+    const keys = read();
     const existing = live(keys[key]);
     if (existing !== undefined) return { id: existing.id, created: false };
     const project = studioProject(host, studio.id);
@@ -73,7 +69,7 @@ export function studioConversations(
       return { id };
     },
     list: async () => {
-      const keys = await read();
+      const keys = read();
       return Object.entries(keys).flatMap(([key, id]) => {
         const found = live(id);
         return found === undefined

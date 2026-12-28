@@ -15,8 +15,8 @@ import {
 import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { staged } from "../fence/guard.ts";
-import { needSystemProgram } from "../fence/system-programs.ts";
 import { RequestError } from "../shared/errors.ts";
+import { needSystemProgram } from "../shared/system-programs.ts";
 import {
   copyDatabase,
   STUDIO_DATABASE as DATABASE,

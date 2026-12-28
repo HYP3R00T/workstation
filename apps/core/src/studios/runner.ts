@@ -201,7 +201,10 @@ function context(): StudioContext {
       core.tell("jobs", { list, ...(ended === undefined ? {} : { ended }) }),
     {
       warn: (message, fields) =>
-        core.tell("log", { message, detail: failureOf(fields?.error) }),
+        core.tell("log", {
+          message,
+          ...(fields && { detail: failureOf(fields.error) }),
+        }),
     },
     (since) => core.ask("admits", since),
   );

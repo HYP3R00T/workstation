@@ -1,6 +1,6 @@
 // Signing in to an MCP server in the person's own browser. Tokens stay in Core's folder on this computer, which agents
 // cannot read.
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
 import {
   completeMcpSignIn,
@@ -14,8 +14,10 @@ import {
   waitForLoopbackSignIn,
 } from "../../engine/mcp.ts";
 import { fetchFor } from "../../fence/network.ts";
+import type { Logger } from "../../logging/logger.ts";
 import { given } from "../../shared/given.ts";
 import { writePrivateFile } from "../../storage/home.ts";
+import { asRecord, readOrSetAside } from "../../storage/json-file.ts";
 import { fill, type ServerFile } from "./file.ts";
 
 const CLIENT = "Workstation";
@@ -37,12 +39,10 @@ export class SignIns {
     this.#file = file;
   }
 
-  static async open(file: string | undefined): Promise<SignIns> {
+  static async open(file: string | undefined, log: Logger): Promise<SignIns> {
     const found = new SignIns(file);
     if (file !== undefined)
-      found.#states = await readFile(file, "utf8")
-        .then((text) => JSON.parse(text) as Record<string, McpOAuthState>)
-        .catch(() => ({}));
+      found.#states = readOrSetAside(file, asRecord<McpOAuthState>, log) ?? {};
     return found;
   }
 

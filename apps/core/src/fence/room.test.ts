@@ -1,5 +1,4 @@
 import { mkdtempSync, readFileSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
 import { tmpdir, totalmem } from "node:os";
 import { join } from "node:path";
 import { memorySteps } from "@workstation/protocol";
@@ -25,7 +24,7 @@ async function roomOf(on = true) {
   await room.open({
     root: "/nowhere",
     limits: () => limits,
-    shares: new Shares(file, (text) => writeFile(file, text)),
+    shares: new Shares(file, silentLogger),
     log: silentLogger,
   });
   vi.unstubAllEnvs();

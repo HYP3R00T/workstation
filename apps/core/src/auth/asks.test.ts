@@ -11,6 +11,7 @@ import type {
 } from "@workstation/protocol";
 import { PAGE_KEY } from "@workstation/protocol/names";
 import { afterAll, beforeAll, describe, test } from "vitest";
+import { silentLogger } from "../logging/logger.ts";
 import { client, EventStream, signIn } from "../testing/helpers.ts";
 import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";
 import { ASK_TTL_MS, SignInAsks } from "./asks.ts";
@@ -55,6 +56,7 @@ test("a sign-in that is used starts its 30 days anew, once a day", async () => {
     const auth = await Auth.open({
       tokenPath: join(dir, "token"),
       sessionsPath: join(dir, "sessions.json"),
+      log: silentLogger,
       now: () => now,
     });
     const made = await auth.redeem(auth.issueCode().code);

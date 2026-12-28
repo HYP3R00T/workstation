@@ -9,7 +9,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
-import { systemProgram } from "./system-programs.ts";
+import { systemProgram } from "../shared/system-programs.ts";
 
 const run = promisify(execFile);
 const ASK_MS = 5_000;

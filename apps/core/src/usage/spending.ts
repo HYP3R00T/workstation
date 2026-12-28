@@ -4,11 +4,11 @@
 // times the catalog's price: a model without a price counts as nothing, and a request already on its way may end a
 // little over the limit.
 // At a limit the owner can say yes to go on: each yes is worth the limit once more, so there is always a next stop.
-import { readFile } from "node:fs/promises";
 import type { SpendingState } from "@workstation/protocol";
 import type { MutableModels } from "../engine/ai.ts";
 import type { Logger } from "../logging/logger.ts";
 import { writePrivateFile } from "../storage/home.ts";
+import { asObject, readOrSetAside } from "../storage/json-file.ts";
 import { dayOf } from "./days.ts";
 
 /** Whose work a request is: an answer to the owner's own message, or anything else. */
@@ -76,9 +76,8 @@ export class Spending {
   }
 
   static async open(options: SpendingOptions): Promise<Spending> {
-    const stored = await readFile(options.path, "utf8")
-      .then((text) => JSON.parse(text) as Partial<Stored>)
-      .catch((): Partial<Stored> => ({}));
+    const stored =
+      readOrSetAside(options.path, asObject<Stored>, options.log) ?? {};
     return new Spending(options, {
       days: stored.days ?? {},
       yes: stored.yes ?? {},

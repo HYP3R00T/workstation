@@ -10,6 +10,7 @@
 //
 // Everything is owner-only: folders 0700, files 0600.
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import {
   chmod,
   mkdir,
@@ -21,7 +22,8 @@ import {
 } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
-import type { Guarded } from "../fence/guard.ts";
+import { type Logger, silentLogger } from "../logging/logger.ts";
+import { asObject, asRecord, readOrSetAside, readOrStop } from "./json-file.ts";
 
 export type Home = {
   /** `~/.workstation` */
@@ -240,6 +242,15 @@ export function dataUserHome(home: Home, userHome = homedir()): string {
 /** The owner's own, and Workstation Dev (dev/). */
 export const COPIES = ["", "-dev"] as const;
 
+export type Guarded = {
+  /** Folders and files no agent may read or change. */
+  hidden: readonly string[];
+  /** Those they may read only. */
+  readOnly: readonly string[];
+  /** One of `readOnly`, where Core puts files down that it then uses itself. */
+  staging?: string | undefined;
+};
+
 /**
  * What no agent may reach, or may only read: this computer's keys and records with the conversation store, and the
  * settings and the installed app. The same of the owner's usual Core
@@ -288,19 +299,24 @@ export async function resolveDataFolder(
 ): Promise<DataFolder> {
   if (env !== undefined && env.trim() !== "")
     return dataFolderAt(expandFolder(env, userHome));
-  let chosen = "";
+  const usual = dataFolderAt(expandFolder("", userHome));
+  let stored: { values?: Record<string, unknown> } | undefined;
   try {
-    const stored = JSON.parse(
-      await readFile(home.localPreferences, "utf8"),
-    ) as {
-      values?: Record<string, unknown>;
-    };
-    const value = stored.values?.[LOCAL_FOLDER_SETTING];
-    if (typeof value === "string") chosen = value;
-  } catch {
-    // No setting yet: the default.
+    stored = readOrStop(
+      home.localPreferences,
+      asObject<{ values: Record<string, unknown> }>,
+    );
+  } catch (error) {
+    // A new, empty folder in place of the owner's would look as if everything were lost. So the usual one is only taken
+    // when it is in use, and the file does not name another.
+    const text = await readFile(home.localPreferences, "utf8").catch(() => "");
+    if (text.includes(LOCAL_FOLDER_SETTING) || !existsSync(usual.marker))
+      throw error;
   }
-  return dataFolderAt(expandFolder(chosen, userHome));
+  const chosen = stored?.values?.[LOCAL_FOLDER_SETTING];
+  return typeof chosen === "string"
+    ? dataFolderAt(expandFolder(chosen, userHome))
+    : usual;
 }
 
 export const GITIGNORE = `# Written by Workstation. The live conversation store changes on every turn: back it up as a snapshot
@@ -356,21 +372,15 @@ export async function prepareDataFolder(data: DataFolder): Promise<void> {
 export async function noteComputer(
   home: Home,
   data: DataFolder,
+  log: Pick<Logger, "warn"> = silentLogger,
 ): Promise<boolean> {
   let id = (await readFile(home.computerId, "utf8").catch(() => "")).trim();
   if (id === "") {
     id = randomUUID();
     await writePrivateFile(home.computerId, `${id}\n`);
   }
-  let marker: Record<string, unknown> = {};
-  try {
-    marker = JSON.parse(await readFile(data.marker, "utf8")) as Record<
-      string,
-      unknown
-    >;
-  } catch {
-    // A missing or broken marker is written again.
-  }
+  // A missing or damaged marker is written again.
+  const marker = readOrSetAside(data.marker, asRecord<unknown>, log) ?? {};
   const computers = Array.isArray(marker.computers)
     ? marker.computers.filter(
         (item): item is string => typeof item === "string",

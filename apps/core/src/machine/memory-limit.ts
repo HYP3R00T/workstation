@@ -3,7 +3,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { held, isHeld } from "../fence/hold.ts";
-import { systemProgram } from "../fence/system-programs.ts";
+import { systemProgram } from "../shared/system-programs.ts";
 
 /** What a browser an agent opens and all its pages may use together. */
 const MOST_BYTES = 1500 * 1024 ** 2;

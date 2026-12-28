@@ -3,7 +3,6 @@
 // The owner (the web app) and an agent (the `schedule` tool) use the same store.
 
 import { randomUUID } from "node:crypto";
-import { copyFile, readFile } from "node:fs/promises";
 import type {
   CreateSchedule,
   Provenance,
@@ -16,6 +15,7 @@ import type { Logger } from "../../logging/logger.ts";
 import { RequestError } from "../../shared/errors.ts";
 import { given } from "../../shared/given.ts";
 import { writePrivateFile } from "../../storage/home.ts";
+import { readOrSetAside } from "../../storage/json-file.ts";
 import { type EventWhen, isEvent, type Look, promptWith } from "./events.ts";
 import { type Found, Offline } from "./found.ts";
 import { checkWhen, nextDue } from "./next.ts";
@@ -143,33 +143,24 @@ export class Scheduler {
 
   static async open(options: SchedulerOptions): Promise<Scheduler> {
     const scheduler = new Scheduler(options);
-    await scheduler.#load();
+    scheduler.#load();
     return scheduler;
   }
 
-  async #load(): Promise<void> {
-    let text: string;
-    try {
-      text = await readFile(this.#path, "utf8");
-    } catch {
-      return;
-    }
-    try {
-      const file = File.parse(JSON.parse(text));
-      // A record that does not read here is left alone.
-      for (const raw of file.schedules) {
-        const parsed = Stored.safeParse(raw);
-        if (parsed.success) this.#items.push(parsed.data);
-        else {
-          this.#unread.push(raw);
-          this.#log.warn("left a schedule alone that could not be read");
-        }
+  #load(): void {
+    const file = readOrSetAside(
+      this.#path,
+      (value) => File.parse(value),
+      this.#log,
+    );
+    // A record that does not read here is left alone.
+    for (const raw of file?.schedules ?? []) {
+      const parsed = Stored.safeParse(raw);
+      if (parsed.success) this.#items.push(parsed.data);
+      else {
+        this.#unread.push(raw);
+        this.#log.warn("left a schedule alone that could not be read");
       }
-    } catch (error) {
-      await copyFile(this.#path, `${this.#path}.unread`);
-      this.#log.warn("could not read the schedules file", {
-        error: String(error),
-      });
     }
   }
 

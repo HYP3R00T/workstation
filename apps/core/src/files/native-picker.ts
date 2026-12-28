@@ -2,7 +2,7 @@
 // macOS. A browser cannot hand back real paths from its own picker, but Core runs beside the owner's desktop, so it
 // can show the system's dialog and return what was chosen. Without a desktop (a server, an SSH session) there is none.
 import { execFile } from "node:child_process";
-import { needSystemProgram, systemProgram } from "../fence/system-programs.ts";
+import { needSystemProgram, systemProgram } from "../shared/system-programs.ts";
 
 export type PickRequest = {
   /** A folder, or one or more files. */

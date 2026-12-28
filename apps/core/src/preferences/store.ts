@@ -7,15 +7,16 @@
 // Client settings (theme, key rules, how the message box sends) live in each client and are refused here.
 
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import type { Preferences, PreferencesPatch } from "@workstation/protocol";
 import {
   SETTINGS,
   settingDefinition,
   validSettingValue,
 } from "@workstation/protocol/settings";
+import { type Logger, silentLogger } from "../logging/logger.ts";
 import { RequestError } from "../shared/errors.ts";
 import { writePrivateFile } from "../storage/home.ts";
+import { asObject, readOrSetAside, readOrStop } from "../storage/json-file.ts";
 
 export class PreferencesError extends RequestError {
   /** The current preferences, sent back with a 409 so the client can redo its change. */
@@ -69,12 +70,7 @@ function isLocal(key: string): boolean {
   return settingDefinition(key)?.local === true;
 }
 
-async function readIfThere(path: string): Promise<string | undefined> {
-  return readFile(path, "utf8").catch((error: unknown) => {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
-    throw error;
-  });
-}
+const valuesIn = (file: unknown) => asObject<{ values: unknown }>(file).values;
 
 export class PreferencesStore {
   readonly #path: string;
@@ -97,30 +93,27 @@ export class PreferencesStore {
     this.#unread = unread;
   }
 
-  /** `localPath`, when given, keeps the `local` settings apart from the rest. */
+  /**
+   * `localPath`, when given, keeps the `local` settings apart from the rest. A file that is damaged is set aside, and
+   * its settings are the defaults.
+   */
   static async open(
     path: string,
     localPath?: string,
+    log: Pick<Logger, "warn"> = silentLogger,
   ): Promise<PreferencesStore> {
-    const text = await readIfThere(path);
     const stored: Stored = { values: {} };
     const unread: Unread = { shared: {}, local: {} };
-    if (text !== undefined) {
-      // Use only settings that still exist and still validate, so an old file never breaks Core.
-      stored.values = machineValues(
-        (JSON.parse(text) as { values?: unknown }).values,
-        unread.shared,
-      );
-    }
+    // Use only settings that still exist and still validate, so an old file never breaks Core.
+    stored.values = machineValues(
+      readOrSetAside(path, valuesIn, log),
+      unread.shared,
+    );
     if (localPath !== undefined) {
-      const local = await readIfThere(localPath);
-      const values =
-        local === undefined
-          ? {}
-          : machineValues(
-              (JSON.parse(local) as { values?: unknown }).values,
-              unread.local,
-            );
+      const values = machineValues(
+        readOrSetAside(localPath, valuesIn, log),
+        unread.local,
+      );
       // Each kind is read from its own file only.
       for (const key of Object.keys(stored.values))
         if (isLocal(key)) delete stored.values[key];
@@ -158,13 +151,8 @@ export class PreferencesStore {
   /** Takes one `local` setting from its file, where the command changed it. */
   reread(key: string): Promise<void> {
     const run = this.#queue.then(async () => {
-      const text =
-        this.#localPath === undefined || !isLocal(key)
-          ? undefined
-          : await readIfThere(this.#localPath);
-      if (text === undefined) return;
-      const { values } = JSON.parse(text) as { values?: unknown };
-      const read = machineValues(values, {});
+      if (this.#localPath === undefined || !isLocal(key)) return;
+      const read = machineValues(readOrStop(this.#localPath, valuesIn), {});
       if (!(key in read)) return;
       this.#stored = {
         ...this.#stored,

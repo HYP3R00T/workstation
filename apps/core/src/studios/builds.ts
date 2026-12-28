@@ -2,8 +2,9 @@
 // style generator take more memory than all else in Core, and a studio is built once and then runs for days.
 import { readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { type Guarded, guardedPaths } from "../fence/guard.ts";
+import { guardedPaths } from "../fence/guard.ts";
 import { askProgram } from "../shared/ask-program.ts";
+import type { Guarded } from "../storage/home.ts";
 import { buildsOf } from "./asks.ts";
 
 type Part = {

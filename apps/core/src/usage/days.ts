@@ -1,10 +1,11 @@
 // Tokens and cost per day. Durable keeps only running totals, so Core looks at the total now and then and books what
 // it grew by to the day it grew: days before Core first looked are unknown, not zero. Kept owner-only beside Core's
 // other files, at most a year of days.
-import { readFile } from "node:fs/promises";
 import type { Usage, UsageDay } from "@workstation/protocol";
 import { addUsage, subtractUsage, ZERO_USAGE } from "../engine/mapping.ts";
+import type { Logger } from "../logging/logger.ts";
 import { writePrivateFile } from "../storage/home.ts";
+import { asObject, readOrSetAside } from "../storage/json-file.ts";
 
 type Totals = {
   tokens: number;
@@ -81,20 +82,18 @@ export class UsageDays {
 
   static async open(
     file: string,
+    log: Logger,
     total: () => Promise<Totals>,
     every = 60_000,
   ): Promise<UsageDays> {
     const days = new UsageDays(file, total);
-    try {
-      const raw = JSON.parse(await readFile(file, "utf8")) as Partial<Stored>;
-      days.#stored = {
-        days: raw.days ?? {},
-        ...(raw.last === undefined ? {} : { last: raw.last }),
-        ...(raw.since === undefined ? {} : { since: raw.since }),
-      };
-    } catch {
-      // No file yet, or a broken one: start counting from now.
-    }
+    // Without a file it counts from now on.
+    const raw = readOrSetAside(file, asObject<Stored>, log) ?? {};
+    days.#stored = {
+      days: raw.days ?? {},
+      ...(raw.last === undefined ? {} : { last: raw.last }),
+      ...(raw.since === undefined ? {} : { since: raw.since }),
+    };
     await days.look();
     days.#timer = setInterval(() => void days.look(), every);
     days.#timer.unref();

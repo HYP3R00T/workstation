@@ -16,7 +16,7 @@ import { basename, dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { PROTOCOL_VERSION } from "@workstation/protocol";
 import { within } from "../fence/guard.ts";
-import { needSystemProgram } from "../fence/system-programs.ts";
+import { needSystemProgram } from "../shared/system-programs.ts";
 import {
   appAt,
   type Download,

@@ -23,7 +23,7 @@ import { DatabaseSync } from "node:sqlite";
 import { pipeline } from "node:stream/promises";
 import { promisify } from "node:util";
 import { durableVersion } from "../engine/durable-info.ts";
-import { needSystemProgram } from "../fence/system-programs.ts";
+import { needSystemProgram } from "../shared/system-programs.ts";
 import { copyDatabase, STUDIO_DATABASE } from "../storage/database-copy.ts";
 import { flush } from "../storage/flush.ts";
 import { copyHistory } from "../storage/history.ts";

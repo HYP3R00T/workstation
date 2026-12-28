@@ -27,10 +27,10 @@ import type {
 import type { StudioManifest } from "@workstation/studio-api";
 import { fenceState } from "../fence/fence.ts";
 import { staged, withFile, within } from "../fence/guard.ts";
-import { needSystemProgram } from "../fence/system-programs.ts";
 import { RequestError } from "../shared/errors.ts";
 import { sha256 } from "../shared/fingerprint.ts";
 import { given } from "../shared/given.ts";
+import { needSystemProgram } from "../shared/system-programs.ts";
 import type { Yeses } from "../storage/yeses.ts";
 import { askedBy } from "./asks.ts";
 import { partsOf } from "./brings.ts";

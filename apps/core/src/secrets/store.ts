@@ -5,10 +5,16 @@
 // may belong to one project: that project's conversations get it, over a machine-wide one of the same name.
 
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import type { SecretInfo } from "@workstation/protocol";
 import { RequestError } from "../shared/errors.ts";
 import { writePrivateFile } from "../storage/home.ts";
+import {
+  asList,
+  asObject,
+  DamagedFile,
+  readOrStop,
+  textOf,
+} from "../storage/json-file.ts";
 
 /** UPPER_CASE, as an environment variable. */
 export const SECRET_NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
@@ -32,17 +38,19 @@ export class SecretStore {
   }
 
   static async open(path: string, keyPath: string): Promise<SecretStore> {
-    const stored = await readFile(keyPath, "utf8").catch(() => undefined);
+    const stored = textOf(keyPath);
     let key =
       stored === undefined ? undefined : Buffer.from(stored.trim(), "base64");
-    if (key === undefined || key.length !== 32) {
+    // Without the key no secret opens again, so another one never takes its place.
+    if (key !== undefined && key.length !== 32) throw new DamagedFile(keyPath);
+    const secrets = readOrStop(path, (value) =>
+      asList<Stored>(asObject<FileShape>(value).secrets ?? []),
+    );
+    if (key === undefined) {
       key = randomBytes(32);
       await writePrivateFile(keyPath, `${key.toString("base64")}\n`);
     }
-    const text = await readFile(path, "utf8").catch(() => undefined);
-    const parsed =
-      text === undefined ? undefined : (JSON.parse(text) as Partial<FileShape>);
-    return new SecretStore(path, key, parsed?.secrets ?? []);
+    return new SecretStore(path, key, secrets ?? []);
   }
 
   /** Names and dates by name, of the machine's secrets or of one project's; never values. */

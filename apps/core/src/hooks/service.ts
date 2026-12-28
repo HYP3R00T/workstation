@@ -1,7 +1,7 @@
 // The hooks there are and which of them the owner said yes to. A hook runs only while its file, and the files its command
 // names, are exactly what the owner agreed to on this computer: a cloned repository or an agent may bring a hook, and
 // neither can start one. What each did last is kept beside the yeses.
-import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import {
@@ -17,6 +17,7 @@ import { projectPlaces } from "../shared/places.ts";
 import type { StudioRoots } from "../shared/studio-roots.ts";
 import { WorkspaceError } from "../shared/workspace-error.ts";
 import { writePrivateFile } from "../storage/home.ts";
+import { asObject, readOrSetAside } from "../storage/json-file.ts";
 import type { RunRecord } from "../storage/run-record.ts";
 import { type Hook, parseHook } from "./file.ts";
 
@@ -104,13 +105,10 @@ export class HookService {
 
   static async open(options: HookServiceOptions): Promise<HookService> {
     const service = new HookService(options);
-    if (options.file !== undefined)
-      try {
-        const kept = JSON.parse(await readFile(options.file, "utf8")) as Kept;
-        service.#kept = { on: kept.on ?? {}, runs: kept.runs ?? [] };
-      } catch {
-        // None said yes to yet.
-      }
+    if (options.file !== undefined) {
+      const kept = readOrSetAside(options.file, asObject<Kept>, options.log);
+      service.#kept = { on: kept?.on ?? {}, runs: kept?.runs ?? [] };
+    }
     return service;
   }
 

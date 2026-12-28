@@ -12,6 +12,7 @@ import {
   type Scheduler,
   type StudioScheduleWish,
 } from "../builtins/kernel.ts";
+import type { Logger } from "../logging/logger.ts";
 import type { ProviderHost } from "../providers/host.ts";
 import { given } from "../shared/given.ts";
 import type { StudioRoots } from "../shared/studio-roots.ts";
@@ -87,8 +88,9 @@ function rootsFrom(on: readonly On[]): StudioRoots["list"] {
 export async function firstRoots(
   parents: readonly string[],
   configPath: string,
+  log: Logger,
 ): Promise<StudioRoots> {
-  const config = await StudioConfig.open(configPath);
+  const config = await StudioConfig.open(configPath, log);
   const { found } = await findStudios(
     [...parents, ...config.folders],
     config.removed,

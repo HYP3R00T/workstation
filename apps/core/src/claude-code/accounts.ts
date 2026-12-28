@@ -1,8 +1,10 @@
 // The Claude accounts the owner added besides the one their own `claude` has. Each is a configuration folder of Claude
 // Code's own, which it signs in to and keeps the sign-in of. Workstation only makes the folder and says which one to use.
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { keepKeysIn } from "../fence/guard.ts";
+import type { Logger } from "../logging/logger.ts";
+import { asList, asRecord, readOrSetAside } from "../storage/json-file.ts";
 
 const LIST = "accounts.json";
 const NAMES = "names.json";
@@ -13,13 +15,13 @@ export class ClaudeAccounts {
   /** What the owner calls them, their own `claude`'s too, by ID. */
   #names: Record<string, string>;
 
-  constructor(root: string) {
+  constructor(root: string, log: Logger) {
     this.#root = root;
     mkdirSync(root, { recursive: true, mode: 0o700 });
     // As with `~/.claude`: agents read what Claude Code puts down there, and change nothing.
     keepKeysIn(root);
-    this.#ids = idsIn(join(root, LIST));
-    this.#names = namesIn(join(root, NAMES));
+    this.#ids = readOrSetAside(join(root, LIST), idsIn, log) ?? [];
+    this.#names = readOrSetAside(join(root, NAMES), namesIn, log) ?? {};
   }
 
   list(): readonly string[] {
@@ -67,24 +69,14 @@ export class ClaudeAccounts {
   }
 }
 
-function idsIn(file: string): string[] {
-  try {
-    const ids = JSON.parse(readFileSync(file, "utf8")) as unknown;
-    return Array.isArray(ids)
-      ? ids.filter((id): id is string => /^\d+$/.test(String(id))).map(String)
-      : [];
-  } catch {
-    return [];
-  }
-}
+const idsIn = (file: unknown): string[] =>
+  asList(file)
+    .map(String)
+    .filter((id) => /^\d+$/.test(id));
 
-function namesIn(file: string): Record<string, string> {
-  try {
-    const names = JSON.parse(readFileSync(file, "utf8")) as object;
-    return Object.fromEntries(
-      Object.entries(names).filter(([, name]) => typeof name === "string"),
-    );
-  } catch {
-    return {};
-  }
-}
+const namesIn = (file: unknown): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(asRecord<string>(file)).filter(
+      ([, name]) => typeof name === "string",
+    ),
+  );

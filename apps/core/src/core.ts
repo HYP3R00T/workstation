@@ -35,6 +35,7 @@ import { findPathOpener } from "./files/open-path.ts";
 import { Terminals } from "./files/terminals.ts";
 import { createHandler } from "./http/handler.ts";
 import { Address } from "./http/listen.ts";
+import { heldLog } from "./logging/held.ts";
 import {
   createLogger,
   type Logger,
@@ -94,11 +95,8 @@ export async function startCore(
   process.umask(0o077);
   await prepareHome(home);
   const userHome = options.userHome ?? dataUserHome(home);
-  const data = await resolveDataFolder(
-    home,
-    userHome,
-    options.data ?? process.env.WORKSTATION_DATA,
-  );
+  const wanted = options.data ?? process.env.WORKSTATION_DATA;
+  const data = await resolveDataFolder(home, userHome, wanted);
   const lock = acquireLock(home.lock);
   // What a Core that was ended left there. Only one runs, and no agent does yet.
   await emptyStaging(home);
@@ -112,6 +110,7 @@ export async function startCore(
     options.webOrigin ??
       (options.pagePort === undefined ? undefined : originAt(options.pagePort)),
   );
+  const early = heldLog();
   let log: Logger = silentLogger;
   let unsubscribeLevel = () => {};
   let unguard = () => {};
@@ -122,6 +121,7 @@ export async function startCore(
     const auth = await Auth.open({
       tokenPath: home.token,
       sessionsPath: home.sessions,
+      log: early,
     });
     // Workstation Dev signs every browser in by itself, so there is nothing to ask in another window.
     if (options.webOrigin !== undefined)
@@ -129,12 +129,13 @@ export async function startCore(
         for (const { id } of auth.waiting())
           inBackground(auth.allow(id), log, "let a browser in");
       });
-    const opening = await openDataFolder(home, data);
+    const opening = await openDataFolder(home, data, early);
     dataLock = opening.lock;
     unguard = guard(guardedOf(home, data));
     const preferences = await PreferencesStore.open(
       data.preferences,
       home.localPreferences,
+      early,
     );
     log =
       options.log ??
@@ -144,6 +145,7 @@ export async function startCore(
         console: options.logToConsole !== false,
       });
     const logger = log;
+    early.passTo(log);
     unsubscribeLevel = preferences.subscribe(() =>
       logger.setLevel(preferences.value("logging.level") as LogLevel),
     );
@@ -166,9 +168,7 @@ export async function startCore(
         threads: Number(preferences.value("limits.threads")),
         studio: Number(preferences.value("studios.memory")),
       }),
-      shares: new Shares(home.limits, (text) =>
-        writePrivateFile(home.limits, text),
-      ),
+      shares: new Shares(home.limits, log),
       log,
     });
     begun.push(
@@ -270,6 +270,7 @@ export async function startCore(
     const studioRoots = await firstRoots(
       [data.studioCode, home.studios],
       data.studioConfig,
+      log,
     );
     conversation = await ConversationHost.open({
       secrets,
@@ -401,7 +402,7 @@ export async function startCore(
         sessionCookie,
         publicUrl,
       );
-    const usageDays = await UsageDays.open(home.usageDays, async () => {
+    const usageDays = await UsageDays.open(home.usageDays, log, async () => {
       const { total, models } = await opened.usage.usage();
       return { tokens: total.totalTokens, cost: total.cost, models };
     });
@@ -461,13 +462,7 @@ export async function startCore(
       machineHome: home.root,
       folders: async () => ({
         folder: data.root,
-        nextFolder: (
-          await resolveDataFolder(
-            home,
-            userHome,
-            options.data ?? process.env.WORKSTATION_DATA,
-          )
-        ).root,
+        nextFolder: (await resolveDataFolder(home, userHome, wanted)).root,
       }),
       logs: home.logs,
       studios,

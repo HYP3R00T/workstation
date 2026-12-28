@@ -2,7 +2,7 @@
 // Workstation gets that one, so it is begun only after the owner's yes on a card (builtins/admin/release.ts).
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { needSystemProgram } from "../fence/system-programs.ts";
+import { needSystemProgram } from "../shared/system-programs.ts";
 import {
   calledFor,
   compareVersions,

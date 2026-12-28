@@ -1,7 +1,7 @@
 // The tasks and parked ideas of the owner, in a file of theirs. They change it on Home, their assistant with
 // admin_tasks.
 import { randomUUID } from "node:crypto";
-import { copyFile, mkdir, readFile } from "node:fs/promises";
+import { copyFile, mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
 import {
   type ChangeTask,
@@ -16,6 +16,7 @@ import type { Logger } from "../logging/logger.ts";
 import { RequestError } from "../shared/errors.ts";
 import { given } from "../shared/given.ts";
 import { writePrivateFile } from "../storage/home.ts";
+import { readOrSetAside } from "../storage/json-file.ts";
 
 type Listener = (event: Extract<ServerEvent, { type: "tasks" }>) => void;
 
@@ -26,6 +27,12 @@ const MOST = 500;
 const DECLINED = 50;
 
 type Kept = { items: TaskItem[]; brief?: DailyBrief; declined?: string[] };
+
+const File = z.object({
+  items: z.array(z.unknown()),
+  brief: DailyBrief.optional().catch(undefined),
+  declined: z.array(z.string()).optional().catch(undefined),
+});
 
 export class Tasks {
   readonly #path: string;
@@ -50,26 +57,15 @@ export class Tasks {
     now: () => number = Date.now,
   ): Promise<Tasks> {
     let kept: Kept = { items: [] };
-    const text = await readFile(path, "utf8").catch(() => undefined);
-    if (text !== undefined)
-      try {
-        const all = z
-          .object({
-            items: z.array(z.unknown()),
-            brief: DailyBrief.optional().catch(undefined),
-            declined: z.array(z.string()).optional().catch(undefined),
-          })
-          .parse(JSON.parse(text));
-        kept = {
-          ...given({ brief: all.brief, declined: all.declined }),
-          items: all.items.flatMap((raw) => TaskItem.safeParse(raw).data ?? []),
-        };
-        if (kept.items.length < all.items.length)
-          await copyFile(path, `${path}.unread`);
-      } catch (error) {
+    const all = readOrSetAside(path, (value) => File.parse(value), log);
+    if (all !== undefined) {
+      kept = {
+        ...given({ brief: all.brief, declined: all.declined }),
+        items: all.items.flatMap((raw) => TaskItem.safeParse(raw).data ?? []),
+      };
+      if (kept.items.length < all.items.length)
         await copyFile(path, `${path}.unread`);
-        log.warn("could not read the tasks file", { error: String(error) });
-      }
+    }
     return new Tasks(path, kept, now);
   }
 

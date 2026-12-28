@@ -2,7 +2,7 @@
 // Core runs beside the owner's desktop, so it can do what a browser cannot. Callers pass only paths they have checked;
 // nothing here decides what may be opened. Without a desktop (a server, an SSH session) there is no opener.
 import { execFile } from "node:child_process";
-import { systemProgram } from "../fence/system-programs.ts";
+import { systemProgram } from "../shared/system-programs.ts";
 
 /** Opens a path in the file manager; resolves once the opener has been started. */
 export type PathOpener = {

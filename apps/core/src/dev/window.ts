@@ -17,13 +17,13 @@ import {
 import { Socket } from "node:net";
 import { delimiter, join } from "node:path";
 import { createInterface } from "node:readline";
-import { systemProgram } from "../fence/system-programs.ts";
 import {
   closeDesktop,
   installedDesktop,
   runningDesktop,
 } from "../lifecycle/desktop.ts";
 import { scoped } from "../machine/memory-limit.ts";
+import { systemProgram } from "../shared/system-programs.ts";
 import { appAt, type Part, readJson } from "../storage/app.ts";
 import { environment, home, inside, KEPT } from "./places.ts";
 

@@ -3,7 +3,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { needSystemProgram } from "../fence/system-programs.ts";
+import { needSystemProgram } from "../shared/system-programs.ts";
 import { appAt, PACKAGE_FORMAT, packageIn, versionAt } from "../storage/app.ts";
 import type { Home } from "../storage/home.ts";
 import { fetchFile, type Report } from "./fetch-file.ts";

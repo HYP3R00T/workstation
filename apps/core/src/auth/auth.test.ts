@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PAGE_KEY, SESSION_COOKIE } from "@workstation/protocol/names";
 import { test } from "vitest";
+import { silentLogger } from "../logging/logger.ts";
 import { scriptedCore } from "../testing/scripted-core.ts";
 import {
   Auth,
@@ -31,6 +32,7 @@ test("login codes say why they fail, and sessions survive a restart", async () =
     const paths = {
       tokenPath: join(dir, "token"),
       sessionsPath: join(dir, "sessions.json"),
+      log: silentLogger,
       now: () => now,
     };
     const auth = await Auth.open(paths);
@@ -70,6 +72,7 @@ test("a revoked session stops working, also after a restart", async () => {
     const paths = {
       tokenPath: join(dir, "token"),
       sessionsPath: join(dir, "sessions.json"),
+      log: silentLogger,
     };
     const auth = await Auth.open(paths);
     const one = await auth.redeem(auth.issueCode().code, "one");

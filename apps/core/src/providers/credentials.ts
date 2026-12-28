@@ -3,7 +3,6 @@
 // This is the store Pi's provider layer asks for (`CredentialStore`): one credential per provider ID, written only
 // through `modify`, which runs one change at a time so a token refresh and a new sign-in cannot overwrite each other.
 // Nothing here is ever sent to a browser or written to a log; the web app learns only which kind is stored.
-import { readFile } from "node:fs/promises";
 import { baseProvider } from "@workstation/protocol";
 import type {
   Credential,
@@ -11,6 +10,7 @@ import type {
   CredentialStore,
 } from "../engine/ai.ts";
 import { writePrivateFile } from "../storage/home.ts";
+import { asObject, asRecord, readOrStop } from "../storage/json-file.ts";
 
 type FileShape = {
   version: 1;
@@ -29,19 +29,13 @@ export class FileCredentialStore implements CredentialStore {
   }
 
   static async open(path: string): Promise<FileCredentialStore> {
-    const text = await readFile(path, "utf8").catch((error: unknown) => {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
-      throw error;
-    });
+    const stored = readOrStop(path, (value) =>
+      asRecord<Credential>(asObject<FileShape>(value).credentials ?? {}),
+    );
     const credentials = new Map<string, Credential>();
-    if (text !== undefined) {
-      const parsed = JSON.parse(text) as Partial<FileShape>;
-      for (const [id, credential] of Object.entries(parsed.credentials ?? {})) {
-        if (credential?.type === "oauth" || credential?.type === "api_key") {
-          credentials.set(id, credential);
-        }
-      }
-    }
+    for (const [id, credential] of Object.entries(stored ?? {}))
+      if (credential?.type === "oauth" || credential?.type === "api_key")
+        credentials.set(id, credential);
     return new FileCredentialStore(path, credentials);
   }
 
