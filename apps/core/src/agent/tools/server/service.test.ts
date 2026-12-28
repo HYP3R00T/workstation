@@ -11,7 +11,7 @@ import type { Plugin, Plugins } from "../../../base/shared/plugins.ts";
 import type { StudioRoots } from "../../../base/shared/studio-roots.ts";
 import { Yeses } from "../../../base/storage/yeses.ts";
 import { until } from "../../../testing/helpers.ts";
-import { createToolCatalog } from "../catalog.ts";
+import { createToolCatalog } from "../groups.ts";
 import { parseServer, reach, secretsOf } from "./file.ts";
 import { McpServers } from "./service.ts";
 import { SERVICES, serviceFile } from "./services.ts";

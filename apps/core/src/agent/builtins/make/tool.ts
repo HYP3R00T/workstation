@@ -9,7 +9,7 @@ import {
   type ToolExecutionResult,
 } from "../../../models/engine/durable.ts";
 import { obj, oneOf, opt, str } from "../../../models/engine/schema.ts";
-import type { ToolGroupEntry } from "../../tools/catalog.ts";
+import type { ToolGroupEntry } from "../../../models/engine/tool-group.ts";
 import type { AdminOps } from "../admin/ops.ts";
 import { askPerson, finder, projectHere, WAITING } from "../agree.ts";
 import { makeHook } from "../hooks/hooks.ts";

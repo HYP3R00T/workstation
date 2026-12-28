@@ -10,7 +10,7 @@ import {
   type ToolExecutionResult,
 } from "../../../models/engine/durable.ts";
 import { num, obj, opt, str } from "../../../models/engine/schema.ts";
-import type { ToolGroupEntry } from "../catalog.ts";
+import type { ToolGroupEntry } from "../../../models/engine/tool-group.ts";
 import type { Commands } from "../command/process.ts";
 import { outcomeOf } from "../command/task.ts";
 import { changedSince, lookOf, type Waits } from "./waits.ts";

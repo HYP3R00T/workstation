@@ -8,8 +8,8 @@ import {
 import { withPage } from "../../../computer/machine/chromium.ts";
 import { defineExtension, defineTool } from "../../../models/engine/durable.ts";
 import { int, obj, opt, str } from "../../../models/engine/schema.ts";
+import type { ToolGroupEntry } from "../../../models/engine/tool-group.ts";
 import { barred, fetchFor } from "../../../safety/fence/network.ts";
-import type { ToolGroupEntry } from "../../tools/catalog.ts";
 import { admin } from "../lent.ts";
 import { outside } from "./outside.ts";
 import { pageText, titleOf } from "./page-text.ts";

@@ -18,8 +18,8 @@ import {
   opt,
   str,
 } from "../../../models/engine/schema.ts";
+import type { ToolGroupEntry } from "../../../models/engine/tool-group.ts";
 import { sandboxOf } from "../../../safety/fence/sandbox.ts";
-import type { ToolGroupEntry } from "../../tools/catalog.ts";
 import { type CommandTask, inBackground } from "../../tools/command/task.ts";
 import { LIMIT_SECONDS } from "../../tools/command/tool.ts";
 import { askPerson, projectHere, WAITING } from "../agree.ts";

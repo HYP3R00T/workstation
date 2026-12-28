@@ -14,7 +14,7 @@ import { onTestFinished, test } from "vitest";
 import { silentLogger } from "../../base/logging/logger.ts";
 import { type RunningCore, startCore } from "../../core.ts";
 import { client, signIn, until } from "../../testing/helpers.ts";
-import { answersIn, oneLine } from "./activity-log.ts";
+import { answersIn, oneLine } from "./ended-answers.ts";
 
 test("answers are written down, and a failure once seen stays seen until the next one", async () => {
   const base = await mkdtemp(join(tmpdir(), "ws-activity-"));

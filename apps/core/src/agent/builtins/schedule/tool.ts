@@ -16,7 +16,7 @@ import {
   type ToolExecutionResult,
 } from "../../../models/engine/durable.ts";
 import { int, obj, oneOf, opt, str } from "../../../models/engine/schema.ts";
-import type { ToolGroupEntry } from "../../tools/catalog.ts";
+import type { ToolGroupEntry } from "../../../models/engine/tool-group.ts";
 import { scheduling } from "../lent.ts";
 import { isEvent } from "./events.ts";
 import { describeWhen } from "./next.ts";

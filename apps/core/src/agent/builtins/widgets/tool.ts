@@ -20,7 +20,7 @@ import {
   type ToolExecutionResult,
 } from "../../../models/engine/durable.ts";
 import { int, obj, oneOf, opt, str } from "../../../models/engine/schema.ts";
-import type { ToolGroupEntry } from "../../tools/catalog.ts";
+import type { ToolGroupEntry } from "../../../models/engine/tool-group.ts";
 import { studioTools, widgetTools } from "../lent.ts";
 import { refusal, takeALook } from "../studios/look.ts";
 

@@ -16,12 +16,12 @@ import {
   type ToolExecutionResult,
 } from "../../../models/engine/durable.ts";
 import { arr, obj, oneOf, opt, str } from "../../../models/engine/schema.ts";
+import type { ToolGroupEntry } from "../../../models/engine/tool-group.ts";
 import {
   type Answer,
   decide as ask,
   chooseDecider,
 } from "../../../models/providers/decisions.ts";
-import type { ToolGroupEntry } from "../../tools/catalog.ts";
 import { extraModels, NOT_READY } from "../lent.ts";
 
 function chosen<K extends ExtraModelKind>(kind: K, asked?: string) {

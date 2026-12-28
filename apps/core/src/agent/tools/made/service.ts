@@ -18,8 +18,9 @@ import {
   type ToolRegistration,
 } from "../../../models/engine/durable.ts";
 import { unsafe } from "../../../models/engine/schema.ts";
+import type { ToolGroupEntry } from "../../../models/engine/tool-group.ts";
 import { readOpen } from "../../../safety/fence/guard.ts";
-import type { ToolCatalog, ToolGroupEntry } from "../catalog.ts";
+import type { ToolCatalog } from "../catalog.ts";
 import { type MadeToolFile, parseTool } from "./file.ts";
 import { runSteps } from "./flow.ts";
 import { runTool, type ToolRun } from "./run.ts";

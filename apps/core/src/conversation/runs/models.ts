@@ -11,10 +11,10 @@ import {
   getSupportedThinkingLevels,
   type ModelThinkingLevel,
 } from "../../models/engine/ai.ts";
+import type { ModelOptionValues } from "../../models/providers/provider-options.ts";
 import { HostPart } from "../host/part.ts";
 import { replaced } from "../workspace/edits.ts";
 import {
-  type ModelOptionValues,
   projectOf,
   type StoredConversation,
   type WorkspaceState,

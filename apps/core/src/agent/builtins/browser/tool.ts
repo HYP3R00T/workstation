@@ -18,7 +18,7 @@ import {
 } from "../../../computer/machine/pages.ts";
 import { defineExtension, defineTool } from "../../../models/engine/durable.ts";
 import { arr, obj, oneOf, opt, str } from "../../../models/engine/schema.ts";
-import type { ToolGroupEntry } from "../../tools/catalog.ts";
+import type { ToolGroupEntry } from "../../../models/engine/tool-group.ts";
 import { steps } from "../page-steps.ts";
 import { outside } from "../web/outside.ts";
 

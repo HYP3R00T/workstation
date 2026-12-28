@@ -11,7 +11,7 @@ import {
   type ScriptedCore,
   scriptedCore,
 } from "../../../testing/scripted-core.ts";
-import { createToolCatalog } from "../../tools/catalog.ts";
+import { createToolCatalog } from "../../tools/groups.ts";
 import { admin } from "../lent.ts";
 import { findAbilities } from "./tool.ts";
 

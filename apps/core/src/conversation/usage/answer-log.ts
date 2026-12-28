@@ -1,5 +1,6 @@
 // What each answer came to: written down when it ends, for the Activity page and the usage, with what it spent meanwhile.
 import type { ConversationInfo, Usage } from "@workstation/protocol";
+import type { ActivityLog } from "../../base/logging/activity-log.ts";
 import { type ConversationId, UsageDoc } from "../../models/engine/durable.ts";
 import {
   subtractUsage,
@@ -9,7 +10,7 @@ import {
 import { context, HostPart } from "../host/part.ts";
 import { inWords, type RunFailure } from "../runs/failures.ts";
 import { titleOf } from "../workspace/workspace.ts";
-import { type ActivityLog, answersIn, oneLine } from "./activity-log.ts";
+import { answersIn, oneLine } from "./ended-answers.ts";
 
 type Spent = { total: Usage; models: Record<string, Usage> };
 const NOTHING: Spent = { total: ZERO_USAGE, models: {} };

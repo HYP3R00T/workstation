@@ -1,7 +1,6 @@
 // Where Claude Code's steps meet Durable's. Each one is a tool call here, under the name Workstation has for it, so
 // switches, hooks, questions and records work on it as on any; running it lets Claude Code take the step itself.
 
-import type { ToolGroupEntry } from "../../../agent/tools/catalog.ts";
 import type { Context } from "../../engine/chord-context.ts";
 import type { JsonValue } from "../../engine/chord-json.ts";
 import {
@@ -17,6 +16,7 @@ import {
   wrapTool,
 } from "../../engine/durable.ts";
 import { obj, str } from "../../engine/schema.ts";
+import type { ToolGroupEntry } from "../../engine/tool-group.ts";
 import type { ClaudeCode } from "../claude-code.ts";
 import { CLAUDE_CODE } from "../models.ts";
 import { DONE_THERE, OTHER_STEP } from "./names.ts";

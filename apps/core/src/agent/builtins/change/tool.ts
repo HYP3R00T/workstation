@@ -5,13 +5,13 @@ import { dirname } from "node:path";
 import type { AskQuestion } from "@workstation/protocol";
 import { defineExtension, defineTool } from "../../../models/engine/durable.ts";
 import { bool, obj, opt, str } from "../../../models/engine/schema.ts";
+import type { ToolGroupEntry } from "../../../models/engine/tool-group.ts";
 import {
   ASK_TO_CHANGE,
   isGuarded,
   mayChange,
 } from "../../../safety/fence/reach.ts";
 import { allows, sandboxOf } from "../../../safety/fence/sandbox.ts";
-import type { ToolGroupEntry } from "../../tools/catalog.ts";
 import { refusal, text } from "../admin/tool.ts";
 import { askPerson, WAITING } from "../agree.ts";
 import { admin } from "../lent.ts";

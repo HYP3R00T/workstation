@@ -11,7 +11,8 @@ import { openModels } from "./start/models.ts";
 import { openSafety } from "./start/safety.ts";
 import { openStores } from "./start/stores.ts";
 
-export type { CoreOptions, Discovery, RunningCore } from "./core-types.ts";
+export type { Discovery } from "./base/storage/discovery.ts";
+export type { CoreOptions, RunningCore } from "./core-types.ts";
 
 export async function startCore(
   options: CoreOptions = {},

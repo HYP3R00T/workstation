@@ -7,7 +7,7 @@ import { afterAll, beforeAll, test } from "vitest";
 import { silentLogger } from "../../../base/logging/logger.ts";
 import { Yeses } from "../../../base/storage/yeses.ts";
 import { until } from "../../../testing/helpers.ts";
-import { createToolCatalog } from "../../tools/catalog.ts";
+import { createToolCatalog } from "../../tools/groups.ts";
 import { McpServers } from "../../tools/server/service.ts";
 import { createLook } from "./events.ts";
 import { Offline } from "./found.ts";

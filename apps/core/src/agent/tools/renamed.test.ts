@@ -12,7 +12,7 @@ import {
 import { scriptedCore } from "../../testing/scripted-core.ts";
 import { ruledOut } from "../agents/tools.ts";
 import { adminQuestion } from "../builtins/admin/admin-mode.ts";
-import { createToolCatalog } from "./catalog.ts";
+import { createToolCatalog } from "./groups.ts";
 
 const OLD = [
   ...["create", "rename", "update_project", "delete", "cleanup"],

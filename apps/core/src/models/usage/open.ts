@@ -1,8 +1,9 @@
 // Puts the meters round the owner's models as Core starts: the subscriptions' plans, then what paid keys cost.
+
+import type { ActivityLog } from "../../base/logging/activity-log.ts";
 import type { Logger } from "../../base/logging/logger.ts";
 import type { PreferencesStore } from "../../base/preferences/store.ts";
 import type { Home } from "../../base/storage/home.ts";
-import type { ActivityLog } from "../../conversation/usage/activity-log.ts";
 import type { ProviderHost } from "../providers/host.ts";
 import { Spending } from "./spending.ts";
 import { Subscriptions, type SubscriptionsOptions } from "./subscriptions.ts";

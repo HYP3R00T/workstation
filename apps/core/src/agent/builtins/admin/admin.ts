@@ -9,7 +9,7 @@ import {
   defineExtension,
   type ToolRegistration,
 } from "../../../models/engine/durable.ts";
-import type { ToolGroupEntry } from "../../tools/catalog.ts";
+import type { ToolGroupEntry } from "../../../models/engine/tool-group.ts";
 import { adminDelegate } from "./delegate.ts";
 import { adminDev } from "./dev.ts";
 import { adminList } from "./list.ts";

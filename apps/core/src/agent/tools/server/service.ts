@@ -30,8 +30,9 @@ import {
   toMcpModelContent,
 } from "../../../models/engine/mcp.ts";
 import { unsafe } from "../../../models/engine/schema.ts";
+import type { ToolGroupEntry } from "../../../models/engine/tool-group.ts";
 import { sandboxOf } from "../../../safety/fence/sandbox.ts";
-import type { ToolCatalog, ToolGroupEntry } from "../catalog.ts";
+import type { ToolCatalog } from "../catalog.ts";
 import { scopes, type ToolProject } from "../made/scopes.ts";
 import { failure, type Shape, shapeOf } from "./data.ts";
 import { parseServer, reach, secretsOf } from "./file.ts";

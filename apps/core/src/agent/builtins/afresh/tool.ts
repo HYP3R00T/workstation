@@ -4,9 +4,9 @@
 import { provenance } from "@workstation/protocol";
 import { defineExtension, defineTool } from "../../../models/engine/durable.ts";
 import { obj, str } from "../../../models/engine/schema.ts";
+import type { ToolGroupEntry } from "../../../models/engine/tool-group.ts";
 import { agentInput } from "../../tools/agent/child.ts";
 import { readOwnerRequest } from "../../tools/agent/owner-request.ts";
-import type { ToolGroupEntry } from "../../tools/catalog.ts";
 
 const freshTool = defineTool({
   name: "start_afresh",

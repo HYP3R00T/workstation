@@ -7,10 +7,10 @@ import {
   defineTool,
   section,
 } from "../../../models/engine/durable.ts";
+import type { ToolGroupEntry } from "../../../models/engine/tool-group.ts";
 import { agentDefs, agentsList } from "../../agents/use.ts";
 import { adminTools } from "../../builtins/kernel.ts";
 import { askTool, workerDecisions } from "../ask.ts";
-import type { ToolGroupEntry } from "../catalog.ts";
 import { AGENT_PARAMETERS } from "./args.ts";
 import { childLacks } from "./child.ts";
 import { forwardDecision, linkDecision } from "./decisions.ts";

@@ -28,8 +28,8 @@ import { agentIntro } from "./be.ts";
 import { agentLine } from "./scan.ts";
 import { narrowTools, ruledOut } from "./tools.ts";
 
-/** Core sets this when it starts; the default knows no agents, so tools work without it (tests of other parts). */
-export const agentDefs: {
+/** What the conversations know of the agents one may start. */
+export type AgentDefs = {
   /** The agents switched on for a conversation, nearest definition first. */
   lookup: (conversationId: number) => Promise<AgentDef[]>;
   /**
@@ -71,7 +71,13 @@ export const agentDefs: {
   skillTexts: (id: number, names?: readonly string[]) => Promise<string[]>;
   /** What the tool catalog knows: the tools of a group, and which of some tools are declared to the model. */
   catalog: Pick<ToolCatalog, "groupTools" | "declared">;
-} = {
+};
+
+/**
+ * Filled in whole by conversation/abilities/agent-tools.ts when the conversations open, before any of them runs. Until
+ * then it knows no agents, so the tools can be tried by themselves.
+ */
+export const agentDefs: AgentDefs = {
   lookup: async () => [],
   effort: (_id, _model, effort) => effort,
   usual: () => "",
@@ -248,11 +254,12 @@ export async function configureChild(
   });
 }
 
-/**
- * Core sets `register` so a child a coordinator starts becomes a worker conversation: filed under the coordinator,
- * listed in the sidebar, openable and steerable. A call from anything but a coordinator is ignored.
- */
-export const workers: {
+/** What the conversations do for a child that works on its own: start, follow and land it, and settle its report. */
+export type Workers = {
+  /**
+   * A child a coordinator starts becomes a worker conversation: filed under the coordinator, listed in the sidebar,
+   * openable and steerable. A call from anything but a coordinator is ignored.
+   */
   register: (
     parentId: number,
     childId: number,
@@ -298,7 +305,7 @@ export const workers: {
     failed: boolean,
   ) => Promise<string>;
   /**
-   * Grades a child's finished answer against its tool calls (src/conversation/grade.ts) and records the outcome on its
+   * Grades a child's finished answer against its tool calls (conversation/workers/grade.ts) and records the outcome on its
    * work row. `retry` is what to send it back with, when the grade failed and it was not sent back already; `note` is
    * Core's line for the parent when the final answer still failed.
    */
@@ -307,7 +314,10 @@ export const workers: {
     text: string,
     retried: boolean,
   ) => Promise<{ retry?: string; note?: string } | undefined>;
-} = {
+};
+
+/** Filled in whole by conversation/workers/worker-tools.ts, as `agentDefs` is. */
+export const workers: Workers = {
   register: async () => {},
   turn: async () => {},
   behind: () => false,

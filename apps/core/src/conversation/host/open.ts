@@ -2,11 +2,9 @@
 
 import { agentDefs } from "../../agent/agents/use.ts";
 import { skillsExtension } from "../../agent/skills/skills.ts";
-import {
-  createToolCatalog,
-  type ToolCatalog,
-} from "../../agent/tools/catalog.ts";
+import type { ToolCatalog } from "../../agent/tools/catalog.ts";
 import { Commands } from "../../agent/tools/command/process.ts";
+import { createToolCatalog } from "../../agent/tools/groups.ts";
 import type { SecretStore } from "../../base/secrets/store.ts";
 import { given } from "../../base/shared/given.ts";
 import { movedPaths } from "../../base/storage/layout.ts";

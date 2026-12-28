@@ -43,14 +43,6 @@ export type CoreOptions = {
   resume?: boolean;
 };
 
-export type Discovery = {
-  pid: number;
-  url: string;
-  startedAt: string;
-  protocol: number;
-  page: string;
-};
-
 export type RunningCore = {
   readonly url: string;
   readonly home: Home;

@@ -1,6 +1,6 @@
 // What Workstation decides for a session of Claude Code's, put together from what the conversations tell about
 // themselves (conversation/claude-code/claude-ops.ts).
-import type { FoundSkill } from "../../../agent/skills/scan.ts";
+import type { FoundSkill } from "../../../base/shared/found-skill.ts";
 import { room } from "../../../safety/fence/room.ts";
 import type { Place } from "../connections/connections.ts";
 import type { HelperDid } from "../helpers/helper-steps.ts";
@@ -43,7 +43,7 @@ export type Guard = {
 };
 
 /** A helper's step, by Workstation's names, and what it came to. */
-export type HelperStep = {
+type HelperStep = {
   helper: string;
   tool: string;
   args: Record<string, unknown>;

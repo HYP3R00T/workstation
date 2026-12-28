@@ -2,6 +2,7 @@
 // follow, read at every use so a change applies from the next answer.
 import type { ModelRef } from "@workstation/protocol";
 import type { AdminMode } from "@workstation/protocol/settings";
+import type { ActivityLog } from "../base/logging/activity-log.ts";
 import type { Logger } from "../base/logging/logger.ts";
 import type { SecretStore } from "../base/secrets/store.ts";
 import type { StudioRoots } from "../base/shared/studio-roots.ts";
@@ -13,7 +14,6 @@ import type { BackgroundChoice } from "../models/providers/background.ts";
 import type { ExtraModelChoice } from "../models/providers/extra-models.ts";
 import type { Spending } from "../models/usage/spending.ts";
 import type { ExtraSettings } from "./host/harness-settings.ts";
-import type { ActivityLog } from "./usage/activity-log.ts";
 
 /** Run settings every conversation follows unless it sets its own: the machine's Preferences, read at each use. */
 export type RunDefaults = {

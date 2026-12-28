@@ -24,8 +24,8 @@ import {
   str,
   union,
 } from "../../models/engine/schema.ts";
+import type { ToolGroupEntry } from "../../models/engine/tool-group.ts";
 import { decisionText, parseQuestion, resultText } from "./ask-check.ts";
-import type { ToolGroupEntry } from "./catalog.ts";
 
 export const ASK_TOOL = "ask_human";
 

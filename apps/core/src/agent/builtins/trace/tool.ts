@@ -2,7 +2,7 @@
 // tokens and sizes, what happened lately, and what went wrong. A coordinator also reads what was spent. It only reads.
 import { defineExtension, defineTool } from "../../../models/engine/durable.ts";
 import { int, obj, oneOf, opt, str } from "../../../models/engine/schema.ts";
-import type { ToolGroupEntry } from "../../tools/catalog.ts";
+import type { ToolGroupEntry } from "../../../models/engine/tool-group.ts";
 import { USAGE_VIEWS } from "../admin/usage.ts";
 import { admin } from "../lent.ts";
 import { ACTIONS, near, refusal } from "./actions.ts";

@@ -2,7 +2,6 @@
 
 import type { StudioActionInfo } from "@workstation/protocol";
 import type { StudioManifest } from "@workstation/studio-api";
-import type { ToolGroupEntry } from "../../../agent/tools/catalog.ts";
 import { messageOf } from "../../../base/shared/errors.ts";
 import { given } from "../../../base/shared/given.ts";
 import {
@@ -11,6 +10,7 @@ import {
   type ToolRegistration,
 } from "../../../models/engine/durable.ts";
 import { unsafe } from "../../../models/engine/schema.ts";
+import type { ToolGroupEntry } from "../../../models/engine/tool-group.ts";
 import type { StudioToolInfo, ToolAnswer } from "../process/wire.ts";
 
 /** More than this is not kept with the call for its card. */

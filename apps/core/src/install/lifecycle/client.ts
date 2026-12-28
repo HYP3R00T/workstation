@@ -3,9 +3,9 @@
 // a session cookie), and signs out when done. Only the owner can read the token.
 import { readFile } from "node:fs/promises";
 import { LoginLink, type ServerEvent } from "@workstation/protocol";
+import type { Discovery } from "../../base/storage/discovery.ts";
 import { type Home, resolveHome } from "../../base/storage/home.ts";
 import type { WebAnswer } from "../../base/storage/web-switch.ts";
-import type { Discovery } from "../../core.ts";
 import type { OwnClient } from "../../safety/auth/auth.ts";
 
 export type CoreClient = {

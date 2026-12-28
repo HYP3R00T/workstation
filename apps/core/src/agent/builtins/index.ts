@@ -4,7 +4,7 @@
 // docs/designs/core-and-protocol.md.
 import { fileURLToPath } from "node:url";
 import type { Pages } from "../../computer/machine/pages.ts";
-import type { ToolGroupEntry } from "../tools/catalog.ts";
+import type { ToolGroupEntry } from "../../models/engine/tool-group.ts";
 import type { CommandTask } from "../tools/command/task.ts";
 import { abilitiesGroup } from "./abilities/tool.ts";
 import { adminGroup } from "./admin/admin.ts";

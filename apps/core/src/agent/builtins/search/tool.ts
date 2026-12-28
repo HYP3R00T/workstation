@@ -5,7 +5,7 @@ import {
   type ToolExecutionResult,
 } from "../../../models/engine/durable.ts";
 import { int, obj, opt, str } from "../../../models/engine/schema.ts";
-import type { ToolGroupEntry } from "../../tools/catalog.ts";
+import type { ToolGroupEntry } from "../../../models/engine/tool-group.ts";
 import { admin } from "../lent.ts";
 
 const text = (value: string): ToolExecutionResult<never> => ({

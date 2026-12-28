@@ -5,7 +5,7 @@ import { ARTIFACT_TOOL, shownArtifact } from "@workstation/protocol";
 import { messageOf } from "../../../base/shared/errors.ts";
 import { defineExtension, defineTool } from "../../../models/engine/durable.ts";
 import { obj, oneOf, opt, str } from "../../../models/engine/schema.ts";
-import type { ToolGroupEntry } from "../../tools/catalog.ts";
+import type { ToolGroupEntry } from "../../../models/engine/tool-group.ts";
 import { artifactTools } from "../lent.ts";
 import { refusal } from "../studios/look.ts";
 import { look } from "./look.ts";

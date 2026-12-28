@@ -20,15 +20,15 @@ import {
   opt,
   str,
 } from "../../../models/engine/schema.ts";
+import type { ToolGroupEntry } from "../../../models/engine/tool-group.ts";
 import { whyReadOnly } from "../../../safety/fence/reach.ts";
 import { whyBoxed } from "../../../safety/fence/sandbox.ts";
-import type { ToolGroupEntry } from "../catalog.ts";
 import type { CommandRecord, Commands } from "./process.ts";
 import { type CommandTask, inBackground, outcomeOf } from "./task.ts";
 
 /** How long a command may hold up a turn, unless the agent gives it longer. */
 export const LIMIT_SECONDS = 600;
-export const COMMANDS_TOOL = "commands";
+const COMMANDS_TOOL = "commands";
 
 const text = (value: string): ToolExecutionResult<never> => ({
   output: [{ type: "text" as const, text: value }],
@@ -41,7 +41,7 @@ const refusal = (value: string): ToolExecutionResult<never> => ({
 const line = (record: CommandRecord) =>
   `${record.id}  ${outcomeOf(record)}  ${record.command.replace(/\s+/g, " ").slice(0, 200)}`;
 
-export type CommandOptions = {
+type CommandOptions = {
   /** The owner's secrets for a conversation, put in the shell's environment. */
   env: (conversationId: number) => Readonly<Record<string, string>>;
   mask: (text: string) => string;

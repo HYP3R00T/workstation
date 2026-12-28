@@ -4,7 +4,6 @@
 
 import { randomUUID } from "node:crypto";
 import type {
-  AnswerLength,
   AskQuestion,
   ConversationInfo,
   CoordinatorProfile,
@@ -24,6 +23,7 @@ import {
   defineDoc,
   type JsonObject,
 } from "../../models/engine/durable.ts";
+import type { ModelOptionValues } from "../../models/providers/provider-options.ts";
 import type { StudioAnswer } from "../coordinators/briefing.ts";
 
 /** A conversation as stored: the protocol's, less what Core works out live. */
@@ -63,9 +63,6 @@ export type StoredConversation = Omit<
   /** A studio opened it or wrote in it; and how its last answer ended (workers/studio-work.ts). */
   ofStudio?: { answer?: StudioAnswer };
 };
-
-/** The model picker's provider controls, where set. */
-export type ModelOptionValues = { fast?: boolean; answerLength?: AnswerLength };
 
 export type WorkspaceState = {
   /** Unset until Core first opens the store. */

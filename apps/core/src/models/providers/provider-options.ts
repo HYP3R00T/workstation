@@ -2,9 +2,11 @@
 // priority processing (`service_tier: "priority"`) on an OpenAI API key or ChatGPT sign-in, and Answer length sets a ChatGPT
 // (Codex) sign-in's text verbosity. Every other provider's body is left as it is, so a switch can never break one.
 
-import { baseProvider } from "@workstation/protocol";
-import type { ModelOptionValues } from "../../conversation/workspace/workspace.ts";
+import { type AnswerLength, baseProvider } from "@workstation/protocol";
 import { defineExtension, GenerationTask, hook } from "../engine/durable.ts";
+
+/** The model picker's provider controls, where set. */
+export type ModelOptionValues = { fast?: boolean; answerLength?: AnswerLength };
 
 /**
  * The providers and request APIs the Fast switch applies to: OpenAI's own, by API key or ChatGPT sign-in. Other

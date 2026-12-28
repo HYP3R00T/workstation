@@ -1,7 +1,8 @@
 // The tools the scripted model calls, for tests and drills.
-import type { ToolGroupEntry } from "../../agent/tools/catalog.ts";
+
 import { defineExtension, defineTool } from "../engine/durable.ts";
 import { num, obj } from "../engine/schema.ts";
+import type { ToolGroupEntry } from "../engine/tool-group.ts";
 
 /** A tool that prints numbered lines slowly: a long output, for previews and for crashes in the middle of a tool. */
 function createStubTools(options: { lineDelayMs: number }) {

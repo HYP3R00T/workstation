@@ -3,6 +3,7 @@
 // what studios bring, the owner's added folders, Workstation's own and vendor folders that are switched on. The same folder
 // reached twice (by links) counts once; a later skill with a name already taken is listed as shadowed. Only
 // `SKILL.md` files are read. The design note is docs/designs/agents.md
+
 import { readdir, realpath, stat } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import type {
@@ -12,6 +13,7 @@ import type {
   SkillRoot,
   SkillScope,
 } from "@workstation/protocol";
+import type { FoundSkill } from "../../base/shared/found-skill.ts";
 import { parseFrontmatter, truthy } from "../../base/shared/frontmatter.ts";
 import { given } from "../../base/shared/given.ts";
 import { ownerPlaces, projectPlaces } from "../../base/shared/places.ts";
@@ -51,13 +53,6 @@ export function groupOf(root: Pick<RootSpec, "label" | "scope">): SkillGroup {
   };
   return byLabel[root.label] ?? "custom";
 }
-
-/** A found skill, with the folder it lives in. */
-export type FoundSkill = SkillInfo & {
-  dir: string;
-  /** Its text has commands Claude Code would run by itself, outside the fence (models/claude-code/own-things/own-skills.ts). */
-  startsPrograms?: boolean;
-};
 
 export type SkillScan = { skills: FoundSkill[]; roots: SkillRoot[] };
 

@@ -14,7 +14,7 @@ import {
   type ToolRegistration,
 } from "../../../models/engine/durable.ts";
 import { obj, str } from "../../../models/engine/schema.ts";
-import type { ToolGroupEntry } from "../../tools/catalog.ts";
+import type { ToolGroupEntry } from "../../../models/engine/tool-group.ts";
 import type { AdminOps } from "../admin/ops.ts";
 import { admin, studioTools, widgetTools } from "../lent.ts";
 import { SECRET_TOOL, secretTool } from "./secret.ts";

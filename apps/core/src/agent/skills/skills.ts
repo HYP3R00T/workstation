@@ -9,6 +9,7 @@ import type {
   SkillState,
 } from "@workstation/protocol";
 import { prompts } from "../../base/prompts/registry.ts";
+import type { FoundSkill } from "../../base/shared/found-skill.ts";
 import { pluginSwitch } from "../../base/shared/plugins.ts";
 import { shortList } from "../../base/shared/short-list.ts";
 import { switchAt } from "../../base/shared/switches.ts";
@@ -19,12 +20,7 @@ import {
 } from "../../models/engine/durable.ts";
 import { readOpen } from "../../safety/fence/guard.ts";
 import { folderFilesSection } from "./folder-files.ts";
-import {
-  type FoundSkill,
-  listingLine,
-  listingRoot,
-  skillFiles,
-} from "./scan.ts";
+import { listingLine, listingRoot, skillFiles } from "./scan.ts";
 
 /** The tool that reads a skill's file; the skills list is offered only with it. */
 export const READ_TOOL = "read";
