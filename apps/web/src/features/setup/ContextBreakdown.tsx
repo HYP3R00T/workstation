@@ -6,9 +6,9 @@ import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
+  cn,
   Hint,
 } from "@workstation/ui";
-import { cn } from "cn";
 import { ChevronRightIcon } from "lucide-react";
 import type { ReactNode } from "react";
 

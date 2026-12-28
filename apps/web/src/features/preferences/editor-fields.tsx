@@ -1,8 +1,7 @@
 // The fields of the agent editor.
 
 import type { ProjectColor } from "@workstation/protocol";
-import { GlyphChoice, Hint, InfoTip } from "@workstation/ui";
-import { cn } from "cn";
+import { cn, GlyphChoice, Hint, InfoTip } from "@workstation/ui";
 import { XIcon } from "lucide-react";
 import { useProjectColor } from "@/components/ProjectIcon.tsx";
 

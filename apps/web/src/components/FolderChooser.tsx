@@ -8,6 +8,7 @@ import type {
 } from "@workstation/protocol";
 import {
   Button,
+  cn,
   Dialog,
   DialogContent,
   DialogFooter,
@@ -21,7 +22,6 @@ import {
   Spinner,
   Toggle,
 } from "@workstation/ui";
-import { cn } from "cn";
 import {
   AppWindowIcon,
   ArrowUpIcon,

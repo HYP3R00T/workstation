@@ -9,10 +9,10 @@ import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
+  cn,
   Hint,
   IconButton,
 } from "@workstation/ui";
-import { cn } from "cn";
 import {
   ChevronRightIcon,
   FileIcon,

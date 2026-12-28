@@ -1,5 +1,5 @@
 // A text an agent is sent, shown rendered as Markdown or as the plain characters it gets.
-import { cn } from "cn";
+import { cn } from "@workstation/ui";
 import { Markdown } from "@/components/Markdown.tsx";
 
 /** Without a tag that only wraps the whole text. */

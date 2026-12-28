@@ -4,11 +4,11 @@ import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
+  cn,
   IconButton,
   InfoTip,
   useFolded,
 } from "@workstation/ui";
-import { cn } from "cn";
 import { ChevronRightIcon, Code2Icon, EyeIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { PromptText } from "./PromptText.tsx";
