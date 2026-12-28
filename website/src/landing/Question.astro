@@ -1,0 +1,108 @@
+---
+// The question that waits for the visitor. A click on a choice sets `data-pick` on the night: night.ts.
+import { NIGHTS } from "./nights.ts";
+---
+
+{
+  NIGHTS.map(({ project, question, choices }, of) => (
+    <div class="card" data-of={of}>
+      <p class="needs" data-item>
+        {project} needs you
+      </p>
+      <p class="question" data-item>
+        {question}
+      </p>
+      {choices.map(({ name, why, wears }, index) => (
+        <button type="button" class="choice" data-item data-choice={wears} aria-pressed="false">
+          <i>{index + 1}</i>
+          <span>
+            <b>{name}</b>
+            {why}
+          </span>
+        </button>
+      ))}
+      <p class="muted answered" role="status">
+        Pick one. You will meet it again in the morning.
+      </p>
+    </div>
+  ))
+}
+
+<style>
+  .needs {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    color: var(--amber);
+    font-weight: 500;
+  }
+
+  .needs::before {
+    width: 0.6em;
+    height: 0.6em;
+    border-radius: 50%;
+    background: var(--amber);
+    content: "";
+  }
+
+  .question {
+    margin: 0.25em 0 0.9em;
+    font-size: 1.15em;
+    font-weight: 600;
+  }
+
+  .choice {
+    display: flex;
+    gap: 0.9em;
+    width: 100%;
+    min-height: 44px;
+    margin-top: 0.45em;
+    padding: 0.75em 0.9em;
+    border: 1px solid transparent;
+    border-radius: 0.8em;
+    background: var(--panel);
+    text-align: left;
+  }
+
+  .choice:hover {
+    background: var(--raised);
+  }
+
+  .choice i {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.7em;
+    height: 1.7em;
+    border-radius: 0.45em;
+    background: #232428;
+    color: var(--muted);
+    font-size: 0.85em;
+    font-style: normal;
+  }
+
+  .choice span {
+    color: var(--muted);
+  }
+
+  .choice b {
+    display: block;
+    color: var(--ink);
+    font-weight: 500;
+  }
+
+  .choice[aria-pressed="true"] {
+    border-color: var(--ink);
+    background: var(--raised);
+  }
+
+  .choice[aria-pressed="true"] i {
+    background: var(--ink);
+    color: #0a0a0b;
+  }
+
+  .answered {
+    min-height: 1.5em;
+    margin-top: 0.9em;
+  }
+</style>

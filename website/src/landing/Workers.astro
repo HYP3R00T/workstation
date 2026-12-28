@@ -1,0 +1,122 @@
+---
+// Who works on it: Athena, the project’s Lead and three workers, whose lines night.ts changes as the page scrolls.
+import { NIGHTS } from "./nights.ts";
+
+const PATHS = [
+  "M50 10V42",
+  "M50 42C50 62 17 52 17 72",
+  "M50 42V72",
+  "M50 42C50 62 83 52 83 72",
+];
+const PLACES = ["17%", "50%", "83%"];
+---
+
+<div class="tree">
+  <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+    {
+      PATHS.map((d, index) => (
+        <>
+          <path d={d} />
+          <path class="runs" style={`animation-delay: -${index * 0.5}s`} d={d} />
+        </>
+      ))
+    }
+  </svg>
+  <p class="node" style="left: 50%; top: 10%"><b class="who"><i></i>Athena</b><span>Knows every project</span></p>
+  {
+    NIGHTS.map(({ project, work }, of) => (
+      <div data-of={of}>
+        <p class="node" style="left: 50%; top: 42%">
+          <b>Lead</b>
+          <span>Runs {project}</span>
+        </p>
+        {work.map(({ task, steps }, index) => (
+          <p class="node worker" data-item style={`left: ${PLACES[index]}; top: 80%`}>
+            <b>{task}</b>
+            <span data-steps={JSON.stringify(steps)}>{steps[0]}</span>
+          </p>
+        ))}
+      </div>
+    ))
+  }
+</div>
+
+<style>
+  .tree {
+    position: relative;
+    width: 100%;
+    max-width: 46em;
+    height: min(100%, 34em);
+  }
+
+  .tree svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  .tree path {
+    fill: none;
+    stroke: #fff;
+    stroke-dasharray: 1.5 6;
+    stroke-opacity: 0.28;
+    stroke-width: 9;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .tree path.runs {
+    stroke-dasharray: 1.5 6 1.5 6 1.5 6 1.5 6 1.5 106;
+    stroke-opacity: 0.95;
+  }
+
+  @keyframes runs {
+    to {
+      stroke-dashoffset: -139;
+    }
+  }
+
+  .node {
+    position: absolute;
+    padding: 0.75em 1em;
+    border: 1px solid var(--line);
+    border-radius: 0.9em;
+    background: var(--bg);
+    box-shadow: 0 1em 2.4em -1em rgb(0 0 0 / 80%);
+    transform: translate(-50%, -50%);
+  }
+
+  .node b {
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .node span {
+    display: block;
+    color: var(--muted);
+    font-size: 0.88em;
+  }
+
+  .worker {
+    width: 31%;
+  }
+
+  .worker b {
+    display: block;
+    line-height: 1.25;
+    white-space: normal;
+  }
+
+  .worker span {
+    min-height: 2.8em;
+    margin-top: 0.5em;
+    line-height: 1.4;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .tree path.runs {
+      animation: runs 1.9s linear infinite;
+    }
+  }
+</style>

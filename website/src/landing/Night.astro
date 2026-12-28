@@ -4,8 +4,11 @@
 import dawn from "../assets/scene-dawn.png";
 import dusk from "../assets/scene-dusk.png";
 import night from "../assets/scene-night.png";
+import Log from "./Log.astro";
+import Morning from "./Morning.astro";
 import { NIGHTS } from "./nights.ts";
-import Result from "./Result.astro";
+import Question from "./Question.astro";
+import Workers from "./Workers.astro";
 
 const CHAPTERS = [
   {
@@ -34,13 +37,6 @@ const CHAPTERS = [
     text: "Workers say what they did, and Workstation checks that against what really ran. Keep it, or undo it file by file.",
   },
 ];
-const PATHS = [
-  "M50 10V42",
-  "M50 42C50 62 17 52 17 72",
-  "M50 42V72",
-  "M50 42C50 62 83 52 83 72",
-];
-const PLACES = ["17%", "50%", "83%"];
 ---
 
 <section class="wrap night" id="night" data-night="0" data-pick="b">
@@ -72,112 +68,19 @@ const PLACES = ["17%", "50%", "83%"];
       </div>
 
       <div class="scene" data-scene>
-        <div class="tree">
-          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-            {
-              PATHS.map((d, index) => (
-                <>
-                  <path d={d} />
-                  <path class="runs" style={`animation-delay: -${index * 0.5}s`} d={d} />
-                </>
-              ))
-            }
-          </svg>
-          <p class="node" style="left: 50%; top: 10%"><b class="who"><i></i>Athena</b><span>Knows every project</span></p>
-          {
-            NIGHTS.map(({ project, work }, of) => (
-              <div data-of={of}>
-                <p class="node" style="left: 50%; top: 42%">
-                  <b>Lead</b>
-                  <span>Runs {project}</span>
-                </p>
-                {work.map(({ task, steps }, index) => (
-                  <p class="node worker" data-item style={`left: ${PLACES[index]}; top: 80%`}>
-                    <b>{task}</b>
-                    <span data-steps={JSON.stringify(steps)}>{steps[0]}</span>
-                  </p>
-                ))}
-              </div>
-            ))
-          }
-        </div>
+        <Workers />
       </div>
 
       <div class="scene" data-scene>
-        {
-          NIGHTS.map(({ project, question, choices }, of) => (
-            <div class="card" data-of={of}>
-              <p class="needs" data-item>
-                {project} needs you
-              </p>
-              <p class="question" data-item>
-                {question}
-              </p>
-              {choices.map(({ name, why, wears }, index) => (
-                <button type="button" class="choice" data-item data-choice={wears} aria-pressed="false">
-                  <i>{index + 1}</i>
-                  <span>
-                    <b>{name}</b>
-                    {why}
-                  </span>
-                </button>
-              ))}
-              <p class="muted answered" role="status">
-                Pick one. You will meet it again in the morning.
-              </p>
-            </div>
-          ))
-        }
+        <Question />
       </div>
 
       <div class="scene" data-scene>
-        {
-          NIGHTS.map(({ log }, of) => (
-            <div class="card" data-of={of}>
-              <b>What the agents did</b>
-              <ul class="log">
-                {log.map(({ did, came, kind }) => (
-                  <li data-item class={kind}>
-                    <code>{did}</code>
-                    <span>{came}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))
-        }
+        <Log />
       </div>
 
       <div class="scene" data-scene>
-        {
-          NIGHTS.map(({ done, chosen, choices, result, foot }, of) => (
-            <div class="card" data-of={of}>
-              <p class="who">
-                <i />
-                Athena
-              </p>
-              <div class="morning">
-                <div>
-                  <p data-item>Good morning. It is all finished.</p>
-                  <p class="done" data-item>
-                    {done}
-                  </p>
-                  <p class="done" data-item>
-                    {chosen}{" "}
-                    {choices.map(({ wears, says }) => (
-                      <span data-picked={wears}>{says}.</span>
-                    ))}
-                  </p>
-                </div>
-                <Result kind={result} />
-              </div>
-              <p class="foot" data-item>
-                <span>{foot}</span>
-                <b>Review or undo</b>
-              </p>
-            </div>
-          ))
-        }
+        <Morning />
       </div>
     </div>
   </div>
@@ -207,16 +110,6 @@ const PLACES = ["17%", "50%", "83%"];
     gap: 0 clamp(28px, 5vw, 80px);
     margin-top: clamp(56px, 8vw, 110px);
     scroll-margin-top: calc(-6vh);
-  }
-
-  /* Only the chosen night, and in the morning only what was picked. */
-  .night[data-night="0"] [data-of]:not([data-of="0"]),
-  .night[data-night="1"] [data-of]:not([data-of="1"]),
-  .night[data-night="2"] [data-of]:not([data-of="2"]),
-  .night[data-pick="a"] [data-picked]:not([data-picked="a"]),
-  .night[data-pick="b"] [data-picked]:not([data-picked="b"]),
-  .night[data-pick="c"] [data-picked]:not([data-picked="c"]) {
-    display: none;
   }
 
   .stage {
@@ -305,34 +198,6 @@ const PLACES = ["17%", "50%", "83%"];
     visibility: visible;
   }
 
-  .card {
-    width: 100%;
-    max-width: 42em;
-    padding: 1.4em;
-    border: 1px solid var(--line);
-    border-radius: 1.1em;
-    background: var(--bg);
-    box-shadow: 0 2em 4em -1.5em rgb(0 0 0 / 70%);
-  }
-
-  /* Without scripts everything stands there at once. */
-  @media (scripting: enabled) {
-    [data-item] {
-      opacity: 0;
-      transition:
-        opacity 0.4s,
-        translate 0.5s var(--ease),
-        background 0.2s,
-        border-color 0.2s;
-      translate: 0 var(--rises, 0.6em);
-    }
-
-    [data-item][data-in] {
-      opacity: 1;
-      translate: none;
-    }
-  }
-
   .mine {
     width: fit-content;
     max-width: 88%;
@@ -342,249 +207,8 @@ const PLACES = ["17%", "50%", "83%"];
     background: #1b2530;
   }
 
-  .who {
-    display: flex;
-    align-items: center;
-    gap: 0.55em;
-    font-weight: 600;
-  }
-
   .mine + .who {
     margin: 1.3em 0 0.35em;
-  }
-
-  .who i {
-    flex: none;
-    width: 0.95em;
-    height: 0.95em;
-    border-radius: 50%;
-    background: var(--athena);
-  }
-
-  .muted {
-    margin-top: 0.6em;
-    color: var(--muted);
-  }
-
-  .tree {
-    position: relative;
-    width: 100%;
-    max-width: 46em;
-    height: min(100%, 34em);
-  }
-
-  .tree svg {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    overflow: visible;
-  }
-
-  .tree path {
-    fill: none;
-    stroke: #fff;
-    stroke-dasharray: 1.5 6;
-    stroke-opacity: 0.28;
-    stroke-width: 9;
-    vector-effect: non-scaling-stroke;
-  }
-
-  .tree path.runs {
-    stroke-dasharray: 1.5 6 1.5 6 1.5 6 1.5 6 1.5 106;
-    stroke-opacity: 0.95;
-  }
-
-  @keyframes runs {
-    to {
-      stroke-dashoffset: -139;
-    }
-  }
-
-  .node {
-    position: absolute;
-    padding: 0.75em 1em;
-    border: 1px solid var(--line);
-    border-radius: 0.9em;
-    background: var(--bg);
-    box-shadow: 0 1em 2.4em -1em rgb(0 0 0 / 80%);
-    transform: translate(-50%, -50%);
-  }
-
-  .node b {
-    font-weight: 600;
-    white-space: nowrap;
-  }
-
-  .node span {
-    display: block;
-    color: var(--muted);
-    font-size: 0.88em;
-  }
-
-  .worker {
-    width: 31%;
-  }
-
-  .worker b {
-    display: block;
-    line-height: 1.25;
-    white-space: normal;
-  }
-
-  .worker span {
-    min-height: 2.8em;
-    margin-top: 0.5em;
-    line-height: 1.4;
-  }
-
-  .needs {
-    display: flex;
-    align-items: center;
-    gap: 0.5em;
-    color: var(--amber);
-    font-weight: 500;
-  }
-
-  .needs::before {
-    width: 0.6em;
-    height: 0.6em;
-    border-radius: 50%;
-    background: var(--amber);
-    content: "";
-  }
-
-  .question {
-    margin: 0.25em 0 0.9em;
-    font-size: 1.15em;
-    font-weight: 600;
-  }
-
-  .choice {
-    display: flex;
-    gap: 0.9em;
-    width: 100%;
-    min-height: 44px;
-    margin-top: 0.45em;
-    padding: 0.75em 0.9em;
-    border: 1px solid transparent;
-    border-radius: 0.8em;
-    background: var(--panel);
-    text-align: left;
-  }
-
-  .choice:hover {
-    background: var(--raised);
-  }
-
-  .choice i {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 1.7em;
-    height: 1.7em;
-    border-radius: 0.45em;
-    background: #232428;
-    color: var(--muted);
-    font-size: 0.85em;
-    font-style: normal;
-  }
-
-  .choice span {
-    color: var(--muted);
-  }
-
-  .choice b {
-    display: block;
-    color: var(--ink);
-    font-weight: 500;
-  }
-
-  .choice[aria-pressed="true"] {
-    border-color: var(--ink);
-    background: var(--raised);
-  }
-
-  .choice[aria-pressed="true"] i {
-    background: var(--ink);
-    color: #0a0a0b;
-  }
-
-  .answered {
-    min-height: 1.5em;
-    margin-top: 0.9em;
-  }
-
-  .log {
-    margin-top: 0.9em;
-    list-style: none;
-  }
-
-  li {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.2em 1em;
-    padding: 0.72em 0;
-    border-top: 1px solid var(--line);
-  }
-
-  .log code {
-    font-size: 0.95em;
-    overflow-wrap: anywhere;
-  }
-
-  .log span {
-    color: var(--muted);
-  }
-
-  .closed code {
-    color: var(--muted);
-    text-decoration: line-through;
-  }
-
-  .asks span {
-    color: var(--amber);
-  }
-
-  .morning {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: center;
-    gap: 1.4em;
-    margin-top: 0.35em;
-  }
-
-  .done {
-    position: relative;
-    margin-top: 0.7em;
-    padding-left: 1.8em;
-  }
-
-  .done::before {
-    position: absolute;
-    top: 0.32em;
-    left: 0.2em;
-    width: 0.95em;
-    height: 0.5em;
-    border: solid var(--green);
-    border-width: 0 0 0.16em 0.16em;
-    content: "";
-    rotate: -45deg;
-  }
-
-  .foot {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 0.5em 1em;
-    margin-top: 1.3em;
-    padding: 0.75em 1em;
-    border-radius: 0.8em;
-    background: var(--panel);
-  }
-
-  .foot b {
-    font-weight: 500;
   }
 
   .words {
@@ -616,19 +240,13 @@ const PLACES = ["17%", "50%", "83%"];
     line-height: 1.55;
   }
 
-  /* On a narrow page the scene stays at the top and the words pass under it. */
   @media (prefers-reduced-motion: reduce) {
     .night {
       --rises: 0px;
     }
   }
 
-  @media (prefers-reduced-motion: no-preference) {
-    .tree path.runs {
-      animation: runs 1.9s linear infinite;
-    }
-  }
-
+  /* On a narrow page the scene stays at the top and the words pass under it. */
   @media (max-width: 899px) {
     .night {
       display: block;
@@ -654,16 +272,80 @@ const PLACES = ["17%", "50%", "83%"];
       left: 16px;
     }
 
-    .card {
-      padding: 1.1em;
-    }
-
     article,
     article:first-child {
       justify-content: flex-start;
       gap: 14px;
       min-height: 62svh;
       padding-block: 28px 26svh;
+    }
+  }
+</style>
+
+<style is:global>
+  /* What the scenes share: global, as each is a file of its own, and in `:where()`, so that a scene’s own rules win. */
+
+  /* Only the chosen night, and in the morning only what was picked. */
+  .night[data-night="0"] [data-of]:not([data-of="0"]),
+  .night[data-night="1"] [data-of]:not([data-of="1"]),
+  .night[data-night="2"] [data-of]:not([data-of="2"]),
+  .night[data-pick="a"] [data-picked]:not([data-picked="a"]),
+  .night[data-pick="b"] [data-picked]:not([data-picked="b"]),
+  .night[data-pick="c"] [data-picked]:not([data-picked="c"]) {
+    display: none;
+  }
+
+  :where(.night) .card {
+    width: 100%;
+    max-width: 42em;
+    padding: 1.4em;
+    border: 1px solid var(--line);
+    border-radius: 1.1em;
+    background: var(--bg);
+    box-shadow: 0 2em 4em -1.5em rgb(0 0 0 / 70%);
+  }
+
+  /* Without scripts everything stands there at once. */
+  @media (scripting: enabled) {
+    :where(.night) [data-item] {
+      opacity: 0;
+      transition:
+        opacity 0.4s,
+        translate 0.5s var(--ease),
+        background 0.2s,
+        border-color 0.2s;
+      translate: 0 var(--rises, 0.6em);
+    }
+
+    :where(.night) [data-item][data-in] {
+      opacity: 1;
+      translate: none;
+    }
+  }
+
+  :where(.night) .who {
+    display: flex;
+    align-items: center;
+    gap: 0.55em;
+    font-weight: 600;
+  }
+
+  :where(.night) .who i {
+    flex: none;
+    width: 0.95em;
+    height: 0.95em;
+    border-radius: 50%;
+    background: var(--athena);
+  }
+
+  :where(.night) .muted {
+    margin-top: 0.6em;
+    color: var(--muted);
+  }
+
+  @media (max-width: 899px) {
+    :where(.night) .card {
+      padding: 1.1em;
     }
   }
 </style>

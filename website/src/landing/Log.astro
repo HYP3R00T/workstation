@@ -1,0 +1,53 @@
+---
+// What the agents did, with what the fence closed off and what they had to ask for.
+import { NIGHTS } from "./nights.ts";
+---
+
+{
+  NIGHTS.map(({ log }, of) => (
+    <div class="card" data-of={of}>
+      <b>What the agents did</b>
+      <ul class="log">
+        {log.map(({ did, came, kind }) => (
+          <li data-item class={kind}>
+            <code>{did}</code>
+            <span>{came}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  ))
+}
+
+<style>
+  .log {
+    margin-top: 0.9em;
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.2em 1em;
+    padding: 0.72em 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .log code {
+    font-size: 0.95em;
+    overflow-wrap: anywhere;
+  }
+
+  .log span {
+    color: var(--muted);
+  }
+
+  .closed code {
+    color: var(--muted);
+    text-decoration: line-through;
+  }
+
+  .asks span {
+    color: var(--amber);
+  }
+</style>
