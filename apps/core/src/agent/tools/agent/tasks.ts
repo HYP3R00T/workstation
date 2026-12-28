@@ -94,13 +94,96 @@ export const AgentJoin = defineTask<
     ),
 });
 
-/** One message to a child, and its answer reported back. The result is the answer's text. */
-export const AgentMessage = defineTask<
-  MessageInput,
+type MessageState =
+  | { phase: "send" }
   // `retried`: Core sent the child back once because its report failed the grade; its second answer is final.
-  { phase: "send" } | { phase: "report"; retried?: boolean },
-  string
->({
+  | { phase: "report"; retried?: boolean };
+type MessageRuntime = TaskRuntime<MessageInput, MessageState, string, object>;
+
+/** What the child's submission came to, and the answer it gave. */
+async function answerIn(
+  runtime: MessageRuntime,
+  retried: boolean,
+  context: Context,
+) {
+  const settled = await runtime.readSignal(
+    SubmissionSettled,
+    retried ? "retried" : "answered",
+    context,
+  );
+  const record = settled?.kind === "value" ? settled.value : undefined;
+  let message: AnswerMessage | undefined;
+  if (record?.status === "done" && record.type === "input") {
+    const answer = record.answer;
+    // The answer is in the child, which the task's own entry reads cannot see; a transaction reads any entry.
+    await runtime.commit(async (tx) => {
+      message = (await tx.entry(answer))?.model?.[0] as
+        | AnswerMessage
+        | undefined;
+      return undefined;
+    }, context);
+  }
+  return { record, message };
+}
+
+/** Sends the child back to its work with what its report lacks. False when it is gone. */
+async function sendBack(
+  runtime: MessageRuntime,
+  childId: number,
+  why: string,
+  context: Context,
+): Promise<boolean> {
+  const child = await runtime.conversation(childId as ConversationId, context);
+  if (child === undefined) return false;
+  await workers.turn(childId, runtime.signal);
+  await child.submit(
+    {
+      type: "input",
+      ...agentInput(why, fromParent(runtime.conversationId)),
+      requestId: `agent-retry:${runtime.taskId}`,
+      whenBusy: "followUp",
+      notify: { taskId: runtime.taskId, key: "retried" },
+    },
+    context,
+  );
+  await runtime.commit(
+    () => ({
+      status: "sleeping",
+      checkpoint: { phase: "report", retried: true },
+      signals: [SubmissionSettled.key("retried")],
+    }),
+    context,
+  );
+  return true;
+}
+
+/**
+ * Ends the reporter with the text when the call that waits for it is live, and says whether it was. A failed or stopped
+ * waiter leaves the report to the parent.
+ */
+async function takenBy(
+  runtime: MessageRuntime,
+  waiter: TaskId,
+  text: string,
+  context: Context,
+): Promise<boolean> {
+  let taken = false;
+  await runtime.commit(async (tx) => {
+    taken = false;
+    const call = await tx.task(waiter);
+    if (call === undefined || !live(call) || call.abortRequested)
+      return undefined;
+    taken = true;
+    return {
+      status: "terminal",
+      outcome: { status: "completed", result: text },
+    };
+  }, context);
+  return taken;
+}
+
+/** One message to a child, and its answer reported back. The result is the answer's text. */
+export const AgentMessage = defineTask<MessageInput, MessageState, string>({
   name: MESSAGE_TASK,
   version: 1,
   initial: () => ({ phase: "send" }),
@@ -150,23 +233,7 @@ export const AgentMessage = defineTask<
       const retried =
         (task.state.checkpoint as { retried?: boolean } | undefined)
           ?.retried === true;
-      const settled = await runtime.readSignal(
-        SubmissionSettled,
-        retried ? "retried" : "answered",
-        context,
-      );
-      const record = settled?.kind === "value" ? settled.value : undefined;
-      let message: AnswerMessage | undefined;
-      if (record?.status === "done" && record.type === "input") {
-        const answer = record.answer;
-        // The answer is in the child, which the task's own entry reads cannot see; a transaction reads any entry.
-        await runtime.commit(async (tx) => {
-          message = (await tx.entry(answer))?.model?.[0] as
-            | AnswerMessage
-            | undefined;
-          return undefined;
-        }, context);
-      }
+      const { record, message } = await answerIn(runtime, retried, context);
       let report = reportOf(
         record,
         message,
@@ -179,34 +246,12 @@ export const AgentMessage = defineTask<
         report.failed || report.asks
           ? undefined
           : await workers.grade(task.input.child, report.text, retried);
-      if (grade?.retry !== undefined && !retried) {
-        const child = await runtime.conversation(
-          task.input.child as ConversationId,
-          context,
-        );
-        if (child !== undefined) {
-          await workers.turn(task.input.child, runtime.signal);
-          await child.submit(
-            {
-              type: "input",
-              ...agentInput(grade.retry, fromParent(runtime.conversationId)),
-              requestId: `agent-retry:${runtime.taskId}`,
-              whenBusy: "followUp",
-              notify: { taskId: runtime.taskId, key: "retried" },
-            },
-            context,
-          );
-          await runtime.commit(
-            () => ({
-              status: "sleeping",
-              checkpoint: { phase: "report", retried: true },
-              signals: [SubmissionSettled.key("retried")],
-            }),
-            context,
-          );
-          return;
-        }
-      }
+      if (
+        grade?.retry !== undefined &&
+        !retried &&
+        (await sendBack(runtime, task.input.child, grade.retry, context))
+      )
+        return;
       if (grade?.note !== undefined)
         report = { ...report, text: `${report.text}\n\n${grade.note}` };
       // A worker taking turns for a folder outside git lets the next one start.
@@ -235,33 +280,21 @@ export const AgentMessage = defineTask<
         record.entry === undefined;
       if (!cancelledBeforeStart)
         await workers.asking(task.input.child, report.asks);
+      const told = {
+        ...{ parentId: runtime.conversationId, childId: task.input.child },
+        ...{ text: report.text, outcome },
+      };
       const waited = await runtime.readSignal(AgentWaited, "waited", context);
       if (waited?.kind === "value") {
-        const waiter = waited.value.taskId as TaskId;
         // Settle before the reporter becomes terminal, so a crash cannot strand the row after delivery.
         if (!cancelledBeforeStart)
           await workers.reported({
+            ...told,
             key: `agent-report:${runtime.taskId}`,
-            parentId: runtime.conversationId,
-            childId: task.input.child,
-            text: report.text,
-            outcome,
             deliveredToWaiter: true,
           });
-        // A live waiter collects the reporter's terminal outcome. A failed or stopped waiter leaves the report to the parent.
-        let taken = false;
-        await runtime.commit(async (tx) => {
-          taken = false;
-          const call = await tx.task(waiter);
-          if (call === undefined || !live(call) || call.abortRequested)
-            return undefined;
-          taken = true;
-          return {
-            status: "terminal",
-            outcome: { status: "completed", result: text },
-          };
-        }, context);
-        if (taken) return;
+        const waiter = waited.value.taskId as TaskId;
+        if (await takenBy(runtime, waiter, text, context)) return;
       }
       if (!cancelledBeforeStart) {
         // Steered inputs answered by one generation share an answer entry and should report only once.
@@ -285,13 +318,7 @@ export const AgentMessage = defineTask<
           },
           context,
         );
-        await workers.reported({
-          key: requestId,
-          parentId: runtime.conversationId,
-          childId: task.input.child,
-          text: report.text,
-          outcome,
-        });
+        await workers.reported({ ...told, key: requestId });
       }
       await runtime.commit(
         () => ({
