@@ -4,7 +4,7 @@ import type { Conversation, Cursor } from "./durable.ts";
 
 /**
  * Every tool call the agent made, oldest first, with its command (bash) or arguments and what it returned: for
- * grading a worker's report against what it did (src/conversation/grade.ts). Output is cut to 4,000 characters a call.
+ * grading a worker's report against what it did (conversation/workers/grade.ts). Output is cut to 4,000 characters a call.
  */
 export async function toolRuns(
   conversation: Conversation,

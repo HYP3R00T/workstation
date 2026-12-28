@@ -53,7 +53,7 @@ export class AgentCatalog extends HostPart {
     };
   }
 
-  // Agent folders live in agents-admin.ts.
+  // Agent folders live in agent-folders.ts.
 
   async setAgentRoots(change: SetAgentRoots): Promise<AgentDefCatalog> {
     await this.#admin.setRoots(change);

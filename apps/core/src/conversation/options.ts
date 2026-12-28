@@ -98,7 +98,7 @@ export type ConversationOptions = {
   commandsPath?: string;
   /** The owner's folder was used on another computer, never on this one: Athena is told to check its setup/. */
   newComputer?: boolean;
-  /** Every provider and its auth; see providers.ts. */
+  /** Every provider and its auth; see models/providers/host.ts. */
   models: Models;
   /** The model a new conversation starts with. */
   defaultModel: ModelRef;

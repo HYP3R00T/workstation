@@ -27,6 +27,29 @@ Three more tests guard one boundary each: only `apps/core/src/models/engine` imp
 
 Name a file for the one thing it holds, and begin it with a comment that says what that is. When a file grows past its topic, split it by topic. When two folders need the same thing, move it down to the lowest group that needs it instead of importing across.
 
+## Where to look for…
+
+Paths without a package are in `apps/core/src`.
+
+| To change                                     | Look in                                                                                          |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| A tool for agents, or add one                 | `agent/builtins/`, a folder each; `agent/builtins/index.ts` lists them, `agent/builtins/lent.ts` holds what Core lends them |
+| Files, commands, `wait`, `agent`, `ask_human` | `agent/tools/`; `agent/tools/groups.ts` lists every group                                        |
+| Which tools are on, and where                 | `agent/tools/catalog.ts`, `conversation/runs/run-config.ts`                                      |
+| What an agent is told                         | `agent/profiles/*.md` for the three profiles, `conversation/instructions/` for the layers, `base/prompts/registry.ts` for Core's other texts |
+| An address of the API                         | `http/routes/`, a file per topic; its types in `packages/protocol/src`; called with `apps/web/src/lib/api.ts` |
+| Signing in                                    | `safety/auth/`, `http/sign-in.ts`                                                                |
+| A setting                                     | Declared in `packages/protocol/src/settings.ts`, drawn by `apps/web/src/features/preferences`; conversations read theirs in `conversation/followed.ts` |
+| What a studio can do                          | `packages/studio-api/src/index.ts` for its types, `apps/studios/inside/runner.ts` for its side, `apps/studios/process/` for Core's |
+| A model provider                              | `models/providers/host.ts`; the owner's own in `models/providers/own-providers.ts`               |
+| Claude Code                                   | `models/claude-code/claude-code.ts`, one running session in `models/claude-code/session/`        |
+| A step of an update                           | `install/lifecycle/update.ts` gets the version ready, `install/lifecycle/switch.ts` moves to it; `cli/update.ts` runs them |
+| A command of `workstation`                    | `cli/workstation.ts`                                                                             |
+| How Core starts and stops                     | `core.ts` for the order, `start/` for each step                                                  |
+| Where something is on disk                    | `base/storage/home.ts`                                                                           |
+| A part of the page                            | `apps/web/src/features/`, a folder each                                                          |
+| What the scripted model answers in tests      | `models/scripted/answers.ts`                                                                     |
+
 ## Core
 
 `apps/core/src` has eleven groups, here from the bottom up. Each uses only the ones above it in this list, so `base` needs nothing and `cli` may use everything.
@@ -54,7 +77,7 @@ Beside them are `main.ts`, which runs Core, `core.ts`, which lists the steps of 
 | `storage/`     | Where everything is on disk, and how it is read and written: `home.ts` has each path, `json-file.ts` reads a file that may be damaged |
 | `preferences/` | The settings                                                                                     |
 | `secrets/`     | The owner's secrets, encrypted                                                                   |
-| `logging/`     | Core's log, with secrets removed                                                                 |
+| `logging/`     | Core's log, with secrets removed, and the list of what happened for the Activity page            |
 | `prompts/`     | Workstation's own texts to models, and the prompts the owner saved                               |
 | `provenance/`  | The envelope around each message, which tells the model who sent it and how far it is trusted    |
 | `shared/`      | Small things several folders need                                                                |
@@ -104,7 +127,7 @@ Beside them are `main.ts`, which runs Core, `core.ts`, which lists the steps of 
 | `profiles/` | Workstation's own three profiles                                                                                                          |
 | `skills/`   | Finding skills                                                                                                                            |
 | `tools/`    | The list of tools, and those close to a run: `bash` with its background commands, `wait`, `agent`, `ask_human`, the owner's own and MCP servers |
-| `builtins/` | The other tools, a folder each, such as `browser`, `schedule`, `studios` and `web`; `kernel.ts` is the way in from outside               |
+| `builtins/` | The other tools, a folder each, such as `browser`, `schedule`, `studios` and `web`; `kernel.ts` is the way in from outside, `lent.ts` what Core lends them |
 | `hooks/`    | Finding, agreeing to and running the owner's hooks                                                                                        |
 | `tasks/`    | The owner's tasks and parked ideas                                                                                                        |
 
@@ -134,7 +157,7 @@ Beside them are `main.ts`, which runs Core, `core.ts`, which lists the steps of 
 | `hooks/`        | The owner's hooks at their moments ([Hooks](hooks.md))                                                        |
 | `learning/`     | What past work shows: habits, reviews, and the changes they suggest ([Learning](learning.md))                 |
 | `changes/`      | Undo for files agents changed, the history of what shapes the agents, versions of the owner's folder          |
-| `usage/`        | What answers cost, work at a spending limit, and the Activity page's log                                      |
+| `usage/`        | What answers cost and came to, and work at a spending limit                                                   |
 | `claude-code/`  | What Claude Code is told of the conversations it runs                                                         |
 
 ### The folders of `studios/` and `claude-code/`
@@ -163,7 +186,7 @@ In `models/claude-code/`, `claude-code.ts` is the provider and `program.ts` the 
 
 ### `http/`
 
-The router, and in `routes/` one file of routes per topic.
+`handler.ts` takes each request: who calls (`caller.ts`), signing in (`sign-in.ts`), the page's files (`app-files.ts`), and else the router, with one file of routes per topic in `routes/`.
 
 ## The web app
 

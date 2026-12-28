@@ -1,5 +1,5 @@
 // How tokens look: one accent tint for every kind, with the icon saying which kind it is. The same classes style a token in
-// the message box (built as DOM, token-input.ts) and in a sent message (built as React, mentions.tsx).
+// the message box (built as DOM, token-dom.ts) and in a sent message (built as React, mentions.tsx).
 import {
   FileIcon,
   FolderIcon,

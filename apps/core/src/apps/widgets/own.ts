@@ -1,6 +1,7 @@
-// The owner's own widgets: `widgets/<name>.astro`, an Astro component that also says what it is (source.ts), with its
-// data beside it in `<name>.json`. Whatever writes either file, an agent, a script or the owner, changes the widget where
-// it shows. One may name a command that makes its data; it runs only while a page is open and the owner allowed it.
+// The owner's own widgets: `widgets/<name>.astro`, an Astro component that also says what it is
+// (base/shared/widget-source.ts), with its data beside it in `<name>.json`. Whatever writes either file, an agent, a script
+// or the owner, changes the widget where it shows. One may name a command that makes its data; it runs only while a page
+// is open and the owner allowed it.
 //
 //   ---
 //   export const title = "Disk space";

@@ -102,7 +102,7 @@ export function instructionLayers(
   /** Where it keeps what it makes (the Workstation folder), after its folders. */
   folderNote?: string,
   role?: string,
-  /** Core's briefing for a coordinator (src/conversation/briefing.ts), last of all. */
+  /** Core's briefing for a coordinator (conversation/coordinators/briefing.ts), last of all. */
   briefing?: string,
 ): InstructionLayer[] {
   const { project, section } = projectOf(state, conversation);

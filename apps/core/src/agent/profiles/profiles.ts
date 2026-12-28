@@ -118,7 +118,7 @@ export function replaceProfiles(
   );
 }
 
-/** The global coordinator's operating.md (src/conversation/coordinator-files.ts), which stands in for athena.md. */
+/** The global coordinator's operating.md (conversation/coordinators/coordinator-files.ts), which stands in for athena.md. */
 let operating: Profile | undefined;
 
 /**

@@ -3,7 +3,7 @@
 //
 //   persona.md     her name (frontmatter) and her voice, personality and focus, one `## ` section each
 //   operating.md   how she works: a copy of the built-in profile (agent/profiles/athena.md), frontmatter and all
-//   notes.md       the facts she keeps, one bullet each, in her prompt on every turn (src/conversation/notes-file.ts)
+//   notes.md       the facts she keeps, one bullet each, in her prompt on every turn (conversation/coordinators/notes-file.ts)
 //   topics/*.md    details she reads when a task needs them
 //
 // The folder is part of the owner's folder, which they may track with git as one repository; Core makes no commits of

@@ -124,7 +124,7 @@ export class Skills extends HostPart {
     return expanded;
   }
 
-  // The skill folders' files and choices live in skills-admin.ts.
+  // The skill folders' files and choices live in skill-folders.ts.
 
   skillCatalog(projectId?: string): Promise<SkillCatalog> {
     return this.#admin.catalog(projectId);
