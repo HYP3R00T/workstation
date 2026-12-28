@@ -17,7 +17,10 @@ import {
 import { Socket } from "node:net";
 import { delimiter, join } from "node:path";
 import { createInterface } from "node:readline";
-import { systemProgram } from "../../base/shared/system-programs.ts";
+import {
+  needSystemProgram,
+  systemProgram,
+} from "../../base/shared/system-programs.ts";
 import { appAt, type Part, readJson } from "../../base/storage/app.ts";
 import { scoped } from "../../computer/machine/memory-limit.ts";
 import {
@@ -140,7 +143,7 @@ export async function openWindow(tree: string): Promise<number> {
   if (!isOpen()) {
     mkdirSync(KEPT, { recursive: true, mode: 0o700 });
     rmSync(LINKS, { force: true });
-    execFileSync("mkfifo", ["-m", "600", LINKS]);
+    execFileSync(needSystemProgram("mkfifo"), ["-m", "600", LINKS]);
     // For writing too, so it does not end when the app has written one. Without waiting in it, or this could not end.
     const fd = openSync(LINKS, constants.O_RDWR | constants.O_NONBLOCK);
     links = new Socket({ fd });

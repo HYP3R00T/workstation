@@ -18,6 +18,7 @@ import { createServer } from "node:net";
 import { dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { originAt } from "../../base/shared/address.ts";
+import { needSystemProgram } from "../../base/shared/system-programs.ts";
 import {
   type App,
   type AppAbout,
@@ -147,7 +148,7 @@ export async function tryOut(
           : "Core's routes did not answer.";
       last = problem;
     }
-    return `${last}\n${tail({ stdout: execFileSync("tail", ["-n", "15", said]) })}`;
+    return `${last}\n${tail({ stdout: execFileSync(needSystemProgram("tail"), ["-n", "15", said]) })}`;
   } finally {
     child.kill("SIGKILL");
     await delay(200);
