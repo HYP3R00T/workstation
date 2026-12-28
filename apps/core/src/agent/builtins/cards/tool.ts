@@ -1,6 +1,6 @@
 // The `show_card` tool: a table, a chart, a list to tick, buttons or a small page in the chat. The card is drawn from
-// the call itself (features/conversation/cards in the web app), so nothing is kept beside it. What the person ticks or presses comes
-// back as a message of theirs with the ids they chose.
+// the call itself (features/conversation/cards in the web app), so nothing is kept beside it. What the person ticks or
+// presses comes back as a message of theirs with the ids they chose.
 import { CARD_TOOL, Card } from "@workstation/protocol";
 import {
   defineExtension,

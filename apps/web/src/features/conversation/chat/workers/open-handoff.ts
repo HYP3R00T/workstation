@@ -7,7 +7,7 @@ import { read } from "@/lib/api.ts";
 import { useOnClaudeCode } from "@/state/settings/mode.ts";
 import { requestAgent } from "@/state/window/open-agent.ts";
 import { showHelper } from "@/state/window/shown-answer.ts";
-import { useTools } from "@/state/window/tools.ts";
+import { useTools } from "@/state/window/side-tools.ts";
 import { delegateArgs, startedTask } from "./delegate-args.ts";
 
 /** Opens the work of a step that handed it over; none where a card is drawn apart from its conversation. */

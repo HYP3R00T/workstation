@@ -3,7 +3,7 @@ import { PanelHeader } from "@workstation/ui";
 import { useEffect, useRef } from "react";
 import { dropSelection } from "@/features/apps/studios/selection.ts";
 import { useShell } from "@/state/window/shell.ts";
-import { useTools } from "@/state/window/tools.ts";
+import { useTools } from "@/state/window/side-tools.ts";
 import { ArtifactTile } from "./ArtifactTile.tsx";
 import { ArtifactView } from "./ArtifactView.tsx";
 import {

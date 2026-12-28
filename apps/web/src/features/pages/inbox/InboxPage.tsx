@@ -16,7 +16,7 @@ import {
 } from "@workstation/ui";
 import { CheckIcon, ExternalLinkIcon, InboxIcon } from "lucide-react";
 import { useEffect } from "react";
-import { chosenSchedule } from "@/features/conversation/schedules/chosen.ts";
+import { chosenSchedule } from "@/features/conversation/schedules/chosen-schedule.ts";
 import { ago } from "@/lib/ago.ts";
 import { useShell } from "@/state/window/shell.ts";
 import { markInboxRead, updateWork } from "@/state/workspace/inbox.ts";

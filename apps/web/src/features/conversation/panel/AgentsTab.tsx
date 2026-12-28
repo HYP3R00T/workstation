@@ -16,7 +16,7 @@ import { Markdown } from "@/components/Markdown.tsx";
 import { ActivityMessage } from "@/features/conversation/chat/steps/ActivityMessage.tsx";
 import { ToolSteps } from "@/features/conversation/chat/steps/ToolSteps.tsx";
 import { useSubagents } from "@/features/conversation/chat/workers/WorkerTray.tsx";
-import { SetupSection } from "@/features/conversation/context/SetupSection.tsx";
+import { PanelSection } from "@/features/conversation/context/PanelSection.tsx";
 import { label, stands } from "@/features/conversation/tasks/task-text.ts";
 import { ago } from "@/lib/ago.ts";
 import { call } from "@/lib/api.ts";
@@ -98,7 +98,7 @@ export function AgentsTab({
   // No subagent or task yet: no section.
   if (total === 0 && other.length === 0) return null;
   return (
-    <SetupSection
+    <PanelSection
       id="panel-agents"
       title="Agents"
       summary={
@@ -154,7 +154,7 @@ export function AgentsTab({
           </ul>
         )}
       </div>
-    </SetupSection>
+    </PanelSection>
   );
 }
 

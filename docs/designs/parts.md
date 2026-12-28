@@ -155,11 +155,11 @@ Core listens on this computer alone. A private network the owner has set up, suc
 
 ## A page that is open
 
-After an update, or going back, a page that is open in a browser or in the desktop app goes to the version that runs now. Each way to another version starts Core anew, so the page looks when it finds Core again (`state/newer-page.ts` in the page): it reads the page Core serves and compares the names of the built files, which change with what is in them. When they differ it reloads, and is at the same place again.
+After an update, or going back, a page that is open in a browser or in the desktop app goes to the version that runs now. Each way to another version starts Core anew, so the page looks when it finds Core again (`state/core/newer-page.ts` in the page): it reads the page Core serves and compares the names of the built files, which change with what is in them. When they differ it reloads, and is at the same place again.
 
 In the desktop app it first waits, for 10 seconds at most, until the update has ended. When the app is new too, that opens again in place of a reload, only once and by the rule below.
 
-It reloads by itself only when nothing gets lost by it (`losesNothing` in `state/typed.ts`). What stands in the message boxes, with their files, and on question cards is kept and is there again ([Drafts](ui-conventions.md#drafts)). It waits while someone types, while a recording runs or a message with files is on its way, while a dialog is open, while a field elsewhere holds something that was typed in it, and while a studio's screen is open that was clicked or typed in, because only the studio knows what is in there. Until then the status bar says that a reload finishes the update, with a button that does it at once. A reload that did not bring the new page is not tried a second time by itself.
+It reloads by itself only when nothing gets lost by it (`losesNothing` in `state/drafts/typed.ts`). What stands in the message boxes, with their files, and on question cards is kept and is there again ([Drafts](ui-conventions.md#drafts)). It waits while someone types, while a recording runs or a message with files is on its way, while a dialog is open, while a field elsewhere holds something that was typed in it, and while a studio's screen is open that was clicked or typed in, because only the studio knows what is in there. Until then the status bar says that a reload finishes the update, with a button that does it at once. A reload that did not bring the new page is not tried a second time by itself.
 
 ## Cookies and ports
 

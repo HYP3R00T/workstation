@@ -1,12 +1,12 @@
 // Among a project's files: the files this conversation changed, then those it only read, from its tool calls in the
 // loaded transcript and what Core saw change. A file the viewer can show opens on click, in place of the list.
 import { Hint } from "@workstation/ui";
-import { SetupSection } from "@/features/conversation/context/SetupSection.tsx";
+import { PanelSection } from "@/features/conversation/context/PanelSection.tsx";
 import { FileTypeIcon } from "@/features/conversation/files/FileTypeIcon.tsx";
 import { kindOf } from "@/lib/file-kinds.ts";
 import { showFile } from "@/state/window/viewed-file.ts";
+import type { filesOf } from "./files-read.ts";
 import { Quiet } from "./Quiet.tsx";
-import type { filesOf } from "./sources.ts";
 
 type Row = { path: string; note: string | undefined };
 
@@ -61,7 +61,7 @@ function Files({
 }) {
   if (rows.length === 0) return null;
   return (
-    <SetupSection id={id} title={title} summary={String(rows.length)}>
+    <PanelSection id={id} title={title} summary={String(rows.length)}>
       <ul className="flex flex-col text-sm">
         {rows.map(({ path, note }) => {
           const viewable = kindOf(path) !== undefined;
@@ -97,6 +97,6 @@ function Files({
           );
         })}
       </ul>
-    </SetupSection>
+    </PanelSection>
   );
 }

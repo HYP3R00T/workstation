@@ -47,7 +47,7 @@ export type ToFrame =
   | { say: "go"; to: number }
   | { say: "look"; look: Look }
   | { say: "studio"; studio: StudioInfo }
-  /** Whether the person sees it: one they left stays loaded for when they come back (kept.ts). */
+  /** Whether the person sees it: one they left stays loaded for when they come back (kept-studios.ts). */
   | { say: "shown"; on: boolean }
   | { say: "event"; type: string; data: unknown }
   | { say: "answer"; id: number; value?: unknown; problem?: string };

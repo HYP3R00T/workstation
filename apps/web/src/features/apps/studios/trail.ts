@@ -1,9 +1,10 @@
 // The way the person took through each studio, so that back and forward (a mouse's side buttons, Alt+Left) stay in a
 // studio while they use it. They use it from their first press in it until they go elsewhere; before that, and
-// everywhere else, back and forward go through the places of the app (features/apps/navigation), where a studio is one stop.
+// everywhere else, back and forward go through the places of the app (features/apps/navigation), where a studio is one
+// stop.
 import type { StudioView } from "./runtime.ts";
 
-/** A screen, and where its own page was (src/frame/history.ts): 0 is how it opened. */
+/** A screen, and where its own page was (src/studio-frame/history.ts): 0 is how it opened. */
 type Step = { view: StudioView; inner: number };
 type Trail = { steps: Step[]; at: number };
 

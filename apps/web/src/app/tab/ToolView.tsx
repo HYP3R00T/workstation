@@ -2,20 +2,20 @@
 import { ArtifactPanel } from "@/features/apps/artifacts/ArtifactPanel.tsx";
 import { PagePanel } from "@/features/apps/browser/PagePanel.tsx";
 import { ActivityPanel } from "@/features/conversation/chat/steps/ActivityPanel.tsx";
-import { SetupPanel } from "@/features/conversation/context/SetupPanel.tsx";
+import { ContextPanel } from "@/features/conversation/context/ContextPanel.tsx";
 import { FileExplorer } from "@/features/conversation/files/FileExplorer.tsx";
 import { FileViewer } from "@/features/conversation/files/viewer.tsx";
 import { AgentsTab } from "@/features/conversation/panel/AgentsTab.tsx";
 import { FilesTab } from "@/features/conversation/panel/FilesTab.tsx";
+import { filesOf } from "@/features/conversation/panel/files-read.ts";
 import {
   GitView,
   useRepository,
 } from "@/features/conversation/panel/GitView.tsx";
-import { filesOf } from "@/features/conversation/panel/sources.ts";
-import { UsesPanel } from "@/features/settings/connections/UsesPanel.tsx";
+import { CanUsePanel } from "@/features/settings/connections/CanUsePanel.tsx";
 import { useChangedFiles } from "@/state/conversations/changes.ts";
+import { useTools } from "@/state/window/side-tools.ts";
 import type { Tool } from "@/state/window/tab-moves.ts";
-import { useTools } from "@/state/window/tools.ts";
 import { closeFile, useViewedFile } from "@/state/window/viewed-file.ts";
 import { placeOf } from "@/state/workspace/workspace.ts";
 import type { Conversation } from "./talk.ts";
@@ -46,7 +46,7 @@ export function ToolView({
         />
       );
     case "uses":
-      return <UsesPanel key={id} conversationId={id} workspace={workspace} />;
+      return <CanUsePanel key={id} conversationId={id} workspace={workspace} />;
     case "artifact":
       return (
         <ArtifactPanel
@@ -58,7 +58,7 @@ export function ToolView({
     case "setup":
       return (
         <div className="h-full overflow-y-auto">
-          <SetupPanel
+          <ContextPanel
             target={{ kind: "conversation", id, busy: conversation.live.busy }}
             workspace={workspace}
             usage={conversation.live.usage}

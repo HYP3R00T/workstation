@@ -2,7 +2,7 @@
 // unchanged, which is to bring it up. A new version alone opens nothing the person has closed.
 import { useEffect, useRef } from "react";
 import { useShell } from "@/state/window/shell.ts";
-import { useTools } from "@/state/window/tools.ts";
+import { useTools } from "@/state/window/side-tools.ts";
 import { pickArtifact, shownNow } from "./artifacts.ts";
 
 export function useShownArtifacts(conversationId: number | undefined): void {

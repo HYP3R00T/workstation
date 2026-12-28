@@ -1,10 +1,10 @@
 // A conversation's newest messages, read while the pointer rests on its row, so that it opens with them. Its own live
 // line brings the rest and what came since (features/conversation/chat/use-conversation.ts).
 import type { Page } from "@workstation/protocol";
-import { ahead } from "@/lib/ahead.ts";
 import { read } from "@/lib/api.ts";
 import { prepareCode } from "@/lib/highlighter.tsx";
-import { readAhead } from "@/lib/kept.ts";
+import { readAhead } from "@/lib/kept-answers.ts";
+import { ahead } from "@/lib/read-ahead.ts";
 
 /** What was read is shown only by a click that comes soon after. */
 const KEEP_MS = 30_000;

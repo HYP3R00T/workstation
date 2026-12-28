@@ -1,5 +1,5 @@
 // The message box last used.
-import { usedSide } from "@/state/window/used-side.ts";
+import { usedSide } from "./used-side.ts";
 
 /** Focuses it: of two conversations side by side, the one the person is with. */
 export function focusChatInput(): void {

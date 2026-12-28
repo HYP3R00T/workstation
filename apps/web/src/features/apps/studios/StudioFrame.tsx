@@ -1,6 +1,6 @@
 // A studio's screen, widget or card, drawn in a frame of its own (frame.ts). It shows once it is drawn, so it never
-// flashes. A screen the person left may stay loaded out of sight (kept.ts): it is paused then, and what it says is not
-// acted on.
+// flashes. A screen the person left may stay loaded out of sight (kept-studios.ts): it is paused then, and what it says
+// is not acted on.
 import type { PagePart } from "@workstation/protocol";
 import { Button, ErrorLine } from "@workstation/ui";
 import {
@@ -17,7 +17,7 @@ import { notify } from "@/state/news/notice.ts";
 import { usePreferences } from "@/state/settings/preferences.tsx";
 import { connect, lookNow } from "./frame.ts";
 import type { FromFrame, StudioPart } from "./frame-words.ts";
-import { drop } from "./kept.ts";
+import { drop } from "./kept-studios.ts";
 import {
   type LoadedStudio,
   listen,
@@ -31,7 +31,7 @@ import {
   setPointing,
   usePointing,
 } from "./selection.ts";
-import { takeFrame } from "./spare.ts";
+import { takeFrame } from "./spare-frame.ts";
 import { goBackOrForward, onTurn, trails } from "./trails.ts";
 
 /** How long a frame may stay empty before the app says so. It is drawn all the same when it comes later. */

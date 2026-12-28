@@ -1,6 +1,6 @@
 // A web page as a studio's screen: `"web": "site/index.html"`. The page keeps its HTML, styles and scripts; they are
 // packed into the one script a frame runs, and what the page asks of its own server goes to the studio's routes
-// (apps/web/src/frame/page.ts puts it up).
+// (apps/web/src/studio-frame/page.ts puts it up).
 import { readFile, stat } from "node:fs/promises";
 import { dirname, extname, join, resolve, sep } from "node:path";
 import type { Plugin } from "rolldown";

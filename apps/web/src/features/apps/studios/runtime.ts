@@ -14,7 +14,7 @@ import { useSyncExternalStore } from "react";
 import { call, read, request } from "@/lib/api.ts";
 import { connect, lookNow } from "./frame.ts";
 import type { Added } from "./frame-words.ts";
-import { newFrame } from "./spare.ts";
+import { newFrame } from "./spare-frame.ts";
 
 export type LoadedStudio = {
   info: StudioInfo;

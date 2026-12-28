@@ -1,6 +1,6 @@
 // What Core last answered to the page's reads, kept for a moment: a page that is opened again, or whose button the
 // pointer rested on, shows at once and reads its answer anew behind that. useFetched (use-fetched.ts) goes by it, and
-// `ahead` (ahead.ts) fills it before a click.
+// `ahead` (read-ahead.ts) fills it before a click.
 
 type Kept = { text: string; value: unknown; at: number; askedAt: number };
 

@@ -1,8 +1,8 @@
 // The file open beside its conversation, which any path in the app can open.
 
 import { useContext, useSyncExternalStore } from "react";
+import { useTools } from "./side-tools.ts";
 import { FilesContext } from "./talk-context.ts";
-import { useTools } from "./tools.ts";
 
 type Viewing = { conversationId: number; path: string };
 

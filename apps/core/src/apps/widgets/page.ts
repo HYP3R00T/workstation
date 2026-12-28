@@ -1,6 +1,7 @@
 // The page of an owner's widget: its component, a look that matches the app, and a small way to talk to it. It is served
 // with a policy that keeps it apart (http/apart.ts): no network, no session, no reach into the app. All it can do is ask
-// the frame around it (features/apps/widgets/WidgetPage.tsx) for data and icons, hand it an answer, and say how high it is.
+// the frame around it (features/apps/widgets/WidgetPage.tsx) for data and icons, hand it an answer, and say how high it
+// is.
 //
 // The component is drawn in here and not in Core, whole, once the frame said where it is, and again when something it
 // read has changed.

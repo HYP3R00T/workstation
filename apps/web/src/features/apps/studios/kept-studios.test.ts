@@ -5,7 +5,7 @@ import type { ToFrame } from "./frame-words.ts";
 vi.mock("@/lib/api.ts", () => ({ request: async () => ({ ok: true }) }));
 vi.mock("./actions.tsx", () => ({ doAction() {}, runAction() {} }));
 
-const { within } = await import("./kept.ts");
+const { within } = await import("./kept-studios.ts");
 const { holdFor } = await import("./frame.ts");
 
 const item = (id: string, shown = false) => ({ id, shown });

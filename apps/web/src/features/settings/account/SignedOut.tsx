@@ -5,7 +5,7 @@ import { Button, Input } from "@workstation/ui";
 import { AlertTriangleIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Logo } from "@/components/Logo.tsx";
-import { NAME } from "@/lib/dev.ts";
+import { NAME } from "@/lib/workstation-dev.ts";
 import { AskToSignIn } from "./AskToSignIn.tsx";
 
 const FAILURES: Record<LoginFailure, string> = {

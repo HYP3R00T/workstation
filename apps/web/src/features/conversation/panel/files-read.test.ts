@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import type { Item } from "@workstation/protocol";
 import { test } from "vitest";
-import { filesOf, sourcesOf } from "./sources.ts";
+import { filesOf, sourcesOf } from "./files-read.ts";
 
 const call = (id: number, name: string, path: string, callId: string) =>
   ({

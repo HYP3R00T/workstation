@@ -41,7 +41,7 @@ import {
   setSwitches,
 } from "@/features/agent/switches/switches.ts";
 import { compact } from "@/features/conversation/context/ContextBreakdown.tsx";
-import { SetupSection } from "@/features/conversation/context/SetupSection.tsx";
+import { PanelSection } from "@/features/conversation/context/PanelSection.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { useOnClaudeCode } from "@/state/settings/mode.ts";
 import { openProjectSettings } from "@/state/window/project-settings.ts";
@@ -58,7 +58,7 @@ type Group = ConversationSetup["groups"][number];
 const matches = (looked: string, ...texts: (string | undefined)[]) =>
   texts.some((text) => text?.toLowerCase().includes(looked) === true);
 
-export function UsesPanel({
+export function CanUsePanel({
   conversationId: id,
   workspace,
 }: {
@@ -419,9 +419,9 @@ function Part({
   looked,
   children,
   ...section
-}: ComponentProps<typeof SetupSection> & { looked: string }) {
+}: ComponentProps<typeof PanelSection> & { looked: string }) {
   if (looked === "")
-    return <SetupSection {...section}>{children}</SetupSection>;
+    return <PanelSection {...section}>{children}</PanelSection>;
   return (
     <section aria-label={section.title} className="flex flex-col gap-0.5">
       <h3 className="flex h-8 items-center px-1 text-sm font-semibold">

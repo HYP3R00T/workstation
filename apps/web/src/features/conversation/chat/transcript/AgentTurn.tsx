@@ -57,7 +57,7 @@ import { FileCard } from "@/features/conversation/files/viewer.tsx";
 import { ReadAloud } from "@/features/conversation/media/ReadAloud.tsx";
 import { kindOf } from "@/lib/file-kinds.ts";
 import { showAnswer, useShownAnswer } from "@/state/window/shown-answer.ts";
-import { useTools } from "@/state/window/tools.ts";
+import { useTools } from "@/state/window/side-tools.ts";
 import { askedTrace } from "@/state/window/trace.ts";
 import { ErrorGroupRow, PassedLimit } from "./ErrorGroupRow.tsx";
 import { More, Notice } from "./transcript-parts.tsx";

@@ -16,7 +16,7 @@ import { ListTreeIcon, ShrinkIcon } from "lucide-react";
 import { useState } from "react";
 import { compactConversation } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { useTools } from "@/state/window/tools.ts";
+import { useTools } from "@/state/window/side-tools.ts";
 import {
   ContextBar,
   ContextRows,

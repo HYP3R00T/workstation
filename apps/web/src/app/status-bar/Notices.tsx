@@ -1,5 +1,5 @@
-// The bell at the end of the status bar: every notification not cleared yet (state/news/notice-list.ts), each with what can
-// be done about it, and cleared one by one or all at once. What needs an answer is in the Inbox too, which keeps it
+// The bell at the end of the status bar: every notification not cleared yet (state/news/notice-list.ts), each with what
+// can be done about it, and cleared one by one or all at once. What needs an answer is in the Inbox too, which keeps it
 // when it is cleared here.
 import type { UpdateCheck } from "@workstation/protocol";
 import {

@@ -21,12 +21,12 @@ import {
   searchEntries,
 } from "@/features/settings/preferences/search.ts";
 import { request } from "@/lib/api.ts";
-import { focusChatInput } from "@/state/drafts/chat-input.ts";
 import {
   conversationPlace,
   offerMessage,
 } from "@/state/drafts/message-drafts.ts";
 import { useMode } from "@/state/settings/mode.ts";
+import { focusChatInput } from "@/state/window/chat-input.ts";
 import {
   closeProjectSettings,
   openProjectSettings,

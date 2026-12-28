@@ -10,7 +10,7 @@ import {
 import { LayoutGridIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { undo } from "./actions.tsx";
-import { putAway, showIn, turnTo } from "./kept.ts";
+import { putAway, showIn, turnTo } from "./kept-studios.ts";
 import { retryStudio, screensToCome, useStudios } from "./runtime.ts";
 import { dropSelection } from "./selection.ts";
 

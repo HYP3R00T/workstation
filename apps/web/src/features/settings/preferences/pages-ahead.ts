@@ -1,8 +1,8 @@
-// What each page of Preferences asks Core for when it opens, to have it before the click (lib/ahead.ts). One that is
-// missing here only shows a moment later. Left out: what starts a program or asks another computer, as looking for
+// What each page of Preferences asks Core for when it opens, to have it before the click (lib/read-ahead.ts). One that
+// is missing here only shows a moment later. Left out: what starts a program or asks another computer, as looking for
 // Claude Code or an update does.
 import type { PreferenceTab } from "@workstation/protocol/settings";
-import { readAhead } from "@/lib/kept.ts";
+import { readAhead } from "@/lib/kept-answers.ts";
 
 const READS: Partial<Record<PreferenceTab, readonly string[]>> = {
   about: ["/api/about"],

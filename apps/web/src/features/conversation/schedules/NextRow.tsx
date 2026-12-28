@@ -1,7 +1,7 @@
 // One schedule in a Coming up list: its name and its next run. It opens on the Schedules page.
 import type { Schedule } from "@workstation/protocol";
 import { useShell } from "@/state/window/shell.ts";
-import { chosenSchedule } from "./chosen.ts";
+import { chosenSchedule } from "./chosen-schedule.ts";
 import { nextText } from "./form.ts";
 
 export function NextRow({

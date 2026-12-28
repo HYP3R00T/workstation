@@ -4,7 +4,7 @@ import {
   type SettingDefinition,
 } from "@workstation/protocol/settings";
 import { test } from "vitest";
-import { inApp, worded } from "./here.ts";
+import { inApp, worded } from "./window-words.ts";
 
 test("a browser keeps the words as they are written", () => {
   assert.equal(worded("Sign out of this browser"), "Sign out of this browser");

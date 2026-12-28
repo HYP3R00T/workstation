@@ -1,5 +1,5 @@
 // The mark on Workstation Dev.
-import { DEV_FROM, NAME } from "@/lib/dev.ts";
+import { DEV_FROM, NAME } from "@/lib/workstation-dev.ts";
 
 export function DevMark() {
   if (DEV_FROM === undefined) return null;

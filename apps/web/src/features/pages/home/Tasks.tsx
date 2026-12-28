@@ -28,8 +28,8 @@ import { type ReactNode, useState } from "react";
 import { ProjectIcon } from "@/components/ProjectIcon.tsx";
 import { agoPhrase } from "@/lib/ago.ts";
 import { useNow } from "@/lib/use-now.ts";
-import { useAsk } from "@/state/drafts/ask.ts";
 import { notify } from "@/state/news/notice.ts";
+import { useAsk } from "@/state/window/ask.ts";
 import { ATHENA } from "@/state/window/tab-moves.ts";
 import { openConversation } from "@/state/window/tabs.ts";
 import {

@@ -10,7 +10,7 @@ import type {
 } from "@workstation/protocol";
 import type { Entry } from "@/features/pages/inbox/inbox-entries.ts";
 import { agoPhrase } from "@/lib/ago.ts";
-import type { Ask } from "@/state/drafts/ask.ts";
+import type { Ask } from "@/state/window/ask.ts";
 import { ATHENA } from "@/state/window/tab-moves.ts";
 import { spaceOf } from "@/state/workspace/spaces.ts";
 

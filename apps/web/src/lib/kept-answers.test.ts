@@ -6,7 +6,7 @@ import {
   readAhead,
   readAnswer,
   shareAnswer,
-} from "./kept.ts";
+} from "./kept-answers.ts";
 
 let answer = "1";
 const asked = vi.fn(async () => new Response(answer));

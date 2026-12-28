@@ -13,7 +13,7 @@ import {
 } from "@/features/pages/home/own-picture.ts";
 import { slotOf } from "@/features/pages/home/pixel-scene.ts";
 import { ScenePicker } from "@/features/pages/home/ScenePicker.tsx";
-import { here } from "@/lib/here.ts";
+import { here } from "@/lib/window-words.ts";
 
 const SLOT_NAMES = {
   dawn: "dawn",

@@ -1,6 +1,6 @@
-// The app's end of a studio's frame: it starts the page in it (src/frame), hands it the studio's bundle, and answers what
-// it asks. A frame asks as the studio, never as the person: it reaches the studio's own routes and a few readings of
-// Workstation, whatever path it names.
+// The app's end of a studio's frame: it starts the page in it (src/studio-frame), hands it the studio's bundle, and
+// answers what it asks. A frame asks as the studio, never as the person: it reaches the studio's own routes and a few
+// readings of Workstation, whatever path it names.
 import type { StudioInfo, StudioWeb } from "@workstation/protocol";
 import { request } from "@/lib/api.ts";
 import { doAction, runAction } from "./actions.tsx";
@@ -109,8 +109,8 @@ export function holdFor(held: ToFrame[], message: ToFrame): ToFrame[] {
 }
 
 /**
- * Starts the page in `frame` and hears what it says. `ready` says that its page is open already (spare.ts). Returns how
- * to tell it more, and what ends it.
+ * Starts the page in `frame` and hears what it says. `ready` says that its page is open already (spare-frame.ts).
+ * Returns how to tell it more, and what ends it.
  */
 export function connect(
   frame: HTMLIFrameElement,

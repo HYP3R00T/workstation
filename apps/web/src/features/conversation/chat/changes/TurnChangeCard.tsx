@@ -9,7 +9,7 @@ import {
   spanOf,
   withSeen,
 } from "@/state/conversations/outputs.ts";
-import { useTools } from "@/state/window/tools.ts";
+import { useTools } from "@/state/window/side-tools.ts";
 import { closeFile } from "@/state/window/viewed-file.ts";
 
 export function TurnChangeCard({

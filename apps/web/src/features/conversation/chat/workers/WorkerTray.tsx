@@ -30,7 +30,7 @@ import { FOR_MEMORY } from "@/state/conversations/run-state.ts";
 import { requestAgent } from "@/state/window/open-agent.ts";
 import { useShell } from "@/state/window/shell.ts";
 import { showHelper } from "@/state/window/shown-answer.ts";
-import { useTools } from "@/state/window/tools.ts";
+import { useTools } from "@/state/window/side-tools.ts";
 import { type Worker, type WorkerState, workersOf } from "./workers.ts";
 
 /** A chip's status: a finished worker is a new result to read, in green, until the chip clears. */

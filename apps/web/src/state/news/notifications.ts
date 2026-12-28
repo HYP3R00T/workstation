@@ -4,8 +4,8 @@
 import type { Workspace } from "@workstation/protocol";
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { desktopApp } from "@/lib/desktop-app.ts";
-import { NAME } from "@/lib/dev.ts";
-import { worded } from "@/lib/here.ts";
+import { worded } from "@/lib/window-words.ts";
+import { NAME } from "@/lib/workstation-dev.ts";
 import { usePreferences } from "@/state/settings/preferences.tsx";
 import { alertsFor, needsYou, type Seen, seenOf, titleWith } from "./alerts.ts";
 import { type Notice, notify, takeBack } from "./notice.ts";

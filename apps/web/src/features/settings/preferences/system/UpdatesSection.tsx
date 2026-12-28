@@ -13,8 +13,8 @@ import { RefreshCwIcon } from "lucide-react";
 import { useState } from "react";
 import { Fact } from "@/components/settings/DeclaredRows.tsx";
 import { request } from "@/lib/api.ts";
-import { here } from "@/lib/here.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
+import { here } from "@/lib/window-words.ts";
 import { usePreferences } from "@/state/settings/preferences.tsx";
 import { version as ownVersion } from "../../../../../package.json";
 import {

@@ -1,9 +1,10 @@
 // The studios that stay loaded: the one on screen, and those the person was in before it, so that going back to one is
 // instant and finds it as it was left. Each has a place of its own that moves between the screen and out of sight
-// (spare.ts); KeptStudios.tsx draws in them. How many stay is `studios.keepLoaded`, and none does while memory is short.
+// (spare-frame.ts); KeptStudios.tsx draws in them. How many stay is `studios.keepLoaded`, and none does while memory is
+// short.
 import { useSyncExternalStore } from "react";
 import type { StudioPart } from "./frame-words.ts";
-import { canMove, move, parking } from "./spare.ts";
+import { canMove, move, parking } from "./spare-frame.ts";
 
 type Screen = Extract<StudioPart, { kind: "screen" }>;
 

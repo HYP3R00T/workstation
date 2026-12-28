@@ -1,6 +1,6 @@
 // After Workstation moved to another version, while this window still shows the one from before: the page, or the desktop
-// app around it. Either goes by itself once nothing gets lost (state/core/newer-page.ts). Until then it is a notification,
-// and stays under the bell (Notices.tsx) until it is done or cleared.
+// app around it. Either goes by itself once nothing gets lost (state/core/newer-page.ts). Until then it is a
+// notification, and stays under the bell (Notices.tsx) until it is done or cleared.
 import { useEffect } from "react";
 import { desktopApp } from "@/lib/desktop-app.ts";
 import { newerApp, newerPage, openNewer } from "@/state/core/newer-page.ts";

@@ -2,7 +2,7 @@
 // means there is none, and `call` for a change where only the problem matters. In a component, useFetched
 // (use-fetched.ts) reads a value and keeps it fresh. Live events come over lib/live.ts.
 
-import { forgetAnswers } from "./kept.ts";
+import { forgetAnswers } from "./kept-answers.ts";
 import { pageHeaders } from "./page-key.ts";
 
 export type Answer<T> =

@@ -1,6 +1,6 @@
 // The setup of the conversation in the main area: what it has spent, how full its context is and where that goes, and
-// the instructions it gets. What it can use is a panel of its own (features/settings/connections/UsesPanel.tsx). The design note is
-// docs/designs/agents.md
+// the instructions it gets. What it can use is a panel of its own (features/settings/connections/CanUsePanel.tsx). The
+// design note is docs/designs/agents.md
 
 import type { Project, UsageSummary, Workspace } from "@workstation/protocol";
 import { UsageChip } from "@/components/UsageChip.tsx";
@@ -12,7 +12,7 @@ export type SetupTarget =
   | { kind: "conversation"; id: number; busy: boolean }
   | { kind: "draft"; project: Project | undefined };
 
-export function SetupPanel({
+export function ContextPanel({
   target,
   workspace,
   usage,

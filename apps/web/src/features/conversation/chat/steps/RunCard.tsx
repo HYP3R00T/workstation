@@ -25,7 +25,7 @@ import { duration } from "@/lib/duration.ts";
 import { useNow } from "@/lib/use-now.ts";
 import { elapsed } from "@/state/conversations/run-state.ts";
 import { requestAgent } from "@/state/window/open-agent.ts";
-import { useTools } from "@/state/window/tools.ts";
+import { useTools } from "@/state/window/side-tools.ts";
 import type { ToolStep } from "./ToolSteps.tsx";
 
 const KIND = { agent: BotIcon, command: TerminalIcon, tool: WrenchIcon };

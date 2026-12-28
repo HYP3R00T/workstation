@@ -12,7 +12,7 @@ import {
 import { DownloadIcon, LayoutGridIcon, SettingsIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ConfirmDialog, type ConfirmSpec } from "@/components/dialogs.tsx";
-import { ahead } from "@/lib/ahead.ts";
+import { ahead } from "@/lib/read-ahead.ts";
 import { useShell } from "@/state/window/shell.ts";
 import {
   openStudio,
@@ -24,7 +24,7 @@ import {
   useStudios,
   waitsForYes,
 } from "./runtime.ts";
-import { prepareFrame } from "./spare.ts";
+import { prepareFrame } from "./spare-frame.ts";
 
 /** A cover from the studio's name: two hues of the same seed, so each studio keeps its own. */
 function cover(name: string): string {

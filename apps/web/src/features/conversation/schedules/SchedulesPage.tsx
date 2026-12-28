@@ -25,7 +25,7 @@ import {
   TrashIcon,
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import { chosenSchedule } from "./chosen.ts";
+import { chosenSchedule } from "./chosen-schedule.ts";
 import {
   friendlyTime,
   missedText,

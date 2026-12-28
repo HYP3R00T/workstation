@@ -3,7 +3,7 @@ import type { AskedSignIn, ClaimedSignIn } from "@workstation/protocol";
 import { Button, Spinner } from "@workstation/ui";
 import { useEffect, useState } from "react";
 import { request } from "@/lib/api.ts";
-import { NAME } from "@/lib/dev.ts";
+import { NAME } from "@/lib/workstation-dev.ts";
 import { codeInTwo } from "./format.ts";
 
 const LOOK_MS = 1500;

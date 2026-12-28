@@ -1,6 +1,6 @@
 // Reading JSON from Core in a component: once, or again every so often while the page is shown.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { keptAnswer, readAnswer, shareAnswer } from "./kept.ts";
+import { keptAnswer, readAnswer, shareAnswer } from "./kept-answers.ts";
 
 /**
  * `url`'s JSON, read now, when `again` changes and, with `every` (ms), that often while the page is visible; `reload`

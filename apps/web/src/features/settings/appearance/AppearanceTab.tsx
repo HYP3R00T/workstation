@@ -36,12 +36,12 @@ import {
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { SettingRow } from "@/components/settings/SettingRow.tsx";
-import { here } from "@/lib/here.ts";
 import {
   type AppearanceMode,
   activeTheme,
   appearanceFrom,
 } from "@/lib/theme.ts";
+import { here } from "@/lib/window-words.ts";
 import { usePreferences } from "@/state/settings/preferences.tsx";
 import { AccentSection, themeKey, useShownTheme } from "./AccentSection.tsx";
 import { MiniApp, tryInPreview } from "./AppearancePreview.tsx";

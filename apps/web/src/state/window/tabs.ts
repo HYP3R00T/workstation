@@ -2,9 +2,9 @@
 // is where they are kept, and what finds the space that a conversation belongs to.
 import type { Workspace } from "@workstation/protocol";
 import { createStore } from "@/lib/store.ts";
-import { focusChatInput } from "@/state/drafts/chat-input.ts";
 import { clientPreferences } from "@/state/settings/preferences.tsx";
 import { leadIn, spaceOf } from "@/state/workspace/spaces.ts";
+import { focusChatInput } from "./chat-input.ts";
 import {
   ATHENA,
   began,

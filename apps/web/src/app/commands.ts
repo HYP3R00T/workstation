@@ -10,11 +10,11 @@ import { askToStopEverything } from "@/components/StopEverything.tsx";
 import type { QuickPick } from "@/features/agent/models/QuickPicks.tsx";
 import { signOut } from "@/features/settings/account/sign-out.ts";
 import { openShortcutSheet } from "@/features/window/palette/ShortcutSheet.tsx";
-import { here } from "@/lib/here.ts";
 import { activeTheme } from "@/lib/theme.ts";
-import { focusChatInput } from "@/state/drafts/chat-input.ts";
+import { here } from "@/lib/window-words.ts";
 import { useOnClaudeCode } from "@/state/settings/mode.ts";
 import { usePreferences } from "@/state/settings/preferences.tsx";
+import { focusChatInput } from "@/state/window/chat-input.ts";
 import { type Shell, useShell } from "@/state/window/shell.ts";
 
 /** The model and thinking rows for the conversation in view, set by the app while it renders. */

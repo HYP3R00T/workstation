@@ -1,5 +1,5 @@
-// One section of the setup sidebar: a one-line header with a count that folds the section open and shut, remembered
-// in this browser.
+// One section of a panel beside a conversation: a one-line header with a count that folds the section open and shut,
+// remembered in this browser.
 import {
   Collapsible,
   CollapsibleContent,
@@ -21,7 +21,7 @@ function stored(): Record<string, boolean> {
   }
 }
 
-export function SetupSection({
+export function PanelSection({
   id,
   title,
   summary,

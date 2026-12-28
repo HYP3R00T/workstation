@@ -14,7 +14,7 @@ import {
 import type { Entry } from "@/features/pages/inbox/inbox-entries.ts";
 import { OfferCard } from "@/features/pages/inbox/OfferCard.tsx";
 import { useNow } from "@/lib/use-now.ts";
-import { useAsk } from "@/state/drafts/ask.ts";
+import { useAsk } from "@/state/window/ask.ts";
 import { openConversation } from "@/state/window/tabs.ts";
 import { markInboxRead } from "@/state/workspace/inbox.ts";
 import { notToday } from "@/state/workspace/not-today.ts";

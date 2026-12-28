@@ -2,7 +2,7 @@
 // takes no focus and no key, and what is being typed cannot say yes.
 import { Button } from "@workstation/ui";
 import { call } from "@/lib/api.ts";
-import { NAME } from "@/lib/dev.ts";
+import { NAME } from "@/lib/workstation-dev.ts";
 import { useSignInAsks } from "@/state/core/sign-ins.ts";
 import { notify } from "@/state/news/notice.ts";
 import { codeInTwo, shortClient } from "./format.ts";

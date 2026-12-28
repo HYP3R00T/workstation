@@ -8,7 +8,7 @@ import {
   SETTINGS,
   type SettingDefinition,
 } from "@workstation/protocol/settings";
-import { worded } from "@/lib/here.ts";
+import { worded } from "@/lib/window-words.ts";
 import { countsOn, type RunsOn } from "@/state/settings/mode.ts";
 import { GROUP_TITLES } from "./group-titles.ts";
 

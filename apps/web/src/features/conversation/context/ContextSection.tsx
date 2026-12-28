@@ -9,7 +9,7 @@ import {
   compact,
   partsOf,
 } from "./ContextBreakdown.tsx";
-import { SetupSection } from "./SetupSection.tsx";
+import { PanelSection } from "./PanelSection.tsx";
 
 export function ContextSection({
   setup,
@@ -30,7 +30,7 @@ export function ContextSection({
       ? "Empty"
       : `${percent === undefined ? "" : `${Math.round(percent)}% · `}${compact.format(used)}${limit === undefined ? "" : ` / ${compact.format(limit)}`}`;
   return (
-    <SetupSection id="panel-context" title="Context" summary={summary}>
+    <PanelSection id="panel-context" title="Context" summary={summary}>
       <ContextBar
         className="mx-1"
         parts={used === undefined ? [] : parts}
@@ -40,6 +40,6 @@ export function ContextSection({
       <ContextRows parts={parts} scale={scale} limit={limit} total={total}>
         {extra}
       </ContextRows>
-    </SetupSection>
+    </PanelSection>
   );
 }
