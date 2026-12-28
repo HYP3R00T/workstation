@@ -50,7 +50,7 @@ jobs:
       - name: Tell this app from others
         id: app
         run: |
-          code=$(git ls-files --stage apps/android ':!apps/android/try' packages/protocol/src/names.ts | sha256sum)
+          code=$(git ls-files --stage apps/android ':!apps/android/e2e' packages/protocol/src/names.ts | sha256sum)
           echo "code=${code%% *}" >> "$GITHUB_OUTPUT"
       - name: Look for this app built already
         id: built
@@ -100,7 +100,7 @@ jobs:
           arch: x86_64
           profile: pixel_7
           disable-animations: true
-          script: apps/android/try/run.sh apps/android/android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/tried"
+          script: apps/android/e2e/run.sh apps/android/android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/tried"
       - name: Keep the pictures
         if: always()
         uses: actions/upload-artifact@v7
