@@ -10,7 +10,9 @@ Every program Core starts for an agent, a hook, a widget or a studio runs inside
 
 **Why it has no switch.** Core tries the fence once when it starts, and uses it wherever it works. There is nothing to choose, and a switch would be one more thing for an agent to get at. The switch for the home folder, below, is another one: it widens what agents can change, and the fence stays, with Core's files and keys closed.
 
-**How to see it.** The interface does not show it. Each start of Core writes one line in `~/.workstation/logs/core.log`: `agents run inside the fence`, or a warning, `agents run without a fence, so they could answer for you`, with the reason. In the second case Core still starts and agents still work, unprotected ([What it does not stop](#what-it-does-not-stop)).
+**How to see it.** While it holds, the interface does not show it. Without it Core still starts and agents still work, unprotected ([What it does not stop](#what-it-does-not-stop)), so the status bar says No protection until it is there, and Preferences › System says why and what to run. Each start of Core also writes one line in `~/.workstation/logs/core.log`: `agents run inside the fence`, or a warning, `agents run without a fence, so they could answer for you`, with the reason.
+
+**On Ubuntu 23.10 and later** AppArmor keeps user namespaces from programs, and bubblewrap needs them. The rule stays: Ubuntu's own profile for bubblewrap (`bwrap-userns-restrict`, in the package `apparmor-profiles`) allows them to it alone. The installers try bubblewrap before they install and name the commands, and so does Core (`safety/fence/try.ts`, with the words in `packages/protocol/src/fence-help.ts`). That profile lets nothing inside the fence make a namespace of its own, so a program with a sandbox of its own, such as the agents' browser, may not start there.
 
 **What is not in it.** Core itself, Claude Code itself, and the MCP servers, plugins and hooks the owner added to Claude Code ([Reach](claude-code.md#reach)). A plugin's hook that rewrites commands can take the fence off there ([Abilities](abilities.md#hooks)). The commands Claude Code runs for an agent are in it.
 
@@ -232,5 +234,5 @@ What this leaves open: without bubblewrap the fence is not there, and an agent's
 - **Other sign-ins of the owner's.** Agents can use git, gh and the keyring, which is what makes them useful.
 - **What the graphics card and the bus still give.** A program on the graphics card shares it with the desktop, and rests on the driver to keep the two apart. The keyring gives any program in the fence every password in it, and notifications can be shown that look like another program's.
 - **Harm that needs no yes,** such as deleting a project's files or stopping Core.
-- **A computer without bubblewrap,** with it only in a folder of the owner's, or where the system forbids it. Programs run without the fence there and can change every file; only the file tools keep to the places above. Only the log says so. Without `xdg-dbus-proxy` the fence stands, and the keyring cannot be reached inside it.
+- **A computer without bubblewrap,** with it only in a folder of the owner's, or where the system forbids it. Programs run without the fence there and can change every file; only the file tools keep to the places above. The status bar says so, and an installer stops before it installs. Without `xdg-dbus-proxy` the fence stands, and the keyring cannot be reached inside it.
 - **X11 programs** on a desktop where the X server listens on an abstract socket.

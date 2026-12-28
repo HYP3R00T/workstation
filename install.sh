@@ -5,7 +5,7 @@
 #   curl -fsSL https://raw.githubusercontent.com/HYP3R00T/workstation/main/install.sh | sh -s -- --dev
 #
 # What it does, and the choices: docs/designs/installing.md. A rehearsal gives WORKSTATION_FROM, where a release's files
-# are, and WORKSTATION_WANT, its version.
+# are, and WORKSTATION_WANT, its version, and WORKSTATION_SYSTEM, a folder in place of /proc/sys.
 set -eu
 
 REPOSITORY=HYP3R00T/workstation
@@ -34,6 +34,25 @@ newest() {
     at=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$REPOSITORY/releases/latest" 2>/dev/null) || return 0
     case $at in */tag/v*) say "${at##*/tag/v}" ;; esac
   fi
+}
+
+# Whether Ubuntu's rules keep user namespaces from programs, which both bubblewrap and the desktop app need.
+is_restricted() {
+  [ "$(cat "${WORKSTATION_SYSTEM:-/proc/sys}/kernel/apparmor_restrict_unprivileged_userns" 2>/dev/null)" = 1 ]
+}
+
+# Bubblewrap keeps agents away from the owner's keys and sign-ins, so without it nothing is installed. This tries it as
+# Core does (safety/fence/try.ts), and says the same (packages/protocol, fence-help.ts).
+needs_fence() {
+  command -v bwrap >/dev/null ||
+    stop "Bubblewrap is missing. It keeps agents away from your keys and sign-ins. Install the package bubblewrap, then run this again."
+  said=$(bwrap --bind / / --dev /dev --tmpfs /tmp -- true 2>&1) && return 0
+  is_restricted || stop "Your system blocks bubblewrap, which keeps agents away from your keys and sign-ins. It does not start here: $said"
+  stop "Your system blocks bubblewrap, which keeps agents away from your keys and sign-ins. To allow it, run this, and then the installer again:
+
+  sudo apt install apparmor-profiles
+  sudo ln -sf /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/
+  sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict"
 }
 
 # All of it is read before any of it runs: a download that is cut off then does nothing.
@@ -65,8 +84,7 @@ main() {
   for program in curl tar sha256sum; do
     command -v "$program" >/dev/null || stop "This needs $program. Install it, then run this again."
   done
-  command -v bwrap >/dev/null ||
-    stop "Workstation keeps agents inside a fence made with bubblewrap. Install the package bubblewrap, then run this again."
+  needs_fence
   if [ -e "${WORKSTATION_HOME:-$HOME/.workstation}/app/current" ]; then
     say "Workstation is installed already. For the newest version: workstation update"
     exit 0
@@ -96,6 +114,10 @@ main() {
   mkdir "$work/package"
   tar -xzf "$work/$file" -C "$work/package" --strip-components=1 --no-same-owner --no-same-permissions
 
+  case $("$work/package/bin/node" --version 2>&1) in
+    *libatomic.so.1*) stop "The library libatomic is missing. Install the package libatomic1 (Ubuntu, Debian) or libatomic (Fedora), then run this again. Nothing was installed." ;;
+  esac
+
   set -- install
   [ "$dev" = no ] || set -- "$@" --dev
   [ "$web" = no ] || set -- "$@" --web
@@ -105,6 +127,14 @@ main() {
   "$work/package/bin/workstation" "$@" </dev/null
 
   say ""
+  if [ "$desktop" = yes ] && is_restricted; then
+    profile=${WORKSTATION_HOME:-$HOME/.workstation}/app/desktop/current/resources/apparmor-profile
+    say "Your system lets the desktop app open only after you allow it. Run this first:"
+    say ""
+    say "  sudo cp '$profile' /etc/apparmor.d/workstation-desktop"
+    say "  sudo apparmor_parser -r /etc/apparmor.d/workstation-desktop"
+    say ""
+  fi
   [ "$desktop" = no ] || say "Open Workstation from your applications, or with: workstation desktop open"
   say "What it can do from here: workstation help"
   case ":$PATH:" in

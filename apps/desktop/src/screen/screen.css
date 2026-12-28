@@ -42,6 +42,18 @@ p {
   color: var(--quiet);
   overflow-wrap: anywhere;
 }
+pre {
+  width: 100%;
+  margin: 16px 0 0;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--track);
+  font:
+    12px / 1.7 ui-monospace,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 #problem {
   width: 100%;
   margin-top: 16px;

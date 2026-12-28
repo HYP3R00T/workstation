@@ -6,7 +6,7 @@
 // project can ask for goes over it (sandbox.ts).
 //
 // See docs/designs/safety.md for what it stops and what it does not.
-import { type ChildProcess, execFile, spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import {
   accessSync,
   constants,
@@ -21,6 +21,7 @@ import {
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { fenceHelp } from "@workstation/protocol/fence-help";
 import { systemProgram } from "../../base/shared/system-programs.ts";
 import { devices } from "./devices.ts";
 import { guardedPaths, keyPlaces, realSync, within } from "./guard.ts";
@@ -36,8 +37,9 @@ import { boxed, joins, type Sandbox, sandboxOf } from "./sandbox.ts";
 import { openSound, SOUND } from "./sound.ts";
 import type { Sound } from "./sound-filter.ts";
 import { startsWithin } from "./starts.ts";
+import { type NoFence, tryFence } from "./try.ts";
 
-type FenceState = { on: true } | { on: false; why: string };
+type FenceState = { on: true } | NoFence;
 
 let state: FenceState | undefined;
 let bwrap = "bwrap";
@@ -71,29 +73,12 @@ const LEFT_OUT = [
 /** Tries the fence once, and says whether it works here. */
 export async function openFence(): Promise<FenceState> {
   if (state !== undefined) return state;
-  const program = systemProgram("bwrap");
-  if (program === undefined) {
-    // One in a folder of the owner's would not hold: an agent could put its own in its place.
-    state = {
-      on: false,
-      why: "bubblewrap is not installed among the system's programs",
-    };
+  const tried = await tryFence();
+  if (!tried.on) {
+    state = tried;
     return state;
   }
-  bwrap = program;
-  const works = await new Promise<string | undefined>((resolve) => {
-    execFile(
-      program,
-      ["--bind", "/", "/", ...devices(), "--tmpfs", tmpdir(), "--", "true"],
-      { timeout: 5000 },
-      (error, _out, err) =>
-        resolve(error === null ? undefined : err.trim() || error.message),
-    );
-  });
-  if (works !== undefined) {
-    state = { on: false, why: works };
-    return state;
-  }
+  bwrap = tried.program;
   place = mkdtempSync(join(RUNTIME ?? tmpdir(), "workstation-"));
   process.on("exit", () => {
     bus?.kill();
@@ -116,7 +101,11 @@ export async function openFence(): Promise<FenceState> {
 }
 
 export const fenceState = (): FenceState =>
-  state ?? { on: false, why: "It has not started." };
+  state ?? {
+    on: false,
+    why: "It has not started.",
+    help: fenceHelp("it has not started."),
+  };
 
 /** ssh refuses system files that seem to belong to nobody, as root's do inside. */
 function copySshConfig(to: string): void {

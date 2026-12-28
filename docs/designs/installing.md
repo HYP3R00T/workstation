@@ -20,7 +20,7 @@ The page itself is part of Core, because the desktop app shows it too. So the br
 curl -fsSL https://raw.githubusercontent.com/HYP3R00T/workstation/main/install.sh | sh
 ```
 
-It gets the newest stable version, checks it, installs the command, Core and the desktop app, and starts Core. It asks nothing and needs no password. Where Workstation is installed already it changes nothing and names `workstation update`. After `| sh -s --` it takes:
+It gets the newest stable version, checks it, installs the command, Core and the desktop app, and starts Core. It asks nothing and needs no password. It tries bubblewrap first, and where that does not work it installs nothing and says what to do ([Safety](safety.md#the-fence)); Ubuntu needs a permission for the desktop app as well, which it names at the end. Where Workstation is installed already it changes nothing and names `workstation update`. After `| sh -s --` it takes:
 
 - `--dev` for the newest dev version, and each new one from then on.
 - `--web` to turn the browser version on.

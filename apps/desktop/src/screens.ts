@@ -1,4 +1,5 @@
 // The first screen's words: what is the matter with Workstation on this computer, and what the one button does.
+import type { FenceHelp } from "@workstation/protocol/fence-help";
 import type { Screen } from "./bridge.ts";
 import type { Status, Step } from "./command.ts";
 
@@ -21,6 +22,12 @@ export const missing = (size: number | undefined): Screen =>
         text: `It works in the background on this computer, also when this window is closed. It goes in your home folder and needs no password. The download is ${Math.round(size / 1e6)} MB.`,
         button: { label: "Install", deed: "install" },
       };
+
+/** Without the fence nothing is installed: agents could answer the owner's cards. */
+export const unfenced = (help: FenceHelp): Screen => ({
+  ...help,
+  button: { label: "Look again", deed: "look" },
+});
 
 export const stopped: Screen = {
   title: "Workstation is stopped",

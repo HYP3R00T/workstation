@@ -8,6 +8,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { PROTOCOL_VERSION } from "@workstation/protocol";
+import { helpText } from "@workstation/protocol/fence-help";
 import { shownVersion } from "@workstation/protocol/names";
 import { systemProgram } from "../base/shared/system-programs.ts";
 import {
@@ -293,6 +294,9 @@ async function install(): Promise<void> {
   const later = flag("no-start");
   const wanted = rest.find((arg) => !arg.startsWith("--"));
   const isNew = !existsSync(home.core);
+  const { tryFence } = await import("../safety/fence/try.ts");
+  const fence = await tryFence();
+  if (!fence.on) return fail(`${helpText(fence.help)}\nNothing was installed.`);
   const { installPackage, update } = await import(
     "../install/lifecycle/update.ts"
   );

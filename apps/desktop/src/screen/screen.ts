@@ -13,6 +13,8 @@ function draw(screen: Screen): void {
   shown = screen;
   at("title").textContent = screen.title;
   at("text").textContent = screen.text;
+  at("commands").textContent = (screen.commands ?? []).join("\n");
+  at("commands").hidden = screen.commands === undefined;
   at("problem").textContent = screen.problem ?? "";
   at("problem").hidden = screen.problem === undefined;
   at("busy").hidden = screen.busy === undefined;

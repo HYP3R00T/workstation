@@ -17,6 +17,14 @@ export const AboutInfo = z.object({
   folder: z.string().optional(),
   /** The owner's folder the next start will use: differs from `folder` after Preferences › System moved it. */
   nextFolder: z.string().optional(),
+  /** Why agents run without the fence, and what to do. Not there while the fence holds. */
+  unfenced: z
+    .object({
+      title: z.string(),
+      text: z.string(),
+      commands: z.array(z.string()).optional(),
+    })
+    .optional(),
 });
 
 export type AboutInfo = z.infer<typeof AboutInfo>;

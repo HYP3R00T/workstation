@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { fenceHelp } from "@workstation/protocol/fence-help";
 import { test } from "vitest";
 import type { Status } from "./command.ts";
 import {
@@ -8,6 +9,7 @@ import {
   missing,
   screenOf,
   stopped,
+  unfenced,
   updating,
 } from "./screens.ts";
 
@@ -40,6 +42,12 @@ test("an update that has Core stopped is not a stop, and has nothing to press", 
   const runs = status({ installed: "1", running: true });
   assert.equal(isBetween({ ...runs, updating: true }), false);
   assert.equal(updating.button, undefined);
+});
+
+test("without the fence there is nothing to install", () => {
+  const { button, commands } = unfenced(fenceHelp("x", "apparmor"));
+  assert.equal(button?.deed, "look");
+  assert.ok((commands?.length ?? 0) > 0);
 });
 
 test("a problem goes when the next try begins, and ends the progress", () => {

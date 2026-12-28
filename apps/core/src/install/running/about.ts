@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import type { AboutInfo } from "@workstation/protocol";
 import { APP, CODE, packageIn } from "../../base/storage/app.ts";
 import { durableVersion } from "../../models/engine/durable-info.ts";
-import { fenced } from "../../safety/fence/fence.ts";
+import { fenced, fenceState } from "../../safety/fence/fence.ts";
 
 function run(
   program: string,
@@ -22,6 +22,7 @@ function run(
 
 export async function aboutInfo(): Promise<AboutInfo> {
   const made = packageIn(CODE);
+  const fence = fenceState();
   const [commit, branch] =
     made === undefined
       ? await Promise.all([
@@ -36,5 +37,6 @@ export async function aboutInfo(): Promise<AboutInfo> {
     ...(APP === undefined ? {} : { app: APP.root }),
     node: process.versions.node,
     pi: durableVersion,
+    ...(fence.on ? {} : { unfenced: fence.help }),
   };
 }

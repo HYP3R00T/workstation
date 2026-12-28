@@ -19,6 +19,7 @@ import {
   status,
 } from "./command.ts";
 import { CorePage } from "./core-page.ts";
+import { fenceProblem } from "./fence-check.ts";
 import { FindBar } from "./find-bar.ts";
 import { guardPage, guardSession } from "./guard.ts";
 import { type CorePackage, install } from "./install.ts";
@@ -41,6 +42,7 @@ import {
   notOpened,
   screenOf,
   stopped,
+  unfenced,
   updating,
 } from "./screens.ts";
 
@@ -262,7 +264,9 @@ export class CoreWindow {
     const size = corePackage()?.size;
     try {
       if (!isInstalled()) {
-        this.#show(missing(size));
+        // Said before anything is downloaded.
+        const help = size === undefined ? undefined : await fenceProblem();
+        this.#show(help === undefined ? missing(size) : unfenced(help));
         return false;
       }
       let now: Status = await status();
@@ -306,6 +310,8 @@ export class CoreWindow {
       if (deed === "install") {
         const what = corePackage();
         if (what === undefined) return;
+        const help = await fenceProblem();
+        if (help !== undefined) return this.#show(unfenced(help));
         onStep({ step: "download", done: 0, total: what.size });
         await install(what, PRIVATE_TMP, onStep);
       } else {

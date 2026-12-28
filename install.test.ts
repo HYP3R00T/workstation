@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, beforeEach, test } from "vitest";
+import { fenceHelp, windowHelp } from "./packages/protocol/src/fence-help.ts";
 
 /** It is for Linux on x86-64. */
 const skip = process.platform !== "linux" || process.arch !== "x64";
@@ -24,6 +25,9 @@ const home = join(base, "home");
 const from = join(base, "release");
 const bin = join(base, "bin");
 const calls = join(base, "calls");
+/** In place of /proc/sys: this computer's own rules must not count here. */
+const system = join(base, "system");
+const RESTRICTED = join(system, "kernel/apparmor_restrict_unprivileged_userns");
 const VERSION = "0.2.0-dev.1";
 const name = `workstation-${VERSION}-linux-x64`;
 
@@ -33,7 +37,7 @@ const program = (path: string, text: string) => {
 };
 mkdirSync(join(from, name, "bin"), { recursive: true });
 mkdirSync(bin);
-program(join(bin, "bwrap"), "exit 0");
+mkdirSync(join(system, "kernel"), { recursive: true });
 program(join(from, name, "bin/workstation"), `echo "$@" >> '${calls}'`);
 execFileSync("tar", ["-czf", `${name}.tar.gz`, name], { cwd: from });
 const sums = execFileSync("sha256sum", [`${name}.tar.gz`], {
@@ -46,6 +50,8 @@ beforeEach(() => {
   for (const path of [home, calls])
     rmSync(path, { recursive: true, force: true });
   mkdirSync(home);
+  rmSync(RESTRICTED, { force: true });
+  program(join(bin, "bwrap"), "exit 0");
   writeFileSync(join(from, "SHA256SUMS"), sums);
 });
 
@@ -58,6 +64,7 @@ const install = (...args: string[]) => {
       ...{ HOME: home, PATH: `${bin}:${process.env.PATH}` },
       ...{
         WORKSTATION_WANT: VERSION,
+        WORKSTATION_SYSTEM: system,
         WORKSTATION_FROM: pathToFileURL(from).href,
       },
     },
@@ -102,4 +109,36 @@ test("leaves an installed one as it is", { skip }, () => {
   assert.equal(status, 0);
   assert.match(said, /workstation update/);
   assert.equal(called(), "");
+});
+
+test("installs nothing where bubblewrap does not work, and says what to do", {
+  skip,
+}, () => {
+  program(join(bin, "bwrap"), "echo no uid map >&2; exit 1");
+  const other = install();
+  assert.equal(other.status, 1);
+  assert.match(other.said, /no uid map/);
+  writeFileSync(RESTRICTED, "1\n");
+  const ubuntu = install();
+  assert.equal(ubuntu.status, 1);
+  // The same as Workstation itself says.
+  for (const line of fenceHelp("x", "apparmor").commands ?? [])
+    assert.ok(ubuntu.said.includes(line), line);
+  assert.equal(called(), "");
+  assert.equal(existsSync(join(home, ".cache")), false);
+});
+
+test("says how the desktop app gets the permission that Ubuntu asks for", {
+  skip,
+}, () => {
+  writeFileSync(RESTRICTED, "1\n");
+  const { status, said } = install();
+  assert.equal(status, 0, said);
+  const profile = join(
+    home,
+    ".workstation/app/desktop/current/resources/apparmor-profile",
+  );
+  for (const line of windowHelp("apparmor", profile).commands ?? [])
+    assert.ok(said.includes(line), line);
+  assert.doesNotMatch(install("--no-desktop").said, /apparmor/);
 });
