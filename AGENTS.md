@@ -1,6 +1,6 @@
 # Agent instructions
 
-Workstation is Rajesh's own workspace, and it is developed by agents working with him. Read [Development](docs/development.md) for setup, tasks and checks, and the [design index](docs/designs/SITEMAP.md) for why things are the way they are. Keep agent instructions in this file; do not add a `CLAUDE.md`.
+Workstation is Rajesh's own workspace, and it is developed by agents working with him. Read [Development](docs/development.md) for setup, tasks and checks, and the [design index](docs/designs/SITEMAP.md) for why things are the way they are. The [code map](docs/designs/code-map.md) tells where to look for what in the code. Keep agent instructions in this file; do not add a `CLAUDE.md`.
 
 ## How Rajesh develops Workstation
 
