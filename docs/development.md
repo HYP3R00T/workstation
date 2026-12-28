@@ -17,7 +17,10 @@ For how agents develop Workstation, see [Working on Workstation from inside Work
     mise install
     prek install
     pnpm install
+    pnpm --dir apps/android install
     ```
+
+   The Android app has packages of its own. Without them, an editor marks its imports as errors.
 
 The Bash shell-entry hook also registers missing Git hooks when mise is activated.
 
@@ -30,9 +33,9 @@ The Bash shell-entry hook also registers missing Git hooks when mise is activate
 | `mise run dev:web`     | Starts its page, after `dev:core`                                                                     |
 | `mise run dev:desktop` | Opens its desktop app, and starts Core and the page when they do not run: the app shows the live page |
 | `mise run dev:stop`    | Stops all of Workstation Dev, and nothing of the installed one                                        |
-| `mise run check`       | Runs every prek hook, the type check, the tests and the build, one after another                      |
+| `mise run check`       | Runs every prek hook, the type checks, the tests and the build, one after another                     |
 
-These six are all there is in [`mise.toml`](../mise.toml). To run one step of the check: `prek run --all-files`, `pnpm -r typecheck`, `pnpm exec vitest run` or `pnpm --filter @workstation/web build`. The check keeps its temporary files in `/tmp`, which is small and has a limit for each user: when several checkouts are tested at once, set `TMPDIR` to a short folder on the disk, as a merge does.
+These six are all there is in [`mise.toml`](../mise.toml). To run one step of the check: `prek run --all-files`, `pnpm -r typecheck`, `pnpm --dir apps/android typecheck`, `pnpm exec vitest run` or `pnpm --filter @workstation/web build`. The check keeps its temporary files in `/tmp`, which is small and has a limit for each user: when several checkouts are tested at once, set `TMPDIR` to a short folder on the disk, as a merge does.
 
 ### Tests
 

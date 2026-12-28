@@ -56,10 +56,12 @@ run = [
 ]
 
 [tasks.check]
-description = "Check everything: every prek hook, types, tests and the build"
+description = "Check everything, the Android app too: every prek hook, types, tests and the build"
 run = [
   "prek run --all-files",
   "pnpm -r typecheck",
+  "pnpm --dir apps/android install --frozen-lockfile --prefer-offline",
+  "pnpm --dir apps/android typecheck",
   "pnpm exec vitest run",
   "pnpm --filter @workstation/web build",
 ]
