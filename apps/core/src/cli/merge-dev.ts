@@ -348,16 +348,8 @@ function removeTree(top: string, tree: string): void {
   }
 }
 
-async function merge(): Promise<Outcome> {
-  // The checks run what is on dev, which agents wrote, and git runs the checkout's hooks.
-  await fenceFor(resolveHome(home));
-  const top = mainFolder();
-  // In the fence the repository is there to read only, unless a program says it is to change. Core says so for the
-  // projects of its agents; this one runs apart from Core.
-  holdReach(() => ({ home: false, folders: [realSync(top)], given: () => [] }));
-  const here = git(top, ["rev-parse", "--abbrev-ref", "HEAD"]);
-  // The development folder may have dev itself checked out.
-  const main = here === DEV_BRANCH || here === "HEAD" ? "main" : here;
+/** Where main is, or why nothing can be merged from what is here. */
+function startOf(top: string, main: string): { from: string } | Outcome {
   let from: string;
   try {
     from = git(top, ["rev-parse", "--verify", "--quiet", `refs/heads/${main}`]);
@@ -386,30 +378,56 @@ async function merge(): Promise<Outcome> {
       detail: `${DEV_BRANCH} is not at ${commit.slice(0, 7)} any more, which the owner said yes to. Nothing was merged. Ask again for what is there now.`,
       from,
     };
-  const remote = upstreamOf(top, main);
-  if (remote !== undefined) {
-    try {
-      git(top, ["fetch", "--quiet", remote.name, remote.branch]);
-    } catch (error) {
-      return {
-        ok: false,
-        step: "fetch",
-        detail: `Could not fetch ${remote.ref}:\n${tail(error)}`,
-        from,
-      };
-    }
-    // The main branch must be able to fast-forward to whatever the pull request makes of the remote's main.
-    try {
-      git(top, ["merge-base", "--is-ancestor", from, remote.ref]);
-    } catch {
-      return {
-        ok: false,
-        step: "start",
-        detail: `${main} has commits that are not on ${remote.ref}. Bring them in through a pull request first; nothing was merged.`,
-        from,
-      };
-    }
+  return { from };
+}
+
+/** Fetches the main branch of the remote. Says why it cannot be merged into, when it cannot. */
+function fetchMain(
+  top: string,
+  main: string,
+  from: string,
+  remote: Remote,
+): Outcome | undefined {
+  try {
+    git(top, ["fetch", "--quiet", remote.name, remote.branch]);
+  } catch (error) {
+    return {
+      ok: false,
+      step: "fetch",
+      detail: `Could not fetch ${remote.ref}:\n${tail(error)}`,
+      from,
+    };
   }
+  // The main branch must be able to fast-forward to whatever the pull request makes of the remote's main.
+  try {
+    git(top, ["merge-base", "--is-ancestor", from, remote.ref]);
+  } catch {
+    return {
+      ok: false,
+      step: "start",
+      detail: `${main} has commits that are not on ${remote.ref}. Bring them in through a pull request first; nothing was merged.`,
+      from,
+    };
+  }
+  return undefined;
+}
+
+async function merge(): Promise<Outcome> {
+  // The checks run what is on dev, which agents wrote, and git runs the checkout's hooks.
+  await fenceFor(resolveHome(home));
+  const top = mainFolder();
+  // In the fence the repository is there to read only, unless a program says it is to change. Core says so for the
+  // projects of its agents; this one runs apart from Core.
+  holdReach(() => ({ home: false, folders: [realSync(top)], given: () => [] }));
+  const here = git(top, ["rev-parse", "--abbrev-ref", "HEAD"]);
+  // The development folder may have dev itself checked out.
+  const main = here === DEV_BRANCH || here === "HEAD" ? "main" : here;
+  const start = startOf(top, main);
+  if ("ok" in start) return start;
+  const { from } = start;
+  const remote = upstreamOf(top, main);
+  const problem = remote && fetchMain(top, main, from, remote);
+  if (problem !== undefined) return problem;
   const base = remote?.ref ?? main;
   const ahead = Number(
     git(top, ["rev-list", "--count", `${base}..${DEV_BRANCH}`]),
