@@ -1,0 +1,117 @@
+---
+import dawn from "../assets/scene-dawn.png";
+import Command from "../components/Command.astro";
+import { INSTALL, REPOSITORY } from "../site.ts";
+---
+
+<section class="end">
+  <img src={dawn.src} alt="" loading="lazy" />
+  <div class="wrap">
+    <h2>Tonight, leave them something to do</h2>
+    <div class="install">
+      <Command text={INSTALL} />
+      <p>
+        For Linux. It needs no password and asks nothing. <a href="/docs/install/">What it does</a>
+      </p>
+    </div>
+    <footer>
+      <span>Made by Rajesh Das. MIT licence.</span>
+      <nav aria-label="Footer">
+        <a href="/docs/">Docs</a>
+        <a href="/docs/studios/">Studios</a>
+        <a href="/docs/safety/">Safety</a>
+        <a href={REPOSITORY}>GitHub</a>
+      </nav>
+    </footer>
+  </div>
+</section>
+
+<style>
+  .end {
+    position: relative;
+    display: flex;
+    min-height: 100svh;
+    overflow: hidden;
+    background: #3b3560;
+  }
+
+  img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 62%;
+    image-rendering: pixelated;
+  }
+
+  .end::before {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(
+      180deg,
+      var(--bg),
+      rgb(7 8 9 / 35%) 26%,
+      rgb(7 8 9 / 12%) 60%,
+      rgb(7 8 9 / 72%)
+    );
+    content: "";
+  }
+
+  .wrap {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    padding-block: clamp(120px, 20vh, 220px) 24px;
+  }
+
+  h2 {
+    max-width: 9.5em;
+    font-size: clamp(42px, 7vw, 104px);
+    letter-spacing: -0.055em;
+  }
+
+  .install {
+    max-width: 1010px;
+    margin-block: 38px 90px;
+  }
+
+  p {
+    margin-top: 12px;
+    text-shadow: 0 1px 8px rgb(7 8 9 / 70%);
+  }
+
+  footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 28px;
+    margin-top: auto;
+    font-size: 15px;
+  }
+
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 24px;
+  }
+
+  nav a,
+  span {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  nav a {
+    text-decoration: none;
+  }
+
+  nav a:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+</style>

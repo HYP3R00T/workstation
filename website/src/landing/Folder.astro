@@ -1,0 +1,190 @@
+---
+// The owner's folder, to look through: a press on a name shows a file from it.
+import { Code } from "astro:components";
+import { FOLDER } from "./folder.ts";
+---
+
+<section class="wrap folder">
+  <div class="head">
+    <h2>Whatever they make is a file you keep</h2>
+    <p>
+      There is no account to lose and nothing to export. It all lies in one folder on your computer. Read it, change it in
+      your editor, put it in git, or copy it to the next machine.
+    </p>
+  </div>
+  <fieldset>
+    <legend class="spoken">Folders in ~/Workstation</legend>
+    <div class="names">
+      <p aria-hidden="true">~/Workstation</p>
+      {
+        FOLDER.map(({ folder, about }, index) => (
+          <label>
+            <input type="radio" name="folder" value={folder} checked={index === 1} />
+            <span>
+              <b>{folder}/</b>
+              {about}
+            </span>
+          </label>
+        ))
+      }
+    </div>
+    {
+      FOLDER.map(({ folder, file, text, language }) => (
+        <figure data-folder={folder}>
+          <figcaption>{file}</figcaption>
+          <Code code={text} lang={language} themes={{ dark: "github-dark-default" }} defaultColor={false} />
+        </figure>
+      ))
+    }
+  </fieldset>
+</section>
+
+<style>
+  .folder {
+    padding-block: clamp(90px, 13vw, 190px);
+  }
+
+  .head {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+    align-items: end;
+    gap: 18px clamp(28px, 6vw, 88px);
+    margin-bottom: clamp(32px, 5vw, 64px);
+  }
+
+  h2 {
+    max-width: 10em;
+    font-size: clamp(34px, 4.6vw, 64px);
+  }
+
+  .head p {
+    max-width: 34em;
+    color: var(--soft);
+  }
+
+  fieldset {
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--panel);
+  }
+
+  .names {
+    padding: 14px;
+    border-right: 1px solid var(--line);
+  }
+
+  .names p {
+    padding: 8px 14px 10px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 15px;
+  }
+
+  label {
+    position: relative;
+    display: block;
+    cursor: pointer;
+  }
+
+  input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  label span {
+    display: grid;
+    grid-template-columns: 7em minmax(0, 1fr);
+    align-items: center;
+    min-height: 48px;
+    padding: 6px 14px;
+    border-radius: 10px;
+    color: var(--muted);
+    font-size: 15px;
+    line-height: 1.35;
+    transition: background 0.15s;
+  }
+
+  b {
+    color: var(--ink);
+    font-family: var(--mono);
+    font-weight: 400;
+  }
+
+  label:hover span {
+    background: var(--raised);
+  }
+
+  input:checked + span {
+    background: #232428;
+    color: var(--ink);
+  }
+
+  input:focus-visible + span {
+    outline: 2px solid var(--athena);
+  }
+
+  /* One file shows. All of them take the same place, so the box keeps its height. */
+  figure {
+    grid-row: 1;
+    grid-column: 2;
+    display: flex;
+    flex-direction: column;
+    visibility: hidden;
+  }
+
+  fieldset:has([value="projects"]:checked) [data-folder="projects"],
+  fieldset:has([value="skills"]:checked) [data-folder="skills"],
+  fieldset:has([value="agents"]:checked) [data-folder="agents"],
+  fieldset:has([value="tools"]:checked) [data-folder="tools"],
+  fieldset:has([value="hooks"]:checked) [data-folder="hooks"],
+  fieldset:has([value="widgets"]:checked) [data-folder="widgets"],
+  fieldset:has([value="studio"]:checked) [data-folder="studio"] {
+    visibility: visible;
+  }
+
+  figcaption {
+    padding: 22px 26px 0;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 14.5px;
+  }
+
+  figure :global(pre) {
+    margin: 0;
+    padding: 20px 26px 26px;
+    font-size: clamp(13.5px, 1.1vw, 16px);
+    line-height: 1.75;
+  }
+
+  @media (max-width: 899px) {
+    .head,
+    fieldset {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .names {
+      border-right: 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    figure {
+      grid-row: 2;
+      grid-column: 1;
+    }
+
+    figcaption {
+      padding-inline: 20px;
+    }
+
+    figure :global(pre) {
+      padding-inline: 20px;
+    }
+  }
+</style>

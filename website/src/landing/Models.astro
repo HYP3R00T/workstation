@@ -1,0 +1,75 @@
+---
+const MAKERS = [
+  "Anthropic,",
+  "OpenAI,",
+  "Google,",
+  "Mistral,",
+  "DeepSeek,",
+  "xAI,",
+  "Groq,",
+  "OpenRouter,",
+  "or your own.",
+];
+---
+
+<section class="wrap models">
+  <h2>{MAKERS.map((name, index) => <><span style={`--at: ${index}`}>{name}</span>{" "}</>)}</h2>
+  <div>
+    <p>
+      Connect a provider with an API key and choose a model for everything, for one project or for one conversation.
+      Change it halfway through, and the conversation goes on.
+    </p>
+    <p>
+      Already have Claude Code on this computer? Workstation can run on it as it is, with the sign-in it has. One switch
+      moves everything over, and back.
+    </p>
+  </div>
+</section>
+
+<style>
+  .models {
+    padding-bottom: clamp(90px, 13vw, 190px);
+  }
+
+  h2 {
+    font-size: clamp(32px, 5.4vw, 82px);
+    line-height: 1.1;
+  }
+
+  /* The names light up one after the other as they come up the page. */
+  @supports (animation-timeline: view()) {
+    h2 {
+      view-timeline: --names;
+    }
+
+    h2 span {
+      animation: lights linear both;
+    }
+
+    /* A rule of its own, as in Header.astro. */
+    h2 > span {
+      animation-timeline: --names;
+      animation-range: cover calc(18% + var(--at) * 3%) cover calc(24% + var(--at) * 3%);
+    }
+  }
+
+  @keyframes lights {
+    from {
+      color: #44454d;
+    }
+  }
+
+  div {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 32em));
+    gap: 18px clamp(28px, 5vw, 80px);
+    margin-top: 40px;
+    color: var(--soft);
+  }
+
+  @media (max-width: 760px) {
+    div {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

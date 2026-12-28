@@ -1,12 +1,28 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width" />
-    <title>Workstation</title>
-  </head>
-  <body>
-    <h1>Workstation</h1>
-    <p>This site is not built yet.</p>
-  </body>
-</html>
+---
+import Before from "../landing/Before.astro";
+import End from "../landing/End.astro";
+import Folder from "../landing/Folder.astro";
+import Hero from "../landing/Hero.astro";
+import Models from "../landing/Models.astro";
+import More from "../landing/More.astro";
+import Night from "../landing/Night.astro";
+import Studios from "../landing/Studios.astro";
+import Page from "../layouts/Page.astro";
+---
+
+<Page
+  over
+  title="Workstation, a place for agents on your own computer"
+  description="Workstation is a free, open source place where AI agents work on your own computer. They split up what you ask, come back when the choice is yours, and build the screens you need."
+>
+  <main>
+    <Hero />
+    <Night />
+    <Studios />
+    <Folder />
+    <Models />
+    <More />
+    <Before />
+    <End />
+  </main>
+</Page>

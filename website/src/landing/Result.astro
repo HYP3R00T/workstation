@@ -1,0 +1,181 @@
+---
+// What the agents hand over in the morning, drawn small. `data-pick` on the night says which of its three looks it has.
+interface Props {
+  kind: "layout" | "ranking" | "cut";
+}
+
+const { kind } = Astro.props;
+const FLATS = [
+  { name: "Canal Street", facts: "18 min, 1,140" },
+  { name: "Mill Lane", facts: "44 min, 930" },
+  { name: "Park Row", facts: "31 min, 1,020" },
+];
+const PIECES = ["Demo", "Question", "Joke", "Answer"];
+---
+
+{
+  kind === "layout" && (
+    <div class="layout" role="img" aria-label="The finished projects page, in the layout you picked">
+      <i />
+      <i />
+      <i />
+      <i />
+    </div>
+  )
+}
+{
+  kind === "ranking" && (
+    <ol>
+      {FLATS.map(({ name, facts }) => (
+        <li>
+          <b>{name}</b>
+          {facts}
+        </li>
+      ))}
+    </ol>
+  )
+}
+{
+  kind === "cut" && (
+    <div class="cut" role="img" aria-label="The cut, with the opening you picked">
+      <div class="picture" />
+      <div class="pieces">
+        {PIECES.map((piece) => (
+          <span>{piece}</span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+<style>
+  .layout {
+    display: grid;
+    gap: 5%;
+    aspect-ratio: 4 / 3.3;
+    overflow: hidden;
+    padding: 7%;
+    border-radius: 0.7em;
+    background: #eeeae2;
+  }
+
+  .layout i {
+    border-radius: 0.25em;
+    background: #c9785a;
+  }
+
+  .layout i:nth-child(2) {
+    background: #5b7d8c;
+  }
+
+  .layout i:nth-child(3) {
+    background: #d9b264;
+  }
+
+  .layout i:nth-child(4) {
+    background: #6f7f55;
+  }
+
+  :global([data-pick="a"]) .layout {
+    grid-template: 3fr 0.55fr 0.55fr 0.55fr / 1fr;
+  }
+
+  :global([data-pick="b"]) .layout {
+    grid-template: 1fr 1fr / 1fr 1fr;
+  }
+
+  :global([data-pick="c"]) .layout {
+    grid-template-rows: repeat(4, 1fr);
+    border-left: 0.5em solid #2b2a27;
+  }
+
+  :global([data-pick="c"]) .layout i:nth-child(2) {
+    width: 62%;
+  }
+
+  :global([data-pick="c"]) .layout i:nth-child(3) {
+    width: 78%;
+  }
+
+  :global([data-pick="c"]) .layout i:nth-child(4) {
+    width: 48%;
+  }
+
+  ol {
+    display: grid;
+    gap: 0.4em;
+    list-style: none;
+  }
+
+  ol li {
+    display: grid;
+    padding: 0.7em 0.9em;
+    border-radius: 0.7em;
+    background: var(--panel);
+    color: var(--muted);
+  }
+
+  ol b {
+    color: var(--ink);
+    font-weight: 500;
+  }
+
+  /* The one that was picked comes first. */
+  :global([data-pick="a"]) ol li:nth-child(1),
+  :global([data-pick="b"]) ol li:nth-child(2),
+  :global([data-pick="c"]) ol li:nth-child(3) {
+    order: -1;
+    background: var(--athena);
+    color: #1f3350;
+  }
+
+  :global([data-pick="a"]) ol li:nth-child(1) b,
+  :global([data-pick="b"]) ol li:nth-child(2) b,
+  :global([data-pick="c"]) ol li:nth-child(3) b {
+    color: #0a0a0b;
+  }
+
+  .cut {
+    display: grid;
+    gap: 0.5em;
+  }
+
+  .picture {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 16 / 9;
+    border-radius: 0.7em;
+    background: linear-gradient(#27364f 62%, #131a27 62%);
+  }
+
+  .picture::before {
+    border: solid transparent;
+    border-width: 0.8em 0 0.8em 1.3em;
+    border-left-color: var(--ink);
+    content: "";
+  }
+
+  .pieces {
+    display: flex;
+    gap: 0.25em;
+  }
+
+  .pieces span {
+    flex: 1;
+    overflow: hidden;
+    padding: 0.5em 0.4em;
+    border-radius: 0.4em;
+    background: #232428;
+    color: var(--soft);
+    font-size: 0.8em;
+    text-align: center;
+  }
+
+  :global([data-pick="a"]) .pieces span:nth-child(1),
+  :global([data-pick="b"]) .pieces span:nth-child(2),
+  :global([data-pick="c"]) .pieces span:nth-child(3) {
+    order: -1;
+    background: var(--athena);
+    color: #0a0a0b;
+  }
+</style>
