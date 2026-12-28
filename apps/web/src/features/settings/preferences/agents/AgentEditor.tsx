@@ -28,8 +28,8 @@ import {
   Undo2Icon,
 } from "lucide-react";
 import { useState } from "react";
-import { AgentFace } from "@/components/AgentFace.tsx";
-import { FacePicker } from "@/components/FacePicker.tsx";
+import { AgentFace } from "@/components/faces/AgentFace.tsx";
+import { FacePicker } from "@/components/faces/FacePicker.tsx";
 import { ModelSelect } from "@/features/agent/models/ModelSelect.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { useFormDraft } from "@/state/drafts/drafts.ts";

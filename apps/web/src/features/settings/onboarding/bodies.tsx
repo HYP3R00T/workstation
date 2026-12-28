@@ -24,8 +24,8 @@ import {
   FolderOpenIcon,
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import { FacePicker } from "@/components/FacePicker.tsx";
 import { FolderChooser } from "@/components/FolderChooser.tsx";
+import { FacePicker } from "@/components/faces/FacePicker.tsx";
 import { LoginDialog } from "@/features/agent/models/LoginDialog.tsx";
 import { ModelsPanel } from "@/features/agent/models/ModelsPanel.tsx";
 import type { Run } from "@/features/agent/models/model-lists.ts";

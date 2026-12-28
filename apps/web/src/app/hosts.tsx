@@ -2,6 +2,7 @@
 
 import type { Workspace } from "@workstation/protocol";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import type { Conversation } from "@/app/tab/talk.ts";
 import { useRegisterCommands } from "@/commands/CommandProvider.tsx";
 import type { Command } from "@/commands/registry.ts";
 import { doAction } from "@/features/apps/studios/actions.tsx";
@@ -49,7 +50,6 @@ import {
 } from "@/state/window/tabs.ts";
 import { usedSide } from "@/state/window/used-side.ts";
 import { placeOf } from "@/state/workspace/workspace.ts";
-import type { Conversation } from "./talk.ts";
 
 /** Loads the studios' screens once, opens a studio beside its project's chat, and offers what studios do as commands. */
 export function StudiosHost({

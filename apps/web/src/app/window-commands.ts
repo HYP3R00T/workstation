@@ -1,6 +1,8 @@
 // Tabs, and what stands beside a conversation, by key and from the palette. Keys that a browser keeps for its own tabs
 // work in the desktop app only.
 import { useMemo } from "react";
+import { terminalFolder } from "@/app/tab/conversation-parts.tsx";
+import type { Conversation } from "@/app/tab/talk.ts";
 import { useRegisterCommands } from "@/commands/CommandProvider.tsx";
 import type { Command } from "@/commands/registry.ts";
 import { toggleTerminal } from "@/features/apps/terminal/terminals.ts";
@@ -27,8 +29,6 @@ import {
   toggleBeside,
   toggleRight,
 } from "@/state/window/tabs.ts";
-import { terminalFolder } from "./conversation-parts.tsx";
-import type { Conversation } from "./talk.ts";
 
 const inApp = (...keys: string[]) =>
   desktopApp === undefined ? {} : { keys: keys.map((key) => ({ key })) };

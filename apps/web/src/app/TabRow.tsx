@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
 import { useShortcut } from "@/commands/CommandProvider.tsx";
-import { LiveFace } from "@/components/LiveFace.tsx";
+import { LiveFace } from "@/components/faces/LiveFace.tsx";
 import { ProjectIcon } from "@/components/ProjectIcon.tsx";
 import { useUnreadSet } from "@/state/conversations/run-state.ts";
 import {

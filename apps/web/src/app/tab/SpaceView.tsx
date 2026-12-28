@@ -4,6 +4,13 @@
 import { cn, IconButton } from "@workstation/ui";
 import { LayoutGridIcon, PanelRightIcon, XIcon } from "lucide-react";
 import { type ReactNode, type RefObject, useRef, useState } from "react";
+import {
+  type Beside,
+  keepShare,
+  SHARES,
+  shareOf,
+  within,
+} from "@/app/shell-layout.ts";
 import { useShortcut } from "@/commands/CommandProvider.tsx";
 import { Box } from "@/components/Box.tsx";
 import { Sash } from "@/components/Sash.tsx";
@@ -30,13 +37,6 @@ import { usedSide } from "@/state/window/used-side.ts";
 import { useStudioReload } from "./ReloadStudio.tsx";
 import { RightSide } from "./RightSide.tsx";
 import { StudioPill } from "./StudioPill.tsx";
-import {
-  type Beside,
-  keepShare,
-  SHARES,
-  shareOf,
-  within,
-} from "./shell-layout.ts";
 import { TalkView } from "./TalkView.tsx";
 import type { Conversation } from "./talk.ts";
 import { titleOf } from "./talk-title.ts";

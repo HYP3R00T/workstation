@@ -1,7 +1,7 @@
 // What makes a coordinator's face move: news, a step of its work, and being opened.
 import { type RefObject, useEffect, useRef, useState } from "react";
-import type { FaceMood } from "@/components/face-moods.ts";
-import { type FaceHandle, HOP_MS } from "@/components/LiveFace.tsx";
+import type { FaceMood } from "@/components/faces/face-moods.ts";
+import { type FaceHandle, HOP_MS } from "@/components/faces/LiveFace.tsx";
 
 /** Where its eyes go from one step of its work to the next: all down, at what it works on. */
 const AT_WORK = [

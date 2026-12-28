@@ -30,9 +30,9 @@ import {
   TriangleAlertIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Avatar } from "@/components/Avatar.tsx";
 import { ConfirmDialog, type ConfirmSpec } from "@/components/dialogs.tsx";
-import { FacePicker } from "@/components/FacePicker.tsx";
+import { Avatar } from "@/components/faces/Avatar.tsx";
+import { FacePicker } from "@/components/faces/FacePicker.tsx";
 import { OpenFile, OpenIn } from "@/components/OpenIn.tsx";
 import { PromptView } from "@/features/conversation/context/PromptView.tsx";
 import { usePreferences } from "@/state/settings/preferences.tsx";

@@ -17,7 +17,7 @@ export type Answer<T> =
       body?: unknown;
     };
 
-/** Asks the person about a message a hook held back; the page fills this in (components/HookQuestion.tsx). */
+/** Asks the person about a message a hook held back; the page fills this in (app/news/HookQuestion.tsx). */
 export const hookQuestions: { ask: (why: string) => Promise<boolean> } = {
   ask: async () => false,
 };

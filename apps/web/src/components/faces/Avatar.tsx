@@ -4,8 +4,8 @@
 // LiveFace draws the same face with parts that move.
 import type { ProjectColor } from "@workstation/protocol";
 import { cn } from "@workstation/ui";
+import { useProjectColor } from "@/components/ProjectIcon.tsx";
 import { drawFace } from "./face-parts.ts";
-import { useProjectColor } from "./ProjectIcon.tsx";
 
 /** A face fills two thirds of its picture. Cut to this, the widest shape just fits, and a small face is still a face. */
 const CUT = "8 8 84 84";

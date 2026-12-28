@@ -42,7 +42,7 @@ import {
   XIcon,
 } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { Avatar } from "@/components/Avatar.tsx";
+import { Avatar } from "@/components/faces/Avatar.tsx";
 import { SkillIcon } from "@/components/icons.ts";
 import { ProjectIcon } from "@/components/ProjectIcon.tsx";
 import { STATUS } from "@/components/status.ts";

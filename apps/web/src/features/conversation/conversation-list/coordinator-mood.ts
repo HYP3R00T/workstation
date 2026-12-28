@@ -1,7 +1,7 @@
 // What the coordinator is up to, as its face shows it and as the line under its name says it. Each mood stands for
 // something true: a task under way, a question for the owner, or how long ago they last came by.
 import type { TaskInfo, Workspace } from "@workstation/protocol";
-import type { FaceMood } from "@/components/face-moods.ts";
+import type { FaceMood } from "@/components/faces/face-moods.ts";
 import { doing, taskRows } from "@/features/conversation/tasks/task-text.ts";
 import { createStore } from "@/lib/store.ts";
 import { runState } from "@/state/conversations/run-state.ts";

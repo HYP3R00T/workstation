@@ -4,7 +4,7 @@ import type { AskAnswer, Workspace } from "@workstation/protocol";
 import { Button, cn, ErrorLine, IconButton } from "@workstation/ui";
 import { ExternalLinkIcon, XIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { Avatar } from "@/components/Avatar.tsx";
+import { Avatar } from "@/components/faces/Avatar.tsx";
 import { ProjectIcon } from "@/components/ProjectIcon.tsx";
 import {
   ProposalCard,

@@ -4,7 +4,7 @@ import type { Workspace } from "@workstation/protocol";
 import { cn, StatusIcon } from "@workstation/ui";
 import { FolderIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { Avatar } from "@/components/Avatar.tsx";
+import { Avatar } from "@/components/faces/Avatar.tsx";
 import { useHome } from "@/features/pages/home/home.ts";
 import { Scene } from "@/features/pages/home/Scene.tsx";
 

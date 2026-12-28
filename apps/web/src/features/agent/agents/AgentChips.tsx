@@ -13,7 +13,7 @@ import {
 } from "@workstation/ui";
 import { TriangleAlertIcon, UserRoundXIcon } from "lucide-react";
 import { useState } from "react";
-import { AgentFace } from "@/components/AgentFace.tsx";
+import { AgentFace } from "@/components/faces/AgentFace.tsx";
 import { SkillIcon } from "@/components/icons.ts";
 
 /** At most this many skill chips are drawn one by one; the rest share a count. */

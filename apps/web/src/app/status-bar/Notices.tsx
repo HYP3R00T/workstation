@@ -14,6 +14,7 @@ import {
 } from "@workstation/ui";
 import { BellIcon, RotateCwIcon, XIcon } from "lucide-react";
 import { type ReactNode, useEffect } from "react";
+import { moveToNewer, useNewer } from "@/app/news/NewVersion.tsx";
 import {
   newerText,
   type useUpdate,
@@ -29,7 +30,6 @@ import {
 } from "@/state/news/notice-list.ts";
 import { tell, useWays } from "@/state/news/notifications.ts";
 import { useShell } from "@/state/window/shell.ts";
-import { moveToNewer, useNewer } from "./NewVersion.tsx";
 import { PopupHeader, SEGMENT } from "./Readout.tsx";
 
 const UPDATE = "update-available";

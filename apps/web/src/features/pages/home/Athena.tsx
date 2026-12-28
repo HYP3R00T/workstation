@@ -3,7 +3,7 @@
 import type { ProviderState, Workspace } from "@workstation/protocol";
 import { Button, Hint } from "@workstation/ui";
 import { useRef, useState } from "react";
-import { type FaceHandle, LiveFace } from "@/components/LiveFace.tsx";
+import { type FaceHandle, LiveFace } from "@/components/faces/LiveFace.tsx";
 import { presenceOf } from "@/features/conversation/conversation-list/coordinator-mood.ts";
 import {
   useGaze,

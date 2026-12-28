@@ -1,5 +1,5 @@
 // Toasts: a short message in the corner of the window about something that was just done or just happened, with one
-// thing to do about it. `components/Toasts.tsx` draws them.
+// thing to do about it. `app/news/Toasts.tsx` draws them.
 import { toast } from "@workstation/ui";
 
 export type Notice = {

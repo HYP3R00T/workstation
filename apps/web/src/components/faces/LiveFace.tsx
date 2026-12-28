@@ -11,10 +11,10 @@ import {
   useLayoutEffect,
   useRef,
 } from "react";
+import { useProjectColor } from "@/components/ProjectIcon.tsx";
 import { movesLess } from "@/lib/motion.ts";
 import { type FaceMood, lookOf } from "./face-moods.ts";
 import { type Drawn, eyeOf, faceParts } from "./face-parts.ts";
-import { useProjectColor } from "./ProjectIcon.tsx";
 
 export type FaceHandle = {
   /** Turns the eyes: 1 is as far right or down as they go, -1 as far left or up. */

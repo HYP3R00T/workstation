@@ -18,7 +18,7 @@ import {
   SquareArrowOutUpRightIcon,
   Trash2Icon,
 } from "lucide-react";
-import { AgentFace } from "@/components/AgentFace.tsx";
+import { AgentFace } from "@/components/faces/AgentFace.tsx";
 import { PlaceLine } from "@/components/OpenIn.tsx";
 import { ModelSelect } from "@/features/agent/models/ModelSelect.tsx";
 import { useOnClaudeCode } from "@/state/settings/mode.ts";

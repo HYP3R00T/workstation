@@ -3,7 +3,7 @@
 import { ChosenDot, cn } from "@workstation/ui";
 import { SlashIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { AgentFace } from "@/components/AgentFace.tsx";
+import { AgentFace } from "@/components/faces/AgentFace.tsx";
 import { TOKEN_ICONS } from "@/features/conversation/chat/mentions/token-icons.tsx";
 import type { AgentRef } from "@/state/conversations/agents.ts";
 /** One row of the list above the box. */

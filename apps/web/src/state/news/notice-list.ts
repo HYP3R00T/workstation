@@ -1,4 +1,4 @@
-// The notifications not cleared yet, newest first, for the bell in the status bar (app/Notices.tsx). A toast goes after
+// The notifications not cleared yet, newest first, for the bell in the status bar (app/status-bar/Notices.tsx). A toast goes after
 // a few seconds; what it said stays here until the owner clears it, opens what it is about, or it is settled. Kept in
 // this browser, so a reload keeps them.
 import { createStore } from "@/lib/store.ts";

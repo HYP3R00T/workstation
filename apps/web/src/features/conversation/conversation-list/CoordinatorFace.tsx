@@ -1,7 +1,7 @@
 // The coordinator's face in the title bar of its conversation: glad when it opens, and it reads along while you type.
 import type { Workspace } from "@workstation/protocol";
 import { useEffect, useRef } from "react";
-import { type FaceHandle, LiveFace } from "@/components/LiveFace.tsx";
+import { type FaceHandle, LiveFace } from "@/components/faces/LiveFace.tsx";
 import { presenceOf, visited } from "./coordinator-mood.ts";
 import { useJoy, useNews } from "./use-face.ts";
 

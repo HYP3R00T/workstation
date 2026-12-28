@@ -11,11 +11,20 @@ import {
   useRef,
   useState,
 } from "react";
+import { ConversationNews } from "@/app/news/ConversationNews.tsx";
+import { DesktopNews } from "@/app/news/DesktopNews.tsx";
+import { HookQuestion } from "@/app/news/HookQuestion.tsx";
+import { VersionNews } from "@/app/news/NewVersion.tsx";
+import { PlanNews } from "@/app/news/PlanNews.tsx";
+import { Toasts } from "@/app/news/Toasts.tsx";
+import { StatusBar } from "@/app/status-bar/StatusBar.tsx";
+import { ModelQuickPicks, quickPick } from "@/app/tab/conversation-parts.tsx";
+import { RightSide } from "@/app/tab/RightSide.tsx";
+import { SpaceView, useShare } from "@/app/tab/SpaceView.tsx";
+import { type Conversation, useTalk } from "@/app/tab/talk.ts";
 import { CommandProvider } from "@/commands/CommandProvider.tsx";
 import { Box } from "@/components/Box.tsx";
-import { HookQuestion } from "@/components/HookQuestion.tsx";
 import { StopEverythingDialog } from "@/components/StopEverything.tsx";
-import { Toasts } from "@/components/Toasts.tsx";
 import { ArtifactsPage } from "@/features/apps/artifacts/ArtifactsPage.tsx";
 import { HistoryHost } from "@/features/apps/navigation/HistoryHost.tsx";
 import { KeptStudios } from "@/features/apps/studios/KeptStudios.tsx";
@@ -77,22 +86,13 @@ import {
 import { usedSide } from "@/state/window/used-side.ts";
 import { useReadInbox } from "@/state/workspace/inbox.ts";
 import { placeOf, workspaceApi } from "@/state/workspace/workspace.ts";
-import { ConversationNews } from "./ConversationNews.tsx";
 import { AppCommands } from "./commands.ts";
-import { ModelQuickPicks, quickPick } from "./conversation-parts.tsx";
-import { DesktopNews } from "./DesktopNews.tsx";
 import { ProjectSettingsHost, StudiosHost } from "./hosts.tsx";
 import { hasList, ListColumn } from "./ListColumn.tsx";
-import { VersionNews } from "./NewVersion.tsx";
-import { PlanNews } from "./PlanNews.tsx";
 import { Preferences } from "./Preferences.tsx";
 import { Rail } from "./Rail.tsx";
-import { RightSide } from "./RightSide.tsx";
-import { SpaceView, useShare } from "./SpaceView.tsx";
-import { StatusBar } from "./StatusBar.tsx";
 import { ShellLayout } from "./shell.tsx";
 import { TabRow } from "./TabRow.tsx";
-import { type Conversation, useTalk } from "./talk.ts";
 import { WindowCommands } from "./window-commands.ts";
 
 export default function App() {

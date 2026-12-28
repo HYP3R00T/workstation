@@ -1,6 +1,7 @@
 // What stands around a conversation wherever it is drawn: its title before it has begun, and its model.
 
 import type { Workspace } from "@workstation/protocol";
+import { quickPickChoices } from "@/app/commands.ts";
 import { ProjectIcon } from "@/components/ProjectIcon.tsx";
 import { ModelControl } from "@/features/agent/models/ModelControl.tsx";
 import {
@@ -13,7 +14,6 @@ import { ContextMeter } from "@/features/conversation/context/ContextMeter.tsx";
 import { createStore } from "@/lib/store.ts";
 import { usePreferences } from "@/state/settings/preferences.tsx";
 import { placeOf } from "@/state/workspace/workspace.ts";
-import { quickPickChoices } from "./commands.ts";
 import type { Conversation } from "./talk.ts";
 
 /** A new conversation's title: "New conversation", in its project when it has one. */
