@@ -11,9 +11,9 @@
 //   safety/        holds a page to what it may reach
 import { watch } from "node:fs";
 import type { AboutApp } from "@workstation/protocol";
-import { app, ipcMain, Menu } from "electron";
+import { app, Menu } from "electron";
 import { type Place, placeFrom, placeOf, ROUTE } from "./arguments.ts";
-import { CHANNELS, type ScreenDeed } from "./bridge.ts";
+import { CHANNELS } from "./bridge.ts";
 import { run, status } from "./core/command.ts";
 import {
   COMMAND,
@@ -21,7 +21,6 @@ import {
   INSTALLED,
   IS_INSTALLED,
   KEPT,
-  keep,
   log,
   makePlaces,
   nextVersion,
@@ -34,7 +33,7 @@ import {
 } from "./places.ts";
 import { scrollWithMiddleClick } from "./scrolling/middle-click.ts";
 import { Leaving } from "./window/leaving.ts";
-import { checkSpelling } from "./window/spelling.ts";
+import { answerPages } from "./window/requests.ts";
 import { CoreWindow } from "./window/window.ts";
 
 const VERSION = partIn(FOLDER)?.version ?? "0";
@@ -118,45 +117,6 @@ async function settleIn(): Promise<void> {
   }
 }
 
-function answerPages(): void {
-  const own = <T>(does: (...args: unknown[]) => T) => {
-    return (event: Electron.IpcMainInvokeEvent, ...args: unknown[]): T => {
-      if (shown?.isFrom(event, false) !== true)
-        throw new Error("Only the owner's page may ask this.");
-      return does(...args);
-    };
-  };
-  ipcMain.handle(CHANNELS.about, own(about));
-  ipcMain.handle(
-    CHANNELS.accelerate,
-    own((on) => {
-      keep({ acceleration: on === true });
-      return about();
-    }),
-  );
-  ipcMain.handle(
-    CHANNELS.spelling,
-    own((on) => {
-      const page = shown?.contents;
-      if (page !== undefined) checkSpelling(page.session, on === true);
-    }),
-  );
-  ipcMain.handle(CHANNELS.again, own(startAgain));
-  const asking = (event: Electron.IpcMainInvokeEvent) => {
-    if (shown?.isFrom(event, true) !== true)
-      throw new Error("Only the first screen may ask.");
-    return shown;
-  };
-  ipcMain.handle(CHANNELS.screenNow, (event) => {
-    const screen = asking(event).first.now;
-    log.add(`the first screen is there: ${screen.title}`);
-    return screen;
-  });
-  ipcMain.handle(CHANNELS.screenDo, (event, deed: ScreenDeed) => {
-    void asking(event).opening.do(deed);
-  });
-}
-
 /** Tells the page when `workstation update` put a newer version there. */
 function watchVersions(): void {
   if (!IS_INSTALLED) return;
@@ -214,7 +174,7 @@ function begin(place: Place): void {
       Leaving.mustEnd = true;
       app.quit();
     });
-    answerPages();
+    answerPages(() => shown, { about, startAgain });
     watchVersions();
     open(place);
   });
