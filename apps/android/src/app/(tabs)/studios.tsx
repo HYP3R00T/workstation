@@ -1,8 +1,8 @@
 import { router } from "expo-router";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { ActivityIndicator, Appbar, List, Text } from "react-native-paper";
+import { LineState } from "@/components/LineState";
 import { studios } from "@/lib/line";
-import { LineState } from "@/parts/LineState";
 
 export default function Studios() {
   const list = studios.use()?.filter((item) => item.enabled && item.hasWeb);

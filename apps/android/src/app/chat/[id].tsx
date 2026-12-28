@@ -14,17 +14,17 @@ import {
   useTheme,
 } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Badge } from "@/components/Badge";
+import { Face } from "@/components/Face";
+import { LineState } from "@/components/LineState";
+import { QuestionSheet } from "@/components/QuestionSheet";
+import { Answer, AskCard, Queued, RowView, Sending } from "@/components/Rows";
 import { merged, withOlder } from "@/lib/chat";
 import { chat, watch, workspace } from "@/lib/line";
 import { outbox, send } from "@/lib/outbox";
 import { nameOf, projectOf, roleOf } from "@/lib/places";
 import { rowsOf } from "@/lib/rows";
 import { call, request } from "@/lib/server";
-import { Badge } from "@/parts/Badge";
-import { Face } from "@/parts/Face";
-import { LineState } from "@/parts/LineState";
-import { QuestionSheet } from "@/parts/QuestionSheet";
-import { Answer, AskCard, Queued, RowView, Sending } from "@/parts/Rows";
 
 /** What was written and not sent, by conversation, until the app ends. */
 const drafts = new Map<number, string>();

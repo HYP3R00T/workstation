@@ -77,11 +77,11 @@ Switches for tools, skills and agents are drawn by `features/switches` at every 
 
 ## The Android app
 
-| Folder       | What is in it                                                                                  |
-| ------------ | ---------------------------------------------------------------------------------------------- |
-| `src/app/`   | The screens, one file each. A file's path is the screen's address                              |
-| `src/parts/` | Pieces the screens draw, such as rows, faces, sheets and questions                             |
-| `src/lib/`   | What is not drawn. `server.ts` sends requests to Core, and `line.ts` keeps the live line to it |
-| `e2e/`       | The end-to-end test: the app in an emulator against a scripted Core                            |
+| Folder            | What is in it                                                                                  |
+| ----------------- | ---------------------------------------------------------------------------------------------- |
+| `src/app/`        | The screens, one file each. A file's path is the screen's address                              |
+| `src/components/` | Pieces the screens draw, such as rows, faces, sheets and questions                             |
+| `src/lib/`        | What is not drawn. `server.ts` sends requests to Core, and `line.ts` keeps the live line to it |
+| `e2e/`            | The end-to-end test: the app in an emulator against a scripted Core                            |
 
 It is a pnpm workspace of its own, with its own lockfile, and takes only `packages/protocol` from the others ([The Android app](parts.md#the-android-app)).

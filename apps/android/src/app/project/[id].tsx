@@ -2,12 +2,12 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { FlatList, StyleSheet, View } from "react-native";
 import { Appbar, Text } from "react-native-paper";
+import { Badge } from "@/components/Badge";
+import { LineState } from "@/components/LineState";
+import { TalkRow } from "@/components/TalkRow";
 import { workspace } from "@/lib/line";
 import { stateOf, talksIn } from "@/lib/places";
 import { useNow } from "@/lib/use-now";
-import { Badge } from "@/parts/Badge";
-import { LineState } from "@/parts/LineState";
-import { TalkRow } from "@/parts/TalkRow";
 
 export default function ProjectTalks() {
   const { id } = useLocalSearchParams<{ id: string }>();

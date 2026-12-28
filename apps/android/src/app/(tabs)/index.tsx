@@ -16,17 +16,17 @@ import {
   TouchableRipple,
   useTheme,
 } from "react-native-paper";
+import { Badge } from "@/components/Badge";
+import { Face } from "@/components/Face";
+import { LineState } from "@/components/LineState";
+import { QuestionSheet } from "@/components/QuestionSheet";
+import { TalkRow } from "@/components/TalkRow";
 import { hostOf } from "@/lib/address";
 import { workspace } from "@/lib/line";
 import { leadOf } from "@/lib/open";
 import { nameOf, stateOf, stateOfAll, talksIn, waiting } from "@/lib/places";
 import { call, forgetServer, server } from "@/lib/server";
 import { useNow } from "@/lib/use-now";
-import { Badge } from "@/parts/Badge";
-import { Face } from "@/parts/Face";
-import { LineState } from "@/parts/LineState";
-import { QuestionSheet } from "@/parts/QuestionSheet";
-import { TalkRow } from "@/parts/TalkRow";
 
 /** How many conversations without a project Home lists. */
 const LOOSE = 5;

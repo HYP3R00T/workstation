@@ -4,9 +4,9 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { ActivityIndicator, Appbar, Text } from "react-native-paper";
+import { Page } from "@/components/Page";
 import { studios } from "@/lib/line";
 import { request, server } from "@/lib/server";
-import { Page } from "@/parts/Page";
 
 export default function Studio() {
   const { id } = useLocalSearchParams<{ id: string }>();

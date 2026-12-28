@@ -13,10 +13,10 @@ import {
   useTheme,
 } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Face } from "@/components/Face";
 import { hostOf, originOf } from "@/lib/address";
 import { keep } from "@/lib/keep";
 import { askToSignIn, claimSignIn, signedOut, takeSignIn } from "@/lib/server";
-import { Face } from "@/parts/Face";
 
 /** The address used last, so that signing in again needs no typing. */
 const LAST = "workstation.address";
