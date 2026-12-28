@@ -29,7 +29,7 @@ Name a file for the one thing it holds, and begin it with a comment that says wh
 
 ## Core
 
-`apps/core/src` has ten groups, here from the bottom up. Each uses only the ones above it in this list, so `base` needs nothing and `cli` may use everything.
+`apps/core/src` has eleven groups, here from the bottom up. Each uses only the ones above it in this list, so `base` needs nothing and `cli` may use everything.
 
 | Group           | What it is for                                                                   |
 | --------------- | -------------------------------------------------------------------------------- |
@@ -42,9 +42,10 @@ Name a file for the one thing it holds, and begin it with a comment that says wh
 | `conversation/` | Conversations and the workspace, where agents run                                |
 | `apps/`         | What people see besides the chat: studios, widgets, artifacts                    |
 | `http/`         | Core's web address                                                               |
+| `start/`        | Starting and stopping Core, one file per step                                    |
 | `cli/`          | The command `workstation`, and the programs that run apart from Core             |
 
-Beside them are `main.ts` and `core.ts`, which start and stop Core and put the parts together, and `testing/`, what tests share: helpers, and stand-ins for model providers, Claude Code and the app. `main.ts` and `cli/` keep their paths, since installed versions call them when they update.
+Beside them are `main.ts`, which runs Core, `core.ts`, which lists the steps of its start in `start/`, and `testing/`, what tests share: helpers, and stand-ins for model providers, Claude Code and the app. `main.ts` and `cli/` keep their paths, since installed versions call them when they update.
 
 ### `base/`
 

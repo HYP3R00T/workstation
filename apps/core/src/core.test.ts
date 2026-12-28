@@ -99,6 +99,23 @@ describe("Core", () => {
     }
   });
 
+  test("a start that fails lets go of all it opened, so that the next one works", async () => {
+    const other = await mkdtemp(join(tmpdir(), "workstation-core-test-"));
+    const options = { scripted: true, home: other, log: silentLogger };
+    try {
+      await assert.rejects(
+        startCore({ ...options, port: Number(new URL(core.url).port) }),
+        /Another program has port/,
+      );
+      const next = await startCore({ ...options, port: 0 });
+      assert.equal((await stat(next.home.running)).isFile(), true);
+      await next.close();
+      await assert.rejects(stat(next.home.running));
+    } finally {
+      await rm(other, { recursive: true, force: true });
+    }
+  });
+
   test("refuses callers without a session, other hosts and other sites", async () => {
     assert.equal((await fetch(`${core.url}/api/workspace`)).status, 401);
     // fetch cannot set Host; a DNS-rebinding page would send its own name.

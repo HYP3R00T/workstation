@@ -5,10 +5,10 @@ import {
   createLook,
   Scheduler,
   scheduleItem,
-} from "./agent/builtins/kernel.ts";
-import type { Logger } from "./base/logging/logger.ts";
-import type { ConversationHost } from "./conversation/host.ts";
-import { room } from "./safety/fence/room.ts";
+} from "../agent/builtins/kernel.ts";
+import type { Logger } from "../base/logging/logger.ts";
+import type { ConversationHost } from "../conversation/host.ts";
+import { room } from "../safety/fence/room.ts";
 
 export function openScheduler(
   path: string,

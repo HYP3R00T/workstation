@@ -45,10 +45,11 @@ const GROUPS = [
   "conversation",
   "apps",
   "http",
+  "start",
   "cli",
 ];
 /** These are one folder; the other groups hold folders. */
-const SINGLE = new Set(["conversation", "http", "cli"]);
+const SINGLE = new Set(["conversation", "http", "start", "cli"]);
 const groupOf = (path: string) =>
   GROUPS.find((group) => path.startsWith(`${group}/`));
 /** The folder of Core that a file is in: `base/storage`, `conversation`. */
