@@ -5,6 +5,7 @@ import type { AskQuestion, Provenance } from "@workstation/protocol";
 import { AskSignal, HOOK_SIGNAL } from "../../agent/tools/ask.ts";
 import { envelope } from "../../base/provenance/envelope.ts";
 import { shownAlone } from "../../base/shared/command-about.ts";
+import type { AssistantMessage } from "../../models/engine/ai.ts";
 import type { Context } from "../../models/engine/chord-context.ts";
 import type { JsonValue } from "../../models/engine/chord-json.ts";
 import {
@@ -13,6 +14,9 @@ import {
   GenerationTask,
   type HookApi,
   hook,
+  type ToolExecutionResult,
+  type ToolHookCall,
+  type ToolHooks,
   ToolTask,
 } from "../../models/engine/durable.ts";
 import type { OwnerHooks } from "./owner-hooks.ts";
@@ -47,131 +51,170 @@ export function hookPoints(hooksNow: () => OwnerHooks | undefined) {
       hook(ToolTask, {
         beforeTool: async (call, api, context) => {
           const hooks = hooksNow();
-          if (hooks === undefined) return undefined;
-          const id = Number(api.conversationId);
-          let decided = await api.memo<Decided>(MEMO, context);
-          if (decided === undefined) {
-            const said = await beforeCall(hooks, id, call, api, context);
-            if (said === undefined) return undefined;
-            decided = await api.memo<Decided>(MEMO, said, context);
-          }
-          if (decided.stop !== undefined) return { block: decided.stop };
-          const changed =
-            decided.arguments === undefined
-              ? undefined
-              : { arguments: decided.arguments };
-          const { ask } = decided;
-          if (ask === undefined) return changed;
-          if (hooks.isHelper(id))
-            return {
-              block: `${ask}\nThis needs the person's yes, and a helper cannot ask them: say so in your report.`,
-            };
-          const state = await api.readSignal(AskSignal, HOOK_SIGNAL, context);
-          if (state === undefined) {
-            hooks.asks(id, call.id, question(call.name, ask));
-            return { sleep: { signals: [AskSignal.key(HOOK_SIGNAL)] } };
-          }
-          if (
-            state.kind === "value" &&
-            state.value.outcome === "answered" &&
-            state.value.value === true
-          )
-            return changed;
-          const note =
-            state.kind === "value" && state.value.note !== undefined
-              ? ` Their note: ${state.value.note}`
-              : "";
-          return {
-            block: `${ask}\n${state.kind === "value" && state.value.outcome === "discuss" ? "The person wrote in the chat instead of answering: end your turn and read it." : `The person said no: do not do this another way.${note}`}`,
-          };
+          return hooks && mayRun(hooks, call, api, context);
         },
         afterTool: async (call, result, api, context) => {
           const hooks = hooksNow();
-          if (hooks === undefined) return undefined;
-          // A call that was held back or cut off has nothing to look at.
-          if (result.diagnostics?.some(({ code }) => NOT_RUN.has(code ?? "")))
-            return undefined;
-          const before = await api.memo<Decided>(MEMO, context);
-          const said = await hooks.run(
-            "after-tool",
-            Number(api.conversationId),
-            {
-              tool: call.name,
-              arguments: shownAlone(call.name, call.arguments),
-              result: (result.output ?? [])
-                .map((part) => (part.type === "text" ? part.text : ""))
-                .join(""),
-              failed: result.isError === true,
-            },
-            await at(api, context),
-          );
-          const add = [before?.add, ...(said?.add ?? [])].filter(
-            (text) => text !== undefined,
-          );
-          if (
-            add.length === 0 &&
-            said?.stop === undefined &&
-            said?.change === undefined
-          )
-            return undefined;
-          return {
-            ...result,
-            ...(said?.stop === undefined ? {} : { isError: true }),
-            output: [
-              ...(said?.stop !== undefined
-                ? [{ type: "text" as const, text: said.stop }]
-                : typeof said?.change === "string"
-                  ? [{ type: "text" as const, text: said.change }]
-                  : (result.output ?? [])),
-              ...add.map((text) => ({
-                type: "text" as const,
-                text: `\n${text}`,
-              })),
-            ],
-          };
+          return hooks && lookedAt(hooks, call, result, api, context);
         },
       }),
       hook(GenerationTask, {
         onYield: async (answer, api, context) => {
           const hooks = hooksNow();
-          const id = Number(api.conversationId);
-          if (hooks === undefined || hooks.isHelper(id)) return undefined;
-          if (answer.stopReason === "error" || answer.stopReason === "aborted")
-            return undefined;
-          const said = await hooks.run(
-            "turn-end",
-            id,
-            {
-              text: answer.content
-                .map((part) => (part.type === "text" ? part.text : ""))
-                .join(""),
-            },
-            await at(api, context),
-          );
-          if (said === undefined || said.add.length === 0) return undefined;
-          if ((await sentBack(api, context)) >= MOST_SENT_BACK)
-            return undefined;
-          return {
-            kind: "continue",
-            continue: hookNotice(said.add.join("\n\n")),
-          };
+          return hooks && goesOn(hooks, answer, api, context);
         },
       }),
       hook(CompactionTask, {
         beforeCompact: async ({ reason }, api, context) => {
-          // Without this summary the next request would not fit: no hook can hold it up.
-          if (reason === "overflow") return undefined;
-          const said = await hooksNow()?.run(
-            "before-summary",
-            Number(api.conversationId),
-            { text: reason },
-            await at(api, context),
-          );
-          return said?.stop === undefined ? undefined : { kind: "decline" };
+          const hooks = hooksNow();
+          return hooks && holdsUp(hooks, reason, api, context);
         },
       }),
     ],
   });
+}
+
+/** Whether a call may run, as the hooks say, and with which arguments. What they ask, the owner answers on a card. */
+async function mayRun(
+  hooks: OwnerHooks,
+  call: ToolHookCall,
+  api: HookApi,
+  context: Context,
+): Promise<Awaited<ReturnType<ToolHooks["beforeTool"]>>> {
+  const id = Number(api.conversationId);
+  let decided = await api.memo<Decided>(MEMO, context);
+  if (decided === undefined) {
+    const said = await beforeCall(hooks, id, call, api, context);
+    if (said === undefined) return undefined;
+    decided = await api.memo<Decided>(MEMO, said, context);
+  }
+  if (decided.stop !== undefined) return { block: decided.stop };
+  const changed =
+    decided.arguments === undefined
+      ? undefined
+      : { arguments: decided.arguments };
+  const { ask } = decided;
+  if (ask === undefined) return changed;
+  if (hooks.isHelper(id))
+    return {
+      block: `${ask}\nThis needs the person's yes, and a helper cannot ask them: say so in your report.`,
+    };
+  const state = await api.readSignal(AskSignal, HOOK_SIGNAL, context);
+  if (state === undefined) {
+    hooks.asks(id, call.id, question(call.name, ask));
+    return { sleep: { signals: [AskSignal.key(HOOK_SIGNAL)] } };
+  }
+  if (
+    state.kind === "value" &&
+    state.value.outcome === "answered" &&
+    state.value.value === true
+  )
+    return changed;
+  const note =
+    state.kind === "value" && state.value.note !== undefined
+      ? ` Their note: ${state.value.note}`
+      : "";
+  return {
+    block: `${ask}\n${state.kind === "value" && state.value.outcome === "discuss" ? "The person wrote in the chat instead of answering: end your turn and read it." : `The person said no: do not do this another way.${note}`}`,
+  };
+}
+
+/** The result of a call, with what the hooks add to it or put in its place. */
+async function lookedAt(
+  hooks: OwnerHooks,
+  call: ToolHookCall,
+  result: ToolExecutionResult,
+  api: HookApi,
+  context: Context,
+): Promise<ToolExecutionResult | undefined> {
+  // A call that was held back or cut off has nothing to look at.
+  if (result.diagnostics?.some(({ code }) => NOT_RUN.has(code ?? "")))
+    return undefined;
+  const before = await api.memo<Decided>(MEMO, context);
+  const said = await hooks.run(
+    "after-tool",
+    Number(api.conversationId),
+    {
+      tool: call.name,
+      arguments: shownAlone(call.name, call.arguments),
+      result: (result.output ?? [])
+        .map((part) => (part.type === "text" ? part.text : ""))
+        .join(""),
+      failed: result.isError === true,
+    },
+    await at(api, context),
+  );
+  const add = [before?.add, ...(said?.add ?? [])].filter(
+    (text) => text !== undefined,
+  );
+  if (
+    add.length === 0 &&
+    said?.stop === undefined &&
+    said?.change === undefined
+  )
+    return undefined;
+  return {
+    ...result,
+    ...(said?.stop === undefined ? {} : { isError: true }),
+    output: [
+      ...(said?.stop !== undefined
+        ? [{ type: "text" as const, text: said.stop }]
+        : typeof said?.change === "string"
+          ? [{ type: "text" as const, text: said.change }]
+          : (result.output ?? [])),
+      ...add.map((text) => ({
+        type: "text" as const,
+        text: `\n${text}`,
+      })),
+    ],
+  };
+}
+
+/** Sends the agent back to work when the hooks have something to say to its answer. */
+async function goesOn(
+  hooks: OwnerHooks,
+  answer: AssistantMessage,
+  api: HookApi,
+  context: Context,
+): Promise<{ kind: "continue"; continue: string } | undefined> {
+  const id = Number(api.conversationId);
+  if (hooks.isHelper(id)) return undefined;
+  if (answer.stopReason === "error" || answer.stopReason === "aborted")
+    return undefined;
+  const said = await hooks.run(
+    "turn-end",
+    id,
+    {
+      text: answer.content
+        .map((part) => (part.type === "text" ? part.text : ""))
+        .join(""),
+    },
+    await at(api, context),
+  );
+  if (said === undefined || said.add.length === 0) return undefined;
+  if ((await sentBack(api, context)) >= MOST_SENT_BACK) return undefined;
+  return {
+    kind: "continue",
+    continue: hookNotice(said.add.join("\n\n")),
+  };
+}
+
+/** Whether the hooks hold up a summary. */
+async function holdsUp(
+  hooks: OwnerHooks,
+  reason: string,
+  api: HookApi,
+  context: Context,
+): Promise<{ kind: "decline" } | undefined> {
+  // Without this summary the next request would not fit: no hook can hold it up.
+  if (reason === "overflow") return undefined;
+  const said = await hooks.run(
+    "before-summary",
+    Number(api.conversationId),
+    { text: reason },
+    await at(api, context),
+  );
+  return said?.stop === undefined ? undefined : { kind: "decline" };
 }
 
 async function at(api: HookApi, context: Context) {
