@@ -3,7 +3,7 @@
 // (Codex) sign-in's text verbosity. Every other provider's body is left as it is, so a switch can never break one.
 
 import { baseProvider } from "@workstation/protocol";
-import type { ModelOptionValues } from "../../conversation/workspace.ts";
+import type { ModelOptionValues } from "../../conversation/workspace/workspace.ts";
 import { defineExtension, GenerationTask, hook } from "../engine/durable.ts";
 
 /**

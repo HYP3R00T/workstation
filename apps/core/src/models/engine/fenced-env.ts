@@ -1,5 +1,5 @@
 // The files and the shell an agent's tools work with: Durable's own, with commands inside the fence and Core's keys and
-// records out of reach (../fence). Each file is opened and checked here, and Durable then works on what is open, so a
+// records out of reach (safety/fence). Each file is opened and checked here, and Durable then works on what is open, so a
 // link that changes in between leads nowhere else.
 import { lstat, mkdir, mkdtemp } from "node:fs/promises";
 import { homedir } from "node:os";

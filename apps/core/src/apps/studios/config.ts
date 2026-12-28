@@ -9,7 +9,7 @@ import { RequestError } from "../../base/shared/errors.ts";
 import { given } from "../../base/shared/given.ts";
 import { writePrivateFile } from "../../base/storage/home.ts";
 import { readOrSetAside } from "../../base/storage/json-file.ts";
-import type { Source } from "./link.ts";
+import type { Source } from "./add-ons/link.ts";
 
 /** What a newer version keeps there stays, for when it is back. */
 const Stored = z.looseObject({

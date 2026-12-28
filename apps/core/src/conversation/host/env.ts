@@ -20,6 +20,7 @@ import type { ImageProcessor } from "../../models/engine/durable-tools.ts";
 import type { BackgroundChoice } from "../../models/providers/background.ts";
 import type { ExtraModelChoice } from "../../models/providers/extra-models.ts";
 import type { Spending } from "../../models/usage/spending.ts";
+import type { SearchIndex } from "../messages/search-index.ts";
 import {
   type ConversationOptions,
   DEFAULT_RUN,
@@ -29,8 +30,7 @@ import {
   type RunDefaults,
   type WorkerLimits,
 } from "../options.ts";
-import type { SearchIndex } from "../search.ts";
-import type { WorkspaceState } from "../workspace.ts";
+import type { WorkspaceState } from "../workspace/workspace.ts";
 import type { HostParts } from "./parts.ts";
 
 export type HostEnv = {

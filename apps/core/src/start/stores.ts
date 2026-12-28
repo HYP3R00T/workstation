@@ -13,7 +13,7 @@ import {
 } from "../base/storage/home.ts";
 import { openDataFolder } from "../base/storage/layout.ts";
 import { acquireLock } from "../base/storage/lock.ts";
-import { ActivityLog } from "../conversation/activity-log.ts";
+import { ActivityLog } from "../conversation/usage/activity-log.ts";
 import type { CoreOptions } from "../core-types.ts";
 import type { Closing } from "./closing.ts";
 

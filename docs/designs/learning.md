@@ -1,6 +1,6 @@
 # Learning
 
-How Workstation gets better at working with its owner, and how the owner stays in charge of it. The code is `conversation/learning.ts`, and `host/work-review.ts`, `host/memory-review.ts` and `host/proposals.ts` beside it. Its switches are in Preferences, Conversations.
+How Workstation gets better at working with its owner, and how the owner stays in charge of it. The code is `conversation/learning/learning.ts`, and `work-review.ts`, `memory-review.ts` and `proposals.ts` beside it. Its switches are in Preferences, Conversations.
 
 ## What it does
 

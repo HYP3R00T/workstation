@@ -35,7 +35,7 @@ export const TaskSuggestion = TaskItem.pick({
 
 export type TaskSuggestion = z.infer<typeof TaskSuggestion>;
 
-/** What a small model makes of the day, once a day (conversation/host/daily-brief.ts). */
+/** What a small model makes of the day, once a day (conversation/coordinators/daily-brief.ts). */
 export const DailyBrief = z.object({
   at: z.number(),
   /** The keys of what needs the owner, as Home has them, best first. */

@@ -2,7 +2,7 @@
 import type { Logger } from "../../base/logging/logger.ts";
 import type { PreferencesStore } from "../../base/preferences/store.ts";
 import type { Home } from "../../base/storage/home.ts";
-import type { ActivityLog } from "../../conversation/activity-log.ts";
+import type { ActivityLog } from "../../conversation/usage/activity-log.ts";
 import type { ProviderHost } from "../providers/host.ts";
 import { Spending } from "./spending.ts";
 import { Subscriptions, type SubscriptionsOptions } from "./subscriptions.ts";

@@ -4,7 +4,7 @@ import {
   mediaTools,
   scheduling,
 } from "../agent/builtins/kernel.ts";
-import { firstRoots } from "../apps/studios/brings.ts";
+import { firstRoots } from "../apps/studios/exchange/brings.ts";
 import { inBackground } from "../base/shared/in-background.ts";
 import { followed } from "../conversation/followed.ts";
 import { ConversationHost } from "../conversation/host.ts";

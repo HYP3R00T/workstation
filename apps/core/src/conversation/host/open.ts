@@ -13,7 +13,7 @@ import { movedPaths } from "../../base/storage/layout.ts";
 import {
   claudeExtension,
   claudeStepGroup,
-} from "../../models/claude-code/extension.ts";
+} from "../../models/claude-code/session/extension.ts";
 import { CodemodeSandbox } from "../../models/engine/codemode-sandbox.ts";
 import {
   createRegistry,
@@ -31,23 +31,23 @@ import { FencedEnv } from "../../models/engine/fenced-env.ts";
 import { longerCacheExtension } from "../../models/providers/longer-cache.ts";
 import { providerOptionsExtension } from "../../models/providers/provider-options.ts";
 import { createStubToolGroup } from "../../models/scripted/tools.ts";
+import { SIDE_LACKS } from "../abilities/tool-switches.ts";
+import { changePoints } from "../changes/changes.ts";
+import { claudeOps } from "../claude-code/claude-ops.ts";
+import { hookPoints } from "../hooks/hook-points.ts";
+import { habitPoints } from "../learning/habits.ts";
 import { type ConversationOptions, DEFAULT_RUN } from "../options.ts";
+import { recordPoints } from "../runs/recording.ts";
+import { withSummaryModel } from "../runs/summaries.ts";
+import { spendingPoints } from "../usage/spending.ts";
 import {
   fromStored,
   store,
   WorkspaceDoc,
   type WorkspaceState,
-} from "../workspace.ts";
-import { changePoints } from "./changes.ts";
-import { claudeOps } from "./claude-ops.ts";
-import { habitPoints } from "./habits.ts";
-import { hookPoints } from "./hook-points.ts";
+} from "../workspace/workspace.ts";
 import { context } from "./part.ts";
 import type { HostParts } from "./parts.ts";
-import { recordPoints } from "./recording.ts";
-import { spendingPoints } from "./spending.ts";
-import { withSummaryModel } from "./summaries.ts";
-import { SIDE_LACKS } from "./tool-switches.ts";
 
 /** The storage was written by a newer Pi Durable than this Core runs. Durable cannot read it, so Core stops. */
 export class StorageTooNew extends Error {

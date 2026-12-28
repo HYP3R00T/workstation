@@ -1,7 +1,7 @@
 // The skills that ship with Workstation can all be used, and the prompt's list shows their descriptions whole.
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { BASE } from "../../conversation/instruction-text.ts";
+import { BASE } from "../../conversation/instructions/instruction-text.ts";
 import { listingLine } from "./scan.ts";
 import { SkillService } from "./service.ts";
 

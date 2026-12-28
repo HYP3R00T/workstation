@@ -11,9 +11,9 @@ import { RequestError } from "../../base/shared/errors.ts";
 import { given } from "../../base/shared/given.ts";
 import type { Plugin as Installed } from "../../base/shared/plugins.ts";
 import { keepKeysIn } from "../../safety/fence/guard.ts";
-import type { ClaudeAccounts } from "./accounts.ts";
-import { type ClaudeHooks, hooksIn } from "./own-hooks.ts";
-import { askPlan } from "./plan-use.ts";
+import type { ClaudeAccounts } from "./accounts/accounts.ts";
+import { askPlan } from "./accounts/plan-use.ts";
+import { type ClaudeHooks, hooksIn } from "./own-things/own-hooks.ts";
 
 /** How long what it said about itself counts. */
 const FRESH_MS = 60_000;

@@ -1,8 +1,8 @@
 // The `studios` tool's part for add-ons from a link: the agent looks, the person sees on a card what it holds and asks
-// for, or what an update changes, and only what they saw is put in place (apps/studios/add-ons.ts).
+// for, or what an update changes, and only what they saw is put in place (apps/studios/add-ons/add-ons.ts).
 import type { AddOnLook, StudioInfo } from "@workstation/protocol";
 import { STUDIO_PARTS } from "@workstation/protocol";
-import type { AddOns } from "../../../apps/studios/add-ons.ts";
+import type { AddOns } from "../../../apps/studios/add-ons/add-ons.ts";
 import { RequestError } from "../../../base/shared/errors.ts";
 import type { Context } from "../../../models/engine/chord-context.ts";
 import type { ToolExecutionApi } from "../../../models/engine/durable.ts";

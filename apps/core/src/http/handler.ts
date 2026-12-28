@@ -41,7 +41,7 @@ import type { ConversationHost } from "../conversation/host.ts";
 import type { Backups } from "../install/running/backups.ts";
 import type { LoginStart } from "../install/running/login-start.ts";
 import type { Updates } from "../install/running/updates.ts";
-import type { ClaudeConnections } from "../models/claude-code/connections.ts";
+import type { ClaudeConnections } from "../models/claude-code/connections/connections.ts";
 import type { ClaudeProgram } from "../models/claude-code/program.ts";
 import type { Media } from "../models/media/media.ts";
 import type { BackgroundChoice } from "../models/providers/background.ts";

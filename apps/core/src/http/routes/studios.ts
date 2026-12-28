@@ -14,8 +14,8 @@ import {
   type StudioWeb,
   UndoStudio,
 } from "@workstation/protocol";
+import { SeveralAddOns } from "../../apps/studios/add-ons/link.ts";
 import type { StudioHost } from "../../apps/studios/host.ts";
-import { SeveralAddOns } from "../../apps/studios/link.ts";
 import { RequestError } from "../../base/shared/errors.ts";
 import { given } from "../../base/shared/given.ts";
 import { staged } from "../../safety/fence/guard.ts";

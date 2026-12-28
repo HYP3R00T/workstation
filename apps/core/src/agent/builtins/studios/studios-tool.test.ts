@@ -22,7 +22,7 @@ import type {
   Workspace,
 } from "@workstation/protocol";
 import { afterAll, beforeAll, test } from "vitest";
-import { studioId } from "../../../apps/studios/create.ts";
+import { studioId } from "../../../apps/studios/folders/create.ts";
 import { silentLogger } from "../../../base/logging/logger.ts";
 import { type RunningCore, startCore } from "../../../core.ts";
 import { allItems, client, signIn, until } from "../../../testing/helpers.ts";

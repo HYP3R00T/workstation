@@ -1,4 +1,4 @@
-// What agents and studios may use of the computer (../../fence/room.ts), for Athena. One project or studio she changes
+// What agents and studios may use of the computer (safety/fence/room.ts), for Athena. One project or studio she changes
 // herself, within what all have together. The computer's own numbers and the switch are the person's, so that no agent
 // lifts its own ceiling: those she proposes on a card. So is a change of what the person chose for one.
 import { cpus, totalmem } from "node:os";

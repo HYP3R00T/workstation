@@ -16,7 +16,7 @@ import { parseFrontmatter, truthy } from "../../base/shared/frontmatter.ts";
 import { given } from "../../base/shared/given.ts";
 import { ownerPlaces, projectPlaces } from "../../base/shared/places.ts";
 import { type Plugin, partName, partsOf } from "../../base/shared/plugins.ts";
-import { startsPrograms } from "../../models/claude-code/starts-programs.ts";
+import { startsPrograms } from "../../models/claude-code/own-things/starts-programs.ts";
 import { readOpen } from "../../safety/fence/guard.ts";
 
 /** A root to look in. */
@@ -55,7 +55,7 @@ export function groupOf(root: Pick<RootSpec, "label" | "scope">): SkillGroup {
 /** A found skill, with the folder it lives in. */
 export type FoundSkill = SkillInfo & {
   dir: string;
-  /** Its text has commands Claude Code would run by itself, outside the fence (models/claude-code/own-skills.ts). */
+  /** Its text has commands Claude Code would run by itself, outside the fence (models/claude-code/own-things/own-skills.ts). */
   startsPrograms?: boolean;
 };
 

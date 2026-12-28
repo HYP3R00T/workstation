@@ -1,6 +1,6 @@
 // Who waits for what, while Core runs. A waiting call is parked in Durable and holds nothing; this wakes it when a
 // command ends, a path changes or a message arrives. Nothing here is stored: when Core starts, every waiting call is
-// woken once to look for itself, and arms its wait again (conversation/host/commands.ts).
+// woken once to look for itself, and arms its wait again (conversation/runs/commands.ts).
 import { createHash } from "node:crypto";
 import type { Dirent } from "node:fs";
 import { readdir, stat } from "node:fs/promises";

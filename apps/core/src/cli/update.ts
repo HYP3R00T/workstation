@@ -5,7 +5,7 @@
 //   node apps/core/src/cli/update.ts [commit | branch | back] [--release <version>] [--data] [--json] [--home <machine folder>] [--work <ledger row>]
 //
 // Each run appends one JSON line to `<home>/core/updates.jsonl` and prints it. One update runs at a time. With --work it
-// also notes there that it began: Core tells the agent that asked how it ended (conversation/merge-recovery.ts).
+// also notes there that it began: Core tells the agent that asked how it ended (conversation/workers/merge-recovery.ts).
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";

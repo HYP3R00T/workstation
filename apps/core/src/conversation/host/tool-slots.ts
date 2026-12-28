@@ -35,7 +35,7 @@ import {
   projectOf,
   type StoredConversation,
   workerDraft,
-} from "../workspace.ts";
+} from "../workspace/workspace.ts";
 import { ownerFolder } from "./env.ts";
 
 export function connectTools(

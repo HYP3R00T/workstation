@@ -116,9 +116,54 @@ Beside them are `main.ts`, which runs Core, `core.ts`, which lists the steps of 
 | `widgets/`   | Where widgets sit, and the owner's own ones with their data and commands |
 | `artifacts/` | Pages agents made to look at, and their versions ([Artifacts](artifacts.md)) |
 
-### `conversation/` and `http/`
+### `conversation/`
 
-`conversation/host/` has one file per thing the host does, and `host.ts` joins them. `http/` has the router, and in `routes/` one file of routes per topic.
+`host.ts` is the way in: it joins the pieces, one per topic. A piece reaches the others through `host`.
+
+| Folder          | What is in it                                                                                                 |
+| --------------- | ------------------------------------------------------------------------------------------------------------- |
+| `host/`         | What the pieces stand on: opening Durable and the tools, the workspace record, what the tools get from here   |
+| `workspace/`    | Projects, sections and conversations: made, moved, archived, deleted; their folders and switches              |
+| `messages/`     | Sending, the live stream a client follows, search, and a conversation as a document                          |
+| `runs/`         | An answer while it runs: what it runs with, its models, its record, summaries, and stopping everything        |
+| `questions/`    | Questions for the owner, and the Inbox                                                                       |
+| `workers/`      | Work handed out: the ledger, the workers' folders and turns, their reports and grades, and merges             |
+| `coordinators/` | Athena and the projects' Leads: their files, notes and briefing, and the daily brief                          |
+| `instructions/` | What an agent is told, layer by layer, and the preview of it                                                  |
+| `abilities/`    | Skills, agents and tools as the owner manages them: found, switched, written; becoming an agent with `#name`  |
+| `hooks/`        | The owner's hooks at their moments ([Hooks](hooks.md))                                                        |
+| `learning/`     | What past work shows: habits, reviews, and the changes they suggest ([Learning](learning.md))                 |
+| `changes/`      | Undo for files agents changed, the history of what shapes the agents, versions of the owner's folder          |
+| `usage/`        | What answers cost, work at a spending limit, and the Activity page's log                                      |
+| `claude-code/`  | What Claude Code is told of the conversations it runs                                                         |
+
+### The folders of `studios/` and `claude-code/`
+
+In `apps/studios/`, `host.ts` is the loader and `studio.ts` one studio.
+
+| Folder      | What is in it                                                                                      |
+| ----------- | -------------------------------------------------------------------------------------------------- |
+| `folders/`  | Where studios are: finding, adding and making one, save points, and its data as a file              |
+| `build/`    | Making its screens, pages, styles and widgets ready to show                                         |
+| `process/`  | Its own process, from Core's side: starting it, calling it, letting it rest                         |
+| `inside/`   | What runs in that process: its jobs, database and undo                                              |
+| `exchange/` | What it asks for, brings, offers to agents and shares with other studios                            |
+| `add-ons/`  | Add-ons from a link, and sharing one's own                                                          |
+| `template/` | What a new studio starts as                                                                         |
+
+In `models/claude-code/`, `claude-code.ts` is the provider and `program.ts` the installed `claude`.
+
+| Folder         | What is in it                                                                                     |
+| -------------- | ------------------------------------------------------------------------------------------------- |
+| `session/`     | One running Claude Code: its start, messages, steps and tools, and going on with a saved one       |
+| `helpers/`     | Its helpers: what they are, did and spent                                                          |
+| `connections/` | Its MCP servers and connectors: listing, adding and signing in                                     |
+| `accounts/`    | The accounts, and what is used of each plan                                                        |
+| `own-things/`  | The owner's own hooks, skills and plugins                                                          |
+
+### `http/`
+
+The router, and in `routes/` one file of routes per topic.
 
 ## The web app
 

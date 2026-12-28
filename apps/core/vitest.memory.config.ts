@@ -9,7 +9,7 @@ export default defineConfig({
     root: import.meta.dirname,
     include: [
       "src/safety/fence/hold.test.ts",
-      "src/apps/studios/process.test.ts",
+      "src/apps/studios/process/process.test.ts",
     ],
     env: { WORKSTATION_FIND_CLAUDE: "0" },
     tags: [{ name: "fills-memory" }],

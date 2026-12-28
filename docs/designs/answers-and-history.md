@@ -6,7 +6,7 @@ Both are in Core's own folder, `~/.workstation/core/`, which no agent can reach 
 
 ## A row for each answer
 
-The table `answers` in `record.sqlite`, beside the record of what ran (`base/storage/answers.ts`, written by `conversation/host/answers.ts` when `runs.ts` sees an answer end). A row says:
+The table `answers` in `record.sqlite`, beside the record of what ran (`base/storage/answers.ts`, written by `conversation/usage/answers.ts` when `runs.ts` sees an answer end). A row says:
 
 - which conversation, its project's id and name at that time, whether it was Athena, a coordinator, a worker, a helper or a plain conversation, what started it, and who asked;
 - the model it was set to and its thinking, the agent it had become, and which Workstation ran it: a release's version, a commit, or `source`;
@@ -27,7 +27,7 @@ A row is about 1 KB, so 25 answers a day make some 10 MB a year. After 100,000 r
 
 Athena should be able to say why something failed, what would have helped, whether a question was worth asking, and which of Workstation's limits cost more than they protect. So these are kept too, in the same file, and the `trace` tool reads them. It only reads: no agent changes a line, and nothing here opens a guard.
 
-- **Why a step failed.** A line of the record ([Safety](safety.md)) for a step that failed, was refused or was stopped has the end of what it said, up to 3,000 characters. Where a guard was in the way the line names it (`heldBy`): the fence, the sandbox, the project's network, a switch, a hook, the person's no. That is told from the guard's own words (`conversation/host/held-by.ts`), also where the command itself ended well.
+- **Why a step failed.** A line of the record ([Safety](safety.md)) for a step that failed, was refused or was stopped has the end of what it said, up to 3,000 characters. Where a guard was in the way the line names it (`heldBy`): the fence, the sandbox, the project's network, a switch, a hook, the person's no. That is told from the guard's own words (`conversation/runs/held-by.ts`), also where the command itself ended well.
 - **Steps of helpers inside Claude Code** are lines as well, with the helper's name, from the hooks Claude Code asks before and after each step. Learning does not count them, so its numbers from before stay comparable.
 - **Each question to the owner** (`base/storage/asked.ts`): the title, the message, the choices with their reasons, the answer, the note, and when it was asked and settled. One that was never answered or was answered in the chat is there too. The workspace itself keeps only the newest 50 settled ones, for the cards. Those were taken over when this began, without their notes. What is typed for a secret is never in it.
 - **Core's own warnings**, such as a hook that threw. Clearing them in Activity takes them from view, not from here.
@@ -40,13 +40,13 @@ What this leaves open: only what was tried is known. A tool an agent was never g
 
 ## Helpers inside Claude Code
 
-Claude Code's output tells only what the conversation itself spent. Each of its helpers has a session file of its own beside the conversation's, where every answer has its numbers (`models/claude-code/helper-usage.ts`). When an answer ends, Core reads the files that grew, adds what is new to the conversation's own usage under the model that spent it, and remembers in the table `helpers` how far it got, so nothing counts twice. The same tokens count toward the subscription.
+Claude Code's output tells only what the conversation itself spent. Each of its helpers has a session file of its own beside the conversation's, where every answer has its numbers (`models/claude-code/helpers/helper-usage.ts`). When an answer ends, Core reads the files that grew, adds what is new to the conversation's own usage under the model that spent it, and remembers in the table `helpers` how far it got, so nothing counts twice. The same tokens count toward the subscription.
 
 Helpers count from the day a Workstation with this first ran, not before: their earlier tokens belong to days that are over. That day has `helpersFrom` in `GET /api/usage/days` when days before it were counted and a helper has spent something since. The Usage page and the Home widget say it there, so that the jump is not taken for a rise.
 
 ## History
 
-`history/` is a git repository of plain files (`base/storage/history.ts`, filled by `conversation/host/history.ts`):
+`history/` is a git repository of plain files (`base/storage/history.ts`, filled by `conversation/changes/history.ts`):
 
 | Path                          | Holds                                                                                                   |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------- |

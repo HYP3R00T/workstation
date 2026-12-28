@@ -6,10 +6,15 @@ import type {
   Model,
   SimpleStreamOptions,
 } from "../engine/ai.ts";
-import { cameTo } from "./notes.ts";
 import type { ClaudeProgram } from "./program.ts";
-import { type Block, blocksOf, type Input, type Request } from "./request.ts";
-import { neverRan, type StepResult } from "./transcript.ts";
+import { cameTo } from "./session/notes.ts";
+import {
+  type Block,
+  blocksOf,
+  type Input,
+  type Request,
+} from "./session/request.ts";
+import { neverRan, type StepResult } from "./session/transcript.ts";
 
 export type Options = {
   folder: string;

@@ -7,7 +7,6 @@ import type {
   Workspace,
 } from "@workstation/protocol";
 import { WorkspaceError } from "../../base/shared/workspace-error.ts";
-import { workstationRoot } from "../folders.ts";
 import {
   projectOf,
   type StoredConversation,
@@ -15,7 +14,8 @@ import {
   titleOf,
   WorkspaceDoc,
   type WorkspaceState,
-} from "../workspace.ts";
+} from "../workspace/workspace.ts";
+import { workstationRoot } from "../workspace/workstation-folder.ts";
 import { context, HostPart } from "./part.ts";
 
 import type { HostParts } from "./parts.ts";

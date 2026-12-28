@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { MeaningSearch, Project } from "@workstation/protocol";
 import { afterAll, beforeAll, test } from "vitest";
-import { SearchIndex } from "../../conversation/search.ts";
+import { SearchIndex } from "../../conversation/messages/search-index.ts";
 import { until } from "../../testing/helpers.ts";
 import {
   type ScriptedCore,

@@ -5,15 +5,15 @@ import type { AdminMode } from "@workstation/protocol/settings";
 import type { Logger } from "../base/logging/logger.ts";
 import type { SecretStore } from "../base/secrets/store.ts";
 import type { StudioRoots } from "../base/shared/studio-roots.ts";
+import type { PlanWatch } from "../models/claude-code/accounts/plan-watch.ts";
 import type { ClaudeCode } from "../models/claude-code/claude-code.ts";
 import type { Mode } from "../models/claude-code/mode.ts";
-import type { PlanWatch } from "../models/claude-code/plan-watch.ts";
 import type { Models } from "../models/engine/ai.ts";
 import type { BackgroundChoice } from "../models/providers/background.ts";
 import type { ExtraModelChoice } from "../models/providers/extra-models.ts";
 import type { Spending } from "../models/usage/spending.ts";
-import type { ActivityLog } from "./activity-log.ts";
-import type { ExtraSettings } from "./harness-settings.ts";
+import type { ExtraSettings } from "./host/harness-settings.ts";
+import type { ActivityLog } from "./usage/activity-log.ts";
 
 /** Run settings every conversation follows unless it sets its own: the machine's Preferences, read at each use. */
 export type RunDefaults = {
@@ -57,7 +57,7 @@ export const NO_WORKER_LIMITS: WorkerLimits = {
   tokens: 0,
 };
 
-/** What an agent is held to without being told, see host/habits.ts. */
+/** What an agent is held to without being told, see learning/habits.ts. */
 export type HabitSwitches = {
   promises: boolean;
   corrections: boolean;

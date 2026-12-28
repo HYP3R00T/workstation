@@ -22,7 +22,7 @@ Nothing asks before a tool runs. A tool that is on is allowed, and the agent ask
 
 ## The prompt
 
-Durable puts these sections first: the folder's `AGENTS.md` and `CLAUDE.md`, the skills list, the agents list, and a note on tools that are off. Then come the instructions, built by `instructionLayers` in `apps/core/src/conversation/instruction-layers.ts`:
+Durable puts these sections first: the folder's `AGENTS.md` and `CLAUDE.md`, the skills list, the agents list, and a note on tools that are off. Then come the instructions, built by `instructionLayers` in `apps/core/src/conversation/instructions/instruction-layers.ts`:
 
 1. **Base.** Workstation's own text, the same for everyone: what Workstation offers in one line per ability, how to work, and how to read a message. The longer text on each ability is the built-in skill `workstation`, read when needed.
 2. **Owner.** What to call them, and nothing else: how an agent talks and works is in its own instructions. Until 2026-12-25 there were traits, facts and a text for every agent; what was saved there moved to Athena's `persona.md` (`old-texts.ts`).
@@ -78,7 +78,7 @@ Core notices three things for the agents. Each has a switch in Preferences, Conv
 - The person corrects the same thing a second time, in the same project or outside every project: the agent offers a hook, a skill or a note for it.
 - The same tool call fails three times in a run: its result carries the earlier tries and tells the agent to find another way.
 
-The words are checked in code first (`conversation/habits.ts`). Only what that picks out is put to the decision model, or the background model in its place, and a no ends it. With no model to ask, words that plainly match are enough. So an ordinary turn costs no extra call, an offer costs one small call and one short answer, and the third habit never asks a model. None applies to helpers' answers, and none waits longer than ten seconds.
+The words are checked in code first (`conversation/learning/habit-checks.ts`). Only what that picks out is put to the decision model, or the background model in its place, and a no ends it. With no model to ask, words that plainly match are enough. So an ordinary turn costs no extra call, an offer costs one small call and one short answer, and the third habit never asks a model. None applies to helpers' answers, and none waits longer than ten seconds.
 
 ## The web
 
@@ -109,7 +109,7 @@ Both are good, and both can use the installed Chromium. We kept ours because it 
 
 ## Undo
 
-Core looks at the folder before and after each tool that can change files (`write`, `edit`, `bash`, `generate_image`; a tool group names its own in `changes`), so what a call changed is known whatever a command did. The card under an answer opens the list: each file's lines, undo for one or all, and do it again. The code is `computer/files/snapshots.ts`, `conversation/changes.ts` and `conversation/host/changes.ts`.
+Core looks at the folder before and after each tool that can change files (`write`, `edit`, `bash`, `generate_image`; a tool group names its own in `changes`), so what a call changed is known whatever a command did. The card under an answer opens the list: each file's lines, undo for one or all, and do it again. The code is `computer/files/snapshots.ts`, `conversation/changes/change-records.ts` and `conversation/changes/changes.ts`.
 
 - A folder's copies are in a git store of Workstation's own, `~/.workstation/restore/`, for two weeks. The project's repository, index and branches are never written, and a folder without git works too.
 - A file is put back only while it is exactly as the agent left it. One that someone changed since, or between two calls, stays, and the list says so. Something the person saves while a command is running cannot be told from the command's work, so nothing is undone before the list was shown, and an undo can itself be undone.
@@ -118,7 +118,7 @@ Core looks at the folder before and after each tool that can change files (`writ
 
 ## Stop everything
 
-Stop everything, in Activity's header and the palette, ends every answer, worker, background command, wait and open question at once (`host/stop-all.ts`), and goes on until nothing has run for a moment. Work handed to a project is set aside first, so nobody is woken to hear that it stopped. Schedules stay, and so does a merge under way, because half a merge is worse than a whole one.
+Stop everything, in Activity's header and the palette, ends every answer, worker, background command, wait and open question at once (`conversation/runs/stop-all.ts`), and goes on until nothing has run for a moment. Work handed to a project is set aside first, so nobody is woken to hear that it stopped. Schedules stay, and so does a merge under way, because half a merge is worse than a whole one.
 
 ## Agent files
 
@@ -163,7 +163,7 @@ A file in `tools/` is a tool: a few fields, its inputs and a script in bash, nod
 - **It can do what an agent's shell can**: it runs inside the same fence, in the conversation's folder, with the project's secrets by name. Its results are masked and cut as any tool's.
 - **A project's own tools are only in that project.** One with the name of the owner's takes its place there, once agreed to. A name of Workstation's own cannot be taken.
 
-The `make` tool writes, tests, moves and deletes skills, personas and tools (`host/making.ts`). A skill or persona is words and counts at once. The built-in skill `workstation` tells an agent which kind fits a wish.
+The `make` tool writes, tests, moves and deletes skills, personas and tools (`conversation/abilities/making.ts`). A skill or persona is words and counts at once. The built-in skill `workstation` tells an agent which kind fits a wish.
 
 ### Tools of several steps
 
@@ -241,7 +241,7 @@ A child runs on its parent's model and thinking level, unless `model`, `effort` 
 
 Workers of one agent can tell each other what the other needs to know with `message_worker`, which only workers have. The message joins the other's running work and shows in both conversations, marked as a colleague's. A worker that has finished or not started cannot be told anything, so nobody is woken with no one left to read the answer.
 
-Only so many children answer at once: 3 unless Preferences says otherwise, which leaves room on a machine with 15 GB when each runs tests or a build. The rest wait in the order they came, shown as Waiting its turn, and Stop ends one that waits. While limits are on, one also waits when memory is short ([Limits](limits.md)). A message to a child that already runs never waits. The owner can also limit the time and the tokens of one task, both off by default. A child stopped at a limit keeps its conversation, and its report says which limit it was (`conversation/host/worker-runs.ts`).
+Only so many children answer at once: 3 unless Preferences says otherwise, which leaves room on a machine with 15 GB when each runs tests or a build. The rest wait in the order they came, shown as Waiting its turn, and Stop ends one that waits. While limits are on, one also waits when memory is short ([Limits](limits.md)). A message to a child that already runs never waits. The owner can also limit the time and the tokens of one task, both off by default. A child stopped at a limit keeps its conversation, and its report says which limit it was (`conversation/workers/worker-runs.ts`).
 
 A child sees none of its parent's conversation, has the tools its parent's switches leave on for a worker, and cannot ask the owner or start agents of its own. Core checks a background worker's report against what the worker did before its parent sees it: a claim that something was committed, pushed or tested needs a matching command in its history. A report that fails goes back once with the reasons.
 

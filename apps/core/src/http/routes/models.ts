@@ -17,7 +17,7 @@ import {
   ThinkingChoice,
 } from "@workstation/protocol";
 import { RequestError } from "../../base/shared/errors.ts";
-import { changed } from "../../conversation/host/recording.ts";
+import { changed } from "../../conversation/runs/recording.ts";
 import { CLAUDE_CODE } from "../../models/claude-code/models.ts";
 import { prunePicker } from "../../models/providers/picker.ts";
 import { signedInAs } from "../../safety/auth/auth.ts";

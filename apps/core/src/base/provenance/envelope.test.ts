@@ -7,7 +7,7 @@ import {
   fromChild,
   fromParent,
 } from "../../agent/tools/agent/child.ts";
-import { MESSAGES_RULE } from "../../conversation/instruction-text.ts";
+import { MESSAGES_RULE } from "../../conversation/instructions/instruction-text.ts";
 import type { EntryRecord } from "../../models/engine/durable.ts";
 import { toItem, toLive, USER_ENTRY } from "../../models/engine/mapping.ts";
 import { athenaInstructions } from "../../testing/helpers.ts";

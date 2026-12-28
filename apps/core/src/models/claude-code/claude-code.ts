@@ -9,17 +9,21 @@ import {
   type Provider,
   type SimpleStreamOptions,
 } from "../engine/ai.ts";
-import { emptyAnswer, finish, follow, sayWhole } from "./answer.ts";
-import { ClaudeConnections } from "./connections.ts";
-import { Door } from "./door.ts";
-import { duringRound } from "./during-round.ts";
-import { type ClaudeOps, guardFor } from "./guard.ts";
-import { HelperViews } from "./helper-view.ts";
-import { NO_AGENTS } from "./helpers.ts";
-import { type Start, sameGround, signatureOf } from "./launch.ts";
-import { leftBehind } from "./left-behind.ts";
+import { ClaudeConnections } from "./connections/connections.ts";
+import { HelperViews } from "./helpers/helper-view.ts";
+import { NO_AGENTS } from "./helpers/helpers.ts";
 import { CLAUDE_CODE, effortOf, tellLimits } from "./models.ts";
-import { inputFrom } from "./names.ts";
+import { hooksFor } from "./own-things/own-hooks.ts";
+import { OwnSkills } from "./own-things/own-skills.ts";
+import type { ClaudeProgram } from "./program.ts";
+import { providerOf } from "./provider.ts";
+import { emptyAnswer, finish, follow, sayWhole } from "./session/answer.ts";
+import { Door } from "./session/door.ts";
+import { duringRound } from "./session/during-round.ts";
+import { type ClaudeOps, guardFor } from "./session/guard.ts";
+import { type Start, sameGround, signatureOf } from "./session/launch.ts";
+import { leftBehind } from "./session/left-behind.ts";
+import { inputFrom } from "./session/names.ts";
 import {
   CUT_OFF,
   cutOffWith,
@@ -29,13 +33,9 @@ import {
   TOOLS_LATER,
   toolNames,
   UNKNOWN_END,
-} from "./notes.ts";
-import { answerOnce } from "./one-shot.ts";
-import { hooksFor } from "./own-hooks.ts";
-import { OwnSkills } from "./own-skills.ts";
-import type { ClaudeProgram } from "./program.ts";
-import { providerOf } from "./provider.ts";
-import { besideClaude, failedIn } from "./reach.ts";
+} from "./session/notes.ts";
+import { answerOnce } from "./session/one-shot.ts";
+import { besideClaude, failedIn } from "./session/reach.ts";
 import {
   atLastAnswer,
   type Block,
@@ -51,16 +51,16 @@ import {
   readRequest,
   summaryFor,
   withdrawn,
-} from "./request.ts";
-import { type Saved, SavedSessions } from "./saved.ts";
-import { Session } from "./session.ts";
+} from "./session/request.ts";
+import { type Saved, SavedSessions } from "./session/saved.ts";
+import { Session } from "./session/session.ts";
 import {
   neverRan,
   readTranscript,
   type StepResult,
   textIn,
-} from "./transcript.ts";
-import type { Behind } from "./under-way.ts";
+} from "./session/transcript.ts";
+import type { Behind } from "./session/under-way.ts";
 import {
   type Options,
   type PictureBlock,

@@ -1,7 +1,7 @@
 // The newest errors of one studio, for the person or agent working on it. Kept while Core runs.
 
 import type { StudioProblem } from "@workstation/protocol";
-import { failureOf } from "./wire.ts";
+import { failureOf } from "./process/wire.ts";
 
 const KEEP = 20;
 /** Enough of a stack to find the place; the rest is Node's. */

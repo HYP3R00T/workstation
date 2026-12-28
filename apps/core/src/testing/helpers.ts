@@ -7,11 +7,11 @@ import type {
   ServerEvent,
   Workspace,
 } from "@workstation/protocol";
-import { instructionsFor } from "../conversation/instruction-layers.ts";
+import { instructionsFor } from "../conversation/instructions/instruction-layers.ts";
 import {
   DEFAULT_PROFILE,
   type WorkspaceState,
-} from "../conversation/workspace.ts";
+} from "../conversation/workspace/workspace.ts";
 import { FINDS } from "../models/scripted/answers.ts";
 import type { OwnClient } from "../safety/auth/auth.ts";
 

@@ -42,9 +42,9 @@ import {
   signIn,
   until,
 } from "../../testing/helpers.ts";
-import type { HelperAgent } from "./helpers.ts";
+import type { HelperAgent } from "./helpers/helpers.ts";
 import { limitHeaders } from "./models.ts";
-import { askOnce } from "./one-shot.ts";
+import { askOnce } from "./session/one-shot.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "ws-claude-"));
 const account = join(folder, "account");

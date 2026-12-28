@@ -15,8 +15,8 @@ import {
   type Decider,
   decide,
 } from "../../models/providers/decisions.ts";
-import { replaced } from "../edits.ts";
-import { titleFrom } from "../workspace.ts";
+import { replaced } from "../workspace/edits.ts";
+import { titleFrom } from "../workspace/workspace.ts";
 import { context, HostPart } from "./part.ts";
 
 /** How much of the first message is read for a title: enough to know the subject, and cheap. */

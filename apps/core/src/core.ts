@@ -1,6 +1,6 @@
 // Starts Core, step by step, and stops it the other way round. Each step is a file in start/.
 import { scheduling } from "./agent/builtins/kernel.ts";
-import { sweepArchives } from "./conversation/archive-sweep.ts";
+import { sweepArchives } from "./conversation/workspace/archive-sweep.ts";
 import type { CoreOptions, RunningCore } from "./core-types.ts";
 import { openAddress, planAddress } from "./start/address.ts";
 import { openAgents } from "./start/agents.ts";

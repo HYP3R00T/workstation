@@ -2,7 +2,7 @@
 import type { Logger } from "../../base/logging/logger.ts";
 import type { PreferencesStore } from "../../base/preferences/store.ts";
 import { inBackground } from "../../base/shared/in-background.ts";
-import { ClaudeAccounts } from "./accounts.ts";
+import { ClaudeAccounts } from "./accounts/accounts.ts";
 import { ClaudeCode } from "./claude-code.ts";
 import { Mode } from "./mode.ts";
 import { ClaudeProgram, cleanEnv } from "./program.ts";

@@ -10,14 +10,14 @@ import {
   controlsFor,
   withProviderOptions,
 } from "../models/providers/provider-options.ts";
+import { reserveFor } from "./runs/run-config.ts";
 import {
   folderName,
   makeConversationFolder,
   makeProjectFolder,
   removeConversationFolder,
   workstationRoot,
-} from "./folders.ts";
-import { reserveFor } from "./host/run-config.ts";
+} from "./workspace/workstation-folder.ts";
 
 test("Fast asks OpenAI for priority, answer length sets Codex verbosity, others are left alone", () => {
   const openai = { provider: "openai", api: "openai-responses" };

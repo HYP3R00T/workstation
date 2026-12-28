@@ -84,7 +84,7 @@ Secrets are in a command's environment and are taken out of what the model reads
 
 ## Agents by name
 
-The agents switched on for a conversation are helpers Claude Code can start (`conversation/host/claude-agents.ts`), so `#name` with `mode: ask`, a skill that names an agent, and a choice from its description all run that agent. They are given in a file at the start (`--agents`), and Claude Code lists them with its Agent tool.
+The agents switched on for a conversation are helpers Claude Code can start (`conversation/claude-code/claude-agents.ts`), so `#name` with `mode: ask`, a skill that names an agent, and a choice from its description all run that agent. They are given in a file at the start (`--agents`), and Claude Code lists them with its Agent tool.
 
 - **Its own instructions.** Those of a worker in the same place, playing the role in its file, as on pi. Memory and the project's status are left out: they would go stale in a file that is read once. It starts fresh, with only the task it is given.
 - **Its tools** are those its file names, as far as a helper has them here. One that is missing is named in its instructions, for its report. Without `tools:` it has what every helper has. One that names `Agent` may start others, where the conversation itself may. On pi a helper never starts others.

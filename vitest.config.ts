@@ -58,7 +58,7 @@ export default defineConfig({
           env,
           root: at("apps/core"),
           include: ["{src,live}/**/*.test.ts"],
-          // Tests that a new studio starts with: src/apps/studios/template.test.ts runs them, as its maker does.
+          // Tests that a new studio starts with: src/apps/studios/folders/template.test.ts runs them, as its maker does.
           exclude: ["src/apps/studios/template/**", ...LONG],
         },
       },

@@ -10,7 +10,7 @@ const ROOT = import.meta.dirname;
 const MAX_LINES = 600;
 /** Long because they are one list or drawing, or come from shadcn as they are. */
 const LONG = new Set([
-  "apps/core/src/conversation/channel.ts",
+  "apps/core/src/conversation/messages/channel.ts",
   "apps/web/src/features/gallery/examples.tsx",
   "apps/web/src/features/home/pixel-city.ts",
   "packages/protocol/src/settings.ts",

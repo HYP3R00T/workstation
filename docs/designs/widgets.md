@@ -65,7 +65,7 @@ Widgets were HTML files until Workstation 0.2. Core no longer reads those and le
 
 ## A studio's file
 
-A widget in `studio.json` with a `file`, such as `widgets/open.astro`, is the same kind of component, compiled and shown in the same way (`apps/studios/widget-files.ts`). What it is stands in `studio.json`. `widget.read("/items")` reads the studio's own route, and one that starts with `/api/` reads Workstation. An answer goes to the studio's route `POST /widgets/<id>`, not to a conversation. It takes no command and no data file: its studio has both.
+A widget in `studio.json` with a `file`, such as `widgets/open.astro`, is the same kind of component, compiled and shown in the same way (`apps/studios/build/widget-files.ts`). What it is stands in `studio.json`. `widget.read("/items")` reads the studio's own route, and one that starts with `/api/` reads Workstation. An answer goes to the studio's route `POST /widgets/<id>`, not to a conversation. It takes no command and no data file: its studio has both.
 
 It costs less than one the web part draws. That one says every five minutes that someone looks, so a widget on Home would keep its studio's process for as long as Home shows. This one reads when it opens and when the studio says that its data changed, and otherwise lets it rest.
 

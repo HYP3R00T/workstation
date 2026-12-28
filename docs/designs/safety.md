@@ -150,7 +150,7 @@ pi has `pi-env`, which puts a conversation's whole environment on another comput
 
 ## A studio
 
-A studio's process runs in a sandbox of its own, made from what its `studio.json` asks for (`apps/studios/asks.ts`). It is stricter than a project's: of the owner's home folder only these are there.
+A studio's process runs in a sandbox of its own, made from what its `studio.json` asks for (`apps/studios/exchange/asks.ts`). It is stricter than a project's: of the owner's home folder only these are there.
 
 - **Its own code** to read, and its data folder to change. Core builds its code elsewhere, where a link the studio plants cannot lead Core's writing.
 - **The folders it named**, to read or to change.
@@ -202,7 +202,7 @@ An agent that needs something switched on, or a password or key, asks on a card,
 Limits in Preferences, Models & providers hold what models cost: dollars per day and per month for paid keys, and the share of a subscription after which work without the owner stops. All are off until the owner sets them, and no agent can change them.
 
 - **One meter.** `models/usage/spending.ts` wraps the models once, so conversations, helpers, summaries, pictures, decisions and what studios ask all count.
-- **Work waits, nothing fails.** Each request of a conversation asks first (`conversation/host/spending.ts`). At a limit it waits until the limit starts over, is raised, or the owner lets it go on. The Inbox and the conversation say so. What Core and studios ask on their own is turned away, and so is a picture or a decision.
+- **Work waits, nothing fails.** Each request of a conversation asks first (`conversation/usage/spending.ts`). At a limit it waits until the limit starts over, is raised, or the owner lets it go on. The Inbox and the conversation say so. What Core and studios ask on their own is turned away, and so is a picture or a decision.
 - **The owner's own message goes through** after one question. That covers the answer to it and the helpers that answer waits for, not what goes on after it.
 - **A yes is worth the limit once more,** so there is always a next stop, also for an answer that runs all night.
 

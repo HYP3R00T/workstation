@@ -8,7 +8,7 @@ import {
   type SessionList,
 } from "@workstation/protocol";
 import { RequestError } from "../../base/shared/errors.ts";
-import { givenIn } from "../../conversation/host/recording.ts";
+import { givenIn } from "../../conversation/runs/recording.ts";
 import { type SessionInfo, signedInAs } from "../../safety/auth/auth.ts";
 import { type Api, type Call, ownersYes, SENT } from "../router.ts";
 

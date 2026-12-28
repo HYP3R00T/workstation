@@ -20,10 +20,10 @@ export type Finished = {
 /** What decides what agents, studios and programs may do. A commit that changes it says what that allows. */
 export const HOLDS = [
   "apps/core/src/safety/fence",
-  "apps/core/src/conversation/host/places.ts",
+  "apps/core/src/conversation/workspace/places.ts",
   "apps/core/src/safety/auth",
   "apps/core/src/http/owner-only.ts",
-  "apps/core/src/apps/studios/asks.ts",
+  "apps/core/src/apps/studios/exchange/asks.ts",
   "apps/core/src/agent/builtins/agree.ts",
   "apps/core/src/agent/builtins/change",
   "apps/core/src/agent/builtins/admin/project-folder.ts",

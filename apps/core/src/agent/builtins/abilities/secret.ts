@@ -1,5 +1,5 @@
 // The `ask_secret` tool: an agent asks for a password or an API key on a card of its own kind. What the person types goes
-// to the secret store and nowhere else (conversation/host/questions.ts); the agent learns that it is saved, and its name.
+// to the secret store and nowhere else (conversation/questions/questions.ts); the agent learns that it is saved, and its name.
 import type { AskQuestion } from "@workstation/protocol";
 import { SECRET_NAME } from "../../../base/secrets/store.ts";
 import { given } from "../../../base/shared/given.ts";
