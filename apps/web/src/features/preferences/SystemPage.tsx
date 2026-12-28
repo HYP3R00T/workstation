@@ -1,4 +1,4 @@
-// Preferences › System, Workstation itself on this computer: its version and updates, your name, starting at login, where
+// Preferences › System, Workstation itself on this computer: what to do when agents run without protection, its version and updates, your name, starting at login, where
 // it keeps what it makes and what agents may change there (Files), backups, which apps Open in uses, the browsers signed
 // in to this Core, and the log level (Advanced).
 import type { OpenApp } from "@workstation/protocol";
@@ -11,6 +11,7 @@ import {
 import { useOpenInApps } from "@/components/OpenIn.tsx";
 import { DeclaredRows } from "@/components/settings/DeclaredRows.tsx";
 import { WholeLimits } from "@/components/settings/Limits.tsx";
+import { UnfencedHelp, useUnfenced } from "@/components/Unfenced.tsx";
 import { AccountPanel } from "@/features/account/AccountPanel.tsx";
 import { here } from "@/lib/here.ts";
 import { onCoreMachine } from "@/lib/same-machine.ts";
@@ -22,8 +23,16 @@ import { UpdatesSection } from "./UpdatesSection.tsx";
 import { YouSection } from "./YouSection.tsx";
 
 export function SystemPage({ nickname }: { nickname: string | undefined }) {
+  const unfenced = useUnfenced();
   return (
     <div className="flex flex-col gap-10 py-2">
+      {unfenced === undefined ? null : (
+        <Section title="Agents run without protection">
+          <SettingsGroup className="px-4 py-3 text-sm">
+            <UnfencedHelp help={unfenced} />
+          </SettingsGroup>
+        </Section>
+      )}
       <UpdatesSection />
       <YouSection nickname={nickname} />
       <LoginStartSection />

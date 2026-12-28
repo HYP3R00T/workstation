@@ -1,12 +1,13 @@
 // The status bar, on every screen: facts about the machine, left to right, and each opens the screen that explains it.
-// What agents run on, with the menu that changes it; how many agents are running; how many things need you; tokens spent; the machine's load; the notifications not cleared yet. The machine
+// Whether agents run without protection; what agents run on, with the menu that changes it; how many agents are running; how many things need you; tokens spent; the machine's load; the notifications not cleared yet. The machine
 // is named only while it does not answer. Nothing here belongs to one conversation: its model and context sit by its
 // message box. A count shows only while there is something to count.
 import type { Workspace } from "@workstation/protocol";
 import { cn, Hint, Spinner, StatusDot, StatusIcon } from "@workstation/ui";
-import { KeyRoundIcon } from "lucide-react";
+import { KeyRoundIcon, ShieldAlertIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { STATUS as CONNECTION } from "@/components/status.ts";
+import { UnfencedHelp, useUnfenced } from "@/components/Unfenced.tsx";
 import { shortClient } from "@/features/account/format.ts";
 import { useNeedsYou } from "@/features/inbox/inbox-entries.ts";
 import {
@@ -60,6 +61,7 @@ export function StatusBar({
   );
   const needsYou = useNeedsYou(workspace);
   const signIns = useSignIns();
+  const unfenced = useUnfenced(status);
   const parked = conversations.filter(
     (item) => item.archived !== true && runState(item, false).kind === "parked",
   );
@@ -88,6 +90,22 @@ export function StatusBar({
           </span>
           {CONNECTION[status].label}
         </span>
+      )}
+      {unfenced === undefined ? null : (
+        <Readout
+          title="Agents run without protection"
+          className="text-warning"
+          onClick={() => shell.openPreferences("system")}
+          popup={() => (
+            <div className="flex flex-col gap-2">
+              <PopupHeader title="Agents run without protection" />
+              <UnfencedHelp help={unfenced} />
+            </div>
+          )}
+        >
+          <ShieldAlertIcon className="size-3" />
+          No protection
+        </Readout>
       )}
       <ModeMenu />
       {running.length === 0 ? null : (
