@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, test } from "vitest";
-import { run, type Step } from "./command.ts";
+import { run, type Step, why } from "./command.ts";
 import { type CorePackage, install } from "./install.ts";
 
 const base = mkdtempSync(join(tmpdir(), "ws-desktop-"));
@@ -73,6 +73,25 @@ test("passes on why the command failed", async () => {
     install(failing, work, () => {}),
     /bubblewrap is missing/,
   );
+});
+
+test("a missing library is named with its package", () => {
+  assert.match(
+    why("bin/node: error while loading shared libraries: libatomic.so.1: no"),
+    /libatomic1 \(Ubuntu/,
+  );
+  assert.equal(why(" broken\n"), "broken");
+});
+
+test("a command that hangs is ended, and says so", async () => {
+  const program = join(base, "hangs");
+  writeFileSync(program, "#!/bin/sh\nexec sleep 60\n", { mode: 0o755 });
+  const since = Date.now();
+  await assert.rejects(
+    run(program, ["status"], undefined, 300),
+    /did not answer within 0.3 seconds.*workstation status/,
+  );
+  assert.ok(Date.now() - since < 5000);
 });
 
 test("a command that says nothing is a failure, with what it wrote", async () => {

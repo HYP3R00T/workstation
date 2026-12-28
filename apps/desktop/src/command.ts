@@ -42,20 +42,45 @@ export function readLine(line: string): (Step & Partial<Last>) | undefined {
   }
 }
 
-/** Runs a program that speaks as the command does, and gives its last line. Throws with its words when it failed. */
+/** What a program said as it failed. Its own Node needs a library that a small system may not have. */
+export const why = (noise: string): string =>
+  noise.includes("libatomic.so.1")
+    ? "The library libatomic is missing on this computer. Install the package libatomic1 (Ubuntu, Debian) or libatomic (Fedora), then try again."
+    : noise.trim();
+
+/** For what the command only looks up. An install, an update or a start may take as long as it needs. */
+const ANSWERS_WITHIN_MS = 20_000;
+
+/**
+ * Runs a program that speaks as the command does, and gives its last line. Throws with its words when it failed, and
+ * ends it when it has none `within` that time.
+ */
 export function run<T>(
   program: string,
   args: readonly string[],
   onStep: (step: Step) => void = () => {},
+  within?: number,
 ): Promise<T & Last> {
   return new Promise<T & Last>((done, fail) => {
     const child = spawn(program, [...args, "--json"], {
       env: environment(),
       stdio: ["ignore", "pipe", "pipe"],
     });
+    const late =
+      within === undefined
+        ? undefined
+        : setTimeout(() => {
+            fail(
+              new Error(
+                `Workstation did not answer within ${within / 1000} seconds. The computer may be busy. If it stays so, run in a terminal: workstation ${args[0]}`,
+              ),
+            );
+            child.kill("SIGKILL");
+          }, within);
     let noise = "";
     createInterface({ input: child.stdout }).on("line", (line) => {
       const said = readLine(line);
+      if (typeof said?.ok === "boolean") clearTimeout(late);
       // The last line, and not the program's end, which can come seconds later.
       if (said?.ok === true) done(said as unknown as T & Last);
       else if (said?.ok === false)
@@ -68,8 +93,9 @@ export function run<T>(
     child.once("error", fail);
     // Not `close`: Core, which it may start, can hold these lines open. What was printed last is read first.
     child.once("exit", () => {
+      clearTimeout(late);
       setTimeout(
-        () => fail(new Error(noise.trim() || "Workstation gave no answer.")),
+        () => fail(new Error(why(noise) || "Workstation gave no answer.")),
         200,
       );
     });
@@ -83,7 +109,8 @@ export function run<T>(
 const named = (args: readonly string[]) =>
   args.includes("--") ? args[args.indexOf("--") + 2] : args[0];
 
-const workstation = <T>(...args: string[]) => run<T>(COMMAND, args);
+const workstation = <T>(...args: string[]) =>
+  run<T>(COMMAND, args, undefined, ANSWERS_WITHIN_MS);
 
 export const status = () => workstation<Status>("status");
 
@@ -104,7 +131,10 @@ export async function apart(
 ): Promise<[string, string[]]> {
   const group = ["--user", "--scope", "--quiet", "--collect", "--"];
   const works = await new Promise<boolean>((done) => {
-    spawn(SYSTEMD_RUN, [...group, "/usr/bin/true"], { stdio: "ignore" })
+    spawn(SYSTEMD_RUN, [...group, "/usr/bin/true"], {
+      stdio: "ignore",
+      timeout: 5000,
+    })
       .once("error", () => done(false))
       .once("exit", (code) => done(code === 0));
   });
