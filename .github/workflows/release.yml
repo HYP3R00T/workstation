@@ -50,6 +50,8 @@ jobs:
       # Whether to build, and whether to publish what was built.
       build: ${{ steps.version.outputs.build }}
       publish: ${{ steps.version.outputs.build == 'true' && vars.PUBLISH_RELEASES == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+      # Whether the release has an APK.
+      android: ${{ steps.android.outputs.build }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -106,6 +108,25 @@ jobs:
           git rev-list --max-count=5000 "$COMMIT" | cut -c1-12 |
             jq --raw-input --null-input --compact-output --arg version "$VERSION" --arg commit "$COMMIT" \
               '{$version, $commit, commits: [inputs]}' > about/release.json
+      # It takes a quarter of an hour, so a dev version without a change of the phone app has none: a phone keeps the one
+      # from before. Without the key there is none either, since a phone would never take the next one over it.
+      - name: Look whether the phone app changed
+        id: android
+        if: steps.version.outputs.build == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HAS_KEY: ${{ secrets.ANDROID_KEYSTORE != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          build=$HAS_KEY
+          last=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '[.[] | select(any(.assets[]; .name | endswith("-android.apk")))][0].tag_name // empty')
+          # The version itself changes every time.
+          if [[ $VERSION == *-dev.* ]] && [ -n "$last" ] &&
+            git diff --quiet "$last" HEAD -- apps/android packages/protocol ':!apps/android/package.json' ':!packages/protocol/package.json'; then
+            build=false
+          fi
+          echo "build=$build" | tee -a "$GITHUB_OUTPUT"
       - name: Keep them
         if: steps.version.outputs.build == 'true'
         uses: actions/upload-artifact@v7
@@ -125,6 +146,20 @@ jobs:
       version: ${{ needs.version.outputs.version }}
       commit: ${{ needs.version.outputs.commit }}
       keep: ${{ needs.version.outputs.publish == 'true' }}
+
+  android:
+    name: Android
+    needs: version
+    if: needs.version.outputs.publish == 'true' && needs.version.outputs.android == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/release-android.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+      commit: ${{ needs.version.outputs.commit }}
+    secrets:
+      ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
 
   # Apart from the builds: it runs nothing of what was built.
   publish:
@@ -165,3 +200,24 @@ jobs:
       - name: Remove the branch that held a stable version
         if: env.IS_STABLE == 'true'
         run: gh api --method DELETE "repos/$GH_REPO/git/refs/heads/release/$VERSION"
+
+  # Computers get the release without waiting for the APK, and also when that fails.
+  publish-android:
+    name: Add the APK
+    needs: [version, publish, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # Only a signed one has this name.
+      - name: Get the APK
+        uses: actions/download-artifact@v8
+        with:
+          name: android-apk
+          path: apk
+      - name: Add it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: gh release upload "v$VERSION" "apk/workstation-$VERSION-android.apk" --clobber

@@ -16,7 +16,9 @@ A stable version is one commit on top of the newest dev version, with only the n
 
 ## The workflows
 
-`release.yml` decides on the version and publishes. What is published is built by a workflow of its own, which gets the version and the commit, and keeps its files for `release.yml`: `release-computer.yml` makes those for computers. Another product, such as a phone app or packages on npm, gets another one beside it.
+`release.yml` decides on the version and publishes. What is published is built by a workflow of its own, which gets the version and the commit, and keeps its files for `release.yml`: `release-computer.yml` makes those for computers, `release-android.yml` the APK for phones. Packages on npm would get another one beside them.
+
+The APK takes about a quarter of an hour, so computers do not wait for it: it is added to the release when it is done, and one that fails leaves the release as it is. A dev version has an APK only when `apps/android` or `packages/protocol` changed since the last release that has one; a stable version always has. There is none while the repository lacks the secrets `ANDROID_KEYSTORE` and `ANDROID_KEYSTORE_PASSWORD`, since a phone takes an update only with the same signature.
 
 ## Versions
 
@@ -42,6 +44,7 @@ pi, whose releases this follows, has entries written by hand under `[Unreleased]
 | `workstation-<version>-linux-x64.tar.gz`           | [The package](parts.md#the-package). It names the desktop app of the same version |
 | `workstation-desktop-<version>-linux-x64.tar.gz`   | The desktop app                                                                   |
 | `workstation-installer-<version>-linux-x64.tar.gz` | The desktop app as the download for a computer without Workstation                |
+| `workstation-<version>-android.apk`                | The phone app, when it changed                                                    |
 | `release.json`                                     | Its version, its commit, and the commits it holds                                 |
 | `SHA256SUMS`                                       | The checksums of these                                                            |
 
