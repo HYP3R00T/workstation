@@ -35,15 +35,15 @@ type Reply = {
 };
 
 /** What a page asked of a server and did not get. */
-export type FailedRequest = { method: string; url: string; why: string };
+type FailedRequest = { method: string; url: string; why: string };
 
 /** Something the page wrote to its console, or an error nothing caught. */
 export type Said = { level: "error" | "warning" | "info"; text: string };
 
 /** An error a page logged, and the file the browser names for it, when it names one. */
-export type PageError = { text: string; url?: string | undefined };
+type PageError = { text: string; url?: string | undefined };
 
-export type PageOptions = {
+type PageOptions = {
   width: number;
   height: number;
   /** All of the work must be done in this time. */

@@ -37,7 +37,7 @@ import { openSound, SOUND } from "./sound.ts";
 import type { Sound } from "./sound-filter.ts";
 import { startsWithin } from "./starts.ts";
 
-export type FenceState = { on: true } | { on: false; why: string };
+type FenceState = { on: true } | { on: false; why: string };
 
 let state: FenceState | undefined;
 let bwrap = "bwrap";

@@ -35,7 +35,7 @@ import { folderFor, projectOf } from "../workspace/workspace.ts";
 import { argumentsOf, type Step, stepsIn } from "./hook-steps.ts";
 
 /** What the hooks of one moment want together. */
-export type HooksSay = {
+type HooksSay = {
   add: string[];
   change?: string | Record<string, unknown>;
   stop?: string;
@@ -43,7 +43,7 @@ export type HooksSay = {
 };
 
 /** Where a switch counts; everywhere without either. */
-export type HookWhere = { project?: string; conversation?: number };
+type HookWhere = { project?: string; conversation?: number };
 
 type Levels = Parameters<typeof switchAt>[1];
 

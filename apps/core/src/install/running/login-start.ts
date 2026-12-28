@@ -14,7 +14,7 @@ import {
   units as unitsFolder,
 } from "../../install/lifecycle/service.ts";
 
-export type LoginStartOptions = {
+type LoginStartOptions = {
   /** The app's own command that runs Core, through the link to the version that runs then; undefined without the app. */
   program: string | undefined;
   /** The user's units, `~/.config/systemd/user`; absent where this Core may not have the service. */

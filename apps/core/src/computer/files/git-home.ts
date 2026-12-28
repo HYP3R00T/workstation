@@ -230,7 +230,7 @@ export const repositoryAt = (remote: string): string | undefined =>
 const remotes = new Map<string, { at: number; repository?: string }>();
 
 /** The GitHub repository of a folder, by its remote `origin`; kept for ten minutes. */
-export async function repositoryOf(
+async function repositoryOf(
   folder: string,
   now = Date.now(),
 ): Promise<string | undefined> {

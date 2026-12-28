@@ -28,8 +28,8 @@ import { readOpen } from "../../safety/fence/guard.ts";
 import { HostPart } from "../host/part.ts";
 import { projectOf } from "../workspace/workspace.ts";
 
-export type MakeKind = "skill" | "persona" | "tool" | "server";
-export type MakeLevel = "everywhere" | "project" | "studio";
+type MakeKind = "skill" | "persona" | "tool" | "server";
+type MakeLevel = "everywhere" | "project" | "studio";
 
 /** One of these files, as it is for one conversation. */
 export type Made = {

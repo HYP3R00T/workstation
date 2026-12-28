@@ -24,7 +24,7 @@ import {
 
 const MB = 1024 ** 2;
 
-export type LimitArgs = {
+type LimitArgs = {
   project?: string | undefined;
   studio?: string | undefined;
   on?: boolean | undefined;

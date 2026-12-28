@@ -27,7 +27,7 @@ const MOST_TASKS = 3;
 type Need = { key: string; text: string };
 
 /** What needs the owner, by the keys Home gives it (features/inbox/inbox-entries.ts and features/home/needs.ts). */
-export function needsIn(
+function needsIn(
   workspace: Workspace,
   pulls: readonly { url: string; title: string; draft?: boolean | undefined }[],
 ): Need[] {

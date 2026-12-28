@@ -15,7 +15,7 @@ import { effortOf, tellLimits } from "../models.ts";
 import { emptyAnswer, finish, sayWhole, whyFailed } from "./answer.ts";
 import { type Block, blocksOf, type Request, wordsOf } from "./request.ts";
 
-export type OneShot = {
+type OneShot = {
   command: string;
   env: Record<string, string>;
   cwd: string;

@@ -3,7 +3,7 @@
 // interfaces are open to programs. A source that fails or blocks is named in the answer, and the next one is asked.
 import { decodeEntities } from "./page-text.ts";
 
-export type SearchResult = { title: string; url: string; snippet: string };
+type SearchResult = { title: string; url: string; snippet: string };
 
 /** The source would not answer this program, as opposed to a fault on the way. */
 export class Blocked extends Error {}

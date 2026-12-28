@@ -8,7 +8,7 @@ import {
   type Turn,
 } from "./engine.ts";
 
-export const ELEVENLABS = "https://api.elevenlabs.io";
+const ELEVENLABS = "https://api.elevenlabs.io";
 export const ELEVENLABS_HEARS = { model: "scribe_v3", price: 0.2 };
 export const ELEVENLABS_SPEAKS = { model: "eleven_v4", price: 80 };
 /** The most letters at once: its older models take far fewer. */

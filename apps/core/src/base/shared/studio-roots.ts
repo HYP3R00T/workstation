@@ -1,7 +1,7 @@
 // The folders of skills, agents, hooks, tools and MCP servers the studios that are on bring. The studio loader fills this in; the skill,
 // agent, hook and tool services read it at each look, and know nothing else of studios.
 
-export type StudioRoot = {
+type StudioRoot = {
   /** The studio. */
   id: string;
   name: string;

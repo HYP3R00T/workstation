@@ -6,7 +6,7 @@ import { pluginSwitch } from "../../base/shared/plugins.ts";
 import { switchAt } from "../../base/shared/switches.ts";
 
 /** Agent switches by name, one level of them. */
-export type AgentSwitches = Readonly<Record<string, boolean>>;
+type AgentSwitches = Readonly<Record<string, boolean>>;
 type AgentLevels = {
   defaults?: AgentSwitches | undefined;
   project?: AgentSwitches | undefined;

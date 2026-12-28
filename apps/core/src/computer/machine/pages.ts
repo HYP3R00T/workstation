@@ -69,7 +69,7 @@ const CLOSED: PageState = {
 };
 
 /** The address the person typed: a site on this computer needs no `http://`. */
-export function webAddress(typed: string): string {
+function webAddress(typed: string): string {
   const text = typed.trim();
   const local = /^(localhost|127\.|\[::1\]|[\w-]+\.localhost)/i.test(text);
   const url = URL.parse(

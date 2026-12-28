@@ -17,7 +17,7 @@ type TranscriptLine = {
   at: number | undefined;
 };
 
-export type SearchHit = Omit<FoundLine, "title" | "project">;
+type SearchHit = Omit<FoundLine, "title" | "project">;
 
 /** How many entries are read from a conversation at a time while indexing. */
 const BATCH = 200;

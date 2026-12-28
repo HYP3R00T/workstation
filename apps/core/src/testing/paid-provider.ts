@@ -8,7 +8,7 @@ import {
   type Provider,
 } from "../models/engine/ai.ts";
 
-export type PaidProvider = Provider & {
+type PaidProvider = Provider & {
   /** What each request asked, by its newest user message. */
   asked: string[];
   /** What it answers; "Paid answer" unless set. */

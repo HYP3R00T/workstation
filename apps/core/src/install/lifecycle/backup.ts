@@ -63,7 +63,7 @@ export type Manifest = {
   store?: { sha256: string };
 };
 
-export type BackupFile = {
+type BackupFile = {
   name: string;
   at: number;
   size: number;
@@ -73,7 +73,7 @@ export type BackupFile = {
 };
 
 /** Why it was made, when not by hand. These are thinned out, each kind by itself. */
-export type BackupKind = "daily" | "update";
+type BackupKind = "daily" | "update";
 
 const run = promisify(execFile);
 const tar = (args: readonly string[]) =>

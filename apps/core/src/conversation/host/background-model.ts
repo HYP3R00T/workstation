@@ -23,7 +23,7 @@ import { context, HostPart } from "./part.ts";
 const TITLE_INPUT_CHARS = 1500;
 
 /** What Core asks a model on its own for. */
-export type BackgroundPurpose =
+type BackgroundPurpose =
   | "titles"
   | "notes"
   | "learning"

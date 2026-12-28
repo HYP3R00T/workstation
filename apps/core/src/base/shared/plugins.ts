@@ -32,7 +32,7 @@ export const pluginSwitch = <Source extends string>(
 ) => switchAt(pluginKey(id), levels, true, source);
 
 type Servers = Record<string, unknown>;
-export type PluginParts = {
+type PluginParts = {
   /** Folders with a `SKILL.md`. */
   skills: string[];
   /** Files that are skills called by name. */
@@ -166,7 +166,7 @@ export async function partsOf({
 }
 
 /** How many hooks there are at each moment, in the shape Claude Code's settings have. */
-export function countHooks(hooks: unknown): Record<string, number> {
+function countHooks(hooks: unknown): Record<string, number> {
   return Object.fromEntries(
     Object.entries(record(hooks)).flatMap(([event, groups]) => {
       const count = (Array.isArray(groups) ? groups : []).reduce(

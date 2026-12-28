@@ -6,7 +6,7 @@ import type { EntryRecord } from "./durable.ts";
 import { toItem } from "./mapping.ts";
 
 /** When the task that wrote an entry ran. */
-export type TaskTimes = ReadonlyMap<
+type TaskTimes = ReadonlyMap<
   number,
   { startedAt?: number | undefined; endedAt?: number | undefined }
 >;

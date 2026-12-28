@@ -156,7 +156,7 @@ function readAnswer(question: Question, said: unknown): Answer | undefined {
 }
 
 /** Every answer in the model's text, or undefined when one is missing or not allowed. */
-export function readAnswers(
+function readAnswers(
   questions: Asked["questions"],
   text: string,
 ): Record<string, Answer> | undefined {

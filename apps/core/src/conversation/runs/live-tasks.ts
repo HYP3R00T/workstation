@@ -15,7 +15,7 @@ export type Activity = Map<
   { since: number; waiting: boolean; parked: boolean }
 >;
 
-export type LiveWork = {
+type LiveWork = {
   busy: Set<number>;
   /** Those, and the ones an agent they started still owes a report: free to talk, but not done with their work. */
   unfinished: Set<number>;

@@ -44,7 +44,7 @@ const PROJECT_KEYS = [
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
 
 /** The settings whose values can be kept, in the order they are declared. */
-export function keptSettings(
+function keptSettings(
   values: Readonly<Record<string, unknown>>,
 ): Record<string, unknown> {
   const out: Record<string, unknown> = {};

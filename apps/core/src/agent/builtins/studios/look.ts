@@ -30,7 +30,7 @@ const MOST_SLOW = 8;
 
 const SETUP = "document.querySelector('[data-onboarding-body]')";
 
-export type Sight = {
+type Sight = {
   /** The page, as the part of its address after the app's. */
   address: string;
   /** Finds what is looked at, as an expression in the page. */

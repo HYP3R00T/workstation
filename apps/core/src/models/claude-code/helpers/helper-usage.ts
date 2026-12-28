@@ -11,7 +11,7 @@ import { addUsage, ZERO_USAGE } from "../../engine/mapping.ts";
 import { CLAUDE_CODE, claudeModels } from "../models.ts";
 
 /** What one helper's session has spent so far, by `provider/model`. */
-export type HelperSpent = {
+type HelperSpent = {
   path: string;
   size: number;
   models: Record<string, Usage>;

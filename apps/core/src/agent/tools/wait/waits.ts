@@ -10,7 +10,7 @@ import { inBackground } from "../../../base/shared/in-background.ts";
 import { BACKGROUND_CONTEXT } from "../../../models/engine/chord-context.ts";
 import { NodeExecutionEnv } from "../../../models/engine/durable-env.ts";
 
-export type WaitFor = {
+type WaitFor = {
   conversationId: number;
   /** The signal key it sleeps on. */
   key: string;

@@ -31,7 +31,7 @@ export type EngineInfo = {
 
 /** A file on the channel. */
 export type WireFile = { base64: string; type: string };
-export type WireFilm = Omit<StudioFilm, "from"> & { from?: WireFile };
+type WireFilm = Omit<StudioFilm, "from"> & { from?: WireFile };
 
 export type EngineCall = { engine: string } & (
   | { do: "hear"; sound: WireFile; language?: string }

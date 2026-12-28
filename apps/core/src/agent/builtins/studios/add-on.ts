@@ -22,7 +22,7 @@ const list = (title: string, items: readonly string[]) =>
   items.length === 0 ? [] : ["", title, ...items.map((item) => `- ${item}`)];
 
 /** The card's text: the link's own words are the add-on's, all else is what Core found. */
-export function lookText(look: AddOnLook): string {
+function lookText(look: AddOnLook): string {
   const { update } = look;
   const files = update?.files ?? [];
   return [

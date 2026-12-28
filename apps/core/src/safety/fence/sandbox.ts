@@ -347,5 +347,5 @@ export function whyBoxed(
     : undefined;
 }
 
-export const boxNote = (sandbox: Sandbox): string =>
+const boxNote = (sandbox: Sandbox): string =>
   `[Workstation runs this project's work in a sandbox. It can change ${sandbox.write.join(", ")}, /tmp and tool caches, and other folders of the person's are not there. This was the reason. Do not look for a way round it: if the work needs another file or folder, ask the person with ${ASK_TO_CHANGE}.]`;

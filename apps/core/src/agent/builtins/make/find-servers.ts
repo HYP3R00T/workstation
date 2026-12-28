@@ -35,7 +35,7 @@ const asks = (inputs: Input[] | undefined): string =>
     ? ""
     : ` (asks for ${inputs.map(({ name, isSecret }) => `${name}${isSecret === true ? ", a key" : ""}`).join("; ")})`;
 
-export function describeEntry({ server, _meta }: Entry): string {
+function describeEntry({ server, _meta }: Entry): string {
   const about = Object.values(_meta ?? {})[0];
   return [
     `${server.name} ${server.version ?? ""}`.trim(),

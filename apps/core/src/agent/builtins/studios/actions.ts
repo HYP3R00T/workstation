@@ -14,7 +14,7 @@ import { refusal, show, showProblem, showSave, text } from "./show.ts";
 const API_TYPES = fileURLToPath(import.meta.resolve("@workstation/studio-api"));
 
 /** What the agent gave besides the action. */
-export type StudioArgs = {
+type StudioArgs = {
   id?: string;
   link?: string;
   folder?: string;
@@ -182,7 +182,7 @@ const ONE = {
   },
 } satisfies Record<string, OneAction>;
 
-export type StudioAction = keyof typeof ANY | keyof typeof ONE;
+type StudioAction = keyof typeof ANY | keyof typeof ONE;
 
 const isOne = (action: StudioAction): action is keyof typeof ONE =>
   Object.hasOwn(ONE, action);

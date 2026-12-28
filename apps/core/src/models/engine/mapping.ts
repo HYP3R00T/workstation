@@ -311,7 +311,7 @@ function otherNote(
 }
 
 /** What a provider marked a text as, which Pi keeps in the text's signature. */
-export function phaseOf(signature: string | undefined): {
+function phaseOf(signature: string | undefined): {
   phase?: "commentary" | "final_answer";
 } {
   if (signature?.startsWith("{") !== true) return {};

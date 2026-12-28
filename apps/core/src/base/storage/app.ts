@@ -148,7 +148,7 @@ export const nameOf = ({
   release ? version : commit.slice(0, 7);
 
 /** The app that the code in `code` is a version of, or undefined for source or a package elsewhere. */
-export function appOf(code: string): App | undefined {
+function appOf(code: string): App | undefined {
   const versions = dirname(resolve(code));
   const app = appAt(dirname(versions));
   return basename(versions) === "versions" && packageIn(code) !== undefined

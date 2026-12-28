@@ -38,7 +38,7 @@ import { CompiledWidgets } from "./compiled.ts";
 import { widgetPage } from "./page.ts";
 import { ShippedWidgets } from "./shipped.ts";
 
-export const WIDGET_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const WIDGET_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const MOST_PAGE = 200_000;
 /** How often it looks which commands are due. */
 const LOOK_MS = 5_000;

@@ -31,7 +31,7 @@ export type Effects = {
   ask?: string;
 };
 
-export type RunWith = {
+type RunWith = {
   /** Where a command runs. */
   cwd: string;
   decide: (asked: Asked) => Promise<Decided | { error: string }>;

@@ -13,7 +13,7 @@ const WINDOWS = [
 ] as const;
 
 /** The windows in its answer; those it does not know are left out. */
-export function windowsIn(limits: unknown): Used[] {
+function windowsIn(limits: unknown): Used[] {
   const found = (limits ?? {}) as Record<
     string,
     { utilization?: unknown; resets_at?: unknown } | null | undefined

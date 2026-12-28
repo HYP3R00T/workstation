@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { RequestError } from "../../../base/shared/errors.ts";
 import { fenced } from "../../../safety/fence/fence.ts";
 
-export type GitSignIn = { name: string; password: string };
+type GitSignIn = { name: string; password: string };
 
 export async function gitSignInFor(url: string): Promise<GitSignIn> {
   const { protocol, host, pathname } = new URL(url);

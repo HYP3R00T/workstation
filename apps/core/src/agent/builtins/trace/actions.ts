@@ -54,7 +54,7 @@ const showRecorded = (entry: RecordEntry): string =>
     .join("  ") +
   `\n    ${entry.text.slice(0, 600).replaceAll("\n", "\n    ")}`;
 
-export type TraceArgs = {
+type TraceArgs = {
   id?: number;
   query?: string;
   before?: number;

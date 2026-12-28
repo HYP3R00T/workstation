@@ -43,7 +43,7 @@ const ALLOWED = { play: PLAY, record: RECORD } as const;
 export type Sound = keyof typeof ALLOWED;
 
 /** Cuts what comes into packets: a command is given whole, and sound as it comes. Throws at what it cannot read. */
-export class Packets {
+class Packets {
   #rest: Buffer = Buffer.alloc(0);
   /** What is still to come of the sound it is in. */
   #left = 0;

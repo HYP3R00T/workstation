@@ -26,13 +26,13 @@ export type Heard = {
   cost?: number;
 };
 
-export type Hearing = {
+type Hearing = {
   /** Such as en or hi; absent, the engine finds out. */
   language?: string | undefined;
   signal: AbortSignal;
 };
 
-export type Speaking = {
+type Speaking = {
   /** By the engine's own name for it; absent, its usual one. */
   voice?: string | undefined;
   signal: AbortSignal;

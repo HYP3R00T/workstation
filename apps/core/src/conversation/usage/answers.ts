@@ -53,7 +53,7 @@ function growth(
 }
 
 /** What an answer did, from its entries: only counts and names. Those of before `since`, or up to `seen`, belong to an earlier one. */
-export function didIn(
+function didIn(
   entries: readonly EntryRecord[],
   since: number,
   seen = 0,

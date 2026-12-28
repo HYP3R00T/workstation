@@ -96,7 +96,7 @@ async function originOf(page: Page, element: string): Promise<string[]> {
   ];
 }
 
-export type Pointed = {
+type Pointed = {
   label: string;
   box: PageBox;
   /** Finds it again. */

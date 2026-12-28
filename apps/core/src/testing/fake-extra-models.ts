@@ -4,7 +4,7 @@ import { createProvider, type Provider } from "../models/engine/ai.ts";
 import { createFakeProvider } from "./fake-provider.ts";
 
 /** A 1x1 red PNG. */
-export const RED_DOT =
+const RED_DOT =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==";
 export const FAKE_EXTRAS = "fake-extras";
 

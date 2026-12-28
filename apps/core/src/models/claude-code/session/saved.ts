@@ -13,7 +13,7 @@ import {
 import { join } from "node:path";
 import type { Behind } from "./under-way.ts";
 
-export type SavedCall = {
+type SavedCall = {
   /** Claude Code's name for the tool. */
   tool: string;
   input: Record<string, unknown>;

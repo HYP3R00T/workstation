@@ -18,7 +18,7 @@ export type Build =
   | (Part & { what: "core"; into: string })
   | (Part & { what: "web"; id: string });
 
-export type BuiltWeb = { code: string; css: string; notes: string[] };
+type BuiltWeb = { code: string; css: string; notes: string[] };
 export type Built<B extends Build> = B extends { what: "core" }
   ? { file: string }
   : BuiltWeb;

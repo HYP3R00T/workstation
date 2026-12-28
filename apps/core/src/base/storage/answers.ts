@@ -55,13 +55,13 @@ export type AnswerRow = {
 };
 
 /** What one helper's saved session has spent by model, as far as it was counted. */
-export type HelperFile = {
+type HelperFile = {
   path: string;
   size: number;
   models: Record<string, Usage>;
 };
 
-export type KnownConversation = {
+type KnownConversation = {
   conversation: number;
   project?: string;
   projectName?: string;

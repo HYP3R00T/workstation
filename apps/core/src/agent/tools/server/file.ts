@@ -7,7 +7,7 @@ import {
 
 export type ServerFile = Exclude<McpServerConfigResult, { kind: "invalid" }>;
 
-export const SERVER_NAME = /^[a-z][a-z0-9-]{0,39}$/;
+const SERVER_NAME = /^[a-z][a-z0-9-]{0,39}$/;
 const SECRET = /\$\{([A-Z][A-Z0-9_]{0,63})\}/g;
 
 export function parseServer(
