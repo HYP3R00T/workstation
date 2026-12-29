@@ -286,8 +286,7 @@ export class ClaudeCode {
       command: await this.#command(),
       env: { ...this.program.env, ...besideClaude(secrets) },
       account: this.program.used,
-      cwd: folder,
-      model: model.id,
+      ...{ cwd: folder, model: model.id },
       effort: effortOf(model, options),
       tools: request.tools,
       helpers: helps ? ops.helperTools(conversation) : new Set(),
@@ -298,6 +297,7 @@ export class ClaudeCode {
       summaries: ops.summaries(conversation, model.contextWindow),
       skills: await this.#skills.folder(await ops.skills(conversation)),
       hooks: hooksFor(await this.program.hooks()),
+      services: await ops.services(conversation),
       ...(await this.connections.brought(ops.brings(conversation))),
     };
   }

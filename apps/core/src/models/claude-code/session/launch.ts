@@ -4,6 +4,7 @@ import { writeFileSync } from "node:fs";
 import { held } from "../../../safety/fence/hold.ts";
 import type { Tool } from "../../engine/ai.ts";
 import { type Brought, toolsOfServer } from "../connections/connections.ts";
+import { reaches, type Services } from "../connections/services.ts";
 import type { HelperAgents } from "../helpers/helpers.ts";
 import type { ClaudeHooks } from "../own-things/own-hooks.ts";
 import { doneThere, OWN_SERVER, toolsFor } from "./names.ts";
@@ -42,6 +43,8 @@ export type Start = {
   skills: string | undefined;
   /** The hooks of the owner's own Claude Code (own-hooks.ts). */
   hooks: ClaudeHooks;
+  /** What its agent file lets it use of the services Claude Code is connected to. */
+  services: Services;
 } & Brought;
 
 export const signatureOf = (start: Start): string =>
@@ -62,6 +65,7 @@ export const signatureOf = (start: Start): string =>
     start.summaries,
     start.skills,
     start.hooks,
+    start.services,
     start.plugins,
     start.withheld,
     start.mark,
@@ -87,6 +91,23 @@ export const ownTools = (
       ),
     ),
   );
+
+/** What it is not even offered of the services; whatever else its file leaves out is refused when it is called. */
+export const keptAway = ({
+  withheld,
+  known,
+  services,
+}: Pick<Start, "withheld" | "known" | "services">): string[] => [
+  ...new Set([
+    ...withheld.map(toolsOfServer),
+    ...known.map(toolsOfServer).filter((name) => !reaches(services, name)),
+    ...services.never,
+  ]),
+];
+
+/** Whether it may use any service at all. */
+const closed = ({ services }: Pick<Start, "services">): boolean =>
+  services.only?.length === 0;
 
 /** Starts it. `way` is where it finds Workstation (door.ts). */
 export function launch(
@@ -148,7 +169,7 @@ export function launch(
     "mcp",
     JSON.stringify({
       mcpServers: {
-        ...start.projectServers,
+        ...(closed(start) ? {} : start.projectServers),
         [OWN_SERVER]: {
           type: "http",
           url: way.mcp,
@@ -159,6 +180,7 @@ export function launch(
   );
   const prompt = file("prompt", start.instructions);
   const agents = file("agents", JSON.stringify(start.agents.agents));
+  const away = keptAway(start);
   const args = [
     "-p",
     ...["--input-format", "stream-json"],
@@ -174,15 +196,13 @@ export function launch(
     ...[
       "--mcp-config",
       mcp,
-      ...(start.servers === undefined ? [] : [start.servers]),
+      ...(start.servers === undefined || closed(start) ? [] : [start.servers]),
     ],
     ...[
       ...start.plugins,
       ...(start.skills === undefined ? [] : [start.skills]),
     ].flatMap((folder) => ["--plugin-dir", folder]),
-    ...(start.withheld.length === 0
-      ? []
-      : ["--disallowedTools", start.withheld.map(toolsOfServer).join(",")]),
+    ...(away.length === 0 ? [] : ["--disallowedTools", away.join(",")]),
     ...["--permission-mode", "dontAsk"],
     ...["--append-system-prompt-file", prompt],
     ...["--model", start.model],
@@ -200,6 +220,8 @@ export function launch(
       CLAUDE_CODE_DISABLE_CRON: "1",
       CLAUDE_CODE_GOAL_CHECKIN_MINUTES: "0",
       ENABLE_TOOL_SEARCH: "true",
+      // The Claude account's own connections.
+      ...(closed(start) ? { ENABLE_CLAUDEAI_MCP_SERVERS: "false" } : {}),
       BASH_DEFAULT_TIMEOUT_MS: String(LIMIT_SECONDS * 1000),
     },
     stdio: ["pipe", "pipe", "pipe"],

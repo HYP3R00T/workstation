@@ -50,6 +50,8 @@ export type Brought = {
   plugins: string[];
   /** The servers that are off here. */
   withheld: string[];
+  /** All servers it knows by name, also those of the account and of plugins that were connected once. */
+  known: string[];
   /** Changes with what they are set to, or when one was signed in to. */
   mark: string;
 };
@@ -200,6 +202,7 @@ export class ClaudeConnections {
       ),
       plugins: plugins.map(({ folder }) => folder),
       withheld: [...switched].sort(),
+      known: [...new Set([...known, ...Object.keys(mine)])].sort(),
       mark: createHash("sha256")
         .update(JSON.stringify([usual, mine, this.#changes]))
         .digest("hex"),

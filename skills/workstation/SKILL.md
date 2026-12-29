@@ -1,8 +1,8 @@
 ---
 name: workstation
-description: 'How Workstation works, and how to add to it. Read before you explain it, or get to know the person, or make a skill, hook, tool, workflow, persona, specialist, schedule or MCP server, or choose which of them fits a wish.'
+description: 'How Workstation works, and how to add to it. Read before you explain it, get to know the person, or make or choose a skill, hook, tool, workflow, persona, specialist, schedule or MCP server.'
 metadata:
-  version: "2.3.0"
+  version: "2.3.1"
 ---
 
 # Workstation, for agents

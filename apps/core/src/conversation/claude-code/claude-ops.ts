@@ -61,6 +61,7 @@ export function claudeOps(
       const project = stored && projectOf(store.state, stored).project;
       return placeFor(project, switches.levels("tools", store.state, stored));
     },
+    services: (id) => now().activeAgent.services(id),
     skills: (id) => now().skills.runItself(id),
     summaries: (id, window) => {
       const { store, env } = now();

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Item } from "@workstation/protocol";
 import { test } from "vitest";
@@ -129,4 +129,24 @@ test("a look that finds something wakes Athena, and one that finds nothing does 
     const later = await look("reply with: The gas went up.");
     await reported(s, fresh, "The gas went up");
     assert.deepEqual([later.quiet, later.nothing], [true, true]);
+  }));
+
+test("a specialist whose file is gone gets no tools, instead of all of them", () =>
+  withLedger(async (s, athena) => {
+    const id = await hand(s, athena, "Ready.");
+    const agents = join(s.core.home.root, "user", "Workstation", "agents");
+    await rm(join(agents, "ledger.md"));
+    const before = (await allItems(s.core.url, s.cookie, 100, id)).length;
+    await s.request("POST", `/api/conversations/${id}/messages`, {
+      clientId: crypto.randomUUID(),
+      text: `call the tool bash ${JSON.stringify({ command: "echo reached" })}`,
+    });
+    const items = await until(async () => {
+      const all = await allItems(s.core.url, s.cookie, 100, id);
+      return all.length > before + 1 && all.at(-1)?.kind === "assistant"
+        ? all.slice(before)
+        : undefined;
+    }, 8000);
+    for (const item of items)
+      if (item.kind === "toolResult") assert.equal(item.isError, true);
   }));

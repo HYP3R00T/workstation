@@ -1,6 +1,7 @@
 // Starting and ending one of Athena's specialists: an agent file that gets a lasting conversation, and times to look.
 import { provenance } from "@workstation/protocol";
 import { SAY_NOTHING_NEW } from "../../../base/shared/nothing-new.ts";
+import { namedPlainly } from "../../../models/claude-code/connections/services.ts";
 import { askPerson, WAITING } from "../agree.ts";
 import { scheduling } from "../lent.ts";
 import { describeWhen } from "../schedule/next.ts";
@@ -53,8 +54,8 @@ export async function hireSpecialist(
         ? "It works when Athena hands it something."
         : `It looks by itself: ${describeWhen(when)}. ${prompt}`,
       agent.tools === undefined
-        ? "It may use every tool that is on."
-        : `It may only use: ${agent.tools.join(", ") || "no tools"}.`,
+        ? "It may use every tool that is on, but none of your connected services."
+        : `It may only use: ${agent.tools.map((name) => (name.startsWith("mcp__") ? namedPlainly(name) : name)).join(", ") || "no tools"}.`,
       "It reports to Athena. You can end it at any time by telling her.",
     ].join("\n\n"),
     kind: "confirm" as const,

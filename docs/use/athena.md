@@ -28,7 +28,7 @@ Too much or too little of it? Tell her, and she keeps to that.
 
 ## A team of specialists
 
-Some things need somebody who looks every day and remembers what was there yesterday. For those Athena can start a specialist: an agent with one area, a name and times at which it looks. It reports to her, and she tells you what matters. When it finds nothing, you hear nothing.
+Some things need somebody who looks every day and remembers what was there yesterday. For those Athena can start a specialist: an agent with one area, a name and times at which it looks. It reports to her, and she tells you what matters. When it finds nothing, you hear nothing. It reaches only what it was given: one that watches your mail can be allowed to search it and not to send.
 
 > I keep missing things in my mail. Can you do something about that?
 

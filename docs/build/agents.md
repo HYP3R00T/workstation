@@ -34,7 +34,7 @@ List what you found with the line it is on. Change nothing.
 | --- | --- |
 | `name`, `description` | Needed. The description says when to choose it |
 | `mode` | `ask` works on the side, `be` takes over the conversation |
-| `tools` | The only tools it has. Without it, those of the conversation |
+| `tools` | The only tools it has. Without it, those of the conversation. On Claude Code it can also name a tool of a [connected service](connections.md), such as `mcp__claude_ai_Gmail__search_threads` |
 | `model` | The model it runs on |
 | `effort` | How hard it thinks: `off`, `minimal`, `low`, `medium`, `high`, `xhigh` or `max` |
 | `skills` | Skills it has read from the start |
