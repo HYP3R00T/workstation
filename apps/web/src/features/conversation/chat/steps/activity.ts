@@ -1,6 +1,6 @@
 // What an answer is made of: the steps that led to it, grouped under what the agent said it would do, and what stays in
 // the chat. Pure, so that the chat's one line and the panel beside it (ActivityPanel.tsx) can never disagree.
-// docs/designs/ui-conventions.md, "Steps and answers".
+// docs/develop/ui-conventions.md, "Steps and answers".
 import type { Item, Live, Text } from "@workstation/protocol";
 import {
   answeredAfter,

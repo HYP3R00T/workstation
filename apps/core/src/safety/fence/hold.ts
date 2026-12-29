@@ -2,7 +2,7 @@
 // Core parts and the agents' browser may together use no more memory than the owner allows, whatever they do. Core and the
 // app's window stay out of it, so that a program that runs wild ends there and not with them. It is systemd's work, which
 // needs no rights of its own. Where there is no systemd to ask, as inside the fence of Workstation Dev, programs run as
-// they are, and work only waits (room.ts). See docs/designs/limits.md.
+// they are, and work only waits (room.ts). See docs/develop/limits.md.
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";

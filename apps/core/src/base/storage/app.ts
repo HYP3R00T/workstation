@@ -56,7 +56,7 @@ export type Package = {
   builtAt: string;
   /** What it and the interfaces that talk with it go by (packages/protocol). */
   protocol: number;
-  /** It was published with this version (docs/designs/releases.md). One that was built here has only its commit. */
+  /** It was published with this version (docs/develop/releases.md). One that was built here has only its commit. */
   release?: boolean;
   /** The desktop app of the same version, once there is one. */
   desktop?: Download;

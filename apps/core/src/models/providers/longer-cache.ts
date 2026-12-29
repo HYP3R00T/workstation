@@ -1,7 +1,7 @@
 // How long Claude keeps a main conversation in its cache between messages: five minutes, which Pi asks for, or an hour.
 // Storing for an hour costs 2 times the price of input instead of 1.25, and pays only when the next message comes after
 // five minutes but within the hour. So a conversation gets the hour once its last two pauses were that long, and goes
-// back to five minutes after a pause of more than an hour. The design note is docs/designs/core-and-protocol.md.
+// back to five minutes after a pause of more than an hour. The design note is docs/develop/core-and-protocol.md.
 
 import { baseProvider } from "@workstation/protocol";
 import { defineExtension, GenerationTask, hook } from "../engine/durable.ts";

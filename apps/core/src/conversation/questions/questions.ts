@@ -1,4 +1,4 @@
-// Questions for the owner: one record per waiting call, shared by every view (docs/designs/agents.md).
+// Questions for the owner: one record per waiting call, shared by every view (docs/develop/agents.md).
 
 import {
   type AnswerAsk,

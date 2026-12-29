@@ -37,7 +37,7 @@ const text = new Map(
 
 const WEB = "apps/web/src/";
 const CORE = "apps/core/src/";
-/** Core's groups, each of which uses only those before it (docs/designs/code-map.md). */
+/** Core's groups, each of which uses only those before it (docs/develop/code-map.md). */
 const GROUPS = [
   "base",
   "safety",
@@ -155,7 +155,7 @@ test("no files import each other in a circle", () => {
   assert.deepEqual(circles(graph), []);
 });
 
-/** The web app's folders, each of which uses only those before it (docs/designs/code-map.md). */
+/** The web app's folders, each of which uses only those before it (docs/develop/code-map.md). */
 const LAYERS = ["lib", "state", "commands", "components", "features", "app"];
 /** These start the app and the page in a studio's frame, and style them: no other file uses them. */
 const STARTS = ["main.tsx", "studio-frame/", "styles/"];
@@ -198,7 +198,7 @@ test("every file of the web app is in a layer, and every feature in a group", ()
   assert.deepEqual(loose, []);
 });
 
-/** The groups of the web app's features, each of which uses only those before it (docs/designs/code-map.md). */
+/** The groups of the web app's features, each of which uses only those before it (docs/develop/code-map.md). */
 const FEATURE_GROUPS = [
   "apps",
   "agent",

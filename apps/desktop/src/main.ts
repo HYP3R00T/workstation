@@ -1,6 +1,6 @@
 // The desktop app: a window on the page Core serves. It holds nothing of Workstation itself: the page, its version and
-// all data are Core's, which works on when the app is closed. What it goes by is docs/designs/parts.md.
-// Where what is: docs/designs/code-map.md.
+// all data are Core's, which works on when the app is closed. What it goes by is docs/develop/parts.md.
+// Where what is: docs/develop/code-map.md.
 import { watch } from "node:fs";
 import type { AboutApp } from "@workstation/protocol";
 import { app, Menu } from "electron";

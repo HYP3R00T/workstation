@@ -1,4 +1,4 @@
-// The desktop app's file, as a package names it (docs/designs/parts.md).
+// The desktop app's file, as a package names it (docs/develop/parts.md).
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";

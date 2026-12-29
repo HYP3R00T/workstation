@@ -1,5 +1,5 @@
 // The tools that were made into one with others on 2026-12-25, and what still goes by their old names: switches, agent
-// profiles, hooks, and instructions the owner or an agent wrote. See docs/designs/agents.md.
+// profiles, hooks, and instructions the owner or an agent wrote. See docs/develop/agents.md.
 
 type Args = Readonly<Record<string, unknown>>;
 

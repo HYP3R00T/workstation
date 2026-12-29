@@ -1,5 +1,5 @@
 // The `widgets` tool: an agent makes a widget, keeps its data up to date, puts it on Home or a project's page, shows it
-// in the chat and looks at it. What it may run stays the person's to allow. The design is docs/designs/widgets.md.
+// in the chat and looks at it. What it may run stays the person's to allow. The design is docs/develop/widgets.md.
 
 import {
   OWN_WIDGET,

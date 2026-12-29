@@ -1,6 +1,6 @@
 // `ask_human`: the agent asks the owner a question and waits for the answer without holding a process. The call parks
 // on a Durable signal, so the question survives a restart; the web app shows it as a card and Core delivers the
-// answer with `harness.signal()`. The design is docs/designs/agents.md.
+// answer with `harness.signal()`. The design is docs/develop/agents.md.
 
 import type { AskAnswer, AskQuestion } from "@workstation/protocol";
 import { given } from "../../base/shared/given.ts";

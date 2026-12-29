@@ -3,7 +3,7 @@
 /**
  * The pages of Preferences, in order. `client` ones are about this app (a browser, or the desktop app) and stay in it;
  * `machine` ones are about one computer's Core and are stored there, so each computer has its own. The app names no
- * computer, and About is the product. The design note is docs/designs/preferences.md.
+ * computer, and About is the product. The design note is docs/develop/preferences.md.
  */
 export const PREFERENCE_TABS = [
   { id: "appearance", title: "Appearance", place: "client", group: "app" },
@@ -22,7 +22,7 @@ export const PREFERENCE_TABS = [
     place: "machine",
     group: "computer",
   },
-  /** What agents can use, a page for each kind: docs/designs/abilities.md. */
+  /** What agents can use, a page for each kind: docs/develop/abilities.md. */
   { id: "plugins", title: "Plugins", place: "machine", group: "abilities" },
   { id: "skills", title: "Skills", place: "machine", group: "abilities" },
   { id: "agentdefs", title: "Agents", place: "machine", group: "abilities" },

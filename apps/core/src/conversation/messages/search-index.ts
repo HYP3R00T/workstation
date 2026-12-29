@@ -1,7 +1,7 @@
 // Searching past conversations: a SQLite FTS5 index over what the person and the agents said (no tool output, which
 // is large, noisy and the main way untrusted text would get in). The index is derived and can be deleted at any time:
 // it is brought up to date from the conversations themselves before each search, reading only what is new since the
-// last one. See docs/designs/athena-and-projects.md.
+// last one. See docs/develop/athena-and-projects.md.
 import { DatabaseSync } from "node:sqlite";
 import type { FoundLine } from "@workstation/protocol";
 import { queries, SNIPPET } from "../../base/shared/search-words.ts";

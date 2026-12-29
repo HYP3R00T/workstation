@@ -1,4 +1,4 @@
-// The hooks people add, run at their moment in a conversation (docs/designs/hooks.md). `run` is the one way in: it finds
+// The hooks people add, run at their moment in a conversation (docs/develop/hooks.md). `run` is the one way in: it finds
 // the hooks that are on for that moment, runs them in turn, each on what the one before left, and puts together what
 // they want. A hook that fails or is late is written down and changes nothing.
 import { join } from "node:path";

@@ -1,6 +1,6 @@
 // The tools Core offers agents, in groups the owner switches on and off by the defaults, a project or one
 // conversation. Durable holds the code: each group is one extension in its registry, and a conversation's switches
-// become its agent's `tools` list. The design note is docs/designs/agents.md.
+// become its agent's `tools` list. The design note is docs/develop/agents.md.
 
 import {
   ABILITIES_TOOL,

@@ -1,6 +1,6 @@
 // "Can use": everything a conversation has to work with, in one place beside it. Connections, folders, Claude Code's
 // plugins, skills, agents and tools, ten of a kind at a time, with a box that finds one by name. What is switched here
-// counts for this conversation; a connection or plugin counts for its project. docs/designs/ui-conventions.md
+// counts for this conversation; a connection or plugin counts for its project. docs/develop/ui-conventions.md
 import type {
   ConversationSetup,
   SkillState,

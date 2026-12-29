@@ -1,5 +1,5 @@
 // How the programs that run all day keep their memory small: Core, a studio's, and the one that watches a network. They
-// rest most of the time, so what they hold then counts more than the last bit of speed. Measured in docs/designs/parts.md.
+// rest most of the time, so what they hold then counts more than the last bit of speed. Measured in docs/develop/parts.md.
 
 /** For Node: it tidies up sooner, and compiles less ahead. */
 export const LITTLE_MEMORY = [

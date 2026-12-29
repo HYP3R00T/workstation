@@ -1,7 +1,7 @@
 // The agent editor: one agent as a form (required fields first, optional ones folded) or as its raw file, with a toggle
 // between them. Both edit the same text, so nothing is lost on the way: fields the form does not know are kept as they
 // are, and a file the form cannot read stays in the file view with the reason. Saving writes `agents/<name>.md` in the owner's folder
-// through the page. The file format is in docs/designs/agents.md
+// through the page. The file format is in docs/develop/agents.md
 
 import {
   ProjectColor,

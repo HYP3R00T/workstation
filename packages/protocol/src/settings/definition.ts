@@ -10,7 +10,7 @@ import type { PreferenceTab } from "./tabs.ts";
 export type SettingPlace = "client" | "machine";
 
 /**
- * How far a setting reaches, widest first (docs/designs/data-and-settings.md). Run, turn and tool-call settings are
+ * How far a setting reaches, widest first (docs/develop/data-and-settings.md). Run, turn and tool-call settings are
  * rules declared at a wider level that apply at that moment, not stores of their own.
  */
 export type SettingScope =

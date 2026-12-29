@@ -1,6 +1,6 @@
 // The command `workstation` (base/storage/app.ts): the one way in to everything Workstation is made of. It is part of the
 // package Core is in, and needs no running Core for what starts, stops, tells or goes back. Its words are what the
-// owner reads: few, and what to do next. With `--json` each line is an object, for a program: docs/designs/parts.md.
+// owner reads: few, and what to do next. With `--json` each line is an object, for a program: docs/develop/parts.md.
 
 import { spawn } from "node:child_process";
 import { accessSync, constants, existsSync } from "node:fs";

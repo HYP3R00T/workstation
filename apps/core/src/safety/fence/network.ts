@@ -3,7 +3,7 @@
 // proxy in Core, which passes on only what goes to a named site. The project's commands share that network, so one can
 // use a server another started, and Core offers those servers on this computer under the same port.
 //
-// See docs/designs/safety.md for what it stops and what it does not.
+// See docs/develop/safety.md for what it stops and what it does not.
 import { type ChildProcess, spawn } from "node:child_process";
 import { lookup } from "node:dns";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";

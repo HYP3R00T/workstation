@@ -1,5 +1,5 @@
 // Where the app keeps its things, and what it knows of itself. Everything it keeps is in Core's own hidden folder
-// (docs/designs/parts.md), because its cookies are a sign-in.
+// (docs/develop/parts.md), because its cookies are a sign-in.
 import {
   mkdirSync,
   readdirSync,

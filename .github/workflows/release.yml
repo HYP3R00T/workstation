@@ -1,7 +1,7 @@
 # Releases the version that the package.json files say, when no release has it yet: every merge into main with a new dev
 # version. Started by hand it makes the newest dev version stable: the same code, as the next patch, minor or major version.
 # Each thing that is published has a workflow of its own, called from here. How it all goes together:
-# docs/designs/releases.md.
+# docs/develop/releases.md.
 #
 # It publishes only while the repository variable PUBLISH_RELEASES is `true`. Otherwise it builds and checks the same
 # files and keeps none: what a run keeps, everyone with a GitHub account can download from a public repository.

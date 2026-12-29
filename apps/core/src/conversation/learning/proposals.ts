@@ -1,5 +1,5 @@
 // Changes that agents suggest to what agents work by: notes, skills, personas and instructions. The owner approves each,
-// and can undo it later. docs/designs/learning.md.
+// and can undo it later. docs/develop/learning.md.
 import type { DecideProposal, Item, Proposal } from "@workstation/protocol";
 import { WorkspaceError } from "../../base/shared/workspace-error.ts";
 import { HostPart } from "../host/part.ts";

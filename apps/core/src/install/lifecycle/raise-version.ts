@@ -1,5 +1,5 @@
 // Gives every package of Workstation's source its next version, in one commit. A merge into the main branch releases what
-// its files say (.github/workflows/release.yml), so this comes right before it. See docs/designs/releases.md.
+// its files say (.github/workflows/release.yml), so this comes right before it. See docs/develop/releases.md.
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {

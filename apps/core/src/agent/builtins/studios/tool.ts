@@ -1,6 +1,6 @@
 // The `studios` tool: an agent makes a studio from the template, switches studios on and off, reloads them and reads
 // their errors (actions.ts); `studio_screen` (screen.ts) looks at one. Switching on one the agent did not make in this
-// conversation, or one that asks for something, waits for the owner's yes. The design note is docs/designs/studios.md.
+// conversation, or one that asks for something, waits for the owner's yes. The design note is docs/develop/studios.md.
 import { defineExtension, defineTool } from "../../../models/engine/durable.ts";
 import {
   bool,

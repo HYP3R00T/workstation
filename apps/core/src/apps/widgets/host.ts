@@ -1,5 +1,5 @@
 // The widgets as Core knows them: where each sits on Home and on the projects' pages, kept in the owner's folder, and the
-// ones made for the owner (own.ts). The design is docs/designs/widgets.md.
+// ones made for the owner (own.ts). The design is docs/develop/widgets.md.
 import { randomUUID } from "node:crypto";
 import {
   type Placed,

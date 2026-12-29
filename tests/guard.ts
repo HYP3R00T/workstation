@@ -1,6 +1,6 @@
 // Keeps a heavy test run from slowing down the computer someone is working on. Vitest asks it before each run, whoever
 // started it: vitest.config.ts names it as what puts the test files in order, the one place that knows how many there
-// are before any starts. A small run goes on as it is. See docs/development.md#tests.
+// are before any starts. A small run goes on as it is. See docs/develop/development.md#tests.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { availableParallelism } from "node:os";

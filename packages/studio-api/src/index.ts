@@ -1,6 +1,6 @@
 // What a studio may use of Workstation, and the only platform package a studio imports. A studio imports it with
 // `import type`, so its code needs nothing at run time but what Core and the app hand it. The design note is
-// docs/designs/studios.md.
+// docs/develop/studios.md.
 
 import type { StudioEngine, StudioSound } from "./engines.ts";
 import type { StudioJob, StudioJobState } from "./jobs.ts";

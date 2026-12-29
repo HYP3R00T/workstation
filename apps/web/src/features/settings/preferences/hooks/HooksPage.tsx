@@ -1,6 +1,6 @@
 // Preferences › Hooks. On Claude Code its own, only listed (ClaudeHooks.tsx). On pi Workstation's: the owner's and each
 // project's, with a switch, what each did last, and a try on something that happened before. Switching one on is a yes to
-// its file as it is shown here. The design is docs/designs/hooks.md.
+// its file as it is shown here. The design is docs/develop/hooks.md.
 import type { HookInfo, HookList } from "@workstation/protocol";
 import {
   Button,

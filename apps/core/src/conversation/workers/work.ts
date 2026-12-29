@@ -1,7 +1,7 @@
 // The work ledger: one row per piece of work, so Athena never loses track of what was handed out, who has it and how
 // it ended. Rows live in the workspace document beside the Inbox and the questions (Core's pattern for what it
 // tracks), and reach every screen with the workspace. Delegation makes rows; a coordinator's report, a worker's end and
-// the owner's questions move them along. The design note is docs/designs/athena-and-projects.md.
+// the owner's questions move them along. The design note is docs/develop/athena-and-projects.md.
 import type {
   OutcomeRow,
   QuestionInfo,

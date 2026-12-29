@@ -1,7 +1,7 @@
 // Preferences › Skills, for every new conversation: Claude Code's, those of plugins, the owner's own and the shared ones, a
 // section each, and the folders Core looks in. Each folder can be hidden or shown; a folder added by path can be removed.
 // A skill's row opens its files, read-only: the tree on the left, the chosen file on the right. A plugin's has no switch
-// (docs/designs/abilities.md). A project's switches are on the project's page.
+// (docs/develop/abilities.md). A project's switches are on the project's page.
 
 import type { SkillCatalog, SkillState } from "@workstation/protocol";
 import {

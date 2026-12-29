@@ -5,7 +5,7 @@
 // systemd, Docker, tmux). It is bubblewrap's work, which needs no rights of its own. It is always on; the sandbox a
 // project can ask for goes over it (sandbox.ts).
 //
-// See docs/designs/safety.md for what it stops and what it does not.
+// See docs/develop/safety.md for what it stops and what it does not.
 import { type ChildProcess, spawn } from "node:child_process";
 import {
   accessSync,

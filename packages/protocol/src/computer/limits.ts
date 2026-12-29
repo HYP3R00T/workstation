@@ -1,4 +1,4 @@
-// What Core says of the limits on memory and processor. The design note is docs/designs/limits.md.
+// What Core says of the limits on memory and processor. The design note is docs/develop/limits.md.
 import { z } from "zod";
 
 /** One project's or studio's own; what is left out follows the usual. */

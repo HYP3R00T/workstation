@@ -3,7 +3,7 @@
 // (Athena) acts on everything, a project's coordinator only inside its project, and no other conversation is offered
 // the tools at all. The scope is checked here on every call, not by anything the model is told, so a project
 // coordinator that names another project's conversation is refused. The design note is
-// docs/designs/agents.md
+// docs/develop/agents.md
 
 import {
   defineExtension,

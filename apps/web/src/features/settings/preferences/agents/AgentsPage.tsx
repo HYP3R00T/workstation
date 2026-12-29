@@ -2,7 +2,7 @@
 // plugins, and any folder that was added, a section each, with the folders Core looks in. Typing `#name` makes a
 // conversation one; skills and the `agent` tool start one as a child. The owner's files can be written, copied into and
 // removed here; the rest are read-only. A new or edited agent opens in AgentEditor (a form, or the raw file). A plugin's
-// has no switch (docs/designs/abilities.md). The design notes are in docs/designs/agents.md.
+// has no switch (docs/develop/abilities.md). The design notes are in docs/develop/agents.md.
 
 import type {
   AgentDefCatalog,

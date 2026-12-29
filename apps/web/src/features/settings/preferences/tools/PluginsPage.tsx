@@ -1,4 +1,4 @@
-// Preferences › Plugins: those Claude Code installed, for every project and both programs. docs/designs/abilities.md
+// Preferences › Plugins: those Claude Code installed, for every project and both programs. docs/develop/abilities.md
 import { PluginsSection } from "@/features/settings/connections/PluginsSection.tsx";
 
 export function PluginsPage() {

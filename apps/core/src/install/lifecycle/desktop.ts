@@ -1,5 +1,5 @@
 // The desktop app as the command handles it: a part of its own beside Core's versions, which talks with Core like any
-// other interface. What it must keep to is in docs/designs/parts.md. Core never needs it.
+// other interface. What it must keep to is in docs/develop/parts.md. Core never needs it.
 import { execFileSync, spawn } from "node:child_process";
 import {
   existsSync,

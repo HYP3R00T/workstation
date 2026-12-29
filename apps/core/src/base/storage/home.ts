@@ -6,7 +6,7 @@
 //
 //   The owner's folder (`resolveDataFolder`, `~/Workstation` unless moved): the coordinator's files, projects, conversations'
 //   outputs, studios, settings, setup notes and the conversation store. Any name, anywhere, theirs to track with git or back up.
-//   See docs/designs/data-and-settings.md.
+//   See docs/develop/data-and-settings.md.
 //
 // Everything is owner-only: folders 0700, files 0600.
 import { randomUUID } from "node:crypto";

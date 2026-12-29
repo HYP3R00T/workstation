@@ -2,7 +2,7 @@
 // shells, services, and folders whose programs the owner calls by name. Agents can only read them, as most of the home
 // folder. When one asks to change such a place, the card says what a yes means. A studio never can.
 //
-// See docs/designs/safety.md.
+// See docs/develop/safety.md.
 import {
   existsSync,
   readdirSync,

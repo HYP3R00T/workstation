@@ -1,5 +1,5 @@
 // Makes the desktop app's file: Electron without what the app has no use for, the app's code, and `part.json`, in one
-// `.tar.gz` with its checksum beside it, as docs/designs/parts.md says.
+// `.tar.gz` with its checksum beside it, as docs/develop/parts.md says.
 //
 //   node apps/desktop/scripts/pack.ts --to <folder> [--core <package.tar.gz> [--core-url <address>]]
 //

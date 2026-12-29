@@ -2,7 +2,7 @@
 // Code reads them. Roots are read nearest first (base/shared/places.ts), then the read-only extras, each switchable off in Advanced: a project's
 // and the owner's `.claude/agents`, and the `agents` folders of the plugins Claude Code has. A file
 // without a `name` is documentation, as in Claude Code; a later definition with a name already taken is listed as
-// shadowed. The design note is docs/designs/agents.md.
+// shadowed. The design note is docs/develop/agents.md.
 
 import { readdir, realpath, stat } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";

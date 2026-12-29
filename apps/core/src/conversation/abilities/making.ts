@@ -1,5 +1,5 @@
 // What agents and the owner make as files: skills, personas and tools, each at the level it is for. Everywhere is the
-// owner's folder; a project's are in its `.agents`, a studio's in its own folder. docs/designs/agents.md, "Places".
+// owner's folder; a project's are in its `.agents`, a studio's in its own folder. docs/develop/agents.md, "Places".
 import { mkdir, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";

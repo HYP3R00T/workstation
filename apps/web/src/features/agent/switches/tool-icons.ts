@@ -1,4 +1,4 @@
-// One icon per tool group, used wherever groups are listed (ui-conventions.md, canonical icons).
+// One icon per tool group, used wherever groups are listed (docs/develop/ui-conventions.md, canonical icons).
 
 import {
   BotIcon,

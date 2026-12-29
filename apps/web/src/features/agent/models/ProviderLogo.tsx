@@ -14,7 +14,7 @@ const FILES = import.meta.glob<string>(
 
 /**
  * The two programs agents run on, each with its maker's own drawing, unchanged: Claude Code's from its page on
- * claude.com, pi's from the press kit on pi.dev. How they may be used is in docs/designs/claude-code.md.
+ * claude.com, pi's from the press kit on pi.dev. How they may be used is in docs/develop/claude-code.md.
  */
 const PROGRAMS: Record<string, string> = { "claude-code": claudeCode, pi };
 

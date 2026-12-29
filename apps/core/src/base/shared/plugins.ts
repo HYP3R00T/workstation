@@ -1,6 +1,6 @@
 // Claude Code's plugins, for both programs: where one is and what it holds. Claude Code installs them and says which
 // there are; Workstation reads their files where they are and keeps no copy. A plugin is on or off as a whole, at each
-// level, under a name beside the tools' switches. See docs/designs/abilities.md.
+// level, under a name beside the tools' switches. See docs/develop/abilities.md.
 import type { Dirent } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { basename, join, resolve, sep } from "node:path";

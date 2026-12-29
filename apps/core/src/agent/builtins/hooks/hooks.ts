@@ -1,5 +1,5 @@
 // Hooks, as `make` handles them: an agent writes a hook, tests it, and asks the person to switch it on or off. Their yes is to the
-// file as the question shows it, so a file that changed while they read is not switched. The design is docs/designs/hooks.md.
+// file as the question shows it, so a file that changed while they read is not switched. The design is docs/develop/hooks.md.
 import type { AskQuestion, HookInfo } from "@workstation/protocol";
 import type { Context } from "../../../models/engine/chord-context.ts";
 import type {

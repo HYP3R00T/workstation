@@ -1,5 +1,5 @@
 // The `show_artifact` tool: puts a page the agent wrote beside the chat, and tells the agent how it looks and what looks
-// broken in it, on a desktop and on a phone. The design is docs/designs/artifacts.md.
+// broken in it, on a desktop and on a phone. The design is docs/develop/artifacts.md.
 
 import { ARTIFACT_TOOL, shownArtifact } from "@workstation/protocol";
 import { messageOf } from "../../../base/shared/errors.ts";

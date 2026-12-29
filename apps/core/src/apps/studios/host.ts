@@ -1,7 +1,7 @@
 // The studio loader: finds studios in Core's studio folder and the owner's extra folders, runs the Core part of each one
 // switched on in a process of its own, builds its screens for the app, and reloads both when its files change. A studio
 // is held to what the owner agreed to (asks.ts). Its process keeps a crash or an endless loop from reaching Core and the other
-// studios; one that crashes is started again a few times. The design note is docs/designs/studios.md.
+// studios; one that crashes is started again a few times. The design note is docs/develop/studios.md.
 
 import { mkdir, stat } from "node:fs/promises";
 import { join } from "node:path";

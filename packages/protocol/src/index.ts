@@ -1,5 +1,5 @@
 // Messages between Core and its clients. Core validates what it receives with these schemas; the web app imports the
-// types only. The design note is docs/designs/core-and-protocol.md.
+// types only. The design note is docs/develop/core-and-protocol.md.
 
 export * from "./access/connections.ts";
 export * from "./access/secrets.ts";

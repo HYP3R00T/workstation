@@ -54,7 +54,7 @@ jobs:
           [ "$changed" = 0 ] || node apps/core/src/cli/raise-version.ts --check
 
   # The whole suite, so that the computer it is written on need not run it. The log lists each test (↓: skipped), and
-  # docs/development.md says why those are.
+  # docs/develop/development.md says why those are.
   tests:
     name: Tests (${{ matrix.part.name }})
     if: github.event_name != 'push'

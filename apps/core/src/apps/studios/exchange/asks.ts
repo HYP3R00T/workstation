@@ -1,6 +1,6 @@
 // What a studio asks for in its studio.json, as it comes out on this computer: said in a few words for the person's yes,
 // and made into the sandbox its process is held to. One that asks for nothing gets its own code to read and its own
-// data to change. See docs/designs/safety.md.
+// data to change. See docs/develop/safety.md.
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";

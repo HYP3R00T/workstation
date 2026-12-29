@@ -1,5 +1,5 @@
 // The daily brief: once a day the background model orders what needs the owner, says where to start and why, and suggests
-// tasks from what they said. Home is whole without it: it only orders and adds. docs/designs/athena-and-projects.md.
+// tasks from what they said. Home is whole without it: it only orders and adds. docs/develop/athena-and-projects.md.
 import { randomUUID } from "node:crypto";
 import type { DailyBrief as Brief, Workspace } from "@workstation/protocol";
 import { z } from "zod";

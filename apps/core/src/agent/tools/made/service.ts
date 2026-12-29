@@ -1,6 +1,6 @@
 // The tools people and agents make: files in `tools/`, read before each answer and offered like Workstation's own once
 // the owner agreed to the file exactly as it is. The owner's are in every project, and a project's or a studio's only
-// there; of two with one name the nearest is the one. A file that changed waits for a new yes. See docs/designs/agents.md.
+// there; of two with one name the nearest is the one. A file that changed waits for a new yes. See docs/develop/agents.md.
 import { readdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";

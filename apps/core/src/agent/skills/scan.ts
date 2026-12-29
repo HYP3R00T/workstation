@@ -2,7 +2,7 @@
 // Roots are read in precedence order, nearest first (base/shared/places.ts), with the `.claude/skills` folders beside, then
 // what studios bring, the owner's added folders, Workstation's own and vendor folders that are switched on. The same folder
 // reached twice (by links) counts once; a later skill with a name already taken is listed as shadowed. Only
-// `SKILL.md` files are read. The design note is docs/designs/agents.md
+// `SKILL.md` files are read. The design note is docs/develop/agents.md
 
 import { readdir, realpath, stat } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";

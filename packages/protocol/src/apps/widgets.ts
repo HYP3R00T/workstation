@@ -1,5 +1,5 @@
 // Widgets: the cards of Home and of a project's page. Those in the owner's folder, which Workstation puts its own in too,
-// and those a studio brings are told of and drawn in the same way. The design is docs/designs/widgets.md.
+// and those a studio brings are told of and drawn in the same way. The design is docs/develop/widgets.md.
 import { z } from "zod";
 import { ConversationId } from "../base.ts";
 

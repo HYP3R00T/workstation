@@ -1,7 +1,7 @@
 // Offers to make something of work that repeats: the owner asks for the same in several conversations, and a card in the
 // Inbox offers to have a skill, a tool, a hook or a workflow made. A decision model says which requests are the same
 // where one is connected, else the words they share do. Offers are rare on purpose.
-// docs/designs/learning.md.
+// docs/develop/learning.md.
 import type { Proposal } from "@workstation/protocol";
 import { HostPart } from "../host/part.ts";
 import {

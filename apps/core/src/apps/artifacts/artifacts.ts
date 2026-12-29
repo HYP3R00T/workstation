@@ -4,7 +4,7 @@
 //   ~/Workstation/artifacts/<id>/<n>.html, .png   each version, and how it looks; a document is <n>.md
 //
 // The agent works on a file of its own and shows it; what it shows is copied here, so a version stays as the person saw
-// it. One that nobody keeps is deleted after a month without a change. The design is docs/designs/artifacts.md.
+// it. One that nobody keeps is deleted after a month without a change. The design is docs/develop/artifacts.md.
 import {
   mkdir,
   readdir,

@@ -18,7 +18,7 @@ async function files(dir: string): Promise<string[]> {
   return found;
 }
 
-// The kernel reaches a built-in only through agent/builtins/kernel.ts (docs/designs/core-and-protocol.md).
+// The kernel reaches a built-in only through agent/builtins/kernel.ts (docs/develop/core-and-protocol.md).
 test("outside builtins/, only kernel.ts and index.ts are imported", async () => {
   const offenders: string[] = [];
   for (const file of await files(root)) {

@@ -1,6 +1,6 @@
 // Where Workstation Dev keeps its things, and how its programs run: inside the fence, where they can change
 // ~/.workstation-dev and nothing else, neither the code nor anything of the installed Workstation's. pitchfork.toml says
-// what runs; this holds what only Workstation knows (docs/designs/parts.md, "Workstation Dev").
+// what runs; this holds what only Workstation knows (docs/develop/parts.md, "Workstation Dev").
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
 import { join, relative, resolve } from "node:path";

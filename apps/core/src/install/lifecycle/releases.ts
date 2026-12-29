@@ -1,6 +1,6 @@
 // The releases of Workstation, as GitHub publishes them (.github/workflows/release.yml), and which of them the app that
 // is installed can move to. The owner's setting says which ones they are offered: the stable ones, or the dev versions too. Moving
-// is release-update.ts. See docs/designs/releases.md.
+// is release-update.ts. See docs/develop/releases.md.
 import { mkdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";

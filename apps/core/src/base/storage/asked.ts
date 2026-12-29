@@ -1,6 +1,6 @@
 // Each question an agent, a tool or a hook put to the owner, whole, with how it ended. The workspace keeps only the newest
 // ones, for the cards; these stay, so that it can be judged later whether they were worth asking. It lies in the record's
-// file (run-record.ts), out of agents' reach. See docs/designs/answers-and-history.md.
+// file (run-record.ts), out of agents' reach. See docs/develop/answers-and-history.md.
 import type { DatabaseSync } from "node:sqlite";
 import type { QuestionInfo } from "@workstation/protocol";
 import type { Logger } from "../logging/logger.ts";

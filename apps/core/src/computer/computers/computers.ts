@@ -1,5 +1,5 @@
 // The other computers the owner added, kept in `core/computers.json` on this one, and the line that runs a command on
-// one of them (there.sh). Only the owner's own page changes them. docs/designs/safety.md says what is not protected there.
+// one of them (there.sh). Only the owner's own page changes them. docs/develop/safety.md says what is not protected there.
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";

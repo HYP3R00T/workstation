@@ -1,6 +1,6 @@
 // Agent switches: which found agents are on for a conversation. Three levels, as for skills: the defaults, a project and
 // the conversation; a found, usable agent is on unless a level switches it off. The design note is
-// docs/designs/agents.md
+// docs/develop/agents.md
 import type { AgentDef, AgentSource, AgentState } from "@workstation/protocol";
 import { pluginSwitch } from "../../base/shared/plugins.ts";
 import { switchAt } from "../../base/shared/switches.ts";

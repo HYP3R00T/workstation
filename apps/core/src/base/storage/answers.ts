@@ -1,6 +1,6 @@
 // One row for each answer: which conversation and project it was in, what it ran with, what it did and what it cost.
 // Numbers and names only, never a word of the conversation. It lies in the record's file (run-record.ts), out of agents'
-// reach, and stays when the conversation is deleted. See docs/designs/answers-and-history.md.
+// reach, and stays when the conversation is deleted. See docs/develop/answers-and-history.md.
 import type { DatabaseSync } from "node:sqlite";
 import type { Usage } from "@workstation/protocol";
 import type { Logger } from "../logging/logger.ts";

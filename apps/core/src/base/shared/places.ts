@@ -4,7 +4,7 @@
 //   the owner's `<kind>` in the Workstation folder, for every project
 //   `~/.agents/<kind>`, which other agent programs read as well
 //
-// Of two with one name the nearest is the one. See docs/designs/agents.md.
+// Of two with one name the nearest is the one. See docs/develop/agents.md.
 import { stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 

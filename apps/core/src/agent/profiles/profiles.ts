@@ -2,7 +2,7 @@
 // format `.agents/agents` uses) that says who the agent is, which tools it has, who it may start and what its
 // children run as. Athena, a project's coordinator and a worker are the profiles in this folder; nothing else in
 // Core knows what they are told or which tools they get. A persona the owner picks with `#name` is the same kind of
-// file, found on the machine (src/agents). The design note is docs/designs/agents.md.
+// file, found on the machine (src/agents). The design note is docs/develop/agents.md.
 import { readFileSync } from "node:fs";
 import { parseFrontmatter } from "../../base/shared/frontmatter.ts";
 import { listOf } from "../../base/shared/frontmatter-lists.ts";

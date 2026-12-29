@@ -1,6 +1,6 @@
 // Preferences › Studios & widgets: the studios Core found, each with its switch, what it is, and why it is not running if
 // it is not; the widgets; the folders studios are looked for in; and how long an unused one keeps its process. A studio's code can use the owner's files, so
-// switching one on says so. The design note is docs/designs/studios.md.
+// switching one on says so. The design note is docs/develop/studios.md.
 import {
   STARTS_PROGRAMS,
   STUDIO_PARTS,

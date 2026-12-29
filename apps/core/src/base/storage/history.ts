@@ -1,5 +1,5 @@
 // Core's own history of texts that shape its agents: plain files in a git repository in Core's own folder, out of agents'
-// reach. A commit is made only when something changed. See docs/designs/answers-and-history.md.
+// reach. A commit is made only when something changed. See docs/develop/answers-and-history.md.
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";

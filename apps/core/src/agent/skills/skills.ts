@@ -1,6 +1,6 @@
 // Skills for conversations: which are on (switches at the defaults, a project and a conversation, like tools), the
 // skills list the model gets in its prompt under a size budget, and `/skill:name`, which puts a skill into the owner's message. The design note is
-// docs/designs/agents.md
+// docs/develop/agents.md
 
 import { basename } from "node:path";
 import type {

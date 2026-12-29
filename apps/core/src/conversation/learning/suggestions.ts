@@ -1,5 +1,5 @@
 // Proposals: changes to notes, skills, personas and instructions, which the owner approves or rejects in the Inbox. A
-// review pass (a cheap model) reads recent conversations and proposes them. The design is docs/designs/learning.md.
+// review pass (a cheap model) reads recent conversations and proposes them. The design is docs/develop/learning.md.
 import { isDeepStrictEqual } from "node:util";
 import type { Proposal } from "@workstation/protocol";
 

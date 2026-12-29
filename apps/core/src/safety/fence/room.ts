@@ -1,7 +1,7 @@
 // Whether there is room for more work. While the owner has limits on, agents and studios together get so much memory and
 // processor (hold.ts), and a project or studio may have less of its own, never more. From three quarters of the memory
 // new background work waits here, and what nobody uses is closed, so that the limit itself is rarely met. What a person
-// asks for never waits, nor does what already runs. With limits off it only counts. See docs/designs/limits.md.
+// asks for never waits, nor does what already runs. With limits off it only counts. See docs/develop/limits.md.
 import { cpus, totalmem } from "node:os";
 import { setTimeout } from "node:timers/promises";
 import {

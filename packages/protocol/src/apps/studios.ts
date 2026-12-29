@@ -144,7 +144,7 @@ export const StudioMove = z.object({
 
 export type StudioMove = z.infer<typeof StudioMove>;
 
-/** A studio Core found in its studio folders: `GET /api/studios`. The design note is docs/designs/studios.md. */
+/** A studio Core found in its studio folders: `GET /api/studios`. The design note is docs/develop/studios.md. */
 export const StudioInfo = z.object({
   /** Its folder-safe name, from its manifest. */
   id: z.string(),

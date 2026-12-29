@@ -1,5 +1,5 @@
 // Hooks: small files that act at a fixed moment of a conversation, such as before a tool runs. The owner's are in
-// their Workstation folder, a project's in its .agents folder. The design is docs/designs/hooks.md.
+// their Workstation folder, a project's in its .agents folder. The design is docs/develop/hooks.md.
 import { z } from "zod";
 
 /** What a hook may do at each moment, and the moment in a few words. */

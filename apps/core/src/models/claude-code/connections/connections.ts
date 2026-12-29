@@ -1,7 +1,7 @@
 // What Claude Code brings to a conversation, at two levels. This computer's are those the owner has for every folder
 // (`--scope user`), their Claude account's connectors, and their plugins. A project's are those Claude Code keeps for
 // its folder (`--scope local`), under a name of their own, so that each has its own sign-in. Claude Code stores them
-// and signs in; Workstation runs its commands, and keeps only what is switched off. docs/designs/claude-code.md
+// and signs in; Workstation runs its commands, and keeps only what is switched off. docs/develop/claude-code.md
 import { createHash } from "node:crypto";
 import {
   existsSync,

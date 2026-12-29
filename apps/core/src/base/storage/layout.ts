@@ -1,6 +1,6 @@
 // The parts of the owner's folder that had another name before, moved once when Core starts. Nothing is deleted: a copy
 // is kept in the machine folder's backups first, and what is at the new place already stays. See
-// docs/designs/data-and-settings.md.
+// docs/develop/data-and-settings.md.
 import { constants, existsSync } from "node:fs";
 import {
   cp,

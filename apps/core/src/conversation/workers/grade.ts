@@ -2,7 +2,7 @@
 // that what the report claims (committed, pushed, tests or checks pass) has evidence there, and that checks ran when
 // files changed. A decision model reads both where one is connected, else the background model. What the first is not sure
 // of, and everything when neither answers, is matched by words. A failed grade sends the worker back once with the failure named (the reporter task in
-// agent/tools/agent/tasks.ts); the result is the work row's outcome. See docs/designs/athena-and-projects.md.
+// agent/tools/agent/tasks.ts); the result is the work row's outcome. See docs/develop/athena-and-projects.md.
 import type { Answer, Question } from "../../models/providers/decisions.ts";
 
 /** One tool call a worker made, with what it returned. */

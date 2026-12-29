@@ -1,6 +1,6 @@
 // One way to read a switch. Tools, skills and agents are each switched at three levels: the defaults for every
 // conversation, a project, and one conversation. The most specific level that says anything wins; where none does,
-// the thing's own default stands. See docs/designs/agents.md.
+// the thing's own default stands. See docs/develop/agents.md.
 
 /** Switches by name, one level of them. */
 export type Switches = Readonly<Record<string, boolean>>;

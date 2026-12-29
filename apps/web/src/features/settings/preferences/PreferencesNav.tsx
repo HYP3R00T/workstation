@@ -1,6 +1,6 @@
 // Preferences' categories, shown in the secondary sidebar, by where a thing lives: the app you look at; this computer,
 // with what its agents can use and each project's own page inside it, in a frame that stands for the machine; and About,
-// the product. The design note is docs/designs/preferences.md.
+// the product. The design note is docs/develop/preferences.md.
 
 import type { CoordinatorProfile, Project } from "@workstation/protocol";
 import {

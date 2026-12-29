@@ -3,7 +3,7 @@
 // neither sees nor stops other programs. It goes by the folder something runs in, so commands, hooks, tools from files,
 // MCP servers, the agents' browser and git that Core runs there are all held to it, without each knowing of projects.
 //
-// See docs/designs/safety.md for what it stops and what it does not.
+// See docs/develop/safety.md for what it stops and what it does not.
 import {
   existsSync,
   lstatSync,

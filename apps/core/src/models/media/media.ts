@@ -1,6 +1,6 @@
 // The engines the owner has for sound and video, which one is used, and the way to it for agents, studios and the message
 // box. Kept
-// in `core/media.json` on this computer with their keys, which never come back out. docs/designs/media.md.
+// in `core/media.json` on this computer with their keys, which never come back out. docs/develop/media.md.
 import type {
   MediaEngine,
   MediaInfo,

@@ -1,5 +1,5 @@
 // Skills and folder instruction files: what Core found on the machine, and the switches that turn skills on and off.
-// The design note is docs/designs/agents.md
+// The design note is docs/develop/agents.md
 import { z } from "zod";
 import { AbilityCard } from "./ability.ts";
 

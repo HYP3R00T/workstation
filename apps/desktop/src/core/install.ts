@@ -1,4 +1,4 @@
-// Installs Workstation on a computer that has none, as docs/designs/parts.md says: gets the package that belongs with
+// Installs Workstation on a computer that has none, as docs/develop/parts.md says: gets the package that belongs with
 // this app, checks that it is that one, unpacks it, and lets its own command do the rest.
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";

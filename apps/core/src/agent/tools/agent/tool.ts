@@ -1,7 +1,7 @@
 // `agent`: the one tool an agent hands work over with. It starts another agent on a self-contained task and gets its
 // answer back (start.ts), and tends the ones it left running (tend.ts). Who does the work is the `agent` argument: nobody
 // named is a fresh copy of this agent (a worker), and a name from the agents folders plays that role. The design note is
-// docs/designs/agents.md.
+// docs/develop/agents.md.
 import {
   defineExtension,
   defineTool,

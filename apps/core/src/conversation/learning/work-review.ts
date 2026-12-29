@@ -1,7 +1,7 @@
 // The review of past work: what the owner said and corrected and which calls keep failing go to the learning model, which
 // proposes changes to notes, skills, personas and instructions. It runs by itself only when the owner switched it on, and
 // changes nothing: each proposal waits in the Inbox. Everything it may change is in the owner's own folder or Core's, never
-// in a project's, so nothing private can end up there. docs/designs/learning.md.
+// in a project's, so nothing private can end up there. docs/develop/learning.md.
 import { join } from "node:path";
 import type { Learning, Proposal } from "@workstation/protocol";
 import { prompts } from "../../base/prompts/registry.ts";

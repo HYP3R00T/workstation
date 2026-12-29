@@ -1,6 +1,6 @@
 // The setup of the conversation in the main area: what it has spent, how full its context is and where that goes, and
 // the instructions it gets. What it can use is a panel of its own (features/settings/connections/CanUsePanel.tsx). The
-// design note is docs/designs/agents.md
+// design note is docs/develop/agents.md
 
 import type { Project, UsageSummary, Workspace } from "@workstation/protocol";
 import { UsageChip } from "@/components/UsageChip.tsx";
