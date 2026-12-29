@@ -12,7 +12,7 @@ Workstation keeps two folders. One is yours and can move with you. The other bel
 ~/Workstation/
   coordinator/     Athena: who she is, how she works, what she knows
   projects/        each project's notes, and how its Lead runs it
-  conversations/   files that conversations made
+  conversations/   files that conversations made, and copies of chats from elsewhere
   settings/        preferences, schedules, saved prompts, tasks
   skills/          skills
   agents/          agents of your own

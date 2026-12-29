@@ -23,6 +23,7 @@ Losing the machine folder costs sign-ins and logs, never work. Everything is rea
   coordinator/          persona.md, operating.md, notes.md, topics/
   projects/<name>/      notes.md, lead.md, outputs, scratch/
   conversations/<name>/ outputs/, scratch/, attachments/
+  conversations/imports/ copies of the owner's chats from Claude and ChatGPT, which they put there
   settings/             preferences.json, schedules.json, studios.json, surfaces.json, tasks.json, prompts/<name>.md
   setup/                what a new computer needs
   studio/<id>/          each studio's code

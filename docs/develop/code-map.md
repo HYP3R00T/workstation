@@ -108,6 +108,7 @@ Beside them are `main.ts`, which runs Core, `core.ts`, which lists the steps of 
 | `files/`     | Folders and files: pickers, git summaries, terminals, documents as text, copies for undo                     |
 | `computers/` | Other computers of the owner's, and running a command on one over ssh ([Safety](safety.md#another-computer)) |
 | `worktrees/` | Dev worktrees and finished work                                                                              |
+| `other-programs/` | What the owner said in Codex, Claude Code and others ([Agents](agents.md#conversations-in-other-programs)) |
 | `search/`    | Notes and documents in the search index, and search by meaning                                               |
 
 ### `models/`

@@ -11,6 +11,7 @@ export {
   artifactTools,
   extraModels,
   mediaTools,
+  otherPrograms,
   scheduling,
   studioTools,
   widgetTools,

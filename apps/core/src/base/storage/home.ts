@@ -90,6 +90,8 @@ export type Home = {
   readonly spending: string;
   /** Other computers of the owner's, where heavy work can run. */
   readonly computers: string;
+  /** How far agents got in the conversations of other programs. */
+  readonly otherPrograms: string;
   /** What happened, for the Activity page. */
   readonly activity: string;
   /** Which hooks the owner said yes to on this computer, and what hooks did last. */
@@ -134,6 +136,7 @@ export function resolveHome(
     ownProviders: join(core, "providers.json"),
     media: join(core, "media.json"),
     computers: join(core, "computers.json"),
+    otherPrograms: join(core, "other-programs.json"),
     computerId: join(core, "computer-id"),
     localPreferences: join(core, "preferences.json"),
     limits: join(core, "limits.json"),
@@ -191,6 +194,8 @@ export type DataFolder = {
   readonly artifacts: string;
   /** `hooks/`: the owner's own hooks, one file each. */
   readonly hooks: string;
+  /** `conversations/imports/`: copies of the owner's chats elsewhere, which they unpack there. */
+  readonly imports: string;
   /** `skills/` and `agents/`: skills and personas for every project. */
   readonly skills: string;
   readonly agents: string;
@@ -224,6 +229,7 @@ export function dataFolderAt(root: string): DataFolder {
     hooks: join(root, "hooks"),
     widgets: join(root, "widgets"),
     artifacts: join(root, "artifacts"),
+    imports: join(root, "conversations", "imports"),
     skills: join(root, "skills"),
     agents: join(root, "agents"),
     studioCode: join(root, "studio"),

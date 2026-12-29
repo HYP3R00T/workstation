@@ -29,6 +29,14 @@ The agent offers to make it stick: as a note, a [skill](../build/skills.md) or a
 
 Workstation can read past work every day or week and propose up to three changes to how agents work. Each comes as a card with the exact text. Nothing changes without your yes. Switch it on in **Preferences, Conversations**, or ask Athena for a review when you want one. She can also take a learned change back.
 
+## What you said in other programs
+
+You can ask an agent what you decided in Codex, or have Athena learn how you work from it. Agents can read what you wrote in **Codex**, **Claude Code**, **pi** and **Antigravity** on this computer, and what was answered. The first time, a card asks you. From then on each program has a switch in **Preferences, Tools**.
+
+They only read, and keys are hidden from them. What a tool printed is left out, and so are conversations that Workstation or a script started. In a project that runs in a sandbox, agents cannot do this.
+
+Chats in the **Claude** app and in **ChatGPT** are on their servers. Ask there for a copy of your data and unpack it into `conversations/imports` in your folder.
+
 ## What it costs
 
 Reading your conversations for this uses a small, cheap model. Choose which in **Preferences, Models & providers**. It counts in [Usage](usage.md) and stops at a spending limit.

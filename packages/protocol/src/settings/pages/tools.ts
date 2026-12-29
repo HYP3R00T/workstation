@@ -1,6 +1,21 @@
 // Tools: command output and scripts.
 import type { SettingDefinition } from "../definition.ts";
 
+/** The setting that opens conversations in other programs to agents: the programs' ids. */
+export const OTHER_CONVERSATIONS = "agents.otherConversations";
+
+/** The programs whose conversations agents can read, after the owner's yes to each. */
+export const OTHER_PROGRAMS = [
+  { id: "codex", name: "Codex" },
+  { id: "claude-code", name: "Claude Code" },
+  { id: "pi", name: "pi" },
+  { id: "antigravity", name: "Antigravity" },
+  { id: "claude", name: "Claude, your copy" },
+  { id: "chatgpt", name: "ChatGPT, your copy" },
+] as const;
+
+export type OtherProgram = (typeof OTHER_PROGRAMS)[number]["id"];
+
 export const TOOLS = [
   {
     key: "tools.shortOutput",
@@ -14,6 +29,20 @@ export const TOOLS = [
     type: "boolean",
     default: true,
     custom: true,
+  },
+  {
+    key: OTHER_CONVERSATIONS,
+    tab: "tools",
+    title: "Conversations in other programs",
+    description: "Agents may read what you wrote there, and never change it.",
+    place: "machine",
+    local: true,
+    ownerOnly: true,
+    scopes: ["backend"],
+    applies: "live",
+    custom: true,
+    type: "stringList",
+    default: [],
   },
   {
     key: "codemode.memoryLimit",

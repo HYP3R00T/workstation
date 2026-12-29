@@ -11,6 +11,7 @@ import {
   SetSkills,
   SetTools,
 } from "@workstation/protocol";
+import { otherPrograms } from "../../agent/builtins/kernel.ts";
 import { RequestError } from "../../base/shared/errors.ts";
 import type { Api } from "../router.ts";
 
@@ -94,6 +95,9 @@ export function switchesRoutes({ on, options }: Api): void {
   on("GET", "/api/tools/source", (c) =>
     conversation.tools.toolSource(c.query("name") ?? ""),
   );
+  on("GET", "/api/tools/other-programs", async () => ({
+    programs: (await otherPrograms.library?.there()) ?? [],
+  }));
   on(
     "GET",
     "/api/tools/rtk",

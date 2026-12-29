@@ -99,6 +99,25 @@ The words are checked in code first (`conversation/learning/habit-checks.ts`). O
 - **The browser** (`agent/builtins/browser`, `computer/machine/chromium.ts`) has an empty profile, never the owner's. Each conversation has one page (`computer/machine/pages.ts`), which stays open between turns and closes after ten quiet minutes. It may use 1.5 GB where systemd can enforce that and downloads nothing. At most two are open at once: a third closes the one longest unused. The agent reads the page as short lines with a ref for each thing it can use, and after its steps only what changed (`packages/protocol/src/in-page/in-page.js`, `computer/machine/page-view.ts`). It is also told of console errors, failed requests, and what a program can see is broken: controls that overlap, a page wider than its window, words cut off, pictures that did not load. `in-page.js` runs in a script world of its own, so the page cannot tamper with it. `studio_screen` reads studios' screens in the same way.
 - **Pointing at things.** The Browser beside the chat shows that page live, as pictures Chromium sends whenever it changes, and the person can use it too, also while the agent works. With pointing on, the thing under the pointer is outlined and named; a press picks it, more presses pick more, and a drag marks an area. What they picked shows over the message box and goes with the next message: its path, words, size and styles, a picture with its surroundings, and its component and source file where the dev server tells (React, Vue, Svelte). The agent later asks for a picture of the same part and gets two, before and after, which the chat shows side by side (`computer/machine/page-pick.ts`). Studio screens and widgets are picked in the same way inside their frames (`in-page-pick.js`), without a picture, and there pointing ends after one pick. The page's words stay marked as outside content. A page the person watches is not closed for being quiet, and a sign-in they do there stays for the agent until the page closes.
 
+## Conversations in other programs
+
+`other_conversations` reads what the owner said to other programs (`computer/other-programs`). Each has a small reader for the form it writes, and passes over what it does not know:
+
+| Program | Read from | Left out |
+| --- | --- | --- |
+| Codex: command, app and editors | `~/.codex/sessions`, `archived_sessions`, packed ones too | helpers, reviews, `codex exec` |
+| Claude Code: command and the Claude app | `~/.claude/projects` | helpers, and every session a program started, which is how Workstation runs it |
+| pi | `~/.pi/agent/sessions` | |
+| Antigravity | the table it searches in | what is not in that table; a message has only the time of the whole conversation |
+| Claude and ChatGPT chats | copies of the owner's data, unpacked into `conversations/imports` | |
+
+The other programs' own variables for these folders count (`CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`). Only files of the known names are opened, and no links are followed, so sign-in files beside them stay closed. Nothing is copied or indexed: a search reads the files, newest first, for at most 20 seconds, and says how far back it came.
+
+- **`list`**, **`search`** and **`read`** give places such as `codex:<id>:<line>`, with the time, the folder and who wrote it. A search looks in the owner's words alone unless `answers` is set.
+- **`new`** gives a named reader what the owner wrote since it last read, over all programs, oldest first and about 16,000 characters at a time. Its mark moves with **`done`** and the piece's number, so a run that was cut off gets the same again (`marks.ts`, kept in `~/.workstation/core/other-programs.json`). The first time it starts at `since`, 30 days back if not said.
+
+A program is open to agents once its name is in the setting `agents.otherConversations`, which no agent can change. While none is, or for one that is asked for by name, the tool asks on a card. What it gives is marked as text from outside, and what looks like a key is hidden.
+
 ## Undo
 
 Core looks at the folder before and after each tool that can change files (`write`, `edit`, `bash`, `generate_image`; a tool group names its own in `changes`), so what a call changed is known whatever a command did. The card under an answer opens the list: each file's lines, undo for one or all, and do it again. The code is `computer/files/snapshots.ts`, `conversation/changes/change-records.ts` and `conversation/changes/changes.ts`.

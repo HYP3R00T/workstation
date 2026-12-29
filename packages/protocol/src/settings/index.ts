@@ -4,5 +4,10 @@
 
 export * from "./definition.ts";
 export * from "./list.ts";
+export {
+  OTHER_CONVERSATIONS,
+  OTHER_PROGRAMS,
+  type OtherProgram,
+} from "./pages/tools.ts";
 export * from "./tabs.ts";
 export * from "./values.ts";

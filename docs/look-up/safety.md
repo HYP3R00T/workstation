@@ -18,6 +18,8 @@ Inside the fence:
 | **Can be read** | Most of the rest of your files |
 | **Is not there** | Workstation's keys and sign-ins, your browsers' profiles, the camera and the microphone |
 
+What you said in other programs, such as Codex, gets a card of its own the first time ([What agents remember](../use/memory.md#what-you-said-in-other-programs)). That holds for the tool made for it: without your yes a command could still open those files, as it could your others.
+
 For any other file or folder an agent asks on a card. Your yes counts for that place, in that conversation, for a day.
 
 > **Agents can read your other files.** That includes hidden folders such as `~/.ssh`, because git and similar tools need them. For a project where this matters, use the sandbox below.
