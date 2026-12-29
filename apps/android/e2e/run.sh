@@ -15,8 +15,13 @@ for _ in $(seq 60); do
 done
 grep -q '^ready$' computer.log || { cat computer.log; exit 1; }
 
-adb reverse tcp:7431 tcp:7431
 adb install "$apk"
+# Google's scanner has the camera. The app never asks for it.
+if adb shell dumpsys package io.github.hyp3r00t.workstation |
+  grep -E 'android.permission.(CAMERA|RECORD_AUDIO)'; then
+  echo "The app asks for the camera or the microphone."
+  exit 1
+fi
 adb shell cmd uimode night yes
 adb logcat -c
 # Maestro keeps its pictures and its log in a folder of its own.

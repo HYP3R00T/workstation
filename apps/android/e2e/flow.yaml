@@ -1,33 +1,107 @@
 # What a person does with the app first: https://docs.maestro.dev
+# The computer it talks with is computer.mjs, which does what is asked at port 7430.
 appId: io.github.hyp3r00t.workstation
 ---
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: "Connect this phone to Workstation on your computer."
+    visible: "Get your computer ready"
     timeout: 60000
-- tapOn: "Your computer's address"
-- inputText: "http://localhost:7431"
-- takeScreenshot: 1-connect
+- takeScreenshot: 01-ready
+
+# A computer that has the address, and not the key, is not believed.
+- evalScript: ${output.wrong = http.get('http://127.0.0.1:7430/wrong').body}
+- openLink: ${output.wrong}
+- extendedWaitUntil:
+    visible: "Connect to .*"
+    timeout: 30000
+- takeScreenshot: 02-asks
 - tapOn: "Connect"
-# What is on screen cannot be read while something turns, so the number is only photographed.
-- takeScreenshot: 2-number
+- extendedWaitUntil:
+    visible: "Your computer did not answer"
+    timeout: 60000
+- takeScreenshot: 03-wrong-key
+
+# The code from the computer: over the home network, encrypted, with the computer's own certificate.
+- evalScript: ${output.link = http.get('http://127.0.0.1:7430/link').body}
+- openLink: ${output.link}
+- extendedWaitUntil:
+    visible: "Connect to .*"
+    timeout: 30000
+- tapOn: "Connect"
+- extendedWaitUntil:
+    visible: "Connected to .*"
+    timeout: 60000
+- takeScreenshot: 04-connected
+- tapOn: "Open Workstation"
 - extendedWaitUntil:
     visible: "Projects"
     timeout: 60000
-- takeScreenshot: 3-home
+- takeScreenshot: 05-home
+
+# A studio is a page of the computer's, which has to believe the same certificate.
+- tapOn: "Studios"
+- tapOn: "My studio"
+- extendedWaitUntil:
+    visible: "What shall we work on.*"
+    timeout: 60000
+- tapOn: "Studio"
+- takeScreenshot: 06-studio
+- back
+- tapOn: "Home"
+
+# A second code asks before the phone leaves its computer.
+- evalScript: ${output.link = http.get('http://127.0.0.1:7430/link').body}
+- openLink: ${output.link}
+- extendedWaitUntil:
+    visible: "Connect to .*"
+    timeout: 30000
+- takeScreenshot: 07-asks-again
+- tapOn: "Cancel"
+- tapOn: "More"
+- tapOn: "Sign out"
+- takeScreenshot: 08-sign-out
+- tapOn: "Sign out"
+- extendedWaitUntil:
+    visible: "This phone is signed out."
+    timeout: 30000
+
+# By hand, with a number to compare. The cable stands in for Tailscale.
+- evalScript: ${http.get('http://127.0.0.1:7430/usb/on')}
+- tapOn: "Type the address instead"
+- tapOn: "Your computer's address"
+- eraseText
+- inputText: "http://localhost:7431"
+- takeScreenshot: 09-type
+- tapOn: "Connect"
+# What is on screen cannot be read while something turns, so the number is only photographed.
+- takeScreenshot: 10-number
+- extendedWaitUntil:
+    visible: "Connected to .*"
+    timeout: 60000
+- tapOn: "Open Workstation"
+- extendedWaitUntil:
+    visible: "Projects"
+    timeout: 60000
+
+# The computer told where it is at home, so the app is there by now and does without the cable.
+- evalScript: ${http.get('http://127.0.0.1:7430/usb/off')}
 - tapOn: "Website"
 - tapOn: "Message"
 - inputText: "ask me single"
-- takeScreenshot: 4-writing
+- takeScreenshot: 11-writing
 - tapOn: "Send"
 - extendedWaitUntil:
     visible: "A question for you"
     timeout: 60000
-- takeScreenshot: 5-question
+- takeScreenshot: 12-question
+
+# Away from home: only the cable is left, and the app goes on there by itself.
+- evalScript: ${http.get('http://127.0.0.1:7430/usb/on')}
+- evalScript: ${http.get('http://127.0.0.1:7430/home/off')}
 - tapOn: "Answer"
 - tapOn: "Green.*"
-- takeScreenshot: 6-answering
+- takeScreenshot: 13-answering
 - tapOn: "Submit"
 - extendedWaitUntil:
     notVisible: "A question for you"
@@ -35,7 +109,8 @@ appId: io.github.hyp3r00t.workstation
 - extendedWaitUntil:
     visible: ".*step.*"
     timeout: 60000
-- takeScreenshot: 7-answered
+- takeScreenshot: 14-answered
+
 # The sign-in outlives the app, and so does the conversation.
 - stopApp
 - launchApp:
@@ -43,14 +118,4 @@ appId: io.github.hyp3r00t.workstation
 - extendedWaitUntil:
     visible: "Projects"
     timeout: 60000
-- takeScreenshot: 8-again
-- tapOn: "Studios"
-- takeScreenshot: 9-studios
-- tapOn: "Home"
-- tapOn: "More"
-- tapOn: "Sign out"
-- takeScreenshot: 10-sign-out
-- tapOn: "Sign out"
-- extendedWaitUntil:
-    visible: "This phone is signed out."
-    timeout: 30000
+- takeScreenshot: 15-again

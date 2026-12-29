@@ -30,6 +30,8 @@ jobs:
           install_args: node pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --dir apps/android install --frozen-lockfile
+      # What a studio's page is in.
+      - run: pnpm --filter @workstation/web build
       # One that may talk to the Core beside the emulator, which has no encryption.
       - name: Build
         working-directory: apps/android
