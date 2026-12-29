@@ -175,6 +175,12 @@ Run `shellcheck install.sh scripts/*.sh` to lint the Bash scripts, and `mise x a
 - GitHub Actions runs the same all-files check with the official prek action on pull requests and pushes to `main`, and [every test](#tests) on pull requests, in four jobs side by side of about two minutes each ([`ci.yml`](../.github/workflows/ci.yml)).
 - A push to `main` also releases the version that the packages say, with notes from the commits: [Releases and updates](designs/releases.md). `node apps/core/src/cli/raise-version.ts` raises it before the merge. So write the subject of a `feat` or `fix` for the person who uses Workstation. `git cliff --unreleased` shows what the next one would say.
 
+## The website
+
+The [website](../website) is for the people who use Workstation, and is published at <https://workstation.hyperoot.dev>. Each page of its documentation is a Markdown file in `website/src/content/docs`: its group and order put it into the menu, and `tests/website-links.test.ts` checks where its links lead. When a change of the app makes a page wrong, change the page in the same commit.
+
+[`website.yml`](../.github/workflows/website.yml) builds it for a pull request that changes it, and publishes it on GitHub Pages when that is merged into `main`. In the repository's settings, Pages has the source GitHub Actions and the address. The site serves the root `install.sh` as well, so a change of that publishes it anew.
+
 ## Documentation
 
 The pages in the [design index](designs/SITEMAP.md) say how Workstation works now. Change the page in the same commit as the code it describes, and delete what no longer holds. Keep plans, research and records of discussion out of the repository: the git history has what was. Where code goes and the rules its structure keeps are in the [code map](designs/code-map.md).
