@@ -52,6 +52,16 @@ A program that finds no command there installs it like this:
 
 Both files are in every [release](releases.md). From the source it is `node apps/core/src/cli/workstation.ts install`, which brings no desktop app; `workstation desktop install` then builds that of the same commit.
 
+### As a .deb or .rpm
+
+These hold the desktop app made as an installer, in `/opt/Workstation`, with an entry among the applications, the AppArmor profile and the names of the packages it needs. electron-builder only wraps the folder that `pack.ts --core` made (`--prepackaged`), as `apps/desktop/electron-builder.yml` says:
+
+```sh
+pnpm --filter @workstation/desktop exec electron-builder --linux --prepackaged <folder>/workstation-desktop-x64 --publish never
+```
+
+Opened for the first time, the app installs Core and its own copy in the home folder, as above. From then on that copy is the one that opens, and `workstation update` moves it; electron-builder's own updater is not used. The package's entry is called `workstation.desktop` like the one Core writes, so the owner's stands in its place and there are never two.
+
 ## The command, for a program
 
 With `--json` each line it prints is an object. Steps are `{"step":"download","done":1048576,"total":90000000}`; the last line is `{"ok":true,…}` or `{"ok":false,"error":"…"}`, and the exit code says the same. `update` and `back` end with `detail` in place of `error`. A question to the owner is answered with `--yes`, which a program passes on only after asking them.

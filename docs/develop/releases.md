@@ -75,7 +75,7 @@ It is for someone who comes from the last stable version, to the point. `### New
 - `release.yml` builds and publishes a version. To stop releases, disable it on GitHub: **Actions, Release, Disable workflow**.
 - `website.yml` publishes [the website](development.md#the-website).
 
-A release has every package of its version from the start, so they always fit together. They are built side by side, and the job `publish` waits for all of them: when one fails, nothing is released. A new kind of package is one more job that builds it, named in `needs` of `publish`.
+A release has every package of its version from the start, so they always fit together. Linux and Android are built side by side, and the job `desktop` then wraps the finished desktop app as `.deb` and `.rpm`. The job `publish` waits for all of them: when one fails, nothing is released. A new kind of package is one more job that builds it, named in `needs` of `publish`.
 
 The secrets `ANDROID_KEYSTORE` and `ANDROID_KEYSTORE_PASSWORD` hold the key that the APK is signed with, since a phone takes an update only with the same signature.
 
@@ -100,6 +100,8 @@ They follow [Semantic Versioning](https://semver.org), and Changesets finds the 
 | `workstation-<version>-linux-x64.tar.gz`           | [The package](parts.md#the-package). It names the desktop app of the same version |
 | `workstation-desktop-<version>-linux-x64.tar.gz`   | The desktop app                                                                   |
 | `workstation-installer-<version>-linux-x64.tar.gz` | The desktop app as the download for a computer without Workstation                |
+| `workstation-<version>-linux-x64.deb`              | That download as a [package](parts.md#as-a-deb-or-rpm) for Ubuntu and Debian      |
+| `workstation-<version>-linux-x64.rpm`              | The same for Fedora and openSUSE                                                  |
 | `workstation-<version>-android.apk`                | The phone app                                                                     |
 | `release.json`                                     | Its version, its commit, and the commits it holds                                 |
 | `SHA256SUMS`                                       | The checksums of all of these                                                     |

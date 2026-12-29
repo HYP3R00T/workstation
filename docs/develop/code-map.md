@@ -258,7 +258,7 @@ Its code is `apps/desktop`. At the top of `src/`, `main.ts` starts the app, `pre
 | `src/first-screen/` | What shows while there is no page: its words (`screens.ts`) and the small page that draws them                     |
 | `src/core/`         | Finding, installing, starting and signing in to Core, through the command `workstation`                            |
 | `src/safety/`       | What a page may reach                                                                                              |
-| `scripts/`          | `pack.ts` makes the app's file. Computers that build from the source call it by this path                          |
+| `scripts/`          | `pack.ts` makes the app's file. Computers that build from the source call it by this path. `electron-builder.yml`, beside the folder, wraps what it makes as `.deb` and `.rpm` |
 | `e2e/`              | The tests of the packed app, on an invisible desktop ([Development](development.md#tests))                      |
 
 How it works with Core is in [Parts](parts.md#a-desktop-app).

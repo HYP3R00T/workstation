@@ -56,6 +56,43 @@ jobs:
           name: linux
           path: made/*.tar.gz
 
+  # Wraps the desktop app that was just opened, so nothing is compiled here and older systems can run it too. Another
+  # system is one more name in `os`.
+  desktop:
+    name: Package the desktop app
+    needs: linux
+    strategy:
+      matrix:
+        os: [ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: node pnpm
+      - run: pnpm install --frozen-lockfile --filter @workstation/desktop
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux
+          path: made
+      - run: sudo apt-get update -q && sudo apt-get install -qy rpm
+      - name: Pack
+        run: |
+          tar -xzf made/workstation-installer-*.tar.gz -C made
+          pnpm --filter @workstation/desktop exec electron-builder --linux \
+            --prepackaged ../../made/workstation-desktop-x64 --publish never
+      - name: Install the .deb
+        run: sudo apt-get install -qy ./made/*.deb
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-${{ matrix.os }}
+          path: |
+            made/*.deb
+            made/*.rpm
+
   android:
     name: Build for Android
     runs-on: ubuntu-latest
@@ -95,7 +132,7 @@ jobs:
   # The one job that may publish. It runs nothing that was built, and only once everything was.
   publish:
     name: Publish
-    needs: [linux, android]
+    needs: [linux, desktop, android]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
