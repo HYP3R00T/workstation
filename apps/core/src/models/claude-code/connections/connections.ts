@@ -24,10 +24,11 @@ import { given } from "../../../base/shared/given.ts";
 import { pluginKey } from "../../../base/shared/plugins.ts";
 import { pluginEntry } from "../own-things/plugin-list.ts";
 import type { ClaudeProgram } from "../program.ts";
+import { OWN_SERVER } from "../session/names.ts";
 import { type AddCommand, readAddCommand, serviceIn } from "./add-command.ts";
 import { OnceReady } from "./once-ready.ts";
-import { Probe, type ServerSaid } from "./probe.ts";
-import { ACCOUNT, plainly, SignIns } from "./sign-ins.ts";
+import { ACCOUNT, Probe, type ServerSaid } from "./probe.ts";
+import { plainly, SignIns } from "./sign-ins.ts";
 
 const FRESH_MS = 60_000;
 const PLUGIN = /^plugin:([^:]+):(.+)$/;
@@ -54,6 +55,16 @@ export type Brought = {
   known: string[];
   /** Changes with what they are set to, or when one was signed in to. */
   mark: string;
+};
+
+/** What a Claude Code that is asked for its servers said last. More can come while it is `looking`. */
+type Look = {
+  at: number;
+  said: ServerSaid[];
+  looking: boolean;
+  /** Once there is something to show. */
+  first: Promise<void>;
+  end(): void;
 };
 
 /** A project's own is another one than the computer's of the same name. */
@@ -147,10 +158,9 @@ export class ClaudeConnections {
   readonly #program: ClaudeProgram;
   readonly #folder: string;
   readonly #onceReady: OnceReady;
-  readonly #seen = new Map<
-    string,
-    { at: number; said: Promise<ServerSaid[]> }
-  >();
+  readonly #seen = new Map<string, Look>();
+  /** Every name a conversation was told of, whether it was in a list yet or not. */
+  readonly #heard = new Set<string>();
   readonly #signIns: SignIns;
   /** Goes up with each change, so that a quiet conversation is started again for it. */
   #changes = 0;
@@ -192,7 +202,11 @@ export class ClaudeConnections {
         .map((key) => key.slice("connection:".length)),
     );
     const usual = kept.mcpServers ?? {};
-    const known = [...Object.keys(usual), ...this.#onceReady.names];
+    const known = [
+      ...Object.keys(usual),
+      ...this.#onceReady.names,
+      ...this.#heard,
+    ];
     for (const name of replaced(known, usual, mine, place).keys())
       switched.add(name);
     return {
@@ -240,32 +254,75 @@ export class ClaudeConnections {
     return probe;
   }
 
-  #ask(place: Place, again: boolean): Promise<ServerSaid[]> {
+  #look(place: Place, again: boolean): Look {
     const key = place.project?.id ?? "";
     const seen = this.#seen.get(key);
     if (!again && seen !== undefined && Date.now() - seen.at < FRESH_MS)
-      return seen.said;
-    const said = (async () => {
+      return seen;
+    seen?.end();
+    let ended = false;
+    let end = () => {};
+    const { promise, resolve, reject } = Promise.withResolvers<void>();
+    const look: Look = {
+      ...{ at: Date.now(), said: [], looking: true, first: promise },
+      end: () => {
+        ended = true;
+        end();
+      },
+    };
+    this.#seen.set(key, look);
+    const ask = async () => {
       const probe = await this.#probe(place);
+      end = () => probe.end();
+      if (ended) end();
       try {
-        return await probe.settled();
+        await probe.follow((said, over) => {
+          look.said = said;
+          look.looking = !over;
+          resolve();
+        });
       } finally {
+        look.looking = false;
         probe.end();
       }
-    })();
-    this.#seen.set(key, { at: Date.now(), said });
-    said.catch(() => this.#seen.delete(key));
-    return said;
+    };
+    ask().catch((error: unknown) => {
+      // What it said before it went is still true.
+      if (look.said.length > 0) return;
+      if (this.#seen.get(key) === look) this.#seen.delete(key);
+      reject(error);
+    });
+    return look;
+  }
+
+  /** What a conversation was started with. A list without one of them looks again the next time. */
+  hear(servers: readonly { name: string }[]): void {
+    for (const { name } of servers) {
+      if (name === OWN_SERVER || this.#heard.has(name)) continue;
+      this.#heard.add(name);
+      for (const [key, look] of this.#seen)
+        if (!look.said.some((one) => one.name === name)) {
+          look.end();
+          this.#seen.delete(key);
+        }
+    }
+  }
+
+  #forget(): void {
+    for (const look of this.#seen.values()) look.end();
+    this.#seen.clear();
   }
 
   async list(place: Place, again = false): Promise<Listed> {
     if ((await this.#program.command()) === undefined)
-      return { connections: [], plugins: [] };
-    const [said, { kept }, plugins] = await Promise.all([
-      this.#ask(place, again),
+      return { connections: [], plugins: [], looking: false };
+    const look = this.#look(place, again);
+    const [{ kept }, plugins] = await Promise.all([
       this.#kept(),
       this.#program.plugins(),
+      look.first,
     ]);
+    const { said, looking } = look;
     const mine = this.#ofProject(kept, place);
     const once = (name: string) =>
       onceKey(name, name in mine ? place.project?.id : undefined);
@@ -314,6 +371,7 @@ export class ClaudeConnections {
       plugins: plugins
         .map(({ id }): ClaudePlugin => pluginEntry(id, place))
         .sort((a, b) => a.label.localeCompare(b.label)),
+      looking,
     };
   }
 
@@ -430,11 +488,12 @@ export class ClaudeConnections {
 
   async #changed(): Promise<void> {
     this.#changes += 1;
-    this.#seen.clear();
+    this.#forget();
     await this.#program.known(true);
   }
 
   close(): void {
+    this.#forget();
     this.#signIns.close();
   }
 }

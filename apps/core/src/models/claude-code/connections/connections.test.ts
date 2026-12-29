@@ -386,3 +386,51 @@ test("plugins are listed with what they hold, and the owner's own hooks", async 
     false,
   );
 });
+
+test("a list has the Claude account's own too, which answer after the first look, and says that it still looks", async () => {
+  const gmail = async (again = false) => {
+    const { connections, looking } = await list(undefined, again);
+    return {
+      looking,
+      state: connections.find(({ name }) => name === "claude.ai Gmail")?.state,
+    };
+  };
+  const file = join(account, "account-connector");
+  writeFileSync(file, "pending");
+  assert.deepEqual(await gmail(true), { looking: true, state: undefined });
+  await until(async () => (await gmail()).state === "starting" || undefined);
+  assert.equal((await gmail()).looking, true);
+  writeFileSync(file, "connected");
+  const ready = await until(async () => {
+    const now = await gmail();
+    return now.looking ? undefined : now;
+  });
+  assert.deepEqual(ready, { looking: false, state: "ready" });
+  rmSync(file);
+});
+
+test("what is switched off by name stays away before any list had it, and a conversation that has one more is believed", async () => {
+  await list(undefined, true);
+  await until(async () => (await list()).looking === false || undefined, 8000);
+  await request("PUT", "/api/connections/switch", {
+    key: "connection:claude.ai Late",
+    on: false,
+  });
+  const file = join(account, "account-connector");
+  writeFileSync(file, "connected");
+  const { id } = (
+    await request<{ id: number }>("POST", "/api/conversations", {})
+  ).body;
+  await send(core.url, cookie, crypto.randomUUID(), "hello", id);
+  const has = async () =>
+    (await list()).connections.some(({ name }) => name === "claude.ai Gmail");
+  assert.equal(await until(async () => (await has()) || undefined), true);
+  const args = JSON.parse(
+    readFileSync(join(account, "starts"), "utf8").trim().split("\n").at(-1) ??
+      "",
+  ) as string[];
+  assert.match(
+    args[args.indexOf("--disallowedTools") + 1] ?? "",
+    /mcp__claude_ai_Late/,
+  );
+});

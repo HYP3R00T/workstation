@@ -32,7 +32,7 @@ import {
 import { doneThere, newNames, shownAs, switchOf } from "./names.ts";
 import { notForYou, nowOn } from "./notes.ts";
 import type { Block } from "./request.ts";
-import type { Said } from "./said.ts";
+import type { Part, Said } from "./said.ts";
 import { beganAt, type Saved, type SavedSessions } from "./saved.ts";
 import { readTranscript, type StepResult, textIn } from "./transcript.ts";
 import { type Behind, endedIn, saidOf, UnderWay } from "./under-way.ts";
@@ -87,6 +87,7 @@ export class Session implements Visitor {
   readonly #unheard: Said[] = [];
   #asked = 0;
   onLimits: (info: Record<string, unknown>) => void = () => {};
+  onServers: (servers: readonly { name: string }[]) => void = () => {};
   dead = false;
   /** It answered at all: a session that cannot be continued ends before that. */
   begun = false;
@@ -210,6 +211,7 @@ export class Session implements Visitor {
     if (said.type === "system") {
       if (said.subtype === "init") {
         this.begun = true;
+        this.onServers(said.mcp_servers ?? []);
         if (said.session_id !== undefined) this.saved.session = said.session_id;
       }
       // As it goes on from its file it asks after what ended in the background without its knowing, all in one such turn.
@@ -228,12 +230,7 @@ export class Session implements Visitor {
     if (said.type === "user") {
       const { content } = said.message ?? {};
       if (!Array.isArray(content)) return;
-      for (const part of content as {
-        type: string;
-        tool_use_id?: string;
-        content?: unknown;
-        is_error?: boolean;
-      }[]) {
+      for (const part of content as Part[]) {
         if (part.type !== "tool_result" || part.tool_use_id === undefined)
           continue;
         const result = {

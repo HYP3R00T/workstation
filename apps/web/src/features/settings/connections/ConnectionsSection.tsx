@@ -47,13 +47,13 @@ export function ConnectionsSection({ project }: { project?: ForProject }) {
           <>
             <IconButton
               label="Look again"
-              disabled={asking}
+              disabled={asking || here.looking}
               onClick={() => {
                 setAsking(true);
                 void here.again().finally(() => setAsking(false));
               }}
             >
-              {asking ? <Spinner /> : <RefreshCwIcon />}
+              {asking || here.looking ? <Spinner /> : <RefreshCwIcon />}
             </IconButton>
             <Button
               size="sm"
@@ -69,7 +69,7 @@ export function ConnectionsSection({ project }: { project?: ForProject }) {
         <ErrorLine>
           {here.failed ? "Core could not ask Claude Code." : here.problem}
         </ErrorLine>
-        {first === undefined ? (
+        {first === undefined || (first.length === 0 && here.looking) ? (
           here.failed ? null : (
             <Spinner />
           )

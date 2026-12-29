@@ -58,9 +58,13 @@ export function useConnections(project: string | undefined, wanted = true) {
   /** Why a sign-in could not begin, for the row it was asked at. */
   const [refused, setRefused] = useState<{ name: string; why: string }>();
   const [problem, setProblem] = useState<string>();
+  /** More can come: the servers of the Claude account answer last. */
+  const [looking, setLooking] = useState(false);
   const { value, failed, reload } = useFetched<Connections>(
     wanted ? `/api/connections?${place}` : undefined,
-    signing?.url === undefined ? 0 : 2000,
+    signing?.url !== undefined ? 2000 : looking ? 700 : 0,
+    undefined,
+    (now) => setLooking(now.looking),
   );
   const done =
     value?.connections.find(({ name }) => name === signing?.name)?.state ===
@@ -95,6 +99,7 @@ export function useConnections(project: string | undefined, wanted = true) {
   return {
     value,
     failed,
+    looking,
     problem,
     signing,
     refused,

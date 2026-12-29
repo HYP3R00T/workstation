@@ -5,12 +5,11 @@ import { accessSync, constants } from "node:fs";
 import type { Logger } from "../../../base/logging/logger.ts";
 import { RequestError } from "../../../base/shared/errors.ts";
 import { inBackground } from "../../../base/shared/in-background.ts";
-import type { Probe } from "./probe.ts";
+import { ACCOUNT, type Probe } from "./probe.ts";
 
 /** How long the owner has for a sign-in. */
 const SIGN_IN_MS = 5 * 60_000;
 const ACCOUNT_PAGE = "https://claude.ai/settings/connectors";
-export const ACCOUNT = /^claude\.ai /;
 
 /** An address in an error can hold a key. And what Claude Code says of a service that wants an app of one's own is no
  * help to the owner. */

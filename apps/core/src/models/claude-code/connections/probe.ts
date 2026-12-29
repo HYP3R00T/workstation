@@ -6,6 +6,11 @@ import { createInterface } from "node:readline";
 
 const PATIENCE = 15_000;
 const LOOK_EVERY = 300;
+/** Claude Code asks claude.ai for the account's own: half a second when all is well. */
+const ACCOUNT_MS = 5000;
+/** The first look can come before it has read what there is. */
+const EMPTY_MS = 2000;
+export const ACCOUNT = /^claude\.ai /;
 
 export type ServerSaid = {
   name: string;
@@ -96,27 +101,34 @@ export class Probe {
     return (mcpServers ?? []) as ServerSaid[];
   }
 
-  /** Its servers once each has started or failed, or as they are when that takes too long. With `only`, once that one
-   * has: those of the Claude account come later than the rest. */
-  async settled(only?: string): Promise<ServerSaid[]> {
+  /**
+   * Tells which servers there are, the first time once there is one, and again until each has started or failed. Those
+   * of the Claude account are not in the first answers, so it stays a while for them.
+   */
+  async follow(
+    tell: (servers: ServerSaid[], over: boolean) => void,
+  ): Promise<void> {
+    const started = Date.now();
+    for (;;) {
+      const all = await this.servers();
+      const past = Date.now() - started;
+      const over =
+        past > PATIENCE ||
+        (!all.some(({ status }) => status === "pending") &&
+          (past > ACCOUNT_MS || all.some(({ name }) => ACCOUNT.test(name))));
+      if (all.length > 0 || past > EMPTY_MS || over) tell(all, over);
+      if (over) return;
+      await new Promise((resolve) => setTimeout(resolve, LOOK_EVERY));
+    }
+  }
+
+  /** Its servers once this one has started or failed, or as they are when that takes too long. */
+  async settled(only: string): Promise<ServerSaid[]> {
     const until = Date.now() + PATIENCE;
     for (;;) {
       const all = await this.servers();
-      const starting = all.some(
-        ({ name, status }) =>
-          status === "pending" && (only === undefined || only === name),
-      );
-      // The first look can come before it has read what there is.
-      const there =
-        only === undefined
-          ? all.length > 0
-          : all.some(({ name }) => name === only);
-      if ((there && !starting) || Date.now() > until) return all;
-      if (
-        only === undefined &&
-        all.length === 0 &&
-        Date.now() > until - PATIENCE + 2000
-      )
+      const one = all.find(({ name }) => name === only);
+      if ((one !== undefined && one.status !== "pending") || Date.now() > until)
         return all;
       await new Promise((resolve) => setTimeout(resolve, LOOK_EVERY));
     }
