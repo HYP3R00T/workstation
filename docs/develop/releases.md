@@ -41,6 +41,20 @@ It is made on `dev`, like any other version:
 
 The commit has to reach `main`: were it only under a tag, the next dev version would be lower than the stable one. A merge without that yes refuses it. The checks refuse a stable version that differs from the newest dev version in more than the `package.json` files, `CHANGELOG.md` and `.changeset`.
 
+### Dev mode
+
+Changesets calls it [prerelease mode](https://changesets.dev/guide/prereleases). It is always on, and `.changeset/pre.json` says so: `changeset pre enter dev` wrote it once. `dev` is the only tag, and it never changes.
+
+Only making a stable version leaves it. `raise-version.ts stable` runs `changeset pre exit`, `changeset version` and `changeset pre enter dev`, one after the other, and all of it goes into the one commit of that version. So `main` is never outside dev mode. Athena runs that command on `dev` when the owner asks for a stable version, which publishes nothing. The owner's yes on the card comes after it, and only that merges the commit and so releases it.
+
+Nobody runs these three by hand. When the command stops halfway, nothing is committed yet. Take its changes back and run it again:
+
+```sh
+git restore .changeset CHANGELOG.md '*package.json'
+```
+
+The check Version fails when `pre.json` is missing or says anything else, and no version is made then.
+
 ### How a stable version reads
 
 It is for someone who comes from the last stable version, to the point. `### New features` comes first: a few bullets, each with a bold name, what it does for them, and a link to its page on the website. Then come `### Added`, `### Changed` and `### Fixed` with short lines, and none of these that would be empty. Small notes are put together, and what mattered only between two dev versions is left out.
@@ -60,6 +74,8 @@ It is for someone who comes from the last stable version, to the point. `### New
 `release.yml` decides on the version and publishes. What is published is built by a workflow of its own, which gets the version and the commit, and keeps its files for `release.yml`: `release-computer.yml` makes those for computers, `release-android.yml` the APK for phones. Packages on npm would get another one beside them.
 
 The APK takes about a quarter of an hour, so computers do not wait for it: it is added to the release when it is done, and one that fails leaves the release as it is. A dev version has an APK only when `apps/android` or `packages/protocol` changed since the last release that has one; a stable version always has. There is none while the repository lacks the secrets `ANDROID_KEYSTORE` and `ANDROID_KEYSTORE_PASSWORD`, since a phone takes an update only with the same signature.
+
+`changeset publish` is not used: it is for npm, where nothing is published, and every package is private. Should one go there later, its first release has to be a stable one. npm gives the first version of a new package its `latest` tag, also when that is a dev version.
 
 ## Versions
 

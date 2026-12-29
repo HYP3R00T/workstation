@@ -1,7 +1,7 @@
 // Workstation's next version, made by Changesets from the notes in .changeset (https://changesets.dev). A merge into the
 // main branch releases what its files say (.github/workflows/release.yml), so this comes right before it. See
 // docs/develop/releases.md.
-import { globSync, readFileSync } from "node:fs";
+import { existsSync, globSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   compareVersions,
@@ -41,6 +41,16 @@ const versionAt = (folder: string, commit: string, run: Run): string =>
       version: string;
     }
   ).version;
+
+/** Outside dev mode the next notes would make a stable version. Only making one leaves it, and comes back at once. */
+function mustBeInDevMode(folder: string): void {
+  const file = join(folder, ".changeset/pre.json");
+  const pre = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+  if (pre.mode !== "pre" || pre.tag !== "dev")
+    throw new Error(
+      '.changeset/pre.json does not say mode "pre" and tag "dev". Take back the change to it.',
+    );
+}
 
 /** The notes that no version has yet, or with `all` those that only dev versions have too. */
 function notesIn(folder: string, all = false): string[] {
@@ -91,8 +101,9 @@ export function raiseVersion(
     );
   if (run("git", ["status", "--porcelain", "--", ...ONLY], folder) !== "")
     throw new Error(
-      "Commit the changes to the notes, the changelog and the package.json files first.",
+      "Commit the changes to the notes, the changelog and the package.json files first. When they are left from a stable version that stopped halfway, take them back instead (docs/develop/releases.md).",
     );
+  mustBeInDevMode(folder);
   const changeset = (...args: string[]) =>
     run("pnpm", ["exec", "changeset", ...args], folder);
   if (to === "stable") {
@@ -132,6 +143,7 @@ export function raiseVersion(
 /** Throws when a merge of what is in `folder` would lose notes, or release what it should not. Returns its version. */
 export function checkVersion(folder: string, run: Run): string {
   const version = versionAt(folder, "HEAD", run);
+  mustBeInDevMode(folder);
   notesIn(folder, true);
   if (notesIn(folder).length > 0)
     throw new Error(`There are notes that no version has yet. Run: ${RAISE}`);
