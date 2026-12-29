@@ -10,7 +10,7 @@ Every merge into `main` that brings a note becomes a dev version, by itself. A s
 
 1. Work happens on `dev`, in [Workstation Dev](development.md#workstation-dev). A change that someone who uses Workstation would notice gets a [note](#notes) in the same commit.
 2. Right before the merge the notes become the next dev version, such as `0.2.0-dev.16`, in one commit: `node apps/core/src/cli/raise-version.ts`. It has [Changesets](https://changesets.dev) raise the version and write `CHANGELOG.md`, and gives every package the same number. Athena's merge does it by itself.
-3. The merge into `main` starts `.github/workflows/release.yml`. It reads the version from the files. When no release has it, it takes the notes from `CHANGELOG.md`, has the files built and started once, the desktop app too, on an invisible desktop with all of its tests, and publishes them as a pre-release. When one has it, there is nothing to do.
+3. The merge into `main` starts `.github/workflows/release.yml`. It starts only when `CHANGELOG.md` changed, as it does with every new version. It builds the files, starts Core and the desktop app once, and publishes them with that version's notes as a pre-release.
 4. Workstation on the Dev channel says that there is an update. Its notes are under What's new. Update fetches the package and its desktop app, checks and tries it, and once running answers have ended makes a backup and restarts into it. A version that does not run well is left again by itself.
 5. When the newest dev version has proved itself, it is made [stable](#a-stable-version), and every channel gets it.
 
@@ -41,6 +41,20 @@ It is made on `dev`, like any other version:
 
 The commit has to reach `main`: were it only under a tag, the next dev version would be lower than the stable one. A merge without that yes refuses it. The checks refuse a stable version that differs from the newest dev version in more than the `package.json` files, `CHANGELOG.md` and `.changeset`.
 
+### Dev mode
+
+Changesets calls it [prerelease mode](https://changesets.dev/guide/prereleases). It is always on, and `.changeset/pre.json` says so: `changeset pre enter dev` wrote it once. `dev` is the only tag, and it never changes.
+
+Only making a stable version leaves it. `raise-version.ts stable` runs `changeset pre exit`, `changeset version` and `changeset pre enter dev`, one after the other, and all of it goes into the one commit of that version. So `main` is never outside dev mode. Athena runs that command on `dev` when the owner asks for a stable version, which publishes nothing. The owner's yes on the card comes after it, and only that merges the commit and so releases it.
+
+Nobody runs these three by hand. When the command stops halfway, nothing is committed yet. Take its changes back and run it again:
+
+```sh
+git restore .changeset CHANGELOG.md '*package.json'
+```
+
+The check Version fails when `pre.json` is missing or says anything else, and no version is made then.
+
 ### How a stable version reads
 
 It is for someone who comes from the last stable version, to the point. `### New features` comes first: a few bullets, each with a bold name, what it does for them, and a link to its page on the website. Then come `### Added`, `### Changed` and `### Fixed` with short lines, and none of these that would be empty. Small notes are put together, and what mattered only between two dev versions is left out.
@@ -57,9 +71,14 @@ It is for someone who comes from the last stable version, to the point. `### New
 
 ## The workflows
 
-`release.yml` decides on the version and publishes. What is published is built by a workflow of its own, which gets the version and the commit, and keeps its files for `release.yml`: `release-computer.yml` makes those for computers, `release-android.yml` the APK for phones. Packages on npm would get another one beside them.
+- `ci.yml` checks a pull request: the hooks, the types, the version and the tests.
+- `android.yml` tries the phone app in an emulator when a pull request changes it.
+- `release.yml` builds and publishes a version. To stop releases, disable it on GitHub: **Actions, Release, Disable workflow**.
+- `website.yml` publishes [the website](development.md#the-website).
 
-The APK takes about a quarter of an hour, so computers do not wait for it: it is added to the release when it is done, and one that fails leaves the release as it is. A dev version has an APK only when `apps/android` or `packages/protocol` changed since the last release that has one; a stable version always has. There is none while the repository lacks the secrets `ANDROID_KEYSTORE` and `ANDROID_KEYSTORE_PASSWORD`, since a phone takes an update only with the same signature.
+Every version has an APK. It takes about a quarter of an hour, so computers do not wait for it: it joins the release when it is done, and one that fails leaves the release as it is. The secrets `ANDROID_KEYSTORE` and `ANDROID_KEYSTORE_PASSWORD` hold the key it is signed with, since a phone takes an update only with the same signature.
+
+`changeset publish` is not used: it is for npm, where nothing is published, and every package is private. Should one go there later, its first release has to be a stable one. npm gives the first version of a new package its `latest` tag, also when that is a dev version.
 
 ## Versions
 
@@ -80,13 +99,11 @@ They follow [Semantic Versioning](https://semver.org), and Changesets finds the 
 | `workstation-<version>-linux-x64.tar.gz`           | [The package](parts.md#the-package). It names the desktop app of the same version |
 | `workstation-desktop-<version>-linux-x64.tar.gz`   | The desktop app                                                                   |
 | `workstation-installer-<version>-linux-x64.tar.gz` | The desktop app as the download for a computer without Workstation                |
-| `workstation-<version>-android.apk`                | The phone app, when it changed                                                    |
+| `workstation-<version>-android.apk`                | The phone app. It joins a little after the others                                                 |
 | `release.json`                                     | Its version, its commit, and the commits it holds                                 |
 | `SHA256SUMS`                                       | The checksums of these, but for the APK, which is added after them                |
 
-It is published as a draft first, so nobody is offered one that has only some of its files. The jobs that build may only read the repository; the one that publishes runs nothing of what was built.
-
-Nothing is published while the repository variable `PUBLISH_RELEASES` is not `true`. The files are then built and checked all the same, and not kept: anyone with a GitHub account could download what a run of a public repository keeps. A pull request that changes how releases are made does that too.
+It is a draft until the computers' files are all there, so nobody is offered one that has only some of them. The jobs that build may only read the repository; those that publish run nothing of what was built.
 
 ## What a release leaves out
 

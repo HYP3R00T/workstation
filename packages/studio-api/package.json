@@ -1,6 +1,6 @@
 {
   "name": "@workstation/studio-api",
-  "version": "0.2.0-dev.16",
+  "version": "0.2.0-dev.17",
   "private": true,
   "description": "What a studio may use of Workstation: the contexts its Core part and its screens are given",
   "license": "MIT",

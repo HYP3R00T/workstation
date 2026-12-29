@@ -52,7 +52,10 @@ test("a merge changes the repository it is for, and nothing else in the home fol
   writeFileSync(join(repo, "pnpm-workspace.yaml"), "packages: []\n");
   writeFileSync(join(repo, "CHANGELOG.md"), "# Changelog\n");
   mkdirSync(join(repo, ".changeset"));
-  writeFileSync(join(repo, ".changeset/pre.json"), "{}\n");
+  writeFileSync(
+    join(repo, ".changeset/pre.json"),
+    '{ "mode": "pre", "tag": "dev" }\n',
+  );
   git("add", ".");
   git("commit", "-q", "-m", "one");
   git("tag", "v0.2.0-dev.1");

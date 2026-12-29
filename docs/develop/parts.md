@@ -158,7 +158,7 @@ Core listens on this computer alone. A private network the owner has set up, suc
 - One live line, `GET /api/events`, carries everything, and is closed while the app is not on screen.
 - It gives Workstation's page in a studio its page key, and never the studio's own frames.
 - It says so when Core speaks another `protocol`.
-- It keeps no secrets that would be in the APK, which is public. `release-android.yml` signs it with the one key that Android ties the app to.
+- It keeps no secrets that would be in the APK, which is public. `release.yml` signs it with the one key that Android ties the app to.
 
 ## A page that is open
 

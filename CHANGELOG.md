@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0-dev.17
+
+### Patch Changes
+
+- b87fce6: Every new version now comes with the Android app too. It joins the other files on the release page a few minutes after them.
+
 ## 0.2.0-dev.16
 
 ### Patch Changes

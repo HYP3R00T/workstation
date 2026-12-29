@@ -104,6 +104,16 @@ test("notes become dev versions, then a stable one, and go on after it", () => {
   assert.throws(() => raiseVersion(folder, "stable", run), /differ[\s\S]*code/);
   git("tag", "v0.2.0-dev.17");
 
+  // One that stops halfway is taken back with one command, and made again.
+  const halfway = (program: string, args: string[], cwd: string) => {
+    if (args.includes("enter")) throw new Error("Stopped.");
+    return run(program, args, cwd);
+  };
+  assert.throws(() => raiseVersion(folder, "stable", halfway), /Stopped/);
+  assert.throws(() => raiseVersion(folder, "dev", run), /stopped halfway/);
+  git("restore", ".changeset", "CHANGELOG.md", "*package.json");
+  assert.equal(git("status", "--porcelain"), "");
+
   assert.equal(raiseVersion(folder, "stable", run), "0.2.0");
   assert.match(
     read("CHANGELOG.md"),
@@ -148,4 +158,19 @@ test("no note makes 1.0.0, and a try leaves nothing behind", () => {
   for (const to of ["dev", "stable"] as const)
     assert.throws(() => raiseVersion(folder, to, run), /makes 1\.0\.0/);
   assert.equal(git("status", "--porcelain"), "");
+});
+
+test("outside dev mode there is no version and no merge", () => {
+  git("reset", "--quiet", "--hard", "HEAD~1");
+  for (const pre of [
+    undefined,
+    { mode: "exit", tag: "dev" },
+    { mode: "pre", tag: "beta" },
+  ]) {
+    if (pre === undefined) rmSync(join(folder, ".changeset/pre.json"));
+    else write(".changeset/pre.json", JSON.stringify(pre));
+    commit("pre");
+    assert.throws(() => checkVersion(folder, run), /pre\.json/);
+    assert.throws(() => raiseVersion(folder, "dev", run), /pre\.json/);
+  }
 });

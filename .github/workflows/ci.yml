@@ -31,6 +31,22 @@ jobs:
       - name: Run prek checks
         uses: j178/prek-action@v3.1.2
 
+  types:
+    name: Types
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: node pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --dir apps/android install --frozen-lockfile
+      - run: pnpm -r typecheck
+      - run: pnpm --dir apps/android typecheck
+
   # The merge releases what the files say, so notes need a version that is not out yet. Without notes there is no release.
   version:
     name: Version

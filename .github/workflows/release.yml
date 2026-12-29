@@ -1,192 +1,150 @@
-# Releases the version that the package.json files say, when no release has it yet: every merge into main with a new dev or
-# stable version, with what CHANGELOG.md says of it.
-# Each thing that is published has a workflow of its own, called from here. How it all goes together:
-# docs/develop/releases.md.
-#
-# It publishes only while the repository variable PUBLISH_RELEASES is `true`. Otherwise it builds and checks the same
-# files and keeps none: what a run keeps, everyone with a GitHub account can download from a public repository.
+# Releases Workstation when a merge into main brings a new version, which always changes CHANGELOG.md. What each file of
+# a release is for: docs/develop/releases.md.
 name: Release
 
 on:
   push:
     branches: [main]
-  # A change to how releases are made is tried before it is on main. Nothing is published then.
-  pull_request:
-    branches: [main]
-    paths:
-      - .github/workflows/release*.yml
-      - scripts/install.sh
-      - apps/core/src/install/pack/**
-      - apps/desktop/**
+    paths: [CHANGELOG.md]
 
-permissions: {}
+permissions:
+  contents: read
 
-# One at a time. Of several that wait only the newest is made, and holds them all.
-concurrency:
-  group: release-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+concurrency: release
 
 jobs:
-  version:
-    name: Version
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
+  linux:
+    name: Build for Linux
+    # An older system than most: what is compiled here then runs on newer ones too.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
     outputs:
-      version: ${{ steps.version.outputs.version }}
-      commit: ${{ steps.version.outputs.commit }}
-      # Whether to build, and whether to publish what was built.
-      build: ${{ steps.version.outputs.build }}
-      publish: ${{ steps.version.outputs.build == 'true' && vars.PUBLISH_RELEASES == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
-      # Whether the release has an APK.
-      android: ${{ steps.android.outputs.build }}
+      version: ${{ steps.make.outputs.version }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          fetch-tags: true
-      - name: Set up tools
-        uses: jdx/mise-action@v5
+          persist-credentials: false
+      - uses: jdx/mise-action@v5
         with:
-          install_args: node
-      - name: Read the version
-        id: version
+          install_args: node pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @workstation/web build
+      # Each names the checksum of the one before: the desktop app, Core with its page, and the desktop app for a computer
+      # that has no Workstation yet.
+      - name: Make the files
+        id: make
         run: |
           version=$(jq -r .version package.json)
-          build=true
-          if [ -n "$(git tag --list "v$version")" ] && [ "$GITHUB_EVENT_NAME" != pull_request ]; then
-            echo "::notice::$version is out already, so there is nothing to release."
-            build=false
-          fi
-          printf '%s\n' "version=$version" "commit=$(git rev-parse HEAD)" "build=$build" | tee -a "$GITHUB_OUTPUT"
-      # A stable version has only what the newest dev version had, so that it was tried.
-      - name: Check the version
-        if: steps.version.outputs.build == 'true'
-        run: node apps/core/src/cli/raise-version.ts --check
-      - name: Write the notes, and what the release holds
-        if: steps.version.outputs.build == 'true'
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-          COMMIT: ${{ steps.version.outputs.commit }}
-          # The README and the first screen of the desktop app say the same.
-          ALPHA: "> **Alpha.** Workstation is an early alpha. It changes often and things will break. It is used daily on one Linux computer (Arch); other systems are barely tested. Try it, but do not depend on it yet."
-        run: |
-          mkdir about
-          notes=$(node apps/core/src/cli/raise-version.ts --notes)
-          printf '%s\n\n%s\n' "$ALPHA" "$notes" > about/notes.md
-          cat about/notes.md
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          at="https://github.com/$GITHUB_REPOSITORY/releases/download/v$version"
+          core="workstation-$version-linux-x64.tar.gz"
+          desktop="workstation-desktop-$version-linux-x64.tar.gz"
+          mkdir -p files
+          node apps/desktop/scripts/pack.ts --to made/desktop
+          mv made/desktop/*.tar.gz "files/$desktop"
+          node apps/core/src/cli/pack.ts --to made/core/workstation --file --release --commit "$GITHUB_SHA" \
+            --subject="$(git log -1 --format=%s)" --desktop "files/$desktop" --desktop-url "$at/$desktop"
+          mv made/core/*.tar.gz "files/$core"
+          node apps/desktop/scripts/pack.ts --to made/installer --core "files/$core" --core-url "$at/$core"
+          mv made/installer/*.tar.gz "files/workstation-installer-$version-linux-x64.tar.gz"
           # An app built from one of these commits knows that this release is for it.
-          git rev-list --max-count=5000 "$COMMIT" | cut -c1-12 |
-            jq --raw-input --null-input --compact-output --arg version "$VERSION" --arg commit "$COMMIT" \
-              '{$version, $commit, commits: [inputs]}' > about/release.json
-      # It takes a quarter of an hour, so a dev version without a change of the phone app has none: a phone keeps the one
-      # from before. Without the key there is none either, since a phone would never take the next one over it.
-      - name: Look whether the phone app changed
-        id: android
-        if: steps.version.outputs.build == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HAS_KEY: ${{ secrets.ANDROID_KEYSTORE != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
-          VERSION: ${{ steps.version.outputs.version }}
+          git rev-list --max-count=5000 HEAD | cut -c1-12 |
+            jq -Rnc --arg version "$version" --arg commit "$GITHUB_SHA" '{$version, $commit, commits: [inputs]}' > files/release.json
+          (cd files && sha256sum -- * > ../SHA256SUMS && mv ../SHA256SUMS .)
+          { grep '^> \*\*Alpha' README.md; echo; node apps/core/src/cli/raise-version.ts --notes; } > notes.md
+      - name: Start Core
         run: |
-          build=$HAS_KEY
-          last=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-            --jq '[.[] | select(any(.assets[]; .name | endswith("-android.apk")))][0].tag_name // empty')
-          # The version itself changes every time.
-          if [[ $VERSION == *-dev.* ]] && [ -n "$last" ] &&
-            git diff --quiet "$last" HEAD -- apps/android packages/protocol ':!apps/android/package.json' ':!packages/protocol/package.json'; then
-            build=false
-          fi
-          echo "build=$build" | tee -a "$GITHUB_OUTPUT"
-      - name: Keep them
-        if: steps.version.outputs.build == 'true'
-        uses: actions/upload-artifact@v7
+          WORKSTATION_HOME=$(mktemp -d) made/core/workstation/bin/workstation run --port 17431 &
+          curl -fsS --retry 60 --retry-delay 1 --retry-connrefused http://127.0.0.1:17431 | grep '<div id="root">'
+          kill %1
+      - name: Open the desktop app
+        env:
+          WORKSTATION_DESKTOP_PACKED: ${{ github.workspace }}/made/installer/workstation-desktop-x64
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy bubblewrap sway libasound2 libatk-bridge2.0-0 libgbm1 libgtk-3-0 libnss3
+          export XDG_RUNTIME_DIR="$RUNNER_TEMP/desk"
+          mkdir -m 700 "$XDG_RUNTIME_DIR"
+          pnpm exec vitest run --config apps/desktop/e2e/vitest.config.ts
+      - uses: actions/upload-artifact@v7
         with:
-          name: about
-          path: about
-          retention-days: 3
+          name: linux
+          path: |
+            files
+            notes.md
 
-  computer:
-    name: Computer
-    needs: version
-    if: needs.version.outputs.build == 'true'
-    permissions:
-      contents: read
-    uses: ./.github/workflows/release-computer.yml
-    with:
-      version: ${{ needs.version.outputs.version }}
-      commit: ${{ needs.version.outputs.commit }}
-      keep: ${{ needs.version.outputs.publish == 'true' }}
-
-  android:
-    name: Android
-    needs: version
-    if: needs.version.outputs.publish == 'true' && needs.version.outputs.android == 'true'
-    permissions:
-      contents: read
-    uses: ./.github/workflows/release-android.yml
-    with:
-      version: ${{ needs.version.outputs.version }}
-      commit: ${{ needs.version.outputs.commit }}
-    secrets:
-      ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
-      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-
-  # Apart from the builds: it runs nothing of what was built.
+  # Apart from the builds, so that nothing they run can publish.
   publish:
     name: Publish
-    needs: [version, computer]
-    if: needs.version.outputs.publish == 'true'
+    needs: linux
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      VERSION: ${{ needs.version.outputs.version }}
-      COMMIT: ${{ needs.version.outputs.commit }}
-      IS_DEV: ${{ contains(needs.version.outputs.version, '-dev.') }}
-      IS_STABLE: ${{ !contains(needs.version.outputs.version, '-dev.') }}
+      VERSION: ${{ needs.linux.outputs.version }}
     steps:
-      - name: Get what it says of itself
-        uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@v8
         with:
-          name: about
-          path: about
-      - name: Get the files
-        uses: actions/download-artifact@v8
-        with:
-          name: computer
-          path: files
-      # As a draft first: nobody is offered a release that has only some of its files.
-      - name: Publish
-        run: |
-          mv about/release.json files/
-          (cd files && sha256sum -- * > ../SHA256SUMS && mv ../SHA256SUMS .)
-          if [ "$(gh release view "v$VERSION" --json isDraft --jq .isDraft 2>/dev/null)" = true ]; then
-            gh release delete "v$VERSION" --yes
-          fi
-          gh release create "v$VERSION" files/* --draft --target "$COMMIT" --title "$VERSION" --notes-file about/notes.md
-          gh release edit "v$VERSION" --draft=false --prerelease="$IS_DEV" --latest="$IS_STABLE"
+          name: linux
+      # It stays a draft until every file is there.
+      - run: |
+          gh release create "v$VERSION" files/* --target "$GITHUB_SHA" --title "$VERSION" --notes-file notes.md \
+            --prerelease="${{ contains(needs.linux.outputs.version, '-dev.') }}"
 
-  # Computers get the release without waiting for the APK, and also when that fails.
-  publish-android:
-    name: Add the APK
-    needs: [version, publish, android]
+  # Computers do not wait for the phone app, and get their release also when it fails.
+  android:
+    name: Build for Android
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: node pnpm
+      - run: pnpm --dir apps/android install --frozen-lockfile
+      - name: Build
+        working-directory: apps/android
+        run: |
+          pnpm exec expo prebuild --platform android --no-install
+          cd android
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
+      # A phone takes an update only when the same key signed it.
+      - name: Sign
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          apk="workstation-$(jq -r .version package.json)-android.apk"
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          base64 --decode <<< "$KEYSTORE" > "$RUNNER_TEMP/key.p12"
+          "$signer" sign --ks "$RUNNER_TEMP/key.p12" --ks-pass env:PASSWORD --out "$apk" \
+            apps/android/android/app/build/outputs/apk/release/app-release.apk
+          rm "$RUNNER_TEMP/key.p12"
+          "$signer" verify --print-certs "$apk"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: "*.apk"
+
+  publish-android:
+    name: Add the phone app
+    needs: [linux, publish, android]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.linux.outputs.version }}
     steps:
-      # Only a signed one has this name.
-      - name: Get the APK
-        uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@v8
         with:
-          name: android-apk
-          path: apk
-      - name: Add it to the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          VERSION: ${{ needs.version.outputs.version }}
-        run: gh release upload "v$VERSION" "apk/workstation-$VERSION-android.apk" --clobber
+          name: android
+      - run: gh release upload "v$VERSION" ./*.apk
