@@ -24,6 +24,8 @@ export type Wish = {
 const SEARCH_MS = 20_000;
 /** A text as long as this that comes a second time is a copy: a thread that went on from another repeats its messages. */
 const COPY_FROM = 60;
+/** What was said this shortly ago waits: another program may still be writing something from before it. */
+const SETTLED_MS = 5000;
 
 /** Where each program keeps its conversations, for one owner. */
 export function readersFor(
@@ -57,6 +59,9 @@ function firstTime(): (said: Said) => boolean {
 
 export class OtherPrograms {
   readonly #readers: readonly Reader[];
+  /** When the owner last said something in a conversation, as it was when it was read to its end. */
+  readonly #last = new Map<string, { changedAt: number; at: number }>();
+
   constructor(readers: readonly Reader[]) {
     this.#readers = readers;
   }
@@ -181,7 +186,7 @@ export class OtherPrograms {
       folder?: string | undefined;
       size: number;
       /** How long a text is once it is shown. */
-      measure: (said: Said) => number;
+      measure: (said: Heard) => number;
     },
   ): Promise<{ said: Heard[]; upTo: number | undefined; more: boolean }> {
     const programs = [...marks.keys()];
@@ -190,11 +195,12 @@ export class OtherPrograms {
       (a, b) => a.startedAt - b.startedAt,
     );
     const isFirst = firstTime();
-    const found: Heard[] = [];
+    const settled = Date.now() - SETTLED_MS;
+    const found: { one: Heard; length: number }[] = [];
     // Conversations run side by side, so one is read until all that could come before the end of this piece is known.
     const enough = (before: number) =>
       found.reduce(
-        (sum, one) => (one.at < before ? sum + measure(one) : sum),
+        (sum, { one, length }) => (one.at < before ? sum + length : sum),
         0,
       ) >= size;
     let whole = true;
@@ -204,25 +210,37 @@ export class OtherPrograms {
         break;
       }
       const mark = marks.get(talk.program) ?? 0;
-      if (talk.changedAt <= mark) continue;
-      for await (const said of this.#said(talk))
-        if (said.who === "owner" && said.at > mark && isFirst(said))
-          found.push({ ...said, talk });
+      const key = `${talk.program} ${talk.id}`;
+      const known = this.#last.get(key);
+      if (
+        talk.changedAt <= mark ||
+        (known?.changedAt === talk.changedAt && known.at <= mark)
+      )
+        continue;
+      let last = 0;
+      for await (const said of this.#said(talk)) {
+        if (said.who !== "owner") continue;
+        last = Math.max(last, said.at);
+        if (said.at <= mark || said.at > settled || !isFirst(said)) continue;
+        const one = { ...said, talk };
+        found.push({ one, length: measure(one) });
+      }
+      this.#last.set(key, { changedAt: talk.changedAt, at: last });
     }
-    found.sort((a, b) => a.at - b.at);
+    found.sort((a, b) => a.one.at - b.one.at);
     let length = 0;
     let end = 0;
     while (
       end < found.length &&
       // What was said at one time is not parted: the mark is a time.
-      (length < size || found[end]?.at === found[end - 1]?.at)
+      (length < size || found[end]?.one.at === found[end - 1]?.one.at)
     ) {
-      length += measure(found[end] as Heard);
+      length += found[end]?.length ?? 0;
       end += 1;
     }
     return {
-      said: found.slice(0, end),
-      upTo: found[end - 1]?.at,
+      said: found.slice(0, end).map(({ one }) => one),
+      upTo: found[end - 1]?.one.at,
       more: !whole || end < found.length,
     };
   }

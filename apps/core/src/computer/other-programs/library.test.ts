@@ -344,3 +344,52 @@ test("a reader gets what is new across programs, oldest first, and again until i
   const { said, more } = await library.after(late, { size: 1000, measure });
   assert.deepEqual([said.length, more], [2, false]);
 });
+
+const measure = ({ text }: Said) => text.length;
+const piLine = (time: number, text: string) =>
+  JSON.stringify({
+    ...{ type: "message", timestamp: new Date(time).toISOString() },
+    message: { role: "user", content: text },
+  });
+const piHead = (id: number) =>
+  JSON.stringify({ type: "session", id: uuid(id), timestamp: at(0) });
+const piFile = (id: number) =>
+  `.pi/agent/sessions/--work-late--/2026_${uuid(id)}.jsonl`;
+
+test("a file that is still being written gives each message once, whole", async () => {
+  const now = Date.now();
+  put(piFile(30), "");
+  const since = new Map<OtherProgram, number>([["pi", now - 60_000]]);
+  const next = () => library.after(since, { size: 1000, measure });
+  assert.equal((await next()).upTo, undefined);
+  // It had no beginning a moment ago. Now a line is there in half, and another program wrote something later.
+  const line = piLine(now - 30_000, "Half\u2028and half.");
+  put(piFile(30), `${piHead(30)}\n${line.slice(0, 60)}`);
+  put(piFile(31), `${piHead(31)}\n${piLine(now, "Just now.")}\n`);
+  assert.equal((await next()).upTo, undefined);
+  put(piFile(30), `${piHead(30)}\n${line}\nno json\n`);
+  assert.deepEqual(
+    (await next()).said.map(({ text }) => text),
+    ["Half\u2028and half."],
+  );
+});
+
+test("a conversation whose messages have no times of their own is given in parts too", async () => {
+  const from = Date.parse(at(0));
+  const first = await library.after(new Map([["antigravity", from]]), {
+    ...{ size: 3, measure },
+  });
+  assert.deepEqual(
+    first.said.map(({ text }) => text),
+    ["Größer!"],
+  );
+  assert.equal(first.more, true);
+  const rest = await library.after(
+    new Map([["antigravity", first.upTo as number]]),
+    { size: 3, measure },
+  );
+  assert.deepEqual(
+    rest.said.map(({ text }) => text),
+    ["Blau."],
+  );
+});

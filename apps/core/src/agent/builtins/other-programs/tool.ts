@@ -62,14 +62,19 @@ const about = (talk: Talk) =>
     ...(talk.title === undefined ? [] : [`"${oneLine(talk.title, 80)}"`]),
   ].join(", ");
 
+const cut = (value: string) =>
+  value.length > PIECE
+    ? `${value.slice(0, PIECE)}\n… (${value.length - PIECE} more characters are left out)`
+    : value;
+
 /** One message, with its place, when, where and who. */
 function shown({ talk, ...said }: Heard): string {
   const hidden = redactKeys(said.text);
-  const cut =
+  const most =
     hidden.length > MESSAGE
       ? `${hidden.slice(0, MESSAGE)}\n… (${hidden.length - MESSAGE} more characters: read ${placeOf(talk, said)})`
       : hidden;
-  return `[${placeOf(talk, said)}] ${clock(new Date(said.at))}, ${about(talk)}, ${said.who === "owner" ? "the person" : "the agent there"}:\n${cut}`;
+  return `[${placeOf(talk, said)}] ${clock(new Date(said.at))}, ${about(talk)}, ${said.who === "owner" ? "the person" : "the agent there"}:\n${most}`;
 }
 
 const answer = (head: string, parts: readonly string[], tail = "") =>
@@ -171,7 +176,8 @@ const tool = defineTool({
     limit: opt(int({ description: "list, search: 1 to 50. Default 20." })),
   }),
   callers: ["model"],
-  outputLimits: { retain: "head" },
+  // What is cut off here would be lost: a reader that is done with a piece does not get it again.
+  outputLimits: { maxBytes: 400_000, maxLines: 40_000, retain: "head" },
   replay: "safe",
   async execute(args, api, context) {
     const { library, marks } = otherPrograms;
@@ -277,7 +283,7 @@ const tool = defineTool({
           about(talk),
           said.map(
             (one) =>
-              `[${placeOf(talk, one)}] ${clock(new Date(one.at))}, ${one.who === "owner" ? "the person" : "the agent there"}:\n${redactKeys(one.text).slice(0, PIECE)}`,
+              `[${placeOf(talk, one)}] ${clock(new Date(one.at))}, ${one.who === "owner" ? "the person" : "the agent there"}:\n${cut(redactKeys(one.text))}`,
           ),
           next === undefined
             ? "That is the end."
@@ -315,7 +321,7 @@ async function news(
   const { said, upTo, more } = await library.after(place.marks, {
     folder,
     size: PIECE,
-    measure: (one) => Math.min(one.text.length, MESSAGE),
+    measure: (one) => shown(one).length,
   });
   if (upTo === undefined) return text("Nothing new.");
   const piece = await marks.give(reader, programs, { from, upTo });

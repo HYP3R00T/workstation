@@ -2,6 +2,7 @@
 // that a program started are left out, and so are Workstation's own: they are in Workstation already.
 import { join } from "node:path";
 import {
+  each,
   files,
   holds,
   type Line,
@@ -72,14 +73,16 @@ function* owners(line: Line): Generator<{ text: string; at?: number }> {
   if (!NOT_THEIRS.test(text)) yield { text };
 }
 
-/** Where a session began; undefined for one that no person started. */
-const begin = remembered(async (path: string): Promise<Line | undefined> => {
-  const look = (line: string) => line.includes('"entrypoint"');
-  for await (const { line } of lines(path, look))
-    if (line.timestamp !== undefined)
-      return String(line.entrypoint).startsWith("sdk") ? undefined : line;
-  return undefined;
-});
+/** Where a session began; null for one that no person started. */
+const begin = remembered(
+  async (path: string): Promise<Line | null | undefined> => {
+    const look = (line: Buffer) => line.includes('"entrypoint"');
+    for await (const { line } of lines(path, look))
+      if (line.timestamp !== undefined)
+        return String(line.entrypoint).startsWith("sdk") ? null : line;
+    return undefined;
+  },
+);
 
 export function claudeCode(home: string): Reader {
   const folder = join(home, "projects");
@@ -88,27 +91,25 @@ export function claudeCode(home: string): Reader {
     there: () => holds(folder),
     async talks(since) {
       const found = await files(folder, 1, (name) => FILE.test(name), since);
-      const talks = await Promise.all(
-        found.map(async ({ path, name, stats }) => {
-          const head = await begin(path);
-          return head === undefined
-            ? []
-            : [
-                {
-                  program: "claude-code" as const,
-                  id: FILE.exec(name)?.[1] ?? "",
-                  path,
-                  startedAt: moment(head.timestamp),
-                  changedAt: stats.mtimeMs,
-                  folder: string(head.cwd),
-                },
-              ];
-        }),
-      );
+      const talks = await each(found, async ({ path, name, stats }) => {
+        const head = await begin(path);
+        return head == null
+          ? []
+          : [
+              {
+                program: "claude-code" as const,
+                id: FILE.exec(name)?.[1] ?? "",
+                path,
+                startedAt: moment(head.timestamp),
+                changedAt: stats.mtimeMs,
+                folder: string(head.cwd),
+              },
+            ];
+      });
       return talks.flat();
     },
     async *said({ path }): AsyncGenerator<Said> {
-      const look = (line: string) =>
+      const look = (line: Buffer) =>
         line.includes('"type":"user"') || line.includes('"type":"assistant"');
       for await (const { line, number } of lines(path, look)) {
         if (line.isSidechain === true || line.isCompactSummary === true)

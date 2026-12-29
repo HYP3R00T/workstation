@@ -2,7 +2,7 @@
 import "../../../testing/throwaway-home.ts";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { OTHER_CONVERSATIONS } from "@workstation/protocol/settings";
 import { afterAll, beforeAll, test } from "vitest";
@@ -120,6 +120,34 @@ test("a named reader goes on where it said it was done", async () => {
   const given = /Piece (\w+)/.exec(await use(news))?.[1];
   await use({ action: "done", reader: "mira", piece: given });
   assert.equal(await use(news), "Nothing new.");
+});
+
+test("a piece is given whole, also one of many short lines in another script", async () => {
+  const other = TALK.replace(/^.{8}/, "22222222");
+  const line = (row: object) => JSON.stringify(row);
+  const time = (second: number) =>
+    new Date(Date.now() - 50_000 + second * 1000).toISOString();
+  const lines = [1, 2, 3, 4, 5].map((nth) =>
+    line({
+      ...{ type: "message", timestamp: time(nth) },
+      message: { role: "user", content: `Nr ${nth}.\n${"क\n".repeat(1400)}` },
+    }),
+  );
+  writeFileSync(
+    join(home, ".pi/agent/sessions/--work--", `2026-01-05_${other}.jsonl`),
+    [line({ type: "session", id: other, timestamp: time(0) }), ...lines].join(
+      "\n",
+    ),
+  );
+  assert.match(await use({ action: "new", reader: "whole" }), /6 messages/);
+  // The page gets the beginning of it, and how long it was.
+  const [last] = (await allItems(s.core.url, s.cookie, 100, id)).filter(
+    (item) => item.kind === "toolResult" && item.output.length > 14_000,
+  );
+  assert.ok(last);
+  rmSync(
+    join(home, ".pi/agent/sessions/--work--", `2026-01-05_${other}.jsonl`),
+  );
 });
 
 test("switched off, a program is closed again, and no agent opens it", async () => {

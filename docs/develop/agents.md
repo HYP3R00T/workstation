@@ -108,10 +108,12 @@ The words are checked in code first (`conversation/learning/habit-checks.ts`). O
 | Codex: command, app and editors | `~/.codex/sessions`, `archived_sessions`, packed ones too | helpers, reviews, `codex exec` |
 | Claude Code: command and the Claude app | `~/.claude/projects` | helpers, and every session a program started, which is how Workstation runs it |
 | pi | `~/.pi/agent/sessions` | |
-| Antigravity | the table it searches in | what is not in that table; a message has only the time of the whole conversation |
+| Antigravity | the table it searches in | what is not in that table; a message has only the time of the whole conversation, so when one goes on, all of it is new again |
 | Claude and ChatGPT chats | copies of the owner's data, unpacked into `conversations/imports` | |
 
-The other programs' own variables for these folders count (`CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`). Only files of the known names are opened, and no links are followed, so sign-in files beside them stay closed. Nothing is copied or indexed: a search reads the files, newest first, for at most 20 seconds, and says how far back it came.
+The other programs' own variables for these folders count (`CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`). Only files of the known names are opened, and no links are followed, so sign-in files beside them stay closed. Nothing is copied or indexed: a search reads the files, newest first, for at most 20 seconds, and says how far back it came. Core keeps in memory only where things are: how a conversation began, where a chat is in an export, and when the owner last spoke in a conversation it read to the end. 600 MB in four programs take one to two seconds, and other work goes on meanwhile, as files are read a part at a time.
+
+`new` gives what is at least five seconds old, so that a line that another program is still writing is not passed over for a later one. A piece is measured as it is shown, and is never cut off, since what is missing from it would not come again.
 
 - **`list`**, **`search`** and **`read`** give places such as `codex:<id>:<line>`, with the time, the folder and who wrote it. A search looks in the owner's words alone unless `answers` is set.
 - **`new`** gives a named reader what the owner wrote since it last read, over all programs, oldest first and about 16,000 characters at a time. Its mark moves with **`done`** and the piece's number, so a run that was cut off gets the same again (`marks.ts`, kept in `~/.workstation/core/other-programs.json`). The first time it starts at `since`, 30 days back if not said.

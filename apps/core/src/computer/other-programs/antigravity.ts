@@ -1,5 +1,5 @@
 // Antigravity: the conversations themselves are in a form of its own, but the table it searches in has their text. It
-// knows the day of a whole conversation only, so each message carries the time of the last change.
+// knows the day of a whole conversation only, so its messages stand a moment before the last change, one after another.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -9,6 +9,9 @@ import { type Reader, record, type Said, string } from "./reader.ts";
 const FILES = ["antigravity", "antigravity-cli"].map((name) =>
   join(name, "conversation_summaries.db"),
 );
+
+/** The messages of one conversation fit into this, a thousandth of a second for each. */
+const SPAN_MS = 60_000;
 
 /** Asks one of its tables. A version that keeps them another way gives nothing. */
 function ask(path: string, sql: string, ...values: (string | number)[]) {
@@ -90,7 +93,7 @@ export function antigravity(home: string): Reader {
                   program: "antigravity" as const,
                   id: String(id),
                   path,
-                  startedAt: at,
+                  startedAt: at - SPAN_MS,
                   changedAt: at,
                   folder: folderOf(uris),
                   title: string(title),
@@ -116,8 +119,14 @@ export function antigravity(home: string): Reader {
           })),
         ),
       );
-      for (const { step: _, ...one } of said.sort((a, b) => a.step - b.step))
-        if (one.text !== "") yield one;
+      const spoken = said
+        .filter(({ text }) => text !== "")
+        .sort((a, b) => a.step - b.step);
+      for (const [nth, { step: _, ...one }] of spoken.entries())
+        yield {
+          ...one,
+          at: changedAt - Math.min(SPAN_MS, spoken.length - 1 - nth),
+        };
     },
   };
 }
