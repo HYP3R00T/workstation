@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0-dev.16
+
+### Patch Changes
+
+- adf2bfb: What's new says in plain words what changed for you, in place of a long list of technical changes.
+
 ## 0.2.0-dev.15
 
 What this dev version and those before it brought is under [Releases on GitHub](https://github.com/HYP3R00T/workstation/releases).
