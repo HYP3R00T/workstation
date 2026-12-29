@@ -9,7 +9,7 @@ on:
       - website/**
       - docs/**
       - "!docs/designs/**"
-      - install.sh
+      - scripts/install.sh
       - pnpm-lock.yaml
       - .github/workflows/website.yml
   pull_request:

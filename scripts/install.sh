@@ -1,8 +1,8 @@
 #!/bin/sh
 # Installs Workstation: the command `workstation`, Core and the desktop app, for this user alone and without a password.
 #
-#   curl -fsSL https://raw.githubusercontent.com/HYP3R00T/workstation/main/install.sh | sh
-#   curl -fsSL https://raw.githubusercontent.com/HYP3R00T/workstation/main/install.sh | sh -s -- --dev
+#   curl -fsSL https://workstation.hyperoot.dev/install.sh | sh
+#   curl -fsSL https://workstation.hyperoot.dev/install.sh | sh -s -- --dev
 #
 # What it does, and the choices: docs/start/install.md. A rehearsal gives WORKSTATION_FROM, where a release's files
 # are, and WORKSTATION_WANT, its version, and WORKSTATION_SYSTEM, a folder in place of /proc/sys.

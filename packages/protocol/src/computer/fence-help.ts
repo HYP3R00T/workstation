@@ -1,6 +1,6 @@
 // What to do where Linux does not let Workstation hold programs: bubblewrap, which keeps agents in their fence, and the
 // sandbox round the desktop app's page. Both need user namespaces, which some systems keep from ordinary programs. For
-// Core, its command and the desktop app alike, so that all say the same. install.sh says it once more, in its own words.
+// Core, its command and the desktop app alike, so that all say the same. scripts/install.sh says it once more, in its own words.
 
 export type FenceHelp = {
   title: string;

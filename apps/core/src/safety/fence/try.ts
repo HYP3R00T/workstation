@@ -23,7 +23,7 @@ export const blockedHere = (): Blocked | undefined =>
     }
   });
 
-/** Tries bubblewrap once, and gives its path. The desktop app and install.sh try the same before they install. */
+/** Tries bubblewrap once, and gives its path. The desktop app and scripts/install.sh try the same before they install. */
 export async function tryFence(): Promise<
   { on: true; program: string } | NoFence
 > {

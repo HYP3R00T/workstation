@@ -1,4 +1,4 @@
-// install.sh: what it runs of a release, that a file which is not the published one is never run, and that it leaves an
+// scripts/install.sh: what it runs of a release, that a file which is not the published one is never run, and that it leaves an
 // installed Workstation alone. The package here only notes how it was called.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -61,7 +61,7 @@ beforeEach(() => {
 /** As `curl … | sh -s -- <args>` does. */
 const install = (...args: string[]) => {
   const { status, stdout, stderr } = spawnSync("sh", ["-s", "--", ...args], {
-    input: readFileSync(new URL("../install.sh", import.meta.url)),
+    input: readFileSync(new URL("../scripts/install.sh", import.meta.url)),
     encoding: "utf8",
     env: {
       ...{ HOME: home, PATH: `${bin}:${process.env.PATH}` },
