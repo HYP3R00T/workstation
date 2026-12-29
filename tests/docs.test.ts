@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { HIDDEN, isShown } from "../website/src/lib/groups.ts";
 import { addressFor, fileOf, isToFile } from "../website/src/lib/links.ts";
+import { pageMarkdown } from "../website/src/lib/markdown.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 const read = (file: string) => readFileSync(join(ROOT, file), "utf8");
@@ -98,5 +99,28 @@ test("a link between pages becomes an address", () => {
   assert.match(
     addressFor("../designs/later.md", from),
     /^https:\/\/github\.com\/.+\/docs\/designs\/later\.md$/,
+  );
+});
+
+test("a page as Markdown leads to the Markdown of the others, and leaves code as it is", () => {
+  const body = [
+    "See [folders](folder.md), [one](../use/memory.md#what-it-costs), [here](#top) and [a plan](../designs/plan.md).",
+    "`[x](folder.md)`",
+    "```md\n[x](folder.md)\n```",
+    "Or [elsewhere](https://example.com/a/).",
+  ].join("\n\n");
+  assert.equal(
+    pageMarkdown(
+      { id: "look-up/command", body, data: { title: "T", description: "D." } },
+      "https://docs.example.com",
+    ),
+    [
+      "# T",
+      "D.",
+      "See [folders](https://docs.example.com/docs/look-up/folder.md), [one](https://docs.example.com/docs/use/memory.md#what-it-costs), [here](https://docs.example.com/docs/look-up/command.md#top) and [a plan](https://github.com/HYP3R00T/workstation/blob/main/docs/designs/plan.md).",
+      "`[x](folder.md)`",
+      "```md\n[x](folder.md)\n```",
+      "Or [elsewhere](https://example.com/a/).\n",
+    ].join("\n\n"),
   );
 });

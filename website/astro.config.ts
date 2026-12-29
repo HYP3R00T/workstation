@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { satteri } from "@astrojs/markdown-satteri";
 import { defineConfig } from "astro/config";
 import { addressFor } from "./src/lib/links.ts";
+import { SITE } from "./src/site.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
@@ -13,7 +14,7 @@ export const CODE = {
 } as const;
 
 export default defineConfig({
-  site: "https://workstation.hyperoot.dev",
+  site: SITE,
   server: { port: 4321 },
   prefetch: { prefetchAll: true },
   markdown: {

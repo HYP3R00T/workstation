@@ -3,6 +3,7 @@ import { render } from "astro:content";
 import "../../styles/prose.css";
 import Docs from "../../layouts/Docs.astro";
 import { addressOf, docsPages } from "../../lib/docs.ts";
+import { markdownAddress } from "../../lib/markdown.ts";
 
 export async function getStaticPaths() {
   const pages = await docsPages();
@@ -16,7 +17,7 @@ const { page, before, after } = Astro.props;
 const { Content, headings } = await render(page);
 ---
 
-<Docs title={page.data.title} description={page.data.description} headings={headings}>
+<Docs title={page.data.title} description={page.data.description} headings={headings} markdown={markdownAddress(page.id)}>
   <div class="prose"><Content /></div>
   <nav class="turn" aria-label="Pages before and after">
     {

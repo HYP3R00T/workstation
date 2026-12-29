@@ -40,6 +40,27 @@
   text-decoration-color: currentColor;
 }
 
+.prose .anchor {
+  padding: 0 0.35em;
+  color: var(--muted);
+  font-weight: 400;
+  text-decoration: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.prose .anchor:focus-visible,
+.prose :is(h2, h3):hover .anchor {
+  opacity: 1;
+}
+
+/* Nothing hovers on a phone. */
+@media (hover: none) {
+  .prose .anchor {
+    opacity: 0.6;
+  }
+}
+
 .prose strong {
   color: var(--ink);
   font-weight: 600;
