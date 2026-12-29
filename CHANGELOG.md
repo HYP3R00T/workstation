@@ -1,5 +1,15 @@
 # Changelog
 
-What changed in each version is on [GitHub, under Releases](https://github.com/HYP3R00T/workstation/releases), and in Workstation itself, under What's new. The notes are made from the commits: [Releases and updates](docs/develop/releases.md#the-changelog).
+## 0.2.0-dev.16
 
-The notes of 0.1.0, from before there were releases, are in [this file as it was then](https://github.com/HYP3R00T/workstation/blob/040e0e97/CHANGELOG.md).
+### Patch Changes
+
+- adf2bfb: What's new says in plain words what changed for you, in place of a long list of technical changes.
+
+## 0.2.0-dev.15
+
+What this dev version and those before it brought is under [Releases on GitHub](https://github.com/HYP3R00T/workstation/releases).
+
+## 0.1.0
+
+The first version, from before there were releases. Its notes are in [this file as it was then](https://github.com/HYP3R00T/workstation/blob/040e0e97/CHANGELOG.md).

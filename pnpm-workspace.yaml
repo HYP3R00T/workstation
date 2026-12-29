@@ -1,4 +1,6 @@
 packages:
+  # Changesets gives this one the version (docs/develop/releases.md).
+  - .
   - apps/*
   # It has packages of its own (apps/android/pnpm-workspace.yaml).
   - "!apps/android"

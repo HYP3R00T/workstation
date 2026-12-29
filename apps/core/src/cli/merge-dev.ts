@@ -3,13 +3,14 @@
 // can change. By hand:
 //
 //   node apps/core/src/cli/merge-dev.ts [--repo <development folder>] [--home <machine folder>] [--work <ledger row>]
-//                             [--commit <commit> [--update]]
+//                             [--commit <commit> [--update | --stable]]
 //
 // Only committed work on dev is merged, with one commit more that gives it its version (install/lifecycle/raise-version.ts), and what the owner runs does not change: `workstation update` does that. With
 // --commit nothing is merged unless dev is at that commit, and with --update what the owner runs moves to the merge when
-// that holds exactly what the commit does: their yes was to that.
+// that holds exactly what the commit does: their yes was to that. --stable says that their yes was to the stable version
+// that dev holds. Without it none is merged, since the merge releases it.
 //
-// 0. With a remote, a merge is a release: dev gets the next dev version, unless it has one that is not out yet.
+// 0. With a remote, a merge is a release: dev gets its next version from the notes that none has yet.
 // 1. Merges dev into the main branch in a temporary worktree; a conflict stops here. When the main branch tracks a
 //    GitHub remote, the merge starts from the remote's main.
 // 2. Runs the checks there: install, typecheck, web build. A failure stops here, with the tail of its output. The tests
@@ -35,7 +36,10 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { resolveHome } from "../base/storage/home.ts";
 import { oneAtATime } from "../install/lifecycle/lock.ts";
-import { raiseVersion } from "../install/lifecycle/raise-version.ts";
+import {
+  checkVersion,
+  raiseVersion,
+} from "../install/lifecycle/raise-version.ts";
 import {
   fenceFor,
   git,
@@ -57,6 +61,7 @@ const { values } = parseArgs({
     work: { type: "string" },
     commit: { type: "string" },
     update: { type: "boolean", default: false },
+    stable: { type: "boolean", default: false },
   },
 });
 const home = resolve(
@@ -302,20 +307,41 @@ async function throughPullRequest(
   return { ok: true, merged, url };
 }
 
-/** Gives dev its next version, in a worktree of its own: others may have unfinished work in its folder. */
+/**
+ * Gives dev its next version, in a worktree of its own: others may have unfinished work in its folder. A stable version
+ * is there already, and stays exactly what the owner said yes to.
+ */
 function raiseDev(top: string, here: string, remote: Remote): void {
+  const run = (program: string, args: string[], cwd: string) =>
+    inFence(program, args, { cwd });
   git(top, ["fetch", "--quiet", "--tags", remote.name]);
   const tree = temporaryTree(top, DEV_BRANCH);
   try {
+    if (values.stable) {
+      git(tree, ["merge", "--quiet", "--no-edit", remote.ref]);
+      if (git(tree, ["diff", "--name-only", DEV_BRANCH, "HEAD"]) !== "")
+        throw new Error(
+          `${remote.ref} has changes that dev lacks, so the release would not be what the owner said yes to.`,
+        );
+      checkVersion(tree, run);
+      return;
+    }
     // First what main has: its version is there too. The merge itself tells of a conflict.
     try {
       git(tree, ["merge", "--quiet", "--no-edit", remote.ref]);
     } catch {
       return;
     }
-    raiseVersion(tree, "dev", (program, args, cwd) =>
-      inFence(program, args, { cwd }),
+    // Of all packages, only what makes the version: Changesets.
+    run(
+      "pnpm",
+      [
+        ...["install", "--filter", "workstation"],
+        ...["--frozen-lockfile", "--prefer-offline"],
+      ],
+      tree,
     );
+    raiseVersion(tree, "dev", run);
     agreed = git(tree, ["rev-parse", "HEAD"]);
     if (here === DEV_BRANCH)
       git(top, ["merge", "--quiet", "--ff-only", agreed]);
@@ -448,7 +474,7 @@ async function merge(): Promise<Outcome> {
       return {
         ok: false,
         step: "version",
-        detail: `${DEV_BRANCH} could not get its next version:\n${tail(error) || String(error)}`,
+        detail: `${DEV_BRANCH} has no version to merge:\n${tail(error) || String(error)}`,
         from,
       };
     }

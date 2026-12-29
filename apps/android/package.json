@@ -1,6 +1,6 @@
 {
   "name": "@workstation/android",
-  "version": "0.2.0-dev.15",
+  "version": "0.2.0-dev.16",
   "private": true,
   "description": "Workstation's Android app",
   "license": "MIT",

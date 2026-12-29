@@ -1,6 +1,6 @@
 {
   "name": "@workstation/protocol",
-  "version": "0.2.0-dev.15",
+  "version": "0.2.0-dev.16",
   "private": true,
   "description": "Messages between Core and its clients, as Zod schemas",
   "license": "MIT",

@@ -1,6 +1,5 @@
 [tools]
 biome = "latest"
-git-cliff = "latest"
 node = "lts"
 pitchfork = "latest"
 pnpm = "latest"
