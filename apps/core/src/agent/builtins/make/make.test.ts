@@ -499,6 +499,39 @@ test("what is in an agent's own folder is that agent's alone", async () => {
     ).body.skills.some(({ name }) => name === "bills");
   assert.deepEqual([await skills(ledger), await skills(id)], [true, false]);
 
+  // The yes was for the ledger: another agent without a shell cannot run it by trying it out.
+  const other = await chat();
+  await s.request("PUT", `/api/conversations/${other}/tools`, {
+    tools: { bash: false },
+  });
+  const tried = await call(other, "make", {
+    ...own,
+    action: "test",
+    input: '{"who":"Asha"}',
+  });
+  assert.match(tried.text, /Only ledger may use it/);
+
+  // An agent of a project that has its name gets nothing of it.
+  const shop = join(s.base, "shop");
+  await mkdir(join(shop, ".agents/agents"), { recursive: true });
+  await writeFile(
+    join(shop, ".agents/agents/ledger.md"),
+    "---\nname: ledger\ndescription: Another one.\n---\nSell.\n",
+  );
+  const project = await s.request<{ id: string }>("POST", "/api/projects", {
+    name: "Shop",
+    folders: [shop],
+  });
+  const section = (await s.workspace()).sections.find(
+    ({ projectId }) => projectId === project.body.id,
+  );
+  const namesake = await chat(section?.id);
+  await s.request("PUT", `/api/conversations/${namesake}/agent`, {
+    agent: "ledger",
+  });
+  assert.equal((await call(namesake, "add_up", { who: "Asha" })).failed, true);
+  assert.equal(await skills(namesake), false);
+
   // The page names what it has, and changing its file there leaves it where it is.
   const listed = async () =>
     (

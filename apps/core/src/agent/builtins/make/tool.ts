@@ -162,6 +162,15 @@ async function tryOut(
     return refusal(
       "It can be tried once the person allowed it: you have no shell to run it with.",
     );
+  // The yes to an agent's own tool is for that agent.
+  if (
+    made.agent !== undefined &&
+    made.agent !== host.store.find(Number(api.conversationId))?.agent &&
+    !tools.some((tool) => tool.name === "bash")
+  )
+    return refusal(
+      `Only ${made.agent} may use it. Hand it something small that needs it.`,
+    );
   if (made.steps !== undefined)
     return text(
       `The file is right: ${made.steps.join(", ")}. Steps are tried by using it: ask with allow, then call it with something small.`,

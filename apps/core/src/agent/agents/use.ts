@@ -27,7 +27,7 @@ export { checkoutNote };
 import { PROFILES, renderProfile } from "../profiles/profiles.ts";
 import { agentIntro } from "./be.ts";
 import { agentLine } from "./scan.ts";
-import { narrowTools, ruledOut } from "./tools.ts";
+import { leftBy } from "./tools.ts";
 
 /** What the conversations know of the agents one may start. */
 export type AgentDefs = {
@@ -66,6 +66,8 @@ export type AgentDefs = {
     model: ModelRef | undefined,
     effort: ModelThinkingLevel,
   ) => ModelThinkingLevel;
+  /** The names of the tools a conversation has as the agent it is; undefined for one that is no agent. */
+  within: (conversationId: number) => Promise<string[] | undefined>;
   /** What the owner chose for helpers, as provider/model; empty for their parent's. */
   usual: () => string;
   /** The whole text of the skills a helper starts with: those its file names, and its own. */
@@ -82,6 +84,7 @@ export const agentDefs: AgentDefs = {
   lookup: async () => [],
   effort: (_id, _model, effort) => effort,
   usual: () => "",
+  within: async () => undefined,
   skillTexts: async () => [],
   catalog: { groupTools: () => undefined, declared: () => null },
   listed: () => "none",
@@ -148,6 +151,8 @@ export type Cast = {
   /** The only tools its file leaves it, and those it never has, as written there. */
   only?: string[];
   never?: string[];
+  /** The tools of the agent that starts it, where that is held to a file of its own: a helper gets no more. */
+  within?: string[];
 };
 
 /**
@@ -206,6 +211,7 @@ export async function castAgent(
       maxTurns: def?.maxTurns,
       only: def?.tools,
       never: def?.disallowedTools,
+      within: await agentDefs.within(parentId),
     }),
   };
 }
@@ -232,7 +238,7 @@ export async function configureChild(
   parentId: number,
   childId: ConversationId,
   remove: readonly ToolRegistration[],
-  { role, only, never, ...runs }: Cast = {},
+  { role, only, never, within, ...runs }: Cast = {},
   checkout?: Checkout,
 ): Promise<void> {
   const own = {
@@ -241,13 +247,14 @@ export async function configureChild(
   };
   const worker = agentDefs.worker(parentId, role, checkout);
   if (worker !== undefined) {
-    const has = (name: string) =>
-      worker.tools.some((tool) => tool.name === name);
-    const out = ruledOut(never, agentDefs.catalog.groupTools);
-    const { tools } = narrowTools(only, worker.tools, has);
-    const kept = tools.filter(
+    const kept = leftBy(
+      { tools: only, disallowedTools: never },
+      worker.tools,
+      agentDefs.catalog.groupTools,
+    ).filter(
       (tool) =>
-        !out.has(tool.name) && !remove.some((gone) => gone.name === tool.name),
+        within?.includes(tool.name) !== false &&
+        !remove.some((gone) => gone.name === tool.name),
     );
     return configure(tx, childId, {
       tools: kept,

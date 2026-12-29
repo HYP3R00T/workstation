@@ -19,14 +19,32 @@ type Request = {
   at: number;
 };
 
+/** Whether an item asks for something new, and is not about work there is already. */
+export const asksAnew = (item: Item): boolean =>
+  // A project's update is one of its own for Athena: other projects' work does not hold its news back.
+  (item.kind === "note" && item.projectUpdate !== undefined) ||
+  (item.kind === "user" && !ABOUT_WORK.has(item.from?.wake ?? ""));
+
+/** What was said last on a request, before anything else was asked: the words after the work it handed out. */
+export function answerTo(items: readonly Item[], asked: Item): string {
+  const next = items.find((item) => item.id > asked.id && asksAnew(item));
+  const answer = items.findLast(
+    (item) =>
+      item.kind === "assistant" &&
+      item.id > asked.id &&
+      (next === undefined || item.id < next.id),
+  );
+  return answer?.kind !== "assistant"
+    ? ""
+    : answer.blocks
+        .flatMap((block) => (block.type === "text" ? [block.text.text] : []))
+        .join("\n")
+        .trim();
+}
+
 /** What the newest answer in a page of items, oldest first, works on; undefined when it is further back. */
 export function requestOf(items: readonly Item[]): Request | undefined {
-  const index = items.findLastIndex(
-    (item) =>
-      // A project's update is one of its own for Athena: other projects' work does not hold its news back.
-      (item.kind === "note" && item.projectUpdate !== undefined) ||
-      (item.kind === "user" && !ABOUT_WORK.has(item.from?.wake ?? "")),
-  );
+  const index = items.findLastIndex(asksAnew);
   const item = items[index];
   if (item === undefined) return undefined;
   const wake =

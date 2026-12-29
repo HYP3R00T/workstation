@@ -9,7 +9,13 @@ import { WorkspaceError } from "../../base/shared/workspace-error.ts";
 import type { ConversationId } from "../../models/engine/durable.ts";
 import { PROJECT_UPDATE_ENTRY } from "../../models/engine/mapping.ts";
 import { context, HostPart } from "../host/part.ts";
-import { isSpecialist } from "../usage/answer-news.ts";
+import {
+  answerTo,
+  asksAnew,
+  isSpecialist,
+  requestOf,
+  waits,
+} from "../usage/answer-news.ts";
 import type { StoredConversation } from "../workspace/workspace.ts";
 
 /** The most of a report that Athena reads; the rest is in the conversation. */
@@ -62,6 +68,18 @@ export class Specialists extends HostPart {
     return agent;
   }
 
+  /** The conversation of a specialist there is. It starts only with the owner's yes, so none is made here. */
+  async named(name: string): Promise<{ id: number; title: string }> {
+    const agent = await this.file(name);
+    const there = this.all().find((item) => item.agent === agent.name);
+    if (there === undefined)
+      throw new WorkspaceError(
+        404,
+        `${agent.name} is not one of your specialists yet. Start it with admin_organize: create, kind specialist, name ${agent.name}.`,
+      );
+    return there;
+  }
+
   /** The specialist's conversation, made when there is none yet. */
   async open(
     name: string,
@@ -84,6 +102,25 @@ export class Specialists extends HostPart {
       ),
     }));
     return made;
+  }
+
+  /** Switches off the looks of one whose conversation was archived. */
+  rests(id: number): void {
+    const stored = this.store.find(id);
+    if (stored === undefined || !isSpecialist(stored, this.store.coordinatorId))
+      return;
+    for (const { id: look, where, enabled } of scheduling.scheduler?.list() ??
+      [])
+      if (
+        enabled &&
+        where.kind === "conversation" &&
+        where.conversationId === id
+      )
+        void scheduling.scheduler
+          ?.update(look, { enabled: false })
+          .catch((error) =>
+            this.env.log.warn("could not switch off a look", { error }),
+          );
   }
 
   /** Her specialists as the briefing names them. */
@@ -109,29 +146,25 @@ export class Specialists extends HostPart {
   async ended(id: number, failure: { reason: string } | undefined) {
     if (failure !== undefined) return;
     if (!this.all().some((item) => item.id === id)) return;
-    const items = await this.host.channels.back(id, (found) =>
-      found.some((item) => item.kind === "user"),
+    const items = await this.host.channels.back(
+      id,
+      (found) => requestOf(found) !== undefined,
     );
-    const asked = items.findLast((item) => item.kind === "user");
-    const answer = items.findLast((item) => item.kind === "assistant");
-    if (
-      asked?.kind !== "user" ||
-      asked.from?.source.kind !== "schedule" ||
-      answer?.kind !== "assistant" ||
-      answer.id < asked.id
-    )
-      return;
-    const text = answer.blocks
-      .flatMap((block) => (block.type === "text" ? [block.text.text] : []))
-      .join("\n")
-      .trim();
-    if (text === "" || foundNothing(text)) return;
-    await this.tellAthena(id, {
-      key: `look:${asked.id}`,
-      task: "Its regular look",
-      text,
-      outcome: "done",
-    });
+    // While work it handed out still runs, its answer is not what it found.
+    if (waits(requestOf(items), this.host.answerLog.handedOut(id))) return;
+    // Work that Athena handed over during a look is a request after it, and has an answer of its own.
+    for (const asked of items.filter(asksAnew).slice(-2)) {
+      if (asked.kind !== "user" || asked.from?.source.kind !== "schedule")
+        continue;
+      const text = answerTo(items, asked);
+      if (text === "" || foundNothing(text)) continue;
+      await this.tellAthena(id, {
+        key: `look:${asked.id}`,
+        task: "Its regular look",
+        text,
+        outcome: "done",
+      });
+    }
   }
 
   /** Wakes Athena with what a conversation outside every project reports, once per `key`. */

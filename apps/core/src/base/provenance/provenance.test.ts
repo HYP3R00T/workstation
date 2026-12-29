@@ -132,10 +132,13 @@ describe("message provenance", () => {
       trust: "peer",
       wake: "delegation",
     };
-    assert.deepEqual(user.from, expected);
+    // The handoff's number, by which its report finds the way back.
+    const handoff = user.from?.handoff;
+    assert.ok(handoff);
+    assert.deepEqual(user.from, { ...expected, handoff });
     assert.equal(
       answer.replace(/ at="[^"]+"/, ""),
-      `<message from="agent" name="${ws.profile.name}" conversation="${coordinator}" trust="peer" wake="delegation">\nshow the envelope from Athena\n</message>`,
+      `<message from="agent" name="${ws.profile.name}" conversation="${coordinator}" trust="peer" wake="delegation" handoff="${handoff}">\nshow the envelope from Athena\n</message>`,
     );
     // A peer's message is not the owner's to edit.
     const edit = await request<{ error?: string }>(
@@ -163,7 +166,11 @@ describe("message provenance", () => {
       /^show the envelope standalone/,
       "the standalone answer",
     );
-    assert.deepEqual(first.user.from, expected);
+    assert.ok(first.user.from?.handoff);
+    assert.deepEqual(first.user.from, {
+      ...expected,
+      handoff: first.user.from.handoff,
+    });
   });
 
   test("a schedule's prompt is tagged as the schedule's", async () => {

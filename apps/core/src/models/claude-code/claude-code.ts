@@ -288,7 +288,7 @@ export class ClaudeCode {
       ...{ account: this.program.used, cwd: folder, model: model.id },
       effort: effortOf(model, options),
       tools: request.tools,
-      helpers: helps ? ops.helperTools(conversation) : new Set(),
+      helpers: helps ? await ops.helperTools(conversation) : new Set(),
       threads,
       agents: helps ? await ops.agents(conversation) : NO_AGENTS,
       instructions: `${request.instructions}\n\n${toolNames(threads)}`,

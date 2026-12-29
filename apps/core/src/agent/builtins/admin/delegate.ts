@@ -88,7 +88,7 @@ export const adminDelegate = adminTool({
     const to =
       referenced ??
       (agent
-        ? await ops.host.specialists.open(agent, from)
+        ? await ops.host.specialists.named(agent)
         : await ops.host.conversations.createConversation(
             title ? { title } : {},
             from,

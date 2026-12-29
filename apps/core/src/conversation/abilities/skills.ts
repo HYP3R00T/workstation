@@ -8,6 +8,7 @@ import type {
   SkillFile,
   SkillFileContent,
 } from "@workstation/protocol";
+import { agentDefs, agentFolder } from "../../agent/agents/use.ts";
 import {
   type CallAs,
   type ConversationSkills,
@@ -52,6 +53,13 @@ export class Skills extends HostPart {
     return Promise.all([...wanted].map((skill) => skillText(skill)));
   }
 
+  /** The folder of the agent a conversation has become; none for a project's agent that has the name of the owner's. */
+  async #folderOfAgent({ id, agent }: StoredConversation) {
+    if (agent === undefined) return undefined;
+    const def = (await agentDefs.lookup(id)).find(({ name }) => name === agent);
+    return def && agentFolder(def);
+  }
+
   /** A conversation's skills, its folder's instruction files and its model's window: for its prompt. */
   async conversationSkills(
     id: number,
@@ -65,7 +73,7 @@ export class Skills extends HostPart {
     const [scan, folderFiles] = await Promise.all([
       this.env.skills.scan(folder, {
         ...rootChoices(state),
-        agent: own ?? (await this.host.agents.folderOf(stored.agent)),
+        agent: own ?? (await this.#folderOfAgent(stored)),
       }),
       this.env.skills.folderFiles(folder),
     ]);

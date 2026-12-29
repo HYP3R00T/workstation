@@ -71,7 +71,7 @@ export type ClaudeOps = {
   /** The owner's choice of when its older messages become a summary, for a model with this context window. */
   summaries(conversation: number, window: number): Start["summaries"];
   /** The tools a helper of this conversation may use, by Workstation's names. */
-  helperTools(conversation: number): ReadonlySet<string>;
+  helperTools(conversation: number): Promise<ReadonlySet<string>>;
   /** The agents switched on for this conversation, which its Claude Code can start as helpers. */
   agents(conversation: number): Promise<HelperAgents>;
   /** The owner's hooks on a step one of Claude Code's own helpers takes: why it may not. */

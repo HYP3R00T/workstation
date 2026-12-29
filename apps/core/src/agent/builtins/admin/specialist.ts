@@ -55,7 +55,7 @@ export async function hireSpecialist(
         : `It looks by itself: ${describeWhen(when)}. ${prompt}`,
       agent.tools === undefined
         ? "Its file lets it use every tool that is on, but none of your connected services."
-        : `Its file lets it use only: ${agent.tools.map((name) => (name.startsWith("mcp__") ? namedPlainly(name) : name)).join(", ") || "no tools"}.`,
+        : `Its file lets it use only: ${[...agent.tools, ...(agent.on ?? [])].map((name) => (name.startsWith("mcp__") ? namedPlainly(name) : name)).join(", ") || "no tools"}.`,
       "It reports to Athena. You can end it at any time by telling her.",
     ].join("\n\n"),
     kind: "confirm" as const,
@@ -78,9 +78,9 @@ export async function hireSpecialist(
     provenance(ops.senderOf(w.caller), "delegation"),
   );
   const { scheduler } = scheduling;
+  for (const old of looksOf(id)) await scheduler?.remove(old.id);
   if (when === undefined || scheduler === undefined)
     return `${agent.name} is one of your specialists now [conversation:${id}]. Hand it work with admin_delegate (agent).`;
-  for (const old of looksOf(id)) await scheduler.remove(old.id);
   await scheduler.create({
     title: `${agent.name.charAt(0).toUpperCase()}${agent.name.slice(1)} looks around`,
     prompt: `${prompt}\n\n${QUIET}`,

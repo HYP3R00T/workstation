@@ -22,6 +22,7 @@ export function connectAgents(host: ConversationHost): void {
         effort,
       ).level;
     },
+    within: (id) => host.activeAgent.toolNames(id),
     usual: () => host.env.helperModel(),
     checkout: (parentId, key) => host.workerPlaces.take(parentId, key),
     listed: (id) =>

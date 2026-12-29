@@ -3,6 +3,8 @@
 // agent. An agent's tools only narrow the conversation's: a tool that is switched off stays off.
 import type { AgentToolProblem } from "@workstation/protocol";
 import { nowNamed } from "../../base/shared/renamed-tools.ts";
+import { servicesOf } from "../../models/claude-code/connections/services.ts";
+import { OTHER_STEP } from "../../models/claude-code/session/names.ts";
 import { expandTools } from "../profiles/profiles.ts";
 
 /**
@@ -38,6 +40,28 @@ export const ruledOut = (
     }),
     groupTools,
   );
+
+/** The tools of `available` that an agent's file leaves: those it lists, without those it rules out. */
+export function leftBy<T extends { name: string }>(
+  file: {
+    tools?: readonly string[] | undefined;
+    disallowedTools?: readonly string[] | undefined;
+  },
+  available: readonly T[],
+  groupTools: (id: string) => readonly string[] | undefined,
+): T[] {
+  const has = (name: string) => available.some((tool) => tool.name === name);
+  const never = ruledOut(file.disallowedTools, groupTools);
+  // A connected service's tool that it names runs as a step of Claude Code's own.
+  const service = servicesOf(file, has).only?.length;
+  return narrowTools(
+    file.tools === undefined || !service
+      ? file.tools
+      : [...file.tools, OTHER_STEP],
+    available,
+    has,
+  ).tools.filter((tool) => !never.has(tool.name));
+}
 
 /** A name from an agent file as the tool names it stands for here; none when it is not a tool this app has. */
 export function mapToolName(

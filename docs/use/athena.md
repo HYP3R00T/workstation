@@ -32,7 +32,7 @@ Some things need somebody who looks every day and remembers what was there yeste
 
 > I keep missing things in my mail. Can you do something about that?
 
-She suggests one herself when the same thing keeps coming back and nobody looks after it. A card shows what it watches, when it looks and what it may use, and it starts with your yes. You find it under **Team**, on Home and in the list of conversations, and can write to it yourself. To end it, tell her. Its conversation is kept.
+She suggests one herself when the same thing keeps coming back and nobody looks after it. A card shows what it watches, when it looks and what it may use, and it starts with your yes. You find it under **Team**, on Home and in the list of conversations, and can write to it yourself. To end it, tell her, or archive its conversation: then it no longer looks. What it said is kept.
 
 Each has only what its area needs, also [skills, tools and connections of its own](../build/agents.md#what-only-this-agent-has). Every look uses some of your plan, so a few good ones do better than many.
 

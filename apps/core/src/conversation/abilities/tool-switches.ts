@@ -6,6 +6,7 @@ import type {
   ToolCatalog as ToolCatalogInfo,
   ToolSourceFile,
 } from "@workstation/protocol";
+import { leftBy } from "../../agent/agents/tools.ts";
 import { ADMIN_TOOLS, isAdminTool } from "../../agent/builtins/kernel.ts";
 import type { Profile } from "../../agent/profiles/profiles.ts";
 import { readOrigin, toolOrigin } from "../../agent/tools/origins.ts";
@@ -164,8 +165,11 @@ export class ToolSwitches extends HostPart {
     );
     const own = { ...inherited, ...levels.conversation };
     return (
-      this.env.tools
-        .enabled({ ...levels, conversation: own }, hasFolder)
+      leftBy(
+        conversation.file ?? {},
+        this.env.tools.enabled({ ...levels, conversation: own }, hasFolder),
+        this.env.tools.groupTools,
+      )
         // A side chat changes nothing, so the tools that write files are off.
         .filter(
           (tool) =>

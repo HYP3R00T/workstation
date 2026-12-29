@@ -45,6 +45,8 @@ export type Made = {
   steps?: string[];
   /** A nearer one of the same name is used in its place. */
   replaced?: true;
+  /** The only agent that has it, from its own folder. */
+  agent?: string;
 };
 
 const FOLDERS: Record<MakeKind, Exclude<PlaceKind, "hooks">> = {
@@ -311,6 +313,7 @@ export class Making extends HostPart {
           path,
           text,
           ...given({
+            agent,
             tool,
             steps: tool?.tool?.steps?.map((step) => step.name),
             problem: tool?.problem ?? problemOf(kind, name, text),

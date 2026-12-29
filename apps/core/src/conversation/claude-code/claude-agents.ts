@@ -30,12 +30,13 @@ import {
   workerDraft,
 } from "../workspace/workspace.ts";
 
-/** The tools a helper of this conversation may use: the same as a worker's on pi. */
-export function helperToolsOf(
-  { store, tools }: HostParts,
+/** The tools a helper of this conversation may use: the same as a worker's on pi, and no more than an agent it is has. */
+export async function helperToolsOf(
+  { store, tools, activeAgent }: HostParts,
   id: number,
-): Set<string> {
+): Promise<Set<string>> {
   const stored = store.find(id);
+  const within = await activeAgent.toolNames(id);
   return new Set(
     (stored === undefined
       ? []
@@ -43,7 +44,9 @@ export function helperToolsOf(
     )
       .map(({ name }) => name)
       .filter(
-        (name) => stored?.sideOf === undefined || !SIDE_LACKS.includes(name),
+        (name) =>
+          within?.includes(name) !== false &&
+          (stored?.sideOf === undefined || !SIDE_LACKS.includes(name)),
       ),
   );
 }
@@ -75,7 +78,7 @@ export async function claudeAgents(
   const defs = await agentDefs.lookup(id);
   const models = await env.models.getAvailable();
   // What Claude Code does itself, of what a helper may use here.
-  const has = [...helperToolsOf(host, id)]
+  const has = [...(await helperToolsOf(host, id))]
     .filter((name) => DONE_THERE.has(name))
     .map((name) => ({ name }));
   // Only one whose file says so starts others, and only where the conversation itself may.

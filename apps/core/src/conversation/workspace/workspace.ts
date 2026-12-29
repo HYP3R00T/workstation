@@ -60,6 +60,8 @@ export type StoredConversation = Omit<
   mayChange?: { path: string; until: number }[];
   /** The owner has seen that its last run failed: it no longer needs them. Cleared when it runs again. */
   failureSeen?: boolean;
+  /** The agent file a worker was started from: the only tools it leaves it, and those it never has. */
+  file?: { tools?: string[]; disallowedTools?: string[] };
   /** A studio opened it or wrote in it; and how its last answer ended (workers/studio-work.ts). */
   ofStudio?: { answer?: StudioAnswer };
 };
