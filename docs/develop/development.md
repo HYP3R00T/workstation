@@ -179,7 +179,9 @@ Run `shellcheck scripts/*.sh` to lint the Bash scripts, and `mise x actionlint@l
 
 The [website](../../website) is for the people who use Workstation, and is published at <https://workstation.hyperoot.dev>. Its documentation is the folder `docs`, but for `docs/designs`: [how it is arranged](../README.md), and how to add a page. When a change of the app makes a page wrong, change the page in the same commit.
 
-[`website.yml`](../../.github/workflows/website.yml) builds it for a pull request that changes it, and publishes it on GitHub Pages when that is merged into `main`. In the repository's settings, Pages has the source GitHub Actions and the address. The site serves [`scripts/install.sh`](../../scripts/install.sh) at `/install.sh` as well, so a change of that publishes it anew.
+[`website.yml`](../../.github/workflows/website.yml) builds it with [Astro's own action](https://docs.astro.build/en/guides/deploy/github/) and publishes it on GitHub Pages. In the repository's settings, Pages has the source GitHub Actions and the address. It runs when `main` gets a change of `docs` (but for `docs/designs`), `website`, the workflow itself, or [`scripts/install.sh`](../../scripts/install.sh), which the site serves at `/install.sh`.
+
+A change of only `website/package.json` or `pnpm-lock.yaml` does not publish it, as every new version changes the first. When a package of the website is upgraded, start the workflow by hand: **Actions, Website, Run workflow**. A pull request does not build the website, so build it here when you changed it: `pnpm --filter @workstation/website build`. If a build fails after the merge, the site stays as it was.
 
 ## Documentation
 
