@@ -1,5 +1,5 @@
-// The computer this phone is signed in to, where it is reached now, and requests to its Core. The sign-in itself is a cookie, which Android keeps
-// for the app; the key beside it goes with every change (apps/core/src/safety/auth/auth.ts).
+// The computer this phone is signed in to, where it is reached now, and requests to its Core. The sign-in itself is a
+// cookie, which Android keeps for the app; the key beside it goes with every change (apps/core/src/safety/auth/auth.ts).
 
 import type {
   AskedSignIn,
@@ -70,13 +70,15 @@ function remember({ computer, key }: Server, at: string): void {
 /** Why the phone is signed out, for the screen that signs it in. */
 export const signedOut = createStore<string | undefined>(undefined);
 
-export function forgetServer(why?: string): void {
+/** Resolves when nothing of the sign-in is left: only then may another be kept. */
+export async function forgetServer(why?: string): Promise<void> {
   const now = server.get();
-  void keep.drop(KEPT);
+  const dropped = keep.drop(KEPT);
   signedOut.set(why);
   server.set(undefined);
   origin.set("");
-  if (now !== undefined) void dropCookies(now.computer);
+  if (now !== undefined) await dropCookies(now.computer);
+  await dropped;
 }
 
 async function dropCookies(computer: Computer): Promise<void> {
@@ -186,7 +188,7 @@ export async function request<T>(
     server.get()?.key === now.key &&
     origin.get() === at
   )
-    forgetServer("This phone was signed out. Sign in again.");
+    void forgetServer("This phone was signed out. Sign in again.");
   return answer;
 }
 

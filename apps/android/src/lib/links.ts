@@ -69,5 +69,5 @@ export async function leaveFor(next: ConnectLink): Promise<void> {
   const taken = new Set(originsOf(computerOf(next)));
   if (originsOf(now.computer).some((origin) => taken.has(origin))) return;
   await request("POST", "/api/logout");
-  forgetServer();
+  await forgetServer();
 }
