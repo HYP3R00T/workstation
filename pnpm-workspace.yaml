@@ -22,3 +22,13 @@ minimumReleaseAgeExclude:
   - "@earendil-works/pi-mcp@1.11.0"
   - "@earendil-works/pi-schema@1.11.0"
   - "@earendil-works/pi-telemetry@1.11.0"
+# Versions and the changelog come from the notes in .changeset (docs/develop/releases.md). Notes name the root package; the
+# others get its number. maxBump keeps a note from making 1.0.0 by accident.
+versioning:
+  ignore:
+    - "@workstation/*"
+  maxBump: minor
+  lanes:
+    workstation: dev
+  changelog:
+    storage: repository
