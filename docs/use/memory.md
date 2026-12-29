@@ -33,6 +33,10 @@ Workstation can read past work every day or week and propose up to three changes
 
 You can ask an agent what you decided in Codex, or have Athena learn how you work from it. Agents can read what you wrote in **Codex**, **Claude Code**, **pi** and **Antigravity** on this computer, and what was answered. The first time, a card asks you. From then on each program has a switch in **Preferences, Tools**.
 
+> Read what I said to Codex and Claude Code, and learn how I like to work.
+
+Athena keeps few things of it, tells you what she learned, and you tell her what is wrong. When it is a lot, or should go on, she suggests a [specialist](athena.md#a-team-of-specialists) that reads it.
+
 They only read, and keys are hidden from them. What a tool printed is left out, and so are conversations that Workstation or a script started. In a project that runs in a sandbox, agents cannot do this.
 
 Chats in the **Claude** app and in **ChatGPT** are on their servers. Ask there for a copy of your data and unpack it into `conversations/imports` in your folder.
