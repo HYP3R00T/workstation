@@ -20,6 +20,7 @@ import { hostOf, originOf } from "@/lib/address";
 import { keep } from "@/lib/keep";
 import { computerOf, connectBy, incoming, readLink } from "@/lib/links";
 import { phone } from "@/lib/phone";
+import { getScanner, scanner } from "@/lib/scanner";
 import {
   askToSignIn,
   claimSignIn,
@@ -29,11 +30,13 @@ import {
   signedOut,
   signIn,
 } from "@/lib/server";
+import { dev } from "@/lib/variant";
 import { type Computer, checks } from "@/lib/ways";
 
 /** The address used last, so that signing in again needs no typing. */
 const LAST = "workstation.address";
 const EVERY = 1500;
+const NO_SCANNER = `Google could not get its scanner onto this phone. Check your internet connection and try again${dev ? "." : ", or point your camera app at the code."}`;
 const GET_TAILSCALE =
   "https://play.google.com/store/apps/details?id=com.tailscale.ipn";
 
@@ -49,6 +52,10 @@ type At =
 export default function Connect() {
   const [at, setAt] = useState<At>({ step: "ready" });
   const read = incoming.use();
+  // Fetched while the person reads, so that it is there when they press the button.
+  useEffect(() => {
+    getScanner().catch(() => undefined);
+  }, []);
   const ready = useCallback(
     (problem?: string) =>
       setAt({ step: "ready", ...(problem === undefined ? {} : { problem }) }),
@@ -89,11 +96,11 @@ export default function Connect() {
   const scan = async () => {
     let text: string | undefined;
     try {
+      await getScanner();
       text = await phone.scan();
-    } catch {
-      return ready(
-        "The scanner is not there yet. Try again in a minute, or point your camera app at the code.",
-      );
+    } catch (error) {
+      console.warn(`scanner: ${String(error)}`);
+      return ready(NO_SCANNER);
     }
     if (text === undefined) return;
     const said = readLink(text);
@@ -106,7 +113,7 @@ export default function Connect() {
       return (
         <Ready
           problem={at.problem}
-          onScan={() => void scan()}
+          onScan={scan}
           onType={() => setAt({ step: "type" })}
         />
       );
@@ -165,7 +172,7 @@ export default function Connect() {
           computer={at.computer}
           onBack={() => ready()}
           onAgain={at.again}
-          onScan={() => void scan()}
+          onScan={scan}
         />
       );
     case "done":
@@ -179,7 +186,7 @@ function Ready({
   onType,
 }: {
   problem?: string | undefined;
-  onScan: () => void;
+  onScan: () => Promise<void>;
   onType: () => void;
 }) {
   const { colors } = useTheme();
@@ -203,9 +210,7 @@ function Ready({
               {problem}
             </Text>
           )}
-          <Button mode="contained" onPress={onScan}>
-            Scan the code
-          </Button>
+          <Scan mode="contained" label="Scan the code" onScan={onScan} />
           <Button onPress={onType}>Type the address instead</Button>
         </>
       }
@@ -213,8 +218,15 @@ function Ready({
       <Step
         number={1}
         title="Show the code"
-        text="On your computer, open Workstation and choose Connect a device. No window there? Run this in a terminal:"
-        code="workstation phone"
+        {...(dev
+          ? {
+              text: "On your computer, open Preferences, Connect a device in Workstation Dev. It is at this address:",
+              code: "http://dev.localhost:5174",
+            }
+          : {
+              text: "On your computer, open Preferences, Connect a device in Workstation. Is that page missing? Then update Workstation first. In a terminal, this shows the code too:",
+              code: "workstation phone",
+            })}
       />
       <Step
         number={2}
@@ -235,6 +247,39 @@ function Ready({
         </Button>
       </Step>
     </Setup>
+  );
+}
+
+/** Opens the scanner. While Google still fetches it, the button says so, and the scanner opens when it is there. */
+function Scan({
+  mode,
+  label,
+  onScan,
+}: {
+  mode: "contained" | "text";
+  label: string;
+  onScan: () => Promise<void>;
+}) {
+  const now = scanner.use();
+  const [pressed, setPressed] = useState(false);
+  const waits = pressed && now.state === "getting";
+  const part =
+    now.state === "getting" && now.part !== undefined
+      ? ` ${Math.round(now.part * 100)}%`
+      : "";
+  return (
+    <Button
+      mode={mode}
+      loading={waits}
+      disabled={pressed}
+      onPress={async () => {
+        setPressed(true);
+        await onScan();
+        setPressed(false);
+      }}
+    >
+      {waits ? `Getting the scanner…${part}` : label}
+    </Button>
   );
 }
 
@@ -395,7 +440,7 @@ function Silent({
   computer: Computer;
   onBack: () => void;
   onAgain: () => void;
-  onScan: () => void;
+  onScan: () => Promise<void>;
 }) {
   const [hasVpn] = useState(() => phone.hasVpn());
   return (
@@ -408,11 +453,11 @@ function Silent({
           <Button mode="contained" onPress={onAgain}>
             Try again
           </Button>
-          <Button onPress={onScan}>Scan a new code</Button>
+          <Scan mode="text" label="Scan a new code" onScan={onScan} />
         </>
       }
     >
-      {checks(computer, hasVpn).map((check, index) => (
+      {checks(computer, hasVpn, dev).map((check, index) => (
         <Step key={check.title} number={index + 1} {...check} />
       ))}
     </Setup>

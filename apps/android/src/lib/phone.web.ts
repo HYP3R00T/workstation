@@ -5,6 +5,9 @@ export const phone = {
   cookiesAt: async (_origin: string): Promise<string> => "",
   setCookie: async (_origin: string, _cookie: string): Promise<void> =>
     undefined,
+  getScanner: async (_told: (part: number) => void): Promise<void> => {
+    throw new Error("A page has no scanner.");
+  },
   scan: async (): Promise<string | undefined> => {
     throw new Error("A page has no scanner.");
   },

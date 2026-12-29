@@ -136,6 +136,8 @@ export type Check = { title: string; text: string; code?: string };
 export function checks(
   { home, away }: Pick<Computer, "home" | "away">,
   hasVpn: boolean,
+  /** Whether this is Workstation Dev, which no command of the installed Workstation knows. */
+  dev = false,
 ): Check[] {
   const atHome = home.length > 0;
   return [
@@ -166,8 +168,8 @@ export function checks(
     },
     {
       title: "Is it open to your phone?",
-      text: `${atHome ? "A firewall on it may be in the way. " : ""}This command sets up what is missing and shows a new code:`,
-      code: "workstation phone",
+      text: `${atHome ? "A firewall on it may be in the way. " : ""}${dev ? "The page Connect a device in Workstation Dev says what is missing." : "This command sets up what is missing and shows a new code:"}`,
+      ...(dev ? {} : { code: "workstation phone" }),
     },
   ];
 }
