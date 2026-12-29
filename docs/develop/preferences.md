@@ -13,7 +13,7 @@ Where a setting is, and why there.
 | Group                         | What is in it                                                                                                                  |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | **App**                       | The app you look at: Appearance, Behaviour, Shortcuts                                                                          |
-| **This computer**             | What runs there: System, Models & providers, Conversations, the Abilities, Athena, Studios & widgets, and each project's page |
+| **This computer**             | What runs there: System, Connect a device, Models & providers, Conversations, the Abilities, Athena, Studios & widgets, and each project's page |
 | **Abilities**, in it          | Plugins, Skills, Agents, MCPs, Hooks, Tools, Secrets, in this order ([Abilities](abilities.md))                                |
 | **Projects**, in it           | A page for each project, which goes over the computer's                                                                        |
 | **About**, outside and last   | What Workstation is, its credits and licences. Nothing is set there                                                            |
@@ -22,6 +22,7 @@ Where a setting is, and why there.
 
 - **App is not a computer's.** How the app looks and behaves belongs to who looks at it. The name "This browser" said how it was stored, not what it was for.
 - **Projects are inside the computer,** because their folders are on it.
+- **The devices that are signed in are under Connect a device,** beside what lets one in.
 - **Version and updates are under System,** since each computer has its own. About is the product and is the same on all of them.
 
 ## One program decides

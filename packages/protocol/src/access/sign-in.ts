@@ -55,6 +55,8 @@ export const Session = z.object({
   current: z.boolean(),
   /** `workstation chat`, or another program of the owner's. */
   program: z.boolean().optional(),
+  /** A phone that a QR code signed in. */
+  phone: z.boolean().optional(),
   /** It reads and chats, and gives no yes until a window that may gives it one (`POST /api/sessions/:id/allow`). */
   waits: z.boolean().optional(),
 });

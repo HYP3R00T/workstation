@@ -1,8 +1,8 @@
-// The signed-in browsers (Preferences › System), with sign-out for each and for all the others at once.
+// The devices that are signed in (Preferences › Connect a device), with sign-out for each and for all the others at once.
 
 import type { Session, SessionList } from "@workstation/protocol";
 import { Badge, Button, Hint, IconButton, Skeleton } from "@workstation/ui";
-import { LogOutIcon } from "lucide-react";
+import { LaptopIcon, LogOutIcon, SmartphoneIcon } from "lucide-react";
 import { useState } from "react";
 import { agoInWords } from "@/lib/ago.ts";
 import { call } from "@/lib/api.ts";
@@ -12,12 +12,17 @@ import { useSignIns } from "@/state/core/sign-ins.ts";
 import { shortClient } from "./format.ts";
 import { signOut } from "./sign-out.ts";
 
+const ICON = "size-4 shrink-0 text-muted-foreground";
+
+const isPhone = ({ phone, client }: Session): boolean =>
+  phone === true || /Android|iPhone|iPad/.test(client);
+
 export function AccountPanel() {
   const {
     value,
     failed,
     reload: load,
-  } = useFetched<SessionList>("/api/sessions", 0, useSignIns());
+  } = useFetched<SessionList>("/api/sessions", 5000, useSignIns());
   const sessions = value?.sessions;
   const [problem, setProblem] = useState<string>();
   const error =
@@ -48,7 +53,7 @@ export function AccountPanel() {
 
   const now = Date.now();
   return (
-    <section aria-label="Account" className="h-full">
+    <section aria-label="Signed in" className="h-full">
       <div className="flex flex-col gap-3 px-3 pt-1 pb-4 text-sm">
         {error !== undefined ? (
           <p className="text-xs text-destructive">{error}</p>
@@ -67,9 +72,14 @@ export function AccountPanel() {
           {sessions?.map((session) => (
             <li
               key={session.id}
-              className="group/session flex items-center justify-between gap-3 rounded-lg px-3 py-2 hover:bg-muted/50"
+              className="group/session flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-muted/50"
             >
-              <div className="min-w-0">
+              {isPhone(session) ? (
+                <SmartphoneIcon aria-hidden="true" className={ICON} />
+              ) : (
+                <LaptopIcon aria-hidden="true" className={ICON} />
+              )}
+              <div className="min-w-0 flex-1">
                 <Hint
                   label={session.client}
                   render={<p className="truncate font-medium" />}

@@ -21,6 +21,7 @@ export const PAGE_WIDTH: Record<PreferenceTab, "narrow" | "wide"> = {
   mcp: "wide",
   conversations: "narrow",
   system: "narrow",
+  connect: "narrow",
   secrets: "narrow",
   studios: "narrow",
   about: "narrow",

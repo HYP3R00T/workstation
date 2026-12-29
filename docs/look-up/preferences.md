@@ -18,7 +18,8 @@ order: 4
 
 | Page | What is in it |
 | --- | --- |
-| System | Version and updates, your folder, backups, limits, start at login, signed-in browsers |
+| System | Version and updates, your folder, backups, limits, start at login |
+| Connect a device | [Your phone or another computer](../use/phone.md): the ways in, the code to scan, and what is signed in |
 | Models & providers | What agents run on, accounts, spending limits |
 | Conversations | What new ones start with, room for context, workers, learning |
 | Plugins, Skills, Agents, MCPs, Hooks, Tools, Secrets | What agents can use, a page for each |

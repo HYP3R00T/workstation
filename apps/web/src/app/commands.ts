@@ -168,10 +168,11 @@ export function AppCommands({
           ]),
       {
         id: "account.open",
-        keywords: "sessions devices security",
-        title: "Show signed-in browsers",
+        keywords:
+          "phone android qr code computer laptop tablet home network wifi tailscale sessions devices browsers security sign out",
+        title: "Connect a device",
         category: "Account",
-        run: () => shellRef.current?.openPreferences("system"),
+        run: () => shellRef.current?.openPreferences("connect"),
       },
       {
         id: "account.signOut",

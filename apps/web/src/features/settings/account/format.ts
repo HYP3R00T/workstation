@@ -5,8 +5,13 @@ import type { Session } from "@workstation/protocol";
 export function shortClient({
   client: userAgent,
   program,
-}: Pick<Session, "client"> & { program?: boolean | undefined }): string {
+  phone,
+}: Pick<Session, "client"> & {
+  program?: boolean | undefined;
+  phone?: boolean | undefined;
+}): string {
   if (program) return "Terminal";
+  if (phone) return "Android app";
   const browser =
     [
       ["Electron/", "Desktop app"],

@@ -20,13 +20,14 @@ export function SignInAsks() {
       aria-label="Browsers that ask to sign in"
       className="pointer-events-none fixed right-4 bottom-10 z-60 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2"
     >
-      {asks.map(({ id, code, client }) => (
+      {asks.map(({ id, code, client, home }) => (
         <div
           key={id}
           className="pointer-events-auto rounded-xl bg-popover p-4 text-sm text-popover-foreground shadow-lg ring-1 ring-foreground/10"
         >
           <p className="font-medium">
-            {shortClient({ client })} asks to sign in to {NAME}
+            {shortClient({ client })}
+            {home ? " on your home network" : ""} asks to sign in to {NAME}
           </p>
           <p className="my-2 font-mono text-2xl font-semibold tracking-wider">
             {codeInTwo(code)}

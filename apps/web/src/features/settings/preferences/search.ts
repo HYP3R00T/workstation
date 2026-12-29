@@ -34,7 +34,9 @@ const PAGE_WORDS: Record<PreferenceTab, string> = {
     "application notifications notify alerts toast desktop badge tab title count screen window typing spell check send enter start",
   keyboard: "keys shortcuts hotkeys bindings every command",
   system:
-    "general advanced version update updates releases stable dev logging log level folder workstation open in terminal editor sessions browsers sign out devices security folders apps logs backup back up restore daily copy start at login boot systemd service name access permission edit everything undo",
+    "general advanced version update updates releases stable dev logging log level folder workstation open in terminal editor folders apps logs backup back up restore daily copy start at login boot systemd service name access permission edit everything undo",
+  connect:
+    "phone mobile android qr code scan another computer laptop tablet home network wifi wi-fi lan tailscale remote sessions browsers sign out devices security",
   providers:
     "models provider api key sign in login openai anthropic thinking fast titles naming retries accounts claude code pi engine backend program mode both runs on switch background summaries learning image sound video",
   conversations:
@@ -123,9 +125,9 @@ const EXTRAS: readonly (Omit<SearchEntry, "where"> & {
   },
   {
     id: "x.browsers",
-    title: "Signed-in browsers",
-    tab: "system",
-    words: "sessions devices sign out security account",
+    title: "Connected devices",
+    tab: "connect",
+    words: "signed-in browsers sessions sign out security account lost phone",
   },
   {
     id: "x.fonts",
