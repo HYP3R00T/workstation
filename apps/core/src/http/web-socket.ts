@@ -53,7 +53,7 @@ export function acceptSocket(req: IncomingMessage, res: ServerResponse) {
 
 /** Lets `handler` answer requests for a WebSocket too: the same checks, and an ordinary answer when it is a no. */
 export function serveSockets(
-  http: Server,
+  http: Pick<Server, "on">,
   handler: (req: IncomingMessage, res: ServerResponse) => Promise<void>,
 ): { closeAll: () => void } {
   const open = new Set<Duplex>();

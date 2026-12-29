@@ -11,14 +11,13 @@ import type { Callers } from "./caller.ts";
 import type { HttpOptions } from "./options.ts";
 import { parse, readJson, sendError, sendJson } from "./wire.ts";
 
+type Options = Pick<HttpOptions, "auth" | "address" | "connect" | "log">;
+
 export class SignIn {
-  readonly #options: Pick<HttpOptions, "auth" | "address" | "log">;
+  readonly #options: Options;
   readonly #callers: Callers;
 
-  constructor(
-    options: Pick<HttpOptions, "auth" | "address" | "log">,
-    callers: Callers,
-  ) {
+  constructor(options: Options, callers: Callers) {
     this.#options = options;
     this.#callers = callers;
   }
@@ -36,7 +35,8 @@ export class SignIn {
       });
       res.end();
     };
-    if (!this.#options.auth.signIn.take()) return back("rate_limited");
+    if (!this.#options.auth.maySignIn(this.#callers.atHome(req)))
+      return back("rate_limited");
     const code = url.searchParams.get("code") ?? "";
     const result = await this.#options.auth.redeem(
       code,
@@ -59,7 +59,7 @@ export class SignIn {
   /** What only a program that can read the owner token may ask; false when it was refused. */
   fromOwner(req: IncomingMessage, res: ServerResponse): boolean {
     // Such a program runs on this computer.
-    if (this.#callers.fromPhone(req)) {
+    if (this.#callers.fromAfar(req)) {
       sendError(res, 403, "The owner token works only on this computer.");
       return false;
     }
@@ -68,7 +68,7 @@ export class SignIn {
       ? header.slice("Bearer ".length)
       : undefined;
     if (!this.#options.auth.isOwnerToken(token)) {
-      if (this.#options.auth.signIn.take()) {
+      if (this.#options.auth.maySignIn()) {
         sendError(res, 401, "The owner token is missing or wrong.");
       } else {
         sendError(res, 429, "Too many sign-in attempts.");
@@ -100,10 +100,19 @@ export class SignIn {
     path: string,
   ): Promise<void> {
     const seen = this.#options.auth.isAnyoneThere();
+    const atHome = this.#callers.atHome(req);
     if (path === "/api/sign-in-asks") {
-      const asked = this.#options.auth.asking.take()
+      // Others may be on the home network, and none of them is to fill the owner's window.
+      if (atHome !== undefined && !this.#options.connect.isPageOpen())
+        return sendError(
+          res,
+          403,
+          "Open Connect a device in Workstation on your computer, then try again.",
+        );
+      const asked = this.#options.auth.mayAsk(atHome)
         ? this.#options.auth.asks.ask(
             req.headers["user-agent"] ?? "unknown browser",
+            atHome !== undefined,
           )
         : undefined;
       if (asked === undefined)
@@ -121,7 +130,10 @@ export class SignIn {
     const state = this.#options.auth.asks.claim(secret);
     const answer: ClaimedSignIn =
       state === "allowed"
-        ? { state, login: this.#options.auth.issueCode(undefined, true).code }
+        ? {
+            state,
+            login: this.#options.auth.issueCode(undefined, "given").code,
+          }
         : state === "waiting"
           ? { state, seen }
           : { state };

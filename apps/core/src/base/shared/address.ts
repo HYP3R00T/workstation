@@ -6,6 +6,9 @@ export const DEFAULT_PORT = 7431;
 /** The page's own port: the web dev server's in development, and a second one of the installed Core. */
 export const PAGE_PORT = 5173;
 
+/** The one other devices reach on the owner's home network, while that is on (http/home-network.ts). */
+export const HOME_PORT = 7443;
+
 export const originAt = (port: number): string => `http://${HOST}:${port}`;
 
 /**

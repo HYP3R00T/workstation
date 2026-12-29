@@ -44,6 +44,7 @@ Paths without a package are in `apps/core/src`.
 | What an agent is told                         | `agent/profiles/*.md` for the three profiles, `conversation/instructions/` for the layers, `base/prompts/registry.ts` for Core's other texts |
 | An address of the API                         | `http/routes/`, a file per topic; its types in `packages/protocol/src`; called with `apps/web/src/lib/api.ts` |
 | Signing in                                    | `safety/auth/`, `http/sign-in.ts`                                                                |
+| Connecting another device                     | `http/connect.ts`, `http/home-network.ts`, `computer/machine/tailscale.ts`                       |
 | A setting                                     | Declared in `packages/protocol/src/settings/pages`, drawn by `apps/web/src/features/settings/preferences`; conversations read theirs in `conversation/followed.ts` |
 | What a studio can do                          | `packages/studio-api/src/index.ts` for its types, `apps/studios/inside/runner.ts` for its side, `apps/studios/process/` for Core's |
 | A model provider                              | `models/providers/host.ts`; the owner's own in `models/providers/own-providers.ts`               |
@@ -96,14 +97,14 @@ Beside them are `main.ts`, which runs Core, `core.ts`, which lists the steps of 
 
 | Folder   | What is in it                                                                                                      |
 | -------- | ------------------------------------------------------------------------------------------------------------------ |
-| `auth/`  | Who may use Core's address: the owner token, login links, and browsers and phones that ask to sign in              |
+| `auth/`  | Who may use Core's address: the owner token, login links, browsers and phones that ask to sign in, and the certificate for the home network |
 | `fence/` | What keeps agents' programs and Core's own file reads away from Core's keys ([Safety](safety.md)), and to their share of the computer ([Limits](limits.md)) |
 
 ### `computer/`
 
 | Folder       | What is in it                                                                                                |
 | ------------ | ------------------------------------------------------------------------------------------------------------ |
-| `machine/`   | This computer: its load and programs, the agents' browser, opening terminals and editors                     |
+| `machine/`   | This computer: its load and programs, its addresses and Tailscale, the agents' browser, opening terminals and editors                   |
 | `files/`     | Folders and files: pickers, git summaries, terminals, documents as text, copies for undo                     |
 | `computers/` | Other computers of the owner's, and running a command on one over ssh ([Safety](safety.md#another-computer)) |
 | `worktrees/` | Dev worktrees and finished work                                                                              |
@@ -196,7 +197,7 @@ In `models/claude-code/`, `claude-code.ts` is the provider and `program.ts` the 
 
 ### `http/`
 
-`handler.ts` takes each request: who calls (`caller.ts`), signing in (`sign-in.ts`), the page's files (`app-files.ts`), and else the router, with one file of routes per topic in `routes/`.
+`handler.ts` takes each request: who calls (`caller.ts`), signing in (`sign-in.ts`), the page's files (`app-files.ts`), and else the router, with one file of routes per topic in `routes/`. `listen.ts` is Core's own address, `home-network.ts` the one for the owner's other devices at home, and `connect.ts` what connects one.
 
 ## The web app
 

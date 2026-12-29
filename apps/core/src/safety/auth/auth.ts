@@ -8,10 +8,10 @@
 //   cookie alone therefore only reads: the first page that opens with a session takes a key, keeps it for its own
 //   address, and sends it with every change.
 // - A new sign-in gives no yes while a window that may is open: it waits for that window to allow it. One that a program
-//   made with the owner token (`command`) waits always.
+//   made with the owner token (`command`) waits always, and so does a phone that a code from the terminal signed in.
 // - A browser without a sign-in can ask for one, and the owner allows it in a window that may (asks.ts).
-// - A sign-in lasts 30 days from the last day it changed something.
-// - Sign-in attempts are rate limited.
+// - A sign-in lasts 30 days from the last day its page changed something or was opened.
+// - Sign-in attempts are rate limited, for each device on the home network by itself.
 import {
   createHash,
   createHmac,
@@ -25,6 +25,7 @@ import type { Logger } from "../../base/logging/logger.ts";
 import { writePrivateFile } from "../../base/storage/home.ts";
 import { asRecord, readOrSetAside } from "../../base/storage/json-file.ts";
 import { SignInAsks } from "./asks.ts";
+import { RateLimit, RateLimits } from "./rate-limit.ts";
 
 /**
  * The session cookie's name for a Core whose machine folder is `home`. Browsers keep cookies per host, not per port,
@@ -67,33 +68,6 @@ async function loadOrCreateToken(path: string): Promise<string> {
   return token;
 }
 
-/** Allows `limit` events per `windowMs`, counted together for every caller: Core has one user, on one machine. */
-export class RateLimit {
-  readonly #times: number[] = [];
-  readonly #limit: number;
-  readonly #windowMs: number;
-  readonly #now: () => number;
-
-  constructor(limit: number, windowMs: number, now: () => number = Date.now) {
-    this.#limit = limit;
-    this.#windowMs = windowMs;
-    this.#now = now;
-  }
-
-  /** Counts one attempt; false when over the limit. */
-  take(): boolean {
-    const now = this.#now();
-    while (
-      this.#times.length > 0 &&
-      (this.#times[0] ?? 0) <= now - this.#windowMs
-    )
-      this.#times.shift();
-    if (this.#times.length >= this.#limit) return false;
-    this.#times.push(now);
-    return true;
-  }
-}
-
 /** What signs in and is no browser: `web off` does not hold for these. Only who reads the owner token can ask for one. */
 export const OWN_CLIENTS = ["command", "desktop", "phone"] as const;
 export type OwnClient = (typeof OWN_CLIENTS)[number];
@@ -117,6 +91,8 @@ type StoredSession = {
   kind?: OwnClient;
   /** It was not allowed to give the owner's yes yet. */
   waits?: true;
+  /** It waits for the owner's Allow, however long nobody is there to give it. */
+  held?: true;
   /** A program asked to be allowed. */
   asks?: true;
 };
@@ -141,9 +117,11 @@ type StoredCode = {
   expiresAt: number;
   used: boolean;
   kind: OwnClient | undefined;
-  /** The owner said yes to it, so its sign-in does not wait. */
-  allowed: boolean;
+  yes: CodeYes | undefined;
 };
+
+/** `given`: the owner said yes to it, so its sign-in does not wait. `needed`: it waits, also when no window is open. */
+export type CodeYes = "given" | "needed";
 
 /** How often a session's "last seen" time is written to disk at most. */
 const LAST_SEEN_SAVE_MS = 60_000;
@@ -157,9 +135,12 @@ export class Auth {
   readonly #now: () => number;
   #saveTimer: ReturnType<typeof setTimeout> | undefined;
   #saving: Promise<void> = Promise.resolve();
-  readonly signIn: RateLimit;
+  readonly #signIn: RateLimit;
   /** Apart from sign-ins, so that a program that asks all the time locks nobody out. */
-  readonly asking: RateLimit;
+  readonly #asking: RateLimit;
+  /** The same for each device on the home network, apart from this computer's own. */
+  readonly #signInAtHome: RateLimits;
+  readonly #askingAtHome: RateLimits;
   readonly asks: SignInAsks;
   /** Whether a sign-in has a window open now. Set by what keeps their lines. */
   isOpen: (id: string) => boolean = () => false;
@@ -169,8 +150,11 @@ export class Auth {
     this.#token = token;
     this.#sessionsPath = sessionsPath;
     this.#now = now;
-    this.signIn = new RateLimit(10, 60_000, now);
-    this.asking = new RateLimit(10, 60_000, now);
+    const few = () => new RateLimit(10, 60_000, now);
+    this.#signIn = few();
+    this.#asking = few();
+    this.#signInAtHome = new RateLimits(few);
+    this.#askingAtHome = new RateLimits(few);
     this.asks = new SignInAsks(now, () => this.changed());
   }
 
@@ -183,10 +167,24 @@ export class Auth {
     const auth = new Auth(
       await loadOrCreateToken(options.tokenPath),
       options.sessionsPath,
-      options.now ?? Date.now,
+      options.now ?? (() => Date.now()),
     );
     auth.#loadSessions(options.log);
     return auth;
+  }
+
+  /** Counts an attempt to sign in, from an address on the home network or from here; false when there were too many. */
+  maySignIn(atHome?: string): boolean {
+    return atHome === undefined
+      ? this.#signIn.take()
+      : this.#signInAtHome.take(atHome);
+  }
+
+  /** The same for asking to be let in. */
+  mayAsk(atHome?: string): boolean {
+    return atHome === undefined
+      ? this.#asking.take()
+      : this.#askingAtHome.take(atHome);
   }
 
   isOwnerToken(candidate: string | undefined): boolean {
@@ -210,7 +208,7 @@ export class Auth {
   /** A new one-time login code, for a browser unless it says for what. */
   issueCode(
     kind?: OwnClient,
-    allowed = false,
+    yes?: CodeYes,
   ): { code: string; expiresAt: number } {
     const now = this.#now();
     for (const [key, stored] of this.#codes) {
@@ -222,7 +220,7 @@ export class Auth {
       expiresAt,
       used: false,
       kind,
-      allowed,
+      yes,
     });
     return { code, expiresAt };
   }
@@ -252,9 +250,11 @@ export class Auth {
       ...(stored.kind === undefined ? {} : { kind: stored.kind }),
       // The first there is has nobody to ask.
       ...(stored.kind === "command" ||
-      (!stored.allowed && this.list().some((one) => !one.waits))
+      stored.yes === "needed" ||
+      (stored.yes !== "given" && this.list().some((one) => !one.waits))
         ? { waits: true }
         : {}),
+      ...(stored.yes === "needed" ? { held: true } : {}),
     };
     this.#sessions.set(hash(session), info);
     await this.#saveSessions();
@@ -303,6 +303,11 @@ export class Auth {
     return stored.page === hash(key);
   }
 
+  /** Whether the session has a key and this is it. */
+  hasKey({ page }: SessionInfo, key: string | undefined): boolean {
+    return page !== undefined && hash(key ?? "") === page;
+  }
+
   /** Whether a change comes from the page that holds the session's key. Before a page took one, any may. */
   isPage(session: SessionInfo, key: string | undefined): boolean {
     return session.page === undefined || hash(key ?? "") === session.page;
@@ -310,11 +315,12 @@ export class Auth {
 
   /**
    * Whether what this sign-in says and presses is the owner's yes. One that waits gives none while a window that may
-   * is open, which can allow it; without one there is nobody to ask, and only a program goes on waiting.
+   * is open, which can allow it; without one there is nobody to ask, and only a program goes on waiting, and a phone
+   * that a code from the terminal signed in.
    */
-  mayAnswer({ id, kind, waits }: SessionInfo): boolean {
+  mayAnswer({ id, kind, waits, held }: SessionInfo): boolean {
     if (waits !== true) return true;
-    if (kind === "command") return false;
+    if (kind === "command" || held === true) return false;
     return !this.isAnyoneThere(id);
   }
 
@@ -347,6 +353,7 @@ export class Auth {
     const stored = this.#find(id);
     if (stored === undefined) return false;
     delete stored.waits;
+    delete stored.held;
     delete stored.asks;
     await this.#saveSessions();
     this.changed();
@@ -429,6 +436,7 @@ export class Auth {
         ...(session.waits === true || session.kind === "command"
           ? { waits: true }
           : {}),
+        ...(session.held === true ? { held: true } : {}),
       });
     }
   }

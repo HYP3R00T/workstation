@@ -6,7 +6,7 @@ import { createHash, randomBytes, randomInt } from "node:crypto";
 import type { SignInAsk } from "@workstation/protocol";
 
 export const ASK_TTL_MS = 5 * 60 * 1000;
-/** So many wait at a time, so that a program cannot fill the owner's window. */
+/** So many wait at a time from here, and as many from the home network, so that nobody can fill the owner's window. */
 const MOST = 3;
 
 const hash = (value: string): string =>
@@ -24,9 +24,13 @@ export class SignInAsks {
   }
 
   /** A new request, or undefined while too many wait. */
-  ask(client: string): (SignInAsk & { secret: string }) | undefined {
+  ask(
+    client: string,
+    home = false,
+  ): (SignInAsk & { secret: string }) | undefined {
     const others = this.list();
-    if (others.length >= MOST) return undefined;
+    if (others.filter((one) => (one.home ?? false) === home).length >= MOST)
+      return undefined;
     let code: string;
     do code = String(randomInt(1_000_000)).padStart(6, "0");
     while (others.some((one) => one.code === code));
@@ -37,6 +41,7 @@ export class SignInAsks {
       client: client.slice(0, 300),
       askedAt: now,
       expiresAt: now + ASK_TTL_MS,
+      ...(home ? { home } : {}),
     };
     const secret = randomBytes(32).toString("base64url");
     this.#asks.set(hash(secret), ask);

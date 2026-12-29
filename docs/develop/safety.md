@@ -181,16 +181,30 @@ The app's page can do all the owner can, so code that agents wrote never runs in
 
 A browser sends the sign-in's cookie to every port of the computer, so also to a page an agent serves. The cookie alone only reads: changes need a key that stays with the page that signed in ([Core and its protocol](core-and-protocol.md)).
 
-## The phone's address
+## Other devices
 
-Core listens on this computer alone and refuses every other name, until the owner has it answer to one more for their phone ([On a phone](parts.md#on-a-phone)). A phone that is signed in can do what the owner can, answers on cards included. So:
+Core listens on this computer alone and refuses every other name, until the owner opens a way in for their other devices ([On a phone](parts.md#on-a-phone)). A device that is signed in can do what the owner can, answers on cards included. So for both ways:
 
-- **It is off until the owner's command sets it,** to one name, over https. The setting is where no agent reaches.
-- **Who reaches that name is the private network's to say.** Core asks for a sign-in there as in any browser, and the owner allows it on the computer.
-- **It is not for the internet.** Tailscale marks what comes from there (Funnel), and Core refuses it. Another tunnel may not mark it: use none that is open to everyone.
+- **Each is off until the owner turns it on,** on the page Connect a device or with the command. The switches are where no agent reaches, and turning one off ends its open lines at once.
+- **Being able to reach Core is not being let in.** A device signs in with a code that works once and for five minutes, or with digits that the owner compares.
+- **A code from the window is the owner's yes,** since only a window that may give it makes one, and it goes in the record. A code from the terminal is not: a program can run the command. The phone that uses it waits for Allow in a window, also when none is open.
 - **The owner token does not work there,** and the sign-in's cookie is sent over https only.
+- **A stolen cookie stays short-lived.** The 30 days start anew only with the page's key, also when the app only looks.
 
-A lost phone is signed out in Preferences, System, Signed-in browsers, and removed from the private network.
+By Tailscale:
+
+- **Who reaches that name is the private network's to say.**
+- **It is not for the internet.** Tailscale marks what comes from there (Funnel), and Core refuses it. Core does not share anything at an address that has Funnel on. Another tunnel may not mark it: use none that is open to everyone.
+
+On the home network others may be there too, so:
+
+- **Everything is encrypted.** The phone has the pin of this computer's key from the QR code, so another computer cannot stand in for it. A browser on another computer has no pin, and warns once that it does not know the certificate: whoever is on the network at that moment could stand in between. Tailscale has no such gap.
+- **Only this network's devices get a word in.** A connection from an address that is not private, or that came by another network of the computer's, is dropped before anything is read. A request has to name one of the computer's own addresses there, so no web page elsewhere can be led to it by its name (DNS rebinding).
+- **A neighbour cannot get in the owner's way.** Attempts are counted for each device by itself, and connections too. Asking with digits works only while the page Connect a device is open, so nobody fills the owner's window with requests.
+- **The key stays with Core,** in `~/.workstation/core`, which no agent reads.
+- **What is left:** others on the network can see that Workstation is there, and what this computer is called.
+
+A lost phone is signed out in Preferences, Connect a device, and removed from the private network.
 
 ## The cards
 

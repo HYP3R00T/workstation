@@ -142,13 +142,14 @@ Core serves the page itself. A web server apart from it would cost a Node of its
 
 ## On a phone
 
-Core listens on this computer alone. A private network the owner has set up, such as Tailscale, can hand on to it what their phone asks:
+Core listens on this computer alone until the owner opens one of two ways in, on the page Connect a device or with `workstation phone`. Both ask the same code (`http/connect.ts`), and both can be on at once:
 
-1. With Tailscale on the computer and the phone, and HTTPS certificates on in its settings, `tailscale serve --bg 7431` makes an address that only the owner's own devices reach, and prints it.
-2. `workstation phone <that address>` has Core answer to it. Until then Core refuses every name but this computer's own.
-3. The phone opens the address and asks to be signed in, and the owner presses Allow on the computer.
+- **Tailscale** hands on what the owner's own devices ask, wherever they are. Core looks at how Tailscale stands (`computer/machine/tailscale.ts`), says in plain words what is missing, and has it share port 443 of the computer's address there with Core (`tailscale serve`). When something else is shared at that address, Core leaves it alone and says so. Core then answers to that one name (`base/storage/phone-address.ts`). An address of another private network can be given by hand: `workstation phone <https address>`.
+- **The home network** needs nothing else installed. Core answers over https on port 7443, on this computer's own addresses there (`http/home-network.ts`). Workstation Dev takes 7444. No authority vouches for an address at home, so Core makes its own certificate (`safety/auth/certificate.ts`), and a device knows it by its pin, the SHA-256 of the public key. While it is on, Core tells the network that it is there (mDNS, `_workstation._tcp`, with the pin), so that a phone finds it again when the router gives it another address.
 
-`workstation phone off` ends it at once. Only the command changes the address, which is kept where no agent reaches (`base/storage/phone-address.ts`). The browser version has to be on. What else holds there is in [Safety](safety.md#the-phones-address).
+A phone connects with one QR code. It holds a link, `https://workstation.hyperoot.dev/connect#…` (`packages/protocol/src/access/connect-link.ts`), with the computer's name, a code that signs in once, the pin, and the addresses of both ways. All of it stands after the `#`, which no browser sends, so the website never sees it. A signed-in device asks `GET /api/connect/addresses` for where the computer is now.
+
+`workstation phone off` closes both at once. What holds for them is in [Safety](safety.md#other-devices).
 
 ### The Android app
 

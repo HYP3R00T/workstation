@@ -3,14 +3,20 @@ import { existsSync } from "node:fs";
 import { PROTOCOL_VERSION } from "@workstation/protocol";
 import type { Logger } from "../base/logging/logger.ts";
 import { PromptShelf } from "../base/prompts/saved.ts";
-import { DEFAULT_PORT, originAt } from "../base/shared/address.ts";
+import { DEFAULT_PORT, HOME_PORT, originAt } from "../base/shared/address.ts";
+import { given } from "../base/shared/given.ts";
+import { inBackground } from "../base/shared/in-background.ts";
 import type { Discovery } from "../base/storage/discovery.ts";
 import { writePrivateFile } from "../base/storage/home.ts";
 import { webIsOn } from "../base/storage/web-switch.ts";
 import { findNativePicker } from "../computer/files/native-picker.ts";
 import { findPathOpener } from "../computer/files/open-path.ts";
+import { runTailscale } from "../computer/machine/tailscale.ts";
 import type { CoreOptions } from "../core-types.ts";
+import { Announcement } from "../http/announce.ts";
+import { Connect } from "../http/connect.ts";
 import { createHandler } from "../http/handler.ts";
+import { HomeNetwork } from "../http/home-network.ts";
 import { Address } from "../http/listen.ts";
 import type { Auth } from "../safety/auth/auth.ts";
 import type { Agents } from "./agents.ts";
@@ -56,6 +62,16 @@ export async function openAddress(
 ): Promise<void> {
   const { stores, auth, models, agents, apps, machine } = parts;
   const { home, data, log } = stores;
+  const homeNetwork = new HomeNetwork({
+    machineHome: home.root,
+    port: options.homePort ?? HOME_PORT,
+    log,
+    ...given({ addresses: options.homeAddresses }),
+  });
+  const connect = new Connect({
+    ...{ machineHome: home.root, auth, address, home: homeNetwork, log },
+    tailscale: options.tailscale ?? runTailscale,
+  });
   const handler = createHandler({
     ...machine,
     machineHome: home.root,
@@ -85,6 +101,8 @@ export async function openAddress(
     scheduler: agents.scheduler,
     webDist,
     address,
+    home: homeNetwork,
+    connect,
     sessionCookie: apps.sessionCookie,
     log,
     picker:
@@ -99,6 +117,15 @@ export async function openAddress(
   closing.add("stop listening", () => address.close());
   await address.listen(options.port ?? DEFAULT_PORT, handler);
   await address.showPage(webIsOn(home.root), options.pagePort);
+  if (options.announce !== false) {
+    const said = new Announcement(homeNetwork, connect.name);
+    homeNetwork.watch(() =>
+      inBackground(said.turn(), log, "tell the home network of this computer"),
+    );
+    closing.add("stop telling the home network", () => said.close());
+  }
+  closing.add("leave the home network", () => homeNetwork.close());
+  await homeNetwork.start(handler);
   const discovery: Discovery = {
     pid: process.pid,
     url: address.url,

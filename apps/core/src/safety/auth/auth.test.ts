@@ -9,10 +9,10 @@ import { scriptedCore } from "../../testing/scripted-core.ts";
 import {
   Auth,
   LOGIN_CODE_TTL_MS,
-  RateLimit,
   readCookie,
   sessionCookieName,
 } from "./auth.ts";
+import { RateLimit, RateLimits } from "./rate-limit.ts";
 
 test("the rate limit allows a few attempts a minute", () => {
   let now = 0;
@@ -23,6 +23,19 @@ test("the rate limit allows a few attempts a minute", () => {
   );
   now = 60_001;
   assert.equal(limit.take(), true);
+});
+
+test("one address that tries all the time leaves the others alone", () => {
+  const limits = new RateLimits(() => new RateLimit(1, 60_000, () => 0));
+  assert.deepEqual(
+    [limits.take("a"), limits.take("a"), limits.take("b")],
+    [true, false, true],
+  );
+  // It remembers so many at most, and forgets the one that was quiet longest.
+  for (let n = 0; n < 255; n++) limits.take(`more ${n}`);
+  limits.take("b");
+  assert.equal(limits.take("b"), false);
+  assert.equal(limits.take("a"), true);
 });
 
 test("login codes say why they fail, and sessions survive a restart", async () => {

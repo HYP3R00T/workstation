@@ -2,7 +2,12 @@
 // proxies to Core, and login links point there; without it, Core serves the built web app itself, with `--page` at the page's own port too.
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { DEFAULT_PORT, DEV_NAME, PAGE_PORT } from "./base/shared/address.ts";
+import {
+  DEFAULT_PORT,
+  DEV_NAME,
+  HOME_PORT,
+  PAGE_PORT,
+} from "./base/shared/address.ts";
 import { forgetLittleMemory } from "./base/shared/little-memory.ts";
 import { APP } from "./base/storage/app.ts";
 import { isUsual, resolveHome } from "./base/storage/home.ts";
@@ -55,6 +60,8 @@ try {
     scripted,
     stubTokensPerSecond: tokensPerSecond,
     ...(values.page ? { pagePort } : {}),
+    // Beside the installed one, which may have the usual port.
+    ...(values.dev ? { homePort: HOME_PORT + 1 } : {}),
     ...(webOrigin === undefined
       ? { webDist: fileURLToPath(new URL("../../web/dist", import.meta.url)) }
       : { webOrigin }),
