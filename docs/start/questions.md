@@ -20,7 +20,7 @@ Athena, workers and schedules use models too, so work that goes on without you c
 
 Workstation can run on the Claude Code that you installed and signed in to yourself. It does not change that program, and never asks for your sign-in, reads it or keeps it. What agents do counts against your plan's limits.
 
-What a plan may be used for is up to Anthropic, and can change. We have not asked them about Workstation yet, so read [their terms for Claude Code](https://code.claude.com/docs/en/legal-and-compliance), or connect a provider with an API key instead. See [Models](models.md#use-claude-code).
+What a plan may be used for is up to Anthropic, and can change: read [their terms for Claude Code](https://code.claude.com/docs/en/legal-and-compliance). You can also connect a provider with an API key instead. See [Models](models.md#use-claude-code).
 
 ## What happens when the computer is off?
 
