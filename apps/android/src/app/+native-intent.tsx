@@ -13,8 +13,10 @@ export function redirectSystemPath({
   path: string;
   initial: boolean;
 }): string | null {
-  if (!path.startsWith(CONNECT_PAGE) && !path.startsWith(CONNECT_SCHEME))
+  // Workstation Dev has a scheme of its own (app.config.ts).
+  const link = path.replace(/^workstation-dev:/, "workstation:");
+  if (!link.startsWith(CONNECT_PAGE) && !link.startsWith(CONNECT_SCHEME))
     return path;
-  incoming.set(readLink(path));
+  incoming.set(readLink(link));
   return initial ? "/" : null;
 }

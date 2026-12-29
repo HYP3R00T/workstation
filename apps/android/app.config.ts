@@ -16,18 +16,24 @@ function codeOf(name: string): number {
   );
 }
 
+/**
+ * Workstation Dev, for developing on a phone: an app of its own beside the released one, with data and sign-ins of its
+ * own. It never opens the links of the QR code, which stay with the released app; its scanner reads the code.
+ */
+const dev = process.env.WORKSTATION_DEV === "1";
+
 const config: ExpoConfig = {
-  name: "Workstation",
+  name: dev ? "Workstation Dev" : "Workstation",
   slug: "workstation",
   version,
-  scheme: "workstation",
+  scheme: dev ? "workstation-dev" : "workstation",
   platforms: ["android", "web"],
   orientation: "default",
   userInterfaceStyle: "automatic",
   icon: "./assets/icon.png",
   android: {
     versionCode: codeOf(version),
-    package: "io.github.hyp3r00t.workstation",
+    package: `io.github.hyp3r00t.workstation${dev ? ".dev" : ""}`,
     adaptiveIcon: {
       foregroundImage: "./assets/icon-front.png",
       backgroundColor: "#141218",
@@ -45,18 +51,20 @@ const config: ExpoConfig = {
       "android.permission.RECORD_AUDIO",
     ],
     // The link in the QR code. Android believes the website about it: website/public/.well-known/assetlinks.json.
-    intentFilters: [
-      {
-        action: "VIEW",
-        autoVerify: true,
-        category: ["BROWSABLE", "DEFAULT"],
-        data: ["/connect", "/connect/"].map((path) => ({
-          scheme: "https",
-          host: "workstation.hyperoot.dev",
-          path,
-        })),
-      },
-    ],
+    intentFilters: dev
+      ? []
+      : [
+          {
+            action: "VIEW",
+            autoVerify: true,
+            category: ["BROWSABLE", "DEFAULT"],
+            data: ["/connect", "/connect/"].map((path) => ({
+              scheme: "https",
+              host: "workstation.hyperoot.dev",
+              path,
+            })),
+          },
+        ],
   },
   web: { output: "single" },
   plugins: [
