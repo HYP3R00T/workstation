@@ -6,6 +6,8 @@ order: 1
 
 > **An early alpha.** Workstation changes often and things will break. Try it, but do not depend on it yet.
 
+Does your code leave your computer, and may you use your Claude plan? The short answers are in [Questions before you start](questions.md).
+
 ## What you need
 
 - **Linux on x86-64.** Arch Linux is used every day. Ubuntu 24.04 was installed once. Other systems have not been tried, and macOS and Windows are not supported yet.
