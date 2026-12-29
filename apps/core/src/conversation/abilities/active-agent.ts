@@ -121,10 +121,15 @@ export class ActiveAgents extends HostPart {
     }
     // Its tools, as a profile's: only those it lists, never those it rules out, and those it switches on are on
     // (where they can run here) whatever the conversation's switches say.
-    const narrowed = narrowTools(
-      def.tools,
-      this.host.tools.toolsFor(state, stored),
-      (name) => this.env.tools.has(name),
+    const here = this.host.tools.toolsFor(state, stored);
+    const narrowed = narrowTools(def.tools, here, (name) =>
+      this.env.tools.has(name),
+    );
+    // What is in its own folder is its own, so its list need not name it.
+    const own = new Set(
+      this.env.tools.groups.flatMap((group) =>
+        group.agent === def.name ? group.tools.map(({ name }) => name) : [],
+      ),
     );
     const never = ruledOut(def.disallowedTools, this.env.tools.groupTools);
     const wanted = expandTools(def.on, this.env.tools.groupTools);
@@ -138,6 +143,7 @@ export class ActiveAgents extends HostPart {
                   [...wanted].map((name) => [name, true]),
                 ),
                 projectId: projectOf(state, stored).project?.id,
+                agent: def.name,
               },
               folderFor(state, stored) !== undefined,
             )
@@ -153,9 +159,13 @@ export class ActiveAgents extends HostPart {
       modelMissing: wants && model === undefined,
       tools: {
         ...narrowed,
-        tools: [...narrowed.tools, ...added].filter(
-          (tool) => !never.has(tool.name),
-        ),
+        tools: [
+          ...narrowed.tools,
+          ...here.filter(
+            (tool) => own.has(tool.name) && !narrowed.tools.includes(tool),
+          ),
+          ...added,
+        ].filter((tool) => !never.has(tool.name)),
       },
     };
   }

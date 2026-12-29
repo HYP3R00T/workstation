@@ -7,6 +7,7 @@ import type {
   SetAgents,
 } from "@workstation/protocol";
 import { resolveAgents } from "../../agent/agents/switches.ts";
+import { agentFolder } from "../../agent/agents/use.ts";
 import { HostPart } from "../host/part.ts";
 import { folderFor } from "../workspace/workspace.ts";
 import { AgentsAdmin } from "./agent-folders.ts";
@@ -51,6 +52,21 @@ export class AgentCatalog extends HostPart {
       ...(state.startAs === undefined ? {} : { startAs: state.startAs }),
       removedRoots: (state.removedAgentRoots ?? []).length,
     };
+  }
+
+  /** The owner's agents that have a folder of their own, with their own skills, servers and tools in it. */
+  async withFolders(): Promise<{ name: string; folder: string }[]> {
+    const { agents } = await this.env.agents.scan(undefined);
+    return agents.flatMap((agent) => {
+      const folder = agent.status === "ok" ? agentFolder(agent) : undefined;
+      return folder === undefined ? [] : [{ name: agent.name, folder }];
+    });
+  }
+
+  async folderOf(name: string | undefined): Promise<string | undefined> {
+    if (name === undefined) return undefined;
+    return (await this.withFolders()).find((agent) => agent.name === name)
+      ?.folder;
   }
 
   // Agent folders live in agent-folders.ts.

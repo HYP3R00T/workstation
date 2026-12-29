@@ -123,6 +123,7 @@ export class ToolSwitches extends HostPart {
     const profile = profileOf(state, conversation);
     return {
       projectId: projectOf(state, conversation).project?.id,
+      agent: conversation.agent,
       worker: conversation.workerOf !== undefined,
       athena: conversation.id === this.store.coordinatorId,
       defaults: strip(levels.defaults),

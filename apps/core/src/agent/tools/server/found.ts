@@ -7,7 +7,7 @@ import {
   partsOf,
   pluginName,
 } from "../../../base/shared/plugins.ts";
-import type { Tool } from "../../../models/engine/mcp.ts";
+import { mcpNamespace, type Tool } from "../../../models/engine/mcp.ts";
 import { readOpen } from "../../../safety/fence/guard.ts";
 import type { Scope } from "../made/scopes.ts";
 import type { ServerFile } from "./file.ts";
@@ -68,3 +68,20 @@ export const pluginScopes = async (
       names: [...(await serversOf(plugin)).keys()],
     })),
   );
+
+/** The rows a server has among the tools: one for each of its own, or one that waits when it may not run yet. */
+export const rowsOf = (
+  server: string,
+  tools: readonly { name: string; description: string }[] | undefined,
+  description: string,
+  made: MadeTool,
+) => {
+  const name = mcpNamespace(server);
+  return (tools ?? [{ name, description }]).map((tool) => ({
+    name: tool.name,
+    label: tools === undefined ? server : tool.name.slice(name.length + 2),
+    description: tool.description,
+    enabledByDefault: true,
+    made,
+  }));
+};

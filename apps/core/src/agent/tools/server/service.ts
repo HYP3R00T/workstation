@@ -25,7 +25,6 @@ import {
   isMcpInputSchemaDeclarable,
   limitMcpContent,
   McpOAuthAuthorizationRequiredError,
-  mcpNamespace,
   normalizeMcpInputSchema,
   toMcpModelContent,
 } from "../../../models/engine/mcp.ts";
@@ -33,12 +32,18 @@ import { unsafe } from "../../../models/engine/schema.ts";
 import type { ToolGroupEntry } from "../../../models/engine/tool-group.ts";
 import { sandboxOf } from "../../../safety/fence/sandbox.ts";
 import type { ToolCatalog } from "../catalog.ts";
-import { scopes, type ToolProject } from "../made/scopes.ts";
+import {
+  onlyFor,
+  scopes,
+  type ToolAgent,
+  type ToolProject,
+} from "../made/scopes.ts";
 import { failure, type Shape, shapeOf } from "./data.ts";
 import { parseServer, reach, secretsOf } from "./file.ts";
 import {
   type FoundServer,
   pluginScopes,
+  rowsOf,
   type ServerScope,
   textOf,
 } from "./found.ts";
@@ -74,6 +79,7 @@ export class McpServers {
   #saving: Promise<void> = Promise.resolve();
   readonly #found = new Map<string, { mark: string; servers: FoundServer[] }>();
   readonly #projects = new Map<string, ToolProject>();
+  #agents: readonly ToolAgent[] = [];
   readonly #lines = new Map<
     string,
     { key: string; line: Promise<Line>; timer?: NodeJS.Timeout }
@@ -103,14 +109,19 @@ export class McpServers {
   }
 
   /** Reads the files, and offers what changed from the next step on. */
-  async read(projects: readonly ToolProject[] = []): Promise<void> {
+  async read(
+    projects: readonly ToolProject[] = [],
+    agents: readonly ToolAgent[] = this.#agents,
+  ): Promise<void> {
+    this.#agents = agents;
     for (const project of projects) this.#projects.set(project.id, project);
     const { owner, userHome = homedir(), studios } = this.#options;
-    const here = await scopes("mcp", { owner, userHome, studios }, projects);
+    const look = { owner, userHome, studios };
+    const here = await scopes("mcp", look, projects, agents);
     const plugins = await pluginScopes(this.#options.plugins);
     for (const from of this.#found.keys())
       if (
-        /^(studio|plugin):/.test(from) &&
+        /^(studio|plugin|agent):/.test(from) &&
         ![...here, ...plugins].some((scope) => scope.from === from)
       )
         this.#offer(from, []);
@@ -562,27 +573,13 @@ export class McpServers {
       description,
       kind: "made",
       needsFolder: false,
-      ...(scope.projectId === undefined
-        ? {}
-        : { projectId: scope.projectId, only: true }),
-      tools:
-        state === "on"
-          ? registrations.map((tool) => ({
-              name: tool.name,
-              label: tool.name.slice(mcpNamespace(name).length + 2),
-              description: tool.description,
-              enabledByDefault: true,
-              made,
-            }))
-          : [
-              {
-                name: mcpNamespace(name),
-                label: name,
-                description,
-                enabledByDefault: true,
-                made,
-              },
-            ],
+      ...onlyFor(scope),
+      tools: rowsOf(
+        name,
+        state === "on" ? registrations : undefined,
+        description,
+        made,
+      ),
       // It may write where the conversation works.
       changes: Object.fromEntries(
         file?.kind === "stdio"

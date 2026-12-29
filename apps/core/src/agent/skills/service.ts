@@ -74,6 +74,7 @@ export class SkillService {
     const studios = rootsOf(this.#studios, "skills");
     const key = [
       folder ?? "",
+      choices.agent ?? "",
       list(choices.added),
       list(choices.hidden),
       list(choices.custom),

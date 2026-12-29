@@ -145,6 +145,8 @@ Skills, personas (agent files), hooks, tools and MCP servers (`mcp`) are looked 
 2. `<kind>` in the owner's folder, for every project.
 3. `~/.agents/<kind>`, for all but hooks, which other agent programs read too.
 
+An agent kept as `agents/<name>/<name>.md` in the owner's folder can have `skills/`, `mcp/` and `tools/` beside it. They come before all of the above in a conversation that has become this agent, and no other conversation gets or sees them. A helper of its name that works on the side does not get them. Its servers and tools wait for the owner's yes as any do.
+
 Of two with one name the nearest is used. The interface marks it as replacing the other, and the other as replaced. What came with a project's folder is only text until something runs it: a hook also needs the owner's yes to its exact file, and until then the owner's own hook of that name keeps running, so a cloned repository can't stop one by its name.
 
 ## Tools from files

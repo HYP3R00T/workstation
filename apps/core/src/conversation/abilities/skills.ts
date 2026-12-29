@@ -54,7 +54,10 @@ export class Skills extends HostPart {
     if (stored === undefined) return undefined;
     const folder = folderFor(state, stored);
     const [scan, folderFiles] = await Promise.all([
-      this.env.skills.scan(folder, rootChoices(state)),
+      this.env.skills.scan(folder, {
+        ...rootChoices(state),
+        agent: await this.host.agents.folderOf(stored.agent),
+      }),
       this.env.skills.folderFiles(folder),
     ]);
     const model = this.host.models.modelFor(state, stored);

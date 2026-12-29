@@ -452,3 +452,49 @@ test("a service for one project has its file there, apart from the one for every
   assert.equal((await ask({ project: "nobody" })).status, 404);
   assert.equal(existsSync(join(s.core.data.root, "mcp/notion.json")), false);
 });
+
+test("what is in an agent's own folder is that agent's alone", async () => {
+  const folder = join(s.core.data.root, "agents/ledger");
+  await mkdir(join(folder, "skills/bills"), { recursive: true });
+  await writeFile(
+    join(folder, "ledger.md"),
+    "---\nname: ledger\ndescription: Watches the bills.\ntools: read\n---\nWatch.\n",
+  );
+  await writeFile(
+    join(folder, "skills/bills/SKILL.md"),
+    "---\nname: bills\ndescription: How bills are filed.\n---\nBy year.\n",
+  );
+  await s.request("POST", "/api/agent-defs/refresh");
+  const own = { agent: "ledger", kind: "tool", name: "add_up" };
+  const made = await make({
+    ...own,
+    action: "create",
+    text: greet("Added up"),
+  });
+  assert.match(made.text, /tool add_up {2}agent {2}waits for the person/);
+  await make({ ...own, action: "allow" }, ({ question }) => {
+    assert.equal(question.title, "Let ledger use the tool add_up?");
+    return true;
+  });
+  const ledger = await chat();
+  await s.request("PUT", `/api/conversations/${ledger}/agent`, {
+    agent: "ledger",
+  });
+  assert.equal(
+    (await call(ledger, "add_up", { who: "Asha" })).text,
+    "Added up, Asha",
+  );
+  assert.deepEqual(
+    [await has(ledger, "add_up"), await has(id, "add_up")],
+    [true, false],
+  );
+  assert.equal((await call(id, "add_up", { who: "Asha" })).failed, true);
+  const skills = async (conversation: number) =>
+    (
+      await s.request<{ skills: { name: string }[] }>(
+        "GET",
+        `/api/conversations/${conversation}/setup`,
+      )
+    ).body.skills.some(({ name }) => name === "bills");
+  assert.deepEqual([await skills(ledger), await skills(id)], [true, false]);
+});

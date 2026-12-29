@@ -41,6 +41,8 @@ type ToolLevels = {
   conversation?: ToolSwitches | undefined;
   /** The conversation's project, where a studio's tools are on by default. */
   projectId?: string | undefined;
+  /** The agent it has become, whose own tools it has. */
+  agent?: string | undefined;
   /** Another agent started this one, so the tools for workers are its too. */
   worker?: boolean;
   /** It is Athena, so the tools that act on all of Workstation are its too. */
@@ -151,14 +153,20 @@ export class ToolCatalog {
       : group;
   }
 
-  /** The groups a project's conversations have: another project's own tools are not among them. */
-  #here(projectId: string | undefined): readonly ToolGroupEntry[] {
+  /** The groups a conversation has: the own tools of another project or agent are not among them. */
+  #here({
+    projectId,
+    agent,
+  }: Pick<ToolLevels, "projectId" | "agent">): readonly ToolGroupEntry[] {
     const here = this.#groups.filter(
       (group) =>
         group.tools.length > 0 &&
-        (group.only !== true || group.projectId === projectId),
+        (group.only !== true ||
+          (group.agent === undefined
+            ? group.projectId === projectId
+            : group.agent === agent)),
     );
-    // A project's MCP server takes the place of the owner's with its name, once it may run.
+    // A project's or an agent's MCP server takes the place of the owner's with its name, once it may run.
     const nearer = new Set(
       here
         .filter(
@@ -174,9 +182,11 @@ export class ToolCatalog {
     );
   }
 
-  /** The extensions a project's conversations go without: another project's own tools, and what its own replace. */
-  extensionsFor(projectId: string | undefined): { remove: Extension[] } | null {
-    const here = new Set(this.#here(projectId));
+  /** The extensions a conversation goes without: the own tools of others, and what its own replace. */
+  extensionsFor(
+    place: Pick<ToolLevels, "projectId" | "agent">,
+  ): { remove: Extension[] } | null {
+    const here = new Set(this.#here(place));
     const remove = this.#groups
       .filter(
         (group) =>
@@ -241,6 +251,7 @@ export class ToolCatalog {
       .filter(
         (group) =>
           group.projectId === undefined &&
+          group.agent === undefined &&
           group.unlisted !== true &&
           group.scope !== "coordinators",
       )
@@ -322,7 +333,7 @@ export class ToolCatalog {
     levels: ToolLevels,
     hasFolder: boolean,
   ): (Omit<ToolGroup, "tools"> & { tools: ToolState[] })[] {
-    const here = this.#here(levels.projectId);
+    const here = this.#here(levels);
     // A project's own tool takes the place of the owner's with its name, once it may run.
     const nearer = new Map(
       here
@@ -383,7 +394,7 @@ export class ToolCatalog {
     );
     // A registration the group does not list is a helper only its other tools call (code mode's `models.*`): it is
     // on whenever one of the group's listed tools is.
-    return this.#here(levels.projectId).flatMap((group) => {
+    return this.#here(levels).flatMap((group) => {
       const names = on.get(group.id) ?? new Set();
       const listed = new Set(group.tools.map((tool) => tool.name));
       const groupOn = names.size > 0;

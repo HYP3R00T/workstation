@@ -29,7 +29,7 @@ import { HostPart } from "../host/part.ts";
 import { projectOf } from "../workspace/workspace.ts";
 
 type MakeKind = "skill" | "persona" | "tool" | "server";
-type MakeLevel = "everywhere" | "project" | "studio";
+type MakeLevel = "everywhere" | "project" | "studio" | "agent";
 
 /** One of these files, as it is for one conversation. */
 export type Made = {
@@ -55,6 +55,8 @@ const FOLDERS: Record<MakeKind, Exclude<PlaceKind, "hooks">> = {
 };
 const NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
+const AGENT = "This agent";
+
 const endOf = (kind: MakeKind) => (kind === "server" ? ".json" : ".md");
 
 const fileOf = (kind: MakeKind, folder: string, name: string): string =>
@@ -64,7 +66,9 @@ const fileOf = (kind: MakeKind, folder: string, name: string): string =>
 
 const levelOf = ({ level, label }: Place): MakeLevel =>
   level !== "project"
-    ? "everywhere"
+    ? label === AGENT
+      ? "agent"
+      : "everywhere"
     : label === "This studio"
       ? "studio"
       : "project";
@@ -112,8 +116,9 @@ export class Making extends HostPart {
         : project === undefined
           ? []
           : [project];
-    await this.env.made.read(projects);
-    await this.env.servers.read(projects);
+    const agents = await this.host.agents.withFolders();
+    await this.env.made.read(projects, agents);
+    await this.env.servers.read(projects, agents);
   }
 
   /** The owner's yes to a tool or server with this mark, or the yes taken back; `signIn` is where they sign in first. */
@@ -251,9 +256,26 @@ export class Making extends HostPart {
     return projectOf(state, this.store.find(conversation)).project?.folders[0];
   }
 
-  async #places(kind: MakeKind, conversation: number): Promise<Place[]> {
+  /** With `agent`, only that agent's own folder. */
+  async #places(
+    kind: MakeKind,
+    conversation: number,
+    agent: string | undefined,
+  ): Promise<Place[]> {
     const userHome = this.env.agents.userHome ?? homedir();
     const folder = this.#folder(conversation);
+    if (agent !== undefined) {
+      const base = await this.host.agents.folderOf(agent);
+      if (kind === "persona")
+        throw new WorkspaceError(400, "An agent has no personas of its own.");
+      if (base === undefined)
+        throw new WorkspaceError(
+          400,
+          `The agent ${agent} has no folder of its own. Its file has to be at ${join(this.store.root(), "agents", agent, `${agent}.md`)}.`,
+        );
+      const path = join(base, FOLDERS[kind]);
+      return [{ path, base, level: "owner", label: AGENT }];
+    }
     return [
       ...(folder === undefined
         ? []
@@ -263,13 +285,17 @@ export class Making extends HostPart {
   }
 
   /** Those of a kind that a conversation could have, nearest first. */
-  async list(kind: MakeKind, conversation: number): Promise<Made[]> {
+  async list(
+    kind: MakeKind,
+    conversation: number,
+    agent?: string,
+  ): Promise<Made[]> {
     const found: Made[] = [];
     const project = projectOf(this.store.state, this.store.find(conversation));
     const { id } = project.project ?? {};
     const tools: (MadeTool & { name: string; tool?: MadeToolFile })[] =
       kind === "server" ? this.env.servers.list(id) : this.env.made.list(id);
-    for (const place of await this.#places(kind, conversation))
+    for (const place of await this.#places(kind, conversation, agent))
       for (const entry of (await readdir(place.path).catch(() => [])).sort()) {
         const name =
           kind === "skill" ? entry : entry.slice(0, -endOf(kind).length);
@@ -303,8 +329,9 @@ export class Making extends HostPart {
     name: string,
     conversation: number,
     level?: MakeLevel,
+    agent?: string,
   ): Promise<Made> {
-    const all = await this.list(kind, conversation);
+    const all = await this.list(kind, conversation, agent);
     const found = all.find(
       (item) =>
         item.name === name && (level === undefined || item.level === level),
@@ -322,6 +349,7 @@ export class Making extends HostPart {
     name: string,
     conversation: number,
     level: MakeLevel,
+    agent: string | undefined,
   ): Promise<string> {
     if (!(kind === "tool" ? TOOL_NAME : NAME).test(name))
       throw new WorkspaceError(
@@ -330,7 +358,7 @@ export class Making extends HostPart {
           ? "A tool's name is lowercase letters, digits and _."
           : "A name is lowercase letters, digits and -.",
       );
-    const place = (await this.#places(kind, conversation)).find(
+    const place = (await this.#places(kind, conversation, agent)).find(
       (item) => levelOf(item) === level,
     );
     if (place === undefined)
@@ -349,8 +377,9 @@ export class Making extends HostPart {
     text: string,
     conversation: number,
     level: MakeLevel,
+    agent?: string,
   ): Promise<Made> {
-    const path = await this.#at(kind, name, conversation, level);
+    const path = await this.#at(kind, name, conversation, level, agent);
     this.#check(kind, name, text);
     await mkdir(dirname(path), { recursive: true });
     await writeFile(path, text, { flag: "wx" }).catch(
@@ -363,14 +392,19 @@ export class Making extends HostPart {
       },
     );
     await this.#changed(conversation);
-    return this.find(kind, name, conversation, level);
+    return this.find(kind, name, conversation, level, agent);
   }
 
-  async update(made: Made, text: string, conversation: number): Promise<Made> {
+  async update(
+    made: Made,
+    text: string,
+    conversation: number,
+    agent?: string,
+  ): Promise<Made> {
     this.#check(made.kind, made.name, text);
     await writeFile(made.path, text);
     await this.#changed(conversation);
-    return this.find(made.kind, made.name, conversation, made.level);
+    return this.find(made.kind, made.name, conversation, made.level, agent);
   }
 
   /** Moves one to another level, a skill with the files beside it. A tool's yes stays behind. */
@@ -378,9 +412,10 @@ export class Making extends HostPart {
     made: Made,
     level: MakeLevel,
     conversation: number,
+    agent?: string,
   ): Promise<Made> {
     const { kind, name } = made;
-    const to = await this.#at(kind, name, conversation, level);
+    const to = await this.#at(kind, name, conversation, level, agent);
     const [from, there] =
       kind === "skill" ? [dirname(made.path), dirname(to)] : [made.path, to];
     if ((await readOpen(to).catch(() => undefined)) !== undefined)
@@ -388,7 +423,7 @@ export class Making extends HostPart {
     await mkdir(dirname(there), { recursive: true });
     await rename(from, there);
     await this.#changed(conversation);
-    return this.find(kind, name, conversation, level);
+    return this.find(kind, name, conversation, level, agent);
   }
 
   async remove(made: Made, conversation: number): Promise<void> {

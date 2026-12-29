@@ -2,6 +2,7 @@
 // list, and how an agent's instructions reach the child that plays it. The design note is
 // docs/develop/agents.md
 
+import { basename, dirname } from "node:path";
 import type { AgentDef, MessageSource, ModelRef } from "@workstation/protocol";
 import { given } from "../../base/shared/given.ts";
 import { shortList } from "../../base/shared/short-list.ts";
@@ -103,6 +104,24 @@ export async function branchLine(
     ? ""
     : `\n\nIts work is on the branch ${checkout.branch}, in ${isOwn(checkout) ? "its own" : "the dev"} worktree at ${checkout.path}.`;
 }
+
+/**
+ * The folder an agent keeps its own skills, MCP servers and tools in: the one with its name that its file is in, in the
+ * owner's folder. Only the agent gets what is there.
+ */
+export const agentFolder = ({
+  name,
+  path,
+  scope,
+  editable,
+}: Pick<AgentDef, "name" | "path" | "scope" | "editable">):
+  | string
+  | undefined => {
+  const folder = dirname(path);
+  return scope === "user" && editable && basename(folder) === name
+    ? folder
+    : undefined;
+};
 
 /** An agent by name among the usable ones, or why not. */
 export function findAgent(
