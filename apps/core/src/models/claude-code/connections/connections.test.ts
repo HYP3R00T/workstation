@@ -434,3 +434,12 @@ test("what is switched off by name stays away before any list had it, and a conv
     /mcp__claude_ai_Late/,
   );
 });
+
+test("a list that is under way when a newer look begins has the newer one's answer", async () => {
+  const [first, second] = await Promise.all([
+    request<Connections>("GET", "/api/connections?again=1"),
+    request<Connections>("GET", "/api/connections?again=1"),
+  ]);
+  assert.deepEqual([first.status, second.status], [200, 200]);
+  assert.ok(first.body.connections.length > 0);
+});

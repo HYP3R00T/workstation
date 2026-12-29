@@ -64,6 +64,8 @@ type Look = {
   looking: boolean;
   /** Once there is something to show. */
   first: Promise<void>;
+  /** Ended before its time, for a newer one. */
+  ended: boolean;
   end(): void;
 };
 
@@ -159,6 +161,7 @@ export class ClaudeConnections {
   readonly #folder: string;
   readonly #onceReady: OnceReady;
   readonly #seen = new Map<string, Look>();
+  #closed = false;
   /** Every name a conversation was told of, whether it was in a list yet or not. */
   readonly #heard = new Set<string>();
   readonly #signIns: SignIns;
@@ -260,13 +263,18 @@ export class ClaudeConnections {
     if (!again && seen !== undefined && Date.now() - seen.at < FRESH_MS)
       return seen;
     seen?.end();
-    let ended = false;
     let end = () => {};
     const { promise, resolve, reject } = Promise.withResolvers<void>();
     const look: Look = {
-      ...{ at: Date.now(), said: [], looking: true, first: promise },
+      ...{
+        at: Date.now(),
+        said: [],
+        looking: true,
+        first: promise,
+        ended: false,
+      },
       end: () => {
-        ended = true;
+        look.ended = true;
         end();
       },
     };
@@ -274,7 +282,7 @@ export class ClaudeConnections {
     const ask = async () => {
       const probe = await this.#probe(place);
       end = () => probe.end();
-      if (ended) end();
+      if (look.ended) end();
       try {
         await probe.follow((said, over) => {
           look.said = said;
@@ -300,8 +308,9 @@ export class ClaudeConnections {
     for (const { name } of servers) {
       if (name === OWN_SERVER || this.#heard.has(name)) continue;
       this.#heard.add(name);
+      // One that still looks finds it by itself.
       for (const [key, look] of this.#seen)
-        if (!look.said.some((one) => one.name === name)) {
+        if (!look.looking && !look.said.some((one) => one.name === name)) {
           look.end();
           this.#seen.delete(key);
         }
@@ -313,14 +322,25 @@ export class ClaudeConnections {
     this.#seen.clear();
   }
 
+  /** A look that has something to show. One that was ended for a newer one gives way to that. */
+  async #first(place: Place, again: boolean): Promise<Look> {
+    const look = this.#look(place, again);
+    try {
+      await look.first;
+      return look;
+    } catch (error) {
+      if (!look.ended || this.#closed) throw error;
+      return this.#first(place, false);
+    }
+  }
+
   async list(place: Place, again = false): Promise<Listed> {
     if ((await this.#program.command()) === undefined)
       return { connections: [], plugins: [], looking: false };
-    const look = this.#look(place, again);
-    const [{ kept }, plugins] = await Promise.all([
+    const [look, { kept }, plugins] = await Promise.all([
+      this.#first(place, again),
       this.#kept(),
       this.#program.plugins(),
-      look.first,
     ]);
     const { said, looking } = look;
     const mine = this.#ofProject(kept, place);
@@ -493,6 +513,7 @@ export class ClaudeConnections {
   }
 
   close(): void {
+    this.#closed = true;
     this.#forget();
     this.#signIns.close();
   }
