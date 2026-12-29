@@ -7,11 +7,9 @@ import Header from "../components/Header.astro";
 interface Props {
   title: string;
   description: string;
-  /** The header lies over the top of the page. */
-  over?: boolean;
 }
 
-const { title, description, over } = Astro.props;
+const { title, description } = Astro.props;
 ---
 
 <!doctype html>
@@ -20,6 +18,7 @@ const { title, description, over } = Astro.props;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
+    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
     <meta name="description" content={description} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
@@ -28,7 +27,7 @@ const { title, description, over } = Astro.props;
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   </head>
   <body>
-    <Header over={over}><slot name="bar" /></Header>
+    <Header><slot name="bar" /></Header>
     <slot />
   </body>
 </html>

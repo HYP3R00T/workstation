@@ -2,21 +2,13 @@
 import { REPOSITORY } from "../site.ts";
 import Logo from "./Logo.astro";
 
-interface Props {
-  /** It lies over the top of the page and gets its ground once the page moves. */
-  over?: boolean;
-}
-
-const { over = false } = Astro.props;
 const inDocs = Astro.url.pathname.startsWith("/docs");
 ---
 
-<header class:list={["bar", { over }]}>
+<header class="bar">
   <div class="wrap">
     <Logo />
     <nav aria-label="Site">
-      <a class="wide" href="/#night">How it works</a>
-      <a class="wide" href="/#studios">Studios</a>
       <a href="/docs/" aria-current={inDocs ? "true" : undefined}>Docs</a>
       <a class="wide" href={REPOSITORY}>GitHub</a>
     </nav>
@@ -61,26 +53,6 @@ const inDocs = Astro.url.pathname.startsWith("/docs");
   nav a:hover,
   nav a[aria-current] {
     color: var(--ink);
-  }
-
-  /* The ground comes with the first pixels of scrolling. */
-  @supports (animation-timeline: scroll()) {
-    .over {
-      animation: ground linear both;
-    }
-
-    /* A rule of its own: the build would put a timeline beside its animation into one line that no browser reads. */
-    .bar.over {
-      animation-timeline: scroll();
-      animation-range: 0 60px;
-    }
-  }
-
-  @keyframes ground {
-    from {
-      border-color: transparent;
-      background: transparent;
-    }
   }
 
   @media (max-width: 760px) {
