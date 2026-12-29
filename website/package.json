@@ -11,6 +11,7 @@
     "typecheck": "ASTRO_TELEMETRY_DISABLED=1 astro sync && tsc"
   },
   "devDependencies": {
+    "@astrojs/markdown-satteri": "^0.5.1",
     "@fontsource-variable/geist": "^6.0.1",
     "@fontsource-variable/geist-mono": "^6.0.1",
     "astro": "^7.5.3",

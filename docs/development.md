@@ -177,7 +177,7 @@ Run `shellcheck install.sh scripts/*.sh` to lint the Bash scripts, and `mise x a
 
 ## The website
 
-The [website](../website) is for the people who use Workstation, and is published at <https://workstation.hyperoot.dev>. Each page of its documentation is a Markdown file in `website/src/content/docs`: its group and order put it into the menu, and `tests/website-links.test.ts` checks where its links lead. When a change of the app makes a page wrong, change the page in the same commit.
+The [website](../website) is for the people who use Workstation, and is published at <https://workstation.hyperoot.dev>. Its documentation is this folder, but for `designs`: [how it is arranged](README.md), and how to add a page. When a change of the app makes a page wrong, change the page in the same commit.
 
 [`website.yml`](../.github/workflows/website.yml) builds it for a pull request that changes it, and publishes it on GitHub Pages when that is merged into `main`. In the repository's settings, Pages has the source GitHub Actions and the address. The site serves the root `install.sh` as well, so a change of that publishes it anew.
 

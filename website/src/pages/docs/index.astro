@@ -1,7 +1,6 @@
 ---
 import Docs from "../../layouts/Docs.astro";
 import { addressOf, docsGroups } from "../../lib/docs.ts";
-import { ABOUT_GROUP } from "../../lib/groups.ts";
 
 const groups = await docsGroups();
 ---
@@ -11,10 +10,10 @@ const groups = await docsGroups();
   description="How to install Workstation, work with its agents every day, and shape it to your own way of working."
 >
   {
-    groups.map(({ name, pages }) => (
+    groups.map(({ name, about, pages }) => (
       <section>
         <h2>{name}</h2>
-        <p>{ABOUT_GROUP[name]}</p>
+        <p>{about}</p>
         <ul>
           {pages.map((page) => (
             <li>

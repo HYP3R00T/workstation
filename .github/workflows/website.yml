@@ -7,6 +7,8 @@ on:
     branches: [main]
     paths: &paths
       - website/**
+      - docs/**
+      - "!docs/designs/**"
       - install.sh
       - pnpm-lock.yaml
       - .github/workflows/website.yml

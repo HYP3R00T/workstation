@@ -2,7 +2,6 @@
 // The first page, kept simple while Workstation is an alpha. The documentation is what this site is for now.
 import Page from "../layouts/Page.astro";
 import { addressOf, docsGroups } from "../lib/docs.ts";
-import { ABOUT_GROUP } from "../lib/groups.ts";
 import { REPOSITORY } from "../site.ts";
 
 const groups = await docsGroups();
@@ -25,10 +24,10 @@ const groups = await docsGroups();
     </div>
     <div class="parts">
       {
-        groups.map(({ name, pages }) => (
+        groups.map(({ name, about, pages }) => (
           <section>
             <h2>{name}</h2>
-            <p>{ABOUT_GROUP[name]}</p>
+            <p>{about}</p>
             <ul>
               {pages.slice(0, 3).map((page) => (
                 <li>
