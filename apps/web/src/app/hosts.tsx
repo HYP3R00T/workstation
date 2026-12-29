@@ -2,10 +2,10 @@
 
 import type { Workspace } from "@workstation/protocol";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import type { Conversation } from "@/app/tab/talk.ts";
 import { useRegisterCommands } from "@/commands/CommandProvider.tsx";
 import type { Command } from "@/commands/registry.ts";
-import { revealSetting, searchEntries } from "@/features/preferences/search.ts";
-import { doAction } from "@/features/studios/actions.tsx";
+import { doAction } from "@/features/apps/studios/actions.tsx";
 import {
   onStudioShown,
   openStudio,
@@ -14,20 +14,32 @@ import {
   setStudioView,
   studioInView,
   useStudios,
-} from "@/features/studios/runtime.ts";
-import { runInTerminal } from "@/features/terminal/terminals.ts";
+} from "@/features/apps/studios/runtime.ts";
+import { runInTerminal } from "@/features/apps/terminal/terminals.ts";
+import {
+  revealSetting,
+  searchEntries,
+} from "@/features/settings/preferences/search.ts";
 import { request } from "@/lib/api.ts";
-import { focusChatInput } from "@/state/chat-input.ts";
-import { conversationPlace, offerMessage } from "@/state/message-drafts.ts";
-import { useMode } from "@/state/mode.ts";
+import {
+  conversationPlace,
+  offerMessage,
+} from "@/state/drafts/message-drafts.ts";
+import { useMode } from "@/state/settings/mode.ts";
+import { focusChatInput } from "@/state/window/chat-input.ts";
 import {
   closeProjectSettings,
   openProjectSettings,
   useProjectSettingsAsked,
   useProjectSettingsTarget,
-} from "@/state/project-settings.ts";
-import { useShell } from "@/state/shell.ts";
-import { onScreen, showStudio, spaceIn, spaceKey } from "@/state/tab-moves.ts";
+} from "@/state/window/project-settings.ts";
+import { useShell } from "@/state/window/shell.ts";
+import {
+  onScreen,
+  showStudio,
+  spaceIn,
+  spaceKey,
+} from "@/state/window/tab-moves.ts";
 import {
   changeSpace,
   openConversation,
@@ -35,10 +47,9 @@ import {
   openStudioIn,
   tabsNow,
   useSpace,
-} from "@/state/tabs.ts";
-import { usedSide } from "@/state/used-side.ts";
-import { placeOf } from "@/state/workspace.ts";
-import type { Conversation } from "./talk.ts";
+} from "@/state/window/tabs.ts";
+import { usedSide } from "@/state/window/used-side.ts";
+import { placeOf } from "@/state/workspace/workspace.ts";
 
 /** Loads the studios' screens once, opens a studio beside its project's chat, and offers what studios do as commands. */
 export function StudiosHost({

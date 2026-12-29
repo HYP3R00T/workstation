@@ -1,24 +1,24 @@
 // The whole workspace, and the stream of events that keeps a client up to date.
 
 import { z } from "zod";
-import { CoreReport, InboxItem, TaskInfo } from "./activity.ts";
-import { Artifact } from "./artifacts.ts";
+import { Session, SignInAsk } from "./access/sign-in.ts";
+import { MemoryNote, Proposal } from "./agents/memory.ts";
+import { Personalization } from "./agents/personalization.ts";
+import { WorkItem } from "./agents/work.ts";
+import { Artifact } from "./apps/artifacts.ts";
+import { StudioList, StudioStreamEvent } from "./apps/studios.ts";
+import { WidgetState } from "./apps/widgets.ts";
 import { ConversationId } from "./base.ts";
-import { ConversationInfo } from "./conversations.ts";
-import { CoordinatorProfile } from "./coordinator.ts";
-import { MemoryNote, Proposal } from "./memory.ts";
-import { ProviderState } from "./models.ts";
-import { Personalization } from "./personalization.ts";
-import { Preferences } from "./preferences.ts";
-import { Project, Section } from "./projects.ts";
-import { QuestionInfo } from "./questions.ts";
-import { Session, SignInAsk } from "./sign-in.ts";
-import { StudioList, StudioStreamEvent } from "./studios.ts";
-import { TaskState } from "./tasks.ts";
-import { Item, Live, LiveText, Page } from "./transcript.ts";
-import { PlanNews, SpendingWait } from "./usage.ts";
-import { WidgetState } from "./widgets.ts";
-import { WorkItem } from "./work.ts";
+import { ConversationInfo } from "./conversation/conversations.ts";
+import { QuestionInfo } from "./conversation/questions.ts";
+import { Item, Live, LiveText, Page } from "./conversation/transcript.ts";
+import { ProviderState } from "./models/models.ts";
+import { PlanNews, SpendingWait } from "./models/usage.ts";
+import { CoreReport, InboxItem, TaskInfo } from "./projects/activity.ts";
+import { CoordinatorProfile } from "./projects/coordinator.ts";
+import { Project, Section } from "./projects/projects.ts";
+import { TaskState } from "./projects/tasks.ts";
+import { Preferences } from "./settings/preferences.ts";
 
 export const Workspace = z.object({
   /** The coordinator: one conversation above every project, shown in its own window rather than in the lists. */

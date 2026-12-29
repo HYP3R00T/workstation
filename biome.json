@@ -6,10 +6,13 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!**/*.md", "!apps/core/src/widgets/shipped"]
+    "includes": ["**", "!**/*.md", "!apps/core/src/apps/widgets/shipped"]
   },
   "formatter": {
     "useEditorconfig": true
+  },
+  "html": {
+    "experimentalFullSupportEnabled": true
   },
   "css": {
     "parser": {
@@ -17,6 +20,27 @@
     }
   },
   "overrides": [
+    {
+      "includes": ["apps/android/**"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noReactNativeRawText": {
+              "level": "error",
+              "options": {
+                "skip": [
+                  "Button",
+                  "Dialog.Title",
+                  "HelperText",
+                  "Snackbar",
+                  "Fragment"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
     {
       "includes": ["packages/ui/src/ui/**"],
       "linter": {

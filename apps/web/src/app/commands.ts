@@ -7,15 +7,15 @@ import {
 } from "@/commands/CommandProvider.tsx";
 import type { Choice, Command } from "@/commands/registry.ts";
 import { askToStopEverything } from "@/components/StopEverything.tsx";
-import { signOut } from "@/features/account/sign-out.ts";
-import type { QuickPick } from "@/features/models/QuickPicks.tsx";
-import { openShortcutSheet } from "@/features/palette/ShortcutSheet.tsx";
-import { here } from "@/lib/here.ts";
+import type { QuickPick } from "@/features/agent/models/QuickPicks.tsx";
+import { signOut } from "@/features/settings/account/sign-out.ts";
+import { openShortcutSheet } from "@/features/window/palette/ShortcutSheet.tsx";
 import { activeTheme } from "@/lib/theme.ts";
-import { focusChatInput } from "@/state/chat-input.ts";
-import { useOnClaudeCode } from "@/state/mode.ts";
-import { usePreferences } from "@/state/preferences.tsx";
-import { type Shell, useShell } from "@/state/shell.ts";
+import { here } from "@/lib/window-words.ts";
+import { useOnClaudeCode } from "@/state/settings/mode.ts";
+import { usePreferences } from "@/state/settings/preferences.tsx";
+import { focusChatInput } from "@/state/window/chat-input.ts";
+import { type Shell, useShell } from "@/state/window/shell.ts";
 
 /** The model and thinking rows for the conversation in view, set by the app while it renders. */
 export const quickPickChoices: {

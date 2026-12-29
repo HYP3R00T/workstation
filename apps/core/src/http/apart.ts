@@ -1,6 +1,6 @@
 // Pages Workstation did not write, shown in a frame of the app: a policy keeps them apart from it. Even with scripts
 // they have an origin of their own, no network and no way to the app or its session.
-import { SCROLLBARS } from "../shared/scrollbars.ts";
+import { SCROLLBARS } from "../base/shared/scrollbars.ts";
 
 export const apartHeaders = (
   scripts: boolean,

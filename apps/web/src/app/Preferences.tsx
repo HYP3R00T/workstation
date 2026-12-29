@@ -1,10 +1,10 @@
 // The preferences area in the main pane.
 
-import { PreferencesPage } from "@/features/preferences/PreferencesPage.tsx";
-import { ProjectSettings } from "@/features/projects/ProjectSettings.tsx";
-import { useProjectSettingsTarget } from "@/state/project-settings.ts";
-import { useShell } from "@/state/shell.ts";
-import type { Conversation } from "./talk.ts";
+import type { Conversation } from "@/app/tab/talk.ts";
+import { PreferencesPage } from "@/features/settings/preferences/PreferencesPage.tsx";
+import { ProjectSettings } from "@/features/settings/project/ProjectSettings.tsx";
+import { useProjectSettingsTarget } from "@/state/window/project-settings.ts";
+import { useShell } from "@/state/window/shell.ts";
 
 export function Preferences({
   tab,

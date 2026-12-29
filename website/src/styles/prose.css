@@ -1,0 +1,159 @@
+/* How the Markdown of the documentation looks. */
+
+.prose {
+  margin-top: 40px;
+  color: #d4d4d8;
+}
+
+.prose > * + * {
+  margin-top: 18px;
+}
+
+.prose h2 {
+  margin-top: 52px;
+  color: var(--ink);
+  font-size: 28px;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+.prose h3 {
+  margin: 34px 0 0;
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.prose h3 + * {
+  margin-top: 10px;
+}
+
+.prose a {
+  text-decoration-color: #6b6d76;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.prose a:hover {
+  color: var(--ink);
+  text-decoration-color: currentColor;
+}
+
+.prose strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.prose :is(ul, ol) {
+  padding-left: 22px;
+}
+
+.prose li + li {
+  margin-top: 8px;
+}
+
+.prose li::marker {
+  color: var(--muted);
+}
+
+.prose :not(pre) > code {
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--raised);
+  color: var(--ink);
+  font-size: 0.88em;
+  overflow-wrap: anywhere;
+}
+
+.prose .code {
+  position: relative;
+}
+
+.prose pre {
+  margin-block: 0;
+  padding: 18px 20px;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  font-size: 14.5px;
+  line-height: 1.7;
+}
+
+.prose .code button {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  min-height: 40px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--raised);
+  color: var(--soft);
+  font-size: 14px;
+}
+
+.prose .code button:hover {
+  background: #26272b;
+  color: var(--ink);
+}
+
+/* A quote is something to say to an agent, and looks as it does in the app. */
+.prose blockquote {
+  width: fit-content;
+  max-width: 34em;
+  margin-inline: 0;
+  padding: 12px 18px;
+  border-radius: 18px;
+  background: #1b2530;
+  color: var(--ink);
+}
+
+/* One that begins in bold is a warning to read before going on. */
+.prose blockquote:has(> p > strong:first-child) {
+  width: auto;
+  max-width: none;
+  padding: 16px 20px;
+  border-radius: 12px;
+  background: #1c1709;
+  color: #f3e3b4;
+}
+
+.prose blockquote strong {
+  color: var(--amber);
+}
+
+.prose table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.prose :is(th, td) {
+  padding: 11px 20px 11px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.prose th {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.prose td:first-child {
+  color: var(--ink);
+}
+
+@media (max-width: 560px) {
+  .prose table {
+    display: block;
+    overflow-x: auto;
+  }
+
+  .prose td {
+    min-width: 9em;
+  }
+}

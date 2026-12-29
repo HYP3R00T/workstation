@@ -1,9 +1,9 @@
 // Makes the desktop app's file: Electron without what the app has no use for, the app's code, and `part.json`, in one
-// `.tar.gz` with its checksum beside it, as docs/designs/parts.md says.
+// `.tar.gz` with its checksum beside it, as docs/develop/parts.md says.
 //
 //   node apps/desktop/scripts/pack.ts --to <folder> [--core <package.tar.gz> [--core-url <address>]]
 //
-// With `--dev` it is the app of Workstation Dev (apps/core/src/dev/window.ts), with a name and an icon of its own, and only its
+// With `--dev` it is the app of Workstation Dev (apps/core/src/install/dev/window.ts), with a name and an icon of its own, and only its
 // folder is made.
 //
 // With `--core` it is the download for a computer without Workstation: the same app, with the address and the checksum
@@ -91,8 +91,9 @@ async function make(folder: string): Promise<void> {
   for (const [name, from, platform] of [
     ["main", "src/main.ts", "node"],
     ["preload", "src/preload.ts", "browser"],
-    ["screen", "src/screen/screen.ts", "browser"],
+    ["screen", "src/first-screen/screen.ts", "browser"],
     ["find", "src/find/find.ts", "browser"],
+    ["in-each-frame", "src/scrolling/in-each-frame.ts", "browser"],
   ] as const)
     await build({
       input: join(HERE, from),
@@ -101,18 +102,22 @@ async function make(folder: string): Promise<void> {
       logLevel: "warn",
       output: {
         file: join(app, `${name}.js`),
-        format: name === "screen" || name === "find" ? "iife" : "cjs",
+        format: name === "main" || name === "preload" ? "cjs" : "iife",
         minify: { compress: true, mangle: false },
       },
     });
   for (const name of [
-    ...["src/screen/screen.html", "src/screen/screen.css"],
+    ...["src/first-screen/screen.html", "src/first-screen/screen.css"],
     ...["src/find/find.html", "src/find/find.css"],
   ])
     cpSync(join(HERE, name), join(app, basename(name)));
   cpSync(join(HERE, "assets"), app, { recursive: true });
   if (values.dev) renameSync(join(app, "icon-dev.png"), join(app, "icon.png"));
   else rmSync(join(app, "icon-dev.png"));
+  cpSync(
+    join(HERE, "scripts", "apparmor-profile"),
+    join(folder, "resources", "apparmor-profile"),
+  );
   writeFileSync(
     join(app, "package.json"),
     JSON.stringify({

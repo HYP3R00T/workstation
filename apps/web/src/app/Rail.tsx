@@ -4,10 +4,10 @@ import { cn, Hint } from "@workstation/ui";
 import { HomeIcon, LayoutGridIcon, SettingsIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useShortcut } from "@/commands/CommandProvider.tsx";
-import { readPreferences } from "@/features/preferences/ahead.ts";
-import { prepareFrame } from "@/features/studios/spare.ts";
-import { ahead } from "@/lib/ahead.ts";
-import { useShell } from "@/state/shell.ts";
+import { prepareFrame } from "@/features/apps/studios/spare-frame.ts";
+import { readPreferences } from "@/features/settings/preferences/pages-ahead.ts";
+import { ahead } from "@/lib/read-ahead.ts";
+import { useShell } from "@/state/window/shell.ts";
 
 export function Rail({
   needsYou,

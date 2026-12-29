@@ -2,7 +2,7 @@
 // a sign-in that has none.
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { RunRecord } from "../storage/run-record.ts";
+import { RunRecord } from "../base/storage/run-record.ts";
 import { type Api, type Call, routeList } from "./router.ts";
 import { conversationsRoutes } from "./routes/conversations.ts";
 import { machineRoutes } from "./routes/machine.ts";

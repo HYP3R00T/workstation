@@ -1,10 +1,10 @@
 // What single projects and studios may use of this computer. The whole computer's numbers are settings.
 import { SetOwnLimit } from "@workstation/protocol";
-import { signedInAs } from "../../auth/auth.ts";
-import { changed } from "../../conversation/host/recording.ts";
-import { room } from "../../fence/room.ts";
-import type { Kind } from "../../fence/shares.ts";
-import { messageOf, RequestError } from "../../shared/errors.ts";
+import { messageOf, RequestError } from "../../base/shared/errors.ts";
+import { changed } from "../../conversation/runs/recording.ts";
+import { signedInAs } from "../../safety/auth/auth.ts";
+import { room } from "../../safety/fence/room.ts";
+import type { Kind } from "../../safety/fence/shares.ts";
 import type { Api, Call } from "../router.ts";
 
 export function limitsRoutes({ on, options, projectOf }: Api): void {

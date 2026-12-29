@@ -1,0 +1,93 @@
+// What a session (session.ts) answers Claude Code's hooks and its question for tools with, where that needs nothing it keeps.
+import type { Tool } from "../../engine/ai.ts";
+import {
+  allowed,
+  type HookSays,
+  type McpTool,
+  parsedOr,
+  refused,
+} from "./door.ts";
+import type { Guard } from "./guard.ts";
+import { doneThere, OWN_SERVER, switchOf } from "./names.ts";
+import { notForHelpers } from "./notes.ts";
+
+/** Whether a helper may take a step. */
+export async function helperMay(
+  guard: Guard,
+  /** What is on for helpers. */
+  helpers: ReadonlySet<string>,
+  tool: string,
+  input: Record<string, unknown>,
+  helper = "",
+): Promise<HookSays> {
+  if (tool.startsWith(`mcp__${OWN_SERVER}__`))
+    return refused(
+      "A helper cannot use Workstation's own tools. Say in your report what should be done with it.",
+    );
+  const by = switchOf(tool);
+  const has = by === undefined || helpers.has(by) || guard.leads(helper, by);
+  if (!has) return refused(notForHelpers(tool));
+  try {
+    const why = await guard.helperStep(tool, input);
+    return why === undefined
+      ? allowed(await guard.prepare(tool, input))
+      : refused(why);
+  } catch (error) {
+    return refused(error instanceof Error ? error.message : String(error));
+  }
+}
+
+/** A result on its way to the model: without secrets, and with what Workstation has to say about it. */
+export function resultSays(
+  guard: Guard,
+  event: string,
+  tool: string,
+  input: Record<string, unknown>,
+  response: unknown,
+): { says: HookSays; remark: string | undefined } {
+  const text = JSON.stringify(response) ?? "";
+  const hidden = guard.mask(text);
+  const remark = guard.remark(tool, input, text);
+  const says: Record<string, unknown> = {
+    ...(remark === undefined ? {} : { additionalContext: remark }),
+    // A failure's text cannot be replaced: reach.ts sees to it that a command given secrets does not fail.
+    ...(hidden === text || event !== "PostToolUse"
+      ? {}
+      : { updatedToolOutput: parsedOr(hidden) }),
+  };
+  return {
+    remark,
+    says:
+      Object.keys(says).length === 0
+        ? {}
+        : { hookSpecificOutput: { hookEventName: event, ...says } },
+  };
+}
+
+/** Workstation's tools as its MCP server lists them. */
+export function toolsFor(
+  tools: readonly Tool[],
+  threads: boolean,
+  guard: Guard,
+): McpTool[] {
+  return tools
+    .filter(({ name }) => !doneThere(name, threads))
+    .map(({ name, description, parameters }) => ({
+      name,
+      description,
+      inputSchema: parameters,
+      ...(guard.rare(name) ? {} : { _meta: { "anthropic/alwaysLoad": true } }),
+    }));
+}
+
+/** The end of a round of steps, with this said to it first. */
+export function goesOnWith(text: string): HookSays {
+  return text === ""
+    ? {}
+    : {
+        hookSpecificOutput: {
+          hookEventName: "PostToolBatch",
+          additionalContext: text,
+        },
+      };
+}

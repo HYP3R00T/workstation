@@ -1,4 +1,4 @@
-// Icon-first (docs/designs/ui-conventions.md): a button that shows only an icon must say what it does, with an
+// Icon-first (docs/develop/ui-conventions.md): a button that shows only an icon must say what it does, with an
 // aria-label (IconButton and the message box's BoxButton take a required label and add the tooltip). This scan
 // fails on an icon-sized button whose opening tag has no aria-label.
 import assert from "node:assert/strict";
@@ -25,10 +25,10 @@ async function sources(dir: string): Promise<string[]> {
   return found;
 }
 
-/** The opening tags of `<Button`, `<InputGroupButton` and `<SidebarMenuButton` elements, with their line. */
+/** The opening tags of `<Button` and `<InputGroupButton` elements, with their line. */
 function openingTags(text: string): { tag: string; line: number }[] {
   const tags: { tag: string; line: number }[] = [];
-  const start = /<(Button|InputGroupButton|SidebarMenuButton)\b/g;
+  const start = /<(Button|InputGroupButton)\b/g;
   for (let match = start.exec(text); match !== null; match = start.exec(text)) {
     let depth = 0;
     let end = match.index;

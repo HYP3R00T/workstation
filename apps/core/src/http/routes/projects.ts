@@ -10,8 +10,8 @@ import {
   UpdateProject,
   UpdateSection,
 } from "@workstation/protocol";
-import { signedInAs } from "../../auth/auth.ts";
-import { changed } from "../../conversation/host/recording.ts";
+import { changed } from "../../conversation/runs/recording.ts";
+import { signedInAs } from "../../safety/auth/auth.ts";
 import { type Api, created } from "../router.ts";
 
 export function projectsRoutes({ on, options }: Api): void {

@@ -3,7 +3,7 @@
 import {
   BACKGROUND_CONTEXT,
   type Context,
-} from "../../engine/chord-context.ts";
+} from "../../models/engine/chord-context.ts";
 import type { HostEnv } from "./env.ts";
 import type { HostParts } from "./parts.ts";
 import type { WorkspaceStore } from "./store.ts";

@@ -1,18 +1,19 @@
 {
   "name": "@workstation/protocol",
-  "version": "0.0.0",
+  "version": "0.2.0-dev.15",
   "private": true,
   "description": "Messages between Core and its clients, as Zod schemas",
   "license": "MIT",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./in-page": "./src/in-page.js",
-    "./in-page-pick": "./src/in-page-pick.js",
-    "./limit-steps": "./src/limit-steps.ts",
+    "./fence-help": "./src/computer/fence-help.ts",
+    "./in-page": "./src/in-page/in-page.js",
+    "./in-page-pick": "./src/in-page/in-page-pick.js",
+    "./limit-steps": "./src/computer/limit-steps.ts",
     "./names": "./src/names.ts",
-    "./settings": "./src/settings.ts",
-    "./themes": "./src/themes.ts"
+    "./settings": "./src/settings/index.ts",
+    "./themes": "./src/settings/themes.ts"
   },
   "scripts": {
     "typecheck": "tsc"
@@ -25,8 +26,8 @@
     "typescript": "catalog:"
   },
   "sideEffects": [
-    "./src/in-page.js",
-    "./src/in-page-pick.js"
+    "./src/in-page/in-page.js",
+    "./src/in-page/in-page-pick.js"
   ],
   "files": [
     "src"

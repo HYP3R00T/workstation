@@ -2,18 +2,18 @@
 // follow, read at every use so a change applies from the next answer.
 import type { ModelRef } from "@workstation/protocol";
 import type { AdminMode } from "@workstation/protocol/settings";
-import type { ClaudeCode } from "../claude-code/claude-code.ts";
-import type { Mode } from "../claude-code/mode.ts";
-import type { PlanWatch } from "../claude-code/plan-watch.ts";
-import type { Models } from "../engine/ai.ts";
-import type { Logger } from "../logging/logger.ts";
-import type { BackgroundChoice } from "../providers/background.ts";
-import type { ExtraModelChoice } from "../providers/extra-models.ts";
-import type { SecretStore } from "../secrets/store.ts";
-import type { StudioRoots } from "../shared/studio-roots.ts";
-import type { Spending } from "../usage/spending.ts";
-import type { ActivityLog } from "./activity-log.ts";
-import type { ExtraSettings } from "./harness-settings.ts";
+import type { Logger } from "../base/logging/logger.ts";
+import type { SecretStore } from "../base/secrets/store.ts";
+import type { StudioRoots } from "../base/shared/studio-roots.ts";
+import type { ActivityLog } from "../base/storage/activity-log.ts";
+import type { PlanWatch } from "../models/claude-code/accounts/plan-watch.ts";
+import type { ClaudeCode } from "../models/claude-code/claude-code.ts";
+import type { Mode } from "../models/claude-code/mode.ts";
+import type { Models } from "../models/engine/ai.ts";
+import type { BackgroundChoice } from "../models/providers/background.ts";
+import type { ExtraModelChoice } from "../models/providers/extra-models.ts";
+import type { Spending } from "../models/usage/spending.ts";
+import type { ExtraSettings } from "./host/harness-settings.ts";
 
 /** Run settings every conversation follows unless it sets its own: the machine's Preferences, read at each use. */
 export type RunDefaults = {
@@ -57,7 +57,7 @@ export const NO_WORKER_LIMITS: WorkerLimits = {
   tokens: 0,
 };
 
-/** What an agent is held to without being told, see host/habits.ts. */
+/** What an agent is held to without being told, see learning/habits.ts. */
 export type HabitSwitches = {
   promises: boolean;
   corrections: boolean;
@@ -98,7 +98,7 @@ export type ConversationOptions = {
   commandsPath?: string;
   /** The owner's folder was used on another computer, never on this one: Athena is told to check its setup/. */
   newComputer?: boolean;
-  /** Every provider and its auth; see providers.ts. */
+  /** Every provider and its auth; see models/providers/host.ts. */
   models: Models;
   /** The model a new conversation starts with. */
   defaultModel: ModelRef;

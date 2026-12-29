@@ -1,4 +1,4 @@
-// Core listening on its ports, and the origins that go with them (shared/address.ts).
+// Core listening on its ports, and the origins that go with them (base/shared/address.ts).
 import {
   createServer,
   type IncomingMessage,
@@ -6,7 +6,7 @@ import {
   type ServerResponse,
 } from "node:http";
 import type { AddressInfo } from "node:net";
-import { HOST, NAMES, originAt } from "../shared/address.ts";
+import { HOST, NAMES, originAt } from "../base/shared/address.ts";
 import { serveSockets } from "./web-socket.ts";
 
 type Handler = (req: IncomingMessage, res: ServerResponse) => Promise<void>;
@@ -19,6 +19,7 @@ export class Address {
   #pagePort: number | undefined;
   readonly #page: string | undefined;
   #ports: number[] = [];
+  #turning: Promise<void> = Promise.resolve();
 
   /** `page` is where the page is when it is not at Core's first port. */
   constructor(page?: string) {
@@ -56,17 +57,27 @@ export class Address {
     await this.#open(port);
   }
 
-  /** Opens or closes the page's own port, if it has one, and ends every open line: whoever may comes back. */
-  async showPage(on: boolean, port = this.#pagePort): Promise<void> {
+  /** Opens or closes the page's own port, if it has one. Says why when it cannot open. */
+  showPage(on: boolean, port = this.#pagePort): Promise<void> {
     this.#pagePort = port;
-    const open = this.#servers.splice(1);
-    this.#ports = this.#ports.slice(0, 1);
+    // One after another: a switch that is turned twice in a row ends as it was turned last.
+    const turned = this.#turning.then(async () => {
+      if (!on) {
+        this.#ports = this.#ports.slice(0, 1);
+        await end(this.#servers.splice(1));
+      } else if (port !== undefined && this.#servers.length === 1)
+        await this.#open(port);
+    });
+    this.#turning = turned.catch(() => {});
+    return turned;
+  }
+
+  /** Ends every open line: whoever may comes back. */
+  endLines(): void {
     for (const { http, closeSockets } of this.#servers) {
       closeSockets();
       http.closeAllConnections();
     }
-    await end(open);
-    if (on && port !== undefined) await this.#open(port);
   }
 
   async #open(port: number): Promise<void> {

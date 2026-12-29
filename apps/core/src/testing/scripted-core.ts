@@ -5,8 +5,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Item, Workspace } from "@workstation/protocol";
+import { silentLogger } from "../base/logging/logger.ts";
 import { type CoreOptions, type RunningCore, startCore } from "../core.ts";
-import { silentLogger } from "../logging/logger.ts";
 import { allItems, client, signIn, until } from "./helpers.ts";
 
 export type ScriptedCore = {

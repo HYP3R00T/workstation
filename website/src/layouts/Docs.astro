@@ -1,0 +1,177 @@
+---
+// A page of the documentation: the menu, the page, and what is on it.
+import type { MarkdownHeading } from "astro";
+import Menu from "../components/Menu.astro";
+import Search from "../components/Search.astro";
+import Page from "./Page.astro";
+
+interface Props {
+  title: string;
+  description: string;
+  headings?: MarkdownHeading[];
+}
+
+const { title, description, headings = [] } = Astro.props;
+const sections = headings.filter(({ depth }) => depth === 2);
+---
+
+<Page title={`${title} | Workstation`} description={description}>
+  <Search slot="bar" />
+  <div class="wrap docs">
+    <aside class="side"><Menu /></aside>
+    <details class="fold">
+      <summary>All pages</summary>
+      <Menu />
+    </details>
+    <main>
+      <h1>{title}</h1>
+      <p class="about">{description}</p>
+      <slot />
+    </main>
+    <aside class="here">
+      {
+        sections.length > 1 && (
+          <nav aria-label="On this page" data-here>
+            <h2>On this page</h2>
+            <ul>
+              {sections.map(({ slug, text }) => (
+                <li>
+                  <a href={`#${slug}`}>{text}</a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )
+      }
+    </aside>
+  </div>
+</Page>
+
+<script>
+  import "../lib/docs-page.ts";
+</script>
+
+<style>
+  .docs {
+    display: grid;
+    grid-template-columns: 216px minmax(0, 740px) minmax(0, 1fr);
+    justify-content: space-between;
+    gap: clamp(32px, 5vw, 84px);
+    padding-top: 44px;
+    padding-bottom: 120px;
+  }
+
+  aside {
+    position: sticky;
+    top: calc(var(--bar) + 1px);
+    align-self: start;
+    font-size: 15px;
+  }
+
+  .side {
+    max-height: calc(100svh - var(--bar) - 1px);
+    margin: -28px -14px 0;
+    padding: 28px 14px;
+    overflow-y: auto;
+    scrollbar-color: var(--line) transparent;
+    scrollbar-width: thin;
+  }
+
+  .here {
+    justify-self: end;
+    width: min(100%, 200px);
+    padding-top: 28px;
+  }
+
+  .here h2 {
+    margin-bottom: 6px;
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: 0;
+    line-height: 1.6;
+  }
+
+  .here ul {
+    list-style: none;
+  }
+
+  .here a {
+    display: block;
+    padding-block: 5px;
+    color: var(--muted);
+    line-height: 1.4;
+    text-decoration: none;
+    transition: color 0.2s;
+  }
+
+  .here a:hover,
+  .here a[aria-current] {
+    color: var(--ink);
+  }
+
+  .fold {
+    display: none;
+  }
+
+  main {
+    view-transition-name: page;
+  }
+
+  h1 {
+    font-size: clamp(38px, 4.4vw, 60px);
+    letter-spacing: -0.05em;
+  }
+
+  .about {
+    margin-top: 18px;
+    color: var(--soft);
+    font-size: 20px;
+    line-height: 1.5;
+  }
+
+  @media (max-width: 1160px) {
+    .docs {
+      grid-template-columns: 200px minmax(0, 1fr);
+    }
+
+    .here {
+      display: none;
+    }
+  }
+
+  @media (max-width: 820px) {
+    .docs {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 26px;
+      padding-top: 20px;
+    }
+
+    .side {
+      display: none;
+    }
+
+    .fold {
+      display: block;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--panel);
+    }
+
+    summary {
+      padding: 11px 16px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .fold[open] {
+      padding-bottom: 6px;
+    }
+
+    .fold :global(nav) {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      padding: 4px 16px;
+      font-size: 15px;
+    }
+  }
+</style>

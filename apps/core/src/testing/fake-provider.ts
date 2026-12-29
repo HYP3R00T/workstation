@@ -1,11 +1,11 @@
 // A model provider for tests and browser checks, so sign-ins can be tried without a real provider.
+import { unwrap } from "../base/provenance/envelope.ts";
 import {
   type FauxResponseFactory,
   fauxAssistantMessage,
   fauxProvider,
   type Provider,
-} from "../engine/ai.ts";
-import { unwrap } from "../provenance/envelope.ts";
+} from "../models/engine/ai.ts";
 
 /**
  * A provider for tests that signs in like a real one, all inside the process: OAuth shows a sign-in page and asks

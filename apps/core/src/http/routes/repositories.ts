@@ -1,15 +1,18 @@
 // What git and GitHub say about the projects' folders.
 
 import type { ProjectRepositories } from "@workstation/protocol";
-import { branchChanges, branchDiff } from "../../files/branch-changes.ts";
+import { RequestError } from "../../base/shared/errors.ts";
+import {
+  branchChanges,
+  branchDiff,
+} from "../../computer/files/branch-changes.ts";
 import {
   gitActivity,
   githubItems,
   projectGitHub,
   pullsOf,
-} from "../../files/git-home.ts";
-import { repositorySummary } from "../../files/git-summary.ts";
-import { RequestError } from "../../shared/errors.ts";
+} from "../../computer/files/git-home.ts";
+import { repositorySummary } from "../../computer/files/git-summary.ts";
 import type { Api } from "../router.ts";
 
 export function repositoriesRoutes({ on, projectOf, options }: Api): void {

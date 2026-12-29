@@ -1,0 +1,122 @@
+---
+title: How it runs on Claude Code
+description: 'The installed Claude Code in pi''s place: its sign-in, its steps, what it may reach, and what happens after a crash.'
+order: 7
+---
+
+How to use it: [On Claude Code](../start/claude-code.md). This page is about how it is made.
+
+One setting says which program all agents run on: pi, with the providers the owner connects, or the Claude Code installed on the computer. The setting is for everything: Athena, projects, studios, schedules, titles. It has a switch at the top of Preferences › Models & providers, where the state of the installed Claude Code is too, and a menu at the start of the status bar, where the logo of the program in use stands without its name, which is in the tooltip. A running answer ends on the program it began on; the next message goes to the other.
+
+Whatever Claude Code does itself is left to it: its tools for files, commands and the web, its helpers, its summaries, its MCP servers and plugins. Workstation adds what it lacks: Athena, memory, personas, schedules, studios, cards, the fence, and work that goes on after a crash. Its memory, personas, skills and conversations are the same on either program, so the setting can be changed back and forth.
+
+## The sign-in
+
+Workstation starts the `claude` command as it is, the one the owner's terminal finds, with the sign-in it has. It never asks for that sign-in, reads it or keeps it, and it offers no sign-in to a Claude account of its own: in Models & providers, Anthropic takes an API key only. An older sign-in in Core's files is not used. Keep it so: Workstation runs an unmodified Claude Code that each person signed in to themselves, never offers a Claude sign-in or handles its tokens, and names no feature after Claude Code.
+
+When the owner's `claude` picks another account, the next message goes on there with the same conversation.
+
+## The logos
+
+Both programs are shown with their maker's own drawing, unchanged, and only to say which program is meant (`ProviderLogo.tsx`). Pi's comes from the [press kit](https://pi.dev/press-kit), Claude Code's from [its page](https://claude.com/product/claude-code).
+
+## Several accounts
+
+The owner can add Claude accounts of their own besides the one their `claude` has, in Preferences › Models & providers, and choose which one answers in a menu of the status bar, beside the one for the program. It is switched only there. Each added account is a configuration folder of Claude Code's (`CLAUDE_CONFIG_DIR`, which its documentation has for this) in `~/.workstation/claude-accounts`, and `claude auth login` signs in to it in the terminal panel. Workstation makes the folder, starts that command and names the folder when it starts Claude Code. It never reads the sign-in (`accounts.ts`, `program.ts`).
+
+- **Not `claude setup-token`.** It prints a token that lasts a year, for Workstation to keep and hand on, which it must not do. Such a token may also only ask models, so the plan's use could not be looked up on request.
+- **A name for each**, such as a client's, is Workstation's own and kept in `names.json` beside the folders. It shows wherever the account does, and in the status bar once there are two or it has a name; one without a name is "Account 1", "Account 2" and so on. The email shows only in Preferences, after a press of the eye, so that a shared screen gives nothing away.
+- **What is used of each plan** is in the status bar and on the Usage page. In the status bar a bar beside the account in use shows the limit that is closest to full, amber from the share at which Workstation switches, and the menu there has the 5 hours and the 7 days of every account with when they reset. On pi neither is there. The account in use tells it whenever a model's response changed it, also in the middle of an answer and for Core's own small questions, and the page shows it at once. What is used elsewhere, as in a terminal or on claude.ai, shows with the next response here. Another one is asked only on a press of its button there or when the menu opens, unless it was within five minutes (`plan-use.ts`): Claude Code is started in that account's folder and asked `get_usage`, the same as its `/usage`. No model answers, so it costs nothing. Anthropic calls that message experimental, so look at it at an update.
+- **Switching** counts from the next message; a running answer ends on the account it began on. The conversation goes on with the same saved session, which stays in the folder it began in. An account nobody is signed in to is refused before the session is touched.
+- **Workstation switches at a share of the plan**, 90% unless the owner sets 95% or switches by hand alone (`claudeCode.switchAt`, `plan-watch.ts`). When the 5 hours or the week of the account in use come to it, the other signed-in accounts are asked what is used of theirs, and the one with the most room answers from the next message on. The same happens when the limit itself is reached; Retry then goes on with the stopped answer. Where no other has room, nothing changes. An account the owner just chose by hand is not left for what was used of it before. Agents cannot switch.
+- **It is said once** in the app or by the computer, as the notification settings have it, also with one account and where nothing was switched (`planNews` in the workspace, `PlanNews.tsx`).
+- **What is used is kept apart** for each account. An answer that still runs after a switch counts for the account it began on.
+- **Connections and plugins** are those of the owner's own `claude`, whichever account answers. A server that Claude Code signed in to itself may need that again on an added account.
+- **All are alike**: each can be signed out of and removed, also the one in use, after which another one that is signed in answers. Removing the owner's own signs their terminal's `claude` out too, which the question before it says; it is back in the list once somebody signs in there. An added one's folder stays, for the conversations saved in it. Workstation Dev cannot sign the owner's own out.
+
+The owner's settings of Claude Code are left out (`--setting-sources ""`), and so is its memory, because Workstation brings its own. Its MCP servers, its plugins and the hooks in its settings are named at the start instead, and so are Workstation's own skills. How each kind of ability works here is in [Abilities](abilities.md).
+
+## Connections
+
+What Claude Code reaches is its own: MCP servers, the connectors of the Claude account, and plugins. Workstation shows them, switches them, adds to them and starts their sign-ins (`connections.ts`), and keeps no copy. They are at one of two levels: the computer's or a project's. A project's Lead has none of its own.
+
+| Level         | For                       | Where Claude Code keeps it                              |
+| ------------- | ------------------------- | ------------------------------------------------------- |
+| This computer | Every project             | Its `user` scope                                        |
+| One project   | That project's agents     | Its `local` scope, under the project's main folder      |
+
+- **Its own sign-in.** Claude Code keeps a sign-in by the server's name and address, not by its folder. So a server added for one project gets the project's name after its own, such as `gmail-shop`, and two projects can be in two Gmail accounts. Two projects in the same repository share what is kept for it.
+- **The Claude account's connectors** have one sign-in for the whole account. A project can switch one off, but not give it another account. For a Gmail of its own a project needs a server added for it, with an app that the owner registers at Google.
+- **A switch in a project** goes over the computer's, as with tools, and is saved in the same place, as `connection:<name>` and `plugin:<id>`. What is off is not offered to the model (`--disallowedTools`), or, for a plugin, not started. A plugin is always installed for the computer; added for one project, it is switched off for the others.
+- **A project's own takes the place of the computer's** for the same service there ([Abilities](abilities.md#mcp-servers)).
+- **Adding** takes the install command that a service shows. Core reads it (`add-command.ts`) and accepts `claude mcp add`, `claude mcp add-json`, `claude plugin install` and `claude plugin marketplace add`, with the options it knows. The owner sees what it adds, from where and for whom, with keys hidden, and presses Add. It never goes through a shell, and a configuration goes to Claude Code on standard input, so that no key is in the list of processes.
+- **Preferences › MCPs lists all there are**, also those that wait for a sign-in, with a button for it, and those of plugins under their own heading. What a plugin brings is there as soon as the plugin is.
+- **Can use and a project's page show only what is connected**. What was never signed in to waits in the dialog that connects, under the level it is at. One that was ready before and lost its sign-in stays in the list until it is switched off, and so does one the owner added that does not start. Core remembers only the names that were once ready (`once-ready.ts`).
+- **State and sign-in** come from control messages to a Claude Code that is started for them alone (`probe.ts`), the same that Anthropic's Agent SDK sends: `mcp_status` and `mcp_authenticate`. No model is asked, so it costs nothing. Claude Code itself waits for the browser and keeps the sign-in. Look at both messages at an update.
+- **Three kinds of sign-in** (`sign-ins.ts`). For a server of its own or a plugin's, Claude Code gives a page, waits for the browser on a local port and keeps the sign-in. A connector of the Claude account is signed in to on claude.ai, which tells nobody here, so the list is asked again when the owner is back in the window. A service that lets in only registered apps, as GitHub's and Asana's do, needs a client ID or token of the owner's, added under Connect; the row says so.
+- **Only the owner** may do any of this: the routes are refused to programs and agents.
+- **In Workstation Dev** the lists and switches work, and so do sign-ins to the Claude account's connectors. Claude Code's own files are read-only there, so nothing can be added, and other sign-ins are refused before a page opens, unless a Claude account added in Dev is in use, whose folder is Dev's own.
+
+## How a conversation runs
+
+Claude Code is a provider to pi (`models/claude-code/claude-code.ts`), so Durable keeps the conversation as it does for any model, and the rest of Workstation sees no difference.
+
+- **One process for each conversation** (`session.ts`), started at a message and ended after ten quiet minutes. A quiet process costs no tokens. The next message goes on with the session Claude Code saved.
+- **Its steps are Durable's tool calls**, under Workstation's names (`names.ts`). Before a step, Claude Code asks Core through a hook and waits. Durable's own machinery decides: switches, the owner's hooks, cards. Then Claude Code takes the step, and Durable records what came of it (`extension.ts`).
+- **Workstation's own tools** are an MCP server in Core (`door.ts`), open only to that process, with a word that only it has. Tools that are rarely used are named and loaded when needed, so the context figure in a conversation's setup does not count them.
+- **At the end of a round of steps** Claude Code waits until Durable goes on, so a message written meanwhile, or a changed instruction, goes along.
+- **A steer moves a long step to the background** (`under-way.ts`), as Ctrl+B does in a terminal, so the agent reads it within a second and the step goes on. It takes Claude Code some three seconds to name a step that can be moved, and nothing can be moved while the model thinks or writes: then the message waits for the next step. Claude Code would begin a turn of its own when such a step ends, where nobody listens. The hook `UserPromptSubmit` keeps it from that, and the end is told to the conversation as a message. The agent cannot start anything in the background by itself.
+- **A Lead and Athena have none of Claude Code's helpers**. Their `agent` is Workstation's own, as on pi, so each task gets a thread of its own that the owner can open and write in (`agents.md`). `ops.handsOut` says who they are, and `doneThere` in `names.ts` what they then lack.
+- **What a helper of any other conversation does can be read** while it works and afterwards. Claude Code saves its steps in a file beside the session, and `helper-view.ts` reads that for `GET /api/conversations/:id/helpers/:helper`. The Activity panel shows it when its step is pressed. What a steer moved to the background is in `ConversationInfo.helpers`: chips above the message box, each with a stop. More goes to it with SendMessage, only by the id of one that was started there, because a name could reach the owner's own sessions.
+- **What is cut off is told of.** When Core or Claude Code ends, what runs behind the turn ends too. `saved.ts` keeps what that was, and the conversation is woken with it when Core is back, or at once when Claude Code ended by itself. An agent goes on from where it was when it is told more. The owner's Stop on an answer also ends its helpers, because the process ends. A Lead's threads go on.
+- **A session with something behind it is not started again** for a changed note, agent or tool, only for another account, folder or model, and then it is told what was cut off.
+- **A tool that is switched on** during a turn is there for the next step. One that Claude Code was not started with, it cannot get while it runs: Core ends it after the round and goes on with the saved session.
+- **Instructions** are the ones pi gets, plus a short note on names. A changed paragraph is told as a note, so that the cached beginning stays. Only when something was taken away does a session get its instructions anew.
+- **Core's small questions**, such as a title, are a process each, without tools and with nothing saved (`one-shot.ts`).
+
+## Reach
+
+Claude Code itself runs outside the fence, as the program the owner installed. What an agent does with it does not:
+
+- Its commands run in the fence: Core puts the fence's own command in place of the one Claude Code was about to run.
+- The files it reads and writes are checked first, and a refusal names `ask_to_change`. The check comes before the step, so a link that changes in between is not caught, as it is with Core's own file tools.
+- Its helpers take the same way, and cannot use Workstation's own tools. Of Claude Code's own they have what a worker has on pi. Claude Code has one list of tools for both, so the check before a step tells them apart.
+- Its settings and sign-in, `~/.claude`, `~/.claude.json` and the other accounts' folders, cannot be changed by an agent.
+- Its MCP servers, plugins and hooks run as they do in Claude Code: outside the fence, since the owner put them there. A hook in its settings cannot rewrite a step; one of a plugin can ([Abilities](abilities.md#hooks)).
+- Workstation's own skills are given to it without what would start a program outside the fence ([Abilities](abilities.md#skills)).
+
+Secrets are in a command's environment and are taken out of what the model reads, as on pi.
+
+## Agents by name
+
+The agents switched on for a conversation are helpers Claude Code can start (`conversation/claude-code/claude-agents.ts`), so `#name` with `mode: ask`, a skill that names an agent, and a choice from its description all run that agent. They are given in a file at the start (`--agents`), and Claude Code lists them with its Agent tool.
+
+- **Its own instructions.** Those of a worker in the same place, playing the role in its file, as on pi. Memory and the project's status are left out: they would go stale in a file that is read once. It starts fresh, with only the task it is given.
+- **Its tools** are those its file names, as far as a helper has them here. One that is missing is named in its instructions, for its report. Without `tools:` it has what every helper has. One that names `Agent` may start others, where the conversation itself may. On pi a helper never starts others.
+- **Its model and effort** are those of its file. A model Claude Code does not offer means the conversation's, as on pi. The skills in its file are in its instructions from the start.
+- **An agent that cannot run**, because its file names only tools a helper does not have, is refused with the reason: at `#name` before the message is sent, else in the step.
+- **A new or changed agent** counts from the next message, for which Claude Code is started again with the saved session. One made during a turn is there for the next step.
+
+## When something ends
+
+Workstation keeps which steps were let go and when (`saved.ts`), and Claude Code keeps what came of each in its own transcript.
+
+- **Core ends or crashes during a step.** Claude Code finishes that one step, writes down its result, finds nobody to ask, and ends. When Core is back it waits for that process, reads the result, and goes on. The step is not run again. A step without a result is told as cut off: look before doing it again.
+- **A question waits.** The card stays, and its answer is told when it comes.
+- **The saved session is gone**, or cannot be continued. A new one begins with a short account: Claude Code's last summary, what was said since, and the way to search for the rest. It is never the whole conversation. About 40,000 characters are the most.
+- **Another model answered in between**, after the setting was changed. The session is told what was said meanwhile, in the same way.
+
+## What is different on Claude Code
+
+- Preferences, project settings and the search show only what does something on the program in use. The rest is left out whole, not greyed out, and keeps its value for when the program is changed back. A setting names its program in its declaration (`runsOn` in `packages/protocol/src/settings/definition.ts`).
+- Models & providers has Claude Code's program, accounts and plan in place of pi's accounts and models. The background model, the model for summaries and retries are there for both ([Preferences](preferences.md)). Retries are Core's, after Claude Code gave up on its own. The limits in dollars show only where a key pays: for Claude Code without a plan, or for pictures.
+- Making pictures, sound and video still uses the providers connected for pi.
+- Code mode and Workstation's own summaries are not there. Claude Code summarizes by itself, by its own limit unless the owner picks one: then Context limit, a setting apart from pi's (`claudeCode.contextLimit`), becomes its `autoCompactWindow`. The switch for automatic summaries, also a project's or a conversation's own, is its `autoCompactEnabled`. It summarizes about 33,000 tokens before the limit, and takes no notice of one below 100,000. In 2.1.358 its own is 400,000 for all four models, though each has a window of a million; `claude -p --model <id> /context` shows it (at an update, check `CLAUDE_USUAL_CONTEXT`). It has nothing for Summarize at or for summarizing ahead. A summary asked for with `/compact` is Core's: the model chosen for summaries writes it, and the recent messages are kept word for word as on pi.
+- Its helpers are its own, also those that run as one of the owner's agents: they take no worktree, and have no limits on their number, time or tokens. A project's Lead is told nothing of those.
+- It thinks at low or more: there is no level below, and none of its models can be told not to think.
+- A helper has no conversation of its own to write in. What it does can be read, by pressing its step.
+- Limits in dollars count paid keys and not the plan. The plan has a limit of its own, **Subscriptions, without you**: at that share, work without the owner waits (`#planReached` in `models/usage/spending.ts`). How much is used is what Claude Code says with its answers.
+
+## At an update of Claude Code
+
+Check that the control message `background_tasks` still moves a step, that `stop_task` ends one, that an agent's `task_started` has `is_backgrounded` and `task_type`, that SendMessage takes the agentId and wakes an agent that ended, that a turn kept from it by `UserPromptSubmit` still ends with a `result` of no turns, also for what it asks after as a session goes on (`unfinished_at_resume`), and that the note on that begins with `<task-notification>`. Check that a skill of Workstation's still runs (`$name`, `own-skills.ts`), that its front matter has no new field that starts a program, the names and arguments of its tools (`names.ts`), the hooks `PreToolUse`, `PostToolUse` and `PostToolBatch` with `updatedInput` and `updatedToolOutput`, the shape of its transcript (`transcript.ts`), the flags in `launch.ts`, the fields of `--agents` (`helpers.ts`), and its settings `autoCompactEnabled` and `autoCompactWindow`. `--bare` ignores the plan's sign-in, so it must not be used, also when it becomes usual for `-p`.

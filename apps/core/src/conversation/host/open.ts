@@ -1,11 +1,18 @@
 // Opens what the host runs on: the tools, Durable over its SQLite file, and the workspace record in it.
 
-import { agentDefs } from "../../agents/use.ts";
+import { agentDefs } from "../../agent/agents/use.ts";
+import { skillsExtension } from "../../agent/skills/skills.ts";
+import type { ToolCatalog } from "../../agent/tools/catalog.ts";
+import { Commands } from "../../agent/tools/command/process.ts";
+import { createToolCatalog } from "../../agent/tools/groups.ts";
+import type { SecretStore } from "../../base/secrets/store.ts";
+import { given } from "../../base/shared/given.ts";
+import { movedPaths } from "../../base/storage/layout.ts";
 import {
   claudeExtension,
   claudeStepGroup,
-} from "../../claude-code/extension.ts";
-import { CodemodeSandbox } from "../../engine/codemode-sandbox.ts";
+} from "../../models/claude-code/session/extension.ts";
+import { CodemodeSandbox } from "../../models/engine/codemode-sandbox.ts";
 import {
   createRegistry,
   defineExtension,
@@ -13,38 +20,32 @@ import {
   hook,
   type Report,
   ToolTask,
-} from "../../engine/durable.ts";
-import { durableVersion } from "../../engine/durable-info.ts";
-import { createNodePiImages } from "../../engine/durable-pi-images.ts";
-import { openNodeSqliteStorage } from "../../engine/durable-sqlite.ts";
-import type { ImageProcessor } from "../../engine/durable-tools.ts";
-import { FencedEnv } from "../../engine/fenced-env.ts";
-import { longerCacheExtension } from "../../providers/longer-cache.ts";
-import { providerOptionsExtension } from "../../providers/provider-options.ts";
-import { createStubToolGroup } from "../../scripted/tools.ts";
-import type { SecretStore } from "../../secrets/store.ts";
-import { given } from "../../shared/given.ts";
-import { skillsExtension } from "../../skills/skills.ts";
-import { movedPaths } from "../../storage/layout.ts";
-import { createToolCatalog, type ToolCatalog } from "../../tools/catalog.ts";
-import { Commands } from "../../tools/command/process.ts";
+} from "../../models/engine/durable.ts";
+import { durableVersion } from "../../models/engine/durable-info.ts";
+import { createNodePiImages } from "../../models/engine/durable-pi-images.ts";
+import { openNodeSqliteStorage } from "../../models/engine/durable-sqlite.ts";
+import type { ImageProcessor } from "../../models/engine/durable-tools.ts";
+import { FencedEnv } from "../../models/engine/fenced-env.ts";
+import { longerCacheExtension } from "../../models/providers/longer-cache.ts";
+import { providerOptionsExtension } from "../../models/providers/provider-options.ts";
+import { createStubToolGroup } from "../../models/scripted/tools.ts";
+import { SIDE_LACKS } from "../abilities/tool-switches.ts";
+import { changePoints } from "../changes/changes.ts";
+import { claudeOps } from "../claude-code/claude-ops.ts";
+import { hookPoints } from "../hooks/hook-points.ts";
+import { habitPoints } from "../learning/habits.ts";
 import { type ConversationOptions, DEFAULT_RUN } from "../options.ts";
+import { recordPoints } from "../runs/recording.ts";
+import { withSummaryModel } from "../runs/summaries.ts";
+import { spendingPoints } from "../usage/spending.ts";
 import {
   fromStored,
   store,
   WorkspaceDoc,
   type WorkspaceState,
-} from "../workspace.ts";
-import { changePoints } from "./changes.ts";
-import { claudeOps } from "./claude-ops.ts";
-import { habitPoints } from "./habits.ts";
-import { hookPoints } from "./hook-points.ts";
+} from "../workspace/workspace.ts";
 import { context } from "./part.ts";
 import type { HostParts } from "./parts.ts";
-import { recordPoints } from "./recording.ts";
-import { spendingPoints } from "./spending.ts";
-import { withSummaryModel } from "./summaries.ts";
-import { SIDE_LACKS } from "./tool-switches.ts";
 
 /** The storage was written by a newer Pi Durable than this Core runs. Durable cannot read it, so Core stops. */
 export class StorageTooNew extends Error {
@@ -113,7 +114,7 @@ export async function openEngine(
             hook(ToolTask, {
               beforeTool: async (call, api) => {
                 if (!SIDE_LACKS.includes(call.name)) return undefined;
-                const block = await host()?.runs.refuseEdit(
+                const block = await host()?.editTurns.refuse(
                   Number(api.conversationId),
                   String(call.arguments.path ?? ""),
                 );

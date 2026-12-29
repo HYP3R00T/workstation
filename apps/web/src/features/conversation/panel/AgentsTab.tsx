@@ -1,0 +1,296 @@
+// The panel's Agents section, as in Codex: Active and Done counts, then the conversation's subagents, one row each with how long ago it started. A subagent opens its own conversation here,
+// read-only, with an arrow back. A card in the chat that names one opens it too. Reminders and other live tasks follow
+// with Stop.
+
+import type {
+  Item,
+  Page,
+  SubagentInfo,
+  TaskInfo,
+  Workspace,
+} from "@workstation/protocol";
+import { cn, ErrorLine, IconButton, StatusIcon } from "@workstation/ui";
+import { ArrowLeftIcon, SquareIcon } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Markdown } from "@/components/Markdown.tsx";
+import { ActivityMessage } from "@/features/conversation/chat/steps/ActivityMessage.tsx";
+import { ToolSteps } from "@/features/conversation/chat/steps/ToolSteps.tsx";
+import { useSubagents } from "@/features/conversation/chat/workers/WorkerTray.tsx";
+import { PanelSection } from "@/features/conversation/context/PanelSection.tsx";
+import { label, stands } from "@/features/conversation/tasks/task-text.ts";
+import { ago } from "@/lib/ago.ts";
+import { call } from "@/lib/api.ts";
+import { useFetched } from "@/lib/use-fetched.ts";
+import { useNow } from "@/lib/use-now.ts";
+import {
+  takeAgentRequest,
+  useAgentRequest,
+} from "@/state/window/open-agent.ts";
+
+/** The first line of a task, without its Markdown marks. */
+function titleOf(task: string, fallback: string): string {
+  const line =
+    task
+      .replace(/^[#>*\-\s]+/, "")
+      .split("\n", 1)[0]
+      ?.trim() ?? "";
+  return line === "" ? fallback : line;
+}
+
+const ROW = "flex h-8 w-full items-center gap-2 rounded-md px-2 text-sm";
+
+export function AgentsTab({
+  conversationId,
+  workspace,
+  onFocus,
+}: {
+  conversationId: number;
+  workspace: Workspace | undefined;
+  /** Tells the panel a transcript is open, so it can give it the room. */
+  onFocus: (focused: boolean) => void;
+}) {
+  const agents = useSubagents(conversationId, workspace);
+  const [open, setOpen] = useState<SubagentInfo>();
+  const [problem, setProblem] = useState<string>();
+  const request = useAgentRequest();
+  const tasks = workspace?.tasks ?? [];
+  const mine = tasks.filter((task) => task.conversationId === conversationId);
+  const now = useNow(5000);
+
+  // A card in the chat asked for the subagent that was given this task.
+  useEffect(() => {
+    if (request === undefined || agents === undefined) return;
+    const wanted = request.task.trim().slice(0, 80);
+    const found =
+      agents.find((agent) => agent.id === request.id) ??
+      agents.find((agent) => wanted !== "" && agent.task.includes(wanted));
+    if (found !== undefined) setOpen(found);
+    takeAgentRequest();
+  }, [request, agents]);
+
+  const reading = open !== undefined;
+  useEffect(() => {
+    onFocus(reading);
+    return () => onFocus(false);
+  }, [reading, onFocus]);
+
+  if (open !== undefined)
+    return (
+      <AgentTranscript
+        agent={agents?.find((agent) => agent.id === open.id) ?? open}
+        onBack={() => setOpen(undefined)}
+      />
+    );
+
+  const byId = new Map(tasks.map((task) => [task.id, task]));
+  const stop = (id: number) =>
+    void call("POST", `/api/tasks/${id}/stop`).then(setProblem);
+  // Tasks of this conversation other than its answer and the calls that own subagents.
+  const subagentTasks = new Set(agents?.map((agent) => agent.taskId));
+  const other = mine.filter(
+    (task) =>
+      !subagentTasks.has(task.id) &&
+      task.kind !== "pi.generation" &&
+      task.kind !== "pi.tool",
+  );
+  const active = (agents ?? []).filter((agent) => agent.running).length;
+  const total = agents?.length ?? 0;
+  // No subagent or task yet: no section.
+  if (total === 0 && other.length === 0) return null;
+  return (
+    <PanelSection
+      id="panel-agents"
+      title="Agents"
+      summary={
+        total === 0 ? "None yet" : `${active} active · ${total - active} done`
+      }
+    >
+      <div className="flex flex-col gap-3 text-sm">
+        <ErrorLine>{problem}</ErrorLine>
+        {total === 0 ? null : (
+          <ul className="flex flex-col">
+            {(agents ?? []).map((agent) => {
+              const task = byId.get(agent.taskId);
+              return (
+                <li key={agent.id} className={cn(ROW, "pr-1 hover:bg-muted")}>
+                  <button
+                    type="button"
+                    onClick={() => setOpen(agent)}
+                    className="flex h-8 min-w-0 flex-1 items-center gap-2 text-left"
+                  >
+                    <StatusIcon
+                      status={
+                        agent.queued === true
+                          ? "queued"
+                          : agent.running
+                            ? "working"
+                            : "done"
+                      }
+                    />
+                    <span className="min-w-0 flex-1 truncate">
+                      {titleOf(agent.task, `Subagent ${agent.id}`)}
+                    </span>
+                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                      {ago(agent.startedAt ?? task?.since ?? now, now)}
+                    </span>
+                  </button>
+                  {agent.running ? (
+                    <StopButton
+                      title="Stop this subagent"
+                      onClick={() => stop(agent.taskId)}
+                      disabled={task?.stopping ?? false}
+                    />
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {other.length === 0 ? null : (
+          <ul className="flex flex-col">
+            {other.map((task) => (
+              <TaskRow key={task.id} task={task} now={now} onStop={stop} />
+            ))}
+          </ul>
+        )}
+      </div>
+    </PanelSection>
+  );
+}
+
+function TaskRow({
+  task,
+  now,
+  onStop,
+}: {
+  task: TaskInfo;
+  now: number;
+  onStop: (id: number) => void;
+}) {
+  return (
+    <li className={cn(ROW, "pr-1 hover:bg-muted")}>
+      <span className="min-w-0 flex-1 truncate tabular-nums">
+        {stands(task, now)}
+      </span>
+      <StopButton
+        title={`Stop the ${label(task)}`}
+        onClick={() => onStop(task.id)}
+        disabled={task.stopping}
+      />
+    </li>
+  );
+}
+
+function StopButton({
+  title,
+  onClick,
+  disabled,
+}: {
+  title: string;
+  onClick: () => void;
+  disabled: boolean;
+}) {
+  return (
+    <IconButton label={title} disabled={disabled} onClick={onClick}>
+      <SquareIcon />
+    </IconButton>
+  );
+}
+
+type ToolCallBlock = Extract<
+  Extract<Item, { kind: "assistant" }>["blocks"][number],
+  { type: "toolCall" }
+>;
+type ToolResultItem = Extract<Item, { kind: "toolResult" }>;
+
+function stepOf(block: ToolCallBlock, result: ToolResultItem | undefined) {
+  return {
+    callId: block.callId,
+    name: block.name,
+    arguments: block.arguments,
+    ...(result === undefined ? {} : { result }),
+  };
+}
+
+/** A subagent's transcript, read-only, read again every two seconds while it runs. */
+function AgentTranscript({
+  agent,
+  onBack,
+}: {
+  agent: SubagentInfo;
+  onBack: () => void;
+}) {
+  const { value: page, failed } = useFetched<Page>(
+    `/api/agents/${agent.id}/messages?limit=100`,
+    agent.running ? 2000 : 0,
+  );
+  const items = page?.items;
+  const problem = failed ? "Its transcript could not be read." : undefined;
+  const results = new Map(
+    (items ?? []).flatMap((item) =>
+      item.kind === "toolResult" ? [[item.callId, item] as const] : [],
+    ),
+  );
+  return (
+    <div className="flex flex-col gap-3 pt-1 text-sm">
+      <div className="flex items-center gap-2">
+        <IconButton label="Back to agents" onClick={onBack}>
+          <ArrowLeftIcon />
+        </IconButton>
+        <span className="min-w-0 flex-1 truncate font-medium">
+          {titleOf(agent.task, `Subagent ${agent.id}`)}
+        </span>
+        {agent.running ? <StatusIcon status="working" /> : null}
+      </div>
+      <ErrorLine>{problem}</ErrorLine>
+      {(items ?? []).map((item) => {
+        if (
+          item.kind === "user" &&
+          item.from !== undefined &&
+          item.from.trust !== "owner"
+        )
+          return (
+            <ActivityMessage
+              key={item.id}
+              text={item.text.text}
+              from={item.from}
+            />
+          );
+        if (item.kind === "user")
+          return (
+            <div key={item.id} className="flex flex-col items-start gap-1">
+              <div className="rounded-lg bg-muted px-3 py-2 whitespace-pre-wrap">
+                {item.text.text}
+              </div>
+            </div>
+          );
+        if (item.kind === "assistant")
+          return (
+            <div key={item.id} className="flex flex-col gap-2">
+              {item.blocks.map((block, index) =>
+                block.type === "text" ? (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: blocks have no identity of their own
+                  <Markdown key={index} text={block.text.text} />
+                ) : block.type === "toolCall" ? (
+                  <ToolSteps
+                    key={block.callId}
+                    steps={[stepOf(block, results.get(block.callId))]}
+                  />
+                ) : null,
+              )}
+              {item.error === undefined ? null : (
+                <p className="text-xs text-destructive">{item.error}</p>
+              )}
+            </div>
+          );
+        if (item.kind === "note")
+          return (
+            <p key={item.id} className="text-xs text-muted-foreground">
+              {item.text}
+            </p>
+          );
+        return null;
+      })}
+    </div>
+  );
+}

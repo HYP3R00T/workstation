@@ -2,7 +2,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { ErrorBody } from "@workstation/protocol";
 import type { z } from "zod";
-import { RequestError } from "../shared/errors.ts";
+import { RequestError } from "../base/shared/errors.ts";
 import { acceptSocket, frame, wantsSocket } from "./web-socket.ts";
 
 const MAX_BODY_BYTES = 1024 * 1024;

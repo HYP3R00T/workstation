@@ -1,0 +1,52 @@
+// Settings pages keep one control width and one row shape: choices are drawn by SettingSelect inside a SettingsRow,
+// never by a hand-sized select, and every page declares its width.
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { PREFERENCE_TABS } from "@workstation/protocol/settings";
+import { test } from "vitest";
+
+const here = import.meta.dirname;
+const FILES = [
+  ...readdirSync(here, { encoding: "utf8", recursive: true }).map((name) =>
+    join(here, name),
+  ),
+  join(here, "../project/ProjectSettings.tsx"),
+].filter((path) => path.endsWith(".tsx"));
+
+test("every Preferences page declares a width", () => {
+  const declared = readFileSync(
+    join(here, "../../../components/settings/layout.tsx"),
+    "utf8",
+  );
+  assert.deepEqual(
+    PREFERENCE_TABS.filter(
+      (tab) => !new RegExp(`\\b${tab.id}: "(narrow|wide)"`).test(declared),
+    ).map((tab) => tab.id),
+    [],
+  );
+});
+
+test("settings pages use SettingSelect, not a select of their own size", () => {
+  const offenders = FILES.filter((path) =>
+    /<SelectTrigger/.test(readFileSync(path, "utf8")),
+  ).map((path) => path.slice(here.length + 1));
+  assert.deepEqual(offenders, []);
+});
+
+test("settings rows have no reset of their own", () => {
+  const offenders = FILES.filter((path) =>
+    /onReset|Reset to default/.test(readFileSync(path, "utf8")),
+  ).map((path) => path.slice(here.length + 1));
+  // Key bindings are not settings rows: each keeps a way back to its default, because the default cannot be typed
+  // back from memory.
+  assert.deepEqual(
+    offenders.filter(
+      (name) =>
+        !["keyboard/KeyboardTab.tsx", "keyboard/ShortcutRow.tsx"].includes(
+          name,
+        ),
+    ),
+    [],
+  );
+});

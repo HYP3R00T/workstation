@@ -1,5 +1,8 @@
-// Names that signing in goes by, and what a version is, written once for Core, the page and the desktop app. Without Zod, so that the desktop
-// app can take them in without it.
+// The protocol's version, names that signing in goes by, and what a version is, written once for Core, the page and the
+// desktop and Android apps. Without Zod, so that those two apps can take them in without it.
+
+/** Protocol version, sent in every snapshot. A client that sees another major version reloads. */
+export const PROTOCOL_VERSION = 1;
 
 /** The cookie of a sign-in. Another Core or another address on this computer puts its own ending after it. */
 export const SESSION_COOKIE = "workstation_session";
@@ -10,11 +13,6 @@ export const PAGE_KEY = "x-workstation-page";
 /** Where a page gives Core its key (`PageKey` in sign-in.ts). 409: another page has this sign-in. */
 export const PAGE_KEY_PATH = "/api/session/page";
 
-/** What every package of the repository says. Only a release gets a version (.github/workflows/release.yml). */
-const UNRELEASED = "0.0.0";
-
-/** A version to show: undefined for code that no release has. What follows a `+` tells builds of one version apart. */
-export function shownVersion(version: string): string | undefined {
-  const [shown] = version.split("+");
-  return shown === UNRELEASED ? undefined : shown;
-}
+/** A version to show. What follows a `+` tells builds of one version apart. */
+export const shownVersion = (version: string): string =>
+  version.split("+")[0] ?? version;

@@ -8,12 +8,12 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { startApp } from "../lifecycle/app.ts";
-import { allLeft, leftOf } from "../lifecycle/left.ts";
-import { runningCore, stopCore } from "../lifecycle/swap.ts";
-import { update } from "../lifecycle/update.ts";
-import { appAt, versionAt } from "../storage/app.ts";
-import { resolveHome } from "../storage/home.ts";
+import { appAt, versionAt } from "../base/storage/app.ts";
+import { resolveHome } from "../base/storage/home.ts";
+import { startApp } from "../install/lifecycle/app.ts";
+import { allLeft, leftOf } from "../install/lifecycle/left.ts";
+import { runningCore, stopCore } from "../install/lifecycle/swap.ts";
+import { update } from "../install/lifecycle/update.ts";
 import { freePort } from "./ports.ts";
 
 /** A Core of a few lines: the page, a sign-in, the workspace, and a note of each start in the owner's folder. */
@@ -157,8 +157,8 @@ export function standIn(prefix: string) {
     lefts: () => allLeft(leftOf(app)).map(({ commit }) => commit),
     /** A program that moves the app, to be cut off. */
     moving: (code: string) =>
-      `import { goBack, update } from ${at("../lifecycle/update.ts")};
-       import { resolveHome } from ${at("../storage/home.ts")};
+      `import { goBack, update } from ${at("../install/lifecycle/update.ts")};
+       import { resolveHome } from ${at("../base/storage/home.ts")};
        const home = resolveHome(${JSON.stringify(home.root)});
        ${code}`,
     begin,

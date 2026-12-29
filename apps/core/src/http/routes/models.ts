@@ -16,11 +16,11 @@ import {
   StartLogin,
   ThinkingChoice,
 } from "@workstation/protocol";
-import { signedInAs } from "../../auth/auth.ts";
-import { CLAUDE_CODE } from "../../claude-code/models.ts";
-import { changed } from "../../conversation/host/recording.ts";
-import { prunePicker } from "../../providers/picker.ts";
-import { RequestError } from "../../shared/errors.ts";
+import { RequestError } from "../../base/shared/errors.ts";
+import { changed } from "../../conversation/runs/recording.ts";
+import { CLAUDE_CODE } from "../../models/claude-code/models.ts";
+import { prunePicker } from "../../models/providers/picker.ts";
+import { signedInAs } from "../../safety/auth/auth.ts";
 import type { Api } from "../router.ts";
 
 export function modelsRoutes({ on, options }: Api): void {

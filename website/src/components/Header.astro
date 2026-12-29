@@ -1,0 +1,67 @@
+---
+import { REPOSITORY } from "../site.ts";
+import Logo from "./Logo.astro";
+
+const inDocs = Astro.url.pathname.startsWith("/docs");
+---
+
+<header class="bar">
+  <div class="wrap">
+    <Logo />
+    <nav aria-label="Site">
+      <a href="/docs/" aria-current={inDocs ? "true" : undefined}>Docs</a>
+      <a class="wide" href={REPOSITORY}>GitHub</a>
+    </nav>
+    <slot />
+    <a class="button small" href="/docs/install/">Install</a>
+  </div>
+</header>
+
+<style>
+  .bar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    border-bottom: 1px solid var(--line);
+    background: var(--bg);
+    view-transition-name: bar;
+  }
+
+  .wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px 26px;
+    height: var(--bar);
+  }
+
+  nav {
+    display: flex;
+    gap: 26px;
+    margin-left: auto;
+  }
+
+  nav a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--muted);
+    font-size: 15px;
+    text-decoration: none;
+    transition: color 0.2s;
+  }
+
+  nav a:hover,
+  nav a[aria-current] {
+    color: var(--ink);
+  }
+
+  @media (max-width: 760px) {
+    nav .wide {
+      display: none;
+    }
+
+    .wrap {
+      gap: 6px 12px;
+    }
+  }
+</style>

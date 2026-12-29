@@ -5,19 +5,19 @@ import { mkdir, mkdtemp, rm, stat, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "vitest";
-import { checksOf } from "../files/git-home.ts";
+import { checksOf } from "../computer/files/git-home.ts";
 import {
   controlsFor,
   withProviderOptions,
-} from "../providers/provider-options.ts";
+} from "../models/providers/provider-options.ts";
+import { reserveFor } from "./runs/run-config.ts";
 import {
   folderName,
   makeConversationFolder,
   makeProjectFolder,
   removeConversationFolder,
   workstationRoot,
-} from "./folders.ts";
-import { reserveFor } from "./host/run-config.ts";
+} from "./workspace/workstation-folder.ts";
 
 test("Fast asks OpenAI for priority, answer length sets Codex verbosity, others are left alone", () => {
   const openai = { provider: "openai", api: "openai-responses" };

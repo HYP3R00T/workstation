@@ -1,10 +1,10 @@
 // What starts Core, and what a started one offers.
-import type { Provider } from "./engine/ai.ts";
-import type { NativePicker } from "./files/native-picker.ts";
-import type { PathOpener } from "./files/open-path.ts";
-import type { Logger } from "./logging/logger.ts";
-import type { DataFolder, Home } from "./storage/home.ts";
-import type { StudioTiming } from "./studios/studio.ts";
+import type { StudioTiming } from "./apps/studios/studio.ts";
+import type { Logger } from "./base/logging/logger.ts";
+import type { DataFolder, Home } from "./base/storage/home.ts";
+import type { NativePicker } from "./computer/files/native-picker.ts";
+import type { PathOpener } from "./computer/files/open-path.ts";
+import type { Provider } from "./models/engine/ai.ts";
 
 export type CoreOptions = {
   /** The machine folder: `~/.workstation` unless given (or `WORKSTATION_HOME`). */
@@ -43,18 +43,11 @@ export type CoreOptions = {
   resume?: boolean;
 };
 
-export type Discovery = {
-  pid: number;
-  url: string;
-  startedAt: string;
-  protocol: number;
-  page: string;
-};
-
 export type RunningCore = {
   readonly url: string;
   readonly home: Home;
   readonly data: DataFolder;
+  readonly log: Logger;
   /** A fresh one-time login link. */
   loginLink(): string;
   /** Stops new turns and waits for running ones to end, at most `timeoutMs`; returns those still running. */

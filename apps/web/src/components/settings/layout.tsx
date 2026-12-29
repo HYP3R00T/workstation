@@ -41,6 +41,6 @@ export function PageWidth({
   );
 }
 
-// The row and the select are shared parts (packages/ui, preference-parts.tsx); they are named here too, where the
+// The row and the select are shared parts (packages/ui, SettingsRow.tsx); they are named here too, where the
 // pages have always found them.
 export { CONTROL_WIDTH, SettingSelect, SettingsRow } from "@workstation/ui";

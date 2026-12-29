@@ -1,11 +1,11 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import "./styles/index.css";
+import "@/styles/index.css";
 import { ErrorBoundary, TooltipProvider } from "@workstation/ui";
-import "@/features/appearance/reading.ts";
+import "@/features/settings/appearance/reading.ts";
 import App from "@/app/App.tsx";
 import { appearanceFrom, startTheme } from "@/lib/theme.ts";
-import { clientPreferences } from "@/state/preferences.tsx";
+import { clientPreferences } from "@/state/settings/preferences.tsx";
 
 // Paint with the last known theme before Core answers, so there is no flash.
 startTheme(appearanceFrom(clientPreferences()?.values));

@@ -5,20 +5,27 @@
 
 import { dirname, join } from "node:path";
 import type { CoreReport, Workspace } from "@workstation/protocol";
-import type { Report } from "../engine/durable.ts";
-import type { Pages } from "../machine/pages.ts";
-import { given } from "../shared/given.ts";
-import { ActiveAgents } from "./host/active-agent.ts";
-import { AgentCatalog } from "./host/agents.ts";
-import { Answers } from "./host/answers.ts";
+import { given } from "../base/shared/given.ts";
+import { inBackground } from "../base/shared/in-background.ts";
+import type { Pages } from "../computer/machine/pages.ts";
+import type { Report } from "../models/engine/durable.ts";
+import { ActiveAgents } from "./abilities/active-agent.ts";
+import { connectAgents } from "./abilities/agent-tools.ts";
+import { AgentCatalog } from "./abilities/agents.ts";
+import { Making } from "./abilities/making.ts";
+import { Skills } from "./abilities/skills.ts";
+import { ToolSwitches } from "./abilities/tool-switches.ts";
+import { Changes } from "./changes/changes.ts";
+import { History } from "./changes/history.ts";
+import { FolderVersions } from "./changes/versions.ts";
+import { CoordinatorProfiles } from "./coordinators/coordinator-profile.ts";
+import { Coordinators } from "./coordinators/coordinators.ts";
+import { DailyBrief } from "./coordinators/daily-brief.ts";
+import { EditTurns } from "./coordinators/edit-turns.ts";
+import { Notes } from "./coordinators/notes.ts";
+import { OwnerHooks } from "./hooks/owner-hooks.ts";
+import { connectAdmin } from "./host/admin-ops.ts";
 import { BackgroundModel } from "./host/background-model.ts";
-import { Changes } from "./host/changes.ts";
-import { Channels } from "./host/channels.ts";
-import { BackgroundCommands } from "./host/commands.ts";
-import { Conversations } from "./host/conversations.ts";
-import { CoordinatorProfiles } from "./host/coordinator-profile.ts";
-import { Coordinators } from "./host/coordinators.ts";
-import { DailyBrief } from "./host/daily-brief.ts";
 import {
   type HostEnv,
   hostEnv,
@@ -27,54 +34,53 @@ import {
   openRecord,
   openTasks,
 } from "./host/env.ts";
-import { Folders } from "./host/folders.ts";
-import { Habits } from "./host/habits.ts";
-import { Handoffs } from "./host/handoffs.ts";
-import { History } from "./host/history.ts";
-import { Inbox } from "./host/inbox.ts";
-import { Instructions } from "./host/instructions.ts";
-import { Making } from "./host/making.ts";
-import { MemoryReview } from "./host/memory-review.ts";
-import { mergeRecovery } from "./host/merges.ts";
-import { Messages } from "./host/messages.ts";
-import { ModelChoices } from "./host/models.ts";
-import { Notes } from "./host/notes.ts";
-import { Offers } from "./host/offers.ts";
 import { openEngine, openingError, openWorkspace } from "./host/open.ts";
-import { OwnerHooks } from "./host/owner-hooks.ts";
 import { context } from "./host/part.ts";
 import type { HostParts } from "./host/parts.ts";
-import { Places } from "./host/places.ts";
-import { Projects } from "./host/projects.ts";
-import { Prompt } from "./host/prompt.ts";
-import { Proposals } from "./host/proposals.ts";
-import { Questions } from "./host/questions.ts";
-import { settledQuestions } from "./host/recording.ts";
-import { RunConfig } from "./host/run-config.ts";
-import { Runs } from "./host/runs.ts";
-import { Sandboxes } from "./host/sandboxes.ts";
-import { ConversationSearch } from "./host/search.ts";
-import { Skills } from "./host/skills.ts";
-import { SpendingLimits } from "./host/spending.ts";
-import { StopAll } from "./host/stop-all.ts";
+import { Reports } from "./host/reports.ts";
 import { WorkspaceStore } from "./host/store.ts";
-import { StudioWork } from "./host/studio-work.ts";
-import { Subagents } from "./host/subagents.ts";
-import { Switches } from "./host/switches.ts";
-import { connectTools } from "./host/tool-slots.ts";
-import { ToolSwitches } from "./host/tool-switches.ts";
-import { Traces } from "./host/traces.ts";
-import { UsageTotals } from "./host/usage.ts";
-import { FolderVersions } from "./host/versions.ts";
-import { WorkLedger } from "./host/work-ledger.ts";
-import { WorkReview } from "./host/work-review.ts";
-import { WorkerPlaces } from "./host/worker-places.ts";
-import { WorkerRuns } from "./host/worker-runs.ts";
-import type { MergeRecovery } from "./merge-recovery.ts";
+import { Instructions } from "./instructions/instructions.ts";
+import { Prompt } from "./instructions/prompt.ts";
+import { Habits } from "./learning/habits.ts";
+import { MemoryReview } from "./learning/memory-review.ts";
+import { Offers } from "./learning/offers.ts";
+import { Proposals } from "./learning/proposals.ts";
+import { WorkReview } from "./learning/work-review.ts";
+import { Channels } from "./messages/channels.ts";
+import { Messages } from "./messages/messages.ts";
+import { ConversationSearch } from "./messages/search.ts";
+import { SearchIndex } from "./messages/search-index.ts";
 import type { ConversationOptions } from "./options.ts";
-import { Reports } from "./reports.ts";
-import { SearchIndex } from "./search.ts";
-import type { WorkspaceState } from "./workspace.ts";
+import { Inbox } from "./questions/inbox.ts";
+import { Questions } from "./questions/questions.ts";
+import { BackgroundCommands } from "./runs/commands.ts";
+import { RunFailures } from "./runs/failures.ts";
+import { ModelChoices } from "./runs/models.ts";
+import { settledQuestions } from "./runs/recording.ts";
+import { RunConfig } from "./runs/run-config.ts";
+import { Runs } from "./runs/runs.ts";
+import { StopAll } from "./runs/stop-all.ts";
+import { Traces } from "./runs/traces.ts";
+import { AnswerLog } from "./usage/answer-log.ts";
+import { Answers } from "./usage/answers.ts";
+import { SpendingLimits } from "./usage/spending.ts";
+import { UsageTotals } from "./usage/usage.ts";
+import { Handoffs } from "./workers/handoffs.ts";
+import type { MergeRecovery } from "./workers/merge-recovery.ts";
+import { mergeRecovery } from "./workers/merges.ts";
+import { StudioWork } from "./workers/studio-work.ts";
+import { Subagents } from "./workers/subagents.ts";
+import { WorkLedger } from "./workers/work-ledger.ts";
+import { WorkerPlaces } from "./workers/worker-places.ts";
+import { WorkerRuns } from "./workers/worker-runs.ts";
+import { connectWorkers } from "./workers/worker-tools.ts";
+import { Conversations } from "./workspace/conversations.ts";
+import { Folders } from "./workspace/folders.ts";
+import { Places } from "./workspace/places.ts";
+import { Projects } from "./workspace/projects.ts";
+import { Sandboxes } from "./workspace/sandboxes.ts";
+import { Switches } from "./workspace/switches.ts";
+import type { WorkspaceState } from "./workspace/workspace.ts";
 
 /**
  * Durable's one store: the coordinator, every project's conversations, and the workspace document that files them.
@@ -93,6 +99,9 @@ export class ConversationHost implements HostParts {
   readonly questions = new Questions(this);
   readonly inbox = new Inbox(this);
   readonly runs = new Runs(this);
+  readonly failures = new RunFailures(this);
+  readonly answerLog = new AnswerLog(this);
+  readonly editTurns = new EditTurns(this);
   readonly answers = new Answers(this);
   readonly history = new History(this);
   readonly places = new Places(this);
@@ -146,10 +155,13 @@ export class ConversationHost implements HostParts {
   ) {
     this.env = env;
     this.store = new WorkspaceStore(this, state);
-    this.runs.activityLog = options.activity;
+    this.answerLog.activity = options.activity;
     this.#reports = reports;
     this.#merges = mergeRecovery(this, options);
-    connectTools(this, options);
+    // Tools are registered before there is a host and know nothing of it, so each offers a place that is filled here.
+    connectAdmin(this, options);
+    connectWorkers(this);
+    connectAgents(this);
     if (options.machineHome !== undefined)
       this.changes.start(options.machineHome);
   }
@@ -203,7 +215,7 @@ export class ConversationHost implements HostParts {
     await this.coordinatorFiles.takeOldTexts();
     await this.runs.watchBusy();
     await this.work.reconcileStandalone();
-    const ended = this.runs.readFailures(
+    const ended = this.failures.read(
       this.store.state.conversations
         .map((conversation) => conversation.id)
         .filter((id) => !this.runs.busy.has(id)),
@@ -218,8 +230,12 @@ export class ConversationHost implements HostParts {
       this.offers.start();
       this.dailyBrief.start();
     }
-    void ended.then((found) => this.work.closeEndedWorkers(found));
-    void this.runs.fillActivity();
+    inBackground(
+      ended.then((found) => this.work.closeEndedWorkers(found)),
+      this.env.log,
+      "close the work of ended workers",
+    );
+    void this.answerLog.fill();
     this.answers.know();
     const note = settledQuestions(this);
     note();

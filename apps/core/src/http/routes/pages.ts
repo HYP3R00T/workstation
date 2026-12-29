@@ -1,6 +1,6 @@
 // The web page an agent has open, for the person who watches it beside the conversation, uses it and points at things.
 import { PageAct, PagePoint } from "@workstation/protocol";
-import { RequestError } from "../../shared/errors.ts";
+import { RequestError } from "../../base/shared/errors.ts";
 import { type Api, SENT } from "../router.ts";
 
 const refused = (error: unknown): never => {

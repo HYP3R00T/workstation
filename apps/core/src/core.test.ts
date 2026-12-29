@@ -9,10 +9,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { SessionList } from "@workstation/protocol";
 import { afterAll, beforeAll, describe, test } from "vitest";
+import { silentLogger } from "./base/logging/logger.ts";
+import { CoreAlreadyRunning } from "./base/storage/lock.ts";
 import { type RunningCore, startCore } from "./core.ts";
-import { silentLogger } from "./logging/logger.ts";
-import { longAnswer } from "./scripted/answers.ts";
-import { CoreAlreadyRunning } from "./storage/lock.ts";
+import { longAnswer } from "./models/scripted/answers.ts";
 import {
   allItems,
   assistantText,
@@ -87,13 +87,30 @@ describe("Core", () => {
           "--input-type=module-typescript",
           "-e",
           `import { startCore } from ${JSON.stringify(new URL("./core.ts", import.meta.url).href)};
-           import { silentLogger as log } from ${JSON.stringify(new URL("./logging/logger.ts", import.meta.url).href)};
+           import { silentLogger as log } from ${JSON.stringify(new URL("./base/logging/logger.ts", import.meta.url).href)};
            await startCore({ scripted: true, home: ${JSON.stringify(other)}, port: ${port}, log }).catch(() => console.log("failed"));`,
         ],
         { encoding: "utf8", timeout: 30_000 },
       );
       assert.equal(run.stdout.trim(), "failed", run.stderr);
       assert.equal(run.status, 0, `${run.signal}`);
+    } finally {
+      await rm(other, { recursive: true, force: true });
+    }
+  });
+
+  test("a start that fails lets go of all it opened, so that the next one works", async () => {
+    const other = await mkdtemp(join(tmpdir(), "workstation-core-test-"));
+    const options = { scripted: true, home: other, log: silentLogger };
+    try {
+      await assert.rejects(
+        startCore({ ...options, port: Number(new URL(core.url).port) }),
+        /Another program has port/,
+      );
+      const next = await startCore({ ...options, port: 0 });
+      assert.equal((await stat(next.home.running)).isFile(), true);
+      await next.close();
+      await assert.rejects(stat(next.home.running));
     } finally {
       await rm(other, { recursive: true, force: true });
     }

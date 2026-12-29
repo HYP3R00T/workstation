@@ -1,20 +1,23 @@
-// Moves the installed app to the newest release, or to a finished commit that is named (lifecycle/update.ts): Update now in Preferences, System runs it apart from
+// Moves the installed app to the newest release, or to a finished commit that is named (install/lifecycle/update.ts): Update now in Preferences, System runs it apart from
 // Core, and so does an agent's request once the owner said yes. By hand it is `workstation update`, or
 // `workstation back`; from the folder of source it installs the app (workstation.ts install).
 //
 //   node apps/core/src/cli/update.ts [commit | branch | back] [--release <version>] [--data] [--json] [--home <machine folder>] [--work <ledger row>]
 //
 // Each run appends one JSON line to `<home>/core/updates.jsonl` and prints it. One update runs at a time. With --work it
-// also notes there that it began: Core tells the agent that asked how it ended (conversation/merge-recovery.ts).
+// also notes there that it began: Core tells the agent that asked how it ended (conversation/workers/merge-recovery.ts).
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import type { Report } from "../lifecycle/desktop.ts";
-import { oneAtATime } from "../lifecycle/lock.ts";
-import { updateNewest, updateToRelease } from "../lifecycle/release-update.ts";
-import { type Outcome, tail } from "../lifecycle/swap.ts";
-import { goBack, update } from "../lifecycle/update.ts";
-import { resolveHome } from "../storage/home.ts";
+import { resolveHome } from "../base/storage/home.ts";
+import type { Report } from "../install/lifecycle/desktop.ts";
+import { oneAtATime } from "../install/lifecycle/lock.ts";
+import {
+  updateNewest,
+  updateToRelease,
+} from "../install/lifecycle/release-update.ts";
+import { type Outcome, tail } from "../install/lifecycle/swap.ts";
+import { goBack, update } from "../install/lifecycle/update.ts";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,

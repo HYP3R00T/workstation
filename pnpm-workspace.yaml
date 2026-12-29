@@ -1,6 +1,9 @@
 packages:
   - apps/*
+  # It has packages of its own (apps/android/pnpm-workspace.yaml).
+  - "!apps/android"
   - packages/*
+  - website
 allowBuilds:
   node-pty: true
   protobufjs: false

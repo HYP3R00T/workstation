@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defaultAllowedOrigins, defineConfig } from "vite";
-import { workstationDev } from "./dev.ts";
+import { workstationDev } from "./dev-server/workstation-dev.ts";
 
 // In development (pitchfork.toml) Vite serves the app and passes the API and the login link to Core, so the browser sees
 // one origin. Both listen on loopback only.

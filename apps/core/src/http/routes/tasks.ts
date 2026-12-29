@@ -1,4 +1,4 @@
-// The owner's tasks and parked ideas (tasks/tasks.ts). The list comes with the app's stream.
+// The owner's tasks and parked ideas (agent/tasks/tasks.ts). The list comes with the app's stream.
 
 import { AnswerSuggestion, ChangeTask, NewTask } from "@workstation/protocol";
 import { type Api, created } from "../router.ts";

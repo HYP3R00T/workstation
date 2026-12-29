@@ -1,5 +1,5 @@
 // Runs beside each page, apart from its code. Gives the page of Core, the first screen or the find bar its few
-// functions; the app checks again who asks (main.ts).
+// functions; the app checks again who asks (window/requests.ts).
 import type { AboutApp, DesktopApp } from "@workstation/protocol";
 import { contextBridge, ipcRenderer } from "electron";
 import {
@@ -9,7 +9,7 @@ import {
   type Screen,
   type ScreenBridge,
 } from "./bridge.ts";
-import { scrollAroundFrames } from "./scroll-around.ts";
+import { scrollAroundFrames } from "./scrolling/scroll-around.ts";
 
 if (location.protocol === "file:" && location.pathname.endsWith("/find.html")) {
   const bridge: FindBridge = {

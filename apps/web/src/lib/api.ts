@@ -2,7 +2,7 @@
 // means there is none, and `call` for a change where only the problem matters. In a component, useFetched
 // (use-fetched.ts) reads a value and keeps it fresh. Live events come over lib/live.ts.
 
-import { forgetAnswers } from "./kept.ts";
+import { forgetAnswers } from "./kept-answers.ts";
 import { pageHeaders } from "./page-key.ts";
 
 export type Answer<T> =
@@ -17,7 +17,7 @@ export type Answer<T> =
       body?: unknown;
     };
 
-/** Asks the person about a message a hook held back; the page fills this in (components/HookQuestion.tsx). */
+/** Asks the person about a message a hook held back; the page fills this in (app/news/HookQuestion.tsx). */
 export const hookQuestions: { ask: (why: string) => Promise<boolean> } = {
   ask: async () => false,
 };

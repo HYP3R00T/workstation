@@ -1,6 +1,7 @@
-# Makes a release: a dev version after every merge into main that changes the app, and a stable version when it is started
-# by hand, which makes the newest dev version stable. The version and the notes come from the commits, by git-cliff and
-# cliff.toml. How it all goes together: docs/designs/releases.md.
+# Releases the version that the package.json files say, when no release has it yet: every merge into main with a new dev
+# version. Started by hand it makes the newest dev version stable: the same code, as the next patch, minor or major version.
+# Each thing that is published has a workflow of its own, called from here. How it all goes together:
+# docs/develop/releases.md.
 #
 # It publishes only while the repository variable PUBLISH_RELEASES is `true`. Otherwise it builds and checks the same
 # files and keeps none: what a run keeps, everyone with a GitHub account can download from a public repository.
@@ -12,9 +13,9 @@ on:
   workflow_dispatch:
     inputs:
       level:
-        description: Which number goes up. "suggested" takes what the commits call for.
+        description: Which number goes up.
         type: choice
-        options: [suggested, patch, minor, major]
+        options: [patch, minor, major]
       dev:
         description: The dev version you tried, such as 0.2.0-dev.4. It is refused when a newer one is out.
         type: string
@@ -23,209 +24,204 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - .github/workflows/release.yml
+      - .github/workflows/release*.yml
       - cliff.toml
-      - install.sh
-      - apps/core/src/pack/**
-      - apps/desktop/scripts/**
+      - scripts/install.sh
+      - apps/core/src/install/pack/**
+      - apps/desktop/**
 
 permissions: {}
 
-# One at a time, each with the tag of the one before. Of several that wait only the newest is made, and holds them all.
+# One at a time. Of several that wait only the newest is made, and holds them all.
 concurrency:
   group: release-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  build:
-    name: Build
-    # An older system than most: what is compiled here then runs on newer ones too.
-    runs-on: ubuntu-22.04
-    timeout-minutes: 45
+  version:
+    name: Version
+    runs-on: ubuntu-latest
     permissions:
-      contents: read
+      # For the commit of a stable version, which waits on a branch until it is published.
+      contents: write
     outputs:
-      # Empty when nothing in the app changed.
-      version: ${{ steps.plan.outputs.version }}
-      commit: ${{ steps.plan.outputs.commit }}
-    defaults:
-      run:
-        # Unlike the usual one, it stops when a part of a pipe fails.
-        shell: bash
-    env:
-      # Tags of stable versions alone, for git-cliff and sed.
-      STABLE: ^v[0-9]+\.[0-9]+\.[0-9]+$
+      version: ${{ steps.version.outputs.version }}
+      commit: ${{ steps.version.outputs.commit }}
+      # Whether to build, and whether to publish what was built.
+      build: ${{ steps.version.outputs.build }}
+      publish: ${{ steps.version.outputs.build == 'true' && vars.PUBLISH_RELEASES == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+      # Whether the release has an APK.
+      android: ${{ steps.android.outputs.build }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
           fetch-tags: true
-          persist-credentials: false
       - name: Set up tools
         uses: jdx/mise-action@v5
         with:
           install_args: node pnpm git-cliff
-      - name: Work out the version and the notes
-        id: plan
+      - name: Make the newest dev version stable
+        if: github.event_name == 'workflow_dispatch'
         env:
           LEVEL: ${{ inputs.level }}
           DEV: ${{ inputs.dev }}
         run: |
-          out="$RUNNER_TEMP/release"
-          mkdir -p "$out/files"
-          # In the order of versions, a dev version comes before what it leads to.
-          git config versionsort.suffix -dev
-          tags() { git tag --list "$@" --sort=-version:refname; }
-          # 0.1.0 came before there were releases, so it has no tag. This one stays here.
-          newest_stable() { tags | sed -nE "/$STABLE/p" | sed -n 1p; }
-          [ -n "$(newest_stable)" ] || git tag v0.1.0 6d12025
-          stable=$(newest_stable)
-
-          if [ -z "$LEVEL" ]; then
-            # A dev version, when the app changed since the last release of any kind.
-            changed=$(git cliff --unreleased --context |
-              jq '[.[].commits[] | select(.breaking or .group != "outside")] | length')
-            if [ "$changed" = 0 ]; then
-              echo "Nothing in the app changed since the last release."
-              exit 0
-            fi
-            next=$(git cliff --bumped-version --tag-pattern "$STABLE")
-            last=$(tags "$next-dev.*" | sed -n '1s/.*\.//p')
-            version="${next#v}-dev.$((${last:-0} + 1))"
-            commit=$(git rev-parse HEAD)
-            git cliff --unreleased --output "$out/notes.md"
-          else
-            # The newest dev version becomes stable: the same commit, built again. It holds all that came before it.
-            dev=$(tags 'v*-dev.*' | sed -n 1p)
-            if [ -z "$dev" ]; then
-              echo "::error::There is no dev version yet."
-              exit 1
-            elif [ -n "$DEV" ] && [ "v${DEV#v}" != "$dev" ]; then
-              echo "::error::That is not the newest dev version, ${dev#v} is."
-              exit 1
-            elif [ "$(tags | sed -n 1p)" != "$dev" ]; then
-              echo "::error::${stable#v} is stable already."
-              exit 1
-            fi
-            next=${dev%-dev.*}
-            if [ "$LEVEL" != suggested ]; then
-              lowest=$next
-              next=$(git cliff --bumped-version --bump "$LEVEL" --tag-pattern "$STABLE")
-              # Who has the dev version would never be offered a lower one.
-              if [ "$(printf '%s\n' "$lowest" "$next" | sort -V | sed -n 1p)" != "$lowest" ]; then
-                echo "::error::${next#v} would be lower than ${dev#v}, which is out already."
-                exit 1
-              fi
-            fi
-            version=${next#v}
-            commit=$(git rev-parse "$dev^{commit}")
-            git cliff "$stable..$dev" --tag-pattern "$STABLE" --output "$out/notes.md"
-            git checkout --quiet --detach "$commit"
+          newest=$(git -c versionsort.suffix=-dev tag --list 'v*' --sort=-version:refname | head -n 1)
+          if [ -n "$DEV" ] && [ "v${DEV#v}" != "$newest" ]; then
+            echo "::error::That is not the newest dev version, ${newest#v} is."
+            exit 1
           fi
-
-          [ -s "$out/notes.md" ] || echo "Changes inside only." > "$out/notes.md"
-          printf 'version=%s\ncommit=%s\n' "$version" "$commit" | tee -a "$GITHUB_OUTPUT"
-          cat "$out/notes.md"
-      - name: Check types
-        if: steps.plan.outputs.version
+          git checkout --quiet --detach "$newest"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          version=$(node apps/core/src/cli/raise-version.ts "$LEVEL" | tail -n 1)
+          git push --quiet --force origin "HEAD:refs/heads/release/$version"
+      - name: Read the version
+        id: version
         run: |
-          pnpm install --frozen-lockfile
-          pnpm -r typecheck
-      - name: Make the files
-        if: steps.plan.outputs.version
+          version=$(jq -r .version package.json)
+          build=true
+          if [ -n "$(git tag --list "v$version")" ] && [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            echo "::notice::$version is out already, so there is nothing to release."
+            build=false
+          fi
+          printf '%s\n' "version=$version" "commit=$(git rev-parse HEAD)" "build=$build" | tee -a "$GITHUB_OUTPUT"
+      - name: Write the notes, and what the release holds
+        if: steps.version.outputs.build == 'true'
         env:
-          VERSION: ${{ steps.plan.outputs.version }}
-          COMMIT: ${{ steps.plan.outputs.commit }}
+          VERSION: ${{ steps.version.outputs.version }}
+          COMMIT: ${{ steps.version.outputs.commit }}
+          # The README and the first screen of the desktop app say the same.
+          ALPHA: "> **Alpha.** Workstation is an early alpha. It changes often and things will break. It is used daily on one Linux computer (Arch); other systems are barely tested. Try it, but do not depend on it yet."
         run: |
-          out="$RUNNER_TEMP/release"
-          at="https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION"
-          name() { echo "$1-$VERSION-linux-x64.tar.gz"; }
-          # Every package has the same version. What is built then says it by itself.
-          for folder in . apps/* packages/*; do
-            (cd "$folder" && npm pkg set "version=$VERSION")
-          done
-          pnpm --filter @workstation/web build
-
-          # The app first, then Core's package, which names the app's checksum, then the download for a new computer,
-          # which names Core's.
-          node apps/desktop/scripts/pack.ts --to "$out/desktop"
-          mv "$out"/desktop/*.tar.gz "$out/files/$(name workstation-desktop)"
-          node apps/core/src/cli/pack.ts --to "$out/core/workstation" --file --release --commit "$COMMIT" \
-            --subject="$(git log -1 --format=%s "$COMMIT")" \
-            --desktop "$out/files/$(name workstation-desktop)" --desktop-url "$at/$(name workstation-desktop)"
-          mv "$out"/core/*.tar.gz "$out/files/$(name workstation)"
-          node apps/desktop/scripts/pack.ts --to "$out/installer" \
-            --core "$out/files/$(name workstation)" --core-url "$at/$(name workstation)"
-          mv "$out"/installer/*.tar.gz "$out/files/$(name workstation-installer)"
-
-          # The commits it holds, so that an app built from one of these knows that this is for it.
+          mkdir about
+          if [[ $VERSION == *-dev.* ]]; then
+            git cliff --unreleased --output about/notes.md
+          else
+            # Everything since the last stable version. 0.1.0 came before there were releases, so it has no tag.
+            last=$(git tag --list 'v*' --sort=-version:refname | grep --invert-match -- -dev | head -n 1 || true)
+            git cliff "${last:-6d12025}..HEAD" --tag-pattern '^v[0-9]+\.[0-9]+\.[0-9]+$' --output about/notes.md
+          fi
+          [ -s about/notes.md ] || echo "Changes inside only." > about/notes.md
+          printf '%s\n\n%s\n' "$ALPHA" "$(cat about/notes.md)" > about/notes.md.new
+          mv about/notes.md.new about/notes.md
+          cat about/notes.md
+          # An app built from one of these commits knows that this release is for it.
           git rev-list --max-count=5000 "$COMMIT" | cut -c1-12 |
             jq --raw-input --null-input --compact-output --arg version "$VERSION" --arg commit "$COMMIT" \
-              '{$version, $commit, commits: [inputs]}' > "$out/files/release.json"
-          (cd "$out/files" && sha256sum -- * > ../SHA256SUMS && mv ../SHA256SUMS .)
-      - name: Start what was made, on an empty home
-        if: steps.plan.outputs.version
+              '{$version, $commit, commits: [inputs]}' > about/release.json
+      # It takes a quarter of an hour, so a dev version without a change of the phone app has none: a phone keeps the one
+      # from before. Without the key there is none either, since a phone would never take the next one over it.
+      - name: Look whether the phone app changed
+        id: android
+        if: steps.version.outputs.build == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HAS_KEY: ${{ secrets.ANDROID_KEYSTORE != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          home=$(mktemp -d)
-          env --ignore-environment PATH="$PATH" HOME="$home" LANG=C.UTF-8 WORKSTATION_HOME="$home/machine" \
-            WORKSTATION_WEB_PORT=17432 WORKSTATION_SCRIPTED=1 \
-            "$RUNNER_TEMP/release/core/workstation/bin/workstation" run --port 17431 &
-          trap 'kill -KILL %1' EXIT
-          page=http://127.0.0.1:17431
-          curl --silent --show-error --fail --retry 60 --retry-delay 1 --retry-connrefused "$page" --output "$home/page"
-          # Each file the page names is there, and is not the page again.
-          grep -oE '(src|href)="/[^"]+"' "$home/page" | cut -d'"' -f2 > "$home/names"
-          grep -q '\.js$' "$home/names"
-          while read -r name; do
-            type=$(curl --silent --show-error --fail --output "$home/file" --write-out '%{content_type}' "$page$name")
-            if [[ $type == *html* ]]; then
-              echo "::error::The page's $name did not come."
-              exit 1
-            fi
-          done < "$home/names"
-          echo "It runs."
-      - name: Keep the files
-        if: >-
-          steps.plan.outputs.version && vars.PUBLISH_RELEASES == 'true' &&
-          github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+          build=$HAS_KEY
+          last=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '[.[] | select(any(.assets[]; .name | endswith("-android.apk")))][0].tag_name // empty')
+          # The version itself changes every time.
+          if [[ $VERSION == *-dev.* ]] && [ -n "$last" ] &&
+            git diff --quiet "$last" HEAD -- apps/android packages/protocol ':!apps/android/package.json' ':!packages/protocol/package.json'; then
+            build=false
+          fi
+          echo "build=$build" | tee -a "$GITHUB_OUTPUT"
+      - name: Keep them
+        if: steps.version.outputs.build == 'true'
         uses: actions/upload-artifact@v7
         with:
-          name: release
-          path: |
-            ${{ runner.temp }}/release/files
-            ${{ runner.temp }}/release/notes.md
+          name: about
+          path: about
           retention-days: 3
-          compression-level: 0
 
-  # Apart from the build: it alone may write to the repository, and it runs nothing of what was built.
+  computer:
+    name: Computer
+    needs: version
+    if: needs.version.outputs.build == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/release-computer.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+      commit: ${{ needs.version.outputs.commit }}
+      keep: ${{ needs.version.outputs.publish == 'true' }}
+
+  android:
+    name: Android
+    needs: version
+    if: needs.version.outputs.publish == 'true' && needs.version.outputs.android == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/release-android.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+      commit: ${{ needs.version.outputs.commit }}
+    secrets:
+      ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+
+  # Apart from the builds: it runs nothing of what was built.
   publish:
     name: Publish
-    needs: build
-    if: >-
-      needs.build.outputs.version && vars.PUBLISH_RELEASES == 'true' &&
-      github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [version, computer]
+    if: needs.version.outputs.publish == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      TAG: v${{ needs.build.outputs.version }}
-      COMMIT: ${{ needs.build.outputs.commit }}
-      IS_DEV: ${{ contains(needs.build.outputs.version, '-dev.') }}
-      IS_STABLE: ${{ !contains(needs.build.outputs.version, '-dev.') }}
+      VERSION: ${{ needs.version.outputs.version }}
+      COMMIT: ${{ needs.version.outputs.commit }}
+      IS_DEV: ${{ contains(needs.version.outputs.version, '-dev.') }}
+      IS_STABLE: ${{ !contains(needs.version.outputs.version, '-dev.') }}
     steps:
+      - name: Get what it says of itself
+        uses: actions/download-artifact@v8
+        with:
+          name: about
+          path: about
       - name: Get the files
         uses: actions/download-artifact@v8
         with:
-          name: release
+          name: computer
+          path: files
       # As a draft first: nobody is offered a release that has only some of its files.
       - name: Publish
         run: |
-          (cd files && sha256sum --check --strict SHA256SUMS)
-          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null)" = true ]; then
-            gh release delete "$TAG" --yes
+          mv about/release.json files/
+          (cd files && sha256sum -- * > ../SHA256SUMS && mv ../SHA256SUMS .)
+          if [ "$(gh release view "v$VERSION" --json isDraft --jq .isDraft 2>/dev/null)" = true ]; then
+            gh release delete "v$VERSION" --yes
           fi
-          gh release create "$TAG" files/* --draft --target "$COMMIT" --title "${TAG#v}" --notes-file notes.md
-          gh release edit "$TAG" --draft=false --prerelease="$IS_DEV" --latest="$IS_STABLE"
+          gh release create "v$VERSION" files/* --draft --target "$COMMIT" --title "$VERSION" --notes-file about/notes.md
+          gh release edit "v$VERSION" --draft=false --prerelease="$IS_DEV" --latest="$IS_STABLE"
+      - name: Remove the branch that held a stable version
+        if: env.IS_STABLE == 'true'
+        run: gh api --method DELETE "repos/$GH_REPO/git/refs/heads/release/$VERSION"
+
+  # Computers get the release without waiting for the APK, and also when that fails.
+  publish-android:
+    name: Add the APK
+    needs: [version, publish, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # Only a signed one has this name.
+      - name: Get the APK
+        uses: actions/download-artifact@v8
+        with:
+          name: android-apk
+          path: apk
+      - name: Add it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: gh release upload "v$VERSION" "apk/workstation-$VERSION-android.apk" --clobber

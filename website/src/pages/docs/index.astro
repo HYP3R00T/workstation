@@ -1,0 +1,88 @@
+---
+import Docs from "../../layouts/Docs.astro";
+import { addressOf, docsGroups } from "../../lib/docs.ts";
+
+const groups = await docsGroups();
+---
+
+<Docs
+  title="Documentation"
+  description="How to install Workstation, work with its agents every day, and shape it to your own way of working."
+>
+  {
+    groups.map(({ name, about, pages }) => (
+      <section>
+        <h2>{name}</h2>
+        <p>{about}</p>
+        <ul>
+          {pages.map((page) => (
+            <li>
+              <a href={addressOf(page)}>
+                <b>{page.data.title}</b>
+                {page.data.description}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))
+  }
+</Docs>
+
+<style>
+  section {
+    margin-top: 60px;
+  }
+
+  h2 {
+    font-size: 28px;
+    letter-spacing: -0.03em;
+    line-height: 1.2;
+  }
+
+  p {
+    margin-top: 6px;
+    color: var(--muted);
+  }
+
+  ul {
+    margin-top: 16px;
+    border-bottom: 1px solid var(--line);
+    list-style: none;
+  }
+
+  a {
+    display: grid;
+    grid-template-columns: minmax(0, 0.7fr) minmax(0, 1fr);
+    gap: 2px 24px;
+    padding: 14px 0;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 16px;
+    line-height: 1.5;
+    text-decoration: none;
+    transition: color 0.2s;
+  }
+
+  b {
+    color: var(--ink);
+    font-size: 17px;
+    font-weight: 500;
+  }
+
+  a:hover {
+    color: var(--ink);
+  }
+
+  a:hover b {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+  }
+
+  @media (max-width: 560px) {
+    a {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

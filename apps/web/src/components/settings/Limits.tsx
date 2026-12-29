@@ -1,6 +1,6 @@
 // What agents and studios may use of this computer: a switch and two sliders for all of them together (Preferences,
 // System), and the same two for one project or studio, which end at what all have. The steps come from the computer's own
-// memory and threads. The design note is docs/designs/limits.md.
+// memory and threads. The design note is docs/develop/limits.md.
 import type { LimitsInfo, SetOwnLimit } from "@workstation/protocol";
 import {
   memorySteps,
@@ -20,7 +20,7 @@ import {
 import { useState } from "react";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { usePreferences } from "@/state/preferences.tsx";
+import { usePreferences } from "@/state/settings/preferences.tsx";
 import { DeclaredRows, SliderSetting, StepSlider } from "./DeclaredRows.tsx";
 
 const GB = 1024 ** 3;

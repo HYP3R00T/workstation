@@ -1,6 +1,12 @@
-import type { Usage as PiUsage } from "../../engine/ai.ts";
-import { type ConversationId, recordUsage } from "../../engine/durable.ts";
-import { prompts } from "../../prompts/registry.ts";
+import { prompts } from "../../base/prompts/registry.ts";
+import { maskSecrets } from "../../base/secrets/store.ts";
+import { messageOf } from "../../base/shared/errors.ts";
+import { WorkspaceError } from "../../base/shared/workspace-error.ts";
+import type { Usage as PiUsage } from "../../models/engine/ai.ts";
+import {
+  type ConversationId,
+  recordUsage,
+} from "../../models/engine/durable.ts";
 import {
   type Answer,
   type Asked,
@@ -8,19 +14,16 @@ import {
   type Decided,
   type Decider,
   decide,
-} from "../../providers/decisions.ts";
-import { maskSecrets } from "../../secrets/store.ts";
-import { messageOf } from "../../shared/errors.ts";
-import { WorkspaceError } from "../../shared/workspace-error.ts";
-import { replaced } from "../edits.ts";
-import { titleFrom } from "../workspace.ts";
+} from "../../models/providers/decisions.ts";
+import { replaced } from "../workspace/edits.ts";
+import { titleFrom } from "../workspace/workspace.ts";
 import { context, HostPart } from "./part.ts";
 
 /** How much of the first message is read for a title: enough to know the subject, and cheap. */
 const TITLE_INPUT_CHARS = 1500;
 
 /** What Core asks a model on its own for. */
-export type BackgroundPurpose =
+type BackgroundPurpose =
   | "titles"
   | "notes"
   | "learning"

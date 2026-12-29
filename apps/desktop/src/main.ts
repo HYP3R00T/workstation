@@ -1,29 +1,19 @@
 // The desktop app: a window on the page Core serves. It holds nothing of Workstation itself: the page, its version and
-// all data are Core's, which works on when the app is closed. What it goes by is docs/designs/parts.md.
-//
-//   arguments.ts  what it may be started with
-//   places.ts     where it keeps what, and its own version
-//   command.ts    finds, starts and signs in to Core, through the command `workstation`
-//   install.ts    puts Workstation on a computer that has none
-//   window.ts     the window: Core's page (core-page.ts) or the first screen (screens.ts, screen/)
-//   find-bar.ts   finds text in the page (its bar is in find/)
-//   middle-click.ts scrolls with the middle mouse button
-//   spelling.ts   checks spelling, when the owner wants it
-//   guard.ts      holds a page to what it may reach (reach.ts)
+// all data are Core's, which works on when the app is closed. What it goes by is docs/develop/parts.md.
+// Where what is: docs/develop/code-map.md.
 import { watch } from "node:fs";
 import type { AboutApp } from "@workstation/protocol";
-import { app, ipcMain, Menu } from "electron";
+import { app, Menu } from "electron";
 import { type Place, placeFrom, placeOf, ROUTE } from "./arguments.ts";
-import { CHANNELS, type ScreenDeed } from "./bridge.ts";
-import { run, status } from "./command.ts";
-import { scrollWithMiddleClick } from "./middle-click.ts";
+import { CHANNELS } from "./bridge.ts";
+import { run, status } from "./core/command.ts";
 import {
   COMMAND,
   FOLDER,
   INSTALLED,
   IS_INSTALLED,
   KEPT,
-  keep,
+  log,
   makePlaces,
   nextVersion,
   PRIVATE_TMP,
@@ -33,8 +23,10 @@ import {
   settings,
   tidy,
 } from "./places.ts";
-import { checkSpelling } from "./spelling.ts";
-import { CoreWindow } from "./window.ts";
+import { scrollWithMiddleClick } from "./scrolling/middle-click.ts";
+import { Leaving } from "./window/leaving.ts";
+import { answerPages } from "./window/requests.ts";
+import { CoreWindow } from "./window/window.ts";
 
 const VERSION = partIn(FOLDER)?.version ?? "0";
 const accelerated = settings().acceleration;
@@ -53,12 +45,12 @@ function open(place: Place): void {
     shown = undefined;
     if (isQuitting) app.quit();
   });
-  made.onStay = () => {
+  made.leaving.onStay = () => {
     again = undefined;
     isQuitting = false;
   };
-  made.onInstalled = () => void settleIn();
-  made.onUpdated = () => {
+  made.opening.onInstalled = () => void settleIn();
+  made.opening.onUpdated = () => {
     if (newer() === undefined) return false;
     startAgain();
     return true;
@@ -90,7 +82,7 @@ let again: (() => void) | undefined;
 let isQuitting = false;
 
 function startAgain(): void {
-  const route = shown?.route();
+  const route = shown?.opening.route();
   again = () =>
     app.relaunch({
       execPath: nextVersion()?.program ?? process.execPath,
@@ -111,44 +103,10 @@ async function settleIn(): Promise<void> {
     if ((await status()).desktop.available === undefined) return;
     await run(COMMAND, ["desktop", "install", "--yes"]);
     startAgain();
-  } catch {
+  } catch (error) {
     // This one works as well.
+    log.add("the app was not installed", error);
   }
-}
-
-function answerPages(): void {
-  const own = <T>(does: (...args: unknown[]) => T) => {
-    return (event: Electron.IpcMainInvokeEvent, ...args: unknown[]): T => {
-      if (shown?.isFrom(event, false) !== true)
-        throw new Error("Only the owner's page may ask this.");
-      return does(...args);
-    };
-  };
-  ipcMain.handle(CHANNELS.about, own(about));
-  ipcMain.handle(
-    CHANNELS.accelerate,
-    own((on) => {
-      keep({ acceleration: on === true });
-      return about();
-    }),
-  );
-  ipcMain.handle(
-    CHANNELS.spelling,
-    own((on) => {
-      const page = shown?.contents;
-      if (page !== undefined) checkSpelling(page.session, on === true);
-    }),
-  );
-  ipcMain.handle(CHANNELS.again, own(startAgain));
-  const asking = (event: Electron.IpcMainInvokeEvent) => {
-    if (shown?.isFrom(event, true) !== true)
-      throw new Error("Only the first screen may ask.");
-    return shown;
-  };
-  ipcMain.handle(CHANNELS.screenNow, (event) => asking(event).screen);
-  ipcMain.handle(CHANNELS.screenDo, (event, deed: ScreenDeed) => {
-    void asking(event).do(deed);
-  });
 }
 
 /** Tells the page when `workstation update` put a newer version there. */
@@ -179,6 +137,13 @@ function begin(place: Place): void {
     app.exit(0);
     return;
   }
+  log.add(
+    `started ${VERSION} on Electron ${process.versions.electron}, ${IS_INSTALLED ? "installed" : "from a download"}, ${process.env.XDG_SESSION_TYPE ?? "unknown"} session${accelerated ? "" : ", without the graphics card"}`,
+  );
+  process.on("uncaughtExceptionMonitor", (error) => log.add("failed", error));
+  app.on("child-process-gone", (_event, { type, reason }) => {
+    if (reason !== "clean-exit") log.add(`${type} process ended: ${reason}`);
+  });
   tidy();
   // At once: `workstation desktop close` must find it, also while its first window is still being made.
   sayRunning(VERSION);
@@ -191,16 +156,17 @@ function begin(place: Place): void {
   });
   app.on("will-quit", () => {
     sayEnded();
+    log.add("ended");
     again?.();
   });
   Menu.setApplicationMenu(null);
   void app.whenReady().then(() => {
     // Not sooner: Chromium has a handler of its own for this, set while it starts.
     process.on("SIGTERM", () => {
-      CoreWindow.mustEnd = true;
+      Leaving.mustEnd = true;
       app.quit();
     });
-    answerPages();
+    answerPages(() => shown, { about, startAgain });
     watchVersions();
     open(place);
   });

@@ -1,6 +1,6 @@
-// The command `workstation` (storage/app.ts): the one way in to everything Workstation is made of. It is part of the
+// The command `workstation` (base/storage/app.ts): the one way in to everything Workstation is made of. It is part of the
 // package Core is in, and needs no running Core for what starts, stops, tells or goes back. Its words are what the
-// owner reads: few, and what to do next. With `--json` each line is an object, for a program: docs/designs/parts.md.
+// owner reads: few, and what to do next. With `--json` each line is an object, for a program: docs/develop/parts.md.
 
 import { spawn } from "node:child_process";
 import { accessSync, constants, existsSync } from "node:fs";
@@ -8,23 +8,9 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { PROTOCOL_VERSION } from "@workstation/protocol";
+import { helpText } from "@workstation/protocol/fence-help";
 import { shownVersion } from "@workstation/protocol/names";
-import { systemProgram } from "../fence/system-programs.ts";
-import { isApp, pageOf, startApp } from "../lifecycle/app.ts";
-import { loginLink, tellWeb } from "../lifecycle/client.ts";
-import {
-  closeDesktop,
-  desktopDownload,
-  installDesktop,
-  installedDesktop,
-  openDesktop,
-  removeDesktop,
-  runningDesktop,
-} from "../lifecycle/desktop.ts";
-import { lockHeld } from "../lifecycle/lock.ts";
-import { memoryOf } from "../lifecycle/memory.ts";
-import { type Channel, channelOf, keepChannel } from "../lifecycle/releases.ts";
-import { type Running, runningCore, stopCore } from "../lifecycle/swap.ts";
+import { systemProgram } from "../base/shared/system-programs.ts";
 import {
   type AppAbout,
   appAt,
@@ -33,9 +19,39 @@ import {
   packageIn,
   readJson,
   versionAt,
-} from "../storage/app.ts";
-import { resolveHome } from "../storage/home.ts";
-import { keepWeb, webIsOn } from "../storage/web-switch.ts";
+} from "../base/storage/app.ts";
+import { resolveHome } from "../base/storage/home.ts";
+import {
+  keepPhoneAddress,
+  phoneAddress,
+  phoneOrigin,
+} from "../base/storage/phone-address.ts";
+import { keepWeb, webIsOn } from "../base/storage/web-switch.ts";
+import { isApp, pageOf, startApp } from "../install/lifecycle/app.ts";
+import { loginLink, tellWeb } from "../install/lifecycle/client.ts";
+import {
+  closeDesktop,
+  desktopDownload,
+  installDesktop,
+  installedDesktop,
+  NotOpened,
+  openDesktop,
+  removeDesktop,
+  runningDesktop,
+} from "../install/lifecycle/desktop.ts";
+import { lockHeld } from "../install/lifecycle/lock.ts";
+import { memoryOf } from "../install/lifecycle/memory.ts";
+import { showOnScreen } from "../install/lifecycle/on-screen.ts";
+import {
+  type Channel,
+  channelOf,
+  keepChannel,
+} from "../install/lifecycle/releases.ts";
+import {
+  type Running,
+  runningCore,
+  stopCore,
+} from "../install/lifecycle/swap.ts";
 
 const HELP = `workstation                  what is installed, what runs, and its memory
 workstation start            start it in the background
@@ -44,6 +60,7 @@ workstation restart
 workstation open             open it in the browser, signed in
 workstation login            print a link to sign in with
 workstation web on | off     the browser version; Workstation works on without it
+workstation phone <https address> | off  open it on your phone, over a private network
 workstation desktop open | close | install | remove
 workstation chat ["message"] talk with Athena here
 workstation update           bring all that is installed to the newest version
@@ -279,7 +296,12 @@ async function install(): Promise<void> {
   const later = flag("no-start");
   const wanted = rest.find((arg) => !arg.startsWith("--"));
   const isNew = !existsSync(home.core);
-  const { installPackage, update } = await import("../lifecycle/update.ts");
+  const { tryFence } = await import("../safety/fence/try.ts");
+  const fence = await tryFence();
+  if (!fence.on) return fail(`${helpText(fence.help)}\nNothing was installed.`);
+  const { installPackage, update } = await import(
+    "../install/lifecycle/update.ts"
+  );
   const outcome =
     packageIn(CODE) === undefined
       ? await update(home, wanted, CODE, report)
@@ -315,7 +337,7 @@ async function channel(to: string | undefined): Promise<void> {
 /** Asks before the desktop app is fetched; false also when there is none. */
 async function askForDesktop(first = ""): Promise<boolean> {
   const { ELECTRON_MB, mustBuildDesktop } = await import(
-    "../lifecycle/desktop-build.ts"
+    "../install/lifecycle/desktop-build.ts"
   );
   const building = mustBuildDesktop(home);
   if (!building && desktopDownload(home) === undefined) {
@@ -329,7 +351,7 @@ async function askForDesktop(first = ""): Promise<boolean> {
 
 async function getDesktop(): Promise<boolean> {
   const { buildDesktop, mustBuildDesktop } = await import(
-    "../lifecycle/desktop-build.ts"
+    "../install/lifecycle/desktop-build.ts"
   );
   if (mustBuildDesktop(home)) {
     if (!json) say("Building it. The first time takes some minutes.");
@@ -353,7 +375,14 @@ async function desktop(what = "open"): Promise<void> {
         if (!(await askForDesktop("No desktop app found."))) return;
         if (!(await getDesktop())) return;
       }
-      await openDesktop(home, page);
+      try {
+        await openDesktop(home, page);
+      } catch (error) {
+        // Opened from the computer's applications, there is no terminal to say it in.
+        if (error instanceof NotOpened && !json && !process.stdout.isTTY)
+          await showOnScreen(error.help);
+        throw error;
+      }
       return say("Opened.", { pid: runningDesktop(home) });
     }
     case "close": {
@@ -382,95 +411,155 @@ async function desktop(what = "open"): Promise<void> {
 const forDevelopment = (): boolean =>
   command === "update" && rest[0] !== undefined && !rest[0].startsWith("-");
 
+/** The address the owner's phone opens Workstation at (base/storage/phone-address.ts). */
+async function phone(to: string | undefined): Promise<void> {
+  if (to !== undefined) {
+    const origin = to === "off" ? undefined : phoneOrigin(to);
+    if (to !== "off" && origin === undefined)
+      return fail(
+        "Say off, or the address your private network gives this computer, such as https://computer.example.ts.net",
+      );
+    keepPhoneAddress(home.root, origin);
+    // Ends the lines that are open, so off holds at once.
+    if (core !== undefined) await tellWeb(home);
+  }
+  const address = phoneAddress(home.root);
+  const closed = webIsOn(home.root)
+    ? ""
+    : "\nThe browser version is off, so it does not open yet: workstation web on";
+  return say(
+    address === undefined
+      ? "Workstation opens on this computer only."
+      : `Open this on your phone: ${address}${closed}`,
+    { address: address ?? null },
+  );
+}
+
+async function stop(): Promise<void> {
+  if (core === undefined) return say("Workstation is not running.");
+  if (elsewhere(core)) return;
+  if (!json) say("Stopping, once running answers have ended.");
+  await stopCore(core);
+  say("Stopped.");
+}
+
+async function restart(): Promise<void> {
+  if (core === undefined) return fail("Workstation is not running.");
+  if (elsewhere(core)) return;
+  await stopCore(core);
+  if (await start(core.env)) started();
+}
+
+/** Whether a browser may sign in now; says why when it may not. */
+function browserMay(): boolean {
+  const problem =
+    kind !== undefined
+      ? `There is no sign-in for ${kind}.`
+      : webIsOn(home.root)
+        ? undefined
+        : "The browser version is off: workstation web on";
+  if (problem !== undefined) fail(problem);
+  return problem === undefined;
+}
+
+const sayLink = (link: string) =>
+  say(`Open this once, within 5 minutes:\n${link}`, { url: link });
+
+async function openInBrowser(): Promise<void> {
+  if (!browserMay() || !(await start())) return;
+  const link = await loginLink(home);
+  if (show(link)) return say("Opened.");
+  sayLink(link);
+}
+
+async function login(): Promise<void> {
+  // A program other than a browser signs in, whether the browser version is on or off.
+  if (kind === "desktop") {
+    const link = await loginLink(home, kind);
+    return say(link, { url: link });
+  }
+  if (browserMay()) sayLink(await loginLink(home));
+}
+
+/** Switches the browser version, or says whether it is on. */
+async function web(to: string | undefined): Promise<void> {
+  if (to !== undefined) {
+    if (to !== "on" && to !== "off") return fail("Say on or off.");
+    keepWeb(home.root, to === "on");
+    const problem = core === undefined ? undefined : await tellWeb(home);
+    if (problem !== undefined)
+      return fail(
+        `The browser version is on, but its page could not open: ${problem}\nThen run this again: workstation web on`,
+      );
+  }
+  const on = webIsOn(home.root);
+  say(
+    on
+      ? `The browser version is on${core === undefined ? "" : `: ${pageOf(core.env)}`}`
+      : "The browser version is off. Workstation works on.",
+    { on },
+  );
+}
+
+/** Moves to the newest version, or back to the one before: a program of its own, since it replaces this one. */
+async function move(...theirs: string[]): Promise<void> {
+  if (!mayMove()) return;
+  pass(...theirs, ...rest);
+  if (json) process.argv.push("--json");
+  await import("./update.ts");
+}
+
+async function uninstall(): Promise<void> {
+  if (!(await ask("Remove Workstation? Your data stays."))) return;
+  const lifecycle = await import("../install/lifecycle/uninstall.ts");
+  await lifecycle.uninstall(home);
+  say(`Removed. Your data stays in ~/Workstation and ${short(home.root)}.`);
+}
+
+function help(): void {
+  const said = fromSource && rest[0] === "dev" ? DEV_HELP : HELP;
+  say(said, { help: said });
+}
+
+const COMMANDS: Record<string, () => unknown> = {
+  status,
+  start: async () => {
+    if (await start()) started();
+  },
+  stop,
+  restart,
+  open: openInBrowser,
+  login,
+  web: () => web(rest[0]),
+  phone: () => phone(rest[0]),
+  desktop: () => desktop(rest[0]),
+  chat: async () => {
+    pass(...rest);
+    await import("./chat.ts");
+  },
+  install,
+  update: () => move(),
+  channel: () => channel(rest[0]),
+  back: () => move("back"),
+  backup: async () => {
+    pass(...rest);
+    await import("./backup.ts");
+  },
+  restore: async () => {
+    pass("--restore", ...rest);
+    await import("./backup.ts");
+  },
+  uninstall,
+  help,
+  "--help": help,
+};
+
 async function run(): Promise<void> {
   if (!fromSource && forDevelopment())
     return fail("Say only: workstation update");
-  switch (command) {
-    case "status":
-      return status();
-    case "start":
-      if (await start()) started();
-      return;
-    case "stop":
-      if (core === undefined) return say("Workstation is not running.");
-      if (elsewhere(core)) return;
-      if (!json) say("Stopping, once running answers have ended.");
-      await stopCore(core);
-      return say("Stopped.");
-    case "open":
-    case "login": {
-      // A program other than a browser signs in, whether the browser version is on or off.
-      if (command === "login" && kind === "desktop") {
-        const link = await loginLink(home, kind);
-        return say(link, { url: link });
-      }
-      if (kind !== undefined) return fail(`There is no sign-in for ${kind}.`);
-      if (!webIsOn(home.root))
-        return fail("The browser version is off: workstation web on");
-      if (command === "open" && !(await start())) return;
-      const link = await loginLink(home);
-      if (command === "open" && show(link)) return say("Opened.");
-      return say(`Open this once, within 5 minutes:\n${link}`, { url: link });
-    }
-    case "web": {
-      const [to] = rest;
-      if (to !== undefined && to !== "on" && to !== "off")
-        return fail("Say on or off.");
-      if (to !== undefined) {
-        keepWeb(home.root, to === "on");
-        if (core !== undefined) await tellWeb(home);
-      }
-      const on = webIsOn(home.root);
-      return say(
-        on
-          ? `The browser version is on${core === undefined ? "" : `: ${pageOf(core.env)}`}`
-          : "The browser version is off. Workstation works on.",
-        { on },
-      );
-    }
-    case "desktop":
-      return desktop(rest[0]);
-    case "install":
-      return install();
-    case "channel":
-      return channel(rest[0]);
-    case "back":
-    case "update":
-      if (!mayMove()) return;
-      pass(...(command === "update" ? [] : [command]), ...rest);
-      if (json) process.argv.push("--json");
-      return void (await import("./update.ts"));
-    case "restart":
-      if (core === undefined) return fail("Workstation is not running.");
-      if (elsewhere(core)) return;
-      await stopCore(core);
-      if (await start(core.env)) started();
-      return;
-    case "backup":
-      pass(...rest);
-      return void (await import("./backup.ts"));
-    case "restore":
-      pass("--restore", ...rest);
-      return void (await import("./backup.ts"));
-    case "chat":
-      pass(...rest);
-      return void (await import("./chat.ts"));
-    case "uninstall": {
-      if (!(await ask("Remove Workstation? Your data stays."))) return;
-      const { uninstall } = await import("../lifecycle/uninstall.ts");
-      await uninstall(home);
-      return say(
-        `Removed. Your data stays in ~/Workstation and ${short(home.root)}.`,
-      );
-    }
-    case "help":
-    case "--help": {
-      const help = fromSource && rest[0] === "dev" ? DEV_HELP : HELP;
-      return say(help, { help });
-    }
-    default:
-      return fail(`There is no ${command}.\n${HELP}`);
-  }
+  if (!Object.hasOwn(COMMANDS, command))
+    return fail(`There is no ${command}.\n${HELP}`);
+  await COMMANDS[command]?.();
 }
 
 await run().catch((error) => fail(why(error)));

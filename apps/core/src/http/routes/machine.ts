@@ -10,16 +10,16 @@ import {
   OpenIn,
   SetLoginStart,
 } from "@workstation/protocol";
-import { signedInAs } from "../../auth/auth.ts";
-import { givenIn } from "../../conversation/host/recording.ts";
-import { room } from "../../fence/room.ts";
-import { aboutInfo } from "../../machine/about.ts";
-import { findCommands } from "../../machine/commands.ts";
-import { licences } from "../../machine/licences.ts";
-import { findOpenInApps, openIn } from "../../machine/open-in.ts";
-import { Programs } from "../../machine/programs.ts";
-import { RequestError } from "../../shared/errors.ts";
-import { given } from "../../shared/given.ts";
+import { RequestError } from "../../base/shared/errors.ts";
+import { given } from "../../base/shared/given.ts";
+import { findCommands } from "../../computer/machine/commands.ts";
+import { licences } from "../../computer/machine/licences.ts";
+import { findOpenInApps, openIn } from "../../computer/machine/open-in.ts";
+import { Programs } from "../../computer/machine/programs.ts";
+import { givenIn } from "../../conversation/runs/recording.ts";
+import { aboutInfo } from "../../install/running/about.ts";
+import { signedInAs } from "../../safety/auth/auth.ts";
+import { room } from "../../safety/fence/room.ts";
 import { type Api, ownersYes } from "../router.ts";
 
 export function machineRoutes({ on, options }: Api): void {

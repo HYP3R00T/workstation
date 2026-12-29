@@ -33,6 +33,6 @@
       "@workstation/ui": ["./node_modules/@workstation/ui/src"]
     }
   },
-  "include": ["src", "../core/src/studios/template/web"],
+  "include": ["src", "../core/src/apps/studios/template/web"],
   "exclude": ["src/**/*.test.ts"]
 }

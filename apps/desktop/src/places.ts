@@ -1,5 +1,5 @@
 // Where the app keeps its things, and what it knows of itself. Everything it keeps is in Core's own hidden folder
-// (docs/designs/parts.md), because its cookies are a sign-in.
+// (docs/develop/parts.md), because its cookies are a sign-in.
 import {
   mkdirSync,
   readdirSync,
@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
+import { Log } from "./log.ts";
 
 /** The app's own folder, with `part.json` in it. */
 export const FOLDER = dirname(process.execPath);
@@ -45,6 +46,9 @@ export const COMMAND = join(HOME, "app", "current", "bin", "workstation");
 export const KEPT = join(HOME, "core", "desktop");
 /** For what must not lie in /tmp, which agents share: the socket a second start speaks to, and a download. */
 export const PRIVATE_TMP = join(KEPT, "tmp");
+
+/** What the app did, for when something goes wrong. */
+export const log = new Log(join(HOME, "logs", "desktop.log"));
 
 /** Where `workstation desktop` puts the app: its versions, and `current`, which says which one opens. */
 export const INSTALLED = join(HOME, "app", "desktop");

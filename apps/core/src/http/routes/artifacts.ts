@@ -1,4 +1,4 @@
-// Artifacts: the pages agents made to look at (artifacts/artifacts.ts). The list comes with the app's stream.
+// Artifacts: the pages agents made to look at (apps/artifacts/artifacts.ts). The list comes with the app's stream.
 
 import { KeepArtifact } from "@workstation/protocol";
 import { type Api, SENT } from "../router.ts";

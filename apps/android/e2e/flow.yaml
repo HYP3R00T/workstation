@@ -1,0 +1,56 @@
+# What a person does with the app first: https://docs.maestro.dev
+appId: io.github.hyp3r00t.workstation
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Connect this phone to Workstation on your computer."
+    timeout: 60000
+- tapOn: "Your computer's address"
+- inputText: "http://localhost:7431"
+- takeScreenshot: 1-connect
+- tapOn: "Connect"
+# What is on screen cannot be read while something turns, so the number is only photographed.
+- takeScreenshot: 2-number
+- extendedWaitUntil:
+    visible: "Projects"
+    timeout: 60000
+- takeScreenshot: 3-home
+- tapOn: "Website"
+- tapOn: "Message"
+- inputText: "ask me single"
+- takeScreenshot: 4-writing
+- tapOn: "Send"
+- extendedWaitUntil:
+    visible: "A question for you"
+    timeout: 60000
+- takeScreenshot: 5-question
+- tapOn: "Answer"
+- tapOn: "Green.*"
+- takeScreenshot: 6-answering
+- tapOn: "Submit"
+- extendedWaitUntil:
+    notVisible: "A question for you"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: ".*step.*"
+    timeout: 60000
+- takeScreenshot: 7-answered
+# The sign-in outlives the app, and so does the conversation.
+- stopApp
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "Projects"
+    timeout: 60000
+- takeScreenshot: 8-again
+- tapOn: "Studios"
+- takeScreenshot: 9-studios
+- tapOn: "Home"
+- tapOn: "More"
+- tapOn: "Sign out"
+- takeScreenshot: 10-sign-out
+- tapOn: "Sign out"
+- extendedWaitUntil:
+    visible: "This phone is signed out."
+    timeout: 30000

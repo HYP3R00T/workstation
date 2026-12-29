@@ -1,0 +1,28 @@
+{
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "allowJs": true,
+    "customConditions": ["react-native"],
+    "esModuleInterop": true,
+    "jsx": "react-jsx",
+    "lib": ["DOM", "ESNext"],
+    "module": "preserve",
+    "moduleDetection": "force",
+    "moduleResolution": "bundler",
+    "noEmit": true,
+    "noUncheckedIndexedAccess": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "target": "ESNext",
+    "types": ["react-native", "node"],
+    "verbatimModuleSyntax": true,
+    "paths": {
+      "@/*": ["./src/*"],
+      "@workstation/protocol": ["../../packages/protocol/src/index.ts"],
+      "@workstation/protocol/names": ["../../packages/protocol/src/names.ts"],
+      "zod": ["./node_modules/zod"]
+    }
+  },
+  "include": ["src", "app.config.ts", "expo-env.d.ts"]
+}

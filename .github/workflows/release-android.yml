@@ -1,0 +1,97 @@
+# Makes the Android app's APK, for a release (release.yml) or a trial (android.yml), and leaves it as an artifact.
+#
+# With the key it is signed as Workstation, and the artifact is `android-apk`. Android updates an app only with one signed
+# by the same key, so there is one for ever. Without the key the artifact is `android-apk-trial`, signed with the key that
+# every React Native project has: good to try, and never for a release.
+name: Release for Android
+
+on:
+  workflow_call:
+    inputs:
+      commit:
+        description: The commit to build.
+        type: string
+        required: true
+      version:
+        description: The version it must be. Empty takes the one in its package.json.
+        type: string
+        default: ""
+    secrets:
+      ANDROID_KEYSTORE:
+        description: The keystore with the one key, in base64.
+        required: false
+      ANDROID_KEYSTORE_PASSWORD:
+        description: The password of the keystore and of its key.
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - name: Set up tools
+        uses: jdx/mise-action@v5
+        with:
+          install_args: node pnpm
+      - name: Work out the version
+        id: plan
+        working-directory: apps/android
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          version=$(jq --raw-output .version package.json)
+          if [ -n "$VERSION" ] && [ "$VERSION" != "$version" ]; then
+            echo "::error::apps/android is $version, not $VERSION."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Install packages
+        run: pnpm --dir apps/android install --frozen-lockfile
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+      # Phones of the last ten years are arm64.
+      - name: Build
+        working-directory: apps/android
+        run: |
+          pnpm exec expo prebuild --platform android --no-install
+          cd android
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
+      - name: Sign
+        id: sign
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          mkdir "$RUNNER_TEMP/apk"
+          apk="$RUNNER_TEMP/apk/workstation-$VERSION-android.apk"
+          cp apps/android/android/app/build/outputs/apk/release/app-release.apk "$apk"
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort -V | tail -n 1)
+          if [ -n "$KEYSTORE" ]; then
+            key="$RUNNER_TEMP/key.p12"
+            trap 'rm -f "$key"' EXIT
+            base64 --decode <<< "$KEYSTORE" > "$key"
+            "$tools/apksigner" sign --ks "$key" --ks-pass env:PASSWORD "$apk"
+            rm -f "$apk.idsig"
+            echo "name=android-apk" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=android-apk-trial" >> "$GITHUB_OUTPUT"
+          fi
+          "$tools/apksigner" verify --print-certs "$apk"
+          "$tools/aapt2" dump badging "$apk" | grep -E '^(package|uses-permission|application-label:)'
+      - name: Keep the APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.sign.outputs.name }}
+          path: ${{ runner.temp }}/apk
+          retention-days: 7
+          compression-level: 0

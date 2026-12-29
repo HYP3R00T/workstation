@@ -8,8 +8,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, test } from "vitest";
-import { longAnswer } from "./scripted/answers.ts";
-import { resolveHome } from "./storage/home.ts";
+import { resolveHome } from "./base/storage/home.ts";
+import { longAnswer } from "./models/scripted/answers.ts";
+import { coreProcess } from "./testing/core-process.ts";
 import {
   allItems,
   assistantText,
@@ -26,41 +27,15 @@ afterAll(() => {
   for (const child of children) child.kill("SIGKILL");
 });
 
-type Started = { child: ChildProcess; url: string; output: () => string };
+type Started = { child: ChildProcess; url: string };
 
 /** Starts Core as its own process and waits for its address, or for it to exit. */
 async function startProcess(home: string): Promise<Started> {
-  const child = spawn(process.execPath, [main, "--port", "0"], {
-    env: {
-      ...process.env,
-      WORKSTATION_HOME: home,
-      WORKSTATION_SCRIPTED: "1",
-      WORKSTATION_STUB_TPS: "150",
-    },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+  const core = coreProcess(home, [], { WORKSTATION_STUB_TPS: "150" });
+  const { child } = core;
   children.add(child);
-  let output = "";
-  child.stdout?.on("data", (chunk) => {
-    output += chunk;
-  });
-  child.stderr?.on("data", (chunk) => {
-    output += chunk;
-  });
-  let exited = false;
-  child.once("exit", () => {
-    exited = true;
-    children.delete(child);
-  });
-  const url = await until(
-    () => {
-      if (exited) throw new Error(`Core exited:\n${output}`);
-      return /listening on (http:\/\/\S+)/.exec(output)?.[1];
-    },
-    15_000,
-    "Core to listen",
-  );
-  return { child, url, output: () => output };
+  child.once("exit", () => children.delete(child));
+  return { child, url: await core.url() };
 }
 
 function exitCode(child: ChildProcess): Promise<number | null> {

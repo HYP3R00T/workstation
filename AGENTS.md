@@ -1,6 +1,8 @@
 # Agent instructions
 
-Workstation is Rajesh's own workspace, and it is developed by agents working with him. Read [Development](docs/development.md) for setup, tasks and checks, and the [design index](docs/designs/SITEMAP.md) for why things are the way they are. Keep agent instructions in this file; do not add a `CLAUDE.md`.
+Workstation is Rajesh's own workspace, and it is developed by agents working with him. Read [Development](docs/develop/development.md) for setup, tasks and checks, and [the documentation's own page](docs/README.md) for what is where in `docs`. The [code map](docs/develop/code-map.md) tells where to look for what in the code. Keep agent instructions in this file; do not add a `CLAUDE.md`.
+
+`docs` is one set of pages for people and agents, and the website shows it. Its folders `start`, `use`, `build`, `look-up` and `develop` say how things work now: go by them, and change them in the same commit as the code. `docs/designs` is background, not shown on the website: plans and reasons, which may be ahead of the code or behind it. When a design is built, say what it does in the other folders in the same change.
 
 ## How Rajesh develops Workstation
 
@@ -9,14 +11,14 @@ Workstation is Rajesh's own workspace, and it is developed by agents working wit
 - The Workstation he uses is an installed app in `~/.workstation/app`, which only an update changes. Never write there. `workstation` is its command; Workstation Dev (`mise run dev:web`) runs this folder's code live beside it, at <http://dev.localhost:5174>, with all its data in `~/.workstation-dev`, which may be deleted at any time.
 - Commit finished work on `dev` without asking, in focused Conventional Commits. The repository is public: check every commit for private data before a push.
 - When a change has something to see or try, tell him what changed and how to try it in Workstation Dev, then wait for his feedback. His yes covers everything up to the dev release. Small fixes with nothing to see need no yes.
-- Then finish without asking again: push `dev`, open a pull request into `main`, wait for its checks, and merge it with a merge commit. Never squash, never force-push, and never merge with failing checks. Afterwards, delete `dev` here and on GitHub, and leave the folder on an up-to-date `main`. Prefer small, frequent pull requests.
-- All packages share one version and are released together. A merge into `main` that changes the app publishes a dev version by itself, such as `0.2.0-dev.5` ([Releases and updates](docs/designs/releases.md)), and Workstation offers it to him. Never write a version number, tag or release by hand.
+- Then finish without asking again: `git fetch --tags origin`, merge `origin/main` into `dev`, give it its version with `node apps/core/src/cli/raise-version.ts`, push `dev`, open a pull request into `main`, wait for its checks, and merge it with a merge commit. Never squash, never force-push, and never merge with failing checks. Afterwards, delete `dev` here and on GitHub, and leave the folder on an up-to-date `main`. Prefer small, frequent pull requests.
+- All packages share one version and are released together. A merge into `main` publishes the dev version that the packages say, such as `0.2.0-dev.5` ([Releases and updates](docs/develop/releases.md)), and Workstation offers it to him. Only that command changes a version number; never write one, a tag or a release by hand.
 - Ask him first, every time, before: a stable release (on the card of `admin_dev`, release), deleting his data, or giving agents more access.
 - Never answer a card for him, by any way: no agent and no coding session gives his yes, not by a click, a key, a script or a request to Core, also when his wish seems clear. Ask him, and wait.
-- Run only the tests that a change can break: those beside the code. The whole suite runs on GitHub, on the pull request; run here besides only what GitHub cannot, when that code changed. A heavy run on his computer is held to limits, and refused while the computer is busy or another one runs: then wait or run fewer files, and never set `WORKSTATION_TESTS_ANYWAY`, which is his. The commands are in [Tests](docs/development.md#tests).
-- Test against a second Core, never his running one: [Workstation Dev](docs/development.md#workstation-dev), which he may have open, so say so before you stop it or delete its data. For a drill on an empty home, start [a Core of your own](docs/development.md#second-cores). Never stop a process by name or pattern.
+- Run only the tests that a change can break: those beside the code. The whole suite runs on GitHub, on the pull request; run here besides only what GitHub cannot, when that code changed. A heavy run on his computer is held to limits, and refused while the computer is busy or another one runs: then wait or run fewer files, and never set `WORKSTATION_TESTS_ANYWAY`, which is his. The commands are in [Tests](docs/develop/development.md#tests).
+- Test against a second Core, never his running one: [Workstation Dev](docs/develop/development.md#workstation-dev), which he may have open, so say so before you stop it or delete its data. For a drill on an empty home, start [a Core of your own](docs/develop/development.md#second-cores). Never stop a process by name or pattern.
 - Data made while developing, in Workstation Dev and other second Cores, is dummy data: wipe it without making backups.
-- When he asks to upgrade pi, follow [Upgrading pi](docs/pi-upgrades.md): it ends with recommending the new features that would help, and building the ones he says yes to.
+- When he asks to upgrade pi, follow [Upgrading pi](docs/develop/pi-upgrades.md): it ends with recommending the new features that would help, and building the ones he says yes to.
 - Ask him one decision at a time, and only for choices that are really his.
 
 ## Working on Workstation from inside Workstation
