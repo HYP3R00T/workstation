@@ -68,6 +68,21 @@ export const ScheduleMissed = z.enum(["run", "skip"]);
 
 export type ScheduleMissed = z.infer<typeof ScheduleMissed>;
 
+/** When a schedule that repeats switches itself off: after a moment, or after so many runs. */
+export const ScheduleEnds = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("date"),
+    /** The last moment it may run, in milliseconds since the epoch. */
+    at: z.number().int().positive(),
+  }),
+  z.object({
+    kind: z.literal("runs"),
+    count: z.number().int().min(1).max(100_000),
+  }),
+]);
+
+export type ScheduleEnds = z.infer<typeof ScheduleEnds>;
+
 /** `POST /api/schedules`. */
 export const CreateSchedule = z.object({
   title: z.string().trim().max(120).optional(),
@@ -77,6 +92,8 @@ export const CreateSchedule = z.object({
   where: ScheduleWhere,
   /** Default run. */
   missed: ScheduleMissed.optional(),
+  /** Default never. Left out for one that runs once. */
+  ends: ScheduleEnds.optional(),
   enabled: z.boolean().optional(),
 });
 
@@ -89,6 +106,8 @@ export const UpdateSchedule = z.object({
   when: ScheduleWhen.optional(),
   where: ScheduleWhere.optional(),
   missed: ScheduleMissed.optional(),
+  /** Another end counts its runs anew; null takes it away. */
+  ends: ScheduleEnds.nullable().optional(),
   enabled: z.boolean().optional(),
 });
 
@@ -100,6 +119,14 @@ export const ScheduleRun = z.object({
   status: z.enum(["started", "queued", "failed"]),
   error: z.string().optional(),
   manual: z.boolean().optional(),
+  /** Where it ran. */
+  conversationId: z.number().int().optional(),
+  /** When its answer ended. */
+  endedAt: z.number().optional(),
+  /** Why it was left out; `status` then says nothing. */
+  skipped: z.string().optional(),
+  /** How many were left out in a row, when more than one; `at` is the last. */
+  times: z.number().int().optional(),
 });
 
 export type ScheduleRun = z.infer<typeof ScheduleRun>;
@@ -111,6 +138,11 @@ export const Schedule = z.object({
   when: ScheduleWhen,
   where: ScheduleWhere,
   missed: ScheduleMissed,
+  ends: ScheduleEnds.optional(),
+  /** How many runs counted towards `ends`: its own, not Run now's. */
+  ran: z.number().int().optional(),
+  /** Why it switched itself off at its end, until it is switched on again. */
+  ended: z.string().optional(),
   enabled: z.boolean(),
   createdAt: z.number(),
   /** The next run, or none for one that is off, finished or starts on an event. */

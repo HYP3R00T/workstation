@@ -78,6 +78,7 @@ test("mail that comes after it was switched on starts it, once, with who and wha
           (...call) => servers.ask(...call),
         ),
         failing: async () => undefined,
+        over: async () => undefined,
       },
     });
   let scheduler = await open();

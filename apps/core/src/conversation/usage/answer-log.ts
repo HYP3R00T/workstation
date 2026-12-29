@@ -53,7 +53,7 @@ export class AnswerLog extends HostPart {
   }
 
   /** When each piece of work that a conversation handed out and that still runs began. */
-  #handedOut(id: number): number[] {
+  handedOut(id: number): number[] {
     const { tasks, unfinished } = this.host.runs;
     return [
       ...tasks
@@ -111,7 +111,7 @@ export class AnswerLog extends HostPart {
         this.#last.set(id, {
           at: last.at,
           text: last.text ?? "",
-          ...(isQuiet(stored, requestOf(items), this.#handedOut(id))
+          ...(isQuiet(stored, requestOf(items), this.handedOut(id))
             ? { quiet: true }
             : {}),
         });

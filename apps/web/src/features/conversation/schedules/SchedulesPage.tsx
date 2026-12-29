@@ -27,10 +27,12 @@ import {
 import { type ReactNode, useEffect, useState } from "react";
 import { chosenSchedule } from "./chosen-schedule.ts";
 import {
+  endsText,
   friendlyTime,
   missedText,
   nextText,
   onEvent,
+  runText,
   whenText,
 } from "./form.ts";
 import { ScheduleDialog } from "./ScheduleDialog.tsx";
@@ -54,11 +56,18 @@ function runsBetween(schedule: Schedule, from: number, to: number): number[] {
   const step =
     schedule.when.amount *
     (schedule.when.unit === "minutes" ? 60_000 : 3_600_000);
+  const { ends, ran = 0 } = schedule;
+  const last =
+    ends === undefined
+      ? to
+      : ends.kind === "date"
+        ? ends.at
+        : next + (ends.count - ran - 1) * step;
   const runs: number[] = [];
   // At most a few marks a day: a schedule every few minutes would fill the strip.
   for (
     let at = next;
-    at < to && runs.length < 28;
+    at < to && at <= last && runs.length < 28;
     at += Math.max(step, DAY / 4)
   )
     if (at >= from) runs.push(at);
@@ -298,6 +307,7 @@ export function SchedulesPage({
                 {missedText(chosen) === undefined
                   ? ""
                   : ` · ${missedText(chosen)}`}
+                {endsText(chosen) === undefined ? "" : ` · ${endsText(chosen)}`}
               </p>
             </Field>
             <Field title="What to do">
@@ -328,17 +338,18 @@ export function SchedulesPage({
                       className="flex items-center gap-1.5 text-xs"
                     >
                       <StatusIcon
-                        status={run.status === "failed" ? "failed" : "done"}
+                        status={
+                          "skipped" in run && run.skipped !== undefined
+                            ? "stopped"
+                            : run.status === "failed"
+                              ? "failed"
+                              : "done"
+                        }
                       />
                       <span className="min-w-0 truncate">
-                        {friendlyTime(run.at, now)}
-                        {"manual" in run && run.manual === true
-                          ? " · run by hand"
-                          : ""}
-                        {run.status === "queued"
-                          ? " · waited for the conversation"
-                          : ""}
-                        {run.error === undefined ? "" : ` · ${run.error}`}
+                        {[friendlyTime(run.at, now), runText(run)]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </span>
                     </li>
                   ))}

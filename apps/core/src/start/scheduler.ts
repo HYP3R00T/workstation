@@ -28,6 +28,12 @@ export function openScheduler(
                 .workspace()
                 .sections.find(({ id }) => id === where.sectionId)?.projectId,
         ),
+      works: (id, { at, endedAt }) =>
+        endedAt === undefined
+          ? opened.runs.busy.has(id)
+          : opened.answerLog
+              .handedOut(id)
+              .some((since) => since >= at && since <= endedAt),
       send: async (id, text, from) => {
         const result = await opened.messages.send(
           id,
@@ -65,6 +71,17 @@ export function openScheduler(
           title: item.title ?? "Schedule",
           text: item.lastError ?? "It failed twice in a row.",
           outcome: "stopped",
+          scheduleId: item.id,
+        }),
+      over: (item) =>
+        opened.inbox.addInbox({
+          kind: "schedule",
+          conversationId:
+            item.where.kind === "conversation"
+              ? item.where.conversationId
+              : opened.workspace().coordinator,
+          title: item.title ?? "Schedule",
+          text: `${item.ended ?? ""} It is off now.`.trim(),
           scheduleId: item.id,
         }),
     },

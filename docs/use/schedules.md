@@ -31,6 +31,12 @@ Mail can come from anybody, so a mail schedule that an agent makes stays off unt
 
 In one conversation, which then remembers the last time, or in a new one each time.
 
+While its last run still works, the next one is left out, and the schedule lists it with the reason. A file, mail or issue that comes meanwhile is not lost: it goes into the run after that.
+
+## When it ends
+
+One that repeats can switch itself off, after a last day or after a number of runs. It then says so in your Inbox. Switch it on again, and it counts anew.
+
 ## When your computer was off
 
 A run that was missed starts when the computer is on again. You can have it skipped instead. Something planned for one time always runs late.

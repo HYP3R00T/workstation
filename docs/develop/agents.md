@@ -62,6 +62,8 @@ An event is a new file in a folder, or a new issue, pull request, comment by som
 
 Mail comes through the owner's own connection to Gmail (`mail.ts`), with only its right to read. Core reads who wrote, about what and when, and not the text; an agent that needs more reads it with its tools. Which mail counts is a search as in Gmail, and the owner's own never does. There is no such schedule until the owner makes one, and one that an agent makes stays off until the owner switches it on: anybody who writes to them would start work that costs money.
 
+A run is left out while the schedule's last one works, or what it handed out does (`runs.ts`): a run keeps its conversation and when its answer ended. For an event the look then counts as not made, so what it found comes again. Run now runs all the same.
+
 An event schedule can start itself, such as when its work writes into the folder it watches. One that ran ten times within half an hour is switched off, and the owner is told. The owner's own comments never count, because an agent comments as the owner.
 
 A schedule fails when it cannot start, cannot look, or its run ends with an error. The second failure in a row puts one item in the Inbox, and no more until it has worked again. Being offline is not a failure.

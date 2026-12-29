@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { OWNER_MESSAGE, provenance } from "@workstation/protocol";
 import { test } from "vitest";
-import { scheduleProvenance } from "../../agent/builtins/schedule/scheduler.ts";
+import { scheduleProvenance } from "../../agent/builtins/schedule/sender.ts";
 import {
   agentInput,
   fromChild,

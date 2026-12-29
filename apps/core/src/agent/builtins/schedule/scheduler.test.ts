@@ -44,6 +44,9 @@ describe("scheduler", () => {
     failing: async (item) => {
       told.push(item.lastError ?? "");
     },
+    over: async (item) => {
+      told.push(item.ended ?? "");
+    },
   };
   let looks = 0;
   /** What a look finds, or why it cannot look. */
