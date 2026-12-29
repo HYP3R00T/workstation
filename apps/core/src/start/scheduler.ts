@@ -25,6 +25,8 @@ export function openScheduler(
       isSpecialist(conversation, opened.store.coordinatorId)
     );
   };
+  const waits = (id: number, { at }: { at: number }) =>
+    opened.answerLog.handedOut(id).some((since) => since >= at);
   return Scheduler.open({
     path,
     log,
@@ -38,12 +40,10 @@ export function openScheduler(
                 .workspace()
                 .sections.find(({ id }) => id === where.sectionId)?.projectId,
         ),
-      works: (id, { at, endedAt }) =>
-        endedAt === undefined
-          ? opened.runs.busy.has(id)
-          : opened.answerLog
-              .handedOut(id)
-              .some((since) => since >= at && since <= endedAt),
+      works: (id, run) =>
+        run.endedAt === undefined &&
+        (opened.runs.busy.has(id) || waits(id, run)),
+      waits,
       send: async (id, text, from, quiet) => {
         const result = await opened.messages.send(
           id,

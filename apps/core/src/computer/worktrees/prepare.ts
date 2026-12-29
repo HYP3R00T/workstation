@@ -88,6 +88,21 @@ export async function madeThere(tree: string): Promise<string[]> {
   return all.flat();
 }
 
+/** Each file that git leaves out of a worktree, but for what is made again, with its stamp. */
+async function stamps(tree: string): Promise<Record<string, string>> {
+  const found = await Promise.all(
+    (await ignored(tree)).map((name) =>
+      name.endsWith("/") ? leftOut(tree, name) : [name],
+    ),
+  );
+  return Object.fromEntries(
+    found.flat().flatMap((name) => {
+      const stamp = stampOf(join(tree, name));
+      return stamp === undefined ? [] : [[name, stamp]];
+    }),
+  );
+}
+
 type Place = {
   /** The project's folder, and the same folder in the worktree. */
   from: string;
@@ -170,11 +185,29 @@ async function runFirst(place: Place, command: string): Promise<string> {
   return `\`${command}\` was run there and ${why}. Do what is missing yourself. The end of what it said:\n${tail(`${out}\n${err}`)}`;
 }
 
+/** Worktrees that are being made ready: a second message to a worker waits for the same. */
+const underWay = new Map<string, Promise<string | undefined>>();
+
 /**
  * Makes a worktree ready, unless that was done with the same settings. Gives what was done in it, now or before; nothing
  * where nothing is set. It never throws: a worker can start without, and is told.
  */
-export async function makeReady(
+export function makeReady(
+  folder: string,
+  checkout: Checkout,
+  want: NewWorktree | undefined,
+): Promise<string | undefined> {
+  const { path } = checkout;
+  const made = (underWay.get(path) ?? Promise.resolve())
+    .then(() => makeReadyNow(folder, checkout, want))
+    .finally(() => {
+      if (underWay.get(path) === made) underWay.delete(path);
+    });
+  underWay.set(path, made);
+  return made;
+}
+
+async function makeReadyNow(
   folder: string,
   checkout: Checkout,
   want: NewWorktree | undefined,
@@ -202,6 +235,8 @@ export async function makeReady(
         );
       }
     };
+    // What a worker made there meanwhile is its work, and keeps the worktree.
+    const there = await stamps(checkout.path);
     if (patterns.length > 0)
       await step("Files could not be copied", () => copy(place, patterns));
     if (command !== "")
@@ -210,20 +245,13 @@ export async function makeReady(
       ]);
     // Files that were there from the start do not keep a worktree that is done.
     const files = Object.fromEntries(
-      (
-        await Promise.all(
-          (
-            await ignored(checkout.path)
-          ).map((name) =>
-            name.endsWith("/") ? leftOut(checkout.path, name) : [name],
-          ),
-        )
-      )
-        .flat()
-        .flatMap((name) => {
-          const stamp = stampOf(join(checkout.path, name));
-          return stamp === undefined ? [] : [[name, stamp]];
-        }),
+      Object.entries(await stamps(checkout.path)).flatMap(([name, stamp]) => {
+        const old = before?.files[name];
+        if (there[name] === undefined || there[name] === old)
+          return [[name, stamp]];
+        // Somebody made it, or changed it since.
+        return old === undefined ? [] : [[name, old]];
+      }),
     );
     const note = await noteOf(checkout.path);
     await inFence(place, "tee", ["--", note], {

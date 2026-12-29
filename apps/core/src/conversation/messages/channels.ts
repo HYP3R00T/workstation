@@ -106,6 +106,20 @@ export class Channels extends HostPart {
     }
   }
 
+  /** The newest items, oldest first, with as many before them as it takes until `enough`, or until the start. */
+  async back(
+    id: number,
+    enough: (items: readonly Item[]) => boolean,
+  ): Promise<Item[]> {
+    let { items, before } = await this.page(id, undefined, 100);
+    while (before !== undefined && !enough(items)) {
+      const older = await this.page(id, before, 100);
+      items = [...older.items, ...items];
+      before = older.before;
+    }
+    return items;
+  }
+
   async item(id: number, itemId: number): Promise<Item | undefined> {
     return (await this.channel(id)).stored.item(itemId);
   }

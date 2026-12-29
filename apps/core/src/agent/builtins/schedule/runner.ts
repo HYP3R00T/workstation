@@ -8,6 +8,8 @@ export type ScheduleRunner = {
   admits?(since: number, where: Schedule["where"]): boolean;
   /** Whether a run still works in its conversation, or what it handed out there does. */
   works?(conversationId: number, run: ScheduleRun): boolean;
+  /** Whether a run whose answer ended waits for work that it handed out. */
+  waits?(conversationId: number, run: ScheduleRun): boolean;
   /**
    * Sends the prompt to a conversation as a follow-up, `from` the schedule: it waits if a run is going. Throws if there
    * is none. The owner hears of the start, unless it is `quiet`.

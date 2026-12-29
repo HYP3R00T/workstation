@@ -31,6 +31,8 @@ async function world() {
     over: [] as string[],
     /** Conversations whose run still works. */
     working: new Set<number>(),
+    /** Conversations that wait for what they handed out. */
+    waiting: new Set<number>(),
     there: [] as Found[],
     open: () =>
       Scheduler.open({
@@ -39,6 +41,7 @@ async function world() {
         now: () => w.clock,
         runner: {
           works: (id) => w.working.has(id),
+          waits: (id) => w.waiting.has(id),
           send: async (_id, text) => {
             w.sent.push(text);
             return { queued: false };
@@ -130,6 +133,38 @@ test("what is new meanwhile goes into the next run of an event rule", async () =
   w.working.clear();
   await w.later(30_000);
   assert.match(w.sent[1] ?? "", /- \/in\/c\n- \/in\/b$/);
+});
+
+test("a run that waits for others has not ended, and fails when what follows does", async () => {
+  const w = await world();
+  await w.create(HOURLY);
+  await w.later(HOUR);
+  const scheduler = await w.open();
+  const run = () => scheduler.list()[0]?.runs?.[0];
+  w.waiting.add(1);
+  await scheduler.ended(1);
+  assert.equal(run()?.endedAt, undefined);
+  w.waiting.clear();
+  await scheduler.ended(1, "limit reached");
+  assert.deepEqual([run()?.status, run()?.error], ["failed", "limit reached"]);
+  assert.equal(scheduler.list()[0]?.failures, 1);
+  await scheduler.close();
+});
+
+test("a rule that starts itself is switched off, also when its runs take longer than a look", async () => {
+  const w = await world();
+  let item = await w.create({
+    ...HOURLY,
+    when: { kind: "file", folder: "/in" },
+  });
+  for (let look = 0; look < 24 && item.enabled; look++) {
+    w.there = [{ id: `${look}`, line: `${look}` }, ...w.there];
+    if (look % 2 === 1) w.working.add(w.sent.length);
+    else w.working.clear();
+    item = await w.later(30_000);
+  }
+  assert.equal(w.sent.length, 10);
+  assert.equal(item.enabled, false);
 });
 
 test("after its number of runs it switches itself off and says so, and on again it counts anew", async () => {

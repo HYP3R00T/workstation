@@ -14,6 +14,10 @@ type Place = {
   given?: { piece: string; programs: OtherProgram[]; upTo: number };
 };
 
+/** A reader's place in one folder: apart from the one in all of them, or it would pass over the others' messages. */
+export const placeIn = (reader: string, folder: string | undefined): string =>
+  folder === undefined ? reader : `${reader} in ${folder}`;
+
 export class Marks {
   readonly #path: string;
   readonly #places: Record<string, Place>;
@@ -58,10 +62,16 @@ export class Marks {
 
   /** A reader is done with a piece. False when that is not the one it was given last. */
   async done(reader: string, piece: string): Promise<boolean> {
-    const place = this.#places[reader];
-    if (place?.given === undefined || place.given.piece !== piece) return false;
-    for (const program of place.given.programs)
-      place.marks[program] = place.given.upTo;
+    const place = Object.entries(this.#places).find(
+      ([name, { given }]) =>
+        given?.piece === piece &&
+        (name === reader || name.startsWith(placeIn(reader, ""))),
+    )?.[1];
+    if (place?.given === undefined) return false;
+    const { programs, upTo } = place.given;
+    // One that was read further alone stays there.
+    for (const program of programs)
+      place.marks[program] = Math.max(place.marks[program] ?? upTo, upTo);
     delete place.given;
     await this.#save();
     return true;

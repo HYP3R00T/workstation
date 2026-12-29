@@ -9,6 +9,7 @@ import {
 import { redactKeys } from "../../../base/logging/redact.ts";
 import { clock } from "../../../base/provenance/envelope.ts";
 import type { Heard } from "../../../computer/other-programs/library.ts";
+import { placeIn } from "../../../computer/other-programs/marks.ts";
 import type { Said, Talk } from "../../../computer/other-programs/reader.ts";
 import {
   defineExtension,
@@ -155,7 +156,12 @@ const tool = defineTool({
       str({ description: "search: words that must all be in a message." }),
     ),
     place: opt(str({ description: "read: a place from a result." })),
-    folder: opt(str({ description: "Part of the folder it was about." })),
+    folder: opt(
+      str({
+        description:
+          "Part of the folder it was about. For new, a reader has a place of its own in each.",
+      }),
+    ),
     since: opt(
       str({
         description:
@@ -317,14 +323,15 @@ async function news(
   const { library, marks } = otherPrograms;
   if (library === undefined || marks === undefined) return refusal(NOT_READY);
   const from = since ?? Date.now() - FIRST_DAYS * DAY;
-  const place = marks.of(reader, programs, from);
+  const at = placeIn(reader, folder);
+  const place = marks.of(at, programs, from);
   const { said, upTo, more } = await library.after(place.marks, {
     folder,
     size: PIECE,
     measure: (one) => shown(one).length,
   });
   if (upTo === undefined) return text("Nothing new.");
-  const piece = await marks.give(reader, programs, { from, upTo });
+  const piece = await marks.give(at, programs, { from, upTo });
   return answer(
     `Piece ${piece} for ${reader}${place.known ? "" : `, from ${clock(new Date(from))} on`}: ${said.length} messages of the person's, oldest first, up to ${clock(new Date(upTo))}.`,
     said.map(shown),

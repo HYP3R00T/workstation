@@ -109,7 +109,9 @@ export class Specialists extends HostPart {
   async ended(id: number, failure: { reason: string } | undefined) {
     if (failure !== undefined) return;
     if (!this.all().some((item) => item.id === id)) return;
-    const { items } = await this.host.channels.page(id, undefined, 40);
+    const items = await this.host.channels.back(id, (found) =>
+      found.some((item) => item.kind === "user"),
+    );
     const asked = items.findLast((item) => item.kind === "user");
     const answer = items.findLast((item) => item.kind === "assistant");
     if (

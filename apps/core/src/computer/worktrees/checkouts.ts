@@ -38,6 +38,8 @@ export async function git(
     ...fenced("git", ["-C", cwd, ...args], { folder: cwd, write }),
     {
       timeout: 120_000,
+      // A list of the files in a large folder is longer than the usual limit.
+      maxBuffer: 64 * 1024 * 1024,
     },
   );
   return stdout.trim();

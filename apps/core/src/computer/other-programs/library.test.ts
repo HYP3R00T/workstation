@@ -15,7 +15,7 @@ import type { OtherProgram } from "@workstation/protocol/settings";
 import { afterAll, beforeAll, test } from "vitest";
 import { silentLogger } from "../../base/logging/logger.ts";
 import { OtherPrograms, readersFor } from "./library.ts";
-import { Marks } from "./marks.ts";
+import { Marks, placeIn } from "./marks.ts";
 import type { Said } from "./reader.ts";
 
 const home = mkdtempSync(join(tmpdir(), "ws-others-"));
@@ -343,6 +343,17 @@ test("a reader gets what is new across programs, oldest first, and again until i
   const late = marks.of("tom", programs, Date.parse(at(15))).marks;
   const { said, more } = await library.after(late, { size: 1000, measure });
   assert.deepEqual([said.length, more], [2, false]);
+});
+
+test("a mark never goes back, and one folder has a place of its own", async () => {
+  const marks = new Marks(join(home, "marks-2.json"), silentLogger);
+  const read = async (at: string, programs: OtherProgram[], upTo: number) =>
+    marks.done("mira", await marks.give(at, programs, { from: 1, upTo }));
+  assert.ok(await read("mira", ["codex"], 9));
+  assert.ok(await read("mira", ["codex", "claude-code"], 5));
+  assert.ok(await read(placeIn("mira", "shop"), ["codex"], 20));
+  const now = marks.of("mira", ["codex", "claude-code"], 1).marks;
+  assert.deepEqual([...now.values()], [9, 5]);
 });
 
 const measure = ({ text }: Said) => text.length;

@@ -7,11 +7,15 @@ import type {
 } from "@workstation/protocol";
 import { isEvent } from "./events.ts";
 
-/** Runs kept per schedule. */
+/** Runs kept per schedule, besides the notes of those left out. */
 export const RUNS_KEPT = 10;
 
 export function addRun(item: Schedule, run: ScheduleRun): void {
-  item.runs = [run, ...(item.runs ?? [])].slice(0, RUNS_KEPT);
+  let real = 0;
+  item.runs = [run, ...(item.runs ?? [])].filter(({ skipped }) => {
+    if (skipped === undefined) real += 1;
+    return real <= RUNS_KEPT;
+  });
 }
 
 /** The newest run that did something. */
@@ -39,19 +43,24 @@ export function addSkip(item: Schedule, at: number, why: string): void {
   else addRun(item, { at, status: "queued", skipped: why });
 }
 
-/** Notes that the answer in a conversation ended, on each of these schedules' runs there. Returns those it was for. */
+/**
+ * Notes that the answer in a conversation ended, on each of these schedules' runs there. One that waits for work it
+ * handed out goes on, unless it failed. Returns those it was for.
+ */
 export function endRuns<T extends Schedule>(
   items: readonly T[],
   conversationId: number,
   at: number,
   error: string | undefined,
+  waits: (run: ScheduleRun) => boolean,
 ): T[] {
   return items.filter((item) => {
     const open = (item.runs ?? []).filter(
       (run) =>
         run.conversationId === conversationId &&
         run.endedAt === undefined &&
-        run.status !== "failed",
+        run.status !== "failed" &&
+        (error !== undefined || !waits(run)),
     );
     for (const run of open) run.endedAt = at;
     const [newest] = open;

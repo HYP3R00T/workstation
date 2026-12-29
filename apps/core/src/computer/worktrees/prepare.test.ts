@@ -82,6 +82,23 @@ test("what was there from the start does not keep a worktree that is done, unles
     assert.equal(await text(two.path, ".env"), "PORT=22\n");
   }));
 
+test("what a worker made stays its own when the worktree is made ready again", () =>
+  project(async (repo, dev) => {
+    const own = await ownTree(dev, "1");
+    await makeReady(repo, own, { copy: [".env"] });
+    await writeFile(join(own.path, "made.db"), "work\n");
+    await writeFile(join(own.path, ".env"), "PORT=22\n");
+    await makeReady(repo, own, { copy: [".env", "local"] });
+    assert.match(await bringIn(dev, own), /stay in .*: \.env, made\.db\.$/);
+  }));
+
+test("two at once make a worktree ready one time", () =>
+  project(async (repo, dev) => {
+    const run = "echo x >> made.db";
+    await Promise.all([1, 2].map(() => makeReady(repo, dev, { run })));
+    assert.equal(await text(dev.path, "made.db"), "x\n");
+  }));
+
 test("a worktree is made ready once, and again when what is set changes", () =>
   project(async (repo, dev) => {
     const run = "echo x >> made.db";

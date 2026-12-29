@@ -119,7 +119,11 @@ export class AnswerLog extends HostPart {
           this.env.log.warn("could not write an answer's row", { error }),
         );
       if (stored === undefined) return;
-      const { items } = await this.host.channels.page(id, undefined, 100);
+      // A long piece of work puts many items after what was asked.
+      const items = await this.host.channels.back(
+        id,
+        (found) => requestOf(found) !== undefined,
+      );
       const last = answersIn(items).at(-1);
       // An older one is still the newest after a run that wrote none, such as a summary of older messages.
       if (

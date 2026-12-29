@@ -58,6 +58,8 @@ export function withoutPrivate(
     .replaceAll(who.home, "~")
     .replace(/\b[a-z][\w+.-]*:\/\/[^\s"'<>)]+/gi, "[address]")
     .replace(/[\w.+-]+@(?:[\w-]+\.)+[a-z]{2,}\b/gi, "[email]")
+    // In quotes a name may hold spaces.
+    .replace(/(["'`])~?\/[^"'`\n]+\1/g, "$1[path]$1")
     .replace(/(?<![\w./~])~?\/(?:[^\s"'`:,;()<>[\]]+)/g, "[path]")
     .replace(/(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w.])/g, "[address]")
     .replace(

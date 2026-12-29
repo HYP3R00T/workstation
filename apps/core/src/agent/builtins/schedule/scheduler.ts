@@ -252,7 +252,13 @@ export class Scheduler {
 
   /** A conversation's run ended: `error` when it failed. It counts for the schedule that started it. */
   async ended(conversationId: number, error?: string): Promise<void> {
-    const its = endRuns(this.#items, conversationId, this.#now(), error);
+    const its = endRuns(
+      this.#items,
+      conversationId,
+      this.#now(),
+      error,
+      (run) => this.#runner.waits?.(conversationId, run) === true,
+    );
     for (const item of its) {
       if (error === undefined) delete item.failures;
       else {
@@ -351,12 +357,14 @@ export class Scheduler {
       }
       if (news.length > 0) {
         await this.#fire(item.id, false, news);
-        const { runs = [] } = item;
+        const runs = (item.runs ?? []).filter(
+          ({ skipped }) => skipped === undefined,
+        );
         const oldest = runs[STORM - 1]?.at;
         if (
           oldest !== undefined &&
           this.#now() - oldest < STORM_MS &&
-          runs.every((run) => run.manual !== true && run.skipped === undefined)
+          runs.every((run) => run.manual !== true)
         ) {
           item.enabled = false;
           item.lastStatus = "failed";

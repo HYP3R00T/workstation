@@ -14,7 +14,7 @@ test("a report holds no folder, address, name or key", () => {
   for (const [text, clean] of [
     [
       "ENOENT: open '/home/runner/Projects/plans/a b.ts'",
-      "ENOENT: open '[path] b.ts'",
+      "ENOENT: open '[path]'",
     ],
     ["no ~/Workstation/notes.md", "no [path]"],
     [
