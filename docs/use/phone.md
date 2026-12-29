@@ -17,6 +17,8 @@ Your computer does the work. The phone shows it, and lets you answer.
 
 3. Press **Show the code** and scan it with the app.
 
+In a terminal, `workstation phone` does the same and shows the code there. Because a program could run it too, the phone then waits until you press **Allow** in Workstation on the computer.
+
 A code works once, for five minutes. Whoever scans it can do what you can, answers on cards included, so show it only to your own phone.
 
 With both on, the phone takes the home network when your computer is there and Tailscale everywhere else, so at home Tailscale can be off. You never choose, and you never sign in again as long as you open the app once in 30 days.

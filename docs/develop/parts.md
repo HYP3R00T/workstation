@@ -62,7 +62,7 @@ With `--json` each line it prints is an object. Steps are `{"step":"download","d
 | `workstation start --json`                           | `core`, Core's address, once it answers; also when it ran already                      |
 | `workstation login --for desktop --json`             | `url`, a link that signs the desktop app in, once and within 5 minutes                 |
 | `workstation web on` or `off`                        | The browser version                                                                    |
-| `workstation phone <https address>` or `off`         | The one other address Core answers to, for the owner's phone; with neither it says which |
+| `workstation phone`, `phone home on` or `off`, `phone off`, `phone <https address>` | Connects a phone by a QR code, over Tailscale, the home network or both (`cli/phone.ts`). With `--json` it asks nothing, and gives the link and how both ways stand |
 | `workstation desktop open [route]`, `close`, `install`, `remove` | The desktop app                                                            |
 | `workstation update --json`, `back --json`           | Moves every part to the newest version, or the one from before                         |
 | `workstation channel [stable or dev] --json`          | `channel`, which versions the owner gets; with a name it changes that                 |

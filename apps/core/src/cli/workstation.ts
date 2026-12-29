@@ -21,11 +21,6 @@ import {
   versionAt,
 } from "../base/storage/app.ts";
 import { resolveHome } from "../base/storage/home.ts";
-import {
-  keepPhoneAddress,
-  phoneAddress,
-  phoneOrigin,
-} from "../base/storage/phone-address.ts";
 import { keepWeb, webIsOn } from "../base/storage/web-switch.ts";
 import { isApp, pageOf, startApp } from "../install/lifecycle/app.ts";
 import { loginLink, tellWeb } from "../install/lifecycle/client.ts";
@@ -60,7 +55,9 @@ workstation restart
 workstation open             open it in the browser, signed in
 workstation login            print a link to sign in with
 workstation web on | off     the browser version; Workstation works on without it
-workstation phone <https address> | off  open it on your phone, over a private network
+workstation phone            connect your phone: shows a code to scan
+workstation phone home on | off        also over your home network
+workstation phone off        close it for every other device
 workstation desktop open | close | install | remove
 workstation chat ["message"] talk with Athena here
 workstation update           bring all that is installed to the newest version
@@ -411,30 +408,6 @@ async function desktop(what = "open"): Promise<void> {
 const forDevelopment = (): boolean =>
   command === "update" && rest[0] !== undefined && !rest[0].startsWith("-");
 
-/** The address the owner's phone opens Workstation at (base/storage/phone-address.ts). */
-async function phone(to: string | undefined): Promise<void> {
-  if (to !== undefined) {
-    const origin = to === "off" ? undefined : phoneOrigin(to);
-    if (to !== "off" && origin === undefined)
-      return fail(
-        "Say off, or the address your private network gives this computer, such as https://computer.example.ts.net",
-      );
-    keepPhoneAddress(home.root, origin);
-    // Ends the lines that are open, so off holds at once.
-    if (core !== undefined) await tellWeb(home);
-  }
-  const address = phoneAddress(home.root);
-  const closed = webIsOn(home.root)
-    ? ""
-    : "\nThe browser version is off, so it does not open yet: workstation web on";
-  return say(
-    address === undefined
-      ? "Workstation opens on this computer only."
-      : `Open this on your phone: ${address}${closed}`,
-    { address: address ?? null },
-  );
-}
-
 async function stop(): Promise<void> {
   if (core === undefined) return say("Workstation is not running.");
   if (elsewhere(core)) return;
@@ -531,7 +504,22 @@ const COMMANDS: Record<string, () => unknown> = {
   open: openInBrowser,
   login,
   web: () => web(rest[0]),
-  phone: () => phone(rest[0]),
+  phone: async () => {
+    const connect = await import("./phone.ts");
+    await connect.phone(
+      {
+        home,
+        runs: core !== undefined,
+        // Workstation Dev runs from its source, and answers here too.
+        start: async () => core !== undefined || start(),
+        say,
+        fail,
+        ask: async (question) =>
+          process.stdin.isTTY && !json ? ask(question) : undefined,
+      },
+      rest,
+    );
+  },
   desktop: () => desktop(rest[0]),
   chat: async () => {
     pass(...rest);
