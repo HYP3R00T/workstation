@@ -1,12 +1,13 @@
 // The Schedules form as plain data: what the owner fills in, and how it becomes a request (or a message saying what to
 // fix). Kept apart from the page so it can be tested without a browser.
-import type {
-  CreateSchedule,
-  GitHubEvent,
-  Schedule,
-  ScheduleEnds,
-  ScheduleRun,
-  ScheduleWhen,
+import {
+  type CreateSchedule,
+  cronWords,
+  type GitHubEvent,
+  type Schedule,
+  type ScheduleEnds,
+  type ScheduleRun,
+  type ScheduleWhen,
 } from "@workstation/protocol";
 
 export type FormState = {
@@ -264,7 +265,8 @@ export function whenText(when: ScheduleWhen): string {
   if (when.kind === "github") return GITHUB_EVENTS[when.event];
   if (when.kind === "mail")
     return when.match === undefined ? "New mail" : `New mail, ${when.match}`;
-  return `Cron ${when.expression}${when.timezone === undefined ? "" : `, ${when.timezone}`}`;
+  const words = cronWords(when.expression);
+  return `${words === undefined ? `Cron ${when.expression}` : words.charAt(0).toUpperCase() + words.slice(1)}${when.timezone === undefined ? "" : `, ${when.timezone}`}`;
 }
 
 /** What happens to a run that came due while Core was off. A one-off always runs late. */

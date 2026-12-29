@@ -1,5 +1,5 @@
 // When a schedule is next due. Pure: a time rule, a starting point and an anchor in, the next time out.
-import type { ScheduleWhen } from "@workstation/protocol";
+import { cronWords, type ScheduleWhen } from "@workstation/protocol";
 
 import { isEvent, lookEvery } from "./events.ts";
 
@@ -185,5 +185,5 @@ export function describeWhen(when: ScheduleWhen): string {
     return `on GitHub: a new ${when.event} in project ${when.projectId}`;
   if (when.kind === "mail")
     return `on new mail${when.match === undefined ? "" : ` like ${when.match}`}`;
-  return `cron ${when.expression}${when.timezone === undefined ? "" : ` (${when.timezone})`}`;
+  return `${cronWords(when.expression) ?? `cron ${when.expression}`}${when.timezone === undefined ? "" : ` (${when.timezone})`}`;
 }

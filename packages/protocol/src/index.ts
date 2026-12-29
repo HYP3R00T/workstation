@@ -45,6 +45,7 @@ export * from "./models/usage.ts";
 export * from "./names.ts";
 export * from "./projects/activity.ts";
 export * from "./projects/coordinator.ts";
+export * from "./projects/cron-words.ts";
 export * from "./projects/projects.ts";
 export * from "./projects/repository.ts";
 export * from "./projects/schedules.ts";
