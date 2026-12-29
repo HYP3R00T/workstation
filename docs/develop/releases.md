@@ -1,10 +1,14 @@
-# Releases and updates
+---
+title: Releases and versions
+description: How a merge becomes a dev version and that a stable one, the workflows, the versions and the changelog.
+order: 21
+---
 
-Every merge into `main` that changes the app becomes a dev version, by itself. A stable version is made by hand, from the newest dev version, once that proved itself. Workstation looks for new versions every hour, and the owner clicks Update. The one who develops Workstation gets it from GitHub like everyone else, on the Dev channel. [Installing and updating](installing.md) has the whole way at a glance.
+Every merge into `main` that changes the app becomes a dev version, by itself. A stable version is made by hand, from the newest dev version, once that proved itself. Workstation looks for new versions every hour, and the owner clicks Update. The one who develops Workstation gets it from GitHub like everyone else, on the Dev channel. What the owner sees of it is in [Updates](../look-up/updating.md).
 
 ## From a commit to an update
 
-1. Work happens on a branch, in [Workstation Dev](../development.md#workstation-dev).
+1. Work happens on a branch, in [Workstation Dev](development.md#workstation-dev).
 2. Right before the merge every package gets the next dev version, such as `0.2.0-dev.5`, in one commit on that branch: `node apps/core/src/cli/raise-version.ts`. Athena's merge does it by itself.
 3. The merge into `main` starts `.github/workflows/release.yml`. It reads the version from the files. When no release has it, it writes the notes from the commits with [git-cliff](https://git-cliff.org), has the files built and started once, the desktop app too, on an invisible desktop with all of its tests, and publishes them as a pre-release. When one has it, there is nothing to do.
 4. Workstation on the Dev channel says that there is an update. Its notes are under What's new. Update fetches the package and its desktop app, checks and tries it, and once running answers have ended makes a backup and restarts into it. A version that does not run well is left again by itself.
@@ -33,9 +37,7 @@ They follow [Semantic Versioning](https://semver.org). `install/lifecycle/raise-
 
 ## The changelog
 
-It is the list of [releases on GitHub](https://github.com/HYP3R00T/workstation/releases), and What's new in the app; `CHANGELOG.md` only leads there. The notes come from the subjects of `feat`, `fix` and `perf` commits and of breaking ones, so a subject says what changes for the owner. The workflow puts the warning that Workstation is an alpha before them. They begin with what the release newly allows, from the `Allows:` lines ([Development](../development.md#hooks-and-ci)). A dev version's notes hold what came since the release before it; a stable version's hold everything since the last stable one. After several dev versions the app shows the notes of each that was missed.
-
-pi, whose releases this follows, has entries written by hand under `[Unreleased]` in a file for each package, and a script on a developer's computer that raises the version, commits, tags and pushes. [Changesets](https://changesets.dev) keeps such entries in files of their own and raises versions through a pull request; it is made for packages that are published apart. Here many agents work side by side and everything has one version, so the commits say it already.
+It is the list of [releases on GitHub](https://github.com/HYP3R00T/workstation/releases), and What's new in the app; `CHANGELOG.md` only leads there. The notes come from the subjects of `feat`, `fix` and `perf` commits and of breaking ones, so a subject says what changes for the owner. The workflow puts the warning that Workstation is an alpha before them. They begin with what the release newly allows, from the `Allows:` lines ([Development](development.md#hooks-and-ci)). A dev version's notes hold what came since the release before it; a stable version's hold everything since the last stable one. After several dev versions the app shows the notes of each that was missed.
 
 ## What a release has
 

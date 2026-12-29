@@ -27,7 +27,11 @@ The agent offers to make it stick: as a note, a [skill](../build/skills.md) or a
 
 ## Reviews
 
-Workstation can read past work every day or week and propose up to three changes to how agents work. Each comes as a card with the exact text. Nothing changes without your yes. Switch it on in **Preferences, Conversations**, or ask Athena for a review when you want one.
+Workstation can read past work every day or week and propose up to three changes to how agents work. Each comes as a card with the exact text. Nothing changes without your yes. Switch it on in **Preferences, Conversations**, or ask Athena for a review when you want one. She can also take a learned change back.
+
+## What it costs
+
+Reading your conversations for this uses a small, cheap model. Choose which in **Preferences, Models & providers**. It counts in [Usage](usage.md) and stops at a spending limit.
 
 ## Tasks and parked ideas
 

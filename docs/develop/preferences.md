@@ -1,6 +1,12 @@
-# Preferences
+---
+title: Where a setting goes
+description: The pages of Preferences, what each program changes there, and where to put a new setting.
+order: 18
+---
 
-Where a setting is, and why there. Rajesh settled the structure on 2026-12-26, after three clickable mock-ups.
+How to use it: [Preferences](../look-up/preferences.md). This page is about how it is made.
+
+Where a setting is, and why there.
 
 ## The groups
 
@@ -16,7 +22,6 @@ Where a setting is, and why there. Rajesh settled the structure on 2026-12-26, a
 
 - **App is not a computer's.** How the app looks and behaves belongs to who looks at it. The name "This browser" said how it was stored, not what it was for.
 - **Projects are inside the computer,** because their folders are on it.
-- **There is no list of computers yet.** The frame round This computer leaves room for one: each would have these same pages. A choice of one would be only noise.
 - **Version and updates are under System,** since each computer has its own. About is the product and is the same on all of them.
 
 ## One program decides

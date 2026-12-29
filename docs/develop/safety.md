@@ -1,4 +1,10 @@
-# Safety
+---
+title: How safety is held
+description: What no agent can reach or do, how the code holds that, and what it does not stop.
+order: 12
+---
+
+How to use it: [Safety](../look-up/safety.md). This page is about how it is made.
 
 An agent works as the owner: it can read their files, change their projects, use their sign-ins to GitHub, and reach the network. What it must not be able to do is answer for them. A yes on a card, a switch in Preferences and a message written in the app count as the owner's own word, so anything that lets a program act as the owner's browser undoes every other protection.
 
@@ -92,7 +98,7 @@ An agent can start the app, but inside the fence it finds no sign-in and does no
 
 ## Workstation Dev
 
-[Workstation Dev](../development.md#workstation-dev) runs code that agents wrote and nobody has checked yet, so its programs are inside the fence. There they can write to `~/.workstation-dev`, and not to the code, the installed Workstation or the owner's folder, and Core's keys of the installed one are not there. Without a fence it does not start.
+[Workstation Dev](development.md#workstation-dev) runs code that agents wrote and nobody has checked yet, so its programs are inside the fence. There they can write to `~/.workstation-dev`, and not to the code, the installed Workstation or the owner's folder, and Core's keys of the installed one are not there. Without a fence it does not start.
 
 The process manager that starts them (`pitchfork.toml`) is in there with them. Whoever reaches its socket can have it start any program, so outside the fence it would be a way out for every agent. The socket is in `~/.workstation-dev/logs`, which no agent sees. `install/dev/places.ts` makes this fence, for the tasks in `mise.toml` and for `admin_dev` alike, and `install/dev/places.test.ts` tries it.
 
@@ -149,8 +155,6 @@ What the limit cannot do:
 What is not protected: there is no fence there. The command can do all that the owner's account can do on that computer, use its network, and read what other work left there. The copies stay until the owner deletes them. Nor is this a wall around ssh itself: outside a project with a limited network, an agent's shell can use the owner's ssh keys as they can, with or without this tool. Because that computer has its own network, `run_there` refuses where the project's is off or limited.
 
 `agent/builtins/computers/computers.test.ts` runs it against an ssh server made for the test.
-
-pi has `pi-env`, which puts a conversation's whole environment on another computer. It is not used: it installs a service there, and moves every file and command instead of the heavy one.
 
 ## A studio
 

@@ -13,7 +13,7 @@ Workstation itself uses little. What agents start can use a lot: a build, a test
 - **Memory:** what Workstation may use in all. A quarter of your computer's is recommended.
 - **Processor:** how many threads agents and studios may keep busy. Half is recommended.
 
-A project or a studio can have less of its own.
+A project or a studio can have less of its own: a project in its settings, a studio under Limits in its menu.
 
 ## What happens when it gets tight
 
@@ -22,6 +22,8 @@ A project or a studio can have less of its own.
 | Below three quarters | Nothing |
 | From three quarters | New background work waits. Studios that nobody uses are closed |
 | At the limit | The largest program ends, and the rest goes on |
+
+What waits says **Waiting for memory**. After ten minutes it starts all the same, one thing a minute.
 
 Your own messages never wait, and neither does anything that already runs. The agent is told when its program was ended, so that it can do the work in smaller parts.
 

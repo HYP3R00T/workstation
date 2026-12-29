@@ -1,4 +1,10 @@
-# Studios
+---
+title: How studios work
+description: A studio's parts, what it may reach, its process, its data, reloading, sharing and installing.
+order: 14
+---
+
+How to use it: [Studios](../build/studios.md). This page is about how it is made.
 
 A studio is a folder that adds to Workstation: screens and tools, and also skills, agents, hooks, settings, commands, schedules and models. It is the one format for add-ons, and every part of it is optional. It is loaded like an Obsidian plugin: a folder of code Core runs as it changes. Unlike one, it is held to what it asks for ([Safety](safety.md)). The loader is `apps/core/src/apps/studios`, the web side is `apps/web/src/features/apps/studios`, and a studio is written against the types in `packages/studio-api`.
 
@@ -101,8 +107,6 @@ A mouse's side buttons and Alt with an arrow go back and forward where the perso
 - **It shows whole.** A screen appears when its first answers are drawn, or after 250 ms, so there is no empty page first. `ctx.api.use` keeps the last answer of each route while the frame lives, shows it at once and reads it anew.
 - **Agents measure.** `studio_screen` says for each press when the screen first changed and when it was done, and which of the studio's answers took longer than 100 ms. The skill `build-studio` says what quick means and how a studio is laid out as an app.
 
-Reading a studio's data before its screen opens was left out: the question goes out about 60 ms after the click, and Core cannot know which routes a screen will ask.
-
 ## Working together
 
 A tool with `action` is something the person can do too, with the same code: a button on a screen (`ctx.actions.Button`), a call from a screen (`ctx.actions.run`), and a command in the palette when it needs no argument. There is no second list of what the person can do, so an agent is never behind. The line at the foot of the window says what came of it.
@@ -171,7 +175,7 @@ Core watches the folder. On a change it loads the new code first. If that fails,
 
 ### The look is the studio's own
 
-A studio brings its own look and structure: colours, fonts, layout and components. Workstation once had a package of large parts for screens, such as a board and a calendar. It is gone, because it made studios look alike and no studio used it. `@workstation/ui` and the app's theme are there for a studio that wants to look like the app, and none has to.
+A studio brings its own look and structure: colours, fonts, layout and components. `@workstation/ui` and the app's theme are there for a studio that wants to look like the app, and none has to.
 
 A screen that reads a file itself, such as a 3D model, asks for its bytes with `ctx.file(path)`. The frame's policy lets a page fetch only `blob:` and `data:` addresses, which hold what the page already has, so this opens no way out.
 
@@ -201,7 +205,3 @@ An add-on someone shares is installed from its link: a git repository, or a fold
 - One that has the ID of a studio that is there is refused. Data, settings and keys left by an earlier one of its ID do not go to it.
 
 What this leaves open: a yes is to code the person may not have read. It is held to what it asks for like every studio, and no further.
-
-## Not built
-
-Add-ons that bring picture models.

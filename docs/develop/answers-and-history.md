@@ -1,4 +1,10 @@
-# Answers and history
+---
+title: Answers and history
+description: What is written down of each answer, of what went wrong, and of the instructions and settings as they were.
+order: 11
+---
+
+How to use it: [Checking the work](../use/changes.md). This page is about how it is made.
 
 What Core writes down so that somebody can later say whether the agents got better or worse, and what a change to their instructions did: one row for each answer, and a history of what shapes the agents. Beside them, it keeps what went wrong and what was asked, for an agent to learn from. The rows and the history are read by nothing yet but Usage, which takes the helpers' tokens from them.
 

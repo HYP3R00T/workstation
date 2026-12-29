@@ -42,6 +42,8 @@ This gets the newest version, checks it, and installs the command `workstation`,
 
 `--dev` asks for the newest dev version. There is no stable version yet, so for now this is the only kind there is.
 
+Is Workstation installed already? Then this changes nothing. Use `workstation update`.
+
 You can add to the end of the line:
 
 | Option | What it does |

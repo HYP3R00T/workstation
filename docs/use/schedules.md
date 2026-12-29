@@ -35,6 +35,8 @@ In one conversation, which then remembers the last time, or in a new one each ti
 
 A run that was missed starts when the computer is on again. You can have it skipped instead. Something planned for one time always runs late.
 
+To have Workstation there as soon as you sign in to the computer, switch on **Start at login** in **Preferences, System**.
+
 ## When it goes wrong
 
 The second failure in a row puts one item in your Inbox, and no more until it has worked again. A schedule that starts itself over and over, ten times in half an hour, is switched off and you are told.

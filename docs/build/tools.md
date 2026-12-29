@@ -33,6 +33,12 @@ curl -sf --get "https://wttr.in/$INPUT_CITY" -d format=3
 - What the script prints is the answer.
 - It runs in the conversation's folder, inside the [fence](../look-up/safety.md). Saved secrets are there by their name.
 
+## Use another computer
+
+Add a computer you reach with ssh in **Preferences, Tools**, and agents can run heavy work there, such as a long build. You are asked each time, unless a project's settings name that computer.
+
+The agent's folder is copied there, without `.git`, `.env` files and what `.gitignore` names. Only the files the agent asks for come back. There is no [fence](../look-up/safety.md#what-is-not-protected) on that computer, and the copies stay until you delete them.
+
 ## Work in several steps
 
 With `run: steps` a tool is a chain: an agent writes, a check looks, you agree, a command publishes.

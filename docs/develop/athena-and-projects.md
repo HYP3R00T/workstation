@@ -1,4 +1,10 @@
-# Athena and projects
+---
+title: How Athena and projects work
+description: The coordinators, who said what, their files and memory, the work ledger, and developing Workstation from inside it.
+order: 6
+---
+
+How to use it: [Athena, Leads and workers](../use/athena.md) and [Questions and the Inbox](../use/questions.md). This page is about how it is made.
 
 Athena is the owner's coordinator above every project. Each project has a coordinator of its own, which starts workers; the owner reads it as the project's Lead everywhere, and "coordinator" stays in the code, the API and the profile files. The owner can talk to any of them. Their profiles are in `apps/core/src/agent/profiles`; what they may do with Workstation itself is in the admin tools, `apps/core/src/agent/builtins/admin`.
 
@@ -64,7 +70,7 @@ The rules for agents are in [AGENTS.md](../../AGENTS.md). The mechanism:
 - **Dev worktree.** A project with Dev worktree on has one worktree per repository beside its folder, `<folder>-dev` on the branch `dev`. Its workers take turns there and each turn first takes in the main branch's new commits. The folder the owner works in is not changed.
 - **Several at once.** Off by default, per project. A worker that finds the dev worktree taken gets one of its own, `<folder>-dev-<n>` on the branch `worker/<n>`, made from `dev`. When it reports, Core waits for the dev worktree, merges the branch into `dev` and removes the worktree. After a conflict nothing is merged, and the report names the files so the Lead can have the worker settle them. A worktree with uncommitted or unmerged work, or with files that `.gitignore` names and no build makes again, is never removed (`computer/worktrees/worker-trees.ts`, `conversation/workers/worker-places.ts`).
 - **`dev` in the owner's folder.** Then there is no dev worktree to share, and that folder is where work comes together: every worker gets a worktree of its own, one after the other or all at once by the same choice, and its commits are merged into the folder. Conflicts are found before the merge, so they never show there. What the owner has uncommitted stays; where a merge would touch it, git refuses and the report says so.
-- **Trying it.** Athena starts [Workstation Dev](../development.md#workstation-dev) with `admin_dev`, looks at the change with her browser, and gives the owner its address. It runs live from the dev worktree, or else from the development folder, on data of its own. Everyone uses the same one: the owner's `mise run dev:web` and `admin_dev` start what does not run yet and leave the rest as it is.
+- **Trying it.** Athena starts [Workstation Dev](development.md#workstation-dev) with `admin_dev`, looks at the change with her browser, and gives the owner its address. It runs live from the dev worktree, or else from the development folder, on data of its own. Everyone uses the same one: the owner's `mise run dev:web` and `admin_dev` start what does not run yet and leave the rest as it is.
 - **Merge.** `admin_dev` (merge) runs `apps/core/src/cli/merge-dev.ts`, and only on the owner's request. With a remote it first gives dev its [next version](releases.md#versions). It merges in a temporary worktree in `~/.cache`, runs the type check and the build, puts the change through a pull request when the main branch has a remote, and moves the main branch here forward. It waits for the pull request's checks, which have the tests, also when GitHub begins them late. What the owner runs does not change.
 - **Update.** What the owner runs is an [installed app](data-and-settings.md#the-installed-app) that agents can only read. `admin_dev` asks on a card to move it to a finished commit.
 - **Both with one yes.** A merge with `update` asks on one card, which names the commit and what it brings, and says in the agent's words what changed. The merge stops when dev is no longer at that commit. The update follows only when the merge holds exactly what that commit does. When main had something more, the merge stands and the update needs a card of its own.

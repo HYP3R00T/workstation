@@ -1,6 +1,10 @@
-# UI conventions
+---
+title: UI conventions
+description: Icons, finding one's way, tabs, sizes, text, contrast, speed and drafts.
+order: 19
+---
 
-How the web app looks and behaves, so new work matches. How to build controls and where shared components go is in [Development](../development.md#web-ui).
+How the web app looks and behaves, so new work matches. How to build controls and where shared components go is in [Development](development.md#web-ui).
 
 ## Icon first
 
@@ -24,7 +28,7 @@ Text stays in menus, in the button that commits a dialog, in answers to an agent
 
 ## Tabs and the two sides
 
-Rajesh chose this window on 2026-12-27, from a page he could click through. The steps are plain functions in `state/window/tab-moves.ts`, tested beside them; `state/window/tabs.ts` keeps what they give, for a reload in the page's session and for the next start in the browser.
+The steps are plain functions in `state/window/tab-moves.ts`, tested beside them; `state/window/tabs.ts` keeps what they give, for a reload in the page's session and for the next start in the browser.
 
 - **A tab is a project**, or Athena with the conversations of no project, or a page such as Home. A click on a project turns the tab in view into that project; with Ctrl or Cmd, or the middle button (`asksBehind`), it opens in a tab of its own behind it. A new tab, by + or Ctrl+T in the desktop app, always comes at the end and shows Home with its message box ready, so Home may be open several times; a page opened from the rail takes the page tab in view, or one there is. A project is never open twice: one that has a tab is gone to. What was open in a project is there again when it comes back, in whichever tab.
 - **Left** is one conversation, the project's Lead unless it was closed. **Right** is what comes and goes: an overview first (what works now, what was made, what can be opened), then other conversations, files, artifacts, terminals, a browser, the steps of an answer. Each is an item of the strip over it (`app/tab/RightSide.tsx`). The arrow on a conversation there changes places with the left one, and closing the left one moves it over.
@@ -43,13 +47,13 @@ Rajesh chose this window on 2026-12-27, from a page he could click through. The 
 
 ## Steps and answers
 
-The chat shows what the owner wrote and what the agent answered. How it got there is one line above the answer, with the time and the number of steps; pressing it opens **Activity** on the right side. Rajesh asked for this on 2026-12-26: steps, thoughts and remarks between them had made long answers impossible to follow.
+The chat shows what the owner wrote and what the agent answered. How it got there is one line above the answer, with the time and the number of steps; pressing it opens **Activity** on the right side. Steps, thoughts and remarks between them would make long answers impossible to follow.
 
 - **What is an answer** (`isAnswer` in `features/conversation/chat/steps/activity.ts`). The provider's own mark on a text counts first (`phase`, which OpenAI's models send). Without one, a text that ends the turn is the answer, and a text with a step after it says what that step is for: it is the heading of those steps in the panel. A text over 300 characters is always in the chat, whatever follows, and once shown it stays.
 - **The owner's own messages** (`features/conversation/chat/transcript/UserMessage.tsx`, one for every chat) show their first 8 lines and Show more, since what they come back for is the answer. A text folds only when that hides more than two lines. A search that finds a word in the hidden part opens it. Copy, Save as a prompt and Edit stand under the bubble, so they take nothing of its width.
 - **While it works** nobody can know yet whether a short text is the answer, so it is not shown in the chat until the turn ends. The line says what happens now, in the agent's words for the step where it gave some.
 - **The line never shows a command.** One that says nothing of itself is named by what the agent said before it, or is "Running a command". The command is in Activity.
-- **A message written while it works** stands in the chat at once, under what the agent does: On its way until the agent reads it, then Read just now. Enter sends it into the work; Alt+Enter, or the button beside Stop, keeps it until the answer is there, and Send now changes that. Take back removes either. There is no switch to look for (Rajesh, 2026-12-27).
+- **A message written while it works** stands in the chat at once, under what the agent does: On its way until the agent reads it, then Read just now. Enter sends it into the work; Alt+Enter, or the button beside Stop, keeps it until the answer is there, and Send now changes that. Take back removes either. It has no switch in Preferences.
 - **Reports from projects** are one row where they follow each other, "Shop finished 2 tasks", and open to say what was done. One that is blocked stays open. A limit that is over is one quiet line that says until when it was.
 - **Always in the chat**: questions, cards, widgets, artifacts, runs, files made to be looked at, and an error or a stop that ended the turn. When an answer was stopped before it was written, the last thing said stands in its place.
 - **The panel** follows the newest answer until an older one's line is pressed. It groups the steps under what the agent said, and filters them by kind, failures first. A failed step shows the line that says why. Opened, a step has its whole input and output: what the view cuts is loaded from Core, and nothing is dropped from what is stored.
@@ -125,7 +129,7 @@ At the top of the Projects list and in its title bar the coordinator has a face 
 - **Every movement answers something true**: the pointer in the list, a step of its work, a question for the owner, being opened. Nothing plays in a loop, so work that stands still looks it. The one movement of its own is a single blink a few seconds after the owner did something.
 - **At rest it costs nothing.** Only transforms move, each once, and no timer runs while nobody is there.
 - **The line under its name says what the face means** (`coordinator-mood.ts`), so nobody has to read a face. It sleeps when it has not been opened in this browser for a day and has no news.
-- **One short row of faces** (`FacePicker.tsx`) serves the coordinator, agents and the first run: one for each clearly different shape, picked with a click. Choosing shape, eyes and colour apart was tried and was too much. A face is stored as its seed, a word that only the drawing reads: it is not a persona.
+- **One short row of faces** (`FacePicker.tsx`) serves the coordinator, agents and the first run: one for each clearly different shape, picked with a click. A face is stored as its seed, a word that only the drawing reads: it is not a persona.
 - **It works with every face.** The parts are the style's own drawings (`face-parts.ts`), and a mood picks among them (`face-moods.ts`). DiceBear's own animations are endless loops, so they are not used.
 - With less motion asked for, by the system or in Appearance, the expression still changes and nothing moves.
 
@@ -133,7 +137,7 @@ Other agents keep the still `Avatar`: only one face in the list is alive.
 
 ## Checking a change
 
-Look at the page itself, in light and dark: see [Workstation Dev](../development.md#workstation-dev).
+Look at the page itself, in light and dark: see [Workstation Dev](development.md#workstation-dev).
 
 ## Drafts
 

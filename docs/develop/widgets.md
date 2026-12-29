@@ -1,4 +1,10 @@
-# Widgets
+---
+title: How widgets work
+description: Where widgets come from, who draws them, how they are laid out, and how a file becomes one.
+order: 15
+---
+
+How to use it: [Widgets](../build/widgets.md). This page is about how it is made.
 
 A widget is a card on Home or on a project's page. All are shown in the same way, whoever made them: `packages/protocol/src/apps/widgets.ts` describes one, and `apps/web/src/features/apps/widgets` keeps the list and draws the frame.
 

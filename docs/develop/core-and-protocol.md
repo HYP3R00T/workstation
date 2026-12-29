@@ -1,4 +1,8 @@
-# Core and its protocol
+---
+title: Core and its protocol
+description: Sign-in, the event stream, sends and crashes, model providers, and the engine that wraps pi.
+order: 3
+---
 
 Core is one background process on this computer. It runs every agent and owns every file; the web app, the terminal client and studios are clients of it. The message shapes are in `packages/protocol`, and Core checks what it receives against them. The routes are in `apps/core/src/http/routes`, one file per topic.
 
@@ -65,6 +69,6 @@ When a subscription reaches its limit, the same request goes to the closest mode
 
 Workstation runs on Pi Durable, which changes often. Only `apps/core/src/models/engine` imports Pi packages, and everything above it uses Workstation's own types, so an upgrade is fixed in one place.
 
-- Pi packages are pinned to exact versions and upgraded on purpose. See [Upgrading pi](../pi-upgrades.md).
-- Durable's own settings keep its values, except the few that Preferences offers by name. Until 2026-12-25 "Engine overrides" passed any of them on as JSON; a value saved there stays in the file and is not used.
+- Pi packages are pinned to exact versions and upgraded on purpose. See [Upgrading pi](pi-upgrades.md).
+- Durable's own settings keep its values, except the few that Preferences offers by name. A value that an older version saved under "Engine overrides" stays in the file and is not used.
 - Durable cannot open a store that a newer version wrote. Core then stops with a message that says what to do.

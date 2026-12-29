@@ -1,6 +1,12 @@
-# Abilities
+---
+title: Abilities on either program
+description: Where plugins, skills, agents, MCPs, hooks, tools and secrets come from, on Claude Code and on pi.
+order: 8
+---
 
-What agents can use beside their own judgement: plugins, skills, agents, MCP servers, hooks, tools and secrets. Rajesh settled this on 2026-12-26, after a clickable mock-up of the new [Preferences](preferences.md).
+How to use it: [What fits your wish](../build/making.md), [Skills](../build/skills.md) and [Connections and secrets](../build/connections.md). This page is about how it is made.
+
+What agents can use beside their own judgement: plugins, skills, agents, MCP servers, hooks, tools and secrets. Where their switches are is in [Where a setting goes](preferences.md).
 
 ## The rule
 
@@ -29,7 +35,7 @@ A plugin is a package: skills, commands, agents, MCP servers and hooks in one fo
 
 The owner's own are in `skills/` in their folder, and in `~/.agents/skills`, which other agent programs read too. Preferences shows the two as sections of their own.
 
-**On Claude Code `$name` makes a real skill call.** Before 2026-12-26 it put the skill's text into the message, as on pi, so what only Claude Code does for a skill was lost: running it in a helper of its own (`context: fork`), its model and effort, its arguments. Now each start is given the skills that are on as one plugin named `ws` (`own-skills.ts`). `$audit` reaches Claude Code with a line that asks for `ws:audit`, and `$egm:egm-style` with one for the plugin's. Claude Code lists them all by itself, so Workstation's list leaves them out there. A skill that changes, or that is switched for a project or a conversation, makes another folder, and the session starts again with it at the next message.
+**On Claude Code `$name` makes a real skill call.** So what only Claude Code does for a skill works: running it in a helper of its own (`context: fork`), its model and effort, its arguments. Each start is given the skills that are on as one plugin named `ws` (`own-skills.ts`). `$audit` reaches Claude Code with a line that asks for `ws:audit`, and `$egm:egm-style` with one for the plugin's. Claude Code lists them all by itself, so Workstation's list leaves them out there. A skill that changes, or that is switched for a project or a conversation, makes another folder, and the session starts again with it at the next message.
 
 In that folder everything is a link but `SKILL.md`, which Core writes anew. An agent may write skills, and two things in one would start a program outside the fence:
 
@@ -49,8 +55,3 @@ The fence is put round a command by a hook of Core's. Of two hooks that change o
 The files in `mcp/` reach Claude Code through the server Core has for its own tools: inside the fence, after the owner's yes, with the usual switches. The connectors of the Claude account stay with Claude Code; pi has no way to them.
 
 **A project's own takes the place of the computer's** for the same service, as with two GitHub accounts. They count as the same when the address is the same or the name is (`github-career`, `github`, `claude.ai GitHub`). The computer's shows as replaced there, and a switch in the project keeps both.
-
-## Not done
-
-- Workstation has many tools of its own. Fewer would do; that is for later.
-- Installing a plugin from Workstation is still a pasted command ([Connections](claude-code.md#connections)).

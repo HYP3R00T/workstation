@@ -1,4 +1,10 @@
-# The app and its parts
+---
+title: The app and its parts
+description: The package, the command for a program, the desktop app, the phone, and how an open page gets a new version.
+order: 20
+---
+
+How to use it: [Install Workstation](../start/install.md), [The workstation command](../look-up/command.md) and [On your phone](../use/phone.md). This page is about how it is made.
 
 Workstation is one package: Core, the page, the Node they run on and the command `workstation`, with one version. Everything the owner looks at is a way to talk with Core: the browser version, the terminal (`workstation chat`), a desktop app, a phone. Core needs none of them, and each can be closed while it works on.
 
@@ -42,7 +48,7 @@ A program that finds no command there installs it like this:
 3. Run `<folder>/bin/workstation install --json` and read a line for each step. It copies the package into place, tries it on an empty home, writes the command and starts Core. It also takes `--desktop` (get the desktop app too), `--web` (turn the browser version on; on a new computer a package leaves it off), `--dev` (get the dev versions from then on) and `--no-start`.
 4. Delete the folder.
 
-`install.sh` does this from a terminal ([Installing and updating](installing.md#installing)). The desktop app does it on its first screen when it was made as an installer: `core.json` beside its program holds the package's `url`, `sha256` and `size`. That is a file apart from the desktop app itself, because the package names the app's checksum and the installer the package's, and two files cannot each hold the other's. Once Workstation runs, the installer puts the desktop app that belongs to it in its place, and goes over to that one.
+`install.sh` does this from a terminal ([Install Workstation](../start/install.md)). The desktop app does it on its first screen when it was made as an installer: `core.json` beside its program holds the package's `url`, `sha256` and `size`. That is a file apart from the desktop app itself, because the package names the app's checksum and the installer the package's, and two files cannot each hold the other's. Once Workstation runs, the installer puts the desktop app that belongs to it in its place, and goes over to that one.
 
 Both files are in every [release](releases.md). From the source it is `node apps/core/src/cli/workstation.ts install`, which brings no desktop app; `workstation desktop install` then builds that of the same commit.
 
@@ -77,7 +83,7 @@ Its file is a `.tar.gz` with one folder at its top. In that folder is `part.json
 
 A version is one build: two different builds never share one. `program` and `icon`, its picture among the applications, are paths in the folder.
 
-The one in `apps/desktop` is Electron, with one window on the page Core serves. It has nothing of the page in it, so the two cannot differ. Tauri held 15 to 50 MB less on the owner's computer, scrolled less smoothly and took twice the processor while answers came in; they chose Electron. From source whose packages are installed and whose page is built, all three files are made in this order:
+The one in `apps/desktop` is Electron, with one window on the page Core serves. It has nothing of the page in it, so the two cannot differ. From source whose packages are installed and whose page is built, all three files are made in this order:
 
 ```sh
 node apps/desktop/scripts/pack.ts --to <folder>
@@ -90,6 +96,7 @@ node apps/desktop/scripts/pack.ts --to <another folder> --core <the package's fi
 - **Opening.** The command starts `program --open`, with `--route=/…` for a page in the app, and `WORKSTATION_HOME` in its environment. A start while it runs hands these to the one that runs, brings its window to the front and ends. The app takes no other argument.
 - **Saying that it runs.** Once it is open it writes `app/desktop/running.json`, `{ "pid": …, "version": … }`, and removes it when it ends. The process with that number must be a program in the app's own folder, or it does not count.
 - **Starting Core.** When it is opened and Core does not run, it runs `workstation start`, as its button does. Core that stops while its page is open stays stopped: the owner may have stopped it. While an update runs, `start` refuses, and the app waits for the end of it.
+- **What an update brings.** `workstation update` moves the parts that are installed and adds none: an app that was left out or removed stays away, and the browser version stays off.
 - **Closing.** SIGTERM asks it to end: it keeps what is typed and quits without a question, as it does when its last window closes. Nothing of it stays, and Core runs on. After 8 seconds it is ended.
 - **Signing in.** It runs `workstation login --for desktop --json` and opens the link in its window, which gives it a session of its own. That goes on when the browser version is off, and when Core starts again. When Core answers 401 to the page, or 409 as it asks for its key (`/api/session/page`), it does the same once more. A 403 is not a reason: Core also says that to refuse one thing, and signing in loads the page anew. After the owner signs out it waits for them to ask. No browser can claim that kind of sign-in: only who reads the owner token gets such a link, and agents cannot.
 - **What it did** is in `logs/desktop.log`, 256 KB and one file before it, without page addresses, sign-in links and secrets (`src/log.ts`).

@@ -1,4 +1,10 @@
-# Artifacts
+---
+title: How artifacts work
+description: 'Pages agents make to look at: their versions, what is kept, and how they are shown.'
+order: 16
+---
+
+How to use it: [Mock-ups and documents](../use/artifacts.md). This page is about how it is made.
 
 An artifact is a page an agent makes for the owner to look at and talk about before anything is made for real: a mock-up, two designs to choose from, slides, an explanation, a document. It is temporary and in no project's folder. A widget lives on Home, a studio is an application, and a card is a line or two in the chat; an artifact is none of these.
 

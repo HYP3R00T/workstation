@@ -1,4 +1,8 @@
-# Code map
+---
+title: Code map
+description: The packages, the folders of Core and the web app, which may use which, and where new code goes.
+order: 2
+---
 
 Where things are and where new code goes. The aim is that a person or an agent finds the right file from its name and reads little else to change it.
 
@@ -123,7 +127,7 @@ Beside them are `main.ts`, which runs Core, `core.ts`, which lists the steps of 
 | `pack/`      | Making the package ([Parts](parts.md))                                                                                       |
 | `lifecycle/` | Installing, updating and going back; backups and restoring them. It works while Core is stopped                              |
 | `running/`   | The running Core's side of that, for Preferences: looking for updates, starting them and backups, start at login             |
-| `dev/`       | Workstation Dev: its fence, its desktop window, and starting it for Athena ([Development](../development.md#workstation-dev)) |
+| `dev/`       | Workstation Dev: its fence, its desktop window, and starting it for Athena ([Development](development.md#workstation-dev)) |
 
 ### `agent/`
 
@@ -254,7 +258,7 @@ Its code is `apps/desktop`. At the top of `src/`, `main.ts` starts the app, `pre
 | `src/core/`         | Finding, installing, starting and signing in to Core, through the command `workstation`                            |
 | `src/safety/`       | What a page may reach                                                                                              |
 | `scripts/`          | `pack.ts` makes the app's file. Computers that build from the source call it by this path                          |
-| `e2e/`              | The tests of the packed app, on an invisible desktop ([Development](../development.md#tests))                      |
+| `e2e/`              | The tests of the packed app, on an invisible desktop ([Development](development.md#tests))                      |
 
 How it works with Core is in [Parts](parts.md#a-desktop-app).
 

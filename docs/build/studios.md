@@ -67,6 +67,10 @@ Each time a studio loads without an error, its code is kept. **Earlier versions*
 
 Its data is in `~/Workstation/data`, apart from the code. The same menu saves it as one file.
 
+## Remove one
+
+**Remove**, in the studio's menu in Preferences, takes it off the list. Its files, data and conversations stay: a studio from a link is put aside, and any other is back when you add its folder again.
+
 ## Share it, or add one
 
 **Share** shows exactly which files would leave, and warns of keys, addresses and personal folders in them. Put the files in a git repository, and others can add the studio from its link.

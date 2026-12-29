@@ -1,4 +1,10 @@
-# Hooks
+---
+title: How hooks run
+description: Which hook counts, the yes to its exact file, and what happens when one breaks.
+order: 9
+---
+
+How to use it: [Hooks](../build/hooks.md). This page is about how it is made.
 
 These are Workstation's own hooks, and they run on pi. Claude Code has hooks of its own, which are used there instead ([Abilities](abilities.md#hooks)).
 

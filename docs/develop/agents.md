@@ -1,4 +1,10 @@
-# Agents
+---
+title: How agents are made
+description: The prompt, commands, schedules, the web, agent files, tools from files, MCP servers, workers and questions.
+order: 5
+---
+
+How to use it: [Agents of your own](../build/agents.md), [Tools](../build/tools.md) and [Schedules](../use/schedules.md). This page is about how it is made.
 
 What every agent in Workstation is made of. Athena, a project's coordinator, a worker and the owner's own agents are built from the same parts.
 
@@ -25,7 +31,7 @@ Nothing asks before a tool runs. A tool that is on is allowed, and the agent ask
 Durable puts these sections first: the folder's `AGENTS.md` and `CLAUDE.md`, the skills list, the agents list, and a note on tools that are off. Then come the instructions, built by `instructionLayers` in `apps/core/src/conversation/instructions/instruction-layers.ts`:
 
 1. **Base.** Workstation's own text, the same for everyone: what Workstation offers in one line per ability, how to work, and how to read a message. The longer text on each ability is the built-in skill `workstation`, read when needed.
-2. **Owner.** What to call them, and nothing else: how an agent talks and works is in its own instructions. Until 2026-12-25 there were traits, facts and a text for every agent; what was saved there moved to Athena's `persona.md` (`old-texts.ts`).
+2. **Owner.** What to call them, and nothing else: how an agent talks and works is in its own instructions. What an older version kept there, traits and facts, is moved to Athena's `persona.md` (`old-texts.ts`).
 3. **Profile.** Who the agent is, then the role it plays when it was started with one.
 4. **Place.** The project, its folders, where files go; then the project's, the section's and the conversation's own instructions.
 5. **State.** What changes while it runs: status, notes, Athena's briefing.
@@ -88,24 +94,6 @@ The words are checked in code first (`conversation/learning/habit-checks.ts`). O
 - **Reading** gives a page's text. A page that is empty without its scripts is opened in the headless browser first. PDF and Office files come as text, read in a thread with limits of its own (`computer/files/documents`), so a hostile file cannot take Core down. The `read` tool uses the same reader.
 - **The browser** (`agent/builtins/browser`, `computer/machine/chromium.ts`) has an empty profile, never the owner's. Each conversation has one page (`computer/machine/pages.ts`), which stays open between turns and closes after ten quiet minutes. It may use 1.5 GB where systemd can enforce that and downloads nothing. At most two are open at once: a third closes the one longest unused. The agent reads the page as short lines with a ref for each thing it can use, and after its steps only what changed (`packages/protocol/src/in-page/in-page.js`, `computer/machine/page-view.ts`). It is also told of console errors, failed requests, and what a program can see is broken: controls that overlap, a page wider than its window, words cut off, pictures that did not load. `in-page.js` runs in a script world of its own, so the page cannot tamper with it. `studio_screen` reads studios' screens in the same way.
 - **Pointing at things.** The Browser beside the chat shows that page live, as pictures Chromium sends whenever it changes, and the person can use it too, also while the agent works. With pointing on, the thing under the pointer is outlined and named; a press picks it, more presses pick more, and a drag marks an area. What they picked shows over the message box and goes with the next message: its path, words, size and styles, a picture with its surroundings, and its component and source file where the dev server tells (React, Vue, Svelte). The agent later asks for a picture of the same part and gets two, before and after, which the chat shows side by side (`computer/machine/page-pick.ts`). Studio screens and widgets are picked in the same way inside their frames (`in-page-pick.js`), without a picture, and there pointing ends after one pick. The page's words stay marked as outside content. A page the person watches is not closed for being quiet, and a sign-in they do there stays for the agent until the page closes.
-
-### Why our own browser
-
-On 23 December 2026 we compared it with agent-browser 0.45.1 and Playwright CLI 0.1.27, each with the installed Chromium 159 on the same small page with three planted faults: buttons that overlap, a script error and a failed request.
-
-| | Ours | agent-browser | Playwright CLI |
-| --- | --- | --- | --- |
-| Memory with one page, of which its helper | 370 MB, 0 | 450 MB, 14 MB | 447 MB, 112 MB |
-| Memory with three pages in one browser | one page only | 470 MB | 495 MB |
-| Start | 0.2 s | 0.3 s | 0.7 s |
-| One look | 24 ms | 10 ms | 270 ms |
-| The page as text, faults included | 676 letters | 782, faults apart | 1242, faults apart |
-| Finds the overlap without a picture | says so | no | from the boxes |
-| Runs beside Core | no | a helper that opens a port for each session | a helper |
-| Asks what is under the pointer | yes | not documented | not documented |
-| Licence | ours | Apache-2.0 | Apache-2.0 |
-
-Both are good, and both can use the installed Chromium. We kept ours because it needs no program beside Core and no open port, stays under our memory limit and fence, and can say which element the owner points at. From agent-browser come the short refs and telling only what changed, and from Playwright the boxes and refusing to click what is covered.
 
 ## Undo
 
@@ -181,7 +169,7 @@ The chat shows a run as one card with its steps, and the agent behind each is on
 
 This is how they are on pi. Those of Claude Code are its own: [Connections](claude-code.md#connections). Preferences and the panel Can use call both connections.
 
-A file `mcp/<name>.json` is one entry of the `mcpServers` shape other programs share: a program on this computer, or an address. Rajesh had turned MCP down on 2026-12-13 and asked for it on 2026-12-22, for each project and studio, with agents that find, research and add a server on his yes.
+A file `mcp/<name>.json` is one entry of the `mcpServers` shape other programs share: a program on this computer, or an address. It can be for everything, for a project or in a studio, and agents find, research and add one on the owner's yes.
 
 - **The yes is for the file and for the tools** the server offered then (`agent/tools/server/service.ts`). When either changes, all its tools wait for a new yes, and the card says which are new, changed or gone. A package without a version can still change inside: the card points that out.
 - **Its tools are like any others**, `mcp__<server>__<tool>`, a group with the usual switches, and always found with `abilities`. The prompt only says how many there are.
@@ -189,7 +177,7 @@ A file `mcp/<name>.json` is one entry of the `mcpServers` shape other programs s
 - **It gets little.** A program runs inside the fence, as a studio does, with a short environment and only the secrets its file names as `${NAME}`. It starts at the first call and ends after some minutes without one. Its sign-in is in the machine folder, which agents cannot read, and goes when the yes is taken back.
 - **What it can still do:** a program can read what an agent's shell can read and use the network, and a server on the network keeps what agents send it.
 
-**Ready services** (`agent/tools/server/services.ts`, asked for on 2026-12-22): Gmail, Google Calendar and Drive, GitHub, Slack, Notion, Linear, and Jira with Confluence, each with its maker's own server. Connecting one writes its file with the rights for only reading, unless Rajesh allows changes, and his click is the yes. The rights are fixed in the code because a server offers every one it has when asked. Google and Slack take only apps they know, so he registers one of his own there; its secret is kept with his secrets. Connected for one project, a service has its file in the project's folder and a sign-in of its own, so each project can be in another account. A server that is set up with an app is signed in to before it is used, since Google's lets anyone connect and refuses only the calls.
+**Ready services** (`agent/tools/server/services.ts`): Gmail, Google Calendar and Drive, GitHub, Slack, Notion, Linear, and Jira with Confluence, each with its maker's own server. Connecting one writes its file with the rights for only reading, unless the owner allows changes, and their click is the yes. The rights are fixed in the code because a server offers every one it has when asked. Google and Slack take only apps they know, so the owner registers one of their own there; its secret is kept with their secrets. Connected for one project, a service has its file in the project's folder and a sign-in of its own, so each project can be in another account. A server that is set up with an app is signed in to before it is used, since Google's lets anyone connect and refuses only the calls.
 
 The search in `make` names a ready service first, then searches the official registry; how to look into one is in `mcp.md` of the skill `workstation`.
 
@@ -208,7 +196,7 @@ Tools, skills, agents and hooks are switched at three levels: the machine, a pro
 
 A profile's own defaults come between the project and the conversation: a project's Lead has reading, commands and helpers on, and file editing off. What is switched off for a project is off for its Lead too; editing switched on for a project stays off for the Lead, which hands that work out. Only the Lead's own switch goes over both.
 
-**One tool for what belongs together.** A tool has several actions where they are about one thing: `admin_organize` for projects, sections and conversations, `admin_settings`, `admin_self` for a coordinator's own notes and files, `admin_work` for the ledger and the questions, `admin_dev` for Workstation's own development, `make` for everything that is a file, and `trace` also for what was spent. Until 2026-12-25 these were 17 more tools. What a call needs is still decided by its action: the Admin mode, a card, or being Athena. The cost is that actions of one tool share one switch.
+**One tool for what belongs together.** A tool has several actions where they are about one thing: `admin_organize` for projects, sections and conversations, `admin_settings`, `admin_self` for a coordinator's own notes and files, `admin_work` for the ledger and the questions, `admin_dev` for Workstation's own development, `make` for everything that is a file, and `trace` also for what was spent. What a call needs is still decided by its action: the Admin mode, a card, or being Athena. The cost is that actions of one tool share one switch.
 
 The old names still count where someone wrote them down (`base/shared/renamed-tools.ts`): a switch that was off keeps the whole tool it went into off until someone switches that one, a switch that was on gives nothing more, a hook for an old tool still runs on its calls alone, and an agent whose own instructions name one is told what it is called now.
 
@@ -222,7 +210,7 @@ A tool, a skill and a studio can each have a card: when to use it, when somethin
 
 **Rarely used tools** are marked `deferred`, Durable's word for them; tools from files and from MCP servers always are. Their names stand on one line of the prompt, and `abilities` loads what it finds for the next step. Where `abilities` is off, they are all sent in full. A test shows that the search finds each built-in one among all there is; how well real models look is still to be seen in use.
 
-What a conversation is sent before its first message, in tokens, counted as four characters each on 23 December 2026:
+What a conversation is sent before its first message, in tokens, counted as four characters each. Before is without the short lists and the search, after is with them:
 
 | | 5 skills and 5 tools, before | after | 100 skills and 100 tools, before | after |
 | --- | --- | --- | --- | --- |

@@ -16,6 +16,8 @@ The new version is fetched and tried while the old one still runs. Running answe
 
 If the new version does not run well, the old one comes back by itself.
 
+An update brings what is installed to the newest version and adds nothing: a desktop app that you left out stays away.
+
 ## Go back
 
 ```sh

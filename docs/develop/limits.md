@@ -1,4 +1,10 @@
-# Limits on memory and processor
+---
+title: How limits are held
+description: How Linux holds programs to memory and processor, what waits, and what happens at the limit.
+order: 13
+---
+
+How to use it: [Memory and processor](../look-up/limits.md). This page is about how it is made.
 
 What agents and studios run can take all of a computer: a build with many processes, a test that never frees anything, five studios at once. Workstation is meant to use little by itself. These limits are for when it does not, so that the computer stays usable and the rest of Workstation goes on. They are off until the owner turns them on. The code is `safety/fence/hold.ts`, which has Linux hold a group of programs to a limit, `safety/fence/room.ts`, which decides what counts and when new work waits, and `safety/fence/shares.ts`, which keeps what single projects and studios may use.
 
@@ -10,7 +16,7 @@ What agents and studios run can take all of a computer: a build with many proces
 | New work waits            | From three quarters          | New background work waits, and what nobody uses is closed. It ends below 65%, so that it does not go on and off |
 | Linux ends a program      | At the limit                 | The largest program in the group ends. The rest goes on                                                      |
 
-In 17 runs measured on the owner's computer, Core with its agents peaked at about 1.5 GB in the middle, at more than 2 GB in four, and at 3.6 GB once.
+In 17 runs that were measured, Core with its agents peaked at about 1.5 GB in the middle, at more than 2 GB in four, and at 3.6 GB once.
 
 ## The switch and the numbers
 
@@ -73,4 +79,4 @@ systemd does it for a user without any rights of its own. Core makes a slice, `w
 
 ## Where Linux does not hold it
 
-Without systemd for the user, on macOS, and in Workstation Dev, whose programs run inside the fence and reach no systemd, programs start as they are, and the log says why. New work still waits there on Linux: Core adds up what its programs hold. Workstation Dev as a whole may take 3 GB ([Development](../development.md#workstation-dev)). To try the limit itself, run a [second Core](../development.md#second-cores) from a terminal.
+Without systemd for the user, on macOS, and in Workstation Dev, whose programs run inside the fence and reach no systemd, programs start as they are, and the log says why. New work still waits there on Linux: Core adds up what its programs hold. Workstation Dev as a whole may take 3 GB ([Development](development.md#workstation-dev)). To try the limit itself, run a [second Core](development.md#second-cores) from a terminal.

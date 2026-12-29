@@ -1,4 +1,10 @@
-# Learning
+---
+title: How learning works
+description: Notes after a turn, reviews of past work, proposals, and whether a change helped.
+order: 10
+---
+
+How to use it: [What agents remember](../use/memory.md). This page is about how it is made.
 
 How Workstation gets better at working with its owner, and how the owner stays in charge of it. The code is `conversation/learning/learning.ts`, and `work-review.ts`, `memory-review.ts` and `proposals.ts` beside it. Its switches are in Preferences, Conversations.
 
@@ -17,7 +23,7 @@ A review changes nothing. Each proposal is a card in the Inbox with the exact te
 
 A review writes only to the owner's own folder and to Core's settings, never to a project's folder. So nothing private from a conversation can end up in a repository. Something with a saved secret in it is not proposed. A tool or a hook runs code, so a review does not write one.
 
-The newest hundred that were decided stay in the store, with what they changed and why. Until 2026-12-25 a page showed them with a way back; it went because the owner does not read it. Athena reads them with `admin_review` (list, all). When the owner asks for it, Athena undoes one (undo): only a learned change that still stands, and only while the message being answered is the owner's. It stays in the list as reverted. `POST /api/proposals/:id` (undo) does the same for a client.
+The newest hundred that were decided stay in the store, with what they changed and why. No page shows them: Athena reads them with `admin_review` (list, all). When the owner asks for it, Athena undoes one (undo): only a learned change that still stands, and only while the message being answered is the owner's. It stays in the list as reverted. `POST /api/proposals/:id` (undo) does the same for a client.
 
 ## Whether it helped
 

@@ -20,7 +20,7 @@ You do not have to choose. Tell Athena anything and it goes to the right place. 
 
 - **Athena** gets a short summary before every answer: your projects, what runs, what waits for you.
 - **A project's notes** are read by every agent in the project. Write there what should always hold.
-- **Everything that was said** can be searched. Ask "what did we decide about the prices?", or search it yourself with `Ctrl+K`.
+- **Everything that was said** can be searched. Ask "what did we decide about the prices?", or search it yourself with `Ctrl+K`. **Search by meaning**, in **Preferences, Conversations**, also finds other words for the same thing. It gets one file of 30 MB, works on this computer, and reads English only.
 
 Athena's own files are in `~/Workstation/coordinator`. Ask her to change how she talks or works, or edit them yourself.
 
