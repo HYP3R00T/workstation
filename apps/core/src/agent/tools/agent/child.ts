@@ -40,6 +40,18 @@ export function withPreface(task: string): string {
 }
 
 /**
+ * What a worker is sent, with where it works when a whole path is in it: whoever writes a task knows the project by its
+ * folder, and a worker would go there instead of to its own worktree.
+ */
+export function inItsPlace(text: string, childId: number): string {
+  const place = workers.checkoutOf(childId)?.path;
+  return place === undefined ||
+    !/(^|[\s"'`(])~?\/[\w.-]/.test(text.replaceAll(place, ""))
+    ? text
+    : `${text}\n\n(You work in ${place}. A file named here in the project's own folder means the same file there.)`;
+}
+
+/**
  * A new child conversation owned by `ownerTaskId`: a copy of the parent's agent without the tools in `remove`
  * (those that start more agents or ask the owner, which nobody would see in the child), cast as `cast` says.
  */

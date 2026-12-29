@@ -24,6 +24,7 @@ import {
   childLacks,
   createChild,
   fromParent,
+  inItsPlace,
   reportOf,
   withPreface,
 } from "./child.ts";
@@ -129,7 +130,7 @@ async function startWaiting(
     {
       type: "input",
       ...agentInput(
-        withPreface(task),
+        inItsPlace(withPreface(task), child),
         fromParent(api.conversationId),
         ownerRequest,
       ),

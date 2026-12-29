@@ -25,6 +25,7 @@ import {
   createChild,
   fromChild,
   fromParent,
+  inItsPlace,
   reportOf,
   withPreface,
 } from "./child.ts";
@@ -210,7 +211,7 @@ export const AgentMessage = defineTask<MessageInput, MessageState, string>({
         {
           type: "input",
           ...agentInput(
-            task.input.text,
+            inItsPlace(task.input.text, task.input.child),
             fromParent(runtime.conversationId),
             task.input.ownerRequest,
           ),
