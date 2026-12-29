@@ -45,4 +45,4 @@ What is in its folder is its own, and no other agent gets it: `skills/<skill>/SK
 
 `admin_organize` with `create`, kind `specialist`, its `name`, and for looks of its own `looks` (a cron rule) and `prompt` (what to do each time). The person says yes on a card. With no `looks` it works only when you hand it something. Creating it again changes its times.
 
-Then hand it a first look with `admin_delegate` and `agent`, read what comes back, and mend its file until its reports are what you would want to read. `delete` ends it: its conversation is archived and its file stays.
+Then hand it a first look with `admin_delegate` and `agent`, read what comes back, and mend its file until its reports are what you would want to read. The person agreed to what the card said: before you give it another tool or service, or a new purpose, create it again, so that they are asked again. `delete` ends it: its conversation is archived and its file stays.

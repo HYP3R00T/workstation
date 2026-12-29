@@ -131,9 +131,7 @@ export class ActiveAgents extends HostPart {
     // (where they can run here) whatever the conversation's switches say.
     const here = this.host.tools.toolsFor(state, stored);
     const has = (name: string) => this.env.tools.has(name);
-    const said = servicesOf(def, has);
-    // A specialist works unwatched, so it gets only the services its file names, also where that lists no tools.
-    const services = this.#specialist(stored) ? { only: [], ...said } : said;
+    const services = this.#servicesFor(stored, def);
     const claude = this.env.claude?.mode.claude === true;
     // A service's tool that its file names runs as a step of Claude Code's own.
     const theirs = claude ? (services.only ?? []) : [];
@@ -197,6 +195,15 @@ export class ActiveAgents extends HostPart {
     return isSpecialist(stored, this.store.coordinatorId);
   }
 
+  /** A specialist works unwatched, so it gets only what its file names, also where that lists no tools or is missing. */
+  #servicesFor(
+    stored: StoredConversation,
+    def: Parameters<typeof servicesOf>[0] = {},
+  ): Services {
+    const said = servicesOf(def, (name) => this.env.tools.has(name));
+    return this.#specialist(stored) ? { only: [], ...said } : said;
+  }
+
   /** `base` (what a conversation runs with) with its active agent merged in: instructions added, model replaced, tools narrowed. */
   async withActiveAgent<
     T extends {
@@ -240,10 +247,7 @@ export class ActiveAgents extends HostPart {
     const stored = this.store.find(id);
     if (stored?.agent === undefined) return ALL_SERVICES;
     const active = await this.#activeFor(stored);
-    return (
-      active?.services ??
-      (this.#specialist(stored) ? { only: [], never: [] } : ALL_SERVICES)
-    );
+    return active?.services ?? this.#servicesFor(stored);
   }
 
   /** The agent a conversation is, as the header shows it; undefined when it is itself. */

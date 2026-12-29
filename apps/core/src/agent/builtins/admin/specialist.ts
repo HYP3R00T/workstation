@@ -54,8 +54,8 @@ export async function hireSpecialist(
         ? "It works when Athena hands it something."
         : `It looks by itself: ${describeWhen(when)}. ${prompt}`,
       agent.tools === undefined
-        ? "It may use every tool that is on, but none of your connected services."
-        : `It may only use: ${agent.tools.map((name) => (name.startsWith("mcp__") ? namedPlainly(name) : name)).join(", ") || "no tools"}.`,
+        ? "Its file lets it use every tool that is on, but none of your connected services."
+        : `Its file lets it use only: ${agent.tools.map((name) => (name.startsWith("mcp__") ? namedPlainly(name) : name)).join(", ") || "no tools"}.`,
       "It reports to Athena. You can end it at any time by telling her.",
     ].join("\n\n"),
     kind: "confirm" as const,
