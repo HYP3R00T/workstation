@@ -96,12 +96,15 @@ export class Handoffs extends HostPart {
       failure === undefined
         ? "Its turn ended with this handoff still open and no report."
         : failure.reason === "aborted"
-          ? "The owner stopped it. That is his decision: know it, and do not restart or resend this work unless he asks."
+          ? "The owner stopped it. That is their decision: know it, and do not restart or resend this work unless they ask."
           : `Its run failed (${failure.reason}${detail === undefined ? "" : `: ${detail.length > 300 ? `${detail.slice(0, 300)}…` : detail}`}).`;
+    const words = failure === undefined ? await this.#lastWords(id) : "";
     const next =
       failure?.reason === "aborted"
         ? ""
-        : ` Read [conversation:${id}] for where it stands, then route around it (a follow-up handoff) or tell the owner what you cannot settle.`;
+        : words !== ""
+          ? ` It answered in its own conversation instead, which says how it went:\n\n${words}\n\nTell the owner the result if that settles it. If not, read [conversation:${id}], or send a follow-up handoff.`
+          : ` Read [conversation:${id}] for where it stands, then route around it (a follow-up handoff) or tell the owner what you cannot settle.`;
     for (const row of rows) {
       const handoff = row.handoffs?.at(-1) ?? row.id;
       const origin = row.requestedBy as number;
@@ -154,6 +157,18 @@ export class Handoffs extends HostPart {
           `Lead ${summary}`,
         );
     }
+  }
+
+  /** What a coordinator said last, for one that answered there instead of reporting. */
+  async #lastWords(id: number): Promise<string> {
+    const { items } = await this.host.channels.page(id, undefined, 20);
+    const last = items.findLast((item) => item.kind !== "note");
+    if (last?.kind !== "assistant") return "";
+    const said = last.blocks
+      .flatMap((block) => (block.type === "text" ? [block.text.text] : []))
+      .join("\n")
+      .trim();
+    return said.length > 2000 ? `${said.slice(0, 2000)}…` : said;
   }
 
   /** Whether a question for the owner waits on this coordinator or one of its workers: its card is the update. */

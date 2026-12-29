@@ -35,7 +35,7 @@ export const show = (studio: StudioInfo): string => {
     ...(tools.length === 0
       ? []
       : [
-          `  Tools: ${tools.join(", ")}, on in ${["its own project", ...where].join(", ")}`,
+          `  Tools: ${tools.join(", ")}, on in ${["its own project", ...where].join(", ")}${where.length > 0 ? "" : `. To use one from elsewhere, hand the work to the project ${studio.name} (Athena: admin_delegate, project "${studio.name}"); to have them there for good, "offer" asks the person`}`,
         ]),
     ...(studio.settings ?? []).map(
       ({ key, label, type, value }) =>

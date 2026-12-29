@@ -5,6 +5,7 @@ import { test } from "vitest";
 import type { Message } from "../../engine/ai.ts";
 import { Mode } from "../mode.ts";
 import { limitHeaders } from "../models.ts";
+import { asMeant } from "./answer.ts";
 import { inputFrom, newNames, shownAs, toolsFor } from "./names.ts";
 import { readyStep } from "./reach.ts";
 import {
@@ -242,4 +243,21 @@ test("both windows of the plan are read, also where only the one it warns about 
     { [`${key}-7d-utilization`]: "0.8", [`${key}-7d-reset`]: "5" },
   );
   assert.deepEqual(limitHeaders({ rateLimitType: "five_hour" }), {});
+});
+
+test("an object or a list that a model wrote as text is what it meant", () => {
+  const schema = {
+    properties: {
+      report: { type: "object" },
+      ids: { type: "array" },
+      note: { type: "string" },
+    },
+  };
+  assert.deepEqual(
+    asMeant({ report: '{"outcome":"done"}', ids: "[1,2]", note: "{}" }, schema),
+    { report: { outcome: "done" }, ids: [1, 2], note: "{}" },
+  );
+  const wrong = { report: "done", ids: "{}", other: "[]" };
+  assert.deepEqual(asMeant(wrong, schema), wrong);
+  assert.deepEqual(asMeant(wrong, undefined), wrong);
 });

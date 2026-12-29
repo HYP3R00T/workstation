@@ -97,7 +97,7 @@ export function briefing(
       );
       const state =
         coordinator === undefined
-          ? "no coordinator yet"
+          ? "no coordinator yet: your first handoff starts one"
           : coordinator.waiting === true
             ? "coordinator waiting on the owner"
             : coordinator.busy

@@ -83,7 +83,10 @@ test("Athena's briefing covers every project, the running work and the unread In
     text,
     /- Site \[p1\]: coordinator working\. Folder: \/x\. Status \(5m ago\): In progress: - the header/,
   );
-  assert.match(text, /- Blog \[p2\]: no coordinator yet\./);
+  assert.match(
+    text,
+    /- Blog \[p2\]: no coordinator yet: your first handoff starts one\./,
+  );
   assert.match(
     text,
     /\[conversation:3\] Fix the header \(Site\): running for 12m/,
@@ -262,7 +265,10 @@ test("Athena's instructions end with the briefing", async () => {
     const state = setup.layers.at(-1);
     assert.equal(state?.level, "state");
     assert.match(state?.text ?? "", /^State now/m);
-    assert.match(state?.text ?? "", /- Garden \[.*\]: no coordinator yet\./);
+    assert.match(
+      state?.text ?? "",
+      /- Garden \[.*\]: no coordinator yet: your first handoff starts one\./,
+    );
   } finally {
     await core.close();
     await rm(home, { recursive: true, force: true });

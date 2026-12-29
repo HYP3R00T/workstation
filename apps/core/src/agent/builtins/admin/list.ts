@@ -29,7 +29,7 @@ export const adminList = adminTool({
       );
       const state =
         coordinator === undefined
-          ? "No coordinator yet."
+          ? "No coordinator yet: the first handoff starts one."
           : `Coordinator [conversation:${coordinator.id}] is ${coordinator.waiting ? "waiting for the owner" : coordinator.busy ? "working" : "idle"}.`;
       const active = workspace.conversations.filter(
         (item) =>
