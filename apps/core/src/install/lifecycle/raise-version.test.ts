@@ -1,4 +1,4 @@
-// The version of a merge, with pnpm itself: a dev version, the next one, a stable one made of it, and the one after that.
+// The version of a merge, with Changesets and pnpm themselves: a dev version, the next one, a stable one made of it, and the one after that.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
@@ -20,11 +20,20 @@ import {
 
 const folder = mkdtempSync(join(tmpdir(), "ws-version-"));
 afterAll(() => rmSync(folder, { recursive: true, force: true }));
-const run = (program: string, args: string[], cwd: string) =>
-  execFileSync(program, args, {
+const own = resolve(import.meta.dirname, "../../../../..");
+const run = (program: string, args: string[], cwd: string): string => {
+  // Nothing is installed in the folder, so it is the one from here.
+  if (args[0] === "exec")
+    return run(
+      process.execPath,
+      [join(own, "node_modules/@changesets/cli/bin.js"), ...args.slice(2)],
+      cwd,
+    );
+  return execFileSync(program, args, {
     ...{ cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
     env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null" },
   }).trim();
+};
 const git = (...args: string[]) => run("git", args, folder);
 const write = (file: string, text: string) => {
   mkdirSync(dirname(join(folder, file)), { recursive: true });
@@ -43,11 +52,7 @@ const note = (name: string, bump: string, text: string) => {
   commit(name);
 };
 
-// Workstation's own rules for versions, on packages that are one line each.
-const own = readFileSync(
-  resolve(import.meta.dirname, "../../../../../pnpm-workspace.yaml"),
-  "utf8",
-);
+// Workstation's own settings for versions, on packages that are one line each.
 const pack = (name: string) =>
   `${JSON.stringify({ name, version: "0.2.0-dev.15", private: true })}\n`;
 write("package.json", pack("workstation"));
@@ -56,14 +61,15 @@ write("apps/android/package.json", pack("@workstation/android"));
 write("apps/android/pnpm-workspace.yaml", "packages:\n  - .\n");
 write(
   "pnpm-workspace.yaml",
-  `packages:\n  - apps/*\n  - "!apps/android"\n${/^versioning:\n(?: .*\n)+/m.exec(own)?.[0]}`,
+  'packages:\n  - .\n  - apps/*\n  - "!apps/android"\n',
 );
 write("CHANGELOG.md", "# Changelog\n\n## 0.2.0-dev.15\n\nOn GitHub.\n");
-write(".changeset/old.md", '---\n"workstation": minor\n---\n\nOld.\n');
-write(
-  ".changeset/ledger.yaml",
-  'workstation@0.2.0-dev.15:\n  dir: ""\n  intents:\n    - old\n',
-);
+for (const file of ["config.json", "pre.json"])
+  write(
+    `.changeset/${file}`,
+    readFileSync(join(own, ".changeset", file), "utf8"),
+  );
+write(".changeset/pre/old.md", '---\n"workstation": minor\n---\n\nOld.\n');
 write("code.ts", "1\n");
 git("init", "--quiet", "--initial-branch", "main");
 git("config", "user.name", "t");
@@ -99,6 +105,10 @@ test("notes become dev versions, then a stable one, and go on after it", () => {
   git("tag", "v0.2.0-dev.17");
 
   assert.equal(raiseVersion(folder, "stable", run), "0.2.0");
+  assert.match(
+    read("CHANGELOG.md"),
+    /^# Changelog\n\n## 0\.2\.0\n[\s\S]*Old\.[\s\S]*Second\.[\s\S]*\n## 0\.2\.0-dev\.17\n/,
+  );
   write(
     "CHANGELOG.md",
     read("CHANGELOG.md").replace(
@@ -122,16 +132,20 @@ test("notes become dev versions, then a stable one, and go on after it", () => {
   assert.equal(raiseVersion(folder, "dev", run), "0.2.1-dev.0");
   assert.equal(checkVersion(folder, run), "0.2.1-dev.0");
   assert.match(notesAt(folder, "HEAD", run), /Third\.$/);
+  // The number counts on when something new comes.
+  note("fourth", "minor", "Fourth.");
+  assert.equal(raiseVersion(folder, "dev", run), "0.3.0-dev.1");
+  assert.equal(checkVersion(folder, run), "0.3.0-dev.1");
 });
 
 test("notes in a version that is out already are found", () => {
-  git("tag", "v0.2.1-dev.0", "HEAD~1");
+  git("tag", "v0.3.0-dev.1", "HEAD~1");
   assert.throws(() => checkVersion(folder, run), /out already/);
 });
 
 test("no note makes 1.0.0, and a try leaves nothing behind", () => {
   note("big", "major", "Big.");
   for (const to of ["dev", "stable"] as const)
-    assert.throws(() => raiseVersion(folder, to, run), /MAX_BUMP/);
+    assert.throws(() => raiseVersion(folder, to, run), /makes 1\.0\.0/);
   assert.equal(git("status", "--porcelain"), "");
 });

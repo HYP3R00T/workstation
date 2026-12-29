@@ -332,6 +332,15 @@ function raiseDev(top: string, here: string, remote: Remote): void {
     } catch {
       return;
     }
+    // Of all packages, only what makes the version: Changesets.
+    run(
+      "pnpm",
+      [
+        ...["install", "--filter", "workstation"],
+        ...["--frozen-lockfile", "--prefer-offline"],
+      ],
+      tree,
+    );
     raiseVersion(tree, "dev", run);
     agreed = git(tree, ["rev-parse", "HEAD"]);
     if (here === DEV_BRANCH)

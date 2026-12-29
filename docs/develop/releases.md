@@ -9,7 +9,7 @@ Every merge into `main` that brings a note becomes a dev version, by itself. A s
 ## From a commit to an update
 
 1. Work happens on `dev`, in [Workstation Dev](development.md#workstation-dev). A change that someone who uses Workstation would notice gets a [note](#notes) in the same commit.
-2. Right before the merge the notes become the next dev version, such as `0.2.0-dev.16`, in one commit: `node apps/core/src/cli/raise-version.ts`. It has pnpm raise the version and write `CHANGELOG.md`, and gives every package the same number. Athena's merge does it by itself.
+2. Right before the merge the notes become the next dev version, such as `0.2.0-dev.16`, in one commit: `node apps/core/src/cli/raise-version.ts`. It has [Changesets](https://changesets.dev) raise the version and write `CHANGELOG.md`, and gives every package the same number. Athena's merge does it by itself.
 3. The merge into `main` starts `.github/workflows/release.yml`. It reads the version from the files. When no release has it, it takes the notes from `CHANGELOG.md`, has the files built and started once, the desktop app too, on an invisible desktop with all of its tests, and publishes them as a pre-release. When one has it, there is nothing to do.
 4. Workstation on the Dev channel says that there is an update. Its notes are under What's new. Update fetches the package and its desktop app, checks and tries it, and once running answers have ended makes a backup and restarts into it. A version that does not run well is left again by itself.
 5. When the newest dev version has proved itself, it is made [stable](#a-stable-version), and every channel gets it.
@@ -18,16 +18,16 @@ The files say what was released: `main` has the version of its newest dev releas
 
 ## Notes
 
-A note is a small file in `.changeset`, made with pnpm's own [release management](https://pnpm.io/versioning). It always names the root package, `workstation`:
+A note is a small file in `.changeset`, which [Changesets](https://changesets.dev) makes. It always names the root package, `workstation`:
 
 ```sh
-pnpm change --bump minor --summary "A studio can play sound." workstation
+pnpm changeset --minor workstation -m "A studio can play sound."
 ```
 
 - **What to write.** One or two sentences in plain words: what someone can do now, or no longer runs into. No names of files or code. When agents, studios or programs may do something new, the note says so too.
 - **When.** For what is noticed. Clean-ups, tests and documentation get none, and a merge without notes makes no release.
-- **`minor` or `patch`.** `minor` for something new, `patch` for the rest. `major` is refused, so that no note makes 1.0.0 by accident: `maxBump` in `pnpm-workspace.yaml` holds it, and the owner decides when to lift that.
-- **How long they stay.** A dev version takes a note into the changelog and leaves the file, since the stable version gathers them all. `.changeset/ledger.yaml` lists which version has which note. pnpm writes that file.
+- **`minor` or `patch`.** `minor` for something new, `patch` for the rest. Before 1.0.0 a change that breaks something is `minor` too. `major` is refused, so that no note makes 1.0.0 by accident (`notesIn` in `raise-version.ts`), and the owner decides when to lift that.
+- **How long they stay.** A dev version takes a note into the changelog and moves the file to `.changeset/pre`, since the stable version gathers them all. That one deletes them. So what lies directly in `.changeset` has no version yet. `pre.json` says that dev versions are made, and stays.
 
 ## A stable version
 
@@ -35,11 +35,25 @@ It is made on `dev`, like any other version:
 
 1. `dev` has nothing that the newest dev version lacks. When it does, that becomes a dev version first and is tried, also when it is a clean-up without a note: give that one a short note.
 2. `node apps/core/src/cli/raise-version.ts stable`, after `git fetch --tags`, gathers all notes since the last stable version under the new number, and commits nothing yet.
-3. That part of `CHANGELOG.md` is written anew by hand, for someone who comes from the last stable version: what matters most first, and short.
+3. That part of `CHANGELOG.md` is [written anew](#how-a-stable-version-reads), and the parts of the dev versions below it are taken out.
 4. All of it is committed as `chore: version <version>`.
 5. `admin_dev` with release shows the owner that text on a card (`install/lifecycle/stable.ts`), always. Their yes is for that commit, and merges it into `main`. The workflow then releases it as it does a dev version.
 
 The commit has to reach `main`: were it only under a tag, the next dev version would be lower than the stable one. A merge without that yes refuses it. The checks refuse a stable version that differs from the newest dev version in more than the `package.json` files, `CHANGELOG.md` and `.changeset`.
+
+### How a stable version reads
+
+It is for someone who comes from the last stable version, to the point. `### New features` comes first: a few bullets, each with a bold name, what it does for them, and a link to its page on the website. Then come `### Added`, `### Changed` and `### Fixed` with short lines, and none of these that would be empty. Small notes are put together, and what mattered only between two dev versions is left out.
+
+```md
+### New features
+
+- **Studios**: a screen of your own for one kind of work, which an agent builds with you. See [Studios](https://workstation.hyperoot.dev/docs/build/studios/).
+
+### Fixed
+
+- An answer that fails says why, and what to do next.
+```
 
 ## The workflows
 
@@ -49,15 +63,15 @@ The APK takes about a quarter of an hour, so computers do not wait for it: it is
 
 ## Versions
 
-They follow [Semantic Versioning](https://semver.org), and pnpm finds the next one from the notes. `install/lifecycle/raise-version.ts` runs it, and `--check` in the check Version finds what pnpm does not.
+They follow [Semantic Versioning](https://semver.org), and Changesets finds the next one from the notes. `install/lifecycle/raise-version.ts` runs it, and `--check` in the check Version finds what Changesets does not.
 
-- Dev versions count on: `0.2.0-dev.16`, `0.2.0-dev.17`. After the stable `0.2.0` they go on at `0.2.1-dev.0` when the first note is a `patch`, and at `0.3.0-dev.0` when it is a `minor`.
-- A pull request fails the check Version when it has notes that no version has yet, or when it put notes into a version that is out already. Then `main` is merged into it, with the changelog, the ledger and the numbers of `main`, and it gets its next version.
+- Dev versions count on: `0.2.0-dev.16`, `0.2.0-dev.17`. After the stable `0.2.0` they go on at `0.2.1-dev.0` when the first note is a `patch`, and at `0.3.0-dev.0` when it is a `minor`. A `minor` that comes later raises that and counts on: `0.3.0-dev.1` after `0.2.1-dev.0`.
+- A pull request fails the check Version when it has notes that no version has yet, or when it put notes into a version that is out already. Then `main` is merged into it, with the changelog and the numbers of `main`, its own notes go from `.changeset/pre` back to `.changeset`, and it gets its next version.
 - Releases are made one at a time, and of those that wait only the newest. A version that never came out, for that or because a check failed, keeps its part of the changelog. The next release tells of it too.
 
 ## The changelog
 
-[`CHANGELOG.md`](../../CHANGELOG.md) is the changelog. A release on GitHub has its version's part of it, after the warning that Workstation is an alpha, and What's new in the app shows the same. A dev version's part holds what came since the one before it; a stable version's holds everything since the last stable one. After several dev versions the app shows the notes of each that was missed. A release without its part in the file fails.
+[`CHANGELOG.md`](../../CHANGELOG.md) is the changelog. A release on GitHub has its version's part of it, after the warning that Workstation is an alpha, and What's new in the app shows the same. A dev version's part holds what came since the one before it, as Changesets writes it; a stable version's holds everything since the last stable one. Once a stable version is made, the file has only stable versions until the next dev one, and what each dev version brought stays on its release. After several dev versions the app shows the notes of each that was missed. A release without its part in the file fails.
 
 ## What a release has
 

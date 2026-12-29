@@ -1,7 +1,7 @@
-// Workstation's next version, made by pnpm from the notes in .changeset (https://pnpm.io/versioning). A merge into the main
-// branch releases what its files say (.github/workflows/release.yml), so this comes right before it. See
+// Workstation's next version, made by Changesets from the notes in .changeset (https://changesets.dev). A merge into the
+// main branch releases what its files say (.github/workflows/release.yml), so this comes right before it. See
 // docs/develop/releases.md.
-import { readFileSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   compareVersions,
@@ -18,8 +18,8 @@ const BUT = [
   ":(exclude)CHANGELOG.md",
   ":(exclude).changeset",
 ];
-/** Says that dev versions are made now; a stable one is made with that taken out for a moment. */
-const LANES = "pnpm-workspace.yaml";
+/** The notes that a dev version has already, kept for the stable one. */
+const USED = ".changeset/pre";
 const RAISE = "node apps/core/src/cli/raise-version.ts";
 
 const isStable = (version: string) => readVersion(version)?.dev === undefined;
@@ -41,6 +41,24 @@ const versionAt = (folder: string, commit: string, run: Run): string =>
       version: string;
     }
   ).version;
+
+/** The notes that no version has yet, or with `all` those that only dev versions have too. */
+function notesIn(folder: string, all = false): string[] {
+  const notes = globSync(all ? ".changeset/**/*.md" : ".changeset/*.md", {
+    cwd: folder,
+  });
+  // Changesets would make 1.0.0 of it.
+  const major = notes.find((note) =>
+    /^["']?workstation["']?: *major/m.test(
+      readFileSync(join(folder, note), "utf8"),
+    ),
+  );
+  if (major !== undefined)
+    throw new Error(
+      `${major} says major, which makes 1.0.0. Before that, a change that breaks something is minor.`,
+    );
+  return notes;
+}
 
 /** A stable version is the newest dev version with another number and its own changelog: nobody has tried anything else. */
 function mustBeTried(folder: string, commit: string, run: Run): void {
@@ -71,28 +89,26 @@ export function raiseVersion(
     throw new Error(
       `The stable version ${before} is made and not out yet. Release it first.`,
     );
-  if (
-    run("git", ["status", "--porcelain", "--", ...ONLY, LANES], folder) !== ""
-  )
+  if (run("git", ["status", "--porcelain", "--", ...ONLY], folder) !== "")
     throw new Error(
-      `Commit the changes to the notes, the changelog, ${LANES} and the package.json files first.`,
+      "Commit the changes to the notes, the changelog and the package.json files first.",
     );
+  const changeset = (...args: string[]) =>
+    run("pnpm", ["exec", "changeset", ...args], folder);
   if (to === "stable") {
     mustBeTried(folder, "HEAD", run);
-    run("pnpm", ["lane", "main", "--filter", "workstation"], folder);
-  }
-  try {
-    run("pnpm", ["version", "-r", "--no-git-checks"], folder);
-  } finally {
-    if (to === "stable") run("git", ["checkout", "--", LANES], folder);
+    if (notesIn(folder, true).length === 0)
+      throw new Error(`There are no notes since ${before}.`);
+    changeset("pre", "exit");
+    changeset("version");
+    changeset("pre", "enter", "dev");
+  } else {
+    if (notesIn(folder).length === 0) return before;
+    changeset("version");
   }
   const { version } = JSON.parse(
     readFileSync(join(folder, "package.json"), "utf8"),
   ) as { version: string };
-  if (version === before) {
-    if (to === "stable") throw new Error(`There are no notes since ${before}.`);
-    return version;
-  }
   // Each of these holds packages of its own, with the root's version.
   for (const file of run("git", ["ls-files", "*pnpm-workspace.yaml"], folder)
     .split("\n")
@@ -116,28 +132,21 @@ export function raiseVersion(
 /** Throws when a merge of what is in `folder` would lose notes, or release what it should not. Returns its version. */
 export function checkVersion(folder: string, run: Run): string {
   const version = versionAt(folder, "HEAD", run);
-  const pending = JSON.parse(
-    run(
-      "pnpm",
-      ["version", "-r", "--dry-run", "--json", "--no-git-checks"],
-      folder,
-    ),
-  ) as unknown[];
-  if (pending.length > 0)
+  notesIn(folder, true);
+  if (notesIn(folder).length > 0)
     throw new Error(`There are notes that no version has yet. Run: ${RAISE}`);
   const out = released(folder, run);
   const newest = out.at(-1);
   if (out.includes(version)) {
-    const ledger = ".changeset/ledger.yaml";
     if (
       run(
         "git",
-        ["diff", "--name-only", `v${version}`, "HEAD", "--", ledger],
+        ["diff", "--name-only", `v${version}`, "HEAD", "--", USED],
         folder,
       ) !== ""
     )
       throw new Error(
-        `${version} is out already, and has other notes. Merge main, take its ${ledger}, CHANGELOG.md and versions, and run: ${RAISE}`,
+        `${version} is out already, and has other notes. Merge main, take its CHANGELOG.md and versions, move the notes that main lacks from ${USED} to .changeset, and run: ${RAISE}`,
       );
   } else if (
     newest !== undefined &&
@@ -187,7 +196,7 @@ export function stableAt(
   const version = versionAt(folder, commit, run);
   if (!isStable(version) || released(folder, run).includes(version))
     throw new Error(
-      `No stable version is ready on dev, which has ${version}. Make it there first: run \`git fetch --tags\` and \`${RAISE} stable\`, write its part of CHANGELOG.md anew for the people who use Workstation, and commit all of it as \`chore: version <version>\`.`,
+      `No stable version is ready on dev, which has ${version}. Make it there first: run \`git fetch --tags\` and \`${RAISE} stable\`, write its part of CHANGELOG.md anew as docs/develop/releases.md says, and commit all of it as \`chore: version <version>\`.`,
     );
   mustBeTried(folder, commit, run);
   return { version, notes: notesAt(folder, commit, run) };

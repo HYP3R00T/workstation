@@ -121,7 +121,7 @@ It serves the page of the last `pnpm --filter @workstation/web build`, prints a 
 
 ## Workspace
 
-A single pnpm workspace holds `apps/*` and `packages/*`, all but `apps/android`. Mise pins Node and pnpm. Versions shared by more than one package go in the `catalog` of [`pnpm-workspace.yaml`](../../pnpm-workspace.yaml). Node packages extend [`tsconfig.base.json`](../../tsconfig.base.json) and run their TypeScript directly with Node's type stripping.
+A single pnpm workspace holds the root, `apps/*`, `packages/*` and `website`, all but `apps/android`. The root is in it for [Changesets](releases.md#notes). Mise pins Node and pnpm. Versions shared by more than one package go in the `catalog` of [`pnpm-workspace.yaml`](../../pnpm-workspace.yaml). Node packages extend [`tsconfig.base.json`](../../tsconfig.base.json) and run their TypeScript directly with Node's type stripping.
 
 Where each kind of code goes, and the limits that the tests check on file size and imports, are in the [code map](code-map.md).
 

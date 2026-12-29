@@ -52,7 +52,7 @@ test("a merge changes the repository it is for, and nothing else in the home fol
   writeFileSync(join(repo, "pnpm-workspace.yaml"), "packages: []\n");
   writeFileSync(join(repo, "CHANGELOG.md"), "# Changelog\n");
   mkdirSync(join(repo, ".changeset"));
-  writeFileSync(join(repo, ".changeset/ledger.yaml"), "{}\n");
+  writeFileSync(join(repo, ".changeset/pre.json"), "{}\n");
   git("add", ".");
   git("commit", "-q", "-m", "one");
   git("tag", "v0.2.0-dev.1");
@@ -75,12 +75,11 @@ test("a merge changes the repository it is for, and nothing else in the home fol
   const asked = join(dirname(home), "tmp/asked");
   const steps = join(dirname(home), "tmp/steps");
   const programs = {
-    // Without a number it takes in the notes, of which there is one that no version has.
-    pnpm: `if test "$1 $2" = "version -r"; then
-  if test "$3" = --dry-run; then echo "[]"; exit 0; fi
-  if grep -q new .changeset/ledger.yaml; then exit 0; fi
-  echo "new: 0.2.0-dev.2" > .changeset/ledger.yaml
-  echo '{ "version": "0.2.0-dev.2" }' > package.json; exit 0
+    // Changesets takes in the note, once it is installed.
+    pnpm: `if test "$1 $2 $3" = "install --filter workstation"; then touch installed; exit 0; fi
+if test "$1 $2 $3" = "exec changeset version"; then
+  rm installed && mkdir .changeset/pre && mv .changeset/new.md .changeset/pre/
+  echo '{ "version": "0.2.0-dev.2" }' > package.json; exit $?
 fi
 if test "$1" = version; then echo "{ \\"version\\": \\"$2\\" }" > package.json; exit 0; fi
 pwd > ${where}; echo "$*" >> ${steps}; touch ${outside} 2>/dev/null; exit 0`,

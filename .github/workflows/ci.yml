@@ -46,11 +46,9 @@ jobs:
       - name: Set up tools
         uses: jdx/mise-action@v5
         with:
-          install_args: node pnpm
+          install_args: node
       - name: Check the version
-        run: |
-          pnpm change check
-          node apps/core/src/cli/raise-version.ts --check
+        run: node apps/core/src/cli/raise-version.ts --check
 
   # The whole suite, so that the computer it is written on need not run it. The log lists each test (↓: skipped), and
   # docs/develop/development.md says why those are.
