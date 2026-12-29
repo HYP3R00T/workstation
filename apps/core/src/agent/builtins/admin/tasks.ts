@@ -31,7 +31,7 @@ export const adminTasks = adminTool({
     with: ["admin_work", "admin_delegate"],
   },
   description:
-    'The owner\'s own list, which Home shows them: tasks they decided on, and ideas parked for later. It is not the work ledger. park: keep an idea when they say "park this", "later" or "some other time": give text, or the id of a task to park. add: a task they decided on, or with the id of a parked idea, make it one. Only what they said themselves; never add what you think they should do. finish: it is done. forget: it goes for good, when they say so. list: both, with where each was said. Write text so that they know it again in a month, in one sentence, in their words. Name the project it belongs to. Starting one is admin_delegate; finish it here once the result is there.',
+    'The owner\'s own list, which Home shows them: tasks they decided on, and ideas parked for later. It is not the work ledger. park: keep an idea when they say "park this", "later" or "some other time": give text, or the id of a task to park. add: a task they decided on, or with the id of a parked idea, make it one. Only what they said or agreed to: suggest a task of your own in your answer first. finish: it is done. forget: it goes for good, when they say so. list: both, with where each was said. Write text so that they know it again in a month, in one sentence, in their words. Name the project it belongs to. Starting one is admin_delegate; finish it here once the result is there.',
   parameters: obj({
     action: oneOf(["list", "add", "park", "finish", "forget"]),
     text: opt(str({ description: "add, park: what it is, in a sentence." })),

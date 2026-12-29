@@ -400,9 +400,14 @@ describe("projects, sections and conversations", () => {
         const answers = (
           await allItems(core.url, cookie, 50, conversation)
         ).filter((item) => item.kind === "assistant");
-        return answers.length > before
-          ? assistantText(answers.at(-1))
-          : undefined;
+        const last = answers.at(-1);
+        if (answers.length <= before || last === undefined) return undefined;
+        // The list cuts a long text short; the message by itself has all of it.
+        const whole = await request<typeof last>(
+          "GET",
+          `/api/conversations/${conversation ?? (await workspace()).coordinator}/messages/${last.id}`,
+        );
+        return assistantText(whole.body);
       });
     };
     await request("PATCH", "/api/coordinator", {

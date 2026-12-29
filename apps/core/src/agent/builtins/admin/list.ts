@@ -39,6 +39,7 @@ export const adminList = adminTool({
       ).length;
       return [
         project.name,
+        `Folders: ${project.folders.join(", ") || "none"}`,
         state,
         `${plural(active, "active worker")}.`,
         project.status === undefined

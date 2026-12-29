@@ -92,9 +92,9 @@ describe("message provenance", () => {
     assert.deepEqual(from, OWNER_MESSAGE);
     assert.equal(by?.client, "browser");
     assert.equal(user.text.text, "show the envelope, please");
-    assert.equal(
+    assert.match(
       answer,
-      '<message from="owner" trust="owner" wake="owner_message">\nshow the envelope, please\n</message>',
+      /^<message from="owner" trust="owner" wake="owner_message" at="[A-Z][a-z]{2} \d{4}-\d\d-\d\d \d\d:\d\d">\nshow the envelope, please\n<\/message>$/,
     );
   });
 
@@ -134,7 +134,7 @@ describe("message provenance", () => {
     };
     assert.deepEqual(user.from, expected);
     assert.equal(
-      answer,
+      answer.replace(/ at="[^"]+"/, ""),
       `<message from="agent" name="${ws.profile.name}" conversation="${coordinator}" trust="peer" wake="delegation">\nshow the envelope from Athena\n</message>`,
     );
     // A peer's message is not the owner's to edit.
@@ -187,7 +187,7 @@ describe("message provenance", () => {
     });
     assert.match(
       answer,
-      /^<message from="schedule" name="Soon" id="[^"]+" trust="system" wake="schedule">\n/,
+      /^<message from="schedule" name="Soon" id="[^"]+" trust="system" wake="schedule" at="[^"]+">\n/,
     );
   });
 

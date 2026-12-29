@@ -165,8 +165,7 @@ test("an edited operating.md takes the built-in file's changes by a three-way me
     color: "default" as const,
   };
   const shipped = builtinOperating();
-  const line =
-    "check the report against the request, and look at the size of the diff; have a doubtful one looked into.";
+  const line = "Send back what is not good enough, saying what is missing.";
   assert.ok(shipped.includes(line));
   // The built-in file as it was when operating.md was made: one line differs from today's.
   const base = shipped.replace(line, "Report back when you can.");

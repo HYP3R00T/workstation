@@ -109,7 +109,7 @@ export class ModelChoices extends HostPart {
         chosen.thinking !== "last" &&
         chosen.thinking !== ""
           ? chosen.thinking
-          : (state.thinkingLevel ?? "off"),
+          : (state.thinkingLevel ?? "medium"),
     };
   }
 

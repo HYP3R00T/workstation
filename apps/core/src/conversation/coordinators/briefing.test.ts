@@ -81,7 +81,7 @@ test("Athena's briefing covers every project, the running work and the unread In
   const text = briefing(workspace, { caller: 1, now });
   assert.match(
     text,
-    /- Site \[p1\]: coordinator working\. Status \(5m ago\): In progress: - the header/,
+    /- Site \[p1\]: coordinator working\. Folder: \/x\. Status \(5m ago\): In progress: - the header/,
   );
   assert.match(text, /- Blog \[p2\]: no coordinator yet\./);
   assert.match(
@@ -171,6 +171,31 @@ test("a project's coordinator hears how the newest work of a studio's buttons en
     /- \[conversation:22\] Button 22: answered 5m ago, "Nothing is due\. Today:"\n- \[conversation:21\] Button 21: failed 1h ago\n/,
   );
   assert.doesNotMatch(text, /Button 20|Button 26/);
+});
+
+test("many projects give way, so that questions and tasks still fit", () => {
+  const note = { at: now, text: "Waiting for an answer. ".repeat(20) };
+  const [site] = workspace.projects;
+  const text = briefing(
+    {
+      ...workspace,
+      projects: Array.from({ length: 20 }, (_, index) => ({
+        ...(site as (typeof workspace.projects)[number]),
+        id: `p${index}`,
+        name: `Project ${index}`,
+        status: note,
+      })),
+    },
+    {
+      caller: 1,
+      now,
+      tasks: [{ id: "a", kind: "task", text: "Water the plants", at: now }],
+    },
+  );
+  assert.ok(text.length <= BRIEFING_LIMIT);
+  assert.match(text, /Project 19 \[p19\]/);
+  assert.match(text, /Water the plants/);
+  assert.doesNotMatch(text, /cut to fit/);
 });
 
 test("the briefing is capped and empty when there is nothing to say", () => {

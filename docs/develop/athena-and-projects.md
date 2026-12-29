@@ -10,7 +10,7 @@ Athena is the owner's coordinator above every project. Each project has a coordi
 
 ## Who does what
 
-- **Athena** answers where things stand and keeps Workstation in order. All other work she hands on with `admin_delegate`, to a project's coordinator or to a conversation of its own.
+- **Athena** is the owner's assistant: she works out what they mean, looks into files and logs herself, says what to do next, brings ideas, and keeps Workstation in order. Changes and long work she hands on with `admin_delegate`, to a project's coordinator or to a conversation of its own, with what she found.
 - **A coordinator** answers what a look settles and gives everything else to a worker, a thread of its own under the project. A follow-up goes to the worker that has the work, anything else to a new one beside it. It reports with `admin_organize`, which posts the update to Athena's chat without starting her turn.
 - **A worker** does one task and ends with a report.
 
@@ -30,11 +30,11 @@ Every message carries who sent it, how far it is trusted and why it arrived, so 
 
 Core decides these; no client can set them. Only the owner's own words approve a step. When a coordinator passes work on with `forwardOwnerRequest`, Core attaches the owner's exact words, which approve what they say and nothing more.
 
-The model gets each message in an envelope with these facts. Anything in the text that looks like an envelope is escaped, so nobody can fake one.
+The model gets each message in an envelope with these facts and, for what is sent to a conversation, the time on this computer's clock. That is all an agent knows of the date. It stands in the message and not in the instructions, which would otherwise change with every turn and be paid for anew. Anything in the text that looks like an envelope is escaped, so nobody can fake one.
 
 ## What they know
 
-- **Briefing.** Before every answer Core adds a short summary of the state: projects, running work, questions waiting, the Inbox. It uses no model and is at most 2,000 characters. A project's coordinator also reads there how the newest work of a [studio's buttons](studios.md#working-together) ended.
+- **Briefing.** Before every answer Core adds a short summary of the state: projects, running work, questions waiting, the Inbox. It uses no model and is at most 4,000 characters: with many projects their status notes get shorter, so that questions and tasks still fit. Each project's folder is in it, so that Athena can look there at once. A project's coordinator also reads there how the newest work of a [studio's buttons](studios.md#working-together) ended.
 - **A project** has `notes.md`, which every conversation in it reads, and `lead.md`, how its coordinator runs it, in `projects/<name>/`.
 - **Search.** `search_conversations` finds what the owner and the agents said, never what tools printed, and with it the notes and text documents of a project (`computer/search/pages.ts`). Every agent has it for its own project, Athena for everything. The palette searches the same index and opens at the line; it also finds the notes and documents of every project, by name and by content, and shows them to read. Words that say nothing, such as in "that talk about caching", are left out, and what has all the words comes before what has some. Its index can be deleted at any time.
 - **Search by meaning** is off until the owner switches it on in Preferences, Conversations. The switch gets one pinned file of 30 MB, potion-base-8M, and nothing is sent anywhere when searching. It is a table with a vector for each word piece, so it needs no package and no graphics card, and finds "keeping copies" for "caching". It reads English only and is weaker than a full model: published retrieval scores are 31 against 43 for all-MiniLM-L6-v2, which would need some 470 MB of packages. That is why it adds to the search by words and does not replace it (`computer/search/vectors.ts`).

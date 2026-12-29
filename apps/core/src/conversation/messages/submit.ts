@@ -69,7 +69,11 @@ export async function submitMessage(
     .filter((part) => part !== "")
     .join("\n\n");
   // A quote of the owner's original request travels beside the message as a notice, never inside it.
-  const text = [envelope(from, body), referenceNotice(from), ...notices]
+  const text = [
+    envelope(from, body, new Date()),
+    referenceNotice(from),
+    ...notices,
+  ]
     .filter((part) => part !== undefined)
     .join("\n");
   const content: string | (TextContent | ImageContent)[] =

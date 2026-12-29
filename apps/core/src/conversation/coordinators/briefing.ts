@@ -5,7 +5,9 @@
 import type { TaskItem, Workspace } from "@workstation/protocol";
 
 /** The briefing's size limit, in characters. */
-export const BRIEFING_LIMIT = 2000;
+export const BRIEFING_LIMIT = 4000;
+/** How much of a project's status note is shown: less for each when there are many, so that the rest still fits. */
+const STATUS_SIZES = [240, 160, 100, 60, 0];
 
 /** One piece of work as the briefing reads it (see work.ts). */
 export type BriefingWork = {
@@ -80,8 +82,8 @@ export function briefing(
     workspace.projects.find((project) => project.id === id)?.name;
   const lines: string[] = [];
 
-  if (options.projectId === undefined) {
-    const projects = workspace.projects.map((project) => {
+  const projects = (size: number): string[] =>
+    workspace.projects.map((project) => {
       const coordinator = workspace.conversations.find(
         (item) => item.id === project.coordinator,
       );
@@ -98,13 +100,15 @@ export function briefing(
                   ? `coordinator's last run failed (${coordinator.failure})`
                   : "coordinator idle";
       const status =
-        project.status === undefined
+        project.status === undefined || size === 0
           ? ""
-          : ` Status (${age(project.status.at, now)} ago): ${oneLine(project.status.text, 160)}`;
-      return `- ${project.name} [${project.id}]: ${state}.${status}`;
+          : ` Status (${age(project.status.at, now)} ago): ${oneLine(project.status.text, size)}`;
+      const folder =
+        project.folders[0] === undefined
+          ? ""
+          : ` Folder: ${project.folders[0]}.`;
+      return `- ${project.name} [${project.id}]: ${state}.${folder}${status}`;
     });
-    if (projects.length > 0) lines.push("Projects:", ...projects);
-  }
 
   const running = workspace.conversations
     .filter(
@@ -193,10 +197,20 @@ export function briefing(
   if (options.outcomes !== undefined && options.outcomes !== "")
     lines.push(options.outcomes);
 
-  if (lines.length === 0) return "";
   const head =
     "State now, from Core's records (it changes between turns; trust it over older messages):";
-  let text = [head, ...lines].join("\n");
+  const all = (size: number) =>
+    [
+      head,
+      ...(options.projectId === undefined && workspace.projects.length > 0
+        ? ["Projects:", ...projects(size)]
+        : []),
+      ...lines,
+    ].join("\n");
+  let text = all(STATUS_SIZES[0] ?? 0);
+  for (const size of STATUS_SIZES)
+    if (text.length > BRIEFING_LIMIT) text = all(size);
+  if (text === head) return "";
   if (text.length > BRIEFING_LIMIT) {
     const more = "\n… (cut to fit; list more with your tools)";
     text = `${text.slice(0, BRIEFING_LIMIT - more.length).replace(/\n[^\n]*$/, "")}${more}`;

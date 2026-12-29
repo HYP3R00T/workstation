@@ -2,7 +2,7 @@
 name: workstation
 description: 'How Workstation works, and how to add to it. Read before you explain it, or make a skill, hook, tool, workflow, persona, schedule or MCP server, or choose which of them fits a wish.'
 metadata:
-  version: "2.0.3"
+  version: "2.1.0"
 ---
 
 # Workstation, for agents
@@ -13,6 +13,7 @@ What the person can have here, which part fits a wish, and how you set it up. Th
 - `hooks.md`: write a hook.
 - `steps.md`: write a workflow, a tool made of steps.
 - `mcp.md`: find an MCP server, look into it and connect it.
+- `developing.md`: change, merge, update or release Workstation itself, and scripts and timers outside it.
 - `using.md`: the web and the browser, helpers, long work, many small decisions, pictures, and asking the person.
 
 ## Which kind

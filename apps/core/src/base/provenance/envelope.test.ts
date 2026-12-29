@@ -12,6 +12,7 @@ import type { EntryRecord } from "../../models/engine/durable.ts";
 import { toItem, toLive, USER_ENTRY } from "../../models/engine/mapping.ts";
 import { athenaInstructions } from "../../testing/helpers.ts";
 import {
+  clock,
   envelope,
   envelopeOpen,
   escapeAttribute,
@@ -166,4 +167,10 @@ test("the global coordinator is told the envelope rules and that its delegations
     text,
     /admin_delegate`? reaches the other conversation as a peer's request/,
   );
+});
+
+test("a message says when it was sent, by this computer's clock", () => {
+  const at = new Date(2026, 11, 30, 9, 5);
+  assert.equal(clock(at), "Wed 2026-12-30 09:05");
+  assert.match(envelopeOpen(OWNER_MESSAGE, at), / at="Wed 2026-12-30 09:05">$/);
 });
