@@ -1,5 +1,6 @@
-# Expo makes these.
+# Expo and Gradle make these.
 /.expo/
 /android/
+/modules/*/android/build/
 /dist/
 expo-env.d.ts
