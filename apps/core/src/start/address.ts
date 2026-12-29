@@ -71,6 +71,8 @@ export async function openAddress(
   const connect = new Connect({
     ...{ machineHome: home.root, auth, address, home: homeNetwork, log },
     tailscale: options.tailscale ?? runTailscale,
+    // Only Workstation Dev has its page from another server.
+    dev: options.webOrigin !== undefined,
   });
   const handler = createHandler({
     ...machine,

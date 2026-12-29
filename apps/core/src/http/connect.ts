@@ -9,7 +9,10 @@ import type {
   ConnectState,
   TailscaleNeed,
 } from "@workstation/protocol";
-import { connectLink } from "@workstation/protocol/connect-link";
+import {
+  CONNECT_SCHEME_DEV,
+  connectLink,
+} from "@workstation/protocol/connect-link";
 import type { Logger } from "../base/logging/logger.ts";
 import { given } from "../base/shared/given.ts";
 import { inBackground } from "../base/shared/in-background.ts";
@@ -45,6 +48,8 @@ export type ConnectOptions = {
   home: HomeNetwork;
   tailscale: RunTailscale;
   log: Logger;
+  /** Workstation Dev, whose phone app is another one. */
+  dev?: boolean;
 };
 
 export class Connect {
@@ -146,12 +151,15 @@ export class Connect {
 
   /** The link for a phone; undefined while there is no way in. */
   code(yes: CodeYes): ConnectCode | undefined {
-    const { auth } = this.#options;
+    const { auth, dev } = this.#options;
     const { name, home, pin, away } = this.addresses();
     if (home.length === 0 && away === undefined) return undefined;
     const { code, expiresAt } = auth.issueCode("phone", yes);
     return {
-      url: connectLink({ name, code, home, ...given({ pin, away }) }),
+      url: connectLink(
+        { name, code, home, ...given({ pin, away }) },
+        dev ? CONNECT_SCHEME_DEV : undefined,
+      ),
       expiresAt,
     };
   }

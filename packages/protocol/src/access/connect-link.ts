@@ -4,6 +4,8 @@
 export const CONNECT_PAGE = "https://workstation.hyperoot.dev/connect";
 /** The same for the app alone, as the website's page opens it. */
 export const CONNECT_SCHEME = "workstation://connect";
+/** What the code of Workstation Dev holds, so that any camera opens the app Workstation Dev and not the released one. */
+export const CONNECT_SCHEME_DEV = "workstation-dev://connect";
 
 const VERSION = "1";
 
@@ -75,7 +77,7 @@ export function readConnectLink(
   const hash = link.indexOf("#");
   if (
     hash < 0 ||
-    ![CONNECT_PAGE, CONNECT_SCHEME].includes(
+    ![CONNECT_PAGE, CONNECT_SCHEME, CONNECT_SCHEME_DEV].includes(
       link.slice(0, hash).replace(/\/$/, ""),
     )
   )

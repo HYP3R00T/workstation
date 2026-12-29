@@ -27,5 +27,7 @@
       "zod": ["./node_modules/zod"]
     }
   },
-  "include": ["src", "app.config.ts", "expo-env.d.ts"]
+  "include": ["src", "app.config.ts", "expo-env.d.ts"],
+  // It starts Core, which has types of its own.
+  "exclude": ["src/lib/connect.test.ts"]
 }

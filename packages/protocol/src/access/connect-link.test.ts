@@ -4,6 +4,7 @@ import { test } from "vitest";
 import {
   CONNECT_PAGE,
   CONNECT_SCHEME,
+  CONNECT_SCHEME_DEV,
   type ConnectLink,
   connectLink,
   isPrivateAddress,
@@ -18,8 +19,8 @@ const LINK: ConnectLink = {
   away: "https://desk.example.ts.net",
 };
 
-test("a link is read as it was made, by the website's address and the app's", () => {
-  for (const page of [CONNECT_PAGE, CONNECT_SCHEME])
+test("a link is read as it was made, by the website's address and those of both apps", () => {
+  for (const page of [CONNECT_PAGE, CONNECT_SCHEME, CONNECT_SCHEME_DEV])
     assert.deepEqual(readConnectLink(connectLink(LINK, page)), LINK);
   const { away: _, ...home } = LINK;
   assert.deepEqual(readConnectLink(connectLink(home)), home);

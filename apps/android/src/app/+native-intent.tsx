@@ -3,6 +3,7 @@
 import {
   CONNECT_PAGE,
   CONNECT_SCHEME,
+  CONNECT_SCHEME_DEV,
 } from "@workstation/protocol/connect-link";
 import { incoming, readLink } from "@/lib/links";
 
@@ -13,10 +14,8 @@ export function redirectSystemPath({
   path: string;
   initial: boolean;
 }): string | null {
-  // Workstation Dev has a scheme of its own (app.config.ts).
-  const link = path.replace(/^workstation-dev:/, "workstation:");
-  if (!link.startsWith(CONNECT_PAGE) && !link.startsWith(CONNECT_SCHEME))
-    return path;
-  incoming.set(readLink(link));
+  const ours = [CONNECT_PAGE, CONNECT_SCHEME, CONNECT_SCHEME_DEV];
+  if (!ours.some((start) => path.startsWith(start))) return path;
+  incoming.set(readLink(path));
   return initial ? "/" : null;
 }

@@ -65,11 +65,11 @@ export function PhoneCode() {
     return (
       <>
         <QrCode text={shown.url} label="QR code to connect a phone" />
-        <p className="font-medium">Scan it with your phone</p>
+        <p className="font-medium">In the app, press Scan the code</p>
         <p className="text-muted-foreground">
           Works once, for another{" "}
-          <span className="tabular-nums">{minutes(left)}</span>. Any camera
-          opens the app, or the page to get it.
+          <span className="tabular-nums">{minutes(left)}</span>. No app yet?
+          Your phone's camera leads you to it.
         </p>
       </>
     );

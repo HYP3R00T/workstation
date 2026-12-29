@@ -185,6 +185,17 @@ The repository is public, so gitleaks also looks for private data: addresses of 
 
 When it stops you, put an allowed made-up value in the place of the real one. If only a push finds it, a commit on top does not help, because the history keeps the value: ask Rajesh before you change commits. A new made-up value may be added to the file, a real one never. It cannot know the bare name of a device, a network or a person.
 
+## The Android app on a phone
+
+With `WORKSTATION_DEV=1`, for `expo prebuild` and for Gradle alike, the app is Workstation Dev: another name, id and scheme, so that it stands beside the released app with data of its own. It connects to Workstation Dev on the computer. The build needs the Android SDK, Java 17 and up to 5 GB of memory; then `adb install` puts `app-release.apk` on a phone with USB debugging. Studios do not open in it, as the Core of Workstation Dev serves no page.
+
+```bash
+cd apps/android
+export WORKSTATION_DEV=1
+pnpm exec expo prebuild --platform android --no-install
+(cd android && ./gradlew assembleRelease --max-workers=2 -PreactNativeArchitectures=arm64-v8a)
+```
+
 ## The Android app in an emulator
 
 No workflow does this. `apps/android/e2e` has a trial of the app against a scripted Core of its own: connecting by a link, a wrong key, a studio, and both networks. It needs the Android SDK with a running emulator, Java and [Maestro](https://docs.maestro.dev), and port 7431 free, which the installed Workstation has. The APK is one for the emulator's processor that may talk to the Core beside it:
