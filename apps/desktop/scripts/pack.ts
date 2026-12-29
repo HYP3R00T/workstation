@@ -1,14 +1,15 @@
 // Makes the desktop app's file: Electron without what the app has no use for, the app's code, and `part.json`, in one
 // `.tar.gz` with its checksum beside it, as docs/develop/parts.md says.
 //
-//   node apps/desktop/scripts/pack.ts --to <folder> [--core <package.tar.gz> [--core-url <address>]]
+//   node apps/desktop/scripts/pack.ts --to <folder> [--core <package.tar.gz> [--from <address>]]
 //
 // With `--dev` it is the app of Workstation Dev (apps/core/src/install/dev/window.ts), with a name and an icon of its own, and only its
 // folder is made.
 //
 // With `--core` it is the download for a computer without Workstation: the same app, with the address and the checksum
 // of Core's package in `core.json`. Make them in this order: the app, Core's package naming the app's checksum
-// (`cli/pack.ts --desktop`), then the download naming Core's.
+// (`cli/pack.ts --desktop`), then the download naming Core's. They can share a folder: the last makes the app's anew.
+// `--from` is the address under which Core's file will be; without it that is the file itself.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -45,7 +46,7 @@ const { values } = parseArgs({
     dev: { type: "boolean", default: false },
     to: { type: "string" },
     core: { type: "string" },
-    "core-url": { type: "string" },
+    from: { type: "string" },
   },
 });
 if (values.to === undefined) throw new Error("Say where: --to <folder>.");
@@ -160,7 +161,10 @@ if (values.core !== undefined) {
   writeFileSync(
     join(folder, "core.json"),
     `${JSON.stringify({
-      url: values["core-url"] ?? pathToFileURL(core).href,
+      url:
+        values.from === undefined
+          ? pathToFileURL(core).href
+          : `${values.from}/${basename(core)}`,
       sha256: sha256(core),
       size: statSync(core).size,
     })}\n`,
@@ -172,7 +176,7 @@ if (!values.dev) {
     values.core === undefined ? "workstation-desktop" : "workstation-installer";
   const file = join(
     to,
-    `${kind}-${version}-${process.platform}-${process.arch}.tar.gz`,
+    `${kind}-${about.version}-${process.platform}-${process.arch}.tar.gz`,
   );
   execFileSync("tar", [
     ...[

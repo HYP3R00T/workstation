@@ -88,10 +88,10 @@ The one in `apps/desktop` is Electron, with one window on the page Core serves. 
 ```sh
 node apps/desktop/scripts/pack.ts --to <folder>
 node apps/core/src/cli/pack.ts --to <folder>/workstation --commit <commit> --file --desktop <the app's file>
-node apps/desktop/scripts/pack.ts --to <another folder> --core <the package's file>
+node apps/desktop/scripts/pack.ts --to <folder> --core <the package's file>
 ```
 
-`--desktop-url` and `--core-url` say where each will be got from; without them it is the file made here.
+The last one makes the app's folder anew, with Core's address in it. `--from <address>`, for the last two, is where the file they name will be; without it that is the file made here.
 
 - **Opening.** The command starts `program --open`, with `--route=/…` for a page in the app, and `WORKSTATION_HOME` in its environment. A start while it runs hands these to the one that runs, brings its window to the front and ends. The app takes no other argument.
 - **Saying that it runs.** Once it is open it writes `app/desktop/running.json`, `{ "pid": …, "version": … }`, and removes it when it ends. The process with that number must be a program in the app's own folder, or it does not count.
