@@ -1,6 +1,9 @@
 // The agents found on the machine: listed, switched, written and removed.
+import { readdir } from "node:fs/promises";
+import { join, parse } from "node:path";
 import type {
   AgentDefCatalog,
+  AgentState,
   Project,
   SaveAgentDef,
   SetAgentRoots,
@@ -11,6 +14,25 @@ import { agentFolder } from "../../agent/agents/use.ts";
 import { HostPart } from "../host/part.ts";
 import { folderFor } from "../workspace/workspace.ts";
 import { AgentsAdmin } from "./agent-folders.ts";
+
+/** Names what each agent keeps for itself, for the page that lists them. */
+const withOwn = (agents: readonly AgentState[]): Promise<AgentState[]> =>
+  Promise.all(
+    agents.map(async (agent) => {
+      const folder = agentFolder(agent);
+      if (folder === undefined) return agent;
+      const found = await Promise.all(
+        (["skills", "tools", "mcp"] as const).map((kind) =>
+          readdir(join(folder, kind)).catch(() => []),
+        ),
+      );
+      const own = found
+        .flat()
+        .filter((name) => !name.startsWith("."))
+        .map((name) => parse(name).name);
+      return own.length === 0 ? agent : { ...agent, own };
+    }),
+  );
 
 export class AgentCatalog extends HostPart {
   get #admin(): AgentsAdmin {
@@ -37,8 +59,8 @@ export class AgentCatalog extends HostPart {
     const scan = await this.env.agents.scan(
       stored === undefined ? project?.folders[0] : folderFor(state, stored),
     );
-    return {
-      agents: resolveAgents(
+    const agents = await withOwn(
+      resolveAgents(
         scan.agents,
         stored === undefined
           ? { defaults: state.agents, project: project?.agents }
@@ -47,6 +69,9 @@ export class AgentCatalog extends HostPart {
           ? { defaults: state.tools, project: project?.tools }
           : this.host.switches.levels("tools", state, stored),
       ),
+    );
+    return {
+      agents,
       roots: scan.roots,
       defaults: state.agents ?? {},
       ...(state.startAs === undefined ? {} : { startAs: state.startAs }),

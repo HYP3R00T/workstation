@@ -6,6 +6,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type {
+  AgentDefCatalog,
   ConversationInfo,
   Project,
   QuestionInfo,
@@ -497,4 +498,22 @@ test("what is in an agent's own folder is that agent's alone", async () => {
       )
     ).body.skills.some(({ name }) => name === "bills");
   assert.deepEqual([await skills(ledger), await skills(id)], [true, false]);
+
+  // The page names what it has, and changing its file there leaves it where it is.
+  const listed = async () =>
+    (
+      await s.request<AgentDefCatalog>("GET", "/api/agent-defs")
+    ).body.agents.filter(({ name }) => name === "ledger");
+  await s.request("PUT", "/api/agent-defs", {
+    name: "ledger",
+    text: "---\nname: ledger\ndescription: Watches all bills.\n---\nWatch.\n",
+  });
+  assert.deepEqual(
+    (await listed()).map(({ path, description, own }) => [
+      path,
+      description,
+      own,
+    ]),
+    [[join(folder, "ledger.md"), "Watches all bills.", ["bills", "add_up"]]],
+  );
 });
