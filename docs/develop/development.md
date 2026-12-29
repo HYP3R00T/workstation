@@ -181,6 +181,8 @@ The [website](../../website) is for the people who use Workstation, and is publi
 
 [`website.yml`](../../.github/workflows/website.yml) builds it with [Astro's own action](https://docs.astro.build/en/guides/deploy/github/) and publishes it on GitHub Pages. In the repository's settings, Pages has the source GitHub Actions and the address. It runs when `main` gets a change of `docs` (but for `docs/designs`), `website`, the workflow itself, or [`scripts/install.sh`](../../scripts/install.sh), which the site serves at `/install.sh`.
 
+Two of its files belong to the Android app. `/connect` is where the QR code leads on a phone without it: what comes after the `#` stays in the browser. `public/.well-known/assetlinks.json` tells Android which app may open that link, by the key the app is signed with, so a new key means a new line there.
+
 A change of only `website/package.json` or `pnpm-lock.yaml` does not publish it, as every new version changes the first. When a package of the website is upgraded, start the workflow by hand: **Actions, Website, Run workflow**. A pull request does not build the website, so build it here when you changed it: `pnpm --filter @workstation/website build`. If a build fails after the merge, the site stays as it was.
 
 ## Documentation

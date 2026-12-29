@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.hyp3r00t.workstation",
+      "sha256_cert_fingerprints": [
+        "A1:41:FD:BC:F8:5F:B7:07:C7:90:CA:DC:1D:A6:E1:3F:6A:CE:07:C2:85:D6:2A:32:95:9B:D4:06:5F:24:AE:E7"
+      ]
+    }
+  }
+]
