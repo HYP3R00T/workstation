@@ -50,6 +50,9 @@ test("a merge changes the repository it is for, and nothing else in the home fol
   git("config", "user.email", "t@t");
   writeFileSync(join(repo, "package.json"), '{ "version": "0.2.0-dev.1" }\n');
   writeFileSync(join(repo, "pnpm-workspace.yaml"), "packages: []\n");
+  writeFileSync(join(repo, "CHANGELOG.md"), "# Changelog\n");
+  mkdirSync(join(repo, ".changeset"));
+  writeFileSync(join(repo, ".changeset/ledger.yaml"), "{}\n");
   git("add", ".");
   git("commit", "-q", "-m", "one");
   git("tag", "v0.2.0-dev.1");
@@ -62,6 +65,7 @@ test("a merge changes the repository it is for, and nothing else in the home fol
   // It has checks on GitHub.
   mkdirSync(join(repo, ".github/workflows"), { recursive: true });
   writeFileSync(join(repo, ".github/workflows/ci.yml"), "on: pull_request\n");
+  writeFileSync(join(repo, ".changeset/new.md"), "A note.\n");
   git("add", ".");
   git("commit", "-q", "-m", "three");
 
@@ -71,7 +75,14 @@ test("a merge changes the repository it is for, and nothing else in the home fol
   const asked = join(dirname(home), "tmp/asked");
   const steps = join(dirname(home), "tmp/steps");
   const programs = {
-    pnpm: `if test "$1" = version; then echo "{ \\"version\\": \\"$2\\" }" > package.json; exit 0; fi
+    // Without a number it takes in the notes, of which there is one that no version has.
+    pnpm: `if test "$1 $2" = "version -r"; then
+  if test "$3" = --dry-run; then echo "[]"; exit 0; fi
+  if grep -q new .changeset/ledger.yaml; then exit 0; fi
+  echo "new: 0.2.0-dev.2" > .changeset/ledger.yaml
+  echo '{ "version": "0.2.0-dev.2" }' > package.json; exit 0
+fi
+if test "$1" = version; then echo "{ \\"version\\": \\"$2\\" }" > package.json; exit 0; fi
 pwd > ${where}; echo "$*" >> ${steps}; touch ${outside} 2>/dev/null; exit 0`,
     gh: `case "$2" in
   list) echo https://example.test/pull/1 ;;
@@ -135,10 +146,26 @@ esac`,
   merge("--work", "w1", "--commit", git("rev-parse", "dev"), "--update");
   const merged = lines("merges.jsonl").at(-1);
   assert.deepEqual([merged?.ok, merged?.next], [true, "update"]);
-  // Nothing was released since, so the number still stands.
+  // There are no new notes, so the number still stands.
   assert.match(version(), /0\.2\.0-dev\.2/);
   const [began, ended] = lines("updates.jsonl");
   assert.deepEqual([began?.event, began?.work], ["started", "w1"]);
   // This repository is no Workstation, so there is nothing to build.
   assert.deepEqual([ended?.work, ended?.ok], ["w1", false]);
+
+  // A stable version on dev is merged only with the owner's yes to it, and as it was then.
+  git("fetch", "-q", "origin");
+  git("tag", "v0.2.0-dev.2", "origin/main");
+  writeFileSync(join(repo, "package.json"), '{ "version": "0.2.0" }\n');
+  git("commit", "-q", "-am", "chore: version 0.2.0");
+  const released = () => git("show", "origin/main:package.json");
+  merge();
+  assert.match(
+    String(lines("merges.jsonl").at(-1)?.detail),
+    /0\.2\.0 is made and not out yet/,
+  );
+  assert.match(released(), /dev\.2/);
+  merge("--commit", git("rev-parse", "dev"), "--stable");
+  assert.equal(lines("merges.jsonl").at(-1)?.ok, true);
+  assert.match(released(), /"0\.2\.0"/);
 });

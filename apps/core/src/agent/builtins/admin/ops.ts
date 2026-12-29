@@ -3,7 +3,6 @@
 
 import type { MessageSource, Proposal, UsageDay } from "@workstation/protocol";
 import type { AdminMode } from "@workstation/protocol/settings";
-import type { Level } from "../../../base/shared/version.ts";
 import type { Finished } from "../../../computer/worktrees/finished.ts";
 import type { HostParts } from "../../../conversation/host/parts.ts";
 import type { Candidate } from "../../../install/lifecycle/stable.ts";
@@ -45,10 +44,11 @@ export type AdminOps = {
     work?: string | undefined;
     /** Only this commit of dev, which the owner said yes to, and then the app moves to the merge. */
     update?: string | undefined;
+    /** Only this commit of dev, which holds the stable version that the owner said yes to. */
+    release?: string | undefined;
   }): Promise<string>;
-  /** The dev version that could become the stable one, and releasing it, which only the owner's yes may start (install/lifecycle/stable.ts). */
+  /** The stable version that dev holds, which only the owner's yes may release (install/lifecycle/stable.ts). */
   stable(): Promise<Candidate>;
-  releaseStable(dev: string, level: Level): Promise<string>;
   /** Opens a file in the owner's editor; returns the editor's name. */
   openFile(path: string): Promise<string>;
   /** Makes a folder, only inside a folder the owner gave the global coordinator; returns its full path. */

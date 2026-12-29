@@ -13,10 +13,7 @@ import {
   startDev,
   stopDev,
 } from "../../install/dev/programs.ts";
-import {
-  releaseStable,
-  stableCandidate,
-} from "../../install/lifecycle/stable.ts";
+import { stableCandidate } from "../../install/lifecycle/stable.ts";
 import {
   lastUpdate,
   nextVersion,
@@ -89,6 +86,5 @@ export function connectAdmin(
       startUpdate(resolveHome(machineHome), commit, work),
     merge: (request) => mergeAction(request, machineHome),
     stable: stableCandidate,
-    releaseStable,
   };
 }

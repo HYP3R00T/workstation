@@ -96,6 +96,7 @@ function mergeCommand(
   home: string,
   work: string | undefined,
   update?: string | undefined,
+  release?: string | undefined,
 ): string[] {
   return [
     process.execPath,
@@ -104,6 +105,7 @@ function mergeCommand(
     ...["--home", home, "--repo", DEVELOPMENT],
     ...(work === undefined ? [] : ["--work", work]),
     ...(update === undefined ? [] : ["--commit", update, "--update"]),
+    ...(release === undefined ? [] : ["--commit", release, "--stable"]),
   ];
 }
 
@@ -112,11 +114,12 @@ async function mergeNow(
   home: string,
   work: string | undefined,
   update: string | undefined,
+  release: string | undefined,
 ): Promise<string> {
   const logs = join(home, "logs");
   await mkdir(logs, { recursive: true });
   const log = openSync(join(logs, "merge.log"), "a", 0o600);
-  const [command, ...args] = mergeCommand(home, work, update);
+  const [command, ...args] = mergeCommand(home, work, update, release);
   spawn(command ?? process.execPath, args, {
     cwd: DEVELOPMENT,
     detached: true,
@@ -231,6 +234,7 @@ type MergeRequest = {
   unit?: string | undefined;
   work?: string | undefined;
   update?: string | undefined;
+  release?: string | undefined;
 };
 
 /** One merge action of admin_dev. */
@@ -246,7 +250,7 @@ export async function mergeAction(
       return `There is no ${DEV_BRANCH} branch to merge: development happens directly in ${DEVELOPMENT}.`;
   }
   if (request.action === "now")
-    return mergeNow(home, request.work, request.update);
+    return mergeNow(home, request.work, request.update, request.release);
   if (request.action === "schedule")
     return scheduleMerge(home, request.at ?? "", request.work);
   if (request.action === "cancel") return cancelMerge(request.unit ?? "");

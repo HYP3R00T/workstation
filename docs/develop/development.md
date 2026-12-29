@@ -173,7 +173,7 @@ Run `shellcheck scripts/*.sh` to lint the Bash scripts, and `mise x actionlint@l
 - A commit that changes what agents, studios or programs may do ends with a line that says so in plain words, among its trailers: `Allows: A studio can play sound. That includes recording from the microphone.` Say what it opens also where that was not the aim, or `Allows: nothing new`. The card that asks for an update shows these lines first. It also names each commit without one that touches what holds agents (`HOLDS`, `computer/worktrees/finished.ts`).
 - Run `prek run --all-files` to check tracked files. Use `prek run --files <paths>` to include untracked files. Some hooks fix whitespace or line endings. Review any edits and rerun the checks.
 - GitHub Actions runs the same all-files check with the official prek action on pull requests and pushes to `main`, and [every test](#tests) on pull requests, in four jobs side by side of about two minutes each ([`ci.yml`](../../.github/workflows/ci.yml)).
-- A push to `main` also releases the version that the packages say, with notes from the commits: [Releases and updates](releases.md). `node apps/core/src/cli/raise-version.ts` raises it before the merge. So write the subject of a `feat` or `fix` for the person who uses Workstation. `git cliff --unreleased` shows what the next one would say.
+- A push to `main` also releases the version that the packages say, with its part of `CHANGELOG.md`: [Releases and versions](releases.md). A change that someone would notice brings a [note](releases.md#notes) in the same commit, and `node apps/core/src/cli/raise-version.ts` turns the notes into a version before the merge. An `Allows:` line is for the card and is not in the changelog, so a note says it too.
 
 ## The website
 

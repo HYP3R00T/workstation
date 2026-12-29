@@ -1,5 +1,5 @@
-# Releases the version that the package.json files say, when no release has it yet: every merge into main with a new dev
-# version. Started by hand it makes the newest dev version stable: the same code, as the next patch, minor or major version.
+# Releases the version that the package.json files say, when no release has it yet: every merge into main with a new dev or
+# stable version, with what CHANGELOG.md says of it.
 # Each thing that is published has a workflow of its own, called from here. How it all goes together:
 # docs/develop/releases.md.
 #
@@ -10,22 +10,11 @@ name: Release
 on:
   push:
     branches: [main]
-  workflow_dispatch:
-    inputs:
-      level:
-        description: Which number goes up.
-        type: choice
-        options: [patch, minor, major]
-      dev:
-        description: The dev version you tried, such as 0.2.0-dev.4. It is refused when a newer one is out.
-        type: string
-        default: ""
   # A change to how releases are made is tried before it is on main. Nothing is published then.
   pull_request:
     branches: [main]
     paths:
       - .github/workflows/release*.yml
-      - cliff.toml
       - scripts/install.sh
       - apps/core/src/install/pack/**
       - apps/desktop/**
@@ -42,8 +31,7 @@ jobs:
     name: Version
     runs-on: ubuntu-latest
     permissions:
-      # For the commit of a stable version, which waits on a branch until it is published.
-      contents: write
+      contents: read
     outputs:
       version: ${{ steps.version.outputs.version }}
       commit: ${{ steps.version.outputs.commit }}
@@ -61,23 +49,7 @@ jobs:
       - name: Set up tools
         uses: jdx/mise-action@v5
         with:
-          install_args: node pnpm git-cliff
-      - name: Make the newest dev version stable
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          LEVEL: ${{ inputs.level }}
-          DEV: ${{ inputs.dev }}
-        run: |
-          newest=$(git -c versionsort.suffix=-dev tag --list 'v*' --sort=-version:refname | head -n 1)
-          if [ -n "$DEV" ] && [ "v${DEV#v}" != "$newest" ]; then
-            echo "::error::That is not the newest dev version, ${newest#v} is."
-            exit 1
-          fi
-          git checkout --quiet --detach "$newest"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          version=$(node apps/core/src/cli/raise-version.ts "$LEVEL" | tail -n 1)
-          git push --quiet --force origin "HEAD:refs/heads/release/$version"
+          install_args: node pnpm
       - name: Read the version
         id: version
         run: |
@@ -88,6 +60,10 @@ jobs:
             build=false
           fi
           printf '%s\n' "version=$version" "commit=$(git rev-parse HEAD)" "build=$build" | tee -a "$GITHUB_OUTPUT"
+      # A stable version has only what the newest dev version had, so that it was tried.
+      - name: Check the version
+        if: steps.version.outputs.build == 'true'
+        run: node apps/core/src/cli/raise-version.ts --check
       - name: Write the notes, and what the release holds
         if: steps.version.outputs.build == 'true'
         env:
@@ -97,16 +73,8 @@ jobs:
           ALPHA: "> **Alpha.** Workstation is an early alpha. It changes often and things will break. It is used daily on one Linux computer (Arch); other systems are barely tested. Try it, but do not depend on it yet."
         run: |
           mkdir about
-          if [[ $VERSION == *-dev.* ]]; then
-            git cliff --unreleased --output about/notes.md
-          else
-            # Everything since the last stable version. 0.1.0 came before there were releases, so it has no tag.
-            last=$(git tag --list 'v*' --sort=-version:refname | grep --invert-match -- -dev | head -n 1 || true)
-            git cliff "${last:-6d12025}..HEAD" --tag-pattern '^v[0-9]+\.[0-9]+\.[0-9]+$' --output about/notes.md
-          fi
-          [ -s about/notes.md ] || echo "Changes inside only." > about/notes.md
-          printf '%s\n\n%s\n' "$ALPHA" "$(cat about/notes.md)" > about/notes.md.new
-          mv about/notes.md.new about/notes.md
+          notes=$(node apps/core/src/cli/raise-version.ts --notes)
+          printf '%s\n\n%s\n' "$ALPHA" "$notes" > about/notes.md
           cat about/notes.md
           # An app built from one of these commits knows that this release is for it.
           git rev-list --max-count=5000 "$COMMIT" | cut -c1-12 |
@@ -201,9 +169,6 @@ jobs:
           fi
           gh release create "v$VERSION" files/* --draft --target "$COMMIT" --title "$VERSION" --notes-file about/notes.md
           gh release edit "v$VERSION" --draft=false --prerelease="$IS_DEV" --latest="$IS_STABLE"
-      - name: Remove the branch that held a stable version
-        if: env.IS_STABLE == 'true'
-        run: gh api --method DELETE "repos/$GH_REPO/git/refs/heads/release/$VERSION"
 
   # Computers get the release without waiting for the APK, and also when that fails.
   publish-android:

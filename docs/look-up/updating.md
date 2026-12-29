@@ -35,4 +35,4 @@ This returns to the version from before, with your data as it is now. If the new
 
 Change it at the top of **Preferences, System**, or with `workstation channel stable`. There is no stable version yet.
 
-What changed in each version is under [Releases on GitHub](https://github.com/HYP3R00T/workstation/releases).
+What changed in each version is under **What's new** beside Update, and for all versions in the [changelog](../../CHANGELOG.md).

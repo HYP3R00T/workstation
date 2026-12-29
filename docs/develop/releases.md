@@ -1,22 +1,45 @@
 ---
 title: Releases and versions
-description: How a merge becomes a dev version and that a stable one, the workflows, the versions and the changelog.
+description: How notes become a changelog, a merge a dev version and that a stable one, and what the workflows do.
 order: 21
 ---
 
-Every merge into `main` that changes the app becomes a dev version, by itself. A stable version is made by hand, from the newest dev version, once that proved itself. Workstation looks for new versions every hour, and the owner clicks Update. The one who develops Workstation gets it from GitHub like everyone else, on the Dev channel. What the owner sees of it is in [Updates](../look-up/updating.md).
+Every merge into `main` that brings a note becomes a dev version, by itself. A stable version is made when the owner says so, from the newest dev version, once that proved itself. Workstation looks for new versions every hour, and the owner clicks Update. The one who develops Workstation gets it from GitHub like everyone else, on the Dev channel. What the owner sees of it is in [Updates](../look-up/updating.md).
 
 ## From a commit to an update
 
-1. Work happens on a branch, in [Workstation Dev](development.md#workstation-dev).
-2. Right before the merge every package gets the next dev version, such as `0.2.0-dev.5`, in one commit on that branch: `node apps/core/src/cli/raise-version.ts`. Athena's merge does it by itself.
-3. The merge into `main` starts `.github/workflows/release.yml`. It reads the version from the files. When no release has it, it writes the notes from the commits with [git-cliff](https://git-cliff.org), has the files built and started once, the desktop app too, on an invisible desktop with all of its tests, and publishes them as a pre-release. When one has it, there is nothing to do.
+1. Work happens on `dev`, in [Workstation Dev](development.md#workstation-dev). A change that someone who uses Workstation would notice gets a [note](#notes) in the same commit.
+2. Right before the merge the notes become the next dev version, such as `0.2.0-dev.16`, in one commit: `node apps/core/src/cli/raise-version.ts`. It has pnpm raise the version and write `CHANGELOG.md`, and gives every package the same number. Athena's merge does it by itself.
+3. The merge into `main` starts `.github/workflows/release.yml`. It reads the version from the files. When no release has it, it takes the notes from `CHANGELOG.md`, has the files built and started once, the desktop app too, on an invisible desktop with all of its tests, and publishes them as a pre-release. When one has it, there is nothing to do.
 4. Workstation on the Dev channel says that there is an update. Its notes are under What's new. Update fetches the package and its desktop app, checks and tries it, and once running answers have ended makes a backup and restarts into it. A version that does not run well is left again by itself.
-5. When the newest dev version has proved itself, the owner tells Athena, who asks on a card (`admin_dev`, release, `install/lifecycle/stable.ts`): patch, minor or major, with the one that the commits call for named. Their choice starts Release on GitHub. It can be started by hand there too (Actions, Release, Run workflow). The same code is built again with the stable version in its files, and every channel gets it.
+5. When the newest dev version has proved itself, it is made [stable](#a-stable-version), and every channel gets it.
 
 The files say what was released: `main` has the version of its newest dev release, and every tag has its own. So a tag is all it takes to go back to a version. All packages have one version, and the structure test holds them to it: they are built into one app, and apart nobody could say which of them fit together. They use each other as `workspace:*`, which becomes that exact version when one is packed for npm. None is published there yet.
 
-A stable version is one commit on top of the newest dev version, with only the numbers in it. GitHub keeps it under its tag. `main` changes only through pull requests, so it goes on with the dev version until the next merge, which counts from the stable one.
+## Notes
+
+A note is a small file in `.changeset`, made with pnpm's own [release management](https://pnpm.io/versioning). It always names the root package, `workstation`:
+
+```sh
+pnpm change --bump minor --summary "A studio can play sound." workstation
+```
+
+- **What to write.** One or two sentences in plain words: what someone can do now, or no longer runs into. No names of files or code. When agents, studios or programs may do something new, the note says so too.
+- **When.** For what is noticed. Clean-ups, tests and documentation get none, and a merge without notes makes no release.
+- **`minor` or `patch`.** `minor` for something new, `patch` for the rest. `major` is refused, so that no note makes 1.0.0 by accident: `maxBump` in `pnpm-workspace.yaml` holds it, and the owner decides when to lift that.
+- **How long they stay.** A dev version takes a note into the changelog and leaves the file, since the stable version gathers them all. `.changeset/ledger.yaml` lists which version has which note. pnpm writes that file.
+
+## A stable version
+
+It is made on `dev`, like any other version:
+
+1. `dev` has nothing that the newest dev version lacks. When it does, that becomes a dev version first and is tried, also when it is a clean-up without a note: give that one a short note.
+2. `node apps/core/src/cli/raise-version.ts stable`, after `git fetch --tags`, gathers all notes since the last stable version under the new number, and commits nothing yet.
+3. That part of `CHANGELOG.md` is written anew by hand, for someone who comes from the last stable version: what matters most first, and short.
+4. All of it is committed as `chore: version <version>`.
+5. `admin_dev` with release shows the owner that text on a card (`install/lifecycle/stable.ts`), always. Their yes is for that commit, and merges it into `main`. The workflow then releases it as it does a dev version.
+
+The commit has to reach `main`: were it only under a tag, the next dev version would be lower than the stable one. A merge without that yes refuses it. The checks refuse a stable version that differs from the newest dev version in more than the `package.json` files, `CHANGELOG.md` and `.changeset`.
 
 ## The workflows
 
@@ -26,18 +49,15 @@ The APK takes about a quarter of an hour, so computers do not wait for it: it is
 
 ## Versions
 
-They follow [Semantic Versioning](https://semver.org). `install/lifecycle/raise-version.ts` finds the next one from the tags of the releases, by the rules in `base/shared/version.ts`, and `pnpm version` writes it into the packages.
+They follow [Semantic Versioning](https://semver.org), and pnpm finds the next one from the notes. `install/lifecycle/raise-version.ts` runs it, and `--check` in the check Version finds what pnpm does not.
 
-- Dev versions count on: `0.2.0-dev.1`, `0.2.0-dev.2`. After the stable `0.2.0` they go on at `0.2.1-dev.1`, the lowest that comes next. What the changes amount to is decided with the stable version.
-- A pull request that changes the app and has a version that is out already fails its check Version. A version that never came out, because a check failed, is used again. When two pull requests have the same one, the second gets its next version after `main` is merged into it.
-- For the stable version the owner chooses the number that goes up. The card names the one that the changes call for: a breaking change (`!`, or `BREAKING CHANGE:`) raises the first number, or the middle one before 1.0, a feature the middle one, all else the last. One that is lower than the newest dev version is refused, since whoever has that would never be offered it. So after `0.2.0-dev.5` it can be `0.2.0` or `1.0.0`, and not `0.1.1`.
-- A stable version is always made of the newest dev version. One that is named and is not the newest is refused: a newer one came since it was tried.
-- When only `docs`, `test`, `ci`, `chore` and `style` commits came since the last release, the version may stay, and there is no new release.
-- Merges close together can share a dev version: one is made at a time, and of those that wait only the newest.
+- Dev versions count on: `0.2.0-dev.16`, `0.2.0-dev.17`. After the stable `0.2.0` they go on at `0.2.1-dev.0` when the first note is a `patch`, and at `0.3.0-dev.0` when it is a `minor`.
+- A pull request fails the check Version when it has notes that no version has yet, or when it put notes into a version that is out already. Then `main` is merged into it, with the changelog, the ledger and the numbers of `main`, and it gets its next version.
+- Releases are made one at a time, and of those that wait only the newest. A version that never came out, for that or because a check failed, keeps its part of the changelog. The next release tells of it too.
 
 ## The changelog
 
-It is the list of [releases on GitHub](https://github.com/HYP3R00T/workstation/releases), and What's new in the app; `CHANGELOG.md` only leads there. The notes come from the subjects of `feat`, `fix` and `perf` commits and of breaking ones, so a subject says what changes for the owner. The workflow puts the warning that Workstation is an alpha before them. They begin with what the release newly allows, from the `Allows:` lines ([Development](development.md#hooks-and-ci)). A dev version's notes hold what came since the release before it; a stable version's hold everything since the last stable one. After several dev versions the app shows the notes of each that was missed.
+[`CHANGELOG.md`](../../CHANGELOG.md) is the changelog. A release on GitHub has its version's part of it, after the warning that Workstation is an alpha, and What's new in the app shows the same. A dev version's part holds what came since the one before it; a stable version's holds everything since the last stable one. After several dev versions the app shows the notes of each that was missed. A release without its part in the file fails.
 
 ## What a release has
 

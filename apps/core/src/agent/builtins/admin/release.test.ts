@@ -1,4 +1,4 @@
-// A dev version becomes the stable one only on the person's yes, as the version they pick on its card.
+// A stable version is released only on the person's yes, who reads its part of the changelog on the card.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import type { QuestionInfo, Workspace } from "@workstation/protocol";
@@ -12,23 +12,17 @@ import { admin } from "../lent.ts";
 
 let s: ScriptedCore;
 let athena: number;
-let newest = "0.2.0-dev.4";
+let notes = "Names wrap.";
 const released: string[] = [];
 
 beforeAll(async () => {
   s = await scriptedCore({ adminMode: "full" });
   athena = (await s.workspace()).coordinator;
   Object.assign(admin.ops ?? {}, {
-    stable: async () => ({
-      ...{ version: newest, notes: "- Names wrap." },
-      choices: [
-        { level: "minor", version: "0.2.0", suggested: true },
-        { level: "major", version: "1.0.0", suggested: false },
-      ],
-    }),
-    releaseStable: async (dev: string, level: string) => {
-      released.push(`${dev} ${level}`);
-      return "GitHub is making it.";
+    stable: async () => ({ version: "0.2.0", commit: "c0", notes }),
+    merge: async ({ release }: { release?: string }) => {
+      released.push(String(release));
+      return "The merge started.";
     },
   });
 });
@@ -39,7 +33,7 @@ const results = async () =>
     item.kind === "toolResult" && item.name === "admin_dev" ? [item] : [],
   );
 
-async function ask(value: string, shown?: (question: QuestionInfo) => void) {
+async function ask(value: boolean, shown?: (question: QuestionInfo) => void) {
   const count = (await results()).length;
   await s.request("POST", `/api/conversations/${athena}/messages`, {
     clientId: randomUUID(),
@@ -59,23 +53,29 @@ async function ask(value: string, shown?: (question: QuestionInfo) => void) {
 }
 
 test("a no releases nothing", async () => {
-  assert.match(await ask("no"), /did not agree/);
+  assert.match(await ask(false), /did not agree/);
   assert.deepEqual(released, []);
 });
 
-test("the version they pick on the card is released, of the dev version it named", async () => {
-  const said = await ask("major", ({ question }) => {
-    assert.equal(question.title, "Release 0.2.0-dev.4 as the stable version?");
+test("a yes merges the commit whose changelog was on the card", async () => {
+  const said = await ask(true, ({ question }) => {
+    assert.equal(question.title, "Release 0.2.0 as the stable version?");
     assert.match(question.message ?? "", /for everyone[\s\S]*Names wrap/);
-    assert.deepEqual(
-      question.options?.map(({ label }) => label),
-      ["Release as 0.2.0", "Release as 1.0.0", "Not now"],
-    );
-    assert.match(question.options?.[0]?.reason ?? "", /call for this one/);
     assert.equal(question.cardOnly, true);
     assert.deepEqual(released, []);
-    newest = "0.2.0-dev.5";
   });
-  assert.equal(said, "The owner chose 1.0.0. GitHub is making it.");
-  assert.deepEqual(released, ["0.2.0-dev.4 major"]);
+  assert.match(said, /^The owner said yes\. The merge started\./);
+  assert.deepEqual(released, ["c0"]);
+});
+
+test("a changelog too long to read on the card is asked for shorter", async () => {
+  notes = "x".repeat(6001);
+  const count = (await results()).length;
+  await s.request("POST", `/api/conversations/${athena}/messages`, {
+    clientId: randomUUID(),
+    text: 'call the tool admin_dev {"action":"release"}',
+  });
+  const said = await until(async () => (await results())[count]);
+  assert.match(said.output.text, /too long for the card/);
+  assert.deepEqual(released, ["c0"]);
 });

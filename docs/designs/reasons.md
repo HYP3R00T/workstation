@@ -24,9 +24,11 @@ Both are good, and both can use the installed Chromium. We kept ours because it 
 
 Tauri held 15 to 50 MB less on the owner's computer, scrolled less smoothly and took twice the processor while answers came in. The owner chose Electron.
 
-## Release notes from commits
+## The changelog from written notes
 
-pi, whose releases this follows, has entries written by hand under `[Unreleased]` in a file for each package, and a script on a developer's computer that raises the version, commits, tags and pushes. [Changesets](https://changesets.dev) keeps such entries in files of their own and raises versions through a pull request; it is made for packages that are published apart. Here many agents work side by side and everything has one version, so the commits say it already.
+Until 0.2.0-dev.15 git-cliff made the notes from the subjects of commits. Those describe the code, not what a person gets, so the lists were long and technical. The owner chose written notes on 2026-12-29, and curated ones for stable versions.
+
+[Changesets](https://changesets.dev) has the same kind of files. It calls prereleases very complicated, which are what we make every day, and writes one changelog for each package. pnpm, which is here already, does both the way we need: a lane for dev versions, and notes that name only the root package. A `fixed` group for all packages would write a changelog in each.
 
 ## Preferences
 
