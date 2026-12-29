@@ -1,4 +1,4 @@
-// Stands in for the owner's computer while the app is tried in an emulator (.github/workflows/android.yml): a Core on an
+// Stands in for the owner's computer while the app is tried in an emulator (run.sh): a Core on an
 // empty folder that answers from the scripted model, with two projects and a studio, and an owner who allows each
 // sign-in at once. It also does what the trial asks at DESK (flow.yaml): makes codes, and opens and closes the ways in.
 // Only for such a Core: nothing here can reach one that somebody uses.

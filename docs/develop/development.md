@@ -80,7 +80,7 @@ The whole suite runs on GitHub, on every pull request into `main`. This computer
 - `node apps/core/src/cli/workstation.ts install` installs Workstation from the newest commit on `main`, or one you name. From then on it has a command of its own, `workstation`, and nothing here runs it. See [The app and its parts](parts.md).
 - `workstation help dev` lists what the command has only on a computer where Workstation was installed from its source.
 - `apps/desktop` holds the desktop app. How its file is made is in [The app and its parts](parts.md#a-desktop-app). Try it only with a Workstation in a scratch `WORKSTATION_HOME`. The tests in `e2e` need the packed app and an invisible desktop, so a test run skips them. `pnpm exec vitest run --config apps/desktop/e2e/vitest.config.ts` packs the app and runs them.
-- `apps/android` holds the [Android app](parts.md#the-android-app). It is a workspace of its own, so that React Native's packages stay out of the others: `pnpm --dir apps/android install`, and `typecheck` likewise. Its APK needs the Android SDK, so GitHub makes it: a pull request that changes the app builds one and tries it in an emulator against a scripted Core (`apps/android/e2e`), and keeps the pictures when that fails (`.github/workflows/android.yml`).
+- `apps/android` holds the [Android app](parts.md#the-android-app). It is a workspace of its own, so that React Native's packages stay out of the others: `pnpm --dir apps/android install`, and `typecheck` likewise. Its APK needs the Android SDK, so GitHub makes it, with each release. A pull request checks only the app's types and tests, so an app that does not build, or its Kotlin, shows first in a release. [Trying it in an emulator](#the-android-app-in-an-emulator) is done by hand.
 - `pnpm --filter @workstation/core test:live` checks how agents behave with a real model: the right ability for a request, a card for a choice, a look at a changed screen, and three longer jobs judged by what is there afterwards: a studio that works, work handed to a project, a fact still known later. It shows an estimate of the most it costs and starts only on a yes typed in the terminal. `WORKSTATION_LIVE_MODEL=provider/model` names another model. The same requests are checked without a model in every test run (`apps/core/src/testing/requests.ts`), and the checks of the longer jobs with a scripted agent that does them and one that only says so (`apps/core/live/work.test.ts`).
 
 ## Workstation Dev
@@ -184,6 +184,20 @@ The repository is public, so gitleaks also looks for private data: addresses of 
 - A push: every commit that GitHub does not have yet, one by one. This finds also what a later commit took out again, and what was committed past the hooks.
 
 When it stops you, put an allowed made-up value in the place of the real one. If only a push finds it, a commit on top does not help, because the history keeps the value: ask Rajesh before you change commits. A new made-up value may be added to the file, a real one never. It cannot know the bare name of a device, a network or a person.
+
+## The Android app in an emulator
+
+No workflow does this. `apps/android/e2e` has a trial of the app against a scripted Core of its own: connecting by a link, a wrong key, a studio, and both networks. It needs the Android SDK with a running emulator, Java and [Maestro](https://docs.maestro.dev), and port 7431 free, which the installed Workstation has. The APK is one for the emulator's processor that may talk to the Core beside it:
+
+```bash
+pnpm --filter @workstation/web build
+cd apps/android
+WORKSTATION_TRY=1 pnpm exec expo prebuild --platform android --no-install
+(cd android && ./gradlew assembleRelease -PreactNativeArchitectures=x86_64)
+e2e/run.sh android/app/build/outputs/apk/release/app-release.apk tried
+```
+
+The pictures are in `tried`, and `failed.log` too when it fails. Never publish this APK: `WORKSTATION_TRY` lets it go without encryption.
 
 ## The website
 

@@ -72,7 +72,6 @@ It is for someone who comes from the last stable version, to the point. `### New
 ## The workflows
 
 - `ci.yml` checks a pull request: the hooks, the types, the version and the tests.
-- `android.yml` tries the phone app in an emulator when a pull request changes it.
 - `release.yml` builds and publishes a version. To stop releases, disable it on GitHub: **Actions, Release, Disable workflow**.
 - `website.yml` publishes [the website](development.md#the-website).
 
