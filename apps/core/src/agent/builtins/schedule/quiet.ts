@@ -1,12 +1,18 @@
 // Schedules that tell the owner only when there is something: the last message of a run says so, or says what it found.
 import type { Schedule } from "@workstation/protocol";
-import { foundNothing, NOTHING_NEW } from "../../../base/shared/nothing-new.ts";
+import {
+  foundNothing,
+  SAY_NOTHING_NEW,
+} from "../../../base/shared/nothing-new.ts";
 
 /** What the agent reads after the prompt of such a run. */
-const HOW = `(The person hears of this run only when there is something. If you find nothing for them, make your whole last message these words: ${NOTHING_NEW} Anything else reaches them, so say then in a few sentences what you found.)`;
+const HOW = `The person hears of this run only when there is something: say then in a few sentences what you found. ${SAY_NOTHING_NEW}`;
 
 export const quietPrompt = (item: Schedule, prompt: string): string =>
-  item.quiet === true ? `${prompt}\n\n${HOW}` : prompt;
+  // The prompt of a specialist's look says so itself.
+  item.quiet !== true || prompt.includes(SAY_NOTHING_NEW)
+    ? prompt
+    : `${prompt}\n\n${HOW}`;
 
 /**
  * Settles what came of these schedules' quiet runs in a conversation, from the answer that ended there; `answer` is

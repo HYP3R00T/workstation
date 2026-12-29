@@ -7,12 +7,16 @@ import type {
   ScheduleList,
 } from "@workstation/protocol";
 import { afterAll, beforeAll, describe, test } from "vitest";
-import { foundNothing } from "../../../base/shared/nothing-new.ts";
+import {
+  foundNothing,
+  SAY_NOTHING_NEW,
+} from "../../../base/shared/nothing-new.ts";
 import { until } from "../../../testing/helpers.ts";
 import {
   type ScriptedCore,
   scriptedCore,
 } from "../../../testing/scripted-core.ts";
+import { quietPrompt } from "./quiet.ts";
 
 test("only the two words alone say that there is nothing", () => {
   for (const said of ["NOTHING NEW", "Nothing new.", "**Nothing new**\n"])
@@ -24,6 +28,15 @@ test("only the two words alone say that there is nothing", () => {
     "NOTHING",
   ])
     assert.equal(foundNothing(said), false, said);
+});
+
+test("the prompt says once how to say that there is nothing", () => {
+  const quiet = { quiet: true } as Schedule;
+  const asked = quietPrompt(quiet, "Look at the shelf.");
+  assert.ok(asked.startsWith("Look at the shelf.\n\n"));
+  assert.ok(asked.endsWith(SAY_NOTHING_NEW));
+  assert.equal(quietPrompt(quiet, asked), asked);
+  assert.equal(quietPrompt({} as Schedule, "Look."), "Look.");
 });
 
 describe("quiet schedules", () => {

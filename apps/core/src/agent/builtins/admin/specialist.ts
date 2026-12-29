@@ -1,6 +1,6 @@
 // Starting and ending one of Athena's specialists: an agent file that gets a lasting conversation, and times to look.
 import { provenance } from "@workstation/protocol";
-import { NOTHING_NEW } from "../../../base/shared/nothing-new.ts";
+import { SAY_NOTHING_NEW } from "../../../base/shared/nothing-new.ts";
 import { askPerson, WAITING } from "../agree.ts";
 import { scheduling } from "../lent.ts";
 import { describeWhen } from "../schedule/next.ts";
@@ -20,7 +20,7 @@ type Hire = {
 };
 
 /** What its last line says, so that a look that found nothing wakes nobody. */
-const QUIET = `Bring only what is new since your last look and worth Athena's time. If there is nothing, answer with these two words only: ${NOTHING_NEW}`;
+const QUIET = `Bring only what is new since your last look and worth Athena's time. ${SAY_NOTHING_NEW}`;
 
 export async function hireSpecialist(
   args: Hire,

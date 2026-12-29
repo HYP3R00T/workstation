@@ -1,7 +1,6 @@
 // What each answer came to: written down when it ends, for the Activity page and the usage, with what it spent meanwhile.
 import type { ConversationInfo, Usage } from "@workstation/protocol";
 import { MESSAGE_TASK } from "../../agent/tools/agent/tasks.ts";
-import { foundNothing } from "../../base/shared/nothing-new.ts";
 import type { ActivityLog } from "../../base/storage/activity-log.ts";
 import { type ConversationId, UsageDoc } from "../../models/engine/durable.ts";
 import {
@@ -138,8 +137,8 @@ export class AnswerLog extends HostPart {
         const nothing =
           // The owner may have asked something there meanwhile, and that is for them.
           request?.by === "schedule" &&
-          (none ||
-            (!waiting && isSpecialist(stored, athena) && foundNothing(text)));
+          // What a specialist found is Athena's to tell.
+          (none || (!waiting && isSpecialist(stored, athena)));
         this.#last.set(id, {
           ...{ at: last.at, text },
           ...(quiet || nothing ? { quiet: true } : {}),

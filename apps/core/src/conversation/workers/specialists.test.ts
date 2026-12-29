@@ -76,10 +76,16 @@ test("Athena hands work to a specialist by name, in one lasting conversation, an
 test("a look that finds something wakes Athena, and one that finds nothing does not", () =>
   withLedger(async (s, athena) => {
     const id = await hand(s, athena, "Ready.");
-    const look = async (prompt: string) => {
+    const last = async () =>
+      (await s.workspace()).conversations.find((item) => item.id === id)
+        ?.lastAnswer;
+    /** Runs a look, and gives how the lists show its answer. */
+    const look = async (prompt: string, quiet = false) => {
       const before = (await allItems(s.core.url, s.cookie, 100, id)).length;
+      const at = (await last())?.at ?? 0;
       const item = await scheduling.scheduler?.create({
         prompt,
+        quiet,
         when: { kind: "once", at: Date.now() + 86_400_000 },
         where: { kind: "conversation", conversationId: id },
       });
@@ -95,9 +101,24 @@ test("a look that finds something wakes Athena, and one that finds nothing does 
         8000,
         "the look",
       );
+      return until(async () => {
+        const answer = await last();
+        return answer !== undefined && answer.at > at ? answer : undefined;
+      });
     };
-    await look("reply with: Nothing new.");
-    await look("reply with: A bill is due on Friday.");
+    const silent = await look("reply with: Nothing new.");
+    const found = await look("reply with: A bill is due on Friday.");
     await reported(s, athena, "due on Friday");
-    assert.equal((await reports(s, athena)).length, 2);
+    const again = await look("reply with: The rent is due.", true);
+    await reported(s, athena, "The rent is due");
+    assert.equal((await reports(s, athena)).length, 3);
+    // Beside what Athena is told, the owner gets nothing of the specialist's own: no alert, no unread mark, no item.
+    for (const answer of [silent, found, again])
+      assert.deepEqual([answer.quiet, answer.nothing], [true, true]);
+    assert.deepEqual(
+      ((await s.workspace()).inbox ?? []).filter(
+        (item) => item.conversationId === id,
+      ),
+      [],
+    );
   }));

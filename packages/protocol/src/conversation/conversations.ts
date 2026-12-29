@@ -63,7 +63,7 @@ export const ConversationInfo = z.object({
       text: z.string(),
       /** No news for the owner: another agent is told and goes on from it, or work handed out for it still runs. */
       quiet: z.boolean().optional(),
-      /** Quiet because a schedule found nothing: not even marked as unread. */
+      /** A schedule's, and not for the owner: it found nothing, or Athena is told. Not even marked as unread. */
       nothing: z.boolean().optional(),
     })
     .optional(),
