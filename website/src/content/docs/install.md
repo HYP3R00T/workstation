@@ -10,7 +10,7 @@ order: 1
 ## What you need
 
 - **Linux on x86-64.** Arch Linux is used every day. Ubuntu 24.04 was installed once. Other systems have not been tried, and macOS and Windows are not supported yet.
-- **bubblewrap**, from your system's packages. It makes the [fence](/docs/safety/) that keeps agents away from your keys and sign-ins. Without it nothing is installed.
+- **bubblewrap**, from your system's packages. It makes the [fence](/docs/safety/) that keeps agents away from Workstation's own keys and your browsers' profiles, and from changing files outside your projects. Without it nothing is installed.
 - **A model.** Either an API key of a provider such as Anthropic or OpenAI, or Claude Code installed on the same computer. You can add it after installing.
 
 ```sh

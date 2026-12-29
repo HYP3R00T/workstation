@@ -19,7 +19,7 @@ You can switch at any time. Your conversations, projects and skills stay the sam
 
 ## Connect a provider
 
-Open **Preferences, Models & providers** and choose one, such as Anthropic, OpenAI, Google, Mistral, DeepSeek, xAI, Groq or OpenRouter. Most take an API key, and some let you sign in with a subscription. Anthropic's models work here with an API key only.
+Open **Preferences, Models & providers** and choose one, such as Anthropic, OpenAI, Google, Mistral, DeepSeek, xAI, Groq or OpenRouter. Most take an API key, and some let you sign in with a subscription. Anthropic itself takes an API key only.
 
 You can also add an address of your own that speaks OpenAI's format, such as a model that runs on this computer.
 
@@ -29,7 +29,7 @@ Keys stay on this computer, in a place that agents cannot read.
 
 Workstation starts the `claude` command that your terminal finds, with the sign-in it already has. It never asks for that sign-in, reads it or keeps it. If you are not signed in, run `claude` in a terminal first.
 
-Its MCP servers, plugins and hooks come along. Your own memory, agents, skills and schedules come from Workstation.
+Its MCP servers, plugins and hooks come along. Your own memory, agents, skills and schedules come from Workstation. What else is different is in [On Claude Code](/docs/claude-code/).
 
 ## Choose a model
 
@@ -43,4 +43,4 @@ Titles, short summaries and small decisions go to a small, cheap model. Choose w
 
 ## Pictures
 
-Agents can draw and change pictures once a provider with an image model is connected. Each picture costs money, also when your agents run on Claude Code.
+Agents can draw and change pictures once a provider with an image model is connected. With most providers each picture costs money, also when your agents run on Claude Code. With a ChatGPT sign-in it counts against that plan instead. Providers are connected while the switch is on pi, and stay connected when you change it.

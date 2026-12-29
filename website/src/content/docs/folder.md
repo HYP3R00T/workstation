@@ -34,7 +34,7 @@ To keep the folder somewhere else, change **Workstation folder** in Preferences,
 
 ## This computer's: ~/.workstation
 
-Sign-ins, keys, secrets, logs, usage, backups and the program itself. Agents cannot read what is secret in it. If you lose this folder you lose sign-ins and logs, and no work.
+Sign-ins, keys, secrets, logs, usage, backups and the program itself. Agents cannot read what is secret in it. If you lose this folder you lose those, and none of your projects or conversations.
 
 ## Keep it in git
 

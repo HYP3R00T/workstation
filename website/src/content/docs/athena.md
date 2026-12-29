@@ -31,10 +31,10 @@ When a worker says that it committed, pushed or tested something, Workstation lo
 
 ## Several at once
 
-Workers of a project can have copies of the repository of their own, so that they do not get in each other's way. Their work is brought together on the branch `dev` when they finish. Switch it on in the project's settings.
+Workers of a project can have copies of the repository of their own, so that they do not get in each other's way. Their work is brought together on the branch `dev` when they finish. Switch on **Dev worktree** and then **Several at once** in the project's settings. You see both switches while agents run on pi.
 
-Three workers answer at the same time unless you choose another number in **Preferences, Conversations**. The rest wait their turn.
+Three workers answer at the same time, and the rest wait their turn. While agents run on pi you can choose another number in **Preferences, Conversations**.
 
 ## How far Athena may go
 
-**Preferences, Athena, Admin mode** says what she may do with Workstation itself: nothing, look, organize, change settings, or everything. For anything above that she asks you on a card.
+**Preferences, Athena, Admin mode** says what she may do with Workstation itself: nothing, look, organize, change settings, or everything. When something needs more, she asks you on a card. A yes there moves the mode up, and it stays so until you change it back.

@@ -41,6 +41,8 @@ List what you found with the line it is on. Change nothing.
 | `skills` | Skills it has read from the start |
 | `maxTurns` | When to stop, if it works on the side |
 
+On Claude Code no model thinks less than `low`, so `off` and `minimal` count as `low` there.
+
 The format is the one Claude Code reads. Agents in a project's `.claude/agents` are found as well.
 
 ## Who starts a new conversation

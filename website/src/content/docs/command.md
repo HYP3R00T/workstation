@@ -47,4 +47,4 @@ order: 1
 
 ## For scripts
 
-With `--json` each line it prints is an object. The last one has `"ok"`, and the exit code says the same.
+With `--json` each line it prints is an object. `chat` does not have it, and `backup` and `restore` do this by themselves when their output goes to another program. The last one has `"ok"`, and the exit code says the same.

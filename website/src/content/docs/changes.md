@@ -19,13 +19,13 @@ Files that the project ignores and files over 10 MB are left out.
 
 ## Review a branch
 
-`/review` in a conversation has an agent read what the current branch changes, and tell you what it finds.
+`/review` in a conversation shows all that its branch changes. Write a comment on a line, and your comments go into the message box, ready to send to the agent.
 
 ## How it got there
 
 The chart button under an answer shows every request to the model and every step, with the time and tokens each took.
 
-**Activity** shows what is running now, what ended, and errors. **Record**, in Activity, lists every command and tool call of every agent: when it ran, how it ended, and which yes of yours allowed it. Lines can only be added to the record.
+**Activity** shows what is running now, what ended, and errors. **Record**, in Activity, lists every command and tool call of every agent: when it ran, how it ended, and which yes of yours allowed it. No agent can change or remove a line. Only the oldest go, after some 200,000.
 
 ## Keep versions of your folder
 

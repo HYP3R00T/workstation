@@ -44,7 +44,7 @@ With an engine for speech set up, the microphone in the message box writes down 
 | `/continue` | Goes on with a stopped or failed answer |
 | `/compact` | Summarizes older messages to make room |
 | `/reset` | Starts with a clear head. The messages stay |
-| `/review` | Reviews what this branch changes |
+| `/review` | Shows what this branch changes, for you to comment on |
 | `/export` | Saves the conversation as Markdown |
 | `/export-html` | Saves it as one web page |
 

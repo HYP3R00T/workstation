@@ -25,7 +25,7 @@ The studio opens beside the chat of its project. Close the chat, and a small mes
 
 ## Switch one on
 
-Every studio is off at first. Beside its switch, in **Preferences, Studios & widgets**, you see what it asks for: folders, websites, programs, sound. Your yes is to exactly that. When a new version asks for more, the old one goes on running until you agree.
+A studio that an agent makes with you runs at once, with nothing but its own files. As soon as it asks for more, and for any studio that comes from elsewhere, your yes is needed. Beside its switch, in **Preferences, Studios & widgets**, you see what it asks for: folders, websites, programs, sound. Your yes is to exactly that. When a new version asks for more, the old one goes on running until you agree.
 
 A studio runs in a box of its own. It reaches its own files and what you allowed, and nothing else.
 

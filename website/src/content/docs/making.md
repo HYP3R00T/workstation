@@ -38,4 +38,4 @@ The agent writes the file, tries it, and shows you. Words count at once. What ru
 
 ## Switch things on and off
 
-Skills, agents, tools and hooks have a switch for the computer, one for each project and one for each conversation. The nearest one wins. They are under **Preferences, Abilities**.
+Skills, agents, tools and hooks have a switch for the computer, one for each project and one for each conversation. The nearest one wins. Each kind has a page of its own in **Preferences**.

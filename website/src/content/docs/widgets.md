@@ -15,7 +15,7 @@ Workstation brings a few of its own, such as what is coming up, what went quiet 
 
 ## The file
 
-Widgets are in `~/Workstation/widgets`. Each is an [Astro](https://astro.build) component with its title, icon and size among the first lines. This one is `studios.astro`:
+Widgets are in `~/Workstation/widgets`. Each is an [Astro](https://astro.build) component with its title, icon and size among the first lines. This one names the studios that are on:
 
 ```astro
 ---
@@ -23,11 +23,12 @@ export const title = "Studios";
 export const icon = "layout-grid";
 export const size = [4, 2];
 const { studios } = await widget.read("/api/studios");
+const on = studios.filter(({ enabled }) => enabled);
 ---
 
-{studios.length === 0
+{on.length === 0
   ? <p class="muted">No studio is on.</p>
-  : studios.map(({ name }) => <p>{name}</p>)}
+  : on.map(({ name }) => <p>{name}</p>)}
 
 <style>
   p { margin: 0 }
@@ -50,7 +51,7 @@ A widget can name a command that makes the data, with `refresh`, and how often i
 A button with `data-answer` sends a message to the conversation that the widget names:
 
 ```astro
-<button data-answer="done">I watered the plants</button>
+<button data-answer={JSON.stringify("done")}>I watered the plants</button>
 ```
 
 ## Change one of Workstation's

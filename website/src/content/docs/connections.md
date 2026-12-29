@@ -11,7 +11,11 @@ Open **Preferences, MCPs**, or ask an agent:
 
 > Connect my calendar, only for reading.
 
-Gmail, Google Calendar and Drive, GitHub, Slack, Notion, Linear, and Jira with Confluence are ready to connect. They start with the right to read only, unless you allow changes. Google and Slack let in only apps they know, so there you register one of your own first.
+What you find there depends on [the program your agents run on](/docs/claude-code/).
+
+**On Claude Code** the page lists its own servers, the connectors of your Claude account and what its plugins bring. Switch them on or off and sign in to them there. To add one, press Connect and paste the install command that the service shows, such as `claude mcp add …`. These servers run outside the [fence](/docs/safety/), as they do in Claude Code itself.
+
+**On pi** Gmail, Google Calendar and Drive, GitHub, Slack, Notion, Linear, and Jira with Confluence are ready to connect. They start with the right to read only, unless you allow changes. Notion is the exception: it has one right for everything, so agents can also change things there. Google and Slack let in only apps they know, so there you register one of your own first.
 
 For any other service an agent can look for its MCP server, find out who makes it and what it can reach, and show you before anything is added.
 
@@ -23,7 +27,7 @@ A connection for the computer counts everywhere. One for a project counts there,
 
 ## The file
 
-On pi, a server is a file in `~/Workstation/mcp`:
+A server of your own is a file in `~/Workstation/mcp`. It works on both programs, inside the fence:
 
 ```json
 {
@@ -35,8 +39,6 @@ On pi, a server is a file in `~/Workstation/mcp`:
 ```
 
 Your yes is to this file and to the tools the server offers. When either changes, it waits for a new one. Name the exact version of a package, or another program can come in later.
-
-On Claude Code, its own servers, connectors and plugins are listed on the same page.
 
 ## Secrets
 

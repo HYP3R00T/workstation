@@ -26,7 +26,7 @@ Workstation answers only this computer until you say otherwise. A private networ
     workstation phone https://your-computer.your-network.ts.net
     ```
 
-4. Open the address on the phone. It shows six digits.
+4. Open the address on the phone and press **Ask to sign in**. It shows six digits.
 
 5. The same digits appear on the computer. Press Allow if they match.
 

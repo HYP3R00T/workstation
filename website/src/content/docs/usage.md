@@ -21,19 +21,21 @@ In **Preferences, Models & providers**:
 | Paid keys, per month | Dollars in one calendar month |
 | Subscriptions, without you | The share of a subscription that work without you may use |
 
-All of them are off until you set them. No agent can change them.
+All of them are off until you set them. No agent can change them. You see those that can be reached: on Claude Code with a plan that is the last one, and the dollars only when a key is paid for, such as one for pictures.
 
 ## At the limit
 
 Work waits. Nothing fails and nothing is lost. It goes on when the limit starts over, when you raise it, or when you let it. The Inbox tells you.
 
-Your own message goes through after one question. A yes is worth the same limit once more, so there is always a next stop.
+Your own message goes through after one question. For dollars, a yes is worth the same limit once more, so there is always a next stop. For a subscription it lasts until the plan starts over.
 
 A request that is already on its way still ends, so spending can go a little over.
 
 ## Several Claude accounts
 
 If you have more than one Claude account of your own, you can add them in Models & providers and choose which one answers in the status bar. Each signs in through Claude Code itself.
+
+When 90% of the plan's five hours or week is used, Workstation goes on with the account that has the most room, from the next message, and tells you. **Switch account at** makes that 95%, or leaves it to you.
 
 ## Use less
 

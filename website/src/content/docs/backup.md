@@ -13,7 +13,7 @@ workstation backup
 
 Or in **Preferences, System, Backup**, where you can also have one made every day and choose how many to keep. Ones you make by hand are never removed. One is made before each update as well.
 
-They go to `~/.workstation/backups`. Another disk is safer, so choose a folder there.
+They go to `~/.workstation/backups`. Another disk is safer. The folder you choose in Preferences counts for the daily backups and for **Back up now**. In a terminal, name it each time: `workstation backup --into <folder>`.
 
 ## What is in it
 

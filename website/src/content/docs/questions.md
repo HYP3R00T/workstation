@@ -7,7 +7,7 @@ order: 3
 
 ## A question
 
-A card shows the question, the options and a reason for each. You can answer, decline, or save it for later. If none fits, write what you want instead.
+A card shows the question, the options and a reason for each. You can answer, decline, or save it for later. Many cards also let you write an answer of your own.
 
 Nothing is held up but the work that needs the answer. A question also survives a restart.
 
@@ -16,7 +16,7 @@ Nothing is held up but the work that needs the answer. A question also survives 
 Some cards are more than a question. An agent needs your yes to:
 
 - change a file or folder outside your projects,
-- switch on a tool, a hook, an MCP server or a studio,
+- switch on a tool, a hook, an MCP server or a studio from elsewhere,
 - add a folder to a project,
 - get a password or key.
 
@@ -31,7 +31,7 @@ It gathers what needs you from all projects: open questions, facts that were not
 | Key | What it does |
 | --- | --- |
 | `J`, `K` | Next, previous |
-| `1` to `9` | Answer with that option |
+| `1` to `9` | Choose that option, once you are in the card. Submit sends it |
 | `E` | Mark it done |
 | `Enter` | Open its conversation |
 
