@@ -33,7 +33,7 @@ Workstation answers only this computer until you say otherwise. A private networ
 
 ## The Android app
 
-There is a small app for Android, for the things you need away from the computer: your projects, what needs you, conversations and studios. It signs in the same way. When a release has it, the file ending in `.apk` is among the release's [files on GitHub](https://github.com/HYP3R00T/workstation/releases).
+There is a small app for Android, for the things you need away from the computer: your projects, what needs you, conversations and studios. It signs in the same way. The file ending in `.apk` is among the release's [files on GitHub](https://github.com/HYP3R00T/workstation/releases).
 
 ## Lost your phone
 
