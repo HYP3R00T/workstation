@@ -7,6 +7,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./connect-link": "./src/access/connect-link.ts",
     "./fence-help": "./src/computer/fence-help.ts",
     "./in-page": "./src/in-page/in-page.js",
     "./in-page-pick": "./src/in-page/in-page-pick.js",

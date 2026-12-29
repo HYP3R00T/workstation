@@ -14,6 +14,8 @@ export const SignInAsk = z.object({
   client: z.string(),
   askedAt: z.number(),
   expiresAt: z.number(),
+  /** It asks over the home network, where others may be. */
+  home: z.boolean().optional(),
 });
 
 export type SignInAsk = z.infer<typeof SignInAsk>;
