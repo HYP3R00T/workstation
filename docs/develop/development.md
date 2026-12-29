@@ -169,11 +169,21 @@ Run `shellcheck scripts/*.sh` to lint the Bash scripts, and `mise x actionlint@l
 
 ## Hooks and CI
 
-- [`prek.toml`](../../prek.toml) defines the hook suite, including file hygiene, private-key detection, secret scanning with gitleaks, and syntax checks. Type-checking and tests are not git hooks: run them with `mise run check`. Prek manages Commitizen in an isolated environment to enforce Conventional Commits.
+- [`prek.toml`](../../prek.toml) defines the hook suite, including file hygiene, private-key detection, a search for secrets and [private data](#private-data) with gitleaks, and syntax checks. Type-checking and tests are not git hooks: run them with `mise run check`. Prek manages Commitizen in an isolated environment to enforce Conventional Commits.
 - A commit that changes what agents, studios or programs may do ends with a line that says so in plain words, among its trailers: `Allows: A studio can play sound. That includes recording from the microphone.` Say what it opens also where that was not the aim, or `Allows: nothing new`. The card that asks for an update shows these lines first. It also names each commit without one that touches what holds agents (`HOLDS`, `computer/worktrees/finished.ts`).
 - Run `prek run --all-files` to check tracked files. Use `prek run --files <paths>` to include untracked files. Some hooks fix whitespace or line endings. Review any edits and rerun the checks.
 - GitHub Actions runs the same all-files check with the official prek action on pull requests and pushes to `main`. On pull requests it also checks the types and the version, and runs [every test](#tests) in four jobs side by side of about two minutes each ([`ci.yml`](../../.github/workflows/ci.yml)).
 - A push to `main` that changes `CHANGELOG.md` also releases the version that the packages say, with its part of that file: [Releases and versions](releases.md). A change that someone would notice brings a [note](releases.md#notes) in the same commit, and `node apps/core/src/cli/raise-version.ts` turns the notes into a version before the merge. An `Allows:` line is for the card and is not in the changelog, so a note says it too.
+
+### Private data
+
+The repository is public, so gitleaks also looks for private data: addresses of a home network or of Tailscale, IPv6 and hardware addresses, names in Tailscale, home folders and email addresses. [`.gitleaks.toml`](../../.gitleaks.toml) has the rules, and the made-up values that tests and pages may use. It looks at three moments, and stops what it is at:
+
+- A commit: what is staged.
+- Its message.
+- A push: every commit that GitHub does not have yet, one by one. This finds also what a later commit took out again, and what was committed past the hooks.
+
+When it stops you, put an allowed made-up value in the place of the real one. If only a push finds it, a commit on top does not help, because the history keeps the value: ask Rajesh before you change commits. A new made-up value may be added to the file, a real one never. It cannot know the bare name of a device, a network or a person.
 
 ## The website
 

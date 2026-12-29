@@ -1,4 +1,5 @@
-default_install_hook_types = ["pre-commit", "commit-msg"]
+default_install_hook_types = ["pre-commit", "commit-msg", "pre-push"]
+default_stages = ["pre-commit"]
 
 [[repos]]
 repo = "builtin"
@@ -43,7 +44,12 @@ hooks = [{ id = "shellcheck" }]
 [[repos]]
 repo = "https://github.com/gitleaks/gitleaks"
 rev = "v8.30.1"
-hooks = [{ id = "gitleaks" }]
+# .gitleaks.toml says what is private. The push looks at each commit that GitHub does not have, also those made past the hooks.
+hooks = [
+  { id = "gitleaks" },
+  { id = "gitleaks", name = "Detect private data in the message", entry = "gitleaks dir --config .gitleaks.toml --redact --no-banner --verbose", pass_filenames = true, stages = ["commit-msg"] },
+  { id = "gitleaks", name = "Detect private data in unpushed commits", entry = "gitleaks git --redact --no-banner --verbose --log-opts='HEAD --not --remotes=origin'", always_run = true, stages = ["pre-push"] },
+]
 
 [[repos]]
 repo = "https://github.com/commitizen-tools/commitizen"
