@@ -121,4 +121,12 @@ test("a look that finds something wakes Athena, and one that finds nothing does 
       ),
       [],
     );
+
+    // Athena starts afresh, and it answers to her as before.
+    await s.request("POST", "/api/coordinator/clear", {});
+    const fresh = (await s.workspace()).coordinator;
+    assert.notEqual(fresh, athena);
+    const later = await look("reply with: The gas went up.");
+    await reported(s, fresh, "The gas went up");
+    assert.deepEqual([later.quiet, later.nothing], [true, true]);
   }));

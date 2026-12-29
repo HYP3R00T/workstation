@@ -145,7 +145,12 @@ export class Coordinators extends HostPart {
         ...state,
         conversations: [
           fresh,
-          ...state.conversations.filter((item) => !gone.has(item.id)),
+          // Whoever answered to the old one, such as a specialist, answers to this one now.
+          ...state.conversations
+            .filter((item) => !gone.has(item.id))
+            .map((item) =>
+              item.delegatedBy === old.id ? { ...item, delegatedBy: id } : item,
+            ),
         ],
       },
       id,

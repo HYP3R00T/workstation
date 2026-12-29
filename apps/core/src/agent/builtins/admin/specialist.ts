@@ -81,7 +81,7 @@ export async function hireSpecialist(
     return `${agent.name} is one of your specialists now [conversation:${id}]. Hand it work with admin_delegate (agent).`;
   for (const old of looksOf(id)) await scheduler.remove(old.id);
   await scheduler.create({
-    title: `${agent.name} looks`,
+    title: `${agent.name.charAt(0).toUpperCase()}${agent.name.slice(1)} looks around`,
     prompt: `${prompt}\n\n${QUIET}`,
     when,
     where: { kind: "conversation", conversationId: id },

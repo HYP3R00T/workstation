@@ -9,6 +9,7 @@ import { WorkspaceError } from "../../base/shared/workspace-error.ts";
 import type { ConversationId } from "../../models/engine/durable.ts";
 import { PROJECT_UPDATE_ENTRY } from "../../models/engine/mapping.ts";
 import { context, HostPart } from "../host/part.ts";
+import { isSpecialist } from "../usage/answer-news.ts";
 import type { StoredConversation } from "../workspace/workspace.ts";
 
 /** The most of a report that Athena reads; the rest is in the conversation. */
@@ -31,11 +32,7 @@ export class Specialists extends HostPart {
   all(): StoredConversation[] {
     return this.store.state.conversations.filter(
       (item) =>
-        item.agent !== undefined &&
-        item.delegatedBy !== undefined &&
-        item.sectionId === undefined &&
-        item.workerOf === undefined &&
-        item.archived !== true,
+        item.archived !== true && isSpecialist(item, this.store.coordinatorId),
     );
   }
 
