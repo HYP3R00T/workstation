@@ -83,6 +83,23 @@ test("an end tells nothing until Core has read the answer", () => {
   assert.equal(alertsFor(seenOf(idle), read)[0]?.body, "Done.");
 });
 
+test("a quiet answer tells nothing, and the one after it does", () => {
+  const working = { conversations: [conversation({ busy: true })] };
+  const handedOn = {
+    conversations: [
+      conversation({ lastAnswer: { at: 5, text: "Started.", quiet: true } }),
+    ],
+  };
+  const done = {
+    conversations: [conversation({ lastAnswer: { at: 9, text: "Built." } })],
+  };
+  assert.deepEqual(alertsFor(seenOf(working), handedOn), []);
+  assert.deepEqual(
+    alertsFor(seenOf(handedOn), done).map(({ kind, body }) => [kind, body]),
+    [["finished", "Built."]],
+  );
+});
+
 test("a question alerts with its own words, also while its asker works on", () => {
   const conversations = [conversation({ busy: true })];
   const before = seenOf({ conversations });

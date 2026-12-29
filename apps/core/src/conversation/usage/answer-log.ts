@@ -1,5 +1,6 @@
 // What each answer came to: written down when it ends, for the Activity page and the usage, with what it spent meanwhile.
 import type { ConversationInfo, Usage } from "@workstation/protocol";
+import { MESSAGE_TASK } from "../../agent/tools/agent/tasks.ts";
 import type { ActivityLog } from "../../base/storage/activity-log.ts";
 import { type ConversationId, UsageDoc } from "../../models/engine/durable.ts";
 import {
@@ -10,6 +11,7 @@ import {
 import { context, HostPart } from "../host/part.ts";
 import { inWords, type RunFailure } from "../runs/failures.ts";
 import { titleOf } from "../workspace/workspace.ts";
+import { isQuiet, requestOf } from "./answer-news.ts";
 import { answersIn, oneLine } from "./ended-answers.ts";
 
 type Spent = { total: Usage; models: Record<string, Usage> };
@@ -50,6 +52,24 @@ export class AnswerLog extends HostPart {
     return toUsage(usage) ?? NOTHING;
   }
 
+  /** When each piece of work that a conversation handed out and that still runs began. */
+  #handedOut(id: number): number[] {
+    const { tasks, unfinished } = this.host.runs;
+    return [
+      ...tasks
+        .filter(
+          (task) => task.kind === MESSAGE_TASK && task.conversationId === id,
+        )
+        .map((task) => task.since ?? Date.now()),
+      ...this.store.state.conversations
+        .filter((item) => item.delegatedBy === id && unfinished.has(item.id))
+        .map((item) => item.updatedAt),
+      ...(this.env.claude?.code.behind(id) ?? [])
+        .filter((helper) => helper.agent)
+        .map((helper) => helper.since),
+    ];
+  }
+
   /** Writes down the answer that just ended in a conversation. */
   async ended(
     id: number,
@@ -80,16 +100,21 @@ export class AnswerLog extends HostPart {
           this.env.log.warn("could not write an answer's row", { error }),
         );
       if (stored === undefined) return;
-      const last = answersIn(
-        (await this.host.channels.page(id, undefined, 20)).items,
-      ).at(-1);
+      const { items } = await this.host.channels.page(id, undefined, 100);
+      const last = answersIn(items).at(-1);
       // An older one is still the newest after a run that wrote none, such as a summary of older messages.
       if (
         failure === undefined &&
         last !== undefined &&
         last.at >= (since ?? 0)
       ) {
-        this.#last.set(id, { at: last.at, text: last.text ?? "" });
+        this.#last.set(id, {
+          at: last.at,
+          text: last.text ?? "",
+          ...(isQuiet(stored, requestOf(items), this.#handedOut(id))
+            ? { quiet: true }
+            : {}),
+        });
         this.store.publish();
       }
       if (log === undefined) return;

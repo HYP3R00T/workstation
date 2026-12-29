@@ -1,6 +1,7 @@
 // What deserves a notification: a question for you, and a conversation that fails, stops or finishes, each with what it
 // asks or says. Read by comparing the workspace now with the one seen before, so what was already there when the page
-// loaded never notifies.
+// loaded never notifies. A piece of work finishes once, however many agents had a part in it: Core marks the answers of
+// the others as quiet.
 import type { ConversationInfo, Workspace } from "@workstation/protocol";
 import { failureText, runState } from "@/state/conversations/run-state.ts";
 
@@ -89,6 +90,7 @@ export function alertsFor(before: Seen | undefined, now: Told): Alert[] {
       // Core reads the answer a moment after the work ends, so the answer is what tells, not the end.
       !conversation.busy &&
       lastAnswer !== undefined &&
+      lastAnswer.quiet !== true &&
       lastAnswer.at !== was.answeredAt
     )
       alerts.push({
