@@ -3,21 +3,62 @@ import {
   documentKind,
   documentText,
 } from "../../computer/files/documents/document.ts";
-import { defineTool } from "../../models/engine/durable.ts";
+import type { Context } from "../../models/engine/chord-context.ts";
+import {
+  defineTool,
+  type ToolExecutionApi,
+} from "../../models/engine/durable.ts";
 import {
   createReadTool,
   type ImageProcessor,
 } from "../../models/engine/durable-tools.ts";
 
+/** The most names shown of a folder. */
+const MOST_NAMES = 500;
+
 const MOST_LINES = 2000;
 const MOST_CHARS = 50 * 1024;
+
+const changedAt = (ms: number): string => {
+  const at = new Date(ms);
+  const two = (part: number) => String(part).padStart(2, "0");
+  return `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())} ${two(at.getHours())}:${two(at.getMinutes())}`;
+};
+
+/** What is in a folder, or undefined for a file and for what cannot be listed: that is Durable's to say. */
+async function folderNames(
+  path: string,
+  { env }: ToolExecutionApi,
+  context: Context,
+): Promise<string | undefined> {
+  const found = await env?.listDir(path, context);
+  if (found?.ok !== true) return undefined;
+  const all = found.value.toSorted((a, b) => b.mtimeMs - a.mtimeMs);
+  const more = all.length - MOST_NAMES;
+  return [
+    `${path}: ${all.length === 0 ? "an empty folder." : `${all.length} in this folder, the newest first.`}`,
+    ...all
+      .slice(0, MOST_NAMES)
+      .map(
+        ({ name, kind, mtimeMs }) =>
+          `${changedAt(mtimeMs)}  ${name}${kind === "directory" ? "/" : ""}`,
+      ),
+    ...(more > 0 ? [`… and ${more} older ones.`] : []),
+  ].join("\n");
+}
 
 export function readTool(images: ImageProcessor | undefined) {
   const base = createReadTool(images === undefined ? {} : { images });
   return defineTool({
     ...base,
-    description: `${base.description} PDF, Word, PowerPoint, Excel and OpenDocument files are read as text.`,
+    description: `${base.description} PDF, Word, PowerPoint, Excel and OpenDocument files are read as text. A folder is read as the names in it, the newest first, each with the time it changed.`,
     execute: async (args, api, context) => {
+      const names = await folderNames(args.path, api, context);
+      if (names !== undefined)
+        return {
+          output: [{ type: "text", text: names }],
+          structuredOutput: names,
+        };
       const kind = documentKind(args.path);
       if (kind === undefined || api.env === undefined)
         return base.execute(args, api, context);

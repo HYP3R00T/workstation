@@ -46,6 +46,12 @@ const STEPS: Record<string, Step> = {
       some({ path: file_path, offset, limit }),
     back: path("file_path"),
   },
+  // Its reading opens no folder, so what is in one is asked of this, by who has no shell for it.
+  Glob: {
+    ours: "read",
+    to: ({ path: folder, pattern }) =>
+      some({ path: [folder, pattern].filter(Boolean).join("/") }),
+  },
   Write: {
     ours: "write",
     to: ({ file_path, content }) => some({ path: file_path, content }),
@@ -129,7 +135,9 @@ export const newNames = (
 /** The tools Claude Code is started with, where these of Workstation's are for the conversation or its helpers. */
 export const toolsFor = (offered: ReadonlySet<string>): string[] => [
   ...Object.entries(STEPS).flatMap(([name, { ours }]) =>
-    offered.has(ours) ? [name] : [],
+    offered.has(ours) && !(name === "Glob" && offered.has("bash"))
+      ? [name]
+      : [],
   ),
   ...(offered.has("edit") ? ["NotebookEdit"] : []),
   ...(offered.has(OTHER_STEP) ? ["Skill"] : []),

@@ -1,10 +1,12 @@
 // The parts of running on Claude Code that need no Core: names of steps, what a session is told, what a transcript says.
 import assert from "node:assert/strict";
+import { tmpdir } from "node:os";
 import { test } from "vitest";
 import type { Message } from "../../engine/ai.ts";
 import { Mode } from "../mode.ts";
 import { limitHeaders } from "../models.ts";
 import { inputFrom, newNames, shownAs, toolsFor } from "./names.ts";
+import { readyStep } from "./reach.ts";
 import {
   atLastAnswer,
   changedPart,
@@ -64,6 +66,22 @@ test("a tool that is switched off in Workstation is not given to Claude Code", (
     "Read",
     "ToolSearch",
   ]);
+});
+
+test("one that reads and has no shell can ask what is in a folder, and only in one it may read", async () => {
+  assert.deepEqual(toolsFor(new Set(["read"])), ["Read", "Glob", "ToolSearch"]);
+  assert.deepEqual(shownAs("Glob", { path: "/srv/mail", pattern: "*.eml" }), {
+    name: "read",
+    args: { path: "/srv/mail/*.eml" },
+    own: false,
+  });
+  const where = { folder: tmpdir(), conversation: 1 };
+  const given = { secrets: {}, shorten: async () => undefined };
+  const ready = (input: Record<string, unknown>) =>
+    readyStep("Glob", input, where, given);
+  assert.equal((await ready({ pattern: "*" })).path, tmpdir());
+  for (const pattern of ["/etc/*", "~/*", "../*", "a/../../b"])
+    await assert.rejects(ready({ pattern }), /inside it/);
 });
 
 test("a tool that was switched on is told by the name it has in Claude Code", () => {
