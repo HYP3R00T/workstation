@@ -65,6 +65,7 @@ workstation channel [stable | dev]     which versions you get
 workstation back [--data]    the version from before, and the data from then
 workstation backup
 workstation restore <file>
+workstation report           what to say when you report a problem
 workstation uninstall        your data stays`;
 
 /** Only where Workstation was installed from its source: nobody else has versions to switch between. */
@@ -536,6 +537,14 @@ const COMMANDS: Record<string, () => unknown> = {
   restore: async () => {
     pass("--restore", ...rest);
     await import("./backup.ts");
+  },
+  report: async () => {
+    const { report } = await import("./report.ts");
+    const { text, form } = await report(home);
+    say(
+      `${text}\n\nNothing was sent. Read it, then paste it into the form, which everyone can see:\n${form}`,
+      { text, form },
+    );
   },
   uninstall,
   help,

@@ -17,7 +17,9 @@ import { licences } from "../../computer/machine/licences.ts";
 import { findOpenInApps, openIn } from "../../computer/machine/open-in.ts";
 import { Programs } from "../../computer/machine/programs.ts";
 import { givenIn } from "../../conversation/runs/recording.ts";
+import type { Channel } from "../../install/lifecycle/releases.ts";
 import { aboutInfo } from "../../install/running/about.ts";
+import { problemReport } from "../../install/running/report.ts";
 import { signedInAs } from "../../safety/auth/auth.ts";
 import { room } from "../../safety/fence/room.ts";
 import { type Api, ownersYes } from "../router.ts";
@@ -28,6 +30,17 @@ export function machineRoutes({ on, options }: Api): void {
     ...(await aboutInfo()),
     ...(await options.folders?.()),
   }));
+  on("GET", "/api/report", async () => {
+    const onClaude = preferences.value("agents.runsOn") === "claude-code";
+    return problemReport({
+      logs: options.logs,
+      about: await aboutInfo(),
+      channel: preferences.value("updates.channel") as Channel,
+      claude: onClaude
+        ? ((await options.claudeCode.status()).version ?? "not found")
+        : undefined,
+    });
+  });
   on("GET", "/api/licences", async () => ({ licences: await licences() }));
   // Updates: the last check (the status bar's), a check now, and Update now, which runs apart from Core.
   on("GET", "/api/about/updates", () => updates.state());

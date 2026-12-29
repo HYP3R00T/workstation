@@ -76,10 +76,11 @@ With `--json` each line it prints is an object. Steps are `{"step":"download","d
 | `workstation desktop open [route]`, `close`, `install`, `remove` | The desktop app                                                            |
 | `workstation update --json`, `back --json`           | Moves every part to the newest version, or the one from before                         |
 | `workstation channel [stable or dev] --json`          | `channel`, which versions the owner gets; with a name it changes that                 |
+| `workstation report --json`                          | `text`, what helps to find a problem, and `form`, the address of the form for it       |
 
 `update <commit>` is only there where the app was installed from its source.
 
-`start`, `stop`, `status`, `update`, `channel`, `back` and `desktop` need no running Core. `back` runs the version from before, so that it works when the newest is broken.
+`start`, `stop`, `status`, `update`, `channel`, `back`, `report` and `desktop` need no running Core. `back` runs the version from before, so that it works when the newest is broken.
 
 Core takes 7431 for every program, and 5173 as well for the browser version. Ask `status` or `start` for the address, and do not write it down.
 

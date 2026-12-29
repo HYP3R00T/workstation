@@ -46,4 +46,12 @@ They are in `~/.workstation/logs`. Errors are also in the app, under Activity.
 
 ## Ask
 
-Open an [issue on GitHub](https://github.com/HYP3R00T/workstation/issues) with your system, the version from `workstation`, and what you did. Take private things out of a log before you paste it.
+Open **Preferences, System** and choose **Report a problem**, or run:
+
+```sh
+workstation report
+```
+
+It shows your version, your system, what agents run on, whether the fence works, and the last errors. Keys, folders, addresses and your name are taken out, but the name of a studio can be in an error. Read it, then copy it and choose **Open the form**: the [form on GitHub](https://github.com/HYP3R00T/workstation/issues/new?template=bug_report.yml) opens with the version and the system filled in. Paste the rest and say what you did. Everyone can read it there.
+
+Nothing is sent by itself.

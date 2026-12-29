@@ -69,6 +69,12 @@ They go to `~/.workstation/backups` unless another folder is set. The folder can
 
 A conversation is exported as Markdown or as one HTML file, from its menu or with `/export` and `/export-html`. It holds the messages, the answers and what was on cards. Tool output and thinking stay out, and a tool is only named. Core replaces every saved secret's value and whatever has the shape of a key; pictures go in as they are. The HTML file has no scripts and loads nothing.
 
+## Reporting a problem
+
+`install/running/report.ts` makes the text for Preferences, System, the palette and `workstation report`: version, channel, system, what agents run on, whether the fence works, and the newest ten different errors and warnings of the log. It hides what looks like a key, a path, an address, an email or a name of this computer (`withoutPrivate`), and keeps places in Workstation's own code. The names of projects and studios are not known to it. The command makes it itself, so it works when Core does not start.
+
+Nothing is sent. The link opens the bug form with two of its fields filled in from the address, `version` and `operating-system`, so these must keep their names in `.github/ISSUE_TEMPLATE/bug_report.yml`; a test holds that.
+
 ## Starting at login
 
 Preferences, System, Start at login writes `~/.config/systemd/user/workstation.service` and enables it; switching it off removes the file. It is off unless switched on, and only the owner's own Core has it. The service runs the installed app, with the `PATH` it was switched on with. Restarts, updates and restores of a Core that is the service go through systemd (`install/lifecycle/service.ts`).

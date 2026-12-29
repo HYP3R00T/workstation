@@ -29,6 +29,15 @@ export const AboutInfo = z.object({
 
 export type AboutInfo = z.infer<typeof AboutInfo>;
 
+/** `GET /api/report`: what a report of a problem says of this Workstation, for the owner to read and pass on. */
+export const ProblemReport = z.object({
+  text: z.string(),
+  /** The form on GitHub, with the version and the system filled in. */
+  form: z.string(),
+});
+
+export type ProblemReport = z.infer<typeof ProblemReport>;
+
 /** `POST /api/about/updates`: whether there is a newer release. */
 export const UpdateCheck = z.object({
   at: z.number(),

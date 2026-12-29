@@ -6,6 +6,7 @@ import {
   useRegisterCommands,
 } from "@/commands/CommandProvider.tsx";
 import type { Choice, Command } from "@/commands/registry.ts";
+import { reportProblem } from "@/components/ReportProblem.tsx";
 import { askToStopEverything } from "@/components/StopEverything.tsx";
 import type { QuickPick } from "@/features/agent/models/QuickPicks.tsx";
 import { signOut } from "@/features/settings/account/sign-out.ts";
@@ -216,6 +217,13 @@ export function AppCommands({
         keys: [{ key: "Mod+/" }],
         worksWhileTyping: true,
         run: openShortcutSheet,
+      },
+      {
+        id: "help.reportProblem",
+        keywords: "bug issue error feedback github log help support",
+        title: "Report a problem",
+        category: "General",
+        run: reportProblem,
       },
       {
         id: "preferences.close",

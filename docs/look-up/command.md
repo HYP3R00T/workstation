@@ -47,6 +47,12 @@ order: 1
 | `workstation restore <file>` | Puts a backup back |
 | `workstation uninstall` | Takes Workstation away. Your data stays |
 
+## When something is wrong
+
+| Command | What it does |
+| --- | --- |
+| `workstation report` | Shows what helps to find [a problem](troubleshooting.md#ask): version, system and last errors. Works while Workstation is stopped, and sends nothing |
+
 ## For scripts
 
 With `--json` each line it prints is an object. `chat` does not have it, and `backup` and `restore` do this by themselves when their output goes to another program. The last one has `"ok"`, and the exit code says the same.
