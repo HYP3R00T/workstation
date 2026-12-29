@@ -308,6 +308,7 @@ export function SchedulesPage({
                   ? ""
                   : ` · ${missedText(chosen)}`}
                 {endsText(chosen) === undefined ? "" : ` · ${endsText(chosen)}`}
+                {chosen.quiet === true ? " · Tells only what is new" : ""}
               </p>
             </Field>
             <Field title="What to do">

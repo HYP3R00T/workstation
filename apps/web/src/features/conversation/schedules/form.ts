@@ -34,6 +34,7 @@ export type FormState = {
   /** The last day, `2026-12-31`. */
   until: string;
   count: string;
+  quiet: boolean;
 };
 
 /** What the form asks for, for a new schedule and for a changed one alike. */
@@ -72,6 +73,7 @@ export function emptyForm(now: number, timezone: string): FormState {
     ends: "never",
     until: localValue(now + 7 * 86_400_000).slice(0, 10),
     count: "10",
+    quiet: false,
   };
 }
 
@@ -111,6 +113,7 @@ export function formOf(schedule: Schedule, timezone: string): FormState {
     sectionId:
       schedule.where.kind === "fresh" ? (schedule.where.sectionId ?? "") : "",
     missed: schedule.missed,
+    quiet: schedule.quiet === true,
     ...(schedule.ends === undefined
       ? {}
       : schedule.ends.kind === "date"
@@ -207,6 +210,7 @@ export function requestOf(
     // A one-off always runs late, so the choice only matters for the others.
     missed: form.missed,
     ends,
+    quiet: form.quiet === true,
   };
 }
 
@@ -289,6 +293,7 @@ export function runText(run: ScheduleRun): string {
   return [
     run.manual === true ? "run by hand" : undefined,
     run.status === "queued" ? "waited for the conversation" : undefined,
+    run.nothing === true ? "nothing new" : undefined,
     run.error,
   ]
     .filter((part) => part !== undefined)

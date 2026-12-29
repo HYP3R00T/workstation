@@ -52,6 +52,7 @@ async function world() {
             return w.there;
           },
           failing: async () => undefined,
+          found: async () => undefined,
           over: async (item) => {
             w.over.push(item.ended ?? "");
           },

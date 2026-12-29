@@ -22,5 +22,5 @@ export {
   type StudioScheduleWish,
 } from "./schedule/from-studios.ts";
 export { ScheduleError, Scheduler } from "./schedule/scheduler.ts";
-export { scheduleItem } from "./schedule/sender.ts";
+export { scheduleItem, scheduleProvenance } from "./schedule/sender.ts";
 export { visitor } from "./studios/look.ts";

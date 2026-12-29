@@ -64,6 +64,8 @@ Mail comes through the owner's own connection to Gmail (`mail.ts`), with only it
 
 A run is left out while the schedule's last one works, or what it handed out does (`runs.ts`): a run keeps its conversation and when its answer ended. For an event the look then counts as not made, so what it found comes again. Run now runs all the same.
 
+A quiet schedule tells the owner only what it found (`quiet.ts`). Its prompt ends with a line that asks for a last message of only "Nothing new." when there is nothing. Words were chosen over a tool, since they work the same on pi and on Claude Code and with every tool switched off. Nothing goes to the Inbox at the start. When the answer ends, those two words alone (`foundNothing`, one check for all of Core) make the run "nothing new", and the answer is marked `nothing`, which keeps the page from telling of it. Anything else, also an answer that is unclear, goes to the Inbox. An answer that waits for work it handed out does not count yet. A quiet schedule that cannot start is told of the first time, not the second. What a specialist of Athena's finds at a set time goes to Athena, so it is neither in the Inbox nor an alert, quiet or not (`isSpecialist`, `answer-news.ts`).
+
 An event schedule can start itself, such as when its work writes into the folder it watches. One that ran ten times within half an hour is switched off, and the owner is told. The owner's own comments never count, because an agent comments as the owner.
 
 A schedule fails when it cannot start, cannot look, or its run ends with an error. The second failure in a row puts one item in the Inbox, and no more until it has worked again. Being offline is not a failure.

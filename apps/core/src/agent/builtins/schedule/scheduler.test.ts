@@ -7,7 +7,8 @@ import { afterAll, beforeAll, describe, test } from "vitest";
 import { silentLogger } from "../../../base/logging/logger.ts";
 import { until } from "../../../testing/helpers.ts";
 import { type Found, Offline } from "./found.ts";
-import { type ScheduleRunner, Scheduler } from "./scheduler.ts";
+import type { ScheduleRunner } from "./runner.ts";
+import { Scheduler } from "./scheduler.ts";
 
 type Sent = { to: number | string; text: string };
 
@@ -44,6 +45,7 @@ describe("scheduler", () => {
     failing: async (item) => {
       told.push(item.lastError ?? "");
     },
+    found: async () => undefined,
     over: async (item) => {
       told.push(item.ended ?? "");
     },

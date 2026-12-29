@@ -72,6 +72,8 @@ export async function openAgents(
       log,
       "note how a scheduled run ended",
     );
+  conversations.answerLog.onAnswered = (id, text) =>
+    scheduler.answered(id, text);
   scheduling.scheduler = scheduler;
   scheduling.workspace = () => conversations.workspace();
   return {

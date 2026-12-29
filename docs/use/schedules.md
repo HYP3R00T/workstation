@@ -33,6 +33,10 @@ In one conversation, which then remembers the last time, or in a new one each ti
 
 While its last run still works, the next one is left out, and the schedule lists it with the reason. A file, mail or issue that comes meanwhile is not lost: it goes into the run after that.
 
+## Only when there is something
+
+A run shows in your Inbox when it starts. For a watch that mostly finds nothing, switch on **Only tell me when there is something**, or say so when you ask for it. Then a run that finds nothing new is only listed under its schedule, as "nothing new": no item in the Inbox, no notification, no unread mark. What it does find reaches you when the run ends, and a failure always does. When it is not clear what the answer says, you are told.
+
 ## When it ends
 
 One that repeats can switch itself off, after a last day or after a number of runs. It then says so in your Inbox. Switch it on again, and it counts anew.

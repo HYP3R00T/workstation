@@ -29,6 +29,7 @@ test("a repeating form becomes a request, fresh by default", () => {
     where: { kind: "fresh" },
     missed: "run",
     ends: null,
+    quiet: false,
   });
 });
 
@@ -68,6 +69,10 @@ test("a run left out says why, and how often in a row", () => {
   const run = { at: NOW, status: "queued", skipped: "it works" } as const;
   assert.equal(runText(run), "Skipped: it works");
   assert.equal(runText({ ...run, times: 3 }), "Skipped 3 times: it works");
+  assert.equal(
+    runText({ at: NOW, status: "started", nothing: true }),
+    "nothing new",
+  );
   assert.equal(
     runText({ at: NOW, status: "queued", manual: true }),
     "run by hand · waited for the conversation",
@@ -187,6 +192,7 @@ test("a schedule opens back into the same form", () => {
     where: schedule.where,
     missed: "skip",
     ends: null,
+    quiet: false,
   });
 });
 

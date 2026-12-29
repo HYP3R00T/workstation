@@ -9,9 +9,12 @@ import {
   IconButton,
   InfoTip,
   Input,
+  Label,
+  Switch,
   Textarea,
 } from "@workstation/ui";
 import {
+  BellOffIcon,
   CalendarClockIcon,
   CalendarOffIcon,
   ClockIcon,
@@ -472,6 +475,24 @@ export function ScheduleDialog({
           </Field>
         )}
       </Group>
+
+      <div className="flex items-center gap-2 text-sm">
+        <BellOffIcon className="size-4 text-muted-foreground" />
+        <Label htmlFor="schedule-quiet" className="font-medium">
+          Only tell me when there is something
+        </Label>
+        <InfoTip label="About quiet runs">
+          A run that finds nothing new is only listed here, under its schedule.
+          What it finds, and every failure, reaches you.
+        </InfoTip>
+        <Switch
+          id="schedule-quiet"
+          size="sm"
+          className="ml-auto"
+          checked={form.quiet === true}
+          onCheckedChange={(quiet) => set({ quiet })}
+        />
+      </div>
 
       {form.kind === "once" ? null : (
         <Group icon={<HistoryIcon />} title="If Core was off">

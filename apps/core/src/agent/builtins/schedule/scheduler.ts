@@ -5,10 +5,8 @@
 import { randomUUID } from "node:crypto";
 import type {
   CreateSchedule,
-  Provenance,
   Schedule,
   ScheduleEnds,
-  ScheduleRun,
   ScheduleWhen,
   UpdateSchedule,
 } from "@workstation/protocol";
@@ -16,9 +14,11 @@ import type { Logger } from "../../../base/logging/logger.ts";
 import { RequestError } from "../../../base/shared/errors.ts";
 import { given } from "../../../base/shared/given.ts";
 import { ASK_AGAIN_MS } from "../../../safety/fence/room.ts";
-import { type EventWhen, isEvent, type Look, promptWith } from "./events.ts";
+import { type EventWhen, isEvent, promptWith } from "./events.ts";
 import { type Found, Offline } from "./found.ts";
 import { checkWhen, nextDue } from "./next.ts";
+import { quietPrompt, settle } from "./quiet.ts";
+import type { ScheduleRunner } from "./runner.ts";
 import {
   addRun,
   addSkip,
@@ -30,36 +30,6 @@ import {
 } from "./runs.ts";
 import { scheduleProvenance } from "./sender.ts";
 import { ScheduleFile, type Stored, shown } from "./stored.ts";
-
-/** What a schedule needs of Core to run: kept small so tests can stand in for the host. */
-export type ScheduleRunner = {
-  /** Whether a run that has waited since then may start now, by the memory that is left. */
-  admits?(since: number, where: Schedule["where"]): boolean;
-  /** Whether a run still works in its conversation, or what it handed out there does. */
-  works?(conversationId: number, run: ScheduleRun): boolean;
-  /**
-   * Sends the prompt to a conversation as a follow-up, `from` the schedule: it waits if a run is going. Throws if there
-   * is none.
-   */
-  send(
-    conversationId: number,
-    text: string,
-    from: Provenance,
-  ): Promise<{ queued: boolean }>;
-  /** Starts a fresh conversation, in a section or on its own, with the prompt as its first message, `from` the schedule. */
-  start(
-    sectionId: string | undefined,
-    text: string,
-    title: string | undefined,
-    from: Provenance,
-  ): Promise<{ conversationId: number }>;
-  /** Looks for what an event rule waits for. */
-  look: Look;
-  /** Tells the owner, once, that a schedule keeps failing. */
-  failing(item: Schedule): Promise<void>;
-  /** Tells the owner that a schedule came to its end and is off. */
-  over(item: Schedule): Promise<void>;
-};
 
 export class ScheduleError extends RequestError {}
 
@@ -183,6 +153,7 @@ export class Scheduler {
       enabled,
       createdAt: now,
       ...given({ seen, studio, ends }),
+      ...(input.quiet === true ? { quiet: true } : {}),
     };
     this.#setNext(item, now);
     this.#items.push(item);
@@ -230,6 +201,8 @@ export class Scheduler {
     if (patch.prompt !== undefined) item.prompt = patch.prompt;
     if (patch.where !== undefined) item.where = patch.where;
     if (patch.missed !== undefined) item.missed = patch.missed;
+    if (patch.quiet === true) item.quiet = true;
+    else if (patch.quiet === false) delete item.quiet;
     if (patch.enabled !== undefined) item.enabled = patch.enabled;
     if (patch.when !== undefined) {
       item.when = patch.when;
@@ -285,16 +258,36 @@ export class Scheduler {
       else {
         item.lastStatus = "failed";
         item.lastError = error;
-        await this.#failed(item);
+        await this.#failed(item, true);
       }
     }
     if (its.length > 0) await this.#save();
   }
 
-  /** Counts a failure, and tells the owner once per row of them. */
-  async #failed(item: Stored): Promise<void> {
+  /**
+   * An answer ended in a conversation: `text` is what it says, or undefined when it failed or was stopped. Returns
+   * whether it is a quiet run's and there is nothing for the owner.
+   */
+  answered(conversationId: number, text: string | undefined): boolean {
+    const its = settle(this.#items, conversationId, text);
+    if (its.length === 0) return false;
+    const warn = (error: unknown) =>
+      this.#log.warn("could not keep what a schedule found", { error });
+    for (const { item, nothing } of its)
+      if (!nothing && text !== undefined)
+        void this.#runner.found(shown(item), conversationId, text).catch(warn);
+    void this.#save().catch(warn);
+    return its.every(({ nothing }) => nothing);
+  }
+
+  /**
+   * Counts a failure, and tells the owner once per row of them. A quiet one that did not even start is told of at once:
+   * its silence would say that there is nothing.
+   */
+  async #failed(item: Stored, started = false): Promise<void> {
     item.failures = (item.failures ?? 0) + 1;
-    if (item.failures === TELL_AFTER) await this.#tell(item);
+    const after = item.quiet === true && !started ? 1 : TELL_AFTER;
+    if (item.failures === after) await this.#tell(item);
   }
 
   async #tell(item: Stored): Promise<void> {
@@ -543,12 +536,17 @@ export class Scheduler {
         manual && isEvent(item.when)
           ? (await this.#runner.look(item.when)).slice(0, 1)
           : news;
-      const prompt = promptWith(item.prompt, item.when, found);
+      const prompt = quietPrompt(
+        item,
+        promptWith(item.prompt, item.when, found),
+      );
+      const quiet = item.quiet === true;
       if (item.where.kind === "conversation") {
         const sent = await this.#runner.send(
           item.where.conversationId,
           prompt,
           from,
+          quiet,
         );
         item.lastStatus = sent.queued ? "queued" : "started";
         ranIn = item.where.conversationId;
@@ -558,6 +556,7 @@ export class Scheduler {
           prompt,
           item.title,
           from,
+          quiet,
         );
         item.lastStatus = "started";
         ranIn = conversationId;
@@ -575,6 +574,7 @@ export class Scheduler {
       status: item.lastStatus ?? "started",
       ...given({ error: item.lastError, conversationId: ranIn }),
       ...(manual ? { manual: true } : {}),
+      ...(item.quiet && ranIn !== undefined ? { open: true } : {}),
     });
     if (manual) return;
     if (item.ends !== undefined) item.ran = (item.ran ?? 0) + 1;

@@ -14,7 +14,7 @@ import {
 import { test } from "vitest";
 import { until } from "../../testing/helpers.ts";
 import { scriptedCore } from "../../testing/scripted-core.ts";
-import { isQuiet, requestOf } from "./answer-news.ts";
+import { reports, requestOf, waits } from "./answer-news.ts";
 
 let id = 0;
 const text = { text: "", length: 0, truncated: false };
@@ -43,28 +43,39 @@ test("an answer works on the newest request, not on what is told about it", () =
       asked("agent", "worker_report"),
       answered(30),
     ]),
-    { byOwner: true, byAgent: false, at: 20 },
+    { by: "owner", at: 20 },
   );
 });
 
 test("work that still runs holds back only the answers about it", () => {
-  const request = { byOwner: true, byAgent: false, at: 20 };
-  assert.equal(isQuiet({}, request, []), false);
-  assert.equal(isQuiet({}, request, [25]), true);
+  const request = { by: "owner", at: 20 } as const;
+  assert.equal(waits(request, []), false);
+  assert.equal(waits(request, [25]), true);
   // The owner asked something else while older work runs.
-  assert.equal(isQuiet({}, request, [15]), false);
+  assert.equal(waits(request, [15]), false);
 });
 
 test("a worker and a Lead that report are quiet, unless the owner wrote to them", () => {
-  const byAgent = { byOwner: false, byAgent: true, at: 0 };
-  const byOwner = { byOwner: true, byAgent: false, at: 0 };
-  assert.equal(isQuiet({ workerOf: 1 }, byAgent, []), true);
-  assert.equal(isQuiet({ workerOf: 1 }, undefined, []), true);
-  assert.equal(isQuiet({ workerOf: 1 }, byOwner, []), false);
-  assert.equal(isQuiet({ coordinatorOf: "p" }, byAgent, []), true);
-  assert.equal(isQuiet({ coordinatorOf: "p" }, byOwner, []), false);
-  // Athena sent work to a conversation of its own, which reports to nobody.
-  assert.equal(isQuiet({}, byAgent, []), false);
+  const byAgent = { by: "agent", at: 0 } as const;
+  const byOwner = { by: "owner", at: 0 } as const;
+  assert.equal(reports({ workerOf: 1 }, byAgent, 1), true);
+  assert.equal(reports({ workerOf: 1 }, undefined, 1), true);
+  assert.equal(reports({ workerOf: 1 }, byOwner, 1), false);
+  assert.equal(reports({ coordinatorOf: "p" }, byAgent, 1), true);
+  assert.equal(reports({ coordinatorOf: "p" }, byOwner, 1), false);
+  // A conversation outside every project that Athena, here 1, gave work to.
+  assert.equal(reports({ delegatedBy: 1 }, byAgent, 1), true);
+  assert.equal(reports({ delegatedBy: 1 }, byOwner, 1), false);
+  assert.equal(reports({ delegatedBy: 2 }, byAgent, 1), false);
+  assert.equal(reports({ delegatedBy: 1, sectionId: "s" }, byAgent, 1), false);
+  assert.equal(reports({}, byAgent, 1), false);
+});
+
+test("what a specialist finds at a set time goes to Athena, and what others find to the owner", () => {
+  const bySchedule = { by: "schedule", at: 0 } as const;
+  assert.equal(reports({ delegatedBy: 1, agent: "mail" }, bySchedule, 1), true);
+  assert.equal(reports({ delegatedBy: 1 }, bySchedule, 1), false);
+  assert.equal(reports({ agent: "mail" }, bySchedule, 1), false);
 });
 
 test("work through Athena, a Lead and a worker is news once, when it is done", async () => {

@@ -1,6 +1,7 @@
 // What each answer came to: written down when it ends, for the Activity page and the usage, with what it spent meanwhile.
 import type { ConversationInfo, Usage } from "@workstation/protocol";
 import { MESSAGE_TASK } from "../../agent/tools/agent/tasks.ts";
+import { foundNothing } from "../../base/shared/nothing-new.ts";
 import type { ActivityLog } from "../../base/storage/activity-log.ts";
 import { type ConversationId, UsageDoc } from "../../models/engine/durable.ts";
 import {
@@ -11,7 +12,7 @@ import {
 import { context, HostPart } from "../host/part.ts";
 import { inWords, type RunFailure } from "../runs/failures.ts";
 import { titleOf } from "../workspace/workspace.ts";
-import { isQuiet, requestOf } from "./answer-news.ts";
+import { isSpecialist, reports, requestOf, waits } from "./answer-news.ts";
 import { answersIn, oneLine } from "./ended-answers.ts";
 
 type Spent = { total: Usage; models: Record<string, Usage> };
@@ -27,6 +28,9 @@ export class AnswerLog extends HostPart {
     number,
     NonNullable<ConversationInfo["lastAnswer"]>
   >();
+
+  /** Told what an answer says, or undefined for one that failed; says whether a schedule found nothing with it. */
+  onAnswered: (id: number, text: string | undefined) => boolean = () => false;
 
   /** A conversation started to work. */
   began(id: number): void {
@@ -52,6 +56,16 @@ export class AnswerLog extends HostPart {
     return toUsage(usage) ?? NOTHING;
   }
 
+  /** Whether one conversation has work from another that is not done. */
+  #handed(id: number, by: number): boolean {
+    return (this.store.state.work ?? []).some(
+      (row) =>
+        row.conversationId === id &&
+        row.requestedBy === by &&
+        (row.state === "queued" || row.state === "running"),
+    );
+  }
+
   /** When each piece of work that a conversation handed out and that still runs began. */
   handedOut(id: number): number[] {
     const { tasks, unfinished } = this.host.runs;
@@ -62,7 +76,13 @@ export class AnswerLog extends HostPart {
         )
         .map((task) => task.since ?? Date.now()),
       ...this.store.state.conversations
-        .filter((item) => item.delegatedBy === id && unfinished.has(item.id))
+        .filter(
+          (item) =>
+            item.delegatedBy === id &&
+            unfinished.has(item.id) &&
+            // A specialist's look at a set time was not handed out.
+            (!isSpecialist(item, id) || this.#handed(item.id, id)),
+        )
         .map((item) => item.updatedAt),
       ...(this.env.claude?.code.behind(id) ?? [])
         .filter((helper) => helper.agent)
@@ -108,15 +128,26 @@ export class AnswerLog extends HostPart {
         last !== undefined &&
         last.at >= (since ?? 0)
       ) {
+        const text = last.text ?? "";
+        const request = requestOf(items);
+        const athena = this.store.coordinatorId;
+        // One that waits for others says what a schedule found only with its last answer.
+        const waiting = waits(request, this.handedOut(id));
+        const quiet = waiting || reports(stored, request, athena);
+        const none = !waiting && this.onAnswered(id, text);
+        const nothing =
+          // The owner may have asked something there meanwhile, and that is for them.
+          request?.by === "schedule" &&
+          (none ||
+            (!waiting && isSpecialist(stored, athena) && foundNothing(text)));
         this.#last.set(id, {
-          at: last.at,
-          text: last.text ?? "",
-          ...(isQuiet(stored, requestOf(items), this.handedOut(id))
-            ? { quiet: true }
-            : {}),
+          ...{ at: last.at, text },
+          ...(quiet || nothing ? { quiet: true } : {}),
+          ...(nothing ? { nothing } : {}),
         });
         this.store.publish();
       }
+      if (failure !== undefined) this.onAnswered(id, undefined);
       if (log === undefined) return;
       // Nothing was written, such as a summary of older messages: not an answer.
       if (last === undefined && failure === undefined) return;

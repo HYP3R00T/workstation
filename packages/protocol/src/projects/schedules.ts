@@ -94,6 +94,8 @@ export const CreateSchedule = z.object({
   missed: ScheduleMissed.optional(),
   /** Default never. Left out for one that runs once. */
   ends: ScheduleEnds.optional(),
+  /** Tells the owner only when there is something: when the answer says more than that there is nothing new. */
+  quiet: z.boolean().optional(),
   enabled: z.boolean().optional(),
 });
 
@@ -108,6 +110,7 @@ export const UpdateSchedule = z.object({
   missed: ScheduleMissed.optional(),
   /** Another end counts its runs anew; null takes it away. */
   ends: ScheduleEnds.nullable().optional(),
+  quiet: z.boolean().optional(),
   enabled: z.boolean().optional(),
 });
 
@@ -127,6 +130,10 @@ export const ScheduleRun = z.object({
   skipped: z.string().optional(),
   /** How many were left out in a row, when more than one; `at` is the last. */
   times: z.number().int().optional(),
+  /** A quiet one whose answer has not said yet whether there is something. */
+  open: z.boolean().optional(),
+  /** A quiet one that found nothing. */
+  nothing: z.boolean().optional(),
 });
 
 export type ScheduleRun = z.infer<typeof ScheduleRun>;
@@ -143,6 +150,8 @@ export const Schedule = z.object({
   ran: z.number().int().optional(),
   /** Why it switched itself off at its end, until it is switched on again. */
   ended: z.string().optional(),
+  /** Tells the owner only when there is something. */
+  quiet: z.boolean().optional(),
   enabled: z.boolean(),
   createdAt: z.number(),
   /** The next run, or none for one that is off, finished or starts on an event. */

@@ -1,16 +1,20 @@
 // Whether a finished answer is news for the owner. One piece of work can take the answers of Athena, a Lead and several
 // workers, and only the last of them says what was done: the others are quiet.
-import type { Item } from "@workstation/protocol";
+import type { Item, WakeReason } from "@workstation/protocol";
 import type { StoredConversation } from "../workspace/workspace.ts";
 
 /** What wakes an agent about work it has already, and asks nothing new of it. */
 const ABOUT_WORK = new Set(["worker_report", "worker_message", "notice"]);
 
+const ASKED_BY: Partial<Record<WakeReason, Request["by"]>> = {
+  owner_message: "owner",
+  delegation: "agent",
+  schedule: "schedule",
+};
+
 type Request = {
-  /** The owner asked, so the answer is for them. */
-  byOwner: boolean;
-  /** Another agent asked. */
-  byAgent: boolean;
+  /** Who asked. */
+  by: "owner" | "agent" | "schedule" | "other";
   /** When the work on it began, in milliseconds since the epoch. */
   at: number;
 };
@@ -31,25 +35,47 @@ export function requestOf(items: readonly Item[]): Request | undefined {
     .slice(index)
     .find((next) => next.kind === "assistant" && next.workStartedAt);
   return {
-    byOwner: wake === "owner_message",
-    byAgent: wake === "delegation",
+    by: ASKED_BY[wake] ?? "other",
     at: (first?.kind === "assistant" ? first.workStartedAt : undefined) ?? 0,
   };
 }
 
-/**
- * Whether the owner need not hear of an answer: the agent that asked for it is told and goes on from there, or work
- * handed out for the same request still runs. `handedOut` is when each piece that still runs began.
- */
-export function isQuiet(
-  conversation: Pick<StoredConversation, "workerOf" | "coordinatorOf">,
+type Reporter = Pick<
+  StoredConversation,
+  "workerOf" | "coordinatorOf" | "sectionId" | "delegatedBy" | "agent"
+>;
+
+/** Whether it is a specialist of `athena`: an agent with a lasting conversation outside every project. */
+export const isSpecialist = (
+  conversation: Reporter,
+  athena: number | undefined,
+): boolean =>
+  conversation.agent !== undefined &&
+  conversation.workerOf === undefined &&
+  conversation.sectionId === undefined &&
+  conversation.delegatedBy !== undefined &&
+  conversation.delegatedBy === athena;
+
+/** Whether the owner need not hear of an answer because the agent that asked for it is told, and goes on from there. */
+export function reports(
+  conversation: Reporter,
+  request: Request | undefined,
+  athena: number | undefined,
+): boolean {
+  if (conversation.workerOf !== undefined) return request?.by !== "owner";
+  if (request?.by === "schedule") return isSpecialist(conversation, athena);
+  // Core tells Athena how the work of a Lead, or of a conversation outside every project, ended.
+  return (
+    request?.by === "agent" &&
+    (conversation.coordinatorOf !== undefined ||
+      (conversation.sectionId === undefined &&
+        conversation.delegatedBy !== undefined &&
+        conversation.delegatedBy === athena))
+  );
+}
+
+/** Whether work handed out for the same request still runs. `handedOut` is when each piece that still runs began. */
+export const waits = (
   request: Request | undefined,
   handedOut: readonly number[],
-): boolean {
-  const reports =
-    conversation.workerOf !== undefined
-      ? request?.byOwner !== true
-      : // Core tells Athena how a Lead's work ended. A conversation of its own reports to nobody.
-        conversation.coordinatorOf !== undefined && request?.byAgent === true;
-  return reports || handedOut.some((since) => since >= (request?.at ?? 0));
-}
+): boolean => handedOut.some((since) => since >= (request?.at ?? 0));
