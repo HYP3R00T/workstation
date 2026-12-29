@@ -26,8 +26,9 @@ export type Guard = {
   ): string | undefined;
   /** Whether this is a helper whose file has it start others, and the step does. */
   leads(helper: string, tool: string): boolean;
-  /** Why a step of one of Claude Code's own helpers may not run, as the owner's hooks say. */
+  /** Why a step of one of Claude Code's own helpers may not run, as its file and the owner's hooks say. */
   helperStep(
+    helper: string,
     tool: string,
     input: Record<string, unknown>,
   ): Promise<string | undefined>;
@@ -122,7 +123,10 @@ export function guardFor(
     leads: (helper, tool) =>
       tool === "agent" &&
       start.agents.agents[helper]?.tools?.includes("Agent") === true,
-    helperStep: async (tool, input) => {
+    helperStep: async (helper, tool, input) => {
+      const services = start.agents.services?.[helper];
+      if (services !== undefined && !mayUse(services, tool))
+        return notInItsFile(tool);
       const as = shownAs(tool, input);
       return as === undefined
         ? undefined

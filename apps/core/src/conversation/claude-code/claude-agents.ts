@@ -1,9 +1,13 @@
 // The agents switched on for a conversation, as Claude Code starts them: the same files a child on pi is cast from.
 import { agentIntro } from "../../agent/agents/be.ts";
 import { narrowTools, ruledOut } from "../../agent/agents/tools.ts";
-import { agentDefs } from "../../agent/agents/use.ts";
+import { agentDefs, agentFolder } from "../../agent/agents/use.ts";
 import { AGENT_TOOL } from "../../agent/tools/agent/tool.ts";
 import { given } from "../../base/shared/given.ts";
+import {
+  type Services,
+  servicesOf,
+} from "../../models/claude-code/connections/services.ts";
 import type {
   HelperAgent,
   HelperAgents,
@@ -25,9 +29,6 @@ import {
   type StoredConversation,
   workerDraft,
 } from "../workspace/workspace.ts";
-
-/** A tool of one of Claude Code's own MCP servers, which an agent's file may name. */
-const THEIRS = /^mcp__(?!ws__)/;
 
 /** The tools a helper of this conversation may use: the same as a worker's on pi. */
 export function helperToolsOf(
@@ -84,14 +85,24 @@ export async function claudeAgents(
     .map(({ name }) => ({ name }));
   const agents: Record<string, HelperAgent> = {};
   const unable: Record<string, string> = {};
+  const services: Record<string, Services> = {};
+  const known = (name: string) => env.tools.has(name);
   for (const def of defs.toSorted((a, b) => a.name.localeCompare(b.name))) {
-    const listed = def.tools?.filter((name) => !THEIRS.test(name));
-    const theirs = def.tools?.filter((name) => THEIRS.test(name)) ?? [];
-    const never = ruledOut(def.disallowedTools, env.tools.groupTools);
+    const said = servicesOf(def, known);
+    const theirs = said.only ?? [];
+    const ours = (
+      names: readonly string[] | undefined,
+      not: Services["never"],
+    ) => names?.filter((name) => !not.includes(name.trim()));
+    const listed = ours(def.tools, theirs);
+    const never = ruledOut(
+      ours(def.disallowedTools, said.never),
+      env.tools.groupTools,
+    );
     const { tools, problems } = narrowTools(
       listed,
       listed === undefined ? has : [...has, ...leading],
-      (name) => env.tools.has(name),
+      known,
     );
     const own = tools.filter(({ name }) => !never.has(name));
     const missing = problems.map(({ name }) => name);
@@ -106,11 +117,12 @@ export async function claudeAgents(
       def.effort &&
       agentDefs.effort(id, model, def.effort as ModelThinkingLevel);
     const runsOn = found ?? models[0];
+    services[def.name] = said;
     agents[def.name] = {
       description: def.description.replace(/\s+/g, " ").trim(),
       prompt: [
         toldTo(host, workerDraft(stored), agentIntro(def)),
-        ...(await host.skills.textsOf(id, def.skills)),
+        ...(await host.skills.textsOf(id, def.skills, agentFolder(def))),
         HELPER_TOOLS,
         ...(def.tools !== undefined &&
         own.some(({ name }) => name === AGENT_TOOL)
@@ -129,7 +141,9 @@ export async function claudeAgents(
             ? undefined
             : [...toolsFor(new Set(own.map(({ name }) => name))), ...theirs],
         disallowedTools:
-          never.size === 0 ? undefined : newNames(new Set(), never),
+          never.size + said.never.length === 0
+            ? undefined
+            : [...newNames(new Set(), never), ...said.never],
         effort:
           level && level !== "off" && runsOn !== undefined
             ? effortOf(runsOn, { reasoning: level })
@@ -138,5 +152,5 @@ export async function claudeAgents(
       }),
     };
   }
-  return { agents, unable };
+  return { agents, unable, services };
 }

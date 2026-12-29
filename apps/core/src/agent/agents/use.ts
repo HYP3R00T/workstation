@@ -68,8 +68,8 @@ export type AgentDefs = {
   ) => ModelThinkingLevel;
   /** What the owner chose for helpers, as provider/model; empty for their parent's. */
   usual: () => string;
-  /** The whole text of the skills an agent's file starts it with. */
-  skillTexts: (id: number, names?: readonly string[]) => Promise<string[]>;
+  /** The whole text of the skills a helper starts with: those its file names, and its own. */
+  skillTexts: (id: number, def: AgentDef) => Promise<string[]>;
   /** What the tool catalog knows: the tools of a group, and which of some tools are declared to the model. */
   catalog: Pick<ToolCatalog, "groupTools" | "declared">;
 };
@@ -194,7 +194,7 @@ export async function castAgent(
       : {
           role: [
             agentIntro(def),
-            ...(await agentDefs.skillTexts(parentId, def.skills)),
+            ...(await agentDefs.skillTexts(parentId, def)),
           ].join("\n\n"),
         }),
     ...given({

@@ -38,6 +38,8 @@ const AGENTS = {
   narrow: "tools: read, mcp__mail__search",
   barred: "disallowedTools: mcp__mail__send",
   open: "",
+  // Claude Code gives a helper with no list all there is, and is told what to take away.
+  helping: "disallowedTools: mcp__mail__send",
 };
 
 beforeAll(async () => {
@@ -177,6 +179,30 @@ test("a tool of a service that a file rules out is refused", async () => {
 
 test("an agent whose file says nothing of tools has every service that is on", async () => {
   assert.deepEqual((await reach("open")).let, [SEARCH, SEND, CHAT]);
+});
+
+test("a helper is held to its file for services as the agent of a conversation is", async () => {
+  const { id } = (
+    await request<{ id: number }>("POST", "/api/conversations", {})
+  ).body;
+  const helps = (tool: string) =>
+    `NAT Agent ${JSON.stringify({ subagent_type: "helping", prompt: `NAT ${tool} {}` })}`;
+  await send(
+    core.url,
+    cookie,
+    randomUUID(),
+    [helps(SEND), helps(SEARCH)].join("\n"),
+    id,
+  );
+  const said = await until(async () => {
+    const answers = (await allItems(core.url, cookie, 100, id)).flatMap(
+      (item) => (item.kind === "toolResult" ? [item.output.text] : []),
+    );
+    return answers.length === 2 ? answers : undefined;
+  });
+  const refused = said.filter((text) => /agent file does not let/.test(text));
+  assert.equal(refused.length, 1);
+  assert.match(refused[0] ?? "", /mcp__mail__send/);
 });
 
 test("a person reads which tools of a service they are asked about", () => {

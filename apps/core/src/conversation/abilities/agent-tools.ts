@@ -1,6 +1,10 @@
 // What the `agent` tool gets from the conversations: which agents one may start, and what each runs with.
 import { resolveAgents, switchedOn } from "../../agent/agents/switches.ts";
-import { type AgentDefs, agentDefs } from "../../agent/agents/use.ts";
+import {
+  type AgentDefs,
+  agentDefs,
+  agentFolder,
+} from "../../agent/agents/use.ts";
 import type { ConversationHost } from "../host.ts";
 import {
   folderFor,
@@ -47,7 +51,8 @@ export function connectAgents(host: ConversationHost): void {
         tools,
       };
     },
-    skillTexts: (id, names) => host.skills.textsOf(id, names),
+    skillTexts: (id, def) =>
+      host.skills.textsOf(id, def.skills, agentFolder(def)),
     lookup: async (id) => {
       const stored = host.store.find(id);
       if (stored === undefined) return [];

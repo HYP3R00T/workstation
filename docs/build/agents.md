@@ -60,7 +60,7 @@ Give the agent a folder of its own, and what you put beside its file is for it a
 
 > Give the secretary a tool that lists my inbox. Nobody else needs it.
 
-It has these when a conversation is this agent, as a specialist's is. A helper that works on the side does not. A tool or connection there needs your yes first, like any other.
+It has all of these when a conversation is this agent, as a specialist's is. A helper that works on the side has its skills, but not yet its connections and tools. A tool or connection there needs your yes first, like any other.
 
 ## Who starts a new conversation
 
