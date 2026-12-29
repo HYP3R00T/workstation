@@ -4,13 +4,14 @@ description: Who does what, so that you know whom to ask.
 order: 2
 ---
 
-## Three roles
+## Who is who
 
 | Who | Looks after | Talk to them for |
 | --- | --- | --- |
 | **Athena** | Everything, above all projects | Anything: what to do next, why something fails, reminders, ideas, new projects |
 | **A Lead** | One project | Any work in that project |
 | **A worker** | One task | More detail on the task it is doing |
+| **A specialist** | One area, such as mail and calendar | What it saw there. Only if you have one |
 
 Athena and the Leads hand work on and never wait for it, so they always have time for you. Each worker has a conversation of its own. You can open it, read along and write in it.
 
@@ -24,6 +25,16 @@ You do not have to choose. Tell Athena anything and it goes to the right place. 
 - **She brings things up.** A date that comes close, a contradiction in your notes, and now and then an idea: when you do the same by hand again, she offers a schedule, a skill or a studio for it. She builds none of it before your yes, and a no is remembered.
 
 Too much or too little of it? Tell her, and she keeps to that.
+
+## A team of specialists
+
+Some things need somebody who looks every day and remembers what was there yesterday. For those Athena can start a specialist: an agent with one area, a name and times at which it looks. It reports to her, and she tells you what matters. When it finds nothing, you hear nothing.
+
+> I keep missing things in my mail. Can you do something about that?
+
+She suggests one herself when the same thing keeps coming back and nobody looks after it. A card shows what it watches, when it looks and what it may use, and it starts with your yes. To end it, tell her. Its conversation is kept.
+
+Each has only what its area needs, also [skills, tools and connections of its own](../build/agents.md#what-only-this-agent-has). Every look uses some of your plan, so a few good ones do better than many.
 
 ## What they know
 

@@ -62,6 +62,14 @@ export function briefing(
       title: string;
       answer: StudioAnswer;
     }[];
+    /** Athena's specialists (workers/specialists.ts). */
+    specialists?: readonly {
+      id: number;
+      name: string;
+      /** When it looks by itself, and last did. */
+      looks?: string | undefined;
+      last?: number | undefined;
+    }[];
     /** The owner's tasks and parked ideas, for Athena. */
     tasks?: readonly TaskItem[];
     now?: number;
@@ -109,6 +117,15 @@ export function briefing(
           : ` Folder: ${project.folders[0]}.`;
       return `- ${project.name} [${project.id}]: ${state}.${folder}${status}`;
     });
+
+  if ((options.specialists ?? []).length > 0)
+    lines.push(
+      "Your specialists (admin_delegate, agent):",
+      ...(options.specialists ?? []).map(
+        ({ id, name, looks, last }) =>
+          `- ${name} [conversation:${id}]${looks === undefined ? "" : `: looks ${oneLine(looks, 60)}${last === undefined ? "" : `, last ${age(last, now)} ago`}`}`,
+      ),
+    );
 
   const running = workspace.conversations
     .filter(

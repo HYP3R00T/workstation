@@ -1,0 +1,103 @@
+import assert from "node:assert/strict";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { Item } from "@workstation/protocol";
+import { test } from "vitest";
+import { scheduling } from "../../agent/builtins/lent.ts";
+import { allItems, until } from "../../testing/helpers.ts";
+import {
+  type ScriptedCore,
+  scriptedCore,
+} from "../../testing/scripted-core.ts";
+
+const FILE = `---
+name: ledger
+description: Keeps an eye on the bills.
+tools: read
+---
+
+You look at the bills.
+`;
+
+async function withLedger(
+  run: (s: ScriptedCore, athena: number) => Promise<void>,
+) {
+  const s = await scriptedCore({ adminMode: "full" });
+  try {
+    const space = await s.workspace();
+    const agents = join(s.core.home.root, "user", "Workstation", "agents");
+    await mkdir(agents, { recursive: true });
+    await writeFile(join(agents, "ledger.md"), FILE);
+    await run(s, space.coordinator);
+  } finally {
+    await s.close();
+  }
+}
+
+/** What reports reached Athena, the newest last. */
+const reports = async (s: ScriptedCore, athena: number) =>
+  (await allItems(s.core.url, s.cookie, 100, athena)).flatMap((item: Item) =>
+    item.kind === "note" && item.projectUpdate !== undefined
+      ? [item.projectUpdate]
+      : [],
+  );
+
+/** Athena hands the ledger work whose answer is `words`; gives the conversation it went to. */
+async function hand(s: ScriptedCore, athena: number, words: string) {
+  // Said as a plain call, as the stub model answers "reply with" anywhere else in a message at once.
+  await s.request("POST", `/api/conversations/${athena}/messages`, {
+    clientId: crypto.randomUUID(),
+    text: `call the tool admin_delegate ${JSON.stringify({ agent: "ledger", prompt: `reply with: ${words}` })}`,
+  });
+  return (await reported(s, athena, words)).conversationId;
+}
+
+const reported = (s: ScriptedCore, athena: number, words: string) =>
+  until(
+    async () =>
+      (await reports(s, athena)).find(({ summary }) => summary.includes(words)),
+    8000,
+    `a report with "${words}"`,
+  );
+
+test("Athena hands work to a specialist by name, in one lasting conversation, and hears what came of it", () =>
+  withLedger(async (s, athena) => {
+    const first = await hand(s, athena, "The water bill is paid.");
+    const second = await hand(s, athena, "The rent went up.");
+    assert.equal(first, second);
+    for (const { project, outcome } of await reports(s, athena))
+      assert.deepEqual([project, outcome], ["Ledger", "done"]);
+    const found = (await s.workspace()).conversations.filter(
+      ({ title }) => title === "Ledger",
+    );
+    assert.equal(found.length, 1);
+  }));
+
+test("a look that finds something wakes Athena, and one that finds nothing does not", () =>
+  withLedger(async (s, athena) => {
+    const id = await hand(s, athena, "Ready.");
+    const look = async (prompt: string) => {
+      const before = (await allItems(s.core.url, s.cookie, 100, id)).length;
+      const item = await scheduling.scheduler?.create({
+        prompt,
+        when: { kind: "once", at: Date.now() + 86_400_000 },
+        where: { kind: "conversation", conversationId: id },
+      });
+      assert.ok(item);
+      await scheduling.scheduler?.runNow(item.id);
+      await until(
+        async () => {
+          const items = await allItems(s.core.url, s.cookie, 100, id);
+          return (
+            items.length >= before + 2 && items.at(-1)?.kind === "assistant"
+          );
+        },
+        8000,
+        "the look",
+      );
+    };
+    await look("reply with: Nothing new.");
+    await look("reply with: A bill is due on Friday.");
+    await reported(s, athena, "due on Friday");
+    assert.equal((await reports(s, athena)).length, 2);
+  }));

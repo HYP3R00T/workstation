@@ -38,6 +38,7 @@ import type { Answers } from "../usage/answers.ts";
 import type { SpendingLimits } from "../usage/spending.ts";
 import type { UsageTotals } from "../usage/usage.ts";
 import type { Handoffs } from "../workers/handoffs.ts";
+import type { Specialists } from "../workers/specialists.ts";
 import type { StudioWork } from "../workers/studio-work.ts";
 import type { Subagents } from "../workers/subagents.ts";
 import type { WorkLedger } from "../workers/work-ledger.ts";
@@ -62,6 +63,7 @@ export type HostParts = {
   readonly coordinators: Coordinators;
   readonly work: WorkLedger;
   readonly handoffs: Handoffs;
+  readonly specialists: Specialists;
   readonly studioWork: StudioWork;
   readonly questions: Questions;
   readonly inbox: Inbox;

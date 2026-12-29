@@ -115,6 +115,11 @@ export class Runs extends HostPart {
     for (const [id, failure] of found) {
       if (!stopped.includes(id)) continue;
       void this.host.answerLog.ended(id, failure, before.get(id)?.since);
+      void this.host.specialists.ended(id, failure).catch((error) =>
+        this.env.log.warn("could not tell Athena what a specialist found", {
+          error,
+        }),
+      );
       void this.host.studioWork.ended(id, failure).catch((error) =>
         this.env.log.warn("could not keep how a studio's work ended", {
           error,

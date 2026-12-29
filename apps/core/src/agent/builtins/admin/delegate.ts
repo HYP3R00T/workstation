@@ -20,9 +20,9 @@ export const adminDelegate = adminTool({
   globalOnly: true,
   label: "Delegate",
   summary:
-    "Hand project work to its coordinator, or send standalone work to a conversation.",
+    "Hand project work to its coordinator, a specialist's work to that specialist, and anything else to a conversation of its own.",
   description:
-    "Hand project work to that project's coordinator, which decides how to handle it. Name the project when the work belongs to one. For work outside all projects, name an existing standalone conversation or leave both destinations out to create one. Only for the global coordinator.",
+    "Hand project work to that project's coordinator, which decides how to handle it. Name the project when the work belongs to one. Name the agent when the work is one of your specialists'. For other work outside all projects, name an existing standalone conversation or leave the destinations out to create one. The result comes back to you as a report when it ends. Only for the global coordinator.",
   parameters: obj({
     prompt: str({
       description: "Clear task or message for the delegated conversation.",
@@ -31,6 +31,12 @@ export const adminDelegate = adminTool({
       str({
         description:
           "Project id or name when the work belongs to an existing project.",
+      }),
+    ),
+    agent: opt(
+      str({
+        description:
+          "A specialist's name: the work goes to its one lasting conversation, which knows what it did before.",
       }),
     ),
     conversationId: opt(
@@ -75,30 +81,36 @@ export const adminDelegate = adminTool({
       );
     }
 
-    if (referenced !== undefined) {
-      await ops.host.messages.send(
-        referenced.id,
-        { clientId: crypto.randomUUID(), text: prompt },
-        from,
-      );
-      return `Sent to conversation "${referenced.title}" [conversation:${referenced.id}].`;
-    }
-
+    const agent = args.agent?.trim();
+    if (agent && referenced !== undefined)
+      throw new Error("Give agent or conversationId, not both.");
     const title = args.title?.trim();
-    const created = await ops.host.conversations.createConversation(
-      {
-        ...(title ? { title } : {}),
-        message: { clientId: crypto.randomUUID(), text: prompt },
-      },
-      from,
+    const to =
+      referenced ??
+      (agent
+        ? await ops.host.specialists.open(agent, from)
+        : await ops.host.conversations.createConversation(
+            title ? { title } : {},
+            from,
+          ));
+    const handoff = await api.memo(
+      "standalone-delegation-message",
+      crypto.randomUUID(),
+      context,
+    );
+    await ops.host.messages.send(
+      to.id,
+      { clientId: handoff, text: prompt },
+      { ...from, handoff },
     );
     const row = await ops.host.work.recordWork({
       title: prompt,
       owner: "worker",
-      conversationId: created.id,
+      conversationId: to.id,
       requestedBy: w.caller,
+      handoff,
     });
-    return `Delegated to new conversation "${created.title}" [conversation:${created.id}] as [work:${row.id}].`;
+    return `Delegated to ${agent ? `your specialist ${agent}` : referenced === undefined ? "a new conversation" : `conversation "${referenced.title}"`} [conversation:${to.id}] as [work:${row.id}]. Its report wakes you here when it ends.`;
   },
 });
 
