@@ -1,6 +1,6 @@
 {
   "name": "@workstation/web",
-  "version": "0.2.0-dev.14",
+  "version": "0.2.0-dev.15",
   "private": true,
   "description": "Web UI, a static SPA served by Core",
   "license": "MIT",
