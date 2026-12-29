@@ -21,6 +21,9 @@
       "@/*": ["./src/*"],
       "@workstation/protocol": ["../../packages/protocol/src/index.ts"],
       "@workstation/protocol/names": ["../../packages/protocol/src/names.ts"],
+      "@workstation/protocol/connect-link": [
+        "../../packages/protocol/src/access/connect-link.ts"
+      ],
       "zod": ["./node_modules/zod"]
     }
   },

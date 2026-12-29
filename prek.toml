@@ -12,7 +12,8 @@ hooks = [
   { id = "destroyed-symlinks", stages = ["pre-commit"] },
   { id = "detect-private-key", stages = ["pre-commit"] },
   { id = "mixed-line-ending", args = ["--fix=lf"], stages = ["pre-commit"] },
-  { id = "trailing-whitespace", args = ["--markdown-linebreak-ext=md"], stages = ["pre-commit"] },
+  # A patch ends its empty lines with a space, and does not fit without them.
+  { id = "trailing-whitespace", args = ["--markdown-linebreak-ext=md"], exclude = '\.patch$', stages = ["pre-commit"] },
   { id = "end-of-file-fixer", stages = ["pre-commit"] },
 ]
 
