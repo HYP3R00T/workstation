@@ -13,7 +13,12 @@ import { fenced, fenceState } from "../../safety/fence/fence.ts";
 
 const run = promisify(execFile);
 
-export type Checkout = { path: string; branch: string };
+export type Checkout = {
+  path: string;
+  branch: string;
+  /** What was brought to it and run there (prepare.ts), in words for who works there. */
+  ready?: string | undefined;
+};
 
 /** Where the dev branch is checked out. `owners`: in the project's own folder, where the owner works too. */
 export type Dev = Checkout & { owners?: true };
@@ -200,12 +205,23 @@ export function checkoutNote(checkout: Checkout): string {
   if (checkout.branch !== DEV_BRANCH)
     return [
       `You work in a git worktree of your own at ${checkout.path}, on the branch ${checkout.branch}, made from ${DEV_BRANCH}. Make every change there: other agents work in the project's other worktrees at the same time, and the owner in its folder.`,
-      "It has only what git tracks, so install what you need before running checks.",
+      ...(checkout.ready === undefined
+        ? [
+            "It has only what git tracks, so install what you need before running checks.",
+          ]
+        : ["Besides what git tracks it has this:", checkout.ready]),
       `Commit your changes on ${checkout.branch} before you finish and leave nothing uncommitted. When you report, Core merges the branch into ${DEV_BRANCH}; do not merge it there yourself. Asked to settle a conflict, merge ${DEV_BRANCH} into your branch, resolve it and commit.`,
     ].join(" ");
   return [
     `You work in the project's dev worktree at ${checkout.path}, on the branch ${checkout.branch}. Make every change there, never in the project's own folder, which the owner and the running app use. Other agents take turns in it after you.`,
-    "It has only what git tracks: uncommitted changes in the project's folder are not in it, and neither are installed dependencies or build output, so install what you need before running checks.",
+    ...(checkout.ready === undefined
+      ? [
+          "It has only what git tracks: uncommitted changes in the project's folder are not in it, and neither are installed dependencies or build output, so install what you need before running checks.",
+        ]
+      : [
+          "Uncommitted changes in the project's folder are not in it. Besides what git tracks it has this:",
+          checkout.ready,
+        ]),
     `Commit your changes on ${checkout.branch} before you finish, leave nothing uncommitted, and name the branch under Changed. The owner merges it into the main branch when they choose.`,
   ].join(" ");
 }

@@ -52,6 +52,8 @@ When a worker says that it committed, pushed or tested something, Workstation lo
 
 Workers of a project can have copies of the repository of their own, so that they do not get in each other's way. Their work is brought together on the branch `dev` when they finish. Switch on **Dev worktree** and then **Several at once** in the project's settings. You see both switches while agents run on pi.
 
+Such a copy has only what git tracks. Under **New worktrees** you name files that git ignores, such as `.env`, and one command, such as `pnpm install`. Both are done in each copy before a worker starts there, so that it need not find out for itself what is missing. Only you can set them.
+
 Three workers answer at the same time, and the rest wait their turn. While agents run on pi you can choose another number in **Preferences, Conversations**.
 
 ## How far Athena may go

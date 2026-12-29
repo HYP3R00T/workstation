@@ -70,7 +70,14 @@ export const ConversationInfo = z.object({
   /** A worker whose last report left questions for the agent that started it, until it is sent more work. */
   asking: z.boolean().optional(),
   /** The dev worktree and branch a worker works in, when its project has Dev worktree on. */
-  checkout: z.object({ path: z.string(), branch: z.string() }).optional(),
+  checkout: z
+    .object({
+      path: z.string(),
+      branch: z.string(),
+      /** What was brought to it and run there when it was new. */
+      ready: z.string().optional(),
+    })
+    .optional(),
   /**
    * A conversation outside every project: its own folder under the Workstation folder, with `outputs/` and `scratch/`.
    * `DELETE /api/conversations/:id?files=1` removes it with the conversation.
