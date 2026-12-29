@@ -155,7 +155,10 @@ A phone connects with one QR code. It holds a link, `https://workstation.hyperoo
 
 `apps/android` is a small app in React Native with Expo, in Android's own Material 3. It has what is needed away from the computer: the projects and what needs the owner, conversations with their questions, and the studios, which it shows as Workstation's page. Settings, terminals and Home's widgets stay on the computer.
 
-- It signs in as a browser does: `POST /api/sign-in-asks`, six digits to compare, and Allow on the computer. The cookie and the page key are the app's own, and are not in the phone's backups.
+- It connects with the QR code (`src/lib/links.ts`), scanned in the app or opened as a link by the camera. A link from outside the app is asked about first. An address that is typed signs in as a browser does: `POST /api/sign-in-asks`, six digits to compare, and Allow on the computer. The cookie and the page key are the app's own, and are not in the phone's backups.
+- It takes the home network when the computer is there and Tailscale otherwise (`ways.ts` decides, `way.ts` does it): when it opens, when a network comes or goes, and when the line breaks. The home network has a head start of 1.5 seconds. The sign-in goes along as a cookie for the other address, and a message that got no answer goes out again there. A studio's page that is open keeps its address while that answers.
+- What needs Android itself is in a module of its own, `modules/computer`: which certificate counts, the cookies, news of the networks, the search for the computer at home, and Google's scanner. That scanner runs outside the app, so the app has no permission for the camera.
+- `react-native-webview` has a patch (`patches`), so that a studio's page may show the computer's own certificate. A new version of it needs the patch again: `pnpm patch` there.
 - One live line, `GET /api/events`, carries everything, and is closed while the app is not on screen.
 - It gives Workstation's page in a studio its page key, and never the studio's own frames.
 - It says so when Core speaks another `protocol`.

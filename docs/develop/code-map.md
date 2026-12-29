@@ -270,6 +270,8 @@ How it works with Core is in [Parts](parts.md#a-desktop-app).
 | `src/app/`        | The screens, one file each. A file's path is the screen's address                              |
 | `src/components/` | Pieces the screens draw, such as rows, faces, sheets and questions                             |
 | `src/lib/`        | What is not drawn. `server.ts` sends requests to Core, and `line.ts` keeps the live line to it |
+| `modules/`        | What needs Android itself, in Kotlin: certificates, cookies, networks and the scanner          |
+| `patches/`        | Changes to packages of others, made with `pnpm patch`                                          |
 | `e2e/`            | The end-to-end test: the app in an emulator against a scripted Core                            |
 
 It is a pnpm workspace of its own, with its own lockfile, and takes only `packages/protocol` from the others ([The Android app](parts.md#the-android-app)).

@@ -199,6 +199,8 @@ By Tailscale:
 On the home network others may be there too, so:
 
 - **Everything is encrypted.** The phone has the pin of this computer's key from the QR code, so another computer cannot stand in for it. A browser on another computer has no pin, and warns once that it does not know the certificate: whoever is on the network at that moment could stand in between. Tailscale has no such gap.
+- **The app takes that one key at home and no other.** It never trusts a certificate just because it is there, and the pin counts for the computer's own home addresses only. A studio's page follows the same rule. When the router gives the computer another address, the app looks for it by the pin, and sends the sign-in only to the one that has the key.
+- **A link cannot connect a phone by itself.** The app asks first when a link opens it, and says which computer it would leave.
 - **Only this network's devices get a word in.** A connection from an address that is not private, or that came by another network of the computer's, is dropped before anything is read. A request has to name one of the computer's own addresses there, so no web page elsewhere can be led to it by its name (DNS rebinding).
 - **A neighbour cannot get in the owner's way.** Attempts are counted for each device by itself, and connections too. Asking with digits works only while the page Connect a device is open, so nobody fills the owner's window with requests.
 - **The key stays with Core,** in `~/.workstation/core`, which no agent reads.

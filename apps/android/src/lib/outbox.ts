@@ -1,7 +1,7 @@
 // Messages on their way to Core. Each has an ID of its own, and Core runs none twice, so one can be sent again safely.
 import { randomUUID } from "expo-crypto";
 import type { Chat } from "./chat";
-import { request } from "./server";
+import { origin, request, server } from "./server";
 import { createStore } from "./store";
 
 export type Outgoing = {
@@ -11,6 +11,8 @@ export type Outgoing = {
   state: "sending" | "sent" | "failed" | "asks";
   /** Why it failed, or what a hook wants to know first. */
   why?: string;
+  /** It never got an answer, so the way to the computer may be what failed. */
+  unanswered?: boolean;
 };
 
 export const outbox = createStore<readonly Outgoing[]>([]);
@@ -24,19 +26,33 @@ const change = (clientId: string, to: Partial<Outgoing>) =>
 
 async function post(item: Outgoing, confirmed: boolean): Promise<void> {
   const { conversationId, clientId, text } = item;
-  change(clientId, { state: "sending" });
+  const at = origin.get();
+  change(clientId, { state: "sending", unanswered: false });
   const answer = await request(
     "POST",
     `/api/conversations/${conversationId}/messages`,
     { clientId, text, ...(confirmed ? { confirmed } : {}) },
   );
   if (answer.ok) change(clientId, { state: "sent" });
+  else if (answer.status === 0 && origin.get() !== at)
+    // The app went on at another address meanwhile.
+    await post(item, confirmed);
   else
     change(clientId, {
+      unanswered: answer.status === 0,
       state: answer.status === 428 ? "asks" : "failed",
       why: answer.problem,
     });
 }
+
+// What got no answer at the old address goes out again at the new one. Core runs none twice.
+origin.listen(() => {
+  // What was meant for one computer never goes to another.
+  if (server.get() === undefined) return outbox.set([]);
+  for (const item of outbox.get())
+    if (item.state === "failed" && item.unanswered === true)
+      void post(item, false);
+});
 
 export function send(conversationId: number, text: string): void {
   const item: Outgoing = {

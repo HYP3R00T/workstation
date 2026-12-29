@@ -17,6 +17,8 @@ Your computer does the work. The phone shows it, and lets you answer.
 
 3. Press **Show the code** and scan it with the app.
 
+Your phone's camera reads the code too, and opens the app. No code at hand, but Tailscale on both? Choose **Type the address instead** in the app and compare the six digits.
+
 In a terminal, `workstation phone` does the same and shows the code there. Because a program could run it too, the phone then waits until you press **Allow** in Workstation on the computer.
 
 A code works once, for five minutes. Whoever scans it can do what you can, answers on cards included, so show it only to your own phone.

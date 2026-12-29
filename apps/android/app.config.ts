@@ -40,6 +40,22 @@ const config: ExpoConfig = {
       "android.permission.READ_EXTERNAL_STORAGE",
       "android.permission.WRITE_EXTERNAL_STORAGE",
       "android.permission.VIBRATE",
+      // Google's scanner has the camera, and not the app (modules/computer).
+      "android.permission.CAMERA",
+      "android.permission.RECORD_AUDIO",
+    ],
+    // The link in the QR code. Android believes the website about it: website/public/.well-known/assetlinks.json.
+    intentFilters: [
+      {
+        action: "VIEW",
+        autoVerify: true,
+        category: ["BROWSABLE", "DEFAULT"],
+        data: ["/connect", "/connect/"].map((path) => ({
+          scheme: "https",
+          host: "workstation.hyperoot.dev",
+          path,
+        })),
+      },
     ],
   },
   web: { output: "single" },
