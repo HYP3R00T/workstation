@@ -10,14 +10,31 @@ import {
   SetTools,
   UpdateProject,
   UpdateSection,
+  type UsedFolder,
 } from "@workstation/protocol";
+import { otherPrograms } from "../../agent/builtins/kernel.ts";
 import { projectLogo } from "../../computer/files/project-logo.ts";
+import { usedFolders } from "../../computer/other-programs/folders.ts";
 import { changed } from "../../conversation/runs/recording.ts";
 import { signedInAs } from "../../safety/auth/auth.ts";
 import { type Api, created } from "../router.ts";
 
+/** So far back a folder counts as one the owner works in. */
+const LATELY_MS = 30 * 24 * 3_600_000;
+
 export function projectsRoutes({ on, options }: Api): void {
   const { conversation } = options;
+  on("GET", "/api/used-folders", async (): Promise<UsedFolder[]> => {
+    const { env, store } = conversation;
+    const talks = await otherPrograms.library?.places(Date.now() - LATELY_MS);
+    return usedFolders(talks ?? [], {
+      home: env.skills.userHome,
+      taken: [
+        store.root(),
+        ...store.state.projects.flatMap(({ folders }) => folders),
+      ],
+    });
+  });
   on("GET", "/api/project-logos", async (): Promise<ProjectLogos> => {
     const found = await Promise.all(
       conversation.store.state.projects.map(async ({ id, folders }) => {

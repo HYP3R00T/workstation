@@ -257,6 +257,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
                   profile={workspace.profile}
                   nickname={workspace.personalization?.nickname}
                   providers={conversation.providers}
+                  projects={workspace.projects}
                 />
               ) : null}
               <CommandPalette

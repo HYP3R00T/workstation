@@ -5,6 +5,7 @@ import {
   PROJECT_ICONS,
   type Project,
   type ProjectColor,
+  type UsedFolder,
 } from "@workstation/protocol";
 import {
   Button,
@@ -28,6 +29,7 @@ import {
   ProjectIcon,
   useProjectColor,
 } from "@/components/ProjectIcon.tsx";
+import { useFetched } from "@/lib/use-fetched.ts";
 import { useFormDraft } from "@/state/drafts/drafts.ts";
 import { workspaceApi } from "@/state/workspace/workspace.ts";
 
@@ -75,6 +77,10 @@ export function ProjectDialog({
   );
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const used =
+    useFetched<UsedFolder[]>(
+      open && project === undefined ? "/api/used-folders" : undefined,
+    ).value ?? [];
   const [shown, setShown] = useState<{ open: boolean; project?: Project }>({
     open: false,
   });
@@ -146,7 +152,17 @@ export function ProjectDialog({
               ? { path, badges: ["Main"] }
               : path,
           )}
-          onAdd={(paths) => set({ folders: [...draft.folders, ...paths] })}
+          offers={
+            project === undefined && draft.folders.length === 0 ? used : []
+          }
+          onAdd={(paths) =>
+            set({
+              folders: [...draft.folders, ...paths],
+              ...(project === undefined && draft.name.trim() === ""
+                ? { name: paths[0]?.split("/").findLast(Boolean) ?? "" }
+                : {}),
+            })
+          }
           onRemove={(path) =>
             set({ folders: draft.folders.filter((item) => item !== path) })
           }

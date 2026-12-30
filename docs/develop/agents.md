@@ -113,6 +113,8 @@ The words are checked in code first (`conversation/learning/habit-checks.ts`). O
 
 The other programs' own variables for these folders count (`CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`). Only files of the known names are opened, and no links are followed, so sign-in files beside them stay closed. Nothing is copied or indexed: a search reads the files, newest first, for at most 20 seconds, and says how far back it came. Core keeps in memory only where things are: how a conversation began, where a chat is in an export, and when the owner last spoke in a conversation it read to the end. 600 MB in four programs take one to two seconds, and other work goes on meanwhile, as files are read a part at a time.
 
+`GET /api/used-folders` offers the folders of these conversations as projects, in setup and under New project (`folders.ts`). It goes by where they were held in the last 30 days, a worktree counting as its repository, and never by what was said. A folder that is no repository needs three conversations. Left out is what cannot be a project, is temporary or hidden, or belongs to a project already.
+
 `new` gives what is at least five seconds old, so that a line that another program is still writing is not passed over for a later one. A piece is measured as it is shown, and is never cut off, since what is missing from it would not come again.
 
 - **`list`**, **`search`** and **`read`** give places such as `codex:<id>:<line>`, with the time, the folder and who wrote it. A search looks in the owner's words alone unless `answers` is set.

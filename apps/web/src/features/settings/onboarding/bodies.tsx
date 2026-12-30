@@ -4,7 +4,9 @@ import type {
   AboutInfo,
   ClaudeCodeStatus,
   CoordinatorProfile,
+  Project,
   ProviderState,
+  UsedFolder,
 } from "@workstation/protocol";
 import {
   Button,
@@ -21,6 +23,7 @@ import {
   CheckIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  FolderIcon,
   FolderOpenIcon,
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
@@ -298,6 +301,68 @@ function ClaudeCodeRow({ on }: { on: boolean }) {
         }
       />
     </li>
+  );
+}
+
+/** Folders used with other programs lately, to make projects of. None is on by itself: agents may change what is in one. */
+export function ProjectsBody({
+  used,
+  projects,
+}: {
+  used: readonly UsedFolder[];
+  projects: readonly Project[];
+}) {
+  const [chosen, setChosen] = useState<readonly string[]>([]);
+  const [error, setError] = useState<string>();
+  const made = (path: string) =>
+    projects.some(({ folders }) => folders.includes(path));
+  useOnboardingStep({
+    ready: true,
+    save: async () => {
+      setError(undefined);
+      for (const { path, name } of used) {
+        if (!chosen.includes(path) || made(path)) continue;
+        const problem = await workspaceApi.createProject({
+          ...{ name, folders: [path], icon: "folder", color: "default" },
+        });
+        if (problem !== undefined) {
+          setError(`${name}: ${problem}`);
+          return false;
+        }
+        setChosen((before) => before.filter((one) => one !== path));
+      }
+    },
+  });
+  return (
+    <>
+      <ul aria-label="Folders" className="flex flex-col gap-1">
+        {used.map(({ path, name }) => (
+          <li
+            key={path}
+            className="flex min-h-12 items-center gap-3 rounded-lg bg-muted/50 px-3"
+          >
+            <FolderIcon className="size-4 shrink-0 text-muted-foreground" />
+            <span className="min-w-0 flex-1 truncate text-sm">
+              {name}
+              <span className="block truncate font-mono text-xs text-muted-foreground">
+                {path}
+              </span>
+            </span>
+            <Switch
+              aria-label={`Add ${name}`}
+              checked={made(path) || chosen.includes(path)}
+              disabled={made(path)}
+              onCheckedChange={(on) =>
+                setChosen((before) =>
+                  on ? [...before, path] : before.filter((one) => one !== path),
+                )
+              }
+            />
+          </li>
+        ))}
+      </ul>
+      <ErrorLine>{error}</ErrorLine>
+    </>
   );
 }
 
