@@ -55,6 +55,52 @@ export const BranchWork = RepositorySummary.pick({
 }).partial();
 export type BranchWork = z.infer<typeof BranchWork>;
 
+export const ListedBranch = z.object({
+  /** Its whole name in git, which says whether it is a remote's: `refs/heads/dev`. */
+  ref: z.string(),
+  name: z.string(),
+  /** Its last commit, in milliseconds since the epoch. */
+  at: z.number(),
+  /** The folder of another worktree that has it checked out: it cannot be switched to elsewhere. */
+  openIn: z.string().optional(),
+});
+export type ListedBranch = z.infer<typeof ListedBranch>;
+
+/** `GET /api/git/branches`, asked like `GET /api/git/branch`: the repository's worktrees and branches, newest first. */
+export const Branches = z.object({
+  worktrees: z.array(
+    z.object({
+      path: z.string(),
+      /** Absent on a detached HEAD, where `commit` stands for it. */
+      branch: z.string().optional(),
+      commit: z.string().optional(),
+      /** The one that was asked about. */
+      here: z.boolean().optional(),
+      /** The conversation that works there. */
+      conversation: z.number().int().optional(),
+    }),
+  ),
+  local: z.array(ListedBranch),
+  /** Those of remotes, as last fetched, without a local branch of that name. */
+  remote: z.array(ListedBranch),
+  /** The branch changes something, so there is something to review. */
+  changes: z.boolean(),
+});
+export type Branches = z.infer<typeof Branches>;
+
+/**
+ * `POST /api/git/switch`: checks out a branch of that list where a conversation, or a new one of the project, works.
+ * 409 with the reason when git cannot without losing something. 423 while an agent works there: `anyway` says that the
+ * owner wants it all the same.
+ */
+export const SwitchBranch = z.object({
+  conversation: z.number().int().optional(),
+  project: z.string().optional(),
+  ref: z.string().min(1).max(1000),
+  anyway: z.boolean().optional(),
+});
+export type SwitchBranch = z.infer<typeof SwitchBranch>;
+
 export const BranchFile = z.object({
   /** From the top of the repository. */
   path: z.string(),

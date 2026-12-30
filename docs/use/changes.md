@@ -26,9 +26,21 @@ Beside it stands what is not finished there, each only when there is some:
 - `↑2`, commits you have not pushed, and `↓1`, commits you have not pulled. Git knows about new ones only after a fetch;
 - your open pull request from this branch, with a mark when its checks run, passed or failed. Press it to open it on GitHub. This needs the GitHub CLI, signed in with `gh auth login`, and may be a minute or so behind.
 
+### Switch to another branch
+
+Press the branch in the status bar. The list that opens has the repository's worktrees, which are its copies in folders of their own, its branches with the current one first, and the branches of remotes that you have no copy of yet, each with how long ago its last commit was. With many of them there is a field to find one. The arrow keys and Enter work too.
+
+- Press a branch, and the folder of the conversation in view is switched to it. One of a remote becomes a branch of your own that follows it.
+- Press a worktree to go to the conversation that works in it. When none does, rest the pointer on its name to see where it is.
+- Review changes, when there are any, shows [what the branch changes](#review-a-branch).
+
+Work that is not committed is never lost. Changes that do not get in the way come along to the other branch. When they do, nothing is switched, and the list says which file it is about. The same goes for a branch that is open in another worktree, which git keeps in one place at a time, and for the workers' own copies, which stay on their branch. While an agent works in the folder, the list says so, and a second press switches all the same: the agent then goes on with the other branch's files.
+
+Only you can switch a branch here. Agents work with git in their own commands, as before.
+
 ## Review a branch
 
-A press on the branch in the status bar, or `/review` in a conversation, shows all that its branch changes. Write a comment on a line, and your comments go into the message box, ready to send to the agent.
+Review changes in the list that opens from the branch in the status bar, or `/review` in a conversation, shows all that its branch changes. Write a comment on a line, and your comments go into the message box, ready to send to the agent.
 
 ## How it got there
 
