@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0-dev.19
+
+### Patch Changes
+
+- 7709c17: Enter picks the highlighted skill, agent or file from the list over the message box again, instead of sending what you have typed so far.
+- 50ff2b7: The Android app scans the code with its own camera screen. It works without the internet and without anything from Google Play services, asks for the camera only when you press Scan the code, and says why when the camera does not open.
+
 ## 0.2.0-dev.18
 
 ### Minor Changes

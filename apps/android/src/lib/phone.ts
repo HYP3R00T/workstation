@@ -1,21 +1,22 @@
-// What the app asks of Android itself (modules/computer): whom to trust at home, the sign-in cookies, Google's scanner,
+// What the app asks of Android itself (modules/computer): whom to trust at home, the sign-in cookies, the camera,
 // and what goes on with the networks.
 import { requireNativeModule } from "expo";
+
+/** What Android says about a permission. */
+type Allowed = { granted: boolean; canAskAgain: boolean };
 
 type Native = {
   trust(pins: Record<string, string>): void;
   hasVpn(): boolean;
   cookiesAt(url: string): Promise<string>;
   setCookie(url: string, cookie: string): Promise<boolean>;
-  getScanner(): Promise<void>;
-  scan(): Promise<string | null>;
   find(pin: string): Promise<string | null>;
+  hasCamera(): Promise<Allowed>;
+  askForCamera(): Promise<Allowed>;
   addListener(event: "onNetwork", listener: () => void): { remove(): void };
-  addListener(
-    event: "onScanner",
-    listener: (at: { part: number }) => void,
-  ): { remove(): void };
 };
+
+export type Camera = "allowed" | "refused" | "blocked";
 
 const native = requireNativeModule<Native>("Computer");
 
@@ -27,18 +28,13 @@ export const phone = {
   setCookie: async (origin: string, cookie: string): Promise<void> => {
     await native.setCookie(origin, cookie);
   },
-  /** Has Google fetch its scanner, and says how much of it is here, from 0 to 1. Fails when Google cannot. */
-  getScanner: async (told: (part: number) => void): Promise<void> => {
-    const listening = native.addListener("onScanner", ({ part }) => told(part));
-    try {
-      await native.getScanner();
-    } finally {
-      listening.remove();
-    }
+  hasCamera: async (): Promise<boolean> => (await native.hasCamera()).granted,
+  /** Asks for the camera. "blocked" means that Android asks no more, and only its settings can allow it. */
+  askForCamera: async (): Promise<Camera> => {
+    const { granted, canAskAgain } = await native.askForCamera();
+    if (granted) return "allowed";
+    return canAskAgain ? "refused" : "blocked";
   },
-  /** What a QR code says; undefined when the person went back. Fails where Google's scanner is not there. */
-  scan: async (): Promise<string | undefined> =>
-    (await native.scan()) ?? undefined,
   /** Where the computer with this pin is on the network now, as `address:port`. */
   find: async (pin: string): Promise<string | undefined> =>
     (await native.find(pin)) ?? undefined,

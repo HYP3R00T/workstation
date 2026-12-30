@@ -15,7 +15,7 @@ Your computer does the work. The phone shows it, and lets you answer.
     - **Home network** is for the Wi-Fi your computer is on. Nothing has to be installed, and everything sent is encrypted. Everyone on that Wi-Fi can then reach the sign-in page, and nobody gets in without a code from you.
     - **Tailscale** works at home and away. Install [Tailscale](https://tailscale.com) on the computer and the phone, and sign in to the same account on both. The page tells you what is still missing.
 
-3. Press **Show the code** and scan it with the app.
+3. Press **Show the code**. In the app, press **Scan the code** and allow the camera. The app reads the code on your phone and keeps no picture.
 
 Your phone's camera app reads the code too, and opens the app once it is installed. No code at hand, but Tailscale on both? Choose **Type the address instead** in the app and compare the six digits.
 
@@ -37,7 +37,7 @@ At the home address the browser warns once that it does not know the certificate
 - **At home, nothing answers.** A firewall on the computer may be in the way. The page shows the command that lets your home network through. Some routers also keep devices on a guest Wi-Fi apart.
 - **Another VPN is on.** Some VPNs block the home network. Look for a setting such as "allow local network" in it.
 - **There is no page Connect a device.** Your Workstation is older than the app. [Update it](../start/install.md) first.
-- **The app cannot get its scanner.** Google fetches it the first time, which needs the internet.
+- **The app may not use the camera.** Allow it in the app's permissions in Android's settings, or point your phone's own camera app at the code.
 - **The computer sleeps.** It has to be awake to answer.
 
 > **Not for the internet.** Never use a tunnel that is open to everyone.

@@ -1,11 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.INTERNET" />
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-
-  <application>
-    <!-- Fetches the scanner when the app is installed, and not when it is first used. -->
-    <meta-data
-      android:name="com.google.mlkit.vision.DEPENDENCIES"
-      android:value="barcode_ui" />
-  </application>
+  <!-- To scan the QR code. A device without one can type the address. -->
+  <uses-permission android:name="android.permission.CAMERA" />
+  <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+  <uses-feature android:name="android.hardware.camera" android:required="false" />
 </manifest>

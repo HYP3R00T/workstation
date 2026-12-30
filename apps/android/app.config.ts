@@ -18,7 +18,7 @@ function codeOf(name: string): number {
 
 /**
  * Workstation Dev, for developing on a phone: an app of its own beside the released one, with data and sign-ins of its
- * own. It never opens the links of the QR code, which stay with the released app; its scanner reads the code.
+ * own. The QR code of Workstation Dev has its scheme, and the released app keeps the links of the website.
  */
 const dev = process.env.WORKSTATION_DEV === "1";
 
@@ -40,14 +40,13 @@ const config: ExpoConfig = {
     },
     // It keeps nothing a new phone could use: the sign-in is for this phone alone.
     allowBackup: false,
-    permissions: ["android.permission.INTERNET"],
+    // The camera is for the QR code alone, and asked for when the person wants to scan (src/components/Scan.tsx).
+    permissions: ["android.permission.INTERNET", "android.permission.CAMERA"],
     blockedPermissions: [
       "android.permission.SYSTEM_ALERT_WINDOW",
       "android.permission.READ_EXTERNAL_STORAGE",
       "android.permission.WRITE_EXTERNAL_STORAGE",
       "android.permission.VIBRATE",
-      // Google's scanner has the camera, and not the app (modules/computer).
-      "android.permission.CAMERA",
       "android.permission.RECORD_AUDIO",
     ],
     // The link in the QR code. Android believes the website about it: website/public/.well-known/assetlinks.json.
