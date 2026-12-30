@@ -4,8 +4,10 @@ import {
   AllowTool,
   ConnectService,
   OpenSkillPath,
+  OWNER_MESSAGE,
   SaveAgentDef,
   SetAgentRoots,
+  SetAgentSchedule,
   SetAgents,
   SetSkillRoots,
   SetSkills,
@@ -30,6 +32,12 @@ export function switchesRoutes({ on, options }: Api): void {
   on("PUT", "/api/agent-defs/switches", async (c) =>
     conversation.agents.setDefaultAgents(await c.body(SetAgents)),
   );
+  // The owner's own press is the yes that Athena asks for on a card.
+  on("PUT", "/api/agent-defs/schedule", async (c) => {
+    const { name, ...schedule } = await c.body(SetAgentSchedule);
+    const { id } = await conversation.team.start(name, OWNER_MESSAGE, schedule);
+    return { conversationId: id };
+  });
   on("PUT", "/api/agent-defs/roots", async (c) =>
     conversation.agents.setAgentRoots(await c.body(SetAgentRoots)),
   );

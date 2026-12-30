@@ -45,7 +45,7 @@ const PAGE_WORDS: Record<PreferenceTab, string> = {
     "plugin marketplace package bundle extension install claude code skills agents servers hooks",
   skills: "skill folders paths roots SKILL.md reusable instructions",
   agentdefs:
-    "agents subagents sub-agents personas persona voice tone avatar workers reviewers explorer egm .claude .agents definitions hash be ask built-in your own",
+    "agents subagents sub-agents personas persona role specialist team schedule voice tone avatar workers reviewers explorer egm .claude .agents definitions hash be ask built-in your own",
   mcp: "mcp server model context protocol service connection connections connector sign in tools gmail calendar drive github",
   hooks:
     "hook guard rule before after tool message automatic check stop ask command decision runs",

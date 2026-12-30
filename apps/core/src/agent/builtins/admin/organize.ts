@@ -18,7 +18,7 @@ import {
   renameItem,
 } from "./items.ts";
 import { updateProject } from "./project.ts";
-import { endSpecialist, hireSpecialist } from "./specialist.ts";
+import { endAgent, startAgent } from "./team.ts";
 import { adminTool, need } from "./tool.ts";
 
 export const adminOrganize = adminTool({
@@ -31,9 +31,9 @@ export const adminOrganize = adminTool({
   deferred: true,
   label: "Organize",
   summary:
-    "Create, rename, change and delete projects, sections and conversations, start and end Athena's specialists, and find, archive or delete old ones, asking before deleting.",
+    "Create, rename, change and delete projects, sections and conversations, start and end agents that work for Athena, and find, archive or delete old ones, asking before deleting.",
   description:
-    "Create, rename, update or delete a project, section or conversation, with ids from admin_list, and clean up old conversations. create: a project (only the global coordinator: `name` and `folder`, which the person says yes to on a card; optionally icon and color) or a section (`name`; the global coordinator also names the `project`). A specialist (only the global coordinator; first write its agent file as the skill workstation, team.md, says) is created with `name`, its agent's name, and, when it should look by itself, `looks` and `prompt`; the person says yes to it on a card. rename: `kind`, `id` and `name`. update: change a project's settings (name, icon, color, instructions, auto-compaction, status note) or, only for the global coordinator, its folders; a project coordinator sends Athena a brief update with `report` when work is finished or blocked. delete: `kind` and `id`; a section goes with its conversations, a project with its sections and conversations, and its folders are left alone; a specialist (`id` is its name) stops looking and its conversation is archived. It cannot be undone, so delete only what the person named; if what they said could mean several, list them and ask which. A project coordinator cannot delete its own project. Old conversations nobody touched for a while: always run list_old first and tell the owner how many there are (and which, when few). archive with their `ids` only when the owner asked to. Before delete with `ids`, ask the owner with ask_human, naming the count, and delete only on a yes (archived ones can be restored, deleted ones not). Coordinators and conversations still answering are never included.",
+    "Create, rename, update or delete a project, section or conversation, with ids from admin_list, and clean up old conversations. create: a project (only the global coordinator: `name` and `folder`, which the person says yes to on a card; optionally icon and color) or a section (`name`; the global coordinator also names the `project`). An agent (only the global coordinator) is started to work for you, with a lasting conversation: write its file first, as team.md of the skill workstation says, then create it with `name`, its name, and, when it should start by itself, `schedule` and `prompt`; the person says yes to it on a card. rename: `kind`, `id` and `name`. update: change a project's settings (name, icon, color, instructions, auto-compaction, status note) or, only for the global coordinator, its folders; a project coordinator sends Athena a brief update with `report` when work is finished or blocked. delete: `kind` and `id`; a section goes with its conversations, a project with its sections and conversations, and its folders are left alone; an agent (`id` is its name) stops working for you: its schedule goes, its conversation is archived and its file stays. It cannot be undone, so delete only what the person named; if what they said could mean several, list them and ask which. A project coordinator cannot delete its own project. Old conversations nobody touched for a while: always run list_old first and tell the owner how many there are (and which, when few). archive with their `ids` only when the owner asked to. Before delete with `ids`, ask the owner with ask_human, naming the count, and delete only on a yes (archived ones can be restored, deleted ones not). Coordinators and conversations still answering are never included.",
   parameters: obj({
     action: oneOf([
       "create",
@@ -44,21 +44,21 @@ export const adminOrganize = adminTool({
       "archive",
     ]),
     kind: opt(
-      oneOf(["conversation", "section", "project", "specialist"], {
+      oneOf(["conversation", "section", "project", "agent"], {
         description:
-          "create (a project, section or specialist), rename, delete: what it is.",
+          "create (a project, section or agent), rename, delete: what it is.",
       }),
     ),
-    looks: opt(
+    schedule: opt(
       str({
         description:
-          'create a specialist: when it looks at its area by itself, as a five-field cron rule in this computer\'s time, such as "0 8,13,18 * * *".',
+          'create an agent: when it starts by itself, as a five-field cron rule in this computer\'s time, such as "0 8,13,18 * * *".',
       }),
     ),
     prompt: opt(
       str({
         description:
-          "create a specialist: what it does at each look, in a sentence or two.",
+          "create an agent: what it does each time its schedule starts it, in a sentence or two.",
       }),
     ),
     id: opt(
@@ -165,12 +165,12 @@ export const adminOrganize = adminTool({
       return cleanUp({ ...args, action, olderThanDays: old() }, w, ops);
     }
     const kind = need(args.kind, "the kind");
-    if (kind === "specialist") {
+    if (kind === "agent") {
       if (action === "delete")
-        return endSpecialist(need(args.id ?? args.name, "its name"), w, ops);
+        return endAgent(need(args.id ?? args.name, "its name"), w, ops);
       if (action !== "create")
-        throw new Error("A specialist's name is in its agent file.");
-      return hireSpecialist(
+        throw new Error("An agent's name is in its file.");
+      return startAgent(
         { ...args, name: need(args.name, "its agent's name") },
         w,
         ops,

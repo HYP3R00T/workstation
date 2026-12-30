@@ -23,7 +23,7 @@ You look at the bills.
 async function start(s: ScriptedCore, athena: number, more: object = {}) {
   await s.request("POST", `/api/conversations/${athena}/messages`, {
     clientId: crypto.randomUUID(),
-    text: `admin admin_organize ${JSON.stringify({ action: "create", kind: "specialist", name: "ledger", ...more })}`,
+    text: `admin admin_organize ${JSON.stringify({ action: "create", kind: "agent", name: "ledger", ...more })}`,
   });
   const card = await until(async () =>
     (await s.workspace()).questions?.find((item) => item.state === "pending"),
@@ -37,7 +37,7 @@ async function start(s: ScriptedCore, athena: number, more: object = {}) {
       (item) =>
         item.kind === "toolResult" &&
         card.callId.startsWith(item.callId) &&
-        /one of your specialists/.test(item.output.text),
+        /works for you now/.test(item.output.text),
     ),
   );
   const ledger = await until(async () =>
@@ -120,7 +120,7 @@ const reported = (s: ScriptedCore, athena: number, words: string) =>
     `a report with "${words}"`,
   );
 
-test("Athena hands work to a specialist by name, in one lasting conversation, and hears what came of it", () =>
+test("Athena hands work to an agent by name, in one lasting conversation, and hears what came of it", () =>
   withLedger(async (s, athena) => {
     const first = await hand(s, athena, "The water bill is paid.");
     const second = await hand(s, athena, "The rent went up.");
@@ -172,7 +172,7 @@ test("a look that finds something wakes Athena, and one that finds nothing does 
     const again = await look("reply with: The rent is due.", true);
     await reported(s, athena, "The rent is due");
     assert.equal((await reports(s, athena)).length, 3);
-    // Beside what Athena is told, the owner gets nothing of the specialist's own: no alert, no unread mark, no item.
+    // Beside what Athena is told, the owner gets nothing of the agent's own: no alert, no unread mark, no item.
     for (const answer of [silent, found, again])
       assert.deepEqual([answer.quiet, answer.nothing], [true, true]);
     assert.deepEqual(
@@ -191,7 +191,7 @@ test("a look that finds something wakes Athena, and one that finds nothing does 
     assert.deepEqual([later.quiet, later.nothing], [true, true]);
   }));
 
-test("a specialist whose file is gone gets no tools, instead of all of them", () =>
+test("an agent on the team whose file is gone gets no tools, instead of all of them", () =>
   withLedger(async (s, athena) => {
     const id = await hand(s, athena, "Ready.");
     const agents = join(s.core.home.root, "user", "Workstation", "agents");
@@ -211,7 +211,7 @@ test("a specialist whose file is gone gets no tools, instead of all of them", ()
       if (item.kind === "toolResult") assert.equal(item.isError, true);
   }));
 
-test("a specialist starts only with the owner's yes, and its card names what starts on too", () =>
+test("an agent works for Athena only with the owner's yes, and its card names what starts on too", () =>
   withLedger(
     async (s, athena) => {
       const refused = await s.tool(athena, "admin_delegate", {
@@ -219,16 +219,16 @@ test("a specialist starts only with the owner's yes, and its card names what sta
         prompt: "The rent.",
       });
       assert.ok(refused.isError);
-      assert.match(refused.text, /not one of your specialists yet/);
+      assert.match(refused.text, /does not work for you yet/);
       const { card } = await start(s, athena);
       assert.match(card, /use only: read, bash\./);
     },
     { started: false, file: FILE.replace("read", "read\non: bash") },
   ));
 
-test("a specialist's looks end when it is started without any, and when it is archived", () =>
+test("an agent's schedule ends when it is started without any, and when it is archived", () =>
   withLedger(async (s, athena) => {
-    const looks = { looks: "0 8 * * *", prompt: "Look at the bills." };
+    const looks = { schedule: "0 8 * * *", prompt: "Look at the bills." };
     const { id } = await start(s, athena, looks);
     assert.equal(looksOf(id).length, 1);
     await start(s, athena);
@@ -237,6 +237,59 @@ test("a specialist's looks end when it is started without any, and when it is ar
     await s.request("PATCH", `/api/conversations/${id}`, { archived: true });
     await until(async () => looksOf(id).length === 0);
   }));
+
+test("the owner gives an agent a schedule without a card, and deleting the agent ends it", () =>
+  withLedger(
+    async (s, athena) => {
+      const set = (expression: string) =>
+        s.request<{ conversationId: number }>(
+          "PUT",
+          "/api/agent-defs/schedule",
+          {
+            name: "ledger",
+            prompt: "Look at the bills.",
+            when: { kind: "cron", expression },
+          },
+        );
+      const id = (await set("0 8 * * *")).body.conversationId;
+      assert.equal((await set("0 9 * * *")).body.conversationId, id);
+      const [schedule, ...others] = looksOf(id);
+      assert.deepEqual(others, []);
+      assert.match(
+        schedule?.prompt ?? "",
+        /^Look at the bills\.\n\n.*Nothing new/s,
+      );
+      assert.match(JSON.stringify(schedule?.when), /0 9 \* \* \*/);
+      // It is the same as one that Athena started: she can hand it work.
+      assert.equal(await hand(s, athena, "The rent went up."), id);
+
+      await s.request("DELETE", "/api/agent-defs?name=ledger");
+      const gone = (await s.workspace()).conversations.find(
+        (item) => item.id === id,
+      );
+      assert.equal(gone?.archived, true);
+      assert.equal(looksOf(id).length, 0);
+    },
+    { started: false },
+  ));
+
+test("an agent that only helps on the side gets no schedule", () =>
+  withLedger(
+    async (s) => {
+      const { status } = await s.request("PUT", "/api/agent-defs/schedule", {
+        name: "ledger",
+        prompt: "Look at the bills.",
+        when: { kind: "cron", expression: "0 8 * * *" },
+      });
+      assert.equal(status, 400);
+      assert.ok(
+        !(await s.workspace()).conversations.some(
+          ({ title }) => title === "Ledger",
+        ),
+      );
+    },
+    { started: false, file: FILE.replace("tools:", "mode: ask\ntools:") },
+  ));
 
 for (const [tools, reached] of [
   ["read, agent", false],

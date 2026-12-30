@@ -224,3 +224,20 @@ export const SendResult = z.object({
 });
 
 export type SendResult = z.infer<typeof SendResult>;
+
+/**
+ * Whether a conversation is that of an agent which works for Athena, whose conversation is `athena`: a lasting one
+ * outside every project, that she or the owner started. What its schedule finds goes to her.
+ */
+export const onTeam = (
+  item: Pick<
+    ConversationInfo,
+    "agent" | "delegatedBy" | "sectionId" | "workerOf"
+  >,
+  athena: number | undefined,
+): boolean =>
+  item.agent !== undefined &&
+  item.workerOf === undefined &&
+  item.sectionId === undefined &&
+  item.delegatedBy !== undefined &&
+  item.delegatedBy === athena;

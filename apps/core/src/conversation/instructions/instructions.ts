@@ -100,7 +100,7 @@ export class Instructions extends HostPart {
         ...(conversation.coordinatorOf === undefined
           ? {
               tasks: this.env.tasks.state().items,
-              specialists: this.host.specialists.shown(),
+              team: this.host.team.shown(),
             }
           : {
               studioWork: this.host.studioWork.endedIn(

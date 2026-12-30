@@ -98,7 +98,7 @@ export class RunConfig extends HostPart {
   /** Brings a conversation's stored agent in line with the workspace before it answers. */
   async prepare(conversation: Conversation): Promise<void> {
     // The notes are a file the owner may have edited since the last answer: the project's, or Athena's own. So are
-    // her persona and operating files, and a Lead's lead.md.
+    // her role and operating files, and a Lead's lead.md.
     if (conversation.id === this.store.coordinatorId)
       await this.host.coordinatorFiles.syncCoordinator();
     const leadOf = this.store.stored(

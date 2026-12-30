@@ -53,9 +53,9 @@ test("the preview is what a turn gets, part by part, and a draft changes only th
         .join("\n\n"),
       setup.instructions,
     );
-    const persona = now.segments.find((item) => item.level === "coordinator");
-    assert.match(persona?.path ?? "", /coordinator\/persona\.md$/);
-    assert.match(persona?.text ?? "", /Be brief\./);
+    const role = now.segments.find((item) => item.level === "coordinator");
+    assert.match(role?.path ?? "", /coordinator\/role\.md$/);
+    assert.match(role?.text ?? "", /Be brief\./);
     const profile = now.segments.find((item) => item.level === "profile");
     assert.match(profile?.path ?? "", /coordinator\/operating\.md$/);
     assert.match(now.message, /^<message from="owner"/);

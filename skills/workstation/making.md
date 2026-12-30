@@ -1,4 +1,4 @@
-# Making a skill, a persona or a tool
+# Making a skill, an agent or a tool
 
 Each is one file, written with `make`.
 
@@ -17,7 +17,7 @@ description: 'Write the weekly report. Use when asked for the report or on Frida
 
 The description is all an agent sees when it chooses, so name the moments to use it, in under 200 characters. Write the steps that are not obvious, and leave out what any agent knows. Scripts and longer notes go beside it in its folder.
 
-## Persona
+## Agent
 
 ```markdown
 ---
@@ -30,7 +30,7 @@ tools: read
 You check a text for ...
 ```
 
-`mode: ask` works on the side and reports back; without it `#proofreader` turns the conversation into it. `model`, `tools`, `skills` and `effort` are optional.
+`mode: ask` works on the side and reports back; without it `#proofreader` turns the conversation into it. `model`, `tools`, `skills` and `effort` are optional. To have it watch something and start by itself, read `team.md`.
 
 ## Tool
 
@@ -57,4 +57,4 @@ Then `test` it, with a wrong input too, and ask with `allow`. The person sees th
 
 ## After making
 
-Try it as it will be used: a tool with `test`, a skill or a persona by giving a helper a small task. Read what came out, mend it, and only then say it is ready.
+Try it as it will be used: a tool with `test`, a skill or an agent by giving a helper a small task. Read what came out, mend it, and only then say it is ready.

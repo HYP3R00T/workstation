@@ -82,7 +82,7 @@ export const BUILTINS: readonly BuiltinManifest[] = [
     id: "make",
     name: "Make",
     description:
-      "Lets an agent make skills, personas, tools and hooks, as files you can edit, and ask you to switch a hook on or off.",
+      "Lets an agent make skills, agents, tools and hooks, as files you can edit, and ask you to switch a hook on or off.",
     file: here("./make/tool.ts"),
     group: makeGroup,
   },

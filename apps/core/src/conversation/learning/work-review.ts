@@ -1,5 +1,5 @@
 // The review of past work: what the owner said and corrected and which calls keep failing go to the learning model, which
-// proposes changes to notes, skills, personas and instructions. It runs by itself only when the owner switched it on, and
+// proposes changes to notes, skills, agents and instructions. It runs by itself only when the owner switched it on, and
 // changes nothing: each proposal waits in the Inbox. Everything it may change is in the owner's own folder or Core's, never
 // in a project's, so nothing private can end up there. docs/develop/learning.md.
 import { join } from "node:path";
@@ -36,7 +36,7 @@ const MOST = 3;
 type Change = Pick<Proposal, "target" | "note" | "edit">;
 /** A text a review may change. */
 type Text = {
-  kind: "skill" | "persona" | "instructions";
+  kind: "skill" | "agent" | "instructions";
   name: string;
   target: string;
   text: string;
@@ -221,14 +221,14 @@ export class WorkReview extends HostPart {
     }
   }
 
-  /** What agents work by that is the owner's own: Athena's instructions, and their skills and personas. */
+  /** What agents work by that is the owner's own: Athena's instructions, and their skills and agents. */
   async #texts(): Promise<Text[]> {
     const root = this.store.root();
     const { coordinatorId, state } = this.store;
     const operating = coordinatorFile(root, "operating");
     const made = [
       ...(await this.host.making.list("skill", coordinatorId)),
-      ...(await this.host.making.list("persona", coordinatorId)),
+      ...(await this.host.making.list("agent", coordinatorId)),
     ];
     const all: Text[] = [
       {
@@ -240,7 +240,7 @@ export class WorkReview extends HostPart {
       ...made
         .filter(({ path }) => path.startsWith(`${root}/`))
         .map(({ kind, name, path, text }) => ({
-          kind: kind as "skill" | "persona",
+          kind: kind as "skill" | "agent",
           name,
           target: path,
           text,

@@ -1,4 +1,4 @@
-// What agents and the owner make as files: skills, personas and tools, each at the level it is for. Everywhere is the
+// What agents and the owner make as files: skills, agents and tools, each at the level it is for. Everywhere is the
 // owner's folder; a project's are in its `.agents`, a studio's in its own folder. docs/develop/agents.md, "Places".
 import { mkdir, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -28,7 +28,7 @@ import { readOpen } from "../../safety/fence/guard.ts";
 import { HostPart } from "../host/part.ts";
 import { projectOf } from "../workspace/workspace.ts";
 
-type MakeKind = "skill" | "persona" | "tool" | "server";
+type MakeKind = "skill" | "agent" | "tool" | "server";
 type MakeLevel = "everywhere" | "project" | "studio" | "agent";
 
 /** One of these files, as it is for one conversation. */
@@ -51,7 +51,7 @@ export type Made = {
 
 const FOLDERS: Record<MakeKind, Exclude<PlaceKind, "hooks">> = {
   skill: "skills",
-  persona: "agents",
+  agent: "agents",
   tool: "tools",
   server: "mcp",
 };
@@ -268,8 +268,8 @@ export class Making extends HostPart {
     const folder = this.#folder(conversation);
     if (agent !== undefined) {
       const base = await this.host.agents.folderOf(agent);
-      if (kind === "persona")
-        throw new WorkspaceError(400, "An agent has no personas of its own.");
+      if (kind === "agent")
+        throw new WorkspaceError(400, "An agent has no agents of its own.");
       if (base === undefined)
         throw new WorkspaceError(
           400,
@@ -434,6 +434,7 @@ export class Making extends HostPart {
       recursive: true,
     });
     await this.#changed(conversation);
+    if (made.kind === "agent") await this.host.team.fileGone(made.name);
   }
 
   #check(kind: MakeKind, name: string, text: string): void {

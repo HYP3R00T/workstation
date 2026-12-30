@@ -116,6 +116,19 @@ export const UpdateSchedule = z.object({
 
 export type UpdateSchedule = z.infer<typeof UpdateSchedule>;
 
+/**
+ * `PUT /api/agent-defs/schedule`: starts an agent for Athena, with a lasting conversation, and gives it this schedule in
+ * place of the one it had. What it finds goes to her.
+ */
+export const SetAgentSchedule = CreateSchedule.pick({
+  prompt: true,
+  when: true,
+  missed: true,
+  ends: true,
+}).extend({ name: z.string().min(1).max(64) });
+
+export type SetAgentSchedule = z.infer<typeof SetAgentSchedule>;
+
 /** One run of a schedule: on time, late, or from Run now (`manual`). */
 export const ScheduleRun = z.object({
   at: z.number(),

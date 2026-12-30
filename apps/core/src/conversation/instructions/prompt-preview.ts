@@ -61,7 +61,7 @@ export function layerSource(
     case "coordinator":
       return root === undefined
         ? { source: "Her instructions" }
-        : file(coordinatorFile(root, "persona"));
+        : file(coordinatorFile(root, "role"));
     case "profile": {
       if (name === "lead" && root !== undefined)
         return project === undefined

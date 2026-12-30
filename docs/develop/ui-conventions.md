@@ -130,7 +130,7 @@ At the top of the Projects list and in its title bar the coordinator has a face 
 - **Every movement answers something true**: the pointer in the list, a step of its work, a question for the owner, being opened. Nothing plays in a loop, so work that stands still looks it. The one movement of its own is a single blink a few seconds after the owner did something.
 - **At rest it costs nothing.** Only transforms move, each once, and no timer runs while nobody is there.
 - **The line under its name says what the face means** (`coordinator-mood.ts`), so nobody has to read a face. It sleeps when it has not been opened in this browser for a day and has no news.
-- **One short row of faces** (`FacePicker.tsx`) serves the coordinator, agents and the first run: one for each clearly different shape, picked with a click. A face is stored as its seed, a word that only the drawing reads: it is not a persona.
+- **One short row of faces** (`FacePicker.tsx`) serves the coordinator, agents and the first run: one for each clearly different shape, picked with a click. A face is stored as its seed, a word that only the drawing reads: it says nothing of how the agent is.
 - **It works with every face.** The parts are the style's own drawings (`face-parts.ts`), and a mood picks among them (`face-moods.ts`). DiceBear's own animations are endless loops, so they are not used.
 - With less motion asked for, by the system or in Appearance, the expression still changes and nothing moves.
 

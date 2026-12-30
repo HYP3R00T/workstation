@@ -103,12 +103,15 @@ function usePreview(form: FormState): {
 export function ScheduleDialog({
   open,
   schedule,
+  agent,
   workspace,
   onClose,
   onSave,
 }: {
   open: boolean;
   schedule?: Schedule;
+  /** The agent it is for: it then starts that one, which reports to Athena, so there is no place to choose. */
+  agent?: string;
   workspace: Workspace | undefined;
   onClose: () => void;
   onSave: (input: ScheduleRequest) => Promise<string | undefined>;
@@ -120,7 +123,7 @@ export function ScheduleDialog({
   );
   // Closed by accident, it opens as it was left; Cancel starts over.
   const [form, setForm, drop] = useFormDraft(
-    `schedule:${schedule?.id ?? ""}`,
+    `schedule:${schedule?.id ?? (agent === undefined ? "" : `agent:${agent}`)}`,
     start,
     schedule === undefined ? "" : JSON.stringify(start),
   );
@@ -158,29 +161,56 @@ export function ScheduleDialog({
         onClose();
       }}
       size="xl"
-      title={schedule === undefined ? "New schedule" : "Edit schedule"}
-      submitLabel={schedule === undefined ? "Create" : "Save"}
+      title={
+        agent !== undefined
+          ? `Schedule of ${agent}`
+          : schedule === undefined
+            ? "New schedule"
+            : "Edit schedule"
+      }
+      submitLabel={
+        schedule !== undefined
+          ? "Save"
+          : agent === undefined
+            ? "Create"
+            : "Start"
+      }
       busy={busy}
       submitDisabled={form.prompt.trim() === ""}
       {...(problem === undefined ? {} : { error: problem })}
       onSubmit={submit}
     >
       <div className="flex flex-col gap-3">
-        <Field label="Name" htmlFor="schedule-title">
-          <Input
-            id="schedule-title"
-            value={form.title}
-            placeholder="Optional"
-            onChange={(event) => set({ title: event.target.value })}
-          />
-        </Field>
-        <Field label="Prompt" htmlFor="schedule-prompt">
+        {agent !== undefined ? (
+          <p className="text-sm text-muted-foreground">
+            It works by itself, with only the tools and services its file names,
+            and remembers what it saw before. What it finds goes to{" "}
+            {workspace?.profile.name ?? "Athena"}, who tells you what matters.
+          </p>
+        ) : (
+          <Field label="Name" htmlFor="schedule-title">
+            <Input
+              id="schedule-title"
+              value={form.title}
+              placeholder="Optional"
+              onChange={(event) => set({ title: event.target.value })}
+            />
+          </Field>
+        )}
+        <Field
+          label={agent === undefined ? "Prompt" : "What it does each time"}
+          htmlFor="schedule-prompt"
+        >
           <Textarea
             id="schedule-prompt"
             rows={5}
             className="min-h-28 resize-y p-3 text-sm leading-relaxed"
             value={form.prompt}
-            placeholder="Sent exactly as typed. $skill and #agent work here too."
+            placeholder={
+              agent === undefined
+                ? "Sent exactly as typed. $skill and #agent work here too."
+                : "Look through the new mail for what needs an answer."
+            }
             onChange={(event) => set({ prompt: event.target.value })}
           />
         </Field>
@@ -432,67 +462,71 @@ export function ScheduleDialog({
         </Group>
       )}
 
-      <Group icon={<SendIcon />} title="Send to">
-        <Segments
-          label="Send to"
-          value={form.target}
-          options={[
-            {
-              value: "fresh",
-              label: "New conversation",
-              icon: <MessageSquarePlusIcon />,
-              hint: "A new conversation each run",
-            },
-            {
-              value: "conversation",
-              label: "Existing",
-              icon: <MessageSquareTextIcon />,
-              hint: "An existing conversation",
-            },
-          ]}
-          onChange={(target) => set({ target })}
-        />
-        {form.target === "conversation" ? (
-          <Field label="Conversation" htmlFor="schedule-conversation">
-            <Choose
-              id="schedule-conversation"
-              label="Conversation"
-              value={form.conversationId}
-              items={conversations}
-              placeholder="Choose a conversation"
-              onChange={(conversationId) => set({ conversationId })}
+      {agent !== undefined ? null : (
+        <>
+          <Group icon={<SendIcon />} title="Send to">
+            <Segments
+              label="Send to"
+              value={form.target}
+              options={[
+                {
+                  value: "fresh",
+                  label: "New conversation",
+                  icon: <MessageSquarePlusIcon />,
+                  hint: "A new conversation each run",
+                },
+                {
+                  value: "conversation",
+                  label: "Existing",
+                  icon: <MessageSquareTextIcon />,
+                  hint: "An existing conversation",
+                },
+              ]}
+              onChange={(target) => set({ target })}
             />
-          </Field>
-        ) : (
-          <Field label="Project and section" htmlFor="schedule-section">
-            <Choose
-              id="schedule-section"
-              label="Project and section"
-              value={form.sectionId}
-              items={sections}
-              onChange={(sectionId) => set({ sectionId })}
-            />
-          </Field>
-        )}
-      </Group>
+            {form.target === "conversation" ? (
+              <Field label="Conversation" htmlFor="schedule-conversation">
+                <Choose
+                  id="schedule-conversation"
+                  label="Conversation"
+                  value={form.conversationId}
+                  items={conversations}
+                  placeholder="Choose a conversation"
+                  onChange={(conversationId) => set({ conversationId })}
+                />
+              </Field>
+            ) : (
+              <Field label="Project and section" htmlFor="schedule-section">
+                <Choose
+                  id="schedule-section"
+                  label="Project and section"
+                  value={form.sectionId}
+                  items={sections}
+                  onChange={(sectionId) => set({ sectionId })}
+                />
+              </Field>
+            )}
+          </Group>
 
-      <div className="flex items-center gap-2 text-sm">
-        <BellOffIcon className="size-4 text-muted-foreground" />
-        <Label htmlFor="schedule-quiet" className="font-medium">
-          Only tell me when there is something
-        </Label>
-        <InfoTip label="About quiet runs">
-          A run that finds nothing new is only listed here, under its schedule.
-          What it finds, and every failure, reaches you.
-        </InfoTip>
-        <Switch
-          id="schedule-quiet"
-          size="sm"
-          className="ml-auto"
-          checked={form.quiet === true}
-          onCheckedChange={(quiet) => set({ quiet })}
-        />
-      </div>
+          <div className="flex items-center gap-2 text-sm">
+            <BellOffIcon className="size-4 text-muted-foreground" />
+            <Label htmlFor="schedule-quiet" className="font-medium">
+              Only tell me when there is something
+            </Label>
+            <InfoTip label="About quiet runs">
+              A run that finds nothing new is only listed here, under its
+              schedule. What it finds, and every failure, reaches you.
+            </InfoTip>
+            <Switch
+              id="schedule-quiet"
+              size="sm"
+              className="ml-auto"
+              checked={form.quiet === true}
+              onCheckedChange={(quiet) => set({ quiet })}
+            />
+          </div>
+        </>
+      )}
 
       {form.kind === "once" ? null : (
         <Group icon={<HistoryIcon />} title="If Core was off">

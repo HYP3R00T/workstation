@@ -1,5 +1,5 @@
 // Under Athena on Home: every project with what goes on in it, when it was last used and its studio, then
-// Athena's specialists and the conversations outside every project.
+// the agents that work for Athena and the conversations outside every project.
 import type {
   ConversationInfo,
   Project,
@@ -57,7 +57,7 @@ export function Projects({ workspace }: { workspace: Workspace }) {
   const loose = looseTalks(workspace)
     .filter((item) => item.archived !== true && item.sideOf === undefined)
     .sort((a, b) => b.updatedAt - a.updatedAt);
-  const specialists = team(workspace);
+  const members = team(workspace);
   const shown = all ? loose : loose.slice(0, MOST);
   return (
     <div className="mx-auto w-full max-w-3xl px-5 pb-8">
@@ -85,13 +85,13 @@ export function Projects({ workspace }: { workspace: Workspace }) {
           />
         ))}
       </ul>
-      {specialists.length === 0 ? null : (
+      {members.length === 0 ? null : (
         <>
           <h2 className="mt-5 mb-1 flex min-h-8 items-center pl-3 text-sm font-medium text-muted-foreground">
             Team
           </h2>
           <ul>
-            {specialists.map((item) => (
+            {members.map((item) => (
               <TalkRow
                 key={item.id}
                 talk={item}

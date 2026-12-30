@@ -202,6 +202,6 @@ export type SetActiveAgent = z.infer<typeof SetActiveAgent>;
 /** `POST /api/projects/:id/coordinator`: opens (making it the first time) the project's coordinator conversation. */
 export const OpenCoordinator = z.object({
   /** An agent whose voice it takes when it is made, by name. */
-  persona: z.string().optional(),
+  agent: z.string().optional(),
 });
 export type OpenCoordinator = z.infer<typeof OpenCoordinator>;

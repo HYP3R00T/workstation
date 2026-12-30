@@ -137,7 +137,9 @@ function pageFor(
     case "skills":
       return <SkillsPage />;
     case "agentdefs":
-      return <AgentsPage state={providers} onTab={onTab} />;
+      return (
+        <AgentsPage state={providers} workspace={workspace} onTab={onTab} />
+      );
     case "mcp":
       return <McpPage />;
     case "hooks":

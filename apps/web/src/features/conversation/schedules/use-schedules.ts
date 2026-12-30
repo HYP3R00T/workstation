@@ -4,6 +4,7 @@
 import type {
   CreateSchedule,
   Schedule,
+  SetAgentSchedule,
   UpdateSchedule,
 } from "@workstation/protocol";
 import { useCallback } from "react";
@@ -34,6 +35,18 @@ export function useSchedules() {
         ...input,
         ...(ends === null ? {} : { ends }),
       } satisfies CreateSchedule),
+    /** Starts an agent for Athena, by this schedule in place of the one it had. */
+    startAgent: (
+      name: string,
+      { prompt, when, missed, ends }: ScheduleRequest,
+    ) =>
+      act("PUT", "/api/agent-defs/schedule", {
+        name,
+        prompt,
+        when,
+        missed,
+        ...(ends === null ? {} : { ends }),
+      } satisfies SetAgentSchedule),
     update: (id: string, patch: UpdateSchedule) =>
       act("PATCH", `/api/schedules/${id}`, patch),
     remove: (id: string) => act("DELETE", `/api/schedules/${id}`),

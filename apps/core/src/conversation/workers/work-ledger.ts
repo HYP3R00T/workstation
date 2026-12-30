@@ -339,7 +339,7 @@ export class WorkLedger extends HostPart {
       report.text,
     );
     if (handoff !== undefined)
-      await this.host.specialists.tellAthena(conversationId, {
+      await this.host.team.tellAthena(conversationId, {
         key: handoff,
         task: row.title,
         text: report.text,

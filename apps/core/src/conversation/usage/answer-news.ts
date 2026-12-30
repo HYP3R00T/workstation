@@ -1,6 +1,6 @@
 // Whether a finished answer is news for the owner. One piece of work can take the answers of Athena, a Lead and several
 // workers, and only the last of them says what was done: the others are quiet.
-import type { Item, WakeReason } from "@workstation/protocol";
+import { type Item, onTeam, type WakeReason } from "@workstation/protocol";
 import type { StoredConversation } from "../workspace/workspace.ts";
 
 /** What wakes an agent about work it has already, and asks nothing new of it. */
@@ -63,17 +63,6 @@ type Reporter = Pick<
   "workerOf" | "coordinatorOf" | "sectionId" | "delegatedBy" | "agent"
 >;
 
-/** Whether it is a specialist of `athena`: an agent with a lasting conversation outside every project. */
-export const isSpecialist = (
-  conversation: Reporter,
-  athena: number | undefined,
-): boolean =>
-  conversation.agent !== undefined &&
-  conversation.workerOf === undefined &&
-  conversation.sectionId === undefined &&
-  conversation.delegatedBy !== undefined &&
-  conversation.delegatedBy === athena;
-
 /** Whether the owner need not hear of an answer because the agent that asked for it is told, and goes on from there. */
 export function reports(
   conversation: Reporter,
@@ -81,7 +70,7 @@ export function reports(
   athena: number | undefined,
 ): boolean {
   if (conversation.workerOf !== undefined) return request?.by !== "owner";
-  if (request?.by === "schedule") return isSpecialist(conversation, athena);
+  if (request?.by === "schedule") return onTeam(conversation, athena);
   // Core tells Athena how the work of a Lead, or of a conversation outside every project, ended.
   return (
     request?.by === "agent" &&

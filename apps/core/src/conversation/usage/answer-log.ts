@@ -1,5 +1,9 @@
 // What each answer came to: written down when it ends, for the Activity page and the usage, with what it spent meanwhile.
-import type { ConversationInfo, Usage } from "@workstation/protocol";
+import {
+  type ConversationInfo,
+  onTeam,
+  type Usage,
+} from "@workstation/protocol";
 import { MESSAGE_TASK } from "../../agent/tools/agent/tasks.ts";
 import type { ActivityLog } from "../../base/storage/activity-log.ts";
 import { type ConversationId, UsageDoc } from "../../models/engine/durable.ts";
@@ -11,7 +15,7 @@ import {
 import { context, HostPart } from "../host/part.ts";
 import { inWords, type RunFailure } from "../runs/failures.ts";
 import { titleOf } from "../workspace/workspace.ts";
-import { isSpecialist, reports, requestOf, waits } from "./answer-news.ts";
+import { reports, requestOf, waits } from "./answer-news.ts";
 import { answersIn, oneLine } from "./ended-answers.ts";
 
 type Spent = { total: Usage; models: Record<string, Usage> };
@@ -79,8 +83,8 @@ export class AnswerLog extends HostPart {
           (item) =>
             item.delegatedBy === id &&
             unfinished.has(item.id) &&
-            // A specialist's look at a set time was not handed out.
-            (!isSpecialist(item, id) || this.#handed(item.id, id)),
+            // What a schedule of Athena's team started was not handed out.
+            (!onTeam(item, id) || this.#handed(item.id, id)),
         )
         .map((item) => item.updatedAt),
       ...(this.env.claude?.code.behind(id) ?? [])
@@ -141,8 +145,8 @@ export class AnswerLog extends HostPart {
         const nothing =
           // The owner may have asked something there meanwhile, and that is for them.
           request?.by === "schedule" &&
-          // What a specialist found is Athena's to tell.
-          (none || (!waiting && isSpecialist(stored, athena)));
+          // What her team found is Athena's to tell.
+          (none || (!waiting && onTeam(stored, athena)));
         this.#last.set(id, {
           ...{ at: last.at, text },
           ...(quiet || nothing ? { quiet: true } : {}),

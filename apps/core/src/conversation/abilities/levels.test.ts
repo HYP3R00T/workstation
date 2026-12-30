@@ -1,4 +1,4 @@
-// One thing by the same name at every level: the nearest is the one, for skills, personas and hooks alike, and each can
+// One thing by the same name at every level: the nearest is the one, for skills, agents and hooks alike, and each can
 // be off everywhere and on in one project, or the other way round.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -59,7 +59,7 @@ const skills = async (id?: string) =>
       `/api/skills${id === undefined ? "" : `?project=${id}`}`,
     )
   ).body.skills;
-const personas = async (id?: string) =>
+const agents = async (id?: string) =>
   (
     await s.request<AgentDefCatalog>(
       "GET",
@@ -122,7 +122,7 @@ test("the nearest of a name is the one: project, then the owner's folder, then ~
   await write(join(near("skills"), "same/SKILL.md"), skill("One"));
   await write(join(near("agents"), "same.md"), skill("One"));
   await refresh();
-  for (const read of [skills, personas]) {
+  for (const read of [skills, agents]) {
     const inOne = await read(one.project.id);
     assert.equal(
       winner<(typeof inOne)[number]>(inOne)?.description,
@@ -145,7 +145,7 @@ test("off everywhere and on in one project, and the reverse", async () => {
   await refresh();
   for (const [kind, path, read] of [
     ["skills", "/api/skills", skills],
-    ["agents", "/api/agent-defs/switches", personas],
+    ["agents", "/api/agent-defs/switches", agents],
   ] as const) {
     const on = async (id?: string) => {
       const all = await read(id);
@@ -270,7 +270,7 @@ test("a project's hook of the same name takes its place there, once it is agreed
   assert.match(said, /the owner says hi/);
 });
 
-test("a studio's folder has skills, personas and hooks for work in it alone", async () => {
+test("a studio's folder has skills, agents and hooks for work in it alone", async () => {
   await write(join(two.folder, "studio.json"), "{}");
   await write(
     join(two.folder, "skills/only/SKILL.md"),
@@ -284,7 +284,7 @@ test("a studio's folder has skills, personas and hooks for work in it alone", as
   await refresh();
   const has = (all: readonly { name: string }[]) =>
     all.some((item) => item.name === "only");
-  for (const read of [skills, personas, hooks])
+  for (const read of [skills, agents, hooks])
     assert.deepEqual(
       [has(await read(two.project.id)), has(await read(one.project.id))],
       [true, false],

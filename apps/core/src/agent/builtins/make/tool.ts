@@ -1,5 +1,5 @@
-// The `make` tool: an agent writes, changes, tries, moves and deletes the skills, personas, tools and hooks that are files. A
-// skill or persona is words, so it counts at once. A tool runs a script or a workflow and a server is a program or an address of others,
+// The `make` tool: an agent writes, changes, tries, moves and deletes the skills, agents, tools and hooks that are files. A
+// skill or agent is words, so it counts at once. A tool runs a script or a workflow and a server is a program or an address of others,
 // so they wait for the person's yes to the file.
 import type { Context } from "../../../models/engine/chord-context.ts";
 import {
@@ -152,9 +152,9 @@ async function tryOut(
   context: Context,
 ) {
   if (made.problem !== undefined) return refusal(made.problem);
-  if (made.kind === "skill" || made.kind === "persona")
+  if (made.kind === "skill" || made.kind === "agent")
     return text(
-      `The file is right, and counts from the next answer on. To see whether it works, give a helper a small task${made.kind === "persona" ? ` with the profile ${made.name}` : ` that needs it, and don't name the skill`}, and read what it did.`,
+      `The file is right, and counts from the next answer on. To see whether it works, give a helper a small task${made.kind === "agent" ? ` with the agent ${made.name}` : ` that needs it, and don't name the skill`}, and read what it did.`,
     );
   const { tools } = await api.agent(context);
   // Trying a script runs it, so it takes the yes or a shell of the agent's own.
@@ -201,7 +201,7 @@ const makeTool = defineTool({
   name: NAME,
   deferred: true,
   description:
-    'Make and change skills, personas (agent profiles), custom tools (a script, or a workflow of steps), connections to MCP servers, and hooks, which are files. Read the skill `workstation` first: it says which kind fits a wish, and the files beside it how each looks. "list": those here. "read": one whole. "create" and "update": write the whole file; a skill or persona counts at once, a tool or server waits for the person\'s yes. "test": check the file, run a tool on `input`, or start a server. "allow": ask the person to let agents use a tool or server; they see its file. "move": to another level. "delete": asks first. Levels: "everywhere", every project; "project", this one only; "studio", the studio this conversation is about. "agent", only the agent named in `agent`, from its own folder (all but personas and hooks). Choose from the wish and say which you chose. "search": the official registry of MCP servers, by a word of their name such as github, for a wish to connect a service or program; read `mcp.md` of the skill before you offer one. A hook acts at a set moment, such as before a tool runs: it always happens, where a note may be forgotten. Read `hooks.md` of the skill before you write one. For a hook: "list" (its state and last run), "create" (off; level project keeps it with this project, otherwise it is the person\'s, for every conversation), "test" (run it on `input`, or on the latest thing it would have seen; nothing it says is done), "on" and "off", which ask the person, who sees the file; `where` says for which place, everywhere without it.',
+    'Make and change skills, agents (a role, with tools and a model of its own if wanted), custom tools (a script, or a workflow of steps), connections to MCP servers, and hooks, which are files. Read the skill `workstation` first: it says which kind fits a wish, and the files beside it how each looks. "list": those here. "read": one whole. "create" and "update": write the whole file; a skill or agent counts at once, a tool or server waits for the person\'s yes. "test": check the file, run a tool on `input`, or start a server. "allow": ask the person to let agents use a tool or server; they see its file. "move": to another level. "delete": asks first. Levels: "everywhere", every project; "project", this one only; "studio", the studio this conversation is about. "agent", only the agent named in `agent`, from its own folder (all but agents and hooks). Choose from the wish and say which you chose. "search": the official registry of MCP servers, by a word of their name such as github, for a wish to connect a service or program; read `mcp.md` of the skill before you offer one. A hook acts at a set moment, such as before a tool runs: it always happens, where a note may be forgotten. Read `hooks.md` of the skill before you write one. For a hook: "list" (its state and last run), "create" (off; level project keeps it with this project, otherwise it is the person\'s, for every conversation), "test" (run it on `input`, or on the latest thing it would have seen; nothing it says is done), "on" and "off", which ask the person, who sees the file; `where` says for which place, everywhere without it.',
   parameters: obj({
     action: oneOf([
       "list",
@@ -216,7 +216,7 @@ const makeTool = defineTool({
       "on",
       "off",
     ]),
-    kind: oneOf(["skill", "persona", "tool", "server", "hook"]),
+    kind: oneOf(["skill", "agent", "tool", "server", "hook"]),
     name: opt(
       str({
         description:
@@ -349,7 +349,7 @@ export function makeGroup(): ToolGroupEntry {
     id: "make",
     name: "Make",
     description:
-      "Make skills, personas, tools, hooks and connections to MCP servers, as files you can edit.",
+      "Make skills, agents, tools, hooks and connections to MCP servers, as files you can edit.",
     kind: "builtin",
     needsFolder: false,
     tools: [
@@ -357,7 +357,7 @@ export function makeGroup(): ToolGroupEntry {
         name: NAME,
         label: "Make things",
         description:
-          "Write, test and move skills, personas, tools, hooks and MCP servers, and find servers in the official registry. A new tool, server or hook runs only after your yes.",
+          "Write, test and move skills, agents, tools, hooks and MCP servers, and find servers in the official registry. A new tool, server or hook runs only after your yes.",
         enabledByDefault: true,
         card: {
           use: "A way of working, a role or a script that will be needed again, something that must happen every time, or a service with no command line tool.",

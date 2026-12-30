@@ -13,7 +13,7 @@ Athena is the owner's coordinator above every project. Each project has a coordi
 - **Athena** is the owner's assistant: she works out what they mean, looks into files and logs herself, says what to do next, brings ideas, and keeps Workstation in order. Changes and long work she hands on with `admin_delegate`, to a project's coordinator or to a conversation of its own, with what she found.
 - **A coordinator** answers what a look settles and gives everything else to a worker, a thread of its own under the project. A follow-up goes to the worker that has the work, anything else to a new one beside it. It reports with `admin_organize`, which posts the update to Athena's chat without starting her turn.
 - **A worker** does one task and ends with a report.
-- **A specialist** watches one area, such as mail and calendar, and answers to Athena. It is an agent file with one lasting conversation outside every project and, if it looks by itself, one schedule (`conversation/workers/specialists.ts`). She starts and ends it with `admin_organize`, on a card, and only then hands it work with `admin_delegate` and its name. What a look finds and what it did with her work wake her as a project's report does; an answer of "Nothing new" (`base/shared/nothing-new.ts`) wakes nobody. Her briefing names each with its area, its times and its last look.
+- **An agent of the owner's** can work for Athena and watch one area, such as mail and calendar. It then has one lasting conversation outside every project and, if it starts by itself, a schedule (`conversation/workers/team.ts`). She starts and ends it with `admin_organize`, on a card; the owner gives it a schedule under Preferences, Agents (`PUT /api/agent-defs/schedule`), where the press is the yes. Only then she hands it work with `admin_delegate` and its name. Deleting its file ends it. What a run finds and what it did with her work wake her as a project's report does; an answer of "Nothing new" (`base/shared/nothing-new.ts`) wakes nobody. Her briefing names each with its area, its times and its last look.
 
 Athena and a coordinator never wait, so that the owner can always reach them. Whatever they start runs behind the turn (`workers.behind`), waiting for it is refused, and its report wakes them. While it runs they count as free: `runs.busy` leaves out the task that brings the report, and `runs.unfinished` has it, for what must know that more is to come.
 
@@ -45,7 +45,7 @@ Athena's files are in `coordinator/` in the owner's folder. The files are the tr
 
 | File           | What it holds                                                                             |
 | -------------- | ----------------------------------------------------------------------------------------- |
-| `persona.md`   | Her name, voice and focus                                                                 |
+| `role.md`      | Her name, voice and focus. It was `persona.md` until 2026-12-30, and Core renames an old one |
 | `operating.md` | How she works: a copy of `agent/profiles/athena.md` that takes Workstation's updates by a merge. Where both changed the same lines both stay, and Athena is asked to tidy them |
 | `notes.md`     | One fact per line, at most 4,000 characters, always in her prompt                         |
 | `topics/*.md`  | Details, read when a task needs them                                                      |

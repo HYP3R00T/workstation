@@ -31,7 +31,7 @@ test("every conversation is told what to call the owner, the coordinator's too",
     );
 });
 
-test("what was once saved for every agent goes to the coordinator's persona, once, and the name stays", async () => {
+test("what was once saved for every agent goes to the coordinator's role, once, and the name stays", async () => {
   const home = await mkdtemp(join(tmpdir(), "workstation-old-texts-"));
   const cores: RunningCore[] = [];
   onTestFinished(async () => {
@@ -49,11 +49,11 @@ test("what was once saved for every agent goes to the coordinator's persona, onc
     const cookie = await signIn(core.url, core.home.token);
     const call = client(() => ({ url: core.url, cookie }));
     const { body } = await call<Workspace>("GET", "/api/workspace");
-    const persona = await readFile(
-      join(body.profile.folder ?? "", "persona.md"),
+    const role = await readFile(
+      join(body.profile.folder ?? "", "role.md"),
       "utf8",
     );
-    return { core, call, body, persona };
+    return { core, call, body, role };
   };
 
   const first = await open();
@@ -80,9 +80,9 @@ test("what was once saved for every agent goes to the coordinator's persona, onc
   const second = await open();
   const expected =
     /## Mine\n\nStays first\.\n\n## How to talk\n\nBe direct\.[^\n]*\nNever use emoji\.\n\n## About the owner\n\nThey work as: developer\.\nI work late\.\n\n## Standing instructions\n\nAnswer in Hindi\.\n\n## Money\nNever spend any\.\n$/;
-  assert.match(second.persona, expected);
+  assert.match(second.role, expected);
   assert.deepEqual(second.body.personalization, { nickname: "Raj" });
   assert.ok(!("instructions" in admin.ops.host.store.state));
   await second.core.close();
-  assert.equal((await open()).persona, second.persona);
+  assert.equal((await open()).role, second.role);
 });

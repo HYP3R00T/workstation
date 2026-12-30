@@ -246,7 +246,7 @@ test("node and python get their input, and a failure says why", async () => {
   );
 });
 
-test("a skill and a persona count at once, move between levels, and are deleted after a yes", async () => {
+test("a skill and an agent count at once, move between levels, and are deleted after a yes", async () => {
   const skill = (name: string) =>
     `---\nname: ${name}\ndescription: 'Water the plants.'\n---\nWater them.\n`;
   const bad = await make({
@@ -293,7 +293,7 @@ test("a skill and a persona count at once, move between levels, and are deleted 
 
   await make({
     action: "create",
-    kind: "persona",
+    kind: "agent",
     name: "gardener",
     level: "everywhere",
     text: "---\nname: gardener\ndescription: Knows plants.\n---\nYou garden.\n",
@@ -302,21 +302,18 @@ test("a skill and a persona count at once, move between levels, and are deleted 
   assert.match(await readFile(file, "utf8"), /You garden/);
   const again = await make({
     action: "create",
-    kind: "persona",
+    kind: "agent",
     name: "gardener",
     level: "everywhere",
     text: "---\nname: gardener\ndescription: Other.\n---\nOther.\n",
   });
   assert.match(again.text, /already/);
   const kept = await make(
-    { action: "delete", kind: "persona", name: "gardener" },
+    { action: "delete", kind: "agent", name: "gardener" },
     () => false,
   );
   assert.equal(kept.failed, true);
-  await make(
-    { action: "delete", kind: "persona", name: "gardener" },
-    () => true,
-  );
+  await make({ action: "delete", kind: "agent", name: "gardener" }, () => true);
   await assert.rejects(readFile(file));
 });
 

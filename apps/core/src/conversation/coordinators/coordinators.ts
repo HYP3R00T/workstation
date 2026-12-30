@@ -36,24 +36,24 @@ export class Coordinators extends HostPart {
       );
       if (section === undefined)
         throw new WorkspaceError(409, "This project has no section.");
-      const persona =
-        input.persona === undefined
+      const agent =
+        input.agent === undefined
           ? undefined
           : (await this.env.agents.scan(project.folders[0])).agents.find(
-              (item) => item.name === input.persona && item.status === "ok",
+              (item) => item.name === input.agent && item.status === "ok",
             );
-      if (input.persona !== undefined && persona === undefined)
-        throw new WorkspaceError(404, `No agent is called "${input.persona}".`);
+      if (input.agent !== undefined && agent === undefined)
+        throw new WorkspaceError(404, `No agent is called "${input.agent}".`);
       const now = Date.now();
       const draft: StoredConversation = {
         id: 0,
         sectionId: section.id,
         coordinatorOf: project.id,
-        title: persona?.name ?? "Lead",
+        title: agent?.name ?? "Lead",
         titled: true,
         createdAt: now,
         updatedAt: now,
-        ...(persona === undefined ? {} : { instructions: voiceText(persona) }),
+        ...(agent === undefined ? {} : { instructions: voiceText(agent) }),
         ...this.host.models.defaults(state),
         ...this.host.models.projectDefaults(state, section.id),
       };
@@ -145,7 +145,7 @@ export class Coordinators extends HostPart {
         ...state,
         conversations: [
           fresh,
-          // Whoever answered to the old one, such as a specialist, answers to this one now.
+          // Whoever answered to the old one, such as an agent of the team, answers to this one now.
           ...state.conversations
             .filter((item) => !gone.has(item.id))
             .map((item) =>

@@ -1,8 +1,10 @@
 ---
 title: Agents of your own
-description: Give a role a name, a model and only the tools it needs.
+description: Give a role a name, the abilities it needs and, if you want, a schedule.
 order: 5
 ---
+
+An agent has a role, its abilities and, if you want, a schedule. All of them are under **Preferences, Agents**.
 
 ## Have one made
 
@@ -46,6 +48,17 @@ On Claude Code no model thinks less than `low`, so `off` and `minimal` count as 
 
 The format is the one Claude Code reads. Agents in a project's `.claude/agents` are found as well.
 
+## Give it a schedule
+
+An agent can start by itself, look after something, and remember what was there the last time. Open it under **Preferences, Agents** and press **Set a schedule**: when it starts, and what it does each time. Or ask Athena.
+
+- It works in one lasting conversation, under **Team** on Home and in the list of conversations. You can write to it there.
+- What it finds goes to [Athena](../use/athena.md#a-team-of-agents), who tells you what matters. When it finds nothing, you hear nothing.
+- It uses only the tools its file names, and none of your connected services that are not named there. Without a `tools` line it has every tool that is on.
+- It starts only after your yes: your press here, or a card when Athena asks. To end it, remove its schedule, archive its conversation or delete the agent.
+
+One with `mode: ask` only helps on the side, so it has no schedule.
+
 ## What only this agent has
 
 Give the agent a folder of its own, and what you put beside its file is for it alone:
@@ -60,7 +73,7 @@ Give the agent a folder of its own, and what you put beside its file is for it a
 
 > Give the secretary a tool that lists my inbox. Nobody else needs it.
 
-It has all of these when a conversation is this agent, as a specialist's is. A helper that works on the side has its skills, but not yet its connections and tools. A tool or connection there needs your yes first, like any other.
+It has all of these when a conversation is this agent, as that of one with a schedule is. A helper that works on the side has its skills, but not yet its connections and tools. A tool or connection there needs your yes first, like any other.
 
 ## Who starts a new conversation
 

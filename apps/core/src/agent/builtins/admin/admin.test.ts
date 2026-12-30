@@ -292,7 +292,7 @@ describe("admin tools", () => {
     await symlink(join(base, "outside.md"), join(folder, "topics", "link.md"));
     for (const file of [
       "notes",
-      "persona.md",
+      "role.md",
       "topics/tea",
       join(folder, "notes.md"),
     ]) {
@@ -306,7 +306,7 @@ describe("admin tools", () => {
     const real = await realpath(folder);
     assert.deepEqual(
       opened,
-      ["notes.md", "persona.md", "topics/tea.md", "notes.md"].map((name) =>
+      ["notes.md", "role.md", "topics/tea.md", "notes.md"].map((name) =>
         join(real, name),
       ),
     );
