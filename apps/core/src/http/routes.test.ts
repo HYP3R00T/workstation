@@ -1,9 +1,14 @@
 // The route table's own rules, over HTTP: a stream answers live and ends at sign-out, and a wrong address says so.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { CurrentBranch, Project } from "@workstation/protocol";
+import type {
+  BranchPull,
+  BranchWork,
+  CurrentBranch,
+  Project,
+} from "@workstation/protocol";
 import { test } from "vitest";
 import { signIn } from "../testing/helpers.ts";
 import { scriptedCore } from "../testing/scripted-core.ts";
@@ -97,6 +102,22 @@ test("the branch is that of the project's folder, now, and none outside a projec
       folder,
       branch: "checkout-page",
     });
+    await writeFile(join(folder, "a.txt"), "a");
+    const more = async <T>(what: string, query: string) =>
+      (await s.request<T>("GET", `/api/git/branch/${what}?${query}`)).body;
+    assert.deepEqual(
+      await more<BranchWork>("work", `conversation=${lead.id}`),
+      { branch: "checkout-page", ahead: 0, behind: 0, changes: 1 },
+    );
+    // Not on GitHub, so nobody is asked there.
+    assert.deepEqual(
+      await more<BranchPull>("pull", `conversation=${lead.id}`),
+      { branch: "checkout-page" },
+    );
+    assert.deepEqual(
+      await more<BranchWork>("work", `conversation=${coordinator}`),
+      {},
+    );
     assert.deepEqual(await branch(`conversation=${coordinator}`), {});
     assert.deepEqual(await branch("conversation=9999"), {});
   } finally {

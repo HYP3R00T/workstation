@@ -18,7 +18,13 @@ Files that the project ignores and files over 10 MB are left out.
 
 ## The branch you are on
 
-The status bar at the foot of the window names the git branch of the project in view, also while a studio is open. It is the branch of the folder that this conversation really works in: for a worker with a copy of the repository of its own, the branch of that copy. It follows within seconds when the branch changes in a terminal or an editor. Rest the pointer on it for the folder. Without a branch checked out it shows the commit, and for a folder without git nothing.
+The middle of the status bar, at the foot of the window, names the git branch of the project in view, also while a studio is open. It is the branch of the folder that this conversation really works in: for a worker with a copy of the repository of its own, the branch of that copy. It follows within seconds when the branch changes in a terminal or an editor. Rest the pointer on it for the folder. Without a branch checked out it shows the commit, and for a folder without git nothing.
+
+Beside it stands what is not finished there, each only when there is some:
+
+- how many files are changed and not committed;
+- `↑2`, commits you have not pushed, and `↓1`, commits you have not pulled. Git knows about new ones only after a fetch;
+- your open pull request from this branch, with a mark when its checks run, passed or failed. Press it to open it on GitHub. This needs the GitHub CLI, signed in with `gh auth login`, and may be a minute or so behind.
 
 ## Review a branch
 

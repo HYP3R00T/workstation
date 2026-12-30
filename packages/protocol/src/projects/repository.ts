@@ -42,6 +42,19 @@ export const CurrentBranch = z.object({
 });
 export type CurrentBranch = z.infer<typeof CurrentBranch>;
 
+/**
+ * `GET /api/git/branch/work`, asked like the one above: what is not committed there, and how far the branch is from its
+ * upstream. `branch` says which one was read; empty without a project or a repository.
+ */
+export const BranchWork = RepositorySummary.pick({
+  branch: true,
+  upstream: true,
+  ahead: true,
+  behind: true,
+  changes: true,
+}).partial();
+export type BranchWork = z.infer<typeof BranchWork>;
+
 export const BranchFile = z.object({
   /** From the top of the repository. */
   path: z.string(),
@@ -109,8 +122,20 @@ export const GitHubItem = z.object({
   review: z.enum(["review", "changes", "approved"]).optional(),
   /** The project whose folder is this repository. */
   projectId: z.string().optional(),
+  /** The branch a pull request comes from, and the repository that has it: a fork, or the same one. */
+  from: z.object({ repository: z.string(), branch: z.string() }).optional(),
 });
 export type GitHubItem = z.infer<typeof GitHubItem>;
+
+/**
+ * `GET /api/git/branch/pull`, asked like `GET /api/git/branch`: the open pull request the owner wrote from the branch
+ * checked out there. Absent when there is none, and when GitHub cannot be asked.
+ */
+export const BranchPull = z.object({
+  branch: z.string().optional(),
+  pull: GitHubItem.optional(),
+});
+export type BranchPull = z.infer<typeof BranchPull>;
 
 /**
  * `GET /api/github/pulls` and `GET /api/github/issues`: open pull requests the owner wrote, open issues assigned to

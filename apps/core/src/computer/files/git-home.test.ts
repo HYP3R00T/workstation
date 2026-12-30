@@ -64,6 +64,8 @@ test("parsePulls says how a pull request's checks and review stand", () => {
     updatedAt: "2026-01-02T03:04:05Z",
     reviewDecision,
     repository: { nameWithOwner: "me/app" },
+    headRefName: "fix-it",
+    headRepository: number === 4 ? null : { nameWithOwner: "me/fork" },
     commits: {
       nodes: [
         {
@@ -80,15 +82,16 @@ test("parsePulls says how a pull request's checks and review stand", () => {
     pull(3, "PENDING", null),
     pull(4, undefined, null),
   ];
+  const from = { repository: "me/fork", branch: "fix-it" };
   assert.deepEqual(
     parsePulls(JSON.stringify({ data: { search: { nodes } } })).map(
-      ({ checks, review }) => [checks, review],
+      ({ checks, review, from }) => [checks, review, from],
     ),
     [
-      ["passing", "approved"],
-      ["failing", undefined],
-      ["pending", undefined],
-      [undefined, undefined],
+      ["passing", "approved", from],
+      ["failing", undefined, from],
+      ["pending", undefined, from],
+      [undefined, undefined, undefined],
     ],
   );
 });

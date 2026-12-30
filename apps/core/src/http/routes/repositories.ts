@@ -1,6 +1,11 @@
 // What git and GitHub say about the projects' folders.
 
-import type { CurrentBranch, ProjectRepositories } from "@workstation/protocol";
+import type {
+  BranchPull,
+  BranchWork,
+  CurrentBranch,
+  ProjectRepositories,
+} from "@workstation/protocol";
 import { RequestError } from "../../base/shared/errors.ts";
 import {
   branchChanges,
@@ -10,14 +15,16 @@ import {
   gitActivity,
   githubItems,
   projectGitHub,
+  pullFrom,
   pullsOf,
 } from "../../computer/files/git-home.ts";
 import {
+  branchWork,
   currentBranch,
   repositorySummary,
 } from "../../computer/files/git-summary.ts";
 import { folderFor } from "../../conversation/workspace/workspace.ts";
-import type { Api } from "../router.ts";
+import type { Api, Call } from "../router.ts";
 
 export function repositoriesRoutes({ on, projectOf, options }: Api): void {
   const { conversation } = options;
@@ -61,18 +68,32 @@ export function repositoriesRoutes({ on, projectOf, options }: Api): void {
   on("GET", "/api/conversations/:n/branch/diff", (c, id) =>
     branchDiff(folderOf(id), c.query("path") ?? ""),
   );
-  on("GET", "/api/git/branch", async (c): Promise<CurrentBranch> => {
+  /** The folder that a conversation, or a new one of a project, works in. */
+  const checkedOutFor = (c: Call): string | undefined => {
     const { store } = conversation;
     const project = c.query("project");
+    if (project !== undefined) return projectOf(project).folders[0];
     const id = Number(c.query("conversation"));
     // A conversation outside every project has a folder too, but no branch of the owner's.
-    const folder =
-      project !== undefined
-        ? projectOf(project).folders[0]
-        : store.find(id) === undefined || store.projectIdOf(id) === undefined
-          ? undefined
-          : folderFor(store.state, store.find(id));
+    return store.find(id) === undefined || store.projectIdOf(id) === undefined
+      ? undefined
+      : folderFor(store.state, store.find(id));
+  };
+  on("GET", "/api/git/branch", async (c): Promise<CurrentBranch> => {
+    const folder = checkedOutFor(c);
     return folder === undefined ? {} : currentBranch(folder);
+  });
+  on("GET", "/api/git/branch/work", async (c): Promise<BranchWork> => {
+    const folder = checkedOutFor(c);
+    return folder === undefined ? {} : branchWork(folder);
+  });
+  on("GET", "/api/git/branch/pull", async (c): Promise<BranchPull> => {
+    const folder = checkedOutFor(c);
+    if (folder === undefined) return {};
+    const { branch } = await currentBranch(folder);
+    if (branch === undefined) return {};
+    const pull = await pullFrom(folder, branch);
+    return { branch, ...(pull === undefined ? {} : { pull }) };
   });
   on("GET", "/api/git/activity", (c) => {
     const project = c.query("project");
