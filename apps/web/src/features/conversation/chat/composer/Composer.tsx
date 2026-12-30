@@ -338,10 +338,10 @@ export function Composer({
         return;
       }
       if (typed === undefined) {
-        // A skill or a path: Enter and Tab both take the highlighted row.
+        // An agent, a skill, a path or a value: Enter and Tab both take the highlighted row.
         const row = options[selected];
         if (
-          inside !== undefined &&
+          row !== undefined &&
           (event.key === "Tab" || (event.key === "Enter" && !event.shiftKey)) &&
           !event.nativeEvent.isComposing
         ) {
