@@ -1,7 +1,11 @@
 // The daily brief: once a day the background model orders what needs the owner, says where to start and why, and suggests
 // tasks from what they said. Home is whole without it: it only orders and adds. docs/develop/athena-and-projects.md.
 import { randomUUID } from "node:crypto";
-import type { DailyBrief as Brief, Workspace } from "@workstation/protocol";
+import {
+  type DailyBrief as Brief,
+  isForHome,
+  type Workspace,
+} from "@workstation/protocol";
 import { z } from "zod";
 import { prompts } from "../../base/prompts/registry.ts";
 import { maskSecrets } from "../../base/secrets/store.ts";
@@ -76,7 +80,7 @@ function needsIn(
         text: `pull request: ${title}`,
       })),
     ...(workspace.inbox ?? [])
-      .filter(({ read }) => read !== true)
+      .filter((item) => item.read !== true && isForHome(item, workspace))
       .map(({ id, title, text, conversationId }) => ({
         key: `i${id}`,
         text: `result: ${title}: ${text.slice(0, 160)}${where(conversationId)}`,

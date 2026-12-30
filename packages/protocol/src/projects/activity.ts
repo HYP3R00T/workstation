@@ -59,6 +59,37 @@ export const InboxItem = z.object({
 export type InboxItem = z.infer<typeof InboxItem>;
 
 /**
+ * Whether what arrived is for Home and the daily brief too, not for the Inbox alone: what has questions or stopped, and
+ * what came to Athena or a Lead itself. A worker's result is not: it lands with the one that started the worker, which
+ * goes on from it. Nor is a run in a conversation of its own.
+ */
+export const isForHome = (
+  {
+    kind,
+    outcome,
+    conversationId,
+  }: Pick<InboxItem, "conversationId" | "kind" | "outcome">,
+  {
+    coordinator,
+    conversations,
+  }: {
+    coordinator: number;
+    conversations: readonly {
+      id: number;
+      coordinatorOf?: string | undefined;
+    }[];
+  },
+): boolean =>
+  outcome === "questions" ||
+  outcome === "stopped" ||
+  (kind !== "worker_report" &&
+    (conversationId === coordinator ||
+      conversations.some(
+        ({ id, coordinatorOf }) =>
+          id === conversationId && coordinatorOf !== undefined,
+      )));
+
+/**
  * `POST /api/inbox/read`: marks these items read, and these conversations' failures seen; everything when both are
  * absent. A failure once seen no longer counts as needing the owner, until a later run fails.
  */

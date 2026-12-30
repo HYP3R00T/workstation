@@ -1,9 +1,10 @@
 // Home: one page for everything. On its left Athena says where to start, and under her are all projects; on its right are
 // the cards: what needs the person, then the widgets. It scrolls as one, over the picture the person chose, or none.
-import type {
-  GitHubItems,
-  ProviderState,
-  Workspace,
+import {
+  type GitHubItems,
+  isForHome,
+  type ProviderState,
+  type Workspace,
 } from "@workstation/protocol";
 import { useMemo, useState } from "react";
 import { WidgetGrid } from "@/features/apps/widgets/WidgetGrid.tsx";
@@ -31,7 +32,7 @@ export function HomeBackdrop() {
   return scene === "none" ? null : <Scene scene={scene} />;
 }
 
-/** What needs the person now, with pull requests and results nobody read. */
+/** What needs the person now, with pull requests and unread results of Athena and the Leads. */
 function useNeeds(workspace: Workspace | undefined) {
   const needs = useNeedsYou(workspace);
   const { entries, now } = useEntries(workspace);
@@ -49,8 +50,12 @@ function useNeeds(workspace: Workspace | undefined) {
             needsOf(workspace, {
               needs,
               results: entries.all.filter(
-                ({ unread, kind }) =>
-                  unread && kind !== "question" && kind !== "error",
+                ({ unread, kind, item }) =>
+                  unread &&
+                  kind !== "question" &&
+                  kind !== "error" &&
+                  item !== undefined &&
+                  isForHome(item, workspace),
               ),
               pulls: value?.items ?? [],
               now,
