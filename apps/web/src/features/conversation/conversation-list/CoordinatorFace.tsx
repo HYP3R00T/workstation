@@ -8,10 +8,13 @@ import { useJoy, useNews } from "./use-face.ts";
 /** This many letters bring its eyes from the start of a line to the end. */
 const LINE = 80;
 
+/** Its conversation is on screen, so nothing in it is unread. */
+const NOTHING: ReadonlySet<number> = new Set();
+
 export function CoordinatorFace({ workspace }: { workspace: Workspace }) {
   const { profile } = workspace;
   const now = Date.now();
-  const presence = presenceOf(workspace, { unread: false, visit: now, now });
+  const presence = presenceOf(workspace, { unread: NOTHING, visit: now, now });
   const { mood } = presence;
   const root = useRef<HTMLSpanElement>(null);
   const face = useRef<FaceHandle>(null);

@@ -6,7 +6,13 @@ import type {
   Section,
   Workspace,
 } from "@workstation/protocol";
-import { Collapsible, CollapsibleContent, cn, Hint } from "@workstation/ui";
+import {
+  Collapsible,
+  CollapsibleContent,
+  cn,
+  Hint,
+  StatusIcon,
+} from "@workstation/ui";
 import {
   ArchiveIcon,
   ArrowUpDownIcon,
@@ -16,13 +22,14 @@ import {
   LayoutDashboardIcon,
   SquarePenIcon,
 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { ProjectIcon } from "@/components/ProjectIcon.tsx";
 import {
   openProjectPage,
   useProjectPage,
 } from "@/state/window/project-page.ts";
 import { asksBehind } from "@/state/window/tabs.ts";
+import { spaceState } from "@/state/workspace/space-state.ts";
 import { workspaceApi } from "@/state/workspace/workspace.ts";
 import {
   ConversationList,
@@ -143,6 +150,10 @@ export function ProjectTree({
     project.coordinator !== undefined &&
     project.coordinator === selectedId;
   const dashboardOpen = page?.projectId === project.id;
+  const { dot } = useMemo(
+    () => spaceState(workspace, project.id, actions.unread),
+    [workspace, project.id, actions.unread],
+  );
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
       <Row
@@ -183,6 +194,10 @@ export function ProjectTree({
         strong
         selected={coordinatorSelected}
         onOpen={(event) => actions.openProject(project, asksBehind(event))}
+        {...(dot === undefined
+          ? {}
+          : { trailing: <StatusIcon status={dot} dot /> })}
+        asideStays={dashboardOpen}
         contextOnly
         menu={projectMenu(project, sections, count, actions)}
         aside={
@@ -199,7 +214,7 @@ export function ProjectTree({
                   // Shown on hover only, unless the dashboard is open: one icon per project row was clutter.
                   dashboardOpen
                     ? "bg-sidebar-accent-foreground/10 text-foreground"
-                    : "text-muted-foreground opacity-0 transition-opacity duration-(--motion-duration) group-hover/row:opacity-100 hover:text-foreground focus-visible:opacity-100 pointer-coarse:opacity-100",
+                    : "text-muted-foreground opacity-0 transition-opacity duration-(--motion-duration) group-hover/row:opacity-100 group-has-focus-visible/row:opacity-100 hover:text-foreground pointer-coarse:opacity-100",
                 )}
               />
             }

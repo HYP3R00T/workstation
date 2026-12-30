@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import type { ConversationInfo } from "@workstation/protocol";
 import { test } from "vitest";
-import { elapsed, runState, statusOf } from "./run-state.ts";
+import { elapsed, markState, runState, statusOf } from "./run-state.ts";
 
 const conversation = (change: Partial<ConversationInfo>): ConversationInfo => ({
   id: 1,
@@ -61,4 +61,14 @@ test("a worker that finished with open questions is done, not waiting on the own
     runState(conversation({ asking: true, busy: true, busySince: 1 }), false),
     { kind: "working", since: 1 },
   );
+});
+
+test("only Athena and the Leads show that they finished and were not opened", () => {
+  const all = new Set([1, 2, 3]);
+  const mark = (change: Partial<ConversationInfo>) =>
+    markState({ coordinator: 1 }, conversation(change), all).kind;
+  assert.equal(mark({ id: 1 }), "unread");
+  assert.equal(mark({ id: 2, coordinatorOf: "p1" }), "unread");
+  assert.equal(mark({ id: 3 }), "idle");
+  assert.equal(mark({ id: 3, workerOf: 2 }), "idle");
 });

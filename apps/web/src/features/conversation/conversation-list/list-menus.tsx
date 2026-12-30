@@ -44,7 +44,6 @@ import {
   type ExportFormat,
   exportConversation,
 } from "@/components/export-conversation.tsx";
-import { markUnread } from "@/state/conversations/run-state.ts";
 import { openProjectPage } from "@/state/window/project-page.ts";
 import { openProjectSettings } from "@/state/window/project-settings.ts";
 import { workspaceApi } from "@/state/workspace/workspace.ts";
@@ -148,10 +147,7 @@ export function conversationMenu(
   conversation: ConversationInfo,
   workspace: Workspace,
   actions: Actions,
-  /** It is the one on screen, which reads as read whatever is marked. */
-  selected: boolean,
 ): Entry[] {
-  const isUnread = actions.unread.has(conversation.id);
   const archived = conversation.archived === true;
   // Every other place: each project's sections (named by the project alone when it has one), and no project.
   const places = workspace.sections
@@ -174,15 +170,6 @@ export function conversationMenu(
   if (conversation.sectionId !== undefined)
     places.push({ id: null, label: "No project" });
   return [
-    ...(selected && !isUnread
-      ? []
-      : [
-          {
-            kind: "item" as const,
-            label: isUnread ? "Mark as read" : "Mark as unread",
-            run: () => markUnread(conversation.id, !isUnread),
-          },
-        ]),
     {
       kind: "item",
       label: conversation.pinned === true ? "Unpin" : "Pin",
@@ -372,7 +359,7 @@ export function MoreMenu({
       <DropdownMenuTrigger
         aria-label={label}
         className={cn(
-          "absolute grid w-7 place-items-center text-muted-foreground opacity-0 outline-none transition-opacity duration-(--motion-duration) group-hover/row:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-sidebar-ring data-popup-open:opacity-100 pointer-coarse:opacity-100",
+          "absolute grid w-7 place-items-center text-muted-foreground opacity-0 outline-none transition-opacity duration-(--motion-duration) group-hover/row:opacity-100 group-has-focus-visible/row:opacity-100 hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring data-popup-open:opacity-100 pointer-coarse:opacity-100",
           className,
         )}
       >

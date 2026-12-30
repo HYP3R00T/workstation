@@ -3,13 +3,13 @@
 import type { ConversationInfo, Workspace } from "@workstation/protocol";
 import { cn } from "@workstation/ui";
 import { type MouseEvent, type ReactNode, useState } from "react";
-import { runState } from "@/state/conversations/run-state.ts";
+import { markState } from "@/state/conversations/run-state.ts";
 import { threadButton } from "@/state/conversations/threads-ahead.ts";
 import { asksBehind } from "@/state/window/tabs.ts";
 import { projectName } from "./in-project.ts";
 import { conversationMenu, MoreMenu, WithContextMenu } from "./list-menus.tsx";
 import type { Actions, Entry } from "./list-types.ts";
-import { RunStateIcon, RunStateTimer } from "./RunStateMark.tsx";
+import { RunStateDot, RunStateIcon, RunStateTimer } from "./RunStateMark.tsx";
 
 /**
  * Where a project's conversations start, in pixels: exactly the project's name, so each one's first letter sits right
@@ -18,26 +18,29 @@ import { RunStateIcon, RunStateTimer } from "./RunStateMark.tsx";
  */
 export const NAME_X = 36;
 
-/** A conversation's status icon and the gap after it: the icon sits under the project's, its title under the name. */
+/** An icon before a title and the gap after it: the icon sits under the project's, its title under the name. */
 export const ICON_STEP = 24;
 
 /**
- * A conversation row's status, only while it asks for your eye: its icon before the title while it works, waits on
- * you, failed, or finished unseen (then also bold), and a timer at the right end while it works. A row that is done
- * has no icon and a dim title, so the list stays calm.
+ * A conversation row's status, only while there is one: a dot at the right end while it works, with how long, or waits
+ * on you, and an icon before the title when it failed. A row that is done has neither and a dim title, opened or not, so
+ * the list stays calm.
  */
 function markOf(
   conversation: ConversationInfo,
+  workspace: Workspace,
   unread: ReadonlySet<number>,
-): { icon?: ReactNode; trailing?: ReactNode; tone?: "new" | "quiet" } {
-  const state = runState(conversation, unread.has(conversation.id));
-  if (state.kind === "idle") return { tone: "quiet" };
+): { icon?: ReactNode; trailing?: ReactNode; quiet?: boolean } {
+  const state = markState(workspace, conversation, unread);
+  if (state.kind === "idle") return { quiet: true };
+  if (state.kind === "failed") return { icon: <RunStateIcon state={state} /> };
   return {
-    icon: <RunStateIcon state={state} />,
-    ...(state.kind === "working" && state.since !== undefined
-      ? { trailing: <RunStateTimer state={state} /> }
-      : {}),
-    ...(state.kind === "unread" ? { tone: "new" as const } : {}),
+    trailing: (
+      <>
+        <RunStateTimer state={state} />
+        <RunStateDot state={state} />
+      </>
+    ),
   };
 }
 
@@ -73,7 +76,7 @@ export function ConversationList({
   return (
     <ul>
       {shown.map((conversation) => {
-        const mark = markOf(conversation, actions.unread);
+        const mark = markOf(conversation, workspace, actions.unread);
         return (
           <li key={conversation.id}>
             <Row
@@ -93,12 +96,7 @@ export function ConversationList({
               }
               opens={conversation.id}
               menuLabel={`${conversation.title} options`}
-              menu={conversationMenu(
-                conversation,
-                workspace,
-                actions,
-                conversation.id === selectedId,
-              )}
+              menu={conversationMenu(conversation, workspace, actions)}
             />
           </li>
         );
@@ -136,7 +134,7 @@ export function Row({
   expanded,
   heading = false,
   muted = false,
-  tone,
+  quiet = false,
   trailing,
   note,
   onOpen,
@@ -145,6 +143,7 @@ export function Row({
   menuLabel,
   contextOnly = false,
   aside,
+  asideStays = false,
 }: {
   /** A control drawn before the row's main button, such as a project's expand arrow. */
   leading?: ReactNode;
@@ -162,8 +161,9 @@ export function Row({
   heading?: boolean;
   /** An action rather than an item, such as "New conversation". */
   muted?: boolean;
-  /** A conversation's weight: bold for a result not yet opened, dim once it is done. */
-  tone?: "new" | "quiet";
+  /** A conversation that is done: dim. */
+  quiet?: boolean;
+  /** A mark at the right end, which gives its place to the "…" button or `aside` while that shows. */
   trailing?: ReactNode;
   /** Quiet text after the label, such as the project a pinned conversation belongs to. */
   note?: string;
@@ -177,25 +177,28 @@ export function Row({
   contextOnly?: boolean;
   /** A control at the row's right end, its own click target apart from the row's. */
   aside?: ReactNode;
+  /** `aside` shows all the time, so a mark stands before it. */
+  asideStays?: boolean;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const className = cn(
     "flex min-w-0 flex-1 items-center gap-2 self-stretch text-left outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+    // A mark sits where the button comes on hover, in the middle of its place. On touch screens the button always shows.
     aside !== undefined
-      ? "pr-9"
+      ? trailing === undefined || asideStays
+        ? "pr-9"
+        : "pr-2 pointer-coarse:pr-9"
       : menu === undefined || contextOnly
         ? "pr-2"
-        : // A mark at the right end gives way to the "…" button on hover, so it may sit at the edge.
-          trailing === undefined
+        : trailing === undefined
           ? "pr-8"
-          : "pr-2",
+          : "pr-2 pointer-coarse:pr-8",
     heading
       ? "cursor-default text-xs font-medium text-muted-foreground"
       : "text-sm",
     strong && "font-medium",
     muted && "text-muted-foreground",
-    tone === "new" && "font-semibold",
-    tone === "quiet" && !selected && "text-muted-foreground",
+    quiet && !selected && "text-muted-foreground",
   );
   const children = (
     <>
@@ -216,7 +219,14 @@ export function Row({
         </span>
       )}
       {trailing === undefined ? null : (
-        <span className="flex min-w-5 justify-end text-xs font-normal text-muted-foreground tabular-nums group-hover/row:invisible group-has-data-popup-open/row:invisible">
+        <span
+          className={cn(
+            "flex min-w-5 items-center justify-end gap-1 text-xs font-normal text-muted-foreground tabular-nums",
+            // Only out of sight: a screen reader still says it with the row's name.
+            !asideStays &&
+              "transition-opacity duration-(--motion-duration) group-hover/row:opacity-0 group-has-focus-visible/row:opacity-0 group-has-data-popup-open/row:opacity-0",
+          )}
+        >
           {trailing}
         </span>
       )}
@@ -264,7 +274,7 @@ export function Row({
           label={menuLabel}
           entries={menu}
           onOpenChange={setMenuOpen}
-          className="inset-y-0 right-0 rounded-r-md"
+          className="inset-y-0 right-0 w-8 rounded-r-md"
         />
       )}
     </div>

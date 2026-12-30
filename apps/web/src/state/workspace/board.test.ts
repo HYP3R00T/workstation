@@ -51,6 +51,7 @@ test("a project's conversations fall into columns by what they are doing", () =>
       }),
       conversation({ id: 5, title: "Halted", stopped: true, updatedAt: 3 }),
       conversation({ id: 6, title: "Unseen", sectionId: "s2", updatedAt: 2 }),
+      conversation({ id: 12, title: "Lead", coordinatorOf: "p1" }),
       conversation({ id: 7, title: "Old", updatedAt: 1 }),
       conversation({ id: 8, title: "New", updatedAt: 9 }),
       conversation({ id: 9, title: "Elsewhere", sectionId: "s9" }),
@@ -58,16 +59,20 @@ test("a project's conversations fall into columns by what they are doing", () =>
       conversation({ id: 11, title: "Put away", archived: true }),
     ],
   };
-  const board = boardOf(workspace, "p1", new Set([6]));
+  const board = boardOf(workspace, "p1", new Set([6, 12]));
   const titles = (column: keyof typeof board) =>
     board[column].map((card) => card.conversation.title);
   assert.deepEqual(titles("working"), ["Early", "Late"]);
   assert.deepEqual(titles("waiting"), ["Asks"]);
   assert.deepEqual(titles("failed"), ["Broke"]);
-  assert.deepEqual(titles("new"), ["Unseen"]);
-  assert.deepEqual(titles("done"), ["New", "Halted", "Old"]);
+  assert.deepEqual(titles("done"), ["New", "Halted", "Unseen", "Old", "Lead"]);
+  // Only the Lead says that it finished and was not opened.
+  assert.deepEqual(
+    board.done.map((card) => card.state.kind),
+    ["idle", "idle", "idle", "idle", "unread"],
+  );
   assert.equal(board.working[0]?.from, "Athena");
-  assert.equal(board.new[0]?.section, "Docs");
+  assert.equal(board.done[2]?.section, "Docs");
   assert.equal(board.done[1]?.stopped, true);
 });
 

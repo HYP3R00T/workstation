@@ -39,7 +39,7 @@ import {
 } from "@/features/apps/terminal/terminals.ts";
 import { nameOf as fileName } from "@/lib/file-kinds.ts";
 import {
-  runState,
+  markState,
   statusOf,
   useUnreadSet,
 } from "@/state/conversations/run-state.ts";
@@ -356,7 +356,9 @@ function StripItem({
       ? workspace?.conversations.find(({ id }) => id === item.of)
       : undefined;
   const state =
-    info === undefined ? undefined : runState(info, unread.has(info.id));
+    info === undefined || workspace === undefined
+      ? undefined
+      : markState(workspace, info, unread);
   let mark: ReactNode = <Icon />;
   if (state !== undefined && state.kind !== "idle" && !selected)
     mark = <StatusIcon status={statusOf(state.kind)} dot />;

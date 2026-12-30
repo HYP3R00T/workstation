@@ -4,7 +4,7 @@ import type { TaskInfo, Workspace } from "@workstation/protocol";
 import type { FaceMood } from "@/components/faces/face-moods.ts";
 import { doing, taskRows } from "@/features/conversation/tasks/task-text.ts";
 import { createStore } from "@/lib/store.ts";
-import { runState } from "@/state/conversations/run-state.ts";
+import { markState } from "@/state/conversations/run-state.ts";
 
 /** Not opened for this long, it sleeps. */
 export const SLEEPS_AFTER_MS = 24 * 60 * 60_000;
@@ -52,13 +52,13 @@ export function presenceOf(
     unread,
     visit,
     now,
-  }: { unread: boolean; visit: number | undefined; now: number },
+  }: { unread: ReadonlySet<number>; visit: number | undefined; now: number },
 ): Presence {
   const id = workspace.coordinator;
   const own = workspace.conversations.find((item) => item.id === id);
   const rest: Presence = { mood: "calm", line: "Ask about any project" };
   if (own === undefined) return rest;
-  const state = runState(own, unread);
+  const state = markState(workspace, own, unread);
   switch (state.kind) {
     case "working":
     case "queued": {

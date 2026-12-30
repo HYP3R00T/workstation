@@ -29,10 +29,10 @@ import type {
   Actions,
   Entry,
 } from "@/features/conversation/conversation-list/list-types.ts";
-import { RunStateIcon } from "@/features/conversation/conversation-list/RunStateMark.tsx";
+import { RunStateDot } from "@/features/conversation/conversation-list/RunStateMark.tsx";
 import { ago } from "@/lib/ago.ts";
 import { useNow } from "@/lib/use-now.ts";
-import { runState } from "@/state/conversations/run-state.ts";
+import { markState } from "@/state/conversations/run-state.ts";
 import { threadButton } from "@/state/conversations/threads-ahead.ts";
 import { asksBehind, openStudioIn } from "@/state/window/tabs.ts";
 import {
@@ -228,7 +228,7 @@ function TalkRow({
   actions: Actions;
   now: number;
 }) {
-  const state = runState(talk, actions.unread.has(talk.id));
+  const state = markState(workspace, talk, actions.unread);
   return (
     <HomeRow
       icon={
@@ -239,11 +239,9 @@ function TalkRow({
         )
       }
       name={talk.title}
-      state={
-        state.kind === "idle" ? null : <RunStateIcon state={state} named />
-      }
+      state={<RunStateDot state={state} />}
       at={ago(talk.updatedAt, now)}
-      menu={conversationMenu(talk, workspace, actions, false)}
+      menu={conversationMenu(talk, workspace, actions)}
       onOpen={(behind) => actions.open(talk.id, behind)}
       ahead={talk.id}
     />

@@ -7,13 +7,13 @@ import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { faceParts } from "@/components/faces/face-parts.ts";
 import { type FaceHandle, LiveFace } from "@/components/faces/LiveFace.tsx";
 import { useProjectColor } from "@/components/ProjectIcon.tsx";
-import { runState } from "@/state/conversations/run-state.ts";
+import { markState } from "@/state/conversations/run-state.ts";
 import { threadButton } from "@/state/conversations/threads-ahead.ts";
 import { asksBehind } from "@/state/window/tabs.ts";
 import { lastVisit, presenceOf, SLEEPS_AFTER_MS } from "./coordinator-mood.ts";
 import { WithContextMenu } from "./list-menus.tsx";
 import type { Actions } from "./list-types.ts";
-import { RunStateIcon } from "./RunStateMark.tsx";
+import { RunStateDot } from "./RunStateMark.tsx";
 import { useGaze, useJoy, useNews } from "./use-face.ts";
 
 /** Draws anew at the moment it falls asleep. */
@@ -42,15 +42,13 @@ export function CoordinatorButton({
   const visit = lastVisit.use();
   useBedtime(visit);
   const presence = presenceOf(workspace, {
-    unread: actions.unread.has(coordinator),
+    unread: actions.unread,
     visit: selected ? Date.now() : visit,
     now: Date.now(),
   });
   const { mood, line } = presence;
   const state =
-    own === undefined
-      ? undefined
-      : runState(own, actions.unread.has(coordinator));
+    own === undefined ? undefined : markState(workspace, own, actions.unread);
   const needsLook =
     state?.kind === "waiting" ||
     state?.kind === "failed" ||
@@ -139,9 +137,7 @@ export function CoordinatorButton({
             {/* Its mark is on this line, so the one below has room for its words in a narrow list too. */}
             <span className="flex items-center gap-2 text-sm font-semibold">
               <span className="min-w-0 flex-1 truncate">{profile.name}</span>
-              {state === undefined || !needsLook ? null : (
-                <RunStateIcon state={state} named />
-              )}
+              {state === undefined ? null : <RunStateDot state={state} />}
             </span>
             <span
               className={cn(

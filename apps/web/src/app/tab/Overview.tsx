@@ -25,13 +25,13 @@ import {
   showTerminal,
   useShells,
 } from "@/features/apps/terminal/terminals.ts";
-import { RunStateIcon } from "@/features/conversation/conversation-list/RunStateMark.tsx";
+import { RunStateDot } from "@/features/conversation/conversation-list/RunStateMark.tsx";
 import { useRepository } from "@/features/conversation/panel/GitView.tsx";
 import { ago } from "@/lib/ago.ts";
 import { useNow } from "@/lib/use-now.ts";
 import {
   elapsed,
-  runState,
+  markState,
   useUnreadSet,
 } from "@/state/conversations/run-state.ts";
 import type { Space, Tool } from "@/state/window/tab-moves.ts";
@@ -71,7 +71,7 @@ export function Overview({
   if (workspace === undefined) return null;
   const talks = talksIn(workspace, spaceKey);
   const stateOf = (item: ConversationInfo) =>
-    runState(item, unread.has(item.id));
+    markState(workspace, item, unread);
   // Beside a studio there is no list of the project's conversations, so they are all here.
   const inStudio = space.studio !== undefined;
   const shown = talks
@@ -106,7 +106,8 @@ export function Overview({
             return (
               <Line
                 key={item.id}
-                icon={<RunStateIcon state={state} />}
+                icon={<MessageCircleIcon />}
+                mark={<RunStateDot state={state} />}
                 title={titleOf(workspace, item)}
                 fact={
                   state.kind === "working" && state.since !== undefined
@@ -244,11 +245,14 @@ function Line({
   icon,
   title,
   fact,
+  mark,
   onClick,
 }: {
   icon: ReactNode;
   title: string;
   fact?: string | undefined;
+  /** Its state, at the right end. */
+  mark?: ReactNode;
   onClick: () => void;
 }) {
   return (
@@ -264,6 +268,7 @@ function Line({
           {fact}
         </span>
       )}
+      {mark}
     </button>
   );
 }
