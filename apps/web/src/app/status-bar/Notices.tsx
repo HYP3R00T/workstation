@@ -152,6 +152,7 @@ function Rows({
           listOpen.set(false);
           unlist([id]);
           if (opens === "usage") shell.selectActivity("usage");
+          else if (opens === "skills") shell.openPreferences("skills");
           else onOpen?.(opens.conversation);
         }}
       >
