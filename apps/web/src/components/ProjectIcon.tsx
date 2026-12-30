@@ -46,8 +46,9 @@ import {
   WrenchIcon,
   ZapIcon,
 } from "lucide-react";
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { activeTheme, onThemeChange } from "@/lib/theme.ts";
+import { projectLogos } from "@/state/workspace/project-logos.ts";
 
 export const ICONS: Record<ProjectIconName, LucideIcon> = {
   folder: FolderIcon,
@@ -113,13 +114,35 @@ export function useProjectColor(color: ProjectColor): string | undefined {
 export function ProjectIcon({
   icon,
   color,
+  project,
   className,
 }: {
   icon: IconId;
   color: ProjectColor;
+  /** The project's id: its own logo stands in for the plain folder, until an icon or a colour is chosen. */
+  project?: string | undefined;
   className?: string;
 }) {
   const shade = useProjectColor(color);
+  const logos = projectLogos.use();
+  const [broken, setBroken] = useState<string>();
+  const logo =
+    project !== undefined && icon === "folder" && color === "default"
+      ? logos[project]
+      : undefined;
+  if (logo !== undefined && logo !== broken)
+    return (
+      <img
+        src={logo}
+        alt=""
+        draggable={false}
+        onError={() => setBroken(logo)}
+        className={cn(
+          "size-4 shrink-0 rounded-[3px] object-contain",
+          className,
+        )}
+      />
+    );
   if (icon.startsWith("emoji:"))
     return (
       <span

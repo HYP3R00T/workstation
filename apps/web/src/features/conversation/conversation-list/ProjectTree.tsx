@@ -150,7 +150,11 @@ export function ProjectTree({
         // On hover the project's icon gives way to the arrow that opens and closes its list.
         icon={
           <span className="flex transition-opacity duration-(--motion-duration) group-hover/row:opacity-0 group-has-focus-visible/row:opacity-0 pointer-coarse:opacity-0">
-            <ProjectIcon icon={project.icon} color={project.color} />
+            <ProjectIcon
+              icon={project.icon}
+              color={project.color}
+              project={project.id}
+            />
           </span>
         }
         leading={

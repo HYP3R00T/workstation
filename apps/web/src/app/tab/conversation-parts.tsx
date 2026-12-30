@@ -33,7 +33,11 @@ export function DraftTitle({
     <span className="flex items-center gap-2">
       {project === undefined || beside ? null : (
         <>
-          <ProjectIcon icon={project.icon} color={project.color} />
+          <ProjectIcon
+            icon={project.icon}
+            color={project.color}
+            project={project.id}
+          />
           <span className="text-muted-foreground">{project.name}</span>
           <span className="text-muted-foreground/60">/</span>
         </>

@@ -236,6 +236,7 @@ function Row({
                 <ProjectIcon
                   icon={project.icon}
                   color={project.color}
+                  project={project.id}
                   className="size-3"
                 />
                 <span className="truncate">{project.name}</span>

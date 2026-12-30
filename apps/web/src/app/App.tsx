@@ -87,6 +87,7 @@ import {
 } from "@/state/window/tabs.ts";
 import { usedSide } from "@/state/window/used-side.ts";
 import { useReadInbox } from "@/state/workspace/inbox.ts";
+import { useProjectLogos } from "@/state/workspace/project-logos.ts";
 import { placeOf, workspaceApi } from "@/state/workspace/workspace.ts";
 import { AppCommands } from "./commands.ts";
 import { ProjectSettingsHost, StudiosHost } from "./hosts.tsx";
@@ -151,6 +152,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
   const { workspace } = conversation;
   const place = useSpace();
   useKeepAwake(workspace?.conversations);
+  useProjectLogos(workspace);
   useReadInbox(
     workspace?.inbox,
     place !== undefined &&

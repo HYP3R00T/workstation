@@ -121,7 +121,12 @@ export function ProjectDialog({
       onSubmit={submit}
     >
       <div className="flex items-end gap-2">
-        <IconPicker icon={draft.icon} color={draft.color} onChange={set} />
+        <IconPicker
+          icon={draft.icon}
+          color={draft.color}
+          project={project?.id}
+          onChange={set}
+        />
         <div className="grid min-w-0 flex-1 gap-1.5">
           <Label htmlFor="project-name">Name</Label>
           <Input
@@ -220,10 +225,13 @@ function firstEmoji(text: string): string | undefined {
 export function IconPicker({
   icon,
   color,
+  project,
   onChange,
 }: {
   icon: IconId;
   color: ProjectColor;
+  /** Its id, once it is made. */
+  project?: string | undefined;
   onChange: (change: { icon?: IconId; color?: ProjectColor }) => void;
 }) {
   const [tab, setTab] = useState<"icons" | "emoji">(
@@ -251,7 +259,7 @@ export function IconPicker({
           />
         }
       >
-        <ProjectIcon icon={icon} color={color} />
+        <ProjectIcon icon={icon} color={color} project={project} />
       </PopoverTrigger>
       <PopoverContent align="start" className="w-72 gap-3 p-3">
         <div className="flex gap-1" role="tablist" aria-label="Kind of icon">

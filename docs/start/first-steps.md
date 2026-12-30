@@ -24,6 +24,8 @@ A project is one or more folders and everything that is said and made for them. 
 
 Adding a folder lets agents change what is in it, so you are asked to agree first.
 
+A project with a logo or favicon in its folder has that as its icon, until you choose another one.
+
 ## Ask for something
 
 Open the project and write what you want. You are talking to its **Lead**, an agent that knows this project. Small things it answers at once. For the rest it starts a worker and stays free to talk.

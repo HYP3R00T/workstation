@@ -4,18 +4,31 @@ import {
   CreateProject,
   CreateSection,
   OpenCoordinator,
+  type ProjectLogos,
   SetAgents,
   SetSkills,
   SetTools,
   UpdateProject,
   UpdateSection,
 } from "@workstation/protocol";
+import { projectLogo } from "../../computer/files/project-logo.ts";
 import { changed } from "../../conversation/runs/recording.ts";
 import { signedInAs } from "../../safety/auth/auth.ts";
 import { type Api, created } from "../router.ts";
 
 export function projectsRoutes({ on, options }: Api): void {
   const { conversation } = options;
+  on("GET", "/api/project-logos", async (): Promise<ProjectLogos> => {
+    const found = await Promise.all(
+      conversation.store.state.projects.map(async ({ id, folders }) => {
+        const [main] = folders;
+        return [id, main && (await projectLogo(main))] as const;
+      }),
+    );
+    return Object.fromEntries(
+      found.flatMap(([id, logo]) => (logo ? [[id, logo] as const] : [])),
+    );
+  });
   on(
     "POST",
     "/api/projects",

@@ -98,6 +98,7 @@ export function StartContext({
               <ProjectIcon
                 icon={project.icon}
                 color={project.color}
+                project={project.id}
                 className="size-3.5"
               />
             )}
@@ -139,7 +140,11 @@ export function StartContext({
                     onClick={() => pick(item)}
                     className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted"
                   >
-                    <ProjectIcon icon={item.icon} color={item.color} />
+                    <ProjectIcon
+                      icon={item.icon}
+                      color={item.color}
+                      project={item.id}
+                    />
                     <span
                       className={cn(
                         "min-w-0 flex-1 truncate",
