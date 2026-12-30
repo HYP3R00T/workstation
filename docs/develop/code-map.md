@@ -271,7 +271,7 @@ How it works with Core is in [Parts](parts.md#a-desktop-app).
 | `src/app/`        | The screens, one file each. A file's path is the screen's address                              |
 | `src/components/` | Pieces the screens draw, such as rows, faces, sheets and questions                             |
 | `src/lib/`        | What is not drawn. `server.ts` sends requests to Core, and `line.ts` keeps the live line to it |
-| `modules/`        | What needs Android itself, in Kotlin: certificates, cookies, networks and the scanner          |
+| `modules/`        | What needs Android itself, in Kotlin: certificates, cookies, networks and the camera           |
 | `patches/`        | Changes to packages of others, made with `pnpm patch`                                          |
 | `e2e/`            | A trial by hand: the app in an emulator against a scripted Core                                |
 

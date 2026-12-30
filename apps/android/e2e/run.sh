@@ -16,10 +16,15 @@ done
 grep -q '^ready$' computer.log || { cat computer.log; exit 1; }
 
 adb install "$apk"
-# Google's scanner has the camera. The app never asks for it.
+# The camera is only asked for to scan a code, and nothing in the app hears.
 if adb shell dumpsys package io.github.hyp3r00t.workstation |
-  grep -E 'android.permission.(CAMERA|RECORD_AUDIO)'; then
-  echo "The app asks for the camera or the microphone."
+  grep -E 'android.permission.RECORD_AUDIO'; then
+  echo "The app asks for the microphone."
+  exit 1
+fi
+if adb shell dumpsys package io.github.hyp3r00t.workstation |
+  grep -E 'android.permission.CAMERA: granted=true'; then
+  echo "The app has the camera without having asked."
   exit 1
 fi
 adb shell cmd uimode night yes

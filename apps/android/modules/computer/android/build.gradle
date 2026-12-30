@@ -18,6 +18,12 @@ dependencies {
   implementation 'com.facebook.react:react-android'
   // For the pages of studios, which ask this module about the computer's certificate (patches/react-native-webview*.patch).
   implementation project(':react-native-webview')
-  // Google's own scanner, which runs outside the app: the app never sees the camera, and needs no permission for it.
-  implementation 'com.google.android.gms:play-services-code-scanner:16.1.0'
+  // The camera, and what reads a QR code in its picture. Both are part of the app: nothing is fetched, and no service of
+  // Google's is asked. zxing-cpp from 3.2 on needs a newer Kotlin than React Native brings.
+  def camerax = '1.7.0'
+  implementation "androidx.camera:camera-core:$camerax"
+  implementation "androidx.camera:camera-camera2:$camerax"
+  implementation "androidx.camera:camera-lifecycle:$camerax"
+  implementation "androidx.camera:camera-view:$camerax"
+  implementation 'io.github.zxing-cpp:android:3.1.1'
 }
