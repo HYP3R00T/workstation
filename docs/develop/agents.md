@@ -62,6 +62,10 @@ An event is a new file in a folder, or a new issue, pull request, comment by som
 
 Mail comes through the owner's own connection to Gmail (`mail.ts`), with only its right to read. Core reads who wrote, about what and when, and not the text; an agent that needs more reads it with its tools. Which mail counts is a search as in Gmail, and the owner's own never does. There is no such schedule until the owner makes one, and one that an agent makes stays off until the owner switches it on: anybody who writes to them would start work that costs money.
 
+A run is left out while the schedule's last one works, or what it handed out does (`runs.ts`): a run keeps its conversation and when its answer ended. For an event the look then counts as not made, so what it found comes again. Run now runs all the same.
+
+A quiet schedule tells the owner only what it found (`quiet.ts`). Its prompt ends with a line that asks for only "Nothing new." when there is nothing, the same as in a specialist's look (`base/shared/nothing-new.ts`). Words were chosen over a tool, since they work the same on pi and on Claude Code and with every tool switched off. Nothing goes to the Inbox at the start. When the answer ends, those two words alone (`foundNothing`, one check for all of Core) make the run "nothing new", and the answer is marked `nothing`, which keeps the page from telling of it. Anything else, also an answer that is unclear, goes to the Inbox. An answer that waits for work it handed out does not count yet. A quiet schedule that cannot start is told of the first time, not the second. What a specialist of Athena's finds at a set time goes to Athena, so it is not in the Inbox, no alert and not unread, quiet or not (`isSpecialist`, `answer-news.ts`).
+
 An event schedule can start itself, such as when its work writes into the folder it watches. One that ran ten times within half an hour is switched off, and the owner is told. The owner's own comments never count, because an agent comments as the owner.
 
 A schedule fails when it cannot start, cannot look, or its run ends with an error. The second failure in a row puts one item in the Inbox, and no more until it has worked again. Being offline is not a failure.
@@ -94,6 +98,27 @@ The words are checked in code first (`conversation/learning/habit-checks.ts`). O
 - **Reading** gives a page's text. A page that is empty without its scripts is opened in the headless browser first. PDF and Office files come as text, read in a thread with limits of its own (`computer/files/documents`), so a hostile file cannot take Core down. The `read` tool uses the same reader.
 - **The browser** (`agent/builtins/browser`, `computer/machine/chromium.ts`) has an empty profile, never the owner's. Each conversation has one page (`computer/machine/pages.ts`), which stays open between turns and closes after ten quiet minutes. It may use 1.5 GB where systemd can enforce that and downloads nothing. At most two are open at once: a third closes the one longest unused. The agent reads the page as short lines with a ref for each thing it can use, and after its steps only what changed (`packages/protocol/src/in-page/in-page.js`, `computer/machine/page-view.ts`). It is also told of console errors, failed requests, and what a program can see is broken: controls that overlap, a page wider than its window, words cut off, pictures that did not load. `in-page.js` runs in a script world of its own, so the page cannot tamper with it. `studio_screen` reads studios' screens in the same way.
 - **Pointing at things.** The Browser beside the chat shows that page live, as pictures Chromium sends whenever it changes, and the person can use it too, also while the agent works. With pointing on, the thing under the pointer is outlined and named; a press picks it, more presses pick more, and a drag marks an area. What they picked shows over the message box and goes with the next message: its path, words, size and styles, a picture with its surroundings, and its component and source file where the dev server tells (React, Vue, Svelte). The agent later asks for a picture of the same part and gets two, before and after, which the chat shows side by side (`computer/machine/page-pick.ts`). Studio screens and widgets are picked in the same way inside their frames (`in-page-pick.js`), without a picture, and there pointing ends after one pick. The page's words stay marked as outside content. A page the person watches is not closed for being quiet, and a sign-in they do there stays for the agent until the page closes.
+
+## Conversations in other programs
+
+`other_conversations` reads what the owner said to other programs (`computer/other-programs`). Each has a small reader for the form it writes, and passes over what it does not know:
+
+| Program | Read from | Left out |
+| --- | --- | --- |
+| Codex: command, app and editors | `~/.codex/sessions`, `archived_sessions`, packed ones too | helpers, reviews, `codex exec` |
+| Claude Code: command and the Claude app | `~/.claude/projects` | helpers, and every session a program started, which is how Workstation runs it |
+| pi | `~/.pi/agent/sessions` | |
+| Antigravity | the table it searches in | what is not in that table; a message has only the time of the whole conversation, so when one goes on, all of it is new again |
+| Claude and ChatGPT chats | copies of the owner's data, unpacked into `conversations/imports` | |
+
+The other programs' own variables for these folders count (`CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`). Only files of the known names are opened, and no links are followed, so sign-in files beside them stay closed. Nothing is copied or indexed: a search reads the files, newest first, for at most 20 seconds, and says how far back it came. Core keeps in memory only where things are: how a conversation began, where a chat is in an export, and when the owner last spoke in a conversation it read to the end. 600 MB in four programs take one to two seconds, and other work goes on meanwhile, as files are read a part at a time.
+
+`new` gives what is at least five seconds old, so that a line that another program is still writing is not passed over for a later one. A piece is measured as it is shown, and is never cut off, since what is missing from it would not come again.
+
+- **`list`**, **`search`** and **`read`** give places such as `codex:<id>:<line>`, with the time, the folder and who wrote it. A search looks in the owner's words alone unless `answers` is set.
+- **`new`** gives a named reader what the owner wrote since it last read, over all programs, oldest first and about 16,000 characters at a time. Its mark moves with **`done`** and the piece's number, so a run that was cut off gets the same again (`marks.ts`, kept in `~/.workstation/core/other-programs.json`). The first time it starts at `since`, 30 days back if not said.
+
+A program is open to agents once its name is in the setting `agents.otherConversations`, which no agent can change. While none is, or for one that is asked for by name, the tool asks on a card. What it gives is marked as text from outside, and what looks like a key is hidden.
 
 ## Undo
 
@@ -129,7 +154,7 @@ A Markdown file with frontmatter, in the format Claude Code reads. The body is t
 
 Claude's tool names are read as Workstation's: `Read`, `Write`, `Edit` and `Bash` as they are, `Grep` and `Glob` as `read`, so an agent that only reads is not handed the shell.
 
-A file means the same on pi and on Claude Code ([Claude Code](claude-code.md)): an agent started as a helper has only the tools, the skills and the model its file names, and starts with nothing but its task. None comes with Workstation except the profiles of its own roles. The owner's are files of their own: one put into `agents/` counts within seconds, a set of them is a folder added on the Agents page, such as a repository they cloned, and `make` writes one an agent was asked for.
+A file means the same on pi and on Claude Code ([Claude Code](claude-code.md)): an agent started as a helper has only the tools, the skills and the model its file names, with the skills in its own folder, and starts with nothing but its task. What its file says about the services Claude Code is connected to is checked at each of its calls (`session/guard.ts`), as for a conversation that is an agent. A helper never has a tool that the agent which started it lacks, and a Lead's worker keeps to its file in later turns too (`file` of the stored conversation). The tools and MCP servers in its own folder it does not get: inside Claude Code a helper has none of Workstation's tools, because their server and the calls to it belong to the conversation, not to one helper. That would need three things: the server offering them only while such a helper runs, each call checked against the helper that made it, and on pi the same tools in `configureChild` and in the later turns of a worker. None comes with Workstation except the profiles of its own roles. The owner's are files of their own: one put into `agents/` counts within seconds, a set of them is a folder added on the Agents page, such as a repository they cloned, and `make` writes one an agent was asked for.
 
 Files are looked for in the places below, then in `.claude/agents` and the agents of the plugins that are on in Claude Code ([Abilities](abilities.md#plugins)), then among Workstation's own profiles. Workstation writes a new one to `agents/` in the owner's folder, and changes one in `~/.agents/agents` where it is. An owner's file named `athena`, `coordinator` or `worker` replaces that profile; a project's or a plugin's file cannot.
 
@@ -140,6 +165,8 @@ Skills, personas (agent files), hooks, tools and MCP servers (`mcp`) are looked 
 1. `.agents/<kind>` in the project's folder and its parents up to the repository's root. In a studio's folder its own `<kind>` folder counts as well, whether or not the studio is on: a studio that is on and names the folder in `studio.json` brings it to every project.
 2. `<kind>` in the owner's folder, for every project.
 3. `~/.agents/<kind>`, for all but hooks, which other agent programs read too.
+
+An agent kept as `agents/<name>/<name>.md` in the owner's folder can have `skills/`, `mcp/` and `tools/` beside it. They come before all of the above in a conversation that has become this agent, and no other conversation gets or sees them. A helper of its name that works on the side gets the skills only, and an agent of a project with the same name gets none of it. Its servers and tools wait for the owner's yes as any do.
 
 Of two with one name the nearest is used. The interface marks it as replacing the other, and the other as replaced. What came with a project's folder is only text until something runs it: a hook also needs the owner's yes to its exact file, and until then the owner's own hook of that name keeps running, so a cloned repository can't stop one by its name.
 

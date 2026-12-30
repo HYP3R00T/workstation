@@ -6,6 +6,7 @@ import type {
   CreateSchedule,
   GitHubEvent,
   Schedule,
+  ScheduleEnds,
   ScheduleWhen,
   ScheduleWhere,
   Workspace,
@@ -15,7 +16,14 @@ import {
   defineTool,
   type ToolExecutionResult,
 } from "../../../models/engine/durable.ts";
-import { int, obj, oneOf, opt, str } from "../../../models/engine/schema.ts";
+import {
+  bool,
+  int,
+  obj,
+  oneOf,
+  opt,
+  str,
+} from "../../../models/engine/schema.ts";
 import type { ToolGroupEntry } from "../../../models/engine/tool-group.ts";
 import { scheduling } from "../lent.ts";
 import { isEvent } from "./events.ts";
@@ -49,6 +57,35 @@ function parseAt(value: string): number {
     );
   return at;
 }
+
+/** When it switches itself off: the last day or moment, or a number of runs. */
+function endsFrom(
+  args: { until?: string | undefined; times?: number | undefined },
+  once: boolean,
+): ScheduleEnds | undefined {
+  if (args.until === undefined && args.times === undefined) return undefined;
+  if (once) throw new Refused("What runs once has no end: leave it out.");
+  if (args.until !== undefined && args.times !== undefined)
+    throw new Refused("Give until or times, not both.");
+  if (args.times !== undefined) {
+    if (args.times < 1) throw new Refused("Give times as 1 or more.");
+    return { kind: "runs", count: args.times };
+  }
+  const until = args.until?.trim() ?? "";
+  // A day counts whole.
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(until);
+  return { kind: "date", at: parseAt(day ? `${until}T23:59:59` : until) };
+}
+
+/** Its end, for the list. */
+const endText = ({ ends, ran = 0, ended }: Schedule): string =>
+  ended !== undefined
+    ? `  (${ended})`
+    : ends === undefined
+      ? ""
+      : ends.kind === "date"
+        ? `  until ${new Date(ends.at).toISOString()}`
+        : `  ${ran} of ${ends.count} runs`;
 
 function whenFrom(args: {
   at?: string | undefined;
@@ -144,7 +181,9 @@ const show = (item: Schedule): string => {
     item.done === true
       ? "done"
       : !item.enabled
-        ? "off"
+        ? item.ended === undefined
+          ? "off"
+          : "ended"
         : item.nextAt === undefined
           ? isEvent(item.when)
             ? "watching"
@@ -154,14 +193,14 @@ const show = (item: Schedule): string => {
     item.where.kind === "conversation"
       ? `conversation ${item.where.conversationId}`
       : `a new conversation${item.where.sectionId === undefined ? "" : ` in section ${item.where.sectionId}`}`;
-  return `${item.id}  ${describeWhen(item.when)}  ${next}  to ${where}  "${item.prompt.slice(0, 80)}"${item.lastStatus === "failed" ? `  (last run failed: ${item.lastError ?? "unknown"})` : ""}`;
+  return `${item.id}  ${describeWhen(item.when)}  ${next}${endText(item)}${item.quiet === true ? "  quiet" : ""}  to ${where}  "${item.prompt.slice(0, 80)}"${item.lastStatus === "failed" ? `  (last run failed: ${item.lastError ?? "unknown"})` : ""}`;
 };
 
 const scheduleTool = defineTool({
   name: "schedule",
   deferred: true,
   description:
-    'Schedule a prompt to be sent later or on a repeat: a reminder, a check, a regular report, or work that starts when a file appears, mail comes or something happens on GitHub. For "remind me" and "every morning". action "create" needs the prompt and exactly one rule: inMinutes (once, that many minutes from now: use this for "in a minute" or "in an hour", you do not know the current time), at (once, a date and time such as 2026-12-15T09:00 in this computer\'s time zone; only when the person gave the exact time), everyMinutes, everyHours, cron (five fields, with an optional timezone), folder (a new file in it, with match such as *.pdf), github (a new issue, pull request, comment by someone else or failed check in this project\'s repository), or mail (new mail in the person\'s connected Gmail; it stays off until the person switches it on under Schedules); what is new is added to the prompt. The prompt is sent exactly as written when it is due, so it may use $skill and #agent. A one-off goes back to this conversation by default; a repeating one starts a fresh conversation each time (in this conversation\'s section, or the one named). Set where "here" or "new" to choose. If the conversation is busy when it fires, the prompt waits and runs after. action "list" shows every schedule; "cancel" removes one by id.',
+    'Schedule a prompt to be sent later or on a repeat: a reminder, a check, a regular report, or work that starts when a file appears, mail comes or something happens on GitHub. For "remind me" and "every morning". action "create" needs the prompt and exactly one rule: inMinutes (once, that many minutes from now: use this for "in a minute" or "in an hour", you do not know the current time), at (once, a date and time such as 2026-12-15T09:00 in this computer\'s time zone; only when the person gave the exact time), everyMinutes, everyHours, cron (five fields, with an optional timezone), folder (a new file in it, with match such as *.pdf), github (a new issue, pull request, comment by someone else or failed check in this project\'s repository), or mail (new mail in the person\'s connected Gmail; it stays off until the person switches it on under Schedules); what is new is added to the prompt. The prompt is sent exactly as written when it is due, so it may use $skill and #agent. A one-off goes back to this conversation by default; a repeating one starts a fresh conversation each time (in this conversation\'s section, or the one named). Set where "here" or "new" to choose. If the conversation is busy when it fires, the prompt waits and runs after; while its own last run still works, a run is left out. A repeating one can end by itself: until (a last day) or times (a number of runs), for "every day this week" or "check it five times". quiet tells the person only when a run finds something: use it for a watch, not for a report they asked for each time. action "list" shows every schedule; "cancel" removes one by id.',
   parameters: obj({
     action: oneOf(["create", "list", "cancel"]),
     prompt: opt(str({ description: "create: the message to send when due." })),
@@ -218,6 +257,23 @@ const scheduleTool = defineTool({
           "create: if Core was off when it was due, run once late (default) or skip.",
       }),
     ),
+    until: opt(
+      str({
+        description:
+          "create, repeating: the last day it runs, such as 2026-12-31, or a date and time.",
+      }),
+    ),
+    times: opt(
+      int({
+        description: "create, repeating: switch it off after this many runs.",
+      }),
+    ),
+    quiet: opt(
+      bool({
+        description:
+          "create: tell the person only when a run finds something, for a regular look that mostly finds nothing. The run is told how to say that there is nothing, so leave that out of the prompt.",
+      }),
+    ),
     id: opt(str({ description: "cancel: the schedule's id from list." })),
   }),
   replay: "unsafe",
@@ -248,6 +304,7 @@ const scheduleTool = defineTool({
         (item) => item.id === section,
       )?.projectId;
       const when = whenFrom({ ...args, projectId });
+      const ends = endsFrom(args, when.kind === "once");
       const input: CreateSchedule = {
         prompt: args.prompt.trim(),
         when,
@@ -260,6 +317,8 @@ const scheduleTool = defineTool({
         ),
         ...(args.title === undefined ? {} : { title: args.title }),
         ...(args.missed === undefined ? {} : { missed: args.missed }),
+        ...(ends === undefined ? {} : { ends }),
+        ...(args.quiet === true ? { quiet: true } : {}),
         // It reads their mail by itself, and anyone who writes to them starts it: that is theirs to switch on.
         ...(when.kind === "mail" ? { enabled: false } : {}),
       };

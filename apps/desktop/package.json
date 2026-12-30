@@ -1,6 +1,6 @@
 {
   "name": "@workstation/desktop",
-  "version": "0.2.0-dev.17",
+  "version": "0.2.0-dev.18",
   "private": true,
   "description": "The desktop app: a window on the page Core serves",
   "license": "MIT",
@@ -13,6 +13,7 @@
     "@types/node": "catalog:",
     "@workstation/protocol": "workspace:*",
     "electron": "45.8.2",
+    "electron-builder": "26.18.0",
     "rolldown": "1.4.0",
     "typescript": "catalog:"
   }

@@ -1,0 +1,6 @@
+{
+  "platforms": ["android"],
+  "android": {
+    "modules": ["io.github.hyp3r00t.workstation.computer.ComputerModule"]
+  }
+}

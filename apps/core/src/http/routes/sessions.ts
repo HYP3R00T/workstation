@@ -27,6 +27,7 @@ export function sessionsRoutes({
     expiresAt: session.expiresAt,
     current: session.id === current.id,
     ...(session.kind === "command" ? { program: true } : {}),
+    ...(session.kind === "phone" ? { phone: true } : {}),
     ...(auth.mayAnswer(session) ? {} : { waits: true }),
   });
   const signOut = async (call: Call, id: string): Promise<void> => {

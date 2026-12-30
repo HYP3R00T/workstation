@@ -1,0 +1,55 @@
+# The .deb and .rpm of the desktop app, made from the folder that scripts/pack.ts makes with --core:
+#
+#   pnpm --filter @workstation/desktop exec electron-builder --linux --prepackaged <folder> --publish never
+#
+# Opened for the first time, the app installs Core and its own newest version for that user, which updates take over from
+# there: docs/develop/parts.md.
+appId: dev.hyperoot.workstation
+productName: Workstation
+directories:
+  output: ../../made
+artifactName: workstation-${version}-linux-x64.${ext}
+# `workstation update` is the one updater, and release.yml the one that publishes.
+publish: null
+extraMetadata:
+  homepage: https://workstation.hyperoot.dev
+  # Named as the entry that Core writes for the user. Theirs then stands in place of this one, not beside it.
+  desktopName: workstation.desktop
+linux:
+  target: [deb, rpm]
+  executableName: workstation-desktop
+  syncDesktopName: true
+  icon: assets/icon.png
+  category: Development
+  description: Your agents, projects and studios
+  maintainer: Workstation
+deb:
+  packageName: workstation
+  compression: gz
+  recommends: []
+  appArmorProfile: scripts/apparmor-profile
+  depends:
+    [
+      bubblewrap,
+      libasound2,
+      libatomic1,
+      libgbm1,
+      libgtk-3-0,
+      libnss3,
+      tar,
+      xdg-utils,
+    ]
+rpm:
+  packageName: workstation
+  compression: gzip
+  appArmorProfile: scripts/apparmor-profile
+  depends:
+    - bubblewrap
+    - tar
+    - xdg-utils
+    # Libraries by their file, which Fedora and openSUSE put in packages of different names.
+    - libasound.so.2()(64bit)
+    - libatomic.so.1()(64bit)
+    - libgbm.so.1()(64bit)
+    - libgtk-3.so.0()(64bit)
+    - libnss3.so()(64bit)

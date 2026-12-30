@@ -1,0 +1,88 @@
+---
+// Where the QR code of Connect a device leads on a phone without the app. With the app, Android opens that instead
+// (public/.well-known/assetlinks.json). What signs the phone in is after the #, which a browser never sends. The
+// script hands it to the app and takes it out of the address, so that no history keeps it. Nothing else reads it.
+import Page from "../layouts/Page.astro";
+import { REPOSITORY } from "../site.ts";
+---
+
+<Page
+  title="Connect your phone | Workstation"
+  description="Open the code from your computer in the Workstation app for Android."
+>
+  <main class="wrap">
+    <h1>Connect your phone</h1>
+    <ol>
+      <li>
+        <h2>Get the app</h2>
+        <p>It is for Android. Open the newest release and choose the file that ends in <code>.apk</code>.</p>
+        <a class="button quiet" href={`${REPOSITORY}/releases`}>See the releases</a>
+      </li>
+      <li>
+        <h2>Open your code in it</h2>
+        <p id="with" hidden>The code works once, for five minutes. If it is too old, show a new one on your computer.</p>
+        <p id="without">On your computer, open Workstation and choose Connect a device. Then scan the code in the app.</p>
+        <a id="open" class="button" href="workstation://connect" hidden>Open in the app</a>
+      </li>
+    </ol>
+    <p class="more"><a href="/docs/use/phone/">How it works on your phone</a></p>
+  </main>
+</Page>
+
+<script>
+  function show() {
+    const code = location.hash;
+    if (!code.startsWith("#v=")) return;
+    history.replaceState(null, "", location.pathname);
+    const open = document.querySelector<HTMLAnchorElement>("#open");
+    if (open === null) return;
+    open.href = `workstation://connect${code}`;
+    open.hidden = false;
+    document.querySelector("#with")?.removeAttribute("hidden");
+    document.querySelector("#without")?.setAttribute("hidden", "");
+  }
+  show();
+  window.addEventListener("hashchange", show);
+</script>
+
+<style>
+  main {
+    padding-block: clamp(40px, 9vh, 110px) 90px;
+  }
+
+  h1 {
+    font-size: clamp(38px, 6.4vw, 72px);
+  }
+
+  ol {
+    display: grid;
+    gap: 36px;
+    max-width: 34em;
+    margin-top: 40px;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
+  }
+
+  h2 {
+    font-size: 22px;
+    letter-spacing: -0.02em;
+  }
+
+  li p {
+    margin-block: 6px 18px;
+    color: var(--soft);
+  }
+
+  [hidden] {
+    display: none;
+  }
+
+  .more {
+    margin-top: 40px;
+  }
+</style>

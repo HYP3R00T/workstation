@@ -92,9 +92,9 @@ describe("message provenance", () => {
     assert.deepEqual(from, OWNER_MESSAGE);
     assert.equal(by?.client, "browser");
     assert.equal(user.text.text, "show the envelope, please");
-    assert.equal(
+    assert.match(
       answer,
-      '<message from="owner" trust="owner" wake="owner_message">\nshow the envelope, please\n</message>',
+      /^<message from="owner" trust="owner" wake="owner_message" at="[A-Z][a-z]{2} \d{4}-\d\d-\d\d \d\d:\d\d">\nshow the envelope, please\n<\/message>$/,
     );
   });
 
@@ -132,10 +132,13 @@ describe("message provenance", () => {
       trust: "peer",
       wake: "delegation",
     };
-    assert.deepEqual(user.from, expected);
+    // The handoff's number, by which its report finds the way back.
+    const handoff = user.from?.handoff;
+    assert.ok(handoff);
+    assert.deepEqual(user.from, { ...expected, handoff });
     assert.equal(
-      answer,
-      `<message from="agent" name="${ws.profile.name}" conversation="${coordinator}" trust="peer" wake="delegation">\nshow the envelope from Athena\n</message>`,
+      answer.replace(/ at="[^"]+"/, ""),
+      `<message from="agent" name="${ws.profile.name}" conversation="${coordinator}" trust="peer" wake="delegation" handoff="${handoff}">\nshow the envelope from Athena\n</message>`,
     );
     // A peer's message is not the owner's to edit.
     const edit = await request<{ error?: string }>(
@@ -163,7 +166,11 @@ describe("message provenance", () => {
       /^show the envelope standalone/,
       "the standalone answer",
     );
-    assert.deepEqual(first.user.from, expected);
+    assert.ok(first.user.from?.handoff);
+    assert.deepEqual(first.user.from, {
+      ...expected,
+      handoff: first.user.from.handoff,
+    });
   });
 
   test("a schedule's prompt is tagged as the schedule's", async () => {
@@ -187,7 +194,7 @@ describe("message provenance", () => {
     });
     assert.match(
       answer,
-      /^<message from="schedule" name="Soon" id="[^"]+" trust="system" wake="schedule">\n/,
+      /^<message from="schedule" name="Soon" id="[^"]+" trust="system" wake="schedule" at="[^"]+">\n/,
     );
   });
 

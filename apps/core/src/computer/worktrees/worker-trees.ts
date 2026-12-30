@@ -12,6 +12,7 @@ import {
   devPath,
   git,
 } from "./checkouts.ts";
+import { madeThere } from "./prepare.ts";
 
 const PREFIX = "worker/";
 
@@ -58,18 +59,6 @@ export async function openTree(dev: Checkout, own: Checkout): Promise<void> {
   );
 }
 
-/** What installs and builds make again. */
-const REMADE =
-  /(^|\/)(node_modules|dist|build|out|target|coverage|\.build|\.cache|\.next|\.turbo|\.vite|\.venv|venv|__pycache__|[^/]+\.(tsbuildinfo|pyc|log))\/?"?$/;
-
-/** What it made that git was told to leave out, and that would go with the worktree. */
-const ignored = async (path: string): Promise<string[]> =>
-  (await git(path, ["status", "--porcelain", "--ignored"]))
-    .split("\n")
-    .filter((line) => line.startsWith("!! "))
-    .map((line) => line.slice(3))
-    .filter((name) => !REMADE.test(name));
-
 const dirty = async (path: string): Promise<number> => {
   const status = await git(path, ["status", "--porcelain"]);
   return status === "" ? 0 : status.split("\n").length;
@@ -86,7 +75,7 @@ export async function closeTree(dev: Checkout, own: Checkout): Promise<void> {
   if (
     left !== "0" ||
     (await dirty(own.path)) > 0 ||
-    (await ignored(own.path)).length > 0
+    (await madeThere(own.path)).length > 0
   )
     return;
   await git(dev.path, ["worktree", "remove", own.path], [own.path]).catch(
@@ -172,7 +161,7 @@ export async function bringIn(dev: Checkout, own: Checkout): Promise<string> {
     }
   }
   const left = await dirty(own.path);
-  const kept = await ignored(own.path);
+  const kept = await madeThere(own.path);
   await closeTree(dev, own).catch(() => undefined);
   const what =
     commits === "0"

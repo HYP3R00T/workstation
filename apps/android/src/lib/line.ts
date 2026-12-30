@@ -1,16 +1,24 @@
 // The live line to Core: one WebSocket for the whole app, with the open conversation on it. It closes while the app is
 // not on screen, and opens again by itself.
 
-import type { ServerEvent, StudioInfo, Workspace } from "@workstation/protocol";
+import type {
+  ConnectAddresses,
+  ServerEvent,
+  StudioInfo,
+  Workspace,
+} from "@workstation/protocol";
 import { PROTOCOL_VERSION } from "@workstation/protocol/names";
 import { AppState } from "react-native";
 import { type Chat, changed } from "./chat";
 import { settle } from "./outbox";
-import { request, server } from "./server";
+import { phone } from "./phone";
+import { learn, origin, request, server } from "./server";
 import { createStore } from "./store";
+import { look } from "./way";
 
 /** Core says something every 10 seconds. After this long without a word the line is dead. */
 const SILENCE = 25_000;
+const NETWORK_SETTLES = 700;
 
 export type Status =
   | "connecting"
@@ -48,12 +56,12 @@ export function watch(id: number): void {
 /** Opens the line anew, also when one is open or a try is due. */
 function open(): void {
   stop();
-  const now = server.get();
-  if (now === undefined) return;
+  if (server.get() === undefined) return;
   const socket = new WebSocket(
-    `${now.origin.replace(/^http/, "ws")}/api/events?conversation=${watched ?? "none"}`,
+    `${origin.get().replace(/^http/, "ws")}/api/events?conversation=${watched ?? "none"}`,
   );
   let over = false;
+  let told = false;
   let quiet: ReturnType<typeof setTimeout> | undefined;
   const end = () => {
     over = true;
@@ -74,6 +82,10 @@ function open(): void {
   socket.onmessage = ({ data }) => {
     if (over) return;
     listen();
+    if (!told) {
+      told = true;
+      void askWhere();
+    }
     if (!take(JSON.parse(String(data)) as ServerEvent)) lost();
   };
   socket.onclose = lost;
@@ -91,13 +103,23 @@ async function again(): Promise<void> {
   const wait = Math.min(5000, 250 * 2 ** tries);
   tries += 1;
   if (tries > 1 && status.get() !== "other-version") status.set("away");
-  // A line that is refused does not say why. This does, and signs the phone out when that is it.
-  const asked = server.get();
-  await request("GET", "/api/session");
-  if (server.get() !== asked || close !== undefined) return;
+  // The computer may be somewhere else now. And a line that is refused does not say why: this does, and signs the phone
+  // out when that is it.
+  const key = server.get()?.key;
+  if ((await look()) !== undefined) await request("GET", "/api/session");
+  if (server.get()?.key !== key || close !== undefined) return;
   if (AppState.currentState === "background") return;
   clearTimeout(retry);
   retry = setTimeout(open, wait);
+}
+
+/** Asks the computer where else it is, so that the app finds it when the phone changes its network. */
+async function askWhere(): Promise<void> {
+  const answer = await request<ConnectAddresses>(
+    "GET",
+    "/api/connect/addresses",
+  );
+  if (answer.ok && learn(answer.value)) await look();
 }
 
 /** Takes in one event. False when the line is of no more use. */
@@ -132,14 +154,32 @@ export function follow(): () => void {
   tries = 0;
   status.set("connecting");
   open();
+  void look();
   const watching = AppState.addEventListener("change", (state) => {
     if (state === "active" && close === undefined) {
       tries = 0;
       open();
+      void look();
     } else if (state === "background") stop();
+  });
+  const moving = origin.listen(() => {
+    tries = 0;
+    if (server.get() !== undefined && AppState.currentState !== "background")
+      open();
+  });
+  // A change comes as several in a row: one network goes, another comes, and a VPN follows.
+  let settling: ReturnType<typeof setTimeout> | undefined;
+  const changing = phone.onNetwork(() => {
+    clearTimeout(settling);
+    settling = setTimeout(() => {
+      if (AppState.currentState !== "background") void look();
+    }, NETWORK_SETTLES);
   });
   return () => {
     watching.remove();
+    moving();
+    changing();
+    clearTimeout(settling);
     stop();
     watched = undefined;
     shown.clear();

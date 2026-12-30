@@ -1,4 +1,5 @@
 // Skills: found on the machine, switched on or off like tools, and used with /skill:name or $name.
+import { join, sep } from "node:path";
 import type {
   Project,
   SetSkillRoots,
@@ -7,6 +8,7 @@ import type {
   SkillFile,
   SkillFileContent,
 } from "@workstation/protocol";
+import { agentDefs, agentFolder } from "../../agent/agents/use.ts";
 import {
   type CallAs,
   type ConversationSkills,
@@ -28,33 +30,51 @@ export class Skills extends HostPart {
     return new SkillsAdmin(this.env.skills, this.store);
   }
 
-  /** The whole text of the skills an agent's file starts it with, of those that are on here. */
-  async textsOf(id: number, names: readonly string[] = []): Promise<string[]> {
-    if (names.length === 0) return [];
-    const found = await this.conversationSkills(id);
-    return Promise.all(
-      names
-        .map((name) =>
-          found?.skills.find(
-            (skill) =>
-              skill.name === name && skill.enabled && skill.status === "ok",
-          ),
-        )
-        .filter((skill) => skill !== undefined)
-        .map((skill) => skillText(skill)),
+  /**
+   * The whole text of the skills an agent's file starts it with, of those that are on here. A helper names its own
+   * folder too: it is shown no list of skills, so it starts with all that are in there.
+   */
+  async textsOf(
+    id: number,
+    names: readonly string[] = [],
+    own?: string,
+  ): Promise<string[]> {
+    if (names.length === 0 && own === undefined) return [];
+    const found = await this.conversationSkills(id, own);
+    const on = (found?.skills ?? []).filter(
+      (skill) => skill.enabled && skill.status === "ok",
     );
+    const wanted = new Set([
+      ...names.flatMap((name) => on.find((skill) => skill.name === name) ?? []),
+      ...(own === undefined
+        ? []
+        : on.filter(({ path }) => path.startsWith(join(own, "skills") + sep))),
+    ]);
+    return Promise.all([...wanted].map((skill) => skillText(skill)));
+  }
+
+  /** The folder of the agent a conversation has become; none for a project's agent that has the name of the owner's. */
+  async #folderOfAgent({ id, agent }: StoredConversation) {
+    if (agent === undefined) return undefined;
+    const def = (await agentDefs.lookup(id)).find(({ name }) => name === agent);
+    return def && agentFolder(def);
   }
 
   /** A conversation's skills, its folder's instruction files and its model's window: for its prompt. */
   async conversationSkills(
     id: number,
+    /** The folder of the agent they are for, where that is not the one the conversation has become. */
+    own?: string,
   ): Promise<ConversationSkills | undefined> {
     const state = this.store.state;
     const stored = this.store.find(id, state);
     if (stored === undefined) return undefined;
     const folder = folderFor(state, stored);
     const [scan, folderFiles] = await Promise.all([
-      this.env.skills.scan(folder, rootChoices(state)),
+      this.env.skills.scan(folder, {
+        ...rootChoices(state),
+        agent: own ?? (await this.#folderOfAgent(stored)),
+      }),
       this.env.skills.folderFiles(folder),
     ]);
     const model = this.host.models.modelFor(state, stored);

@@ -1,5 +1,5 @@
-// Under Athena on Home: every project with what goes on in it, when it was last used and its studio, then the
-// conversations outside every project.
+// Under Athena on Home: every project with what goes on in it, when it was last used and its studio, then
+// Athena's specialists and the conversations outside every project.
 import type {
   ConversationInfo,
   Project,
@@ -13,8 +13,12 @@ import {
   SquarePenIcon,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { AgentFace } from "@/components/faces/AgentFace.tsx";
 import { ProjectIcon } from "@/components/ProjectIcon.tsx";
-import { looseTalks } from "@/features/conversation/conversation-list/in-project.ts";
+import {
+  looseTalks,
+  team,
+} from "@/features/conversation/conversation-list/in-project.ts";
 import { useListActions } from "@/features/conversation/conversation-list/list-actions.tsx";
 import {
   conversationMenu,
@@ -53,6 +57,7 @@ export function Projects({ workspace }: { workspace: Workspace }) {
   const loose = looseTalks(workspace)
     .filter((item) => item.archived !== true && item.sideOf === undefined)
     .sort((a, b) => b.updatedAt - a.updatedAt);
+  const specialists = team(workspace);
   const shown = all ? loose : loose.slice(0, MOST);
   return (
     <div className="mx-auto w-full max-w-3xl px-5 pb-8">
@@ -80,6 +85,24 @@ export function Projects({ workspace }: { workspace: Workspace }) {
           />
         ))}
       </ul>
+      {specialists.length === 0 ? null : (
+        <>
+          <h2 className="mt-5 mb-1 flex min-h-8 items-center pl-3 text-sm font-medium text-muted-foreground">
+            Team
+          </h2>
+          <ul>
+            {specialists.map((item) => (
+              <TalkRow
+                key={item.id}
+                talk={item}
+                workspace={workspace}
+                actions={actions}
+                now={now}
+              />
+            ))}
+          </ul>
+        </>
+      )}
       {loose.length === 0 ? null : (
         <div className="mt-5 mb-1 flex min-h-8 items-center justify-between pl-3">
           <h2 className="text-sm font-medium text-muted-foreground">
@@ -207,7 +230,13 @@ function TalkRow({
   const state = runState(talk, actions.unread.has(talk.id));
   return (
     <HomeRow
-      icon={<MessageCircleIcon className="size-4 text-muted-foreground" />}
+      icon={
+        talk.agent === undefined ? (
+          <MessageCircleIcon className="size-4 text-muted-foreground" />
+        ) : (
+          <AgentFace agent={{ name: talk.agent }} className="size-4" />
+        )
+      }
       name={talk.title}
       state={
         state.kind === "idle" ? null : <RunStateIcon state={state} named />

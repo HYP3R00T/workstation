@@ -105,7 +105,9 @@ export const ToolGroup = z.object({
   scope: z.enum(["coordinators"]).optional(),
   /** A studio's tools: on by default in this project, the studio's own, and off elsewhere until switched on there. */
   projectId: z.string().optional(),
-  /** They exist in that project only. */
+  /** The agent whose own they are, from its folder. */
+  agent: z.string().optional(),
+  /** They exist in that project, or for that agent, only. */
   only: z.boolean().optional(),
   /** The MCP server they are from. */
   server: z.string().optional(),

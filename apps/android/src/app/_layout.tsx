@@ -5,15 +5,17 @@ import { useColorScheme } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { PaperProvider } from "react-native-paper";
+import { AnotherComputer } from "@/components/AnotherComputer";
 import { follow } from "@/lib/line";
 import { server } from "@/lib/server";
 import { dark, light } from "@/lib/theme";
 
 export default function Layout() {
   const theme = useColorScheme() === "light" ? light : dark;
-  const at = server.use();
-  const signedIn = at !== undefined;
-  useEffect(() => (at === undefined ? undefined : follow()), [at]);
+  // The rest of it changes when the computer has another address, and the line goes on then.
+  const key = server.use()?.key;
+  const signedIn = key !== undefined;
+  useEffect(() => (key === undefined ? undefined : follow()), [key]);
   return (
     <GestureHandlerRootView
       style={{ flex: 1, backgroundColor: theme.colors.background }}
@@ -37,6 +39,7 @@ export default function Layout() {
               <Stack.Screen name="connect" />
             </Stack.Protected>
           </Stack>
+          {signedIn ? <AnotherComputer /> : null}
         </PaperProvider>
       </KeyboardProvider>
     </GestureHandlerRootView>

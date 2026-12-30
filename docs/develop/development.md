@@ -80,7 +80,7 @@ The whole suite runs on GitHub, on every pull request into `main`. This computer
 - `node apps/core/src/cli/workstation.ts install` installs Workstation from the newest commit on `main`, or one you name. From then on it has a command of its own, `workstation`, and nothing here runs it. See [The app and its parts](parts.md).
 - `workstation help dev` lists what the command has only on a computer where Workstation was installed from its source.
 - `apps/desktop` holds the desktop app. How its file is made is in [The app and its parts](parts.md#a-desktop-app). Try it only with a Workstation in a scratch `WORKSTATION_HOME`. The tests in `e2e` need the packed app and an invisible desktop, so a test run skips them. `pnpm exec vitest run --config apps/desktop/e2e/vitest.config.ts` packs the app and runs them.
-- `apps/android` holds the [Android app](parts.md#the-android-app). It is a workspace of its own, so that React Native's packages stay out of the others: `pnpm --dir apps/android install`, and `typecheck` likewise. Its APK needs the Android SDK, so GitHub makes it: a pull request that changes the app builds one and tries it in an emulator against a scripted Core (`apps/android/e2e`), and keeps the pictures when that fails (`.github/workflows/android.yml`).
+- `apps/android` holds the [Android app](parts.md#the-android-app). It is a workspace of its own, so that React Native's packages stay out of the others: `pnpm --dir apps/android install`, and `typecheck` likewise. Its APK needs the Android SDK, so GitHub makes it, with each release. A pull request checks only the app's types and tests, so an app that does not build, or its Kotlin, shows first in a release. [Trying it in an emulator](#the-android-app-in-an-emulator) is done by hand.
 - `pnpm --filter @workstation/core test:live` checks how agents behave with a real model: the right ability for a request, a card for a choice, a look at a changed screen, and three longer jobs judged by what is there afterwards: a studio that works, work handed to a project, a fact still known later. It shows an estimate of the most it costs and starts only on a yes typed in the terminal. `WORKSTATION_LIVE_MODEL=provider/model` names another model. The same requests are checked without a model in every test run (`apps/core/src/testing/requests.ts`), and the checks of the longer jobs with a scripted agent that does them and one that only says so (`apps/core/live/work.test.ts`).
 
 ## Workstation Dev
@@ -169,17 +169,54 @@ Run `shellcheck scripts/*.sh` to lint the Bash scripts, and `mise x actionlint@l
 
 ## Hooks and CI
 
-- [`prek.toml`](../../prek.toml) defines the hook suite, including file hygiene, private-key detection, secret scanning with gitleaks, and syntax checks. Type-checking and tests are not git hooks: run them with `mise run check`. Prek manages Commitizen in an isolated environment to enforce Conventional Commits.
+- [`prek.toml`](../../prek.toml) defines the hook suite, including file hygiene, private-key detection, a search for secrets and [private data](#private-data) with gitleaks, and syntax checks. Type-checking and tests are not git hooks: run them with `mise run check`. Prek manages Commitizen in an isolated environment to enforce Conventional Commits.
 - A commit that changes what agents, studios or programs may do ends with a line that says so in plain words, among its trailers: `Allows: A studio can play sound. That includes recording from the microphone.` Say what it opens also where that was not the aim, or `Allows: nothing new`. The card that asks for an update shows these lines first. It also names each commit without one that touches what holds agents (`HOLDS`, `computer/worktrees/finished.ts`).
 - Run `prek run --all-files` to check tracked files. Use `prek run --files <paths>` to include untracked files. Some hooks fix whitespace or line endings. Review any edits and rerun the checks.
 - GitHub Actions runs the same all-files check with the official prek action on pull requests and pushes to `main`. On pull requests it also checks the types and the version, and runs [every test](#tests) in four jobs side by side of about two minutes each ([`ci.yml`](../../.github/workflows/ci.yml)).
 - A push to `main` that changes `CHANGELOG.md` also releases the version that the packages say, with its part of that file: [Releases and versions](releases.md). A change that someone would notice brings a [note](releases.md#notes) in the same commit, and `node apps/core/src/cli/raise-version.ts` turns the notes into a version before the merge. An `Allows:` line is for the card and is not in the changelog, so a note says it too.
 
+### Private data
+
+The repository is public, so gitleaks also looks for private data: addresses of a home network or of Tailscale, IPv6 and hardware addresses, names in Tailscale, home folders and email addresses. [`.gitleaks.toml`](../../.gitleaks.toml) has the rules, and the made-up values that tests and pages may use. It looks at three moments, and stops what it is at:
+
+- A commit: what is staged.
+- Its message.
+- A push: every commit that GitHub does not have yet, one by one. This finds also what a later commit took out again, and what was committed past the hooks.
+
+When it stops you, put an allowed made-up value in the place of the real one. If only a push finds it, a commit on top does not help, because the history keeps the value: ask Rajesh before you change commits. A new made-up value may be added to the file, a real one never. It cannot know the bare name of a device, a network or a person.
+
+## The Android app on a phone
+
+With `WORKSTATION_DEV=1`, for `expo prebuild` and for Gradle alike, the app is Workstation Dev: another name, id and scheme, so that it stands beside the released app with data of its own. It connects to Workstation Dev on the computer. The build needs the Android SDK, Java 17 and up to 5 GB of memory; then `adb install` puts `app-release.apk` on a phone with USB debugging. Studios do not open in it, as the Core of Workstation Dev serves no page.
+
+```bash
+cd apps/android
+export WORKSTATION_DEV=1
+pnpm exec expo prebuild --platform android --no-install
+(cd android && ./gradlew assembleRelease --max-workers=2 -PreactNativeArchitectures=arm64-v8a)
+```
+
+## The Android app in an emulator
+
+No workflow does this. `apps/android/e2e` has a trial of the app against a scripted Core of its own: connecting by a link, a wrong key, a studio, and both networks. It needs the Android SDK with a running emulator, Java and [Maestro](https://docs.maestro.dev), and port 7431 free, which the installed Workstation has. The APK is one for the emulator's processor that may talk to the Core beside it:
+
+```bash
+pnpm --filter @workstation/web build
+cd apps/android
+WORKSTATION_TRY=1 pnpm exec expo prebuild --platform android --no-install
+(cd android && ./gradlew assembleRelease -PreactNativeArchitectures=x86_64)
+e2e/run.sh android/app/build/outputs/apk/release/app-release.apk tried
+```
+
+The pictures are in `tried`, and `failed.log` too when it fails. Never publish this APK: `WORKSTATION_TRY` lets it go without encryption.
+
 ## The website
 
-The [website](../../website) is for the people who use Workstation, and is published at <https://workstation.hyperoot.dev>. Its documentation is the folder `docs`, but for `docs/designs`: [how it is arranged](../README.md), and how to add a page. When a change of the app makes a page wrong, change the page in the same commit.
+The [website](../../website) is for the people who use Workstation, and is published at <https://workstation.hyperoot.dev>. Its documentation is the folder `docs`, but for `docs/designs`: [how it is arranged](../README.md), and how to add a page, and what it has for agents. When a change of the app makes a page wrong, change the page in the same commit.
 
 [`website.yml`](../../.github/workflows/website.yml) builds it with [Astro's own action](https://docs.astro.build/en/guides/deploy/github/) and publishes it on GitHub Pages. In the repository's settings, Pages has the source GitHub Actions and the address. It runs when `main` gets a change of `docs` (but for `docs/designs`), `website`, the workflow itself, or [`scripts/install.sh`](../../scripts/install.sh), which the site serves at `/install.sh`.
+
+Two of its files belong to the Android app. `/connect` is where the QR code leads on a phone without it: what comes after the `#` stays in the browser. `public/.well-known/assetlinks.json` tells Android which app may open that link, by the key the app is signed with, so a new key means a new line there.
 
 A change of only `website/package.json` or `pnpm-lock.yaml` does not publish it, as every new version changes the first. When a package of the website is upgraded, start the workflow by hand: **Actions, Website, Run workflow**. A pull request does not build the website, so build it here when you changed it: `pnpm --filter @workstation/website build`. If a build fails after the merge, the site stays as it was.
 

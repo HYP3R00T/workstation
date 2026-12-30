@@ -69,6 +69,7 @@ const ORDER: readonly SettingKey[] = [
   "studios.memory",
   "studios.restMinutes",
   "tools.shortOutput",
+  "agents.otherConversations",
   "workstation.folder",
   "workstation.versions",
   "onboarding.done",

@@ -1139,7 +1139,7 @@ test("the owner's agents are its helpers, each with its own instructions, tools 
   assert.equal(reviewer?.description, "The reviewer of this test.");
   assert.equal(reviewer?.model, "claude-opus-5-6");
   assert.equal(reviewer?.effort, "low");
-  assert.deepEqual(reviewer?.tools, ["Read", "ToolSearch"]);
+  assert.deepEqual(reviewer?.tools, ["Read", "Glob", "ToolSearch"]);
   assert.match(reviewer?.prompt ?? "", /You say what you see as a reviewer\./);
   assert.match(reviewer?.prompt ?? "", /Your file also names ask_human/);
   assert.match(reviewer?.prompt ?? "", /name="workstation"|# Workstation/);

@@ -11,6 +11,7 @@ export {
   artifactTools,
   extraModels,
   mediaTools,
+  otherPrograms,
   scheduling,
   studioTools,
   widgetTools,
@@ -21,9 +22,7 @@ export {
   followStudios,
   type StudioScheduleWish,
 } from "./schedule/from-studios.ts";
-export {
-  ScheduleError,
-  Scheduler,
-  scheduleItem,
-} from "./schedule/scheduler.ts";
+export { describeWhen } from "./schedule/next.ts";
+export { ScheduleError, Scheduler } from "./schedule/scheduler.ts";
+export { scheduleItem, scheduleProvenance } from "./schedule/sender.ts";
 export { visitor } from "./studios/look.ts";

@@ -104,6 +104,8 @@ export type RootChoices = {
   removed?: readonly string[] | undefined;
   /** The folders of the studios that are on. */
   studios?: readonly { path: string; label: string }[] | undefined;
+  /** The own skills of the agent the conversation has become. */
+  agent?: string | undefined;
 };
 
 /** Every root, nearest first. `added` are the vendor roots the owner switched on; `hidden` roots are only counted. */
@@ -118,6 +120,13 @@ export async function skillRoots(
 ): Promise<RootSpec[]> {
   const { userHome } = options;
   const roots: RootSpec[] = [];
+  if (options.agent !== undefined)
+    roots.push({
+      path: join(options.agent, "skills"),
+      scope: "user",
+      label: "This agent",
+      active: true,
+    });
   if (options.folder !== undefined)
     for (const { path, base, label } of await projectPlaces(
       "skills",

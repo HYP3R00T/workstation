@@ -7,7 +7,7 @@ import {
 } from "../../agent/agents/be.ts";
 import { resolveAgents, switchedOn } from "../../agent/agents/switches.ts";
 import { narrowTools, ruledOut } from "../../agent/agents/tools.ts";
-import { agentDefs, findAgent } from "../../agent/agents/use.ts";
+import { agentDefs, agentFolder, findAgent } from "../../agent/agents/use.ts";
 import {
   expandTools,
   type Profile,
@@ -16,9 +16,16 @@ import {
 import { AGENT_TOOL } from "../../agent/tools/agent/tool.ts";
 import { given } from "../../base/shared/given.ts";
 import { WorkspaceError } from "../../base/shared/workspace-error.ts";
+import {
+  ALL_SERVICES,
+  type Services,
+  servicesOf,
+} from "../../models/claude-code/connections/services.ts";
+import { OTHER_STEP } from "../../models/claude-code/session/names.ts";
 import { matchModel } from "../../models/providers/match-model.ts";
 import { claudeAgents } from "../claude-code/claude-agents.ts";
 import { HostPart } from "../host/part.ts";
+import { isSpecialist } from "../usage/answer-news.ts";
 import { replaced } from "../workspace/edits.ts";
 import {
   folderFor,
@@ -89,6 +96,7 @@ export class ActiveAgents extends HostPart {
    */
   async #activeFor(stored: StoredConversation): Promise<
     | {
+        services: Services;
         def: ReturnType<typeof resolveAgents>[number];
         model: ModelRef | undefined;
         modelMissing: boolean;
@@ -119,12 +127,34 @@ export class ActiveAgents extends HostPart {
       if (found !== undefined)
         model = { provider: found.provider, modelId: found.id };
     }
+    // What is in its own folder is its own, so its list need not name it.
+    // Told by the tool itself: a file there may bear the name of another tool, and then it is not that one. Nor is
+    // the folder that of a project's agent with the same name.
+    const itsFolder = new Set<unknown>(
+      this.env.tools.groups.flatMap((group) =>
+        group.agent === def.name ? group.registrations : [],
+      ),
+    );
+    const isIt = agentFolder(def) !== undefined;
+    const here = this.host.tools
+      .toolsFor(state, stored)
+      .filter((tool) => isIt || !itsFolder.has(tool));
     // Its tools, as a profile's: only those it lists, never those it rules out, and those it switches on are on
     // (where they can run here) whatever the conversation's switches say.
+    const has = (name: string) => this.env.tools.has(name);
+    const services = this.#servicesFor(stored, def);
+    const claude = this.env.claude?.mode.claude === true;
+    // A service's tool that its file names runs as a step of Claude Code's own.
+    const theirs = claude ? (services.only ?? []) : [];
     const narrowed = narrowTools(
-      def.tools,
-      this.host.tools.toolsFor(state, stored),
-      (name) => this.env.tools.has(name),
+      def.tools === undefined || theirs.length === 0
+        ? def.tools
+        : [
+            ...def.tools.filter((name) => !theirs.includes(name.trim())),
+            OTHER_STEP,
+          ],
+      here,
+      has,
     );
     const never = ruledOut(def.disallowedTools, this.env.tools.groupTools);
     const wanted = expandTools(def.on, this.env.tools.groupTools);
@@ -138,26 +168,46 @@ export class ActiveAgents extends HostPart {
                   [...wanted].map((name) => [name, true]),
                 ),
                 projectId: projectOf(state, stored).project?.id,
+                agent: def.name,
               },
               folderFor(state, stored) !== undefined,
             )
             .filter(
               (tool) =>
                 wanted.has(tool.name) &&
+                (isIt || !itsFolder.has(tool)) &&
                 !narrowed.tools.some((have) => have.name === tool.name),
             );
     this.activeLists.set(stored.id, startsOf(def.agents));
     return {
+      services,
       def,
       model,
       modelMissing: wants && model === undefined,
       tools: {
         ...narrowed,
-        tools: [...narrowed.tools, ...added].filter(
-          (tool) => !never.has(tool.name),
-        ),
+        tools: [
+          ...narrowed.tools,
+          ...here.filter(
+            (tool) => itsFolder.has(tool) && !narrowed.tools.includes(tool),
+          ),
+          ...added,
+        ].filter((tool) => !never.has(tool.name)),
       },
     };
+  }
+
+  #specialist(stored: StoredConversation): boolean {
+    return isSpecialist(stored, this.store.coordinatorId);
+  }
+
+  /** A specialist works unwatched, so it gets only what its file names, also where that lists no tools or is missing. */
+  #servicesFor(
+    stored: StoredConversation,
+    def: Parameters<typeof servicesOf>[0] = {},
+  ): Services {
+    const said = servicesOf(def, (name) => this.env.tools.has(name));
+    return this.#specialist(stored) ? { only: [], ...said } : said;
   }
 
   /** `base` (what a conversation runs with) with its active agent merged in: instructions added, model replaced, tools narrowed. */
@@ -170,7 +220,15 @@ export class ActiveAgents extends HostPart {
     },
   >(stored: StoredConversation, base: T): Promise<T> {
     const active = await this.#activeFor(stored);
-    if (active === undefined) return base;
+    // A specialist looks by itself: without its file nothing says how far it may go, so it gets nothing.
+    if (active === undefined)
+      return this.#specialist(stored)
+        ? {
+            ...base,
+            instructions: `${base.instructions}\n\nThe file of the agent you are, ${stored.agent}, is missing, broken or switched off. You have no tools until that is put right. Say so in one sentence, and do nothing else.`,
+            tools: [],
+          }
+        : base;
     const skills = await this.host.skills.textsOf(stored.id, active.def.skills);
     const model = active.model ?? base.model;
     return {
@@ -188,6 +246,26 @@ export class ActiveAgents extends HostPart {
             ).level,
           }),
     };
+  }
+
+  /** What a conversation may use of the services Claude Code is connected to: all, unless its agent's file says less. */
+  async services(id: number): Promise<Services> {
+    const stored = this.store.find(id);
+    if (stored?.agent === undefined)
+      return stored?.file === undefined
+        ? ALL_SERVICES
+        : servicesOf(stored.file, (name) => this.env.tools.has(name));
+    const active = await this.#activeFor(stored);
+    return active?.services ?? this.#servicesFor(stored);
+  }
+
+  /** The names of the tools a conversation has as the agent it is, which its helpers get no more than; undefined for one that is none. */
+  async toolNames(id: number): Promise<string[] | undefined> {
+    const stored = this.store.find(id);
+    if (stored?.agent === undefined) return undefined;
+    const active = await this.#activeFor(stored);
+    if (active !== undefined) return active.tools.tools.map(({ name }) => name);
+    return this.#specialist(stored) ? [] : undefined;
   }
 
   /** The agent a conversation is, as the header shows it; undefined when it is itself. */

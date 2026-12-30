@@ -4,6 +4,7 @@ import type { Logger } from "./base/logging/logger.ts";
 import type { DataFolder, Home } from "./base/storage/home.ts";
 import type { NativePicker } from "./computer/files/native-picker.ts";
 import type { PathOpener } from "./computer/files/open-path.ts";
+import type { RunTailscale } from "./computer/machine/tailscale.ts";
 import type { Provider } from "./models/engine/ai.ts";
 
 export type CoreOptions = {
@@ -17,6 +18,14 @@ export type CoreOptions = {
   port?: number;
   /** A second port for the page, which login links then lead to. */
   pagePort?: number;
+  /** The port on the owner's home network, while they have that on. */
+  homePort?: number;
+  /** This computer's addresses there; looked up unless given (tests). */
+  homeAddresses?: () => string[];
+  /** Runs Tailscale's program; the one installed here unless given (tests). */
+  tailscale?: RunTailscale;
+  /** Say on the home network that this computer is there. On unless false (tests). */
+  announce?: boolean;
   /** The built web app to serve; leave out when the web dev server serves it. */
   webDist?: string;
   /** Workstation Dev's page: the web dev server's origin, which proxies to Core and signs every browser in. */

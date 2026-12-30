@@ -6,14 +6,18 @@ import { StyleSheet, View } from "react-native";
 import { ActivityIndicator, Appbar, Text } from "react-native-paper";
 import { Page } from "@/components/Page";
 import { studios } from "@/lib/line";
-import { request, server } from "@/lib/server";
+import { origin, request, server } from "@/lib/server";
+import { hold } from "@/lib/way";
 
 export default function Studio() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const studio = studios.use()?.find((item) => item.id === id);
   const at = server.use();
+  const address = origin.use();
   const [session, setSession] = useState<string>();
   const [problem, setProblem] = useState<string>();
+  // Another address would load the page anew.
+  useEffect(hold, []);
   useEffect(() => {
     void request<Session>("GET", "/api/session").then((answer) =>
       answer.ok ? setSession(answer.value.id) : setProblem(answer.problem),
@@ -31,9 +35,10 @@ export default function Studio() {
         <ActivityIndicator style={styles.loading} />
       ) : (
         <Page
-          origin={at.origin}
+          key={address}
+          origin={address}
           path={`/#/studios/${encodeURIComponent(id)}/`}
-          before={sharedKey(at.origin, session, at.key)}
+          before={sharedKey(address, session, at.key)}
         />
       )}
     </View>

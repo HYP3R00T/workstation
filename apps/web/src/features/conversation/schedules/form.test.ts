@@ -3,11 +3,13 @@ import type { CreateSchedule, Schedule } from "@workstation/protocol";
 import { test } from "vitest";
 import {
   emptyForm,
+  endsText,
   formOf,
   friendlyTime,
   missedText,
   nextText,
   requestOf,
+  runText,
   whenText,
 } from "./form.ts";
 
@@ -26,7 +28,55 @@ test("a repeating form becomes a request, fresh by default", () => {
     when: { kind: "every", amount: 1, unit: "hours" },
     where: { kind: "fresh" },
     missed: "run",
+    ends: null,
+    quiet: false,
   });
+});
+
+test("an end goes into the form and back, and a one-off has none", () => {
+  const form = { ...emptyForm(NOW, "UTC"), prompt: "x" };
+  const ends = (change: Partial<typeof form>) => {
+    const made = requestOf({ ...form, ...change });
+    return "error" in made ? made.error : made.ends;
+  };
+  const day = ends({ ends: "date", until: "2026-12-31" });
+  assert.deepEqual(day, {
+    kind: "date",
+    at: new Date("2026-12-31T23:59:59.999").getTime(),
+  });
+  assert.deepEqual(ends({ ends: "runs", count: "5" }), {
+    kind: "runs",
+    count: 5,
+  });
+  assert.equal(ends({ ends: "runs", count: "0", kind: "once" }), null);
+  assert.match(String(ends({ ends: "runs", count: "0" })), /at least 1/);
+  assert.match(String(ends({ ends: "date", until: "" })), /last day/);
+  const kept: Schedule = {
+    ...{ id: "a", prompt: "x", missed: "run", enabled: true, createdAt: NOW },
+    when: { kind: "every", amount: 1, unit: "hours" },
+    where: { kind: "fresh" },
+    ends: day as Schedule["ends"],
+  };
+  assert.equal(formOf(kept, "UTC").until, "2026-12-31");
+  assert.equal(
+    endsText({ ...kept, ends: { kind: "runs", count: 5 }, ran: 2 }),
+    "2 of 5 runs",
+  );
+  assert.equal(nextText({ ...kept, enabled: false, ended: "x" }, NOW), "Ended");
+});
+
+test("a run left out says why, and how often in a row", () => {
+  const run = { at: NOW, status: "queued", skipped: "it works" } as const;
+  assert.equal(runText(run), "Skipped: it works");
+  assert.equal(runText({ ...run, times: 3 }), "Skipped 3 times: it works");
+  assert.equal(
+    runText({ at: NOW, status: "started", nothing: true }),
+    "nothing new",
+  );
+  assert.equal(
+    runText({ at: NOW, status: "queued", manual: true }),
+    "run by hand · waited for the conversation",
+  );
 });
 
 test("a one-off and a cron form, into a section and into a conversation", () => {
@@ -76,8 +126,9 @@ test("an event form, there and back, and how a list shows it", () => {
     folder: "/home/me/In/",
     match: "*.pdf",
   });
+  const { ends: _ends, ...rest } = made;
   const schedule: Schedule = {
-    ...made,
+    ...rest,
     id: "a",
     missed: "run",
     enabled: true,
@@ -140,6 +191,8 @@ test("a schedule opens back into the same form", () => {
     when: schedule.when,
     where: schedule.where,
     missed: "skip",
+    ends: null,
+    quiet: false,
   });
 });
 

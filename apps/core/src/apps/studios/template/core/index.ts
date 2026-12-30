@@ -1,5 +1,5 @@
-// The Core part: it keeps the list in the studio's database, serves it to the screens, and lets the person and an agent
-// add to it with the same code.
+// The Core part: it keeps the list in the studio's database, serves it to the screens, and lets an agent read and change
+// it with the same code.
 import type { StudioContext } from "@workstation/studio-api";
 import { addItem, listItems, setDone, TABLES } from "./items.ts";
 
@@ -14,6 +14,43 @@ export default function activate(ctx: StudioContext) {
   ctx.routes.post("/done", done);
   // What the person presses in the widget `open` comes here.
   ctx.routes.post("/widgets/open", done);
+
+  // An agent has no eyes on the screen: without a tool that reads, it could not say what is on the list.
+  ctx.tools.register({
+    name: "list_items",
+    label: "Read the list",
+    description:
+      "Gives every item on the list in this studio, with its number and whether it is ticked.",
+    parameters: { type: "object", properties: {} },
+    run: () => {
+      const items = listItems(ctx.db);
+      const lines = items.map(
+        ({ id, text, done }) => `${id}. ${text}${done ? " (ticked)" : ""}`,
+      );
+      return {
+        text: lines.join("\n") || "The list is empty.",
+        data: items,
+      };
+    },
+  });
+
+  ctx.tools.register<{ id: number; done: boolean }>({
+    name: "tick_item",
+    label: "Tick an item",
+    description: "Ticks an item on the list in this studio, or unticks it.",
+    parameters: {
+      type: "object",
+      properties: {
+        id: { type: "integer", description: "Its number, from list_items." },
+        done: { type: "boolean", description: "False takes the tick off." },
+      },
+      required: ["id", "done"],
+    },
+    run: ({ id, done }) => {
+      setDone(ctx.db, id, done);
+      return done ? "Ticked." : "No longer ticked.";
+    },
+  });
 
   ctx.tools.register<{ text: string }>({
     name: "add_item",

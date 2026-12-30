@@ -18,12 +18,9 @@ jobs:
     # An older system than most: what is compiled here then runs on newer ones too.
     runs-on: ubuntu-22.04
     timeout-minutes: 30
-    outputs:
-      version: ${{ steps.make.outputs.version }}
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
           persist-credentials: false
       - uses: jdx/mise-action@v5
         with:
@@ -32,35 +29,22 @@ jobs:
       - run: pnpm --filter @workstation/web build
       # Each names the checksum of the one before: the desktop app, Core with its page, and the desktop app for a computer
       # that has no Workstation yet.
-      - name: Make the files
-        id: make
+      - name: Pack
         run: |
           version=$(jq -r .version package.json)
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          at="https://github.com/$GITHUB_REPOSITORY/releases/download/v$version"
-          core="workstation-$version-linux-x64.tar.gz"
-          desktop="workstation-desktop-$version-linux-x64.tar.gz"
-          mkdir -p files
-          node apps/desktop/scripts/pack.ts --to made/desktop
-          mv made/desktop/*.tar.gz "files/$desktop"
-          node apps/core/src/cli/pack.ts --to made/core/workstation --file --release --commit "$GITHUB_SHA" \
-            --subject="$(git log -1 --format=%s)" --desktop "files/$desktop" --desktop-url "$at/$desktop"
-          mv made/core/*.tar.gz "files/$core"
-          node apps/desktop/scripts/pack.ts --to made/installer --core "files/$core" --core-url "$at/$core"
-          mv made/installer/*.tar.gz "files/workstation-installer-$version-linux-x64.tar.gz"
-          # An app built from one of these commits knows that this release is for it.
-          git rev-list --max-count=5000 HEAD | cut -c1-12 |
-            jq -Rnc --arg version "$version" --arg commit "$GITHUB_SHA" '{$version, $commit, commits: [inputs]}' > files/release.json
-          (cd files && sha256sum -- * > ../SHA256SUMS && mv ../SHA256SUMS .)
-          { grep '^> \*\*Alpha' README.md; echo; node apps/core/src/cli/raise-version.ts --notes; } > notes.md
+          from="https://github.com/$GITHUB_REPOSITORY/releases/download/v$version"
+          node apps/desktop/scripts/pack.ts --to made
+          node apps/core/src/cli/pack.ts --to made/workstation --file --release --commit "$GITHUB_SHA" \
+            --subject="$(git log -1 --format=%s)" --desktop made/workstation-desktop-*.tar.gz --from "$from"
+          node apps/desktop/scripts/pack.ts --to made --core "made/workstation-$version-linux-x64.tar.gz" --from "$from"
       - name: Start Core
         run: |
-          WORKSTATION_HOME=$(mktemp -d) made/core/workstation/bin/workstation run --port 17431 &
+          WORKSTATION_HOME=$(mktemp -d) made/workstation/bin/workstation run --port 17431 &
           curl -fsS --retry 60 --retry-delay 1 --retry-connrefused http://127.0.0.1:17431 | grep '<div id="root">'
           kill %1
       - name: Open the desktop app
         env:
-          WORKSTATION_DESKTOP_PACKED: ${{ github.workspace }}/made/installer/workstation-desktop-x64
+          WORKSTATION_DESKTOP_PACKED: ${{ github.workspace }}/made/workstation-desktop-x64
         run: |
           sudo apt-get update -q
           sudo apt-get install -qy bubblewrap sway libasound2 libatk-bridge2.0-0 libgbm1 libgtk-3-0 libnss3
@@ -70,32 +54,45 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: linux
-          path: |
-            files
-            notes.md
+          path: made/*.tar.gz
 
-  # Apart from the builds, so that nothing they run can publish.
-  publish:
-    name: Publish
+  # Wraps the desktop app that was just opened, so nothing is compiled here and older systems can run it too. Another
+  # system is one more name in `os`.
+  desktop:
+    name: Package the desktop app
     needs: linux
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-      VERSION: ${{ needs.linux.outputs.version }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: node pnpm
+      - run: pnpm install --frozen-lockfile --filter @workstation/desktop
       - uses: actions/download-artifact@v8
         with:
           name: linux
-      # It stays a draft until every file is there.
-      - run: |
-          gh release create "v$VERSION" files/* --target "$GITHUB_SHA" --title "$VERSION" --notes-file notes.md \
-            --prerelease="${{ contains(needs.linux.outputs.version, '-dev.') }}"
+          path: made
+      - run: sudo apt-get update -q && sudo apt-get install -qy rpm
+      - name: Pack
+        run: |
+          tar -xzf made/workstation-installer-*.tar.gz -C made
+          pnpm --filter @workstation/desktop exec electron-builder --linux \
+            --prepackaged ../../made/workstation-desktop-x64 --publish never
+      - name: Install the .deb
+        run: sudo apt-get install -qy ./made/*.deb
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-${{ matrix.os }}
+          path: |
+            made/*.deb
+            made/*.rpm
 
-  # Computers do not wait for the phone app, and get their release also when it fails.
   android:
     name: Build for Android
     runs-on: ubuntu-latest
@@ -132,19 +129,36 @@ jobs:
           name: android
           path: "*.apk"
 
-  publish-android:
-    name: Add the phone app
-    needs: [linux, publish, android]
+  # The one job that may publish. It runs nothing that was built, and only once everything was.
+  publish:
+    name: Publish
+    needs: [linux, desktop, android]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-      VERSION: ${{ needs.linux.outputs.version }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: node
       - uses: actions/download-artifact@v8
         with:
-          name: android
-      - run: gh release upload "v$VERSION" ./*.apk
+          path: files
+          merge-multiple: true
+      # An app built from one of the commits in release.json knows that this release is for it. The release stays a draft
+      # until every file is there.
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(jq -r .version package.json)
+          git rev-list --max-count=5000 HEAD | cut -c1-12 |
+            jq -Rnc --arg version "$version" --arg commit "$GITHUB_SHA" '{$version, $commit, commits: [inputs]}' > files/release.json
+          (cd files && sha256sum -- * > SHA256SUMS)
+          { grep '^> \*\*Alpha' README.md; echo; node apps/core/src/cli/raise-version.ts --notes; } > notes.md
+          gh release create "v$version" files/* --target "$GITHUB_SHA" --title "$version" --notes-file notes.md \
+            --prerelease="$([[ $version == *-dev.* ]] && echo true || echo false)"

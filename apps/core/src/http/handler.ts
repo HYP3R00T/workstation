@@ -1,8 +1,9 @@
 // Core's web address: plain HTTP for reads and sends, open lines for live events (a WebSocket for a page), the login link, and
-// the built web app. Every request must name a loopback host (against DNS rebinding), every API call needs a session,
+// the built web app. Every request must name a loopback host, or the one of the way it came by (against DNS rebinding), every API call needs a session,
 // and a browser's POST or WebSocket must come from one of Core's own origins (against cross-site requests).
 import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { ConnectSetup } from "@workstation/protocol";
 import { PAGE_KEY, PAGE_KEY_PATH } from "@workstation/protocol/names";
 import type { Logger } from "../base/logging/logger.ts";
 import { PreferencesError } from "../base/preferences/store.ts";
@@ -19,7 +20,7 @@ import { sendMedia } from "./routes/files.ts";
 import { apiRoutes } from "./routes.ts";
 import { SignIn } from "./sign-in.ts";
 import { wantsSocket } from "./web-socket.ts";
-import { Streams, sendError, sendJson } from "./wire.ts";
+import { parse, readJson, Streams, sendError, sendJson } from "./wire.ts";
 
 /** Changes that need no page key: taking it, and telling of an error in a page, which only writes to the log. */
 const ANY_PAGE = new Set([PAGE_KEY_PATH, "/api/client-errors"]);
@@ -72,6 +73,11 @@ export function createHandler(options: HttpOptions) {
       await options.preferences.reread("updates.channel");
       return sendJson(res, 200, {});
     }
+    if (req.method === "POST" && url.pathname === "/api/connect-setup") {
+      if (!signIn.fromOwner(req, res)) return;
+      const order = parse(ConnectSetup, await readJson(req, 1024));
+      return sendJson(res, 200, await options.connect.setUp(order));
+    }
     if (!callers.welcome(req)) return sendError(res, 403, WEB_OFF);
     if (
       req.method === "POST" &&
@@ -96,11 +102,12 @@ export function createHandler(options: HttpOptions) {
     url: URL,
     session: SessionInfo,
   ): Promise<void> {
-    const key = req.headers[PAGE_KEY];
+    const said = req.headers[PAGE_KEY];
+    const key = typeof said === "string" ? said : undefined;
     if (
       req.method !== "GET" &&
       !ANY_PAGE.has(url.pathname) &&
-      !auth.isPage(session, typeof key === "string" ? key : undefined)
+      !auth.isPage(session, key)
     )
       return sendError(
         res,
@@ -108,7 +115,11 @@ export function createHandler(options: HttpOptions) {
         "Only the page you signed in on may change things. Sign in again here with a new login link.",
       );
     // Only with the page's key: a cookie that got away cannot keep itself alive.
-    if (req.method !== "GET" && !ANY_PAGE.has(url.pathname)) {
+    if (
+      req.method === "GET"
+        ? auth.hasKey(session, key)
+        : !ANY_PAGE.has(url.pathname)
+    ) {
       const until = await auth.renew(session);
       const secret = callers.secretOf(req);
       if (until !== undefined && secret !== undefined)
@@ -161,11 +172,7 @@ export function createHandler(options: HttpOptions) {
     );
     try {
       if (!callers.hostAllowed(req))
-        return sendError(
-          res,
-          421,
-          "Core answers only on its loopback address.",
-        );
+        return sendError(res, 421, "Core does not answer to that address.");
       // What Tailscale puts on a request from the open internet. A private address is not for that.
       if (req.headers["tailscale-funnel-request"] !== undefined)
         return sendError(res, 403, "Workstation is not for the internet.");

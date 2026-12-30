@@ -84,7 +84,8 @@ function stored(): Set<number> {
 
 /**
  * The conversations that finished an answer while you looked elsewhere, kept in this browser. One becomes unread when
- * it stops working while it is not on screen, and read again when you open it.
+ * it stops working while it is not on screen, and read again when you open it. A schedule's look that found nothing
+ * leaves it as it was.
  */
 export function useUnread(
   conversations: readonly ConversationInfo[] | undefined,
@@ -92,6 +93,10 @@ export function useUnread(
 ): void {
   const [unread, setUnread] = useState(stored);
   const wasBusy = useRef<Set<number> | undefined>(undefined);
+  /** Those that were read when their work ended, with their answer before that, until it is known what the new one says. */
+  const wasRead = useRef(new Map<number, number | undefined>());
+  /** When each answered last, at the last look. */
+  const answered = useRef(new Map<number, number | undefined>());
   useEffect(() => {
     if (conversations === undefined) return;
     const busy = new Set(
@@ -100,12 +105,26 @@ export function useUnread(
     const before = wasBusy.current;
     wasBusy.current = busy;
     const known = new Set(conversations.map((item) => item.id));
+    const nothing: number[] = [];
+    for (const { id, lastAnswer } of conversations) {
+      if (before?.has(id) && !busy.has(id) && !shared.has(id))
+        wasRead.current.set(id, answered.current.get(id));
+      if (
+        wasRead.current.has(id) &&
+        lastAnswer?.at !== wasRead.current.get(id)
+      ) {
+        wasRead.current.delete(id);
+        if (lastAnswer?.nothing === true) nothing.push(id);
+      }
+      answered.current.set(id, lastAnswer?.at);
+    }
     setUnread((current) => {
       const next = new Set([...current].filter((id) => known.has(id)));
       if (before !== undefined)
         for (const id of before)
           if (!busy.has(id) && !onScreen.includes(id) && known.has(id))
             next.add(id);
+      for (const id of nothing) next.delete(id);
       for (const id of onScreen) next.delete(id);
       return next.size === current.size &&
         [...next].every((id) => current.has(id))

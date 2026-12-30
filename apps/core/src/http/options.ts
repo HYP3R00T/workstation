@@ -26,6 +26,8 @@ import type { UsageDays } from "../models/usage/days.ts";
 import type { Spending } from "../models/usage/spending.ts";
 import type { Subscriptions } from "../models/usage/subscriptions.ts";
 import type { Auth } from "../safety/auth/auth.ts";
+import type { Connect } from "./connect.ts";
+import type { HomeNetwork } from "./home-network.ts";
 import type { Address } from "./listen.ts";
 
 export type HttpOptions = {
@@ -52,8 +54,12 @@ export type HttpOptions = {
   /** Which origins may call Core, and where login links lead. */
   address: Pick<
     Address,
-    "origins" | "page" | "lasting" | "showPage" | "endLines"
+    "origins" | "url" | "page" | "lasting" | "showPage" | "endLines"
   >;
+  /** Core on the owner's home network, while they have it on. */
+  home: HomeNetwork;
+  /** What connecting a device takes. */
+  connect: Connect;
   log: Logger;
   /** This computer's own file picker, when Core runs on a desktop. */
   picker: NativePicker | undefined;

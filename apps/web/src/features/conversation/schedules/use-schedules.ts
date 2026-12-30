@@ -9,6 +9,7 @@ import type {
 import { useCallback } from "react";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
+import type { ScheduleRequest } from "./form.ts";
 
 const REFRESH_MS = 15_000;
 
@@ -28,7 +29,11 @@ export function useSchedules() {
   return {
     schedules: value?.schedules,
     problem: failed ? "Could not read the schedules." : undefined,
-    create: (input: CreateSchedule) => act("POST", "/api/schedules", input),
+    create: ({ ends, ...input }: ScheduleRequest) =>
+      act("POST", "/api/schedules", {
+        ...input,
+        ...(ends === null ? {} : { ends }),
+      } satisfies CreateSchedule),
     update: (id: string, patch: UpdateSchedule) =>
       act("PATCH", `/api/schedules/${id}`, patch),
     remove: (id: string) => act("DELETE", `/api/schedules/${id}`),

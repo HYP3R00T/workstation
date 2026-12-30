@@ -1,6 +1,8 @@
 // Messages between Core and its clients. Core validates what it receives with these schemas; the web app imports the
 // types only. The design note is docs/develop/core-and-protocol.md.
 
+export * from "./access/connect.ts";
+export * from "./access/connect-link.ts";
 export * from "./access/connections.ts";
 export * from "./access/secrets.ts";
 export * from "./access/sign-in.ts";
@@ -43,6 +45,7 @@ export * from "./models/usage.ts";
 export * from "./names.ts";
 export * from "./projects/activity.ts";
 export * from "./projects/coordinator.ts";
+export * from "./projects/cron-words.ts";
 export * from "./projects/projects.ts";
 export * from "./projects/repository.ts";
 export * from "./projects/schedules.ts";

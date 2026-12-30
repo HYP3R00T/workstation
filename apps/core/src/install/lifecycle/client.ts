@@ -2,7 +2,12 @@
 // it finds Core through its own note of where it runs (`home.running`), signs in with the owner token the way a browser does (a one-time link for
 // a session cookie), and signs out when done. Only the owner can read the token.
 import { readFile } from "node:fs/promises";
-import { LoginLink, type ServerEvent } from "@workstation/protocol";
+import {
+  type ConnectSetUp,
+  type ConnectSetup,
+  LoginLink,
+  type ServerEvent,
+} from "@workstation/protocol";
 import type { Discovery } from "../../base/storage/discovery.ts";
 import { type Home, resolveHome } from "../../base/storage/home.ts";
 import type { WebAnswer } from "../../base/storage/web-switch.ts";
@@ -26,7 +31,11 @@ export type CoreClient = {
 };
 
 /** Asks Core as the owner, whose token only they can read. */
-async function asOwner(home: Home, path: string): Promise<Response> {
+async function asOwner(
+  home: Home,
+  path: string,
+  body?: unknown,
+): Promise<Response> {
   let url: string;
   try {
     ({ url } = JSON.parse(await readFile(home.running, "utf8")) as Discovery);
@@ -36,7 +45,11 @@ async function asOwner(home: Home, path: string): Promise<Response> {
   const token = (await readFile(home.token, "utf8")).trim();
   const answer = await fetch(`${url}${path}`, {
     method: "POST",
-    headers: { authorization: `Bearer ${token}` },
+    headers: {
+      authorization: `Bearer ${token}`,
+      ...(body === undefined ? {} : { "content-type": "application/json" }),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   if (!answer.ok)
     throw new Error(`Core at ${url} refused ${path} (${answer.status}).`);
@@ -60,6 +73,15 @@ export const loginLink = async (
 /** Has a running Core look at the switch of the page again (base/storage/web-switch.ts); gives why the page could not open. */
 export const tellWeb = async (home: Home): Promise<string | undefined> =>
   ((await (await asOwner(home, "/api/web")).json()) as WebAnswer).problem;
+
+/** Opens or closes the ways in for other devices, and gets a code for a phone (http/connect.ts). */
+export const setUpConnect = async (
+  home: Home,
+  order: ConnectSetup,
+): Promise<ConnectSetUp> =>
+  (await (
+    await asOwner(home, "/api/connect-setup", order)
+  ).json()) as ConnectSetUp;
 
 /** Has a running Core read again which versions the owner gets (releases.ts). */
 export const tellChannel = async (home: Home): Promise<void> => {

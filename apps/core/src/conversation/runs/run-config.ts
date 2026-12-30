@@ -52,9 +52,10 @@ export class RunConfig extends HostPart {
       cwd: this.host.folders.folderOf(state, conversation) ?? null,
       instructions: this.host.instructions.instructionsOf(state, conversation),
       tools: this.host.tools.toolsFor(state, conversation),
-      extensions: this.env.tools.extensionsFor(
-        projectOf(state, conversation).project?.id,
-      ),
+      extensions: this.env.tools.extensionsFor({
+        projectId: projectOf(state, conversation).project?.id,
+        agent: conversation.agent,
+      }),
       ...this.#runFor(state, conversation),
     };
   }

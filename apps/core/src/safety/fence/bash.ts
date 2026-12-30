@@ -11,6 +11,9 @@ type RunOptions = {
   input?: string;
   /** Added to Core's own environment. */
   env?: Readonly<Record<string, string>>;
+  /** The project folder whose fence and limits hold it, when it runs elsewhere, and what it may change besides. */
+  folder?: string;
+  write?: readonly string[];
 };
 
 export const runBash = (command: string, options: RunOptions) =>
@@ -19,12 +22,12 @@ export const runBash = (command: string, options: RunOptions) =>
 export function runProgram(
   program: string,
   args: readonly string[],
-  { cwd, signal, input = "", env = {} }: RunOptions,
+  { cwd, signal, input = "", env = {}, folder = cwd, write = [] }: RunOptions,
 ): Promise<{ code: number | null; out: string; err: string }> {
   return new Promise((resolve, reject) => {
     // A group of its own, so what it started ends with it.
     const child = spawn(
-      ...held(fenced(program, args, { folder: cwd }), { folder: cwd }),
+      ...held(fenced(program, args, { folder, write }), { folder }),
       {
         cwd,
         env: { ...process.env, ...env },

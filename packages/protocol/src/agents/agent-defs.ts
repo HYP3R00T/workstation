@@ -98,6 +98,8 @@ export type AgentSource = z.infer<typeof AgentSource>;
 export const AgentState = AgentDef.extend({
   enabled: z.boolean(),
   source: AgentSource,
+  /** What it has in a folder of its own, by name: skills, tools and MCP servers no other agent gets. */
+  own: z.array(z.string()).optional(),
 });
 export type AgentState = z.infer<typeof AgentState>;
 

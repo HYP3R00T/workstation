@@ -98,6 +98,9 @@ export const answer: FauxResponseFactory = async (context, ...rest) => {
   );
   const reply = await chosen({ ...context, messages }, ...rest);
   const offered = toolsOffered(messages);
+  // Asked for a summary of older messages, which quote calls and come with no tools, it only writes.
+  if (offered.size === 0 && /<conversation>/.test(lastUserText(messages)))
+    return fauxAssistantMessage(longAnswer(lastUserText(messages), 1));
   const wanted = reply.content.find(
     (block) => block.type === "toolCall" && !offered.has(block.name),
   );
@@ -393,9 +396,11 @@ const chosen: FauxResponseFactory = (context) => {
       ],
       { stopReason: "toolUse" },
     );
+  // That note quotes what others said, which asks nothing of this one.
+  const idle = /^Project work in .* went idle\b/m.test(prompt);
   const ask = /\bask me (text|single|multi|confirm)\b/i.exec(prompt);
   // A project that went idle is told with what it was asked, which is no question to the one that is told.
-  if (ask !== null && !/^Project work in .* went idle\b/m.test(prompt)) {
+  if (ask !== null && !idle) {
     const kind = (ask[1] ?? "text").toLowerCase();
     return fauxAssistantMessage(
       [
@@ -419,7 +424,7 @@ const chosen: FauxResponseFactory = (context) => {
       { stopReason: "toolUse" },
     );
   }
-  if (/\btool\b/i.test(prompt)) {
+  if (/\btool\b/i.test(prompt) && !idle) {
     return fauxAssistantMessage(
       [
         fauxText("Running the report tool."),

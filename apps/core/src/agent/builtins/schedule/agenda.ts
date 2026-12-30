@@ -3,6 +3,7 @@ import type { AgendaItem, Schedule } from "@workstation/protocol";
 import type { StudioDate } from "@workstation/studio-api";
 import { isEvent } from "./events.ts";
 import { nextDue } from "./next.ts";
+import { leftOf } from "./runs.ts";
 
 const startOfDay = (at: number, later = 0): number => {
   const day = new Date(at);
@@ -16,7 +17,13 @@ const startOfDay = (at: number, later = 0): number => {
 function runsOf(item: Schedule, end: number): number[] {
   const runs: number[] = [];
   let at = item.nextAt;
-  while (at !== undefined && at < end) {
+  const left = leftOf(item);
+  while (
+    at !== undefined &&
+    at < end &&
+    at <= left.until &&
+    runs.length < left.runs
+  ) {
     runs.push(at);
     if (item.when.kind === "once") break;
     at = nextDue(item.when, startOfDay(at, 1) - 1, item.createdAt);
@@ -48,7 +55,10 @@ export function agendaOf({
       open: "#/schedules",
       ...(projectId === undefined ? {} : { projectId }),
     };
-    const last = item.runs?.find(({ at, manual }) => at >= today && !manual);
+    const last = item.runs?.find(
+      ({ at, manual, skipped }) =>
+        at >= today && !manual && skipped === undefined,
+    );
     if (last !== undefined)
       items.push({
         ...base,

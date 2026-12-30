@@ -151,7 +151,7 @@ export function StatusBar({
         <Segment
           className="text-warning"
           hint={signIns.map((one) => shortClient(one)).join(", ")}
-          onClick={() => shell.openPreferences("system")}
+          onClick={() => shell.openPreferences("connect")}
         >
           <KeyRoundIcon className="size-3" />
           {signIns.length === 1

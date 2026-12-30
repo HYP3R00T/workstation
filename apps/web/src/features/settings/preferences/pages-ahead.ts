@@ -1,6 +1,6 @@
 // What each page of Preferences asks Core for when it opens, to have it before the click (lib/read-ahead.ts). One that
 // is missing here only shows a moment later. Left out: what starts a program or asks another computer, as looking for
-// Claude Code or an update does.
+// Claude Code or an update does, and Tailscale.
 import type { PreferenceTab } from "@workstation/protocol/settings";
 import { readAhead } from "@/lib/kept-answers.ts";
 
@@ -29,7 +29,8 @@ const READS: Partial<Record<PreferenceTab, readonly string[]>> = {
   ],
   mcp: ["/api/services", "/api/tools"],
   hooks: ["/api/hooks", "/api/plugins"],
-  system: ["/api/about", "/api/login-start", "/api/backups", "/api/sessions"],
+  system: ["/api/about", "/api/login-start", "/api/backups"],
+  connect: ["/api/sessions"],
 };
 
 export const readPreferences = (tab: PreferenceTab): void =>

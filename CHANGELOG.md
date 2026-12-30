@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.2.0-dev.18
+
+### Minor Changes
+
+- 558b3d2: A schedule can tell you only when there is something. A run that finds nothing new is listed under its schedule and does not show up in your Inbox, as a notification or as unread.
+- 98c53ef: Give a project's worker copies what git leaves out: name files such as .env and one command such as pnpm install under New worktrees in the project's settings. Each copy is made ready before a worker starts there, and the worker is told what was done.
+- b190b91: Connect a phone by scanning a code. Preferences has a new page, Connect a device: turn on your home network, Tailscale or both there, and see and sign out every device.
+- e5c61ad: A schedule leaves a run out while its last one still works, and says so. Files, mail and issues that come meanwhile go into the next run. A schedule that repeats can also end by itself, after a last day or a number of runs.
+- 11a922d: Report a problem in Preferences, System, or `workstation report` in a terminal, shows what helps to find it: your version, your system and the last errors, without keys, folders and addresses. Read it, copy it, and open the form on GitHub from there. Nothing is sent by itself.
+- 7248095: Athena is more of an assistant: she looks into your projects before she answers or asks, finds out why something fails, tells you what to do next and what can wait, and offers a schedule, a skill or a studio when you do the same again.
+- e2cf878: The Android app walks you through connecting, scans the code, and then finds your computer by itself: over your home network when you are there, and over Tailscale everywhere else.
+- d55e530: An agent that may only read can now see what is in a folder.
+- ffe53f3: Athena can lead a team. When something needs watching, such as your mail and calendar, she suggests a specialist: an agent with a name that looks at set times, remembers what it saw and reports to her. It starts with your yes, and you hear only what matters. Home and the list of conversations show them under Team.
+- 7d9ffd3: Workstation can be installed from a .deb or .rpm package, without a terminal. After that it updates itself as before.
+- e3ae4f6: `workstation phone` connects your phone from a terminal: it sets up Tailscale, asks about your home network and shows the code to scan. `workstation phone off` closes both again.
+- 8c4719f: An agent can have skills, tools and connections of its own. Put them in its folder, beside its file, and no other agent gets them.
+- 893b17c: Agents can read what you said in Codex, Claude Code, pi and Antigravity on this computer, and in copies of your Claude and ChatGPT chats. Ask what you decided there, or have Athena learn from it. A card asks you first, and each program has a switch in Preferences, Tools.
+
+### Patch Changes
+
+- b523bfd: Learning after a turn keeps fewer and better notes: no more rules made of one request, no state of work that is soon out of date, nothing that is in a project's files already.
+- 7248095: Agents know the date and time of your messages, and new conversations think at medium instead of not at all until you choose a level. With many projects, Athena no longer loses sight of your tasks and open questions.
+- a7ed4db: A new studio starts with tools that let an agent read its list and tick what is on it, so you can ask about what a studio shows from the start.
+- f07acdd: Past conversations from other programs: a large history is searched about five times as fast, a big ChatGPT or Claude export no longer slows Workstation down, and nothing is passed over when a piece is long or a program is still writing.
+- 180be0a: Schedules say when they run in words, such as "Every day at 08:00", in place of a cron rule.
+- a39c77c: One of Athena's specialists reaches only the connected services its file names, such as the search in your mail without the sending. On Claude Code, what an agent's file rules out now also counts for connected services, and the card that starts a specialist says in plain words what it may use.
+- 1eb1de7: Workstation tells you once when a piece of work is done, with what was done, instead of once for every worker that had a part in it. Questions and failures still tell you at once.
+- c316fa1: The list of what Claude Code is connected to is complete: services of your Claude account, such as Gmail, answer later than the others and could be missing, so you could not see or switch them off. The list now fills up while they answer.
+- d2a32c0: Athena can have a studio do something from anywhere: she hands it to the studio's project, and tells you what came of it.
+- 700272f: An agent that helps on the side now has the skills in its own folder too. On Claude Code, a tool of a connected service that its file rules out is now refused to it.
+- ab0458a: An agent that may use only some tools now stays with them: its helpers get no more than it has, and a project's worker that plays an agent keeps to that agent's file. One of Athena's specialists starts only with your yes, stops looking when you archive its conversation, and tells her what it found only once it is done.
+- cbc22ca: A worker with a copy of the repository of its own stays in it, also when its task names files in the project's folder.
+
 ## 0.2.0-dev.17
 
 ### Patch Changes

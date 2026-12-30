@@ -7,6 +7,7 @@
 //   scheduling     the schedules                              start/agents.ts
 //   studioTools    the studios, and a look at their screens   start/apps.ts
 //   widgetTools    the widgets                                start/shown.ts
+//   otherPrograms  conversations in other programs            start/agents.ts
 //   artifactTools  the pages agents made to look at           start/shown.ts
 //
 // What the `agent` tool gets from the conversations is in agent/agents/use.ts.
@@ -14,6 +15,8 @@ import type { Workspace } from "@workstation/protocol";
 import type { Artifacts } from "../../apps/artifacts/artifacts.ts";
 import type { StudioHost } from "../../apps/studios/host.ts";
 import type { WidgetHost } from "../../apps/widgets/host.ts";
+import type { OtherPrograms } from "../../computer/other-programs/library.ts";
+import type { Marks } from "../../computer/other-programs/marks.ts";
 import type { Media } from "../../models/media/media.ts";
 import type { BackgroundChoice } from "../../models/providers/background.ts";
 import type { ExtraModelChoice } from "../../models/providers/extra-models.ts";
@@ -61,6 +64,13 @@ export const studioTools: {
 export const widgetTools: { host: WidgetHost | undefined } = {
   host: undefined,
 };
+
+/** The conversations in other programs, how far each reader got, and where the owner puts copies of their chats. */
+export const otherPrograms: {
+  library: OtherPrograms | undefined;
+  marks: Marks | undefined;
+  imports: string;
+} = { library: undefined, marks: undefined, imports: "" };
 
 export const artifactTools: { artifacts: Artifacts | undefined } = {
   artifacts: undefined,

@@ -2,10 +2,16 @@
 import {
   extraModels,
   mediaTools,
+  otherPrograms,
   scheduling,
 } from "../agent/builtins/kernel.ts";
 import { firstRoots } from "../apps/studios/exchange/brings.ts";
 import { inBackground } from "../base/shared/in-background.ts";
+import {
+  OtherPrograms,
+  readersFor,
+} from "../computer/other-programs/library.ts";
+import { Marks } from "../computer/other-programs/marks.ts";
 import { followed } from "../conversation/followed.ts";
 import { ConversationHost } from "../conversation/host.ts";
 import type { CoreOptions } from "../core-types.ts";
@@ -54,6 +60,11 @@ export async function openAgents(
     spent: countsTo(models.spending, background),
   });
   mediaTools.media = media;
+  otherPrograms.library = new OtherPrograms(
+    readersFor(data.imports, options.userHome),
+  );
+  otherPrograms.marks = new Marks(home.otherPrograms, log);
+  otherPrograms.imports = data.imports;
   closing.add(
     "stop following the spending limits",
     preferences.subscribe(() => spending.look()),
@@ -72,6 +83,8 @@ export async function openAgents(
       log,
       "note how a scheduled run ended",
     );
+  conversations.answerLog.onAnswered = (id, text) =>
+    scheduler.answered(id, text);
   scheduling.scheduler = scheduler;
   scheduling.workspace = () => conversations.workspace();
   return {

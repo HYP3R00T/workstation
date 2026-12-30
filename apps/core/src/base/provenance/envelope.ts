@@ -40,8 +40,15 @@ export function neutralise(body: string): string {
   return body.replace(TAG_LIKE, "&lt;$1");
 }
 
-/** The opening tag for a provenance. */
-export function envelopeOpen(from: Provenance): string {
+/** A moment as an agent reads it, by this computer's clock: "Wed 2026-12-30 09:05". */
+export function clock(at: Date): string {
+  const two = (value: number) => String(value).padStart(2, "0");
+  const day = at.toLocaleDateString("en-US", { weekday: "short" });
+  return `${day} ${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())} ${two(at.getHours())}:${two(at.getMinutes())}`;
+}
+
+/** The opening tag for a provenance, with when it was sent where that is known. */
+export function envelopeOpen(from: Provenance, at?: Date): string {
   const { source } = from;
   const attributes: [string, string | undefined][] = [
     ["from", source.kind],
@@ -58,6 +65,7 @@ export function envelopeOpen(from: Provenance): string {
     ["wake", from.wake],
     ["handoff", from.handoff],
     ["relates-to", from.relatesTo],
+    ["at", at === undefined ? undefined : clock(at)],
   ];
   const text = attributes
     .filter((pair): pair is [string, string] => pair[1] !== undefined)
@@ -67,8 +75,8 @@ export function envelopeOpen(from: Provenance): string {
 }
 
 /** The body as the model gets it: wrapped in the envelope its provenance names, with lookalike tags neutralised. */
-export function envelope(from: Provenance, body: string): string {
-  return `${envelopeOpen(from)}\n${neutralise(body)}\n</${ENVELOPE_TAG}>`;
+export function envelope(from: Provenance, body: string, at?: Date): string {
+  return `${envelopeOpen(from, at)}\n${neutralise(body)}\n</${ENVELOPE_TAG}>`;
 }
 
 /**

@@ -222,8 +222,15 @@ export function follow(
       const input = argumentsOf(call.json);
       const as = shownAs(call.tool, input);
       if (as === undefined) return;
+      const args = as.own
+        ? asMeant(
+            as.args,
+            session.start.tools.find(({ name }) => name === as.name)
+              ?.parameters,
+          )
+        : as.args;
       part.arguments = (
-        as.about === undefined ? as.args : { ...as.args, description: as.about }
+        as.about === undefined ? args : { ...args, description: as.about }
       ) as typeof part.arguments;
       shown++;
       session.announce(call.id, { tool: call.tool, input, own: as.own });
@@ -270,6 +277,33 @@ export function follow(
     } else if (event.type === "message_stop" && shown > 0) end("toolUse");
   });
   return { stop: () => end("aborted", "Stopped.") };
+}
+
+/** What was meant where a model wrote an object or a list as text, which a small one keeps doing however often it fails. */
+export function asMeant(
+  args: Record<string, unknown>,
+  schema: unknown,
+): Record<string, unknown> {
+  const { properties = {} } = (schema ?? {}) as {
+    properties?: Record<string, { type?: unknown }>;
+  };
+  return Object.fromEntries(
+    Object.entries(args).map(([name, value]) => {
+      const type = properties[name]?.type;
+      if (typeof value !== "string" || (type !== "object" && type !== "array"))
+        return [name, value];
+      try {
+        const read: unknown = JSON.parse(value);
+        const fits =
+          type === "array"
+            ? Array.isArray(read)
+            : typeof read === "object" && read !== null && !Array.isArray(read);
+        return [name, fits ? read : value];
+      } catch {
+        return [name, value];
+      }
+    }),
+  );
 }
 
 export function argumentsOf(json: string): Record<string, unknown> {

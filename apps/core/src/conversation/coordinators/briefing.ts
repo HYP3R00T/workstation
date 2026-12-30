@@ -5,7 +5,9 @@
 import type { TaskItem, Workspace } from "@workstation/protocol";
 
 /** The briefing's size limit, in characters. */
-export const BRIEFING_LIMIT = 2000;
+export const BRIEFING_LIMIT = 4000;
+/** How much of a project's status note is shown: less for each when there are many, so that the rest still fits. */
+const STATUS_SIZES = [240, 160, 100, 60, 0];
 
 /** One piece of work as the briefing reads it (see work.ts). */
 export type BriefingWork = {
@@ -60,6 +62,14 @@ export function briefing(
       title: string;
       answer: StudioAnswer;
     }[];
+    /** Athena's specialists (workers/specialists.ts). */
+    specialists?: readonly {
+      id: number;
+      name: string;
+      /** When it looks by itself, and last did. */
+      looks?: string | undefined;
+      last?: number | undefined;
+    }[];
     /** The owner's tasks and parked ideas, for Athena. */
     tasks?: readonly TaskItem[];
     now?: number;
@@ -80,14 +90,14 @@ export function briefing(
     workspace.projects.find((project) => project.id === id)?.name;
   const lines: string[] = [];
 
-  if (options.projectId === undefined) {
-    const projects = workspace.projects.map((project) => {
+  const projects = (size: number): string[] =>
+    workspace.projects.map((project) => {
       const coordinator = workspace.conversations.find(
         (item) => item.id === project.coordinator,
       );
       const state =
         coordinator === undefined
-          ? "no coordinator yet"
+          ? "no coordinator yet: your first handoff starts one"
           : coordinator.waiting === true
             ? "coordinator waiting on the owner"
             : coordinator.busy
@@ -98,13 +108,24 @@ export function briefing(
                   ? `coordinator's last run failed (${coordinator.failure})`
                   : "coordinator idle";
       const status =
-        project.status === undefined
+        project.status === undefined || size === 0
           ? ""
-          : ` Status (${age(project.status.at, now)} ago): ${oneLine(project.status.text, 160)}`;
-      return `- ${project.name} [${project.id}]: ${state}.${status}`;
+          : ` Status (${age(project.status.at, now)} ago): ${oneLine(project.status.text, size)}`;
+      const folder =
+        project.folders[0] === undefined
+          ? ""
+          : ` Folder: ${project.folders[0]}.`;
+      return `- ${project.name} [${project.id}]: ${state}.${folder}${status}`;
     });
-    if (projects.length > 0) lines.push("Projects:", ...projects);
-  }
+
+  if ((options.specialists ?? []).length > 0)
+    lines.push(
+      "Your specialists (admin_delegate, agent):",
+      ...(options.specialists ?? []).map(
+        ({ id, name, looks, last }) =>
+          `- ${name} [conversation:${id}]${looks === undefined ? "" : `: looks ${oneLine(looks, 60)}${last === undefined ? "" : `, last ${age(last, now)} ago`}`}`,
+      ),
+    );
 
   const running = workspace.conversations
     .filter(
@@ -193,10 +214,20 @@ export function briefing(
   if (options.outcomes !== undefined && options.outcomes !== "")
     lines.push(options.outcomes);
 
-  if (lines.length === 0) return "";
   const head =
     "State now, from Core's records (it changes between turns; trust it over older messages):";
-  let text = [head, ...lines].join("\n");
+  const all = (size: number) =>
+    [
+      head,
+      ...(options.projectId === undefined && workspace.projects.length > 0
+        ? ["Projects:", ...projects(size)]
+        : []),
+      ...lines,
+    ].join("\n");
+  let text = all(STATUS_SIZES[0] ?? 0);
+  for (const size of STATUS_SIZES)
+    if (text.length > BRIEFING_LIMIT) text = all(size);
+  if (text === head) return "";
   if (text.length > BRIEFING_LIMIT) {
     const more = "\n… (cut to fit; list more with your tools)";
     text = `${text.slice(0, BRIEFING_LIMIT - more.length).replace(/\n[^\n]*$/, "")}${more}`;

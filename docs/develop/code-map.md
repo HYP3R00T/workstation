@@ -44,6 +44,7 @@ Paths without a package are in `apps/core/src`.
 | What an agent is told                         | `agent/profiles/*.md` for the three profiles, `conversation/instructions/` for the layers, `base/prompts/registry.ts` for Core's other texts |
 | An address of the API                         | `http/routes/`, a file per topic; its types in `packages/protocol/src`; called with `apps/web/src/lib/api.ts` |
 | Signing in                                    | `safety/auth/`, `http/sign-in.ts`                                                                |
+| Connecting another device                     | `http/connect.ts`, `http/home-network.ts`, `computer/machine/tailscale.ts`                       |
 | A setting                                     | Declared in `packages/protocol/src/settings/pages`, drawn by `apps/web/src/features/settings/preferences`; conversations read theirs in `conversation/followed.ts` |
 | What a studio can do                          | `packages/studio-api/src/index.ts` for its types, `apps/studios/inside/runner.ts` for its side, `apps/studios/process/` for Core's |
 | A model provider                              | `models/providers/host.ts`; the owner's own in `models/providers/own-providers.ts`               |
@@ -96,17 +97,18 @@ Beside them are `main.ts`, which runs Core, `core.ts`, which lists the steps of 
 
 | Folder   | What is in it                                                                                                      |
 | -------- | ------------------------------------------------------------------------------------------------------------------ |
-| `auth/`  | Who may use Core's address: the owner token, login links, and browsers and phones that ask to sign in              |
+| `auth/`  | Who may use Core's address: the owner token, login links, browsers and phones that ask to sign in, and the certificate for the home network |
 | `fence/` | What keeps agents' programs and Core's own file reads away from Core's keys ([Safety](safety.md)), and to their share of the computer ([Limits](limits.md)) |
 
 ### `computer/`
 
 | Folder       | What is in it                                                                                                |
 | ------------ | ------------------------------------------------------------------------------------------------------------ |
-| `machine/`   | This computer: its load and programs, the agents' browser, opening terminals and editors                     |
+| `machine/`   | This computer: its load and programs, its addresses and Tailscale, the agents' browser, opening terminals and editors                   |
 | `files/`     | Folders and files: pickers, git summaries, terminals, documents as text, copies for undo                     |
 | `computers/` | Other computers of the owner's, and running a command on one over ssh ([Safety](safety.md#another-computer)) |
 | `worktrees/` | Dev worktrees and finished work                                                                              |
+| `other-programs/` | What the owner said in Codex, Claude Code and others ([Agents](agents.md#conversations-in-other-programs)) |
 | `search/`    | Notes and documents in the search index, and search by meaning                                               |
 
 ### `models/`
@@ -196,7 +198,7 @@ In `models/claude-code/`, `claude-code.ts` is the provider and `program.ts` the 
 
 ### `http/`
 
-`handler.ts` takes each request: who calls (`caller.ts`), signing in (`sign-in.ts`), the page's files (`app-files.ts`), and else the router, with one file of routes per topic in `routes/`.
+`handler.ts` takes each request: who calls (`caller.ts`), signing in (`sign-in.ts`), the page's files (`app-files.ts`), and else the router, with one file of routes per topic in `routes/`. `listen.ts` is Core's own address, `home-network.ts` the one for the owner's other devices at home, and `connect.ts` what connects one.
 
 ## The web app
 
@@ -257,7 +259,7 @@ Its code is `apps/desktop`. At the top of `src/`, `main.ts` starts the app, `pre
 | `src/first-screen/` | What shows while there is no page: its words (`screens.ts`) and the small page that draws them                     |
 | `src/core/`         | Finding, installing, starting and signing in to Core, through the command `workstation`                            |
 | `src/safety/`       | What a page may reach                                                                                              |
-| `scripts/`          | `pack.ts` makes the app's file. Computers that build from the source call it by this path                          |
+| `scripts/`          | `pack.ts` makes the app's file. Computers that build from the source call it by this path. `electron-builder.yml`, beside the folder, wraps what it makes as `.deb` and `.rpm` |
 | `e2e/`              | The tests of the packed app, on an invisible desktop ([Development](development.md#tests))                      |
 
 How it works with Core is in [Parts](parts.md#a-desktop-app).
@@ -269,7 +271,9 @@ How it works with Core is in [Parts](parts.md#a-desktop-app).
 | `src/app/`        | The screens, one file each. A file's path is the screen's address                              |
 | `src/components/` | Pieces the screens draw, such as rows, faces, sheets and questions                             |
 | `src/lib/`        | What is not drawn. `server.ts` sends requests to Core, and `line.ts` keeps the live line to it |
-| `e2e/`            | The end-to-end test: the app in an emulator against a scripted Core                            |
+| `modules/`        | What needs Android itself, in Kotlin: certificates, cookies, networks and the scanner          |
+| `patches/`        | Changes to packages of others, made with `pnpm patch`                                          |
+| `e2e/`            | A trial by hand: the app in an emulator against a scripted Core                                |
 
 It is a pnpm workspace of its own, with its own lockfile, and takes only `packages/protocol` from the others ([The Android app](parts.md#the-android-app)).
 

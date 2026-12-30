@@ -1,12 +1,8 @@
-// The New / Edit schedule dialog: the name and prompt first, then three short sections (When, Send to, If Core was off),
+// The New / Edit schedule dialog: the name and prompt first, then three short sections (When, Ends, Send to, If Core was off),
 // each a segmented choice with its inputs in a roomy row. The When section shows the next run as Core works it out, or
 // why the rule is not valid, before anything is saved.
 
-import type {
-  CreateSchedule,
-  Schedule,
-  Workspace,
-} from "@workstation/protocol";
+import type { Schedule, Workspace } from "@workstation/protocol";
 import {
   cn,
   DialogShell,
@@ -14,21 +10,21 @@ import {
   InfoTip,
   Input,
   Label,
-  Segmented,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
+  Switch,
   Textarea,
 } from "@workstation/ui";
 import {
+  BellOffIcon,
   CalendarClockIcon,
+  CalendarOffIcon,
   ClockIcon,
   FilePlusIcon,
+  FlagIcon,
   FolderOpenIcon,
   GitPullRequestIcon,
   HistoryIcon,
+  InfinityIcon,
+  ListOrderedIcon,
   MailIcon,
   MessageSquarePlusIcon,
   MessageSquareTextIcon,
@@ -37,7 +33,7 @@ import {
   SkipForwardIcon,
   SlidersHorizontalIcon,
 } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { FolderChooser } from "@/components/FolderChooser.tsx";
 import { request } from "@/lib/api.ts";
 import { useFormDraft } from "@/state/drafts/drafts.ts";
@@ -49,122 +45,12 @@ import {
   GITHUB_EVENTS,
   onEvent,
   requestOf,
+  type ScheduleRequest,
   whenOf,
 } from "./form.ts";
+import { type Choice, Choose, Field, Group, Segments } from "./form-parts.tsx";
 
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
-
-type Choice = { value: string; label: string };
-
-function Choose({
-  id,
-  label,
-  value,
-  items,
-  placeholder,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  value: string;
-  items: readonly Choice[];
-  placeholder?: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <Select
-      items={items}
-      value={value}
-      onValueChange={(next) => {
-        if (next !== null) onChange(next);
-      }}
-    >
-      <SelectTrigger id={id} aria-label={label} className="h-10 w-full">
-        <SelectValue placeholder={placeholder} />
-      </SelectTrigger>
-      <SelectContent>
-        {items.map((item) => (
-          <SelectItem key={item.value} value={item.value}>
-            {item.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
-
-function Field({
-  label,
-  htmlFor,
-  className,
-  children,
-}: {
-  label: string;
-  htmlFor: string;
-  className?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className={cn("flex min-w-0 flex-col gap-2", className)}>
-      <Label
-        htmlFor={htmlFor}
-        className="text-xs font-medium text-muted-foreground"
-      >
-        {label}
-      </Label>
-      {children}
-    </div>
-  );
-}
-
-/** A small heading for a group of fields. */
-function Group({
-  icon,
-  title,
-  children,
-}: {
-  icon: ReactNode;
-  title: string;
-  children: ReactNode;
-}) {
-  return (
-    <section className="flex flex-col gap-2.5">
-      <h3 className="flex items-center gap-2 text-sm font-medium [&>svg]:size-4 [&>svg]:text-muted-foreground">
-        {icon}
-        {title}
-      </h3>
-      {children}
-    </section>
-  );
-}
-
-/** One choice out of a few, as buttons side by side; each has an icon and a short word. */
-function Segments<T extends string>({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: T;
-  options: readonly {
-    value: T;
-    label: string;
-    icon: ReactNode;
-    hint?: string;
-  }[];
-  onChange: (value: T) => void;
-}) {
-  return (
-    <Segmented
-      label={label}
-      className="w-full *:flex-1"
-      value={value}
-      options={options}
-      onChange={onChange}
-    />
-  );
-}
 
 /** Core's answer for the rule as filled in so far: when it would run next, or what is wrong. */
 function usePreview(form: FormState): {
@@ -225,7 +111,7 @@ export function ScheduleDialog({
   schedule?: Schedule;
   workspace: Workspace | undefined;
   onClose: () => void;
-  onSave: (input: CreateSchedule) => Promise<string | undefined>;
+  onSave: (input: ScheduleRequest) => Promise<string | undefined>;
 }) {
   const [start] = useState<FormState>(() =>
     schedule === undefined
@@ -499,6 +385,53 @@ export function ScheduleDialog({
         </p>
       </Group>
 
+      {form.kind === "once" ? null : (
+        <Group icon={<FlagIcon />} title="Ends">
+          <Segments
+            label="Ends"
+            value={form.ends}
+            options={[
+              { value: "never", label: "Never", icon: <InfinityIcon /> },
+              {
+                value: "date",
+                label: "On a day",
+                icon: <CalendarOffIcon />,
+                hint: "The last day it runs",
+              },
+              {
+                value: "runs",
+                label: "After runs",
+                icon: <ListOrderedIcon />,
+                hint: "After this many runs",
+              },
+            ]}
+            onChange={(ends) => set({ ends })}
+          />
+          {form.ends === "date" ? (
+            <Field label="Last day" htmlFor="schedule-until">
+              <Input
+                id="schedule-until"
+                type="date"
+                className="h-10"
+                value={form.until}
+                onChange={(event) => set({ until: event.target.value })}
+              />
+            </Field>
+          ) : null}
+          {form.ends === "runs" ? (
+            <Field label="Number of runs" htmlFor="schedule-count">
+              <Input
+                id="schedule-count"
+                inputMode="numeric"
+                className="h-10"
+                value={form.count}
+                onChange={(event) => set({ count: event.target.value })}
+              />
+            </Field>
+          ) : null}
+        </Group>
+      )}
+
       <Group icon={<SendIcon />} title="Send to">
         <Segments
           label="Send to"
@@ -542,6 +475,24 @@ export function ScheduleDialog({
           </Field>
         )}
       </Group>
+
+      <div className="flex items-center gap-2 text-sm">
+        <BellOffIcon className="size-4 text-muted-foreground" />
+        <Label htmlFor="schedule-quiet" className="font-medium">
+          Only tell me when there is something
+        </Label>
+        <InfoTip label="About quiet runs">
+          A run that finds nothing new is only listed here, under its schedule.
+          What it finds, and every failure, reaches you.
+        </InfoTip>
+        <Switch
+          id="schedule-quiet"
+          size="sm"
+          className="ml-auto"
+          checked={form.quiet === true}
+          onCheckedChange={(quiet) => set({ quiet })}
+        />
+      </div>
 
       {form.kind === "once" ? null : (
         <Group icon={<HistoryIcon />} title="If Core was off">

@@ -68,6 +68,7 @@ import { UsageTotals } from "./usage/usage.ts";
 import { Handoffs } from "./workers/handoffs.ts";
 import type { MergeRecovery } from "./workers/merge-recovery.ts";
 import { mergeRecovery } from "./workers/merges.ts";
+import { Specialists } from "./workers/specialists.ts";
 import { StudioWork } from "./workers/studio-work.ts";
 import { Subagents } from "./workers/subagents.ts";
 import { WorkLedger } from "./workers/work-ledger.ts";
@@ -95,6 +96,7 @@ export class ConversationHost implements HostParts {
   readonly coordinators = new Coordinators(this);
   readonly work = new WorkLedger(this);
   readonly handoffs = new Handoffs(this);
+  readonly specialists = new Specialists(this);
   readonly studioWork = new StudioWork(this);
   readonly questions = new Questions(this);
   readonly inbox = new Inbox(this);

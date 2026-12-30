@@ -42,6 +42,9 @@ export async function scriptedCore(
     log: silentLogger,
     picker: null,
     opener: null,
+    homePort: 0,
+    announce: false,
+    tailscale: () => Promise.resolve(undefined),
     ...options,
   });
   const cookie = await signIn(core.url, core.home.token);

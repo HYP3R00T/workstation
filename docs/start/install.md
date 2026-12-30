@@ -6,6 +6,8 @@ order: 1
 
 > **An early alpha.** Workstation changes often and things will break. Try it, but do not depend on it yet.
 
+Does your code leave your computer, and may you use your Claude plan? The short answers are in [Questions before you start](questions.md).
+
 ## What you need
 
 - **Linux on x86-64.** Arch Linux is used every day. Ubuntu 24.04 was installed once. Other systems have not been tried, and macOS and Windows are not supported yet.
@@ -51,6 +53,14 @@ You can add to the end of the line:
 | `--web` | Turns on the browser version as well |
 | `--no-desktop` | Leaves the desktop app out |
 | `--no-start` | Installs without starting |
+
+## With a package
+
+Rather not use a terminal? Each [release](https://github.com/HYP3R00T/workstation/releases) has the desktop app as a `.deb` for Ubuntu and Debian and as an `.rpm` for Fedora and openSUSE. Install it, open Workstation from your applications, and press Install: it then gets the rest and puts it into your home folder.
+
+It brings bubblewrap along, and on Ubuntu the desktop app's permission. Bubblewrap still needs [its own](#ubuntu-2310-and-later). Only the `.deb` on Ubuntu has been tried so far.
+
+You need the package only once. From then on Workstation updates itself in the app, like every other install, and a newer package changes nothing. To take it away again, [remove Workstation](#remove-it) first, then the package `workstation`. On Ubuntu the desktop app no longer opens without the package, because its permission goes with it.
 
 ## Open it
 

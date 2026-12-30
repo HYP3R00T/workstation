@@ -192,7 +192,7 @@ test("an agent offers a studio's tools outside its project, Athena among them", 
       .find((tool) => tool.name === "hello_greet")?.enabled;
   assert.match(
     (await studios(here, { action: "list" })).text,
-    /Tools: hello_greet, hello_add, on in its own project\n/,
+    /Tools: hello_greet, hello_add, on in its own project\. To use one from elsewhere, hand the work to/,
   );
   assert.equal(await isOn(coordinator), false);
   const everywhere = { action: "offer", id: "hello", to: "everywhere" };

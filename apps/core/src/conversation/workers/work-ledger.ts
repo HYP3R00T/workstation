@@ -1,5 +1,14 @@
-import type { UpdateWork, WorkItem, WorkOutcome } from "@workstation/protocol";
-import { type AnswerMessage, reportOf } from "../../agent/tools/agent/child.ts";
+import type {
+  Item,
+  UpdateWork,
+  WorkItem,
+  WorkOutcome,
+} from "@workstation/protocol";
+import {
+  type AnswerMessage,
+  hasOpenQuestions,
+  reportOf,
+} from "../../agent/tools/agent/child.ts";
 import { given } from "../../base/shared/given.ts";
 import { WorkspaceError } from "../../base/shared/workspace-error.ts";
 import { type ConversationId, UsageDoc } from "../../models/engine/durable.ts";
@@ -10,6 +19,7 @@ import {
 } from "../../models/engine/mapping.ts";
 import { toolRuns } from "../../models/engine/tool-runs.ts";
 import { context, HostPart } from "../host/part.ts";
+import { answerTo } from "../usage/answer-news.ts";
 import { newId, type WorkspaceState } from "../workspace/workspace.ts";
 import {
   aboutReport,
@@ -265,6 +275,10 @@ export class WorkLedger extends HostPart {
     row: WorkItem,
     conversationId: number,
   ): Promise<void> {
+    // While what it handed out still runs, it only said that it waits.
+    if (this.host.answerLog.handedOut(conversationId).length > 0) return;
+    // What Athena handed on by its handoff; rows of older versions have only the first message.
+    const handoff = row.handoffs?.at(-1);
     const report = await this.env.harness.commit(async (tx) => {
       const { items } = await tx.scanEntries(
         {
@@ -275,16 +289,17 @@ export class WorkLedger extends HostPart {
       );
       const first = items.find((entry) => entry.kind === USER_ENTRY);
       const data = first?.data as UserEntryData | undefined;
-      if (
-        data?.from?.wake !== "delegation" ||
-        data.from.source.kind !== "agent" ||
-        data.from.source.conversationId !== row.requestedBy ||
-        data.clientId === undefined
-      )
-        return undefined;
+      const request =
+        handoff ??
+        (data?.from?.wake === "delegation" &&
+        data.from.source.kind === "agent" &&
+        data.from.source.conversationId === row.requestedBy
+          ? data.clientId
+          : undefined);
+      if (request === undefined) return undefined;
       const submission = await tx.submissionByRequest(
         conversationId as ConversationId,
-        data.clientId,
+        request,
       );
       if (
         submission === undefined ||
@@ -302,6 +317,17 @@ export class WorkLedger extends HostPart {
       );
     }, context);
     if (report === undefined) return;
+    if (handoff !== undefined && !report.failed) {
+      const isIt = (item: Item) =>
+        item.kind === "user" && item.from?.handoff === handoff;
+      const said = await this.host.channels.back(conversationId, (items) =>
+        items.some(isIt),
+      );
+      const asked = said.find(isIt);
+      const last = asked === undefined ? "" : answerTo(said, asked);
+      if (last !== "")
+        Object.assign(report, { text: last, asks: hasOpenQuestions(last) });
+    }
     if (!report.failed && !report.asks)
       await this.grade(conversationId, report.text, true);
     await this.settleWork(
@@ -312,6 +338,14 @@ export class WorkLedger extends HostPart {
       report.failed ? "failed" : report.asks ? "blocked" : "done",
       report.text,
     );
+    if (handoff !== undefined)
+      await this.host.specialists.tellAthena(conversationId, {
+        key: handoff,
+        task: row.title,
+        text: report.text,
+        outcome: report.failed || report.asks ? "blocked" : "done",
+        handoff,
+      });
   }
 
   /**

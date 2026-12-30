@@ -9,13 +9,15 @@ interface Props {
   title: string;
   description: string;
   headings?: MarkdownHeading[];
+  /** Where the same page is as Markdown; with it there is a button that copies it. */
+  markdown?: string;
 }
 
-const { title, description, headings = [] } = Astro.props;
+const { title, description, headings = [], markdown } = Astro.props;
 const sections = headings.filter(({ depth }) => depth === 2);
 ---
 
-<Page title={`${title} | Workstation`} description={description}>
+<Page title={`${title} | Workstation`} description={description} markdown={markdown}>
   <Search slot="bar" />
   <div class="wrap docs">
     <aside class="side"><Menu /></aside>
@@ -26,6 +28,13 @@ const sections = headings.filter(({ depth }) => depth === 2);
     <main>
       <h1>{title}</h1>
       <p class="about">{description}</p>
+      {
+        markdown && (
+          <button type="button" class="copy" data-copy-page={markdown} title="Copy this page as Markdown">
+            Copy page
+          </button>
+        )
+      }
       <slot />
     </main>
     <aside class="here">
@@ -120,6 +129,23 @@ const sections = headings.filter(({ depth }) => depth === 2);
   h1 {
     font-size: clamp(38px, 4.4vw, 60px);
     letter-spacing: -0.05em;
+  }
+
+  .copy {
+    margin-top: 20px;
+    min-width: 112px;
+    min-height: 40px;
+    padding: 0 13px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--raised);
+    color: var(--soft);
+    font-size: 14px;
+  }
+
+  .copy:hover {
+    background: #26272b;
+    color: var(--ink);
   }
 
   .about {

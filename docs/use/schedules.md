@@ -31,6 +31,16 @@ Mail can come from anybody, so a mail schedule that an agent makes stays off unt
 
 In one conversation, which then remembers the last time, or in a new one each time.
 
+While its last run still works, the next one is left out, and the schedule lists it with the reason. A file, mail or issue that comes meanwhile is not lost: it goes into the run after that.
+
+## Only when there is something
+
+A run shows in your Inbox when it starts. For a watch that mostly finds nothing, switch on **Only tell me when there is something**, or say so when you ask for it. Then a run that finds nothing new is only listed under its schedule, as "nothing new": no item in the Inbox, no notification, no unread mark. What it does find reaches you when the run ends, and a failure always does. When it is not clear what the answer says, you are told.
+
+## When it ends
+
+One that repeats can switch itself off, after a last day or after a number of runs. It then says so in your Inbox. Switch it on again, and it counts anew.
+
 ## When your computer was off
 
 A run that was missed starts when the computer is on again. You can have it skipped instead. Something planned for one time always runs late.

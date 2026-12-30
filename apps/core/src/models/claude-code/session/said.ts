@@ -21,5 +21,15 @@ export type Said = {
   summary?: string;
   status?: string;
   reason?: string;
+  /** All servers it has, whether they answered yet or not. */
+  mcp_servers?: { name: string }[];
   rate_limit_info?: Record<string, unknown>;
+};
+
+/** A part of a message that gives a step's result. */
+export type Part = {
+  type: string;
+  tool_use_id?: string;
+  content?: unknown;
+  is_error?: boolean;
 };

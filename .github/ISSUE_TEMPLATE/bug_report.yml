@@ -14,8 +14,8 @@ body:
     id: version
     attributes:
       label: Workstation version or commit
-      description: Identify the affected release, tag, or commit.
-      placeholder: "v1.2.3 or commit abc1234"
+      description: Run `workstation report`, or choose Report a problem in Preferences, System. It fills this in and gives the details below.
+      placeholder: "0.2.0, or commit abc1234"
     validations:
       required: true
 
@@ -23,8 +23,8 @@ body:
     id: operating-system
     attributes:
       label: Operating system
-      description: Include the operating system and version.
-      placeholder: "Windows 11, macOS 15, or Ubuntu 24.04"
+      description: Workstation runs on Linux. Include the distribution and its version.
+      placeholder: "Ubuntu 24.04, or Arch Linux"
     validations:
       required: true
 
@@ -32,8 +32,8 @@ body:
     id: environment
     attributes:
       label: Relevant environment details
-      description: Include runtimes, dependencies, configuration, installation method, or container details that may affect the problem.
-      placeholder: "Runtime and dependency versions, configuration, installation method, or container information"
+      description: Paste the report here, or say whether agents run on pi or Claude Code, and anything else that may matter.
+      placeholder: "The text of `workstation report`"
 
   - type: textarea
     id: reproduction

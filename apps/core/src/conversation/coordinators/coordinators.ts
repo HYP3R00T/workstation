@@ -145,7 +145,12 @@ export class Coordinators extends HostPart {
         ...state,
         conversations: [
           fresh,
-          ...state.conversations.filter((item) => !gone.has(item.id)),
+          // Whoever answered to the old one, such as a specialist, answers to this one now.
+          ...state.conversations
+            .filter((item) => !gone.has(item.id))
+            .map((item) =>
+              item.delegatedBy === old.id ? { ...item, delegatedBy: id } : item,
+            ),
         ],
       },
       id,
@@ -182,7 +187,7 @@ export class Coordinators extends HostPart {
     childId: number,
     task: string,
     checkout?: Checkout,
-    { model, thinkingLevel, maxTurns }: Cast = {},
+    { model, thinkingLevel, maxTurns, only, never }: Cast = {},
   ): Promise<void> {
     return this.store.update(async (state) => {
       const parent = this.store.find(parentId, state);
@@ -212,6 +217,10 @@ export class Coordinators extends HostPart {
           model: model ?? parent.model,
           thinkingLevel: thinkingLevel ?? parent.thinkingLevel,
           maxTurns,
+          file:
+            only === undefined && never === undefined
+              ? undefined
+              : given({ tools: only, disallowedTools: never }),
         }),
       };
       const kind = workKind(task);

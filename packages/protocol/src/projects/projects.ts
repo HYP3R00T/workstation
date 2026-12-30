@@ -97,6 +97,31 @@ export const SavedCommand = z.object({
 
 export type SavedCommand = z.infer<typeof SavedCommand>;
 
+/** A file of a project by its path there, `.env` or `config/*.local.json`, or a folder with all in it. */
+const Pattern = z
+  .string()
+  .trim()
+  .min(1)
+  .max(300)
+  .refine(
+    (text) =>
+      !text.startsWith("/") &&
+      !text.startsWith("~") &&
+      !text.split("/").includes("..") &&
+      !/[\0\n]/.test(text),
+    "Name files inside the project's folder, such as .env.",
+  );
+
+/** What a new worktree of a project gets before an agent works there. */
+export const NewWorktree = z.object({
+  /** Files that git ignores, copied from the project's folder. */
+  copy: z.array(Pattern).max(50).optional(),
+  /** A command that is run there once, such as `pnpm install`. */
+  run: z.string().trim().max(2000).optional(),
+});
+
+export type NewWorktree = z.infer<typeof NewWorktree>;
+
 export const Project = z.object({
   id: z.string(),
   name: z.string(),
@@ -141,6 +166,8 @@ export const Project = z.object({
   computer: z.string().optional(),
   /** With `isolation`: a worker that would wait for the dev worktree gets one of its own, merged into dev at the end. */
   parallel: z.boolean().optional(),
+  /** With `isolation`: what each new worktree gets. Only the owner sets it. */
+  newWorktree: NewWorktree.optional(),
   /** The agent its new conversations start as, by name; absent follows the machine's. `none` starts them as none. */
   startAs: z.string().optional(),
   /** Commands the owner saved for this project, run in the terminal with one click. */
@@ -204,6 +231,8 @@ export const UpdateProject = z.object({
   review: z.boolean().optional(),
   isolation: z.boolean().optional(),
   parallel: z.boolean().optional(),
+  /** The whole of it. */
+  newWorktree: NewWorktree.optional(),
   sandbox: z.boolean().optional(),
   /** `null` opens the network. */
   network: z.array(Site).max(200).nullable().optional(),

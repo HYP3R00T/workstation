@@ -1,12 +1,13 @@
 {
   "name": "@workstation/protocol",
-  "version": "0.2.0-dev.17",
+  "version": "0.2.0-dev.18",
   "private": true,
   "description": "Messages between Core and its clients, as Zod schemas",
   "license": "MIT",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./connect-link": "./src/access/connect-link.ts",
     "./fence-help": "./src/computer/fence-help.ts",
     "./in-page": "./src/in-page/in-page.js",
     "./in-page-pick": "./src/in-page/in-page-pick.js",

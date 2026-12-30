@@ -210,6 +210,40 @@ export function ProjectConversations({
             )}
           </SettingsGroup>
         </Section>
+        {!onClaudeCode && project.isolation === true ? (
+          <Section
+            title="New worktrees"
+            info="A worktree has only what git tracks. This is done in each one before a worker starts there, and again when you change it."
+          >
+            <TextSetting
+              place={`project.newWorktree.copy:${project.id}`}
+              label="Copy these files"
+              info="Files that git ignores, one on each line, such as .env or config/*.local.json. A folder's name brings all in it. Agents can read them there, as they can in your folder."
+              value={(project.newWorktree?.copy ?? []).join("\n")}
+              multiline
+              onSave={(text) =>
+                patch({
+                  newWorktree: {
+                    ...project.newWorktree,
+                    copy: text
+                      .split("\n")
+                      .map((line) => line.trim())
+                      .filter((line) => line !== ""),
+                  },
+                })
+              }
+            />
+            <TextSetting
+              place={`project.newWorktree.run:${project.id}`}
+              label="Then run"
+              info="One command, such as pnpm install. It has ten minutes. If it fails, the worker starts all the same and is told."
+              value={project.newWorktree?.run ?? ""}
+              onSave={(run) =>
+                patch({ newWorktree: { ...project.newWorktree, run } })
+              }
+            />
+          </Section>
+        ) : null}
         <Section title="Instructions">
           <TextSetting
             place={`project.instructions:${project.id}`}

@@ -5,9 +5,11 @@ import {
   createLook,
   Scheduler,
   scheduleItem,
+  scheduleProvenance,
 } from "../agent/builtins/kernel.ts";
 import type { Logger } from "../base/logging/logger.ts";
 import type { ConversationHost } from "../conversation/host.ts";
+import { isSpecialist } from "../conversation/usage/answer-news.ts";
 import { room } from "../safety/fence/room.ts";
 
 export function openScheduler(
@@ -15,6 +17,16 @@ export function openScheduler(
   opened: ConversationHost,
   log: Logger,
 ): Promise<Scheduler> {
+  /** Whether Athena hears of a run there, and not the owner. */
+  const athenas = (id: number) => {
+    const conversation = opened.store.find(id);
+    return (
+      conversation !== undefined &&
+      isSpecialist(conversation, opened.store.coordinatorId)
+    );
+  };
+  const waits = (id: number, { at }: { at: number }) =>
+    opened.answerLog.handedOut(id).some((since) => since >= at);
   return Scheduler.open({
     path,
     log,
@@ -28,16 +40,21 @@ export function openScheduler(
                 .workspace()
                 .sections.find(({ id }) => id === where.sectionId)?.projectId,
         ),
-      send: async (id, text, from) => {
+      works: (id, run) =>
+        run.endedAt === undefined &&
+        (opened.runs.busy.has(id) || waits(id, run)),
+      waits,
+      send: async (id, text, from, quiet) => {
         const result = await opened.messages.send(
           id,
           { clientId: randomUUID(), text, mode: "followUp" },
           from,
         );
-        await opened.inbox.addInbox(scheduleItem(id, text, from));
+        if (!quiet && !athenas(id))
+          await opened.inbox.addInbox(scheduleItem(id, text, from));
         return { queued: result.status === "queued" };
       },
-      start: async (sectionId, text, title, from) => {
+      start: async (sectionId, text, title, from, quiet) => {
         const created = await opened.conversations.createConversation(
           {
             ...(sectionId === undefined ? {} : { sectionId }),
@@ -46,8 +63,15 @@ export function openScheduler(
           },
           from,
         );
-        await opened.inbox.addInbox(scheduleItem(created.id, text, from));
+        if (!quiet)
+          await opened.inbox.addInbox(scheduleItem(created.id, text, from));
         return { conversationId: created.id };
+      },
+      found: async (item, id, text) => {
+        if (!athenas(id))
+          await opened.inbox.addInbox(
+            scheduleItem(id, text, scheduleProvenance(item)),
+          );
       },
       look: createLook(
         (id) =>
@@ -65,6 +89,17 @@ export function openScheduler(
           title: item.title ?? "Schedule",
           text: item.lastError ?? "It failed twice in a row.",
           outcome: "stopped",
+          scheduleId: item.id,
+        }),
+      over: (item) =>
+        opened.inbox.addInbox({
+          kind: "schedule",
+          conversationId:
+            item.where.kind === "conversation"
+              ? item.where.conversationId
+              : opened.workspace().coordinator,
+          title: item.title ?? "Schedule",
+          text: `${item.ended ?? ""} It is off now.`.trim(),
           scheduleId: item.id,
         }),
     },

@@ -193,6 +193,8 @@ export class Conversations extends HostPart {
             "It is answering now. Stop it or wait for it to finish, then archive it.",
           );
         if (conversation.archived !== true) this.#ended(conversation);
+        // A look would bring a specialist back that was put away.
+        this.store.afterPublish.push(() => this.host.specialists.rests(id));
         conversation.archived = true;
         conversation.archivedAt = Date.now();
       } else if (patch.archived === false) {

@@ -1,7 +1,6 @@
 // The menu of Home: which computer this is, and signing out.
 import { useState } from "react";
 import { Appbar, Button, Dialog, Menu, Portal, Text } from "react-native-paper";
-import { hostOf } from "@/lib/address";
 import { call, forgetServer, server } from "@/lib/server";
 
 /** Which computer this is, and the way to leave it. */
@@ -42,8 +41,8 @@ export function Account() {
           <Dialog.Title>Sign out?</Dialog.Title>
           <Dialog.Content>
             <Text variant="bodyMedium">
-              This phone leaves {at === undefined ? "" : hostOf(at.origin)}. To
-              come back, you allow it on the computer again.
+              This phone leaves {at === undefined ? "" : at.computer.name}. To
+              come back, you scan a new code.
             </Text>
           </Dialog.Content>
           <Dialog.Actions>

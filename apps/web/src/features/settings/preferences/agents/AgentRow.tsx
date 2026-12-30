@@ -153,6 +153,12 @@ export function AgentRow({
           {agent.tools?.join(", ") ??
             (own ? "Whatever is switched on" : "All the caller has")}
         </dd>
+        {agent.own === undefined ? null : (
+          <>
+            <dt>Only its own</dt>
+            <dd>{agent.own.join(", ")}</dd>
+          </>
+        )}
         {agent.disallowedTools === undefined ? null : (
           <>
             <dt>Never has</dt>

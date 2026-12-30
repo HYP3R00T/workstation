@@ -124,11 +124,12 @@ export function CanUsePanel({
     row: { hint: [agent.description, agent.path].join("\n\n") },
   })).filter((item) => looked === "" || matches(looked, item.label));
 
-  const connections = here.value?.connections.filter(
+  const found = here.value?.connections.filter(
     (item) =>
       isConnected(item) &&
       (looked === "" || matches(looked, item.label, item.from)),
   );
+  const connections = found?.length === 0 && here.looking ? undefined : found;
   const ready = connections?.filter(
     (item) => item.state === "ready" && isOnHere(item),
   ).length;

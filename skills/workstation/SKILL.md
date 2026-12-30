@@ -1,8 +1,8 @@
 ---
 name: workstation
-description: 'How Workstation works, and how to add to it. Read before you explain it, or make a skill, hook, tool, workflow, persona, schedule or MCP server, or choose which of them fits a wish.'
+description: 'How Workstation works, and how to add to it. Read before you explain it, get to know the person, or make or choose a skill, hook, tool, workflow, persona, specialist, schedule or MCP server.'
 metadata:
-  version: "2.0.3"
+  version: "2.3.3"
 ---
 
 # Workstation, for agents
@@ -13,6 +13,9 @@ What the person can have here, which part fits a wish, and how you set it up. Th
 - `hooks.md`: write a hook.
 - `steps.md`: write a workflow, a tool made of steps.
 - `mcp.md`: find an MCP server, look into it and connect it.
+- `team.md`: give Athena a specialist, an agent with an area to watch.
+- `learning.md`: get to know the person, also from their conversations in other programs.
+- `developing.md`: change, merge, update or release Workstation itself, and scripts and timers outside it.
 - `using.md`: the web and the browser, helpers, long work, many small decisions, pictures, and asking the person.
 
 ## Which kind
@@ -26,6 +29,7 @@ What the person can have here, which part fits a wish, and how you set it up. Th
 | Several steps, with checks or a yes between              | a tool of steps: `steps.md`          |
 | Use a service that has no command line tool              | an MCP server: `mcp.md`              |
 | Somebody who plays a part: a reviewer, an editor         | a persona: `making.md`               |
+| Someone who keeps an eye on an area, and remembers       | a specialist: `team.md`              |
 | See something at a glance                                | a widget: skill `build-studio`       |
 | Look at an idea before it is made: a mock-up, slides      | an artifact: skill `artifact`        |
 | An app with screens, to work in                          | a studio: skill `build-studio`       |

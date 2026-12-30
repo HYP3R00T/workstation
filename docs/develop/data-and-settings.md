@@ -23,6 +23,7 @@ Losing the machine folder costs sign-ins and logs, never work. Everything is rea
   coordinator/          persona.md, operating.md, notes.md, topics/
   projects/<name>/      notes.md, lead.md, outputs, scratch/
   conversations/<name>/ outputs/, scratch/, attachments/
+  conversations/imports/ copies of the owner's chats from Claude and ChatGPT, which they put there
   settings/             preferences.json, schedules.json, studios.json, surfaces.json, tasks.json, prompts/<name>.md
   setup/                what a new computer needs
   studio/<id>/          each studio's code
@@ -67,6 +68,12 @@ They go to `~/.workstation/backups` unless another folder is set. The folder can
 ## Taking a conversation out
 
 A conversation is exported as Markdown or as one HTML file, from its menu or with `/export` and `/export-html`. It holds the messages, the answers and what was on cards. Tool output and thinking stay out, and a tool is only named. Core replaces every saved secret's value and whatever has the shape of a key; pictures go in as they are. The HTML file has no scripts and loads nothing.
+
+## Reporting a problem
+
+`install/running/report.ts` makes the text for Preferences, System, the palette and `workstation report`: version, channel, system, what agents run on, whether the fence works, and the newest ten different errors and warnings of the log. It hides what looks like a key, a path, an address, an email or a name of this computer (`withoutPrivate`), and keeps places in Workstation's own code. The names of projects and studios are not known to it. The command makes it itself, so it works when Core does not start.
+
+Nothing is sent. The link opens the bug form with two of its fields filled in from the address, `version` and `operating-system`, so these must keep their names in `.github/ISSUE_TEMPLATE/bug_report.yml`; a test holds that.
 
 ## Starting at login
 

@@ -285,12 +285,10 @@ export class ClaudeCode {
     return {
       command: await this.#command(),
       env: { ...this.program.env, ...besideClaude(secrets) },
-      account: this.program.used,
-      cwd: folder,
-      model: model.id,
+      ...{ account: this.program.used, cwd: folder, model: model.id },
       effort: effortOf(model, options),
       tools: request.tools,
-      helpers: helps ? ops.helperTools(conversation) : new Set(),
+      helpers: helps ? await ops.helperTools(conversation) : new Set(),
       threads,
       agents: helps ? await ops.agents(conversation) : NO_AGENTS,
       instructions: `${request.instructions}\n\n${toolNames(threads)}`,
@@ -298,6 +296,7 @@ export class ClaudeCode {
       summaries: ops.summaries(conversation, model.contextWindow),
       skills: await this.#skills.folder(await ops.skills(conversation)),
       hooks: hooksFor(await this.program.hooks()),
+      services: await ops.services(conversation),
       ...(await this.connections.brought(ops.brings(conversation))),
     };
   }
@@ -384,6 +383,7 @@ export class ClaudeCode {
     signal?.addEventListener("abort", stop, { once: true });
     session.onLimits = (info) =>
       tellLimits(info, start.account, model, options, this.#options.log);
+    session.onServers = (servers) => this.connections.hear(servers);
     // Also before it says anything: whose limit it is that ends the answer.
     session.onLimits({});
     say();

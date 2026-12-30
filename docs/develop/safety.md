@@ -181,16 +181,32 @@ The app's page can do all the owner can, so code that agents wrote never runs in
 
 A browser sends the sign-in's cookie to every port of the computer, so also to a page an agent serves. The cookie alone only reads: changes need a key that stays with the page that signed in ([Core and its protocol](core-and-protocol.md)).
 
-## The phone's address
+## Other devices
 
-Core listens on this computer alone and refuses every other name, until the owner has it answer to one more for their phone ([On a phone](parts.md#on-a-phone)). A phone that is signed in can do what the owner can, answers on cards included. So:
+Core listens on this computer alone and refuses every other name, until the owner opens a way in for their other devices ([On a phone](parts.md#on-a-phone)). A device that is signed in can do what the owner can, answers on cards included. So for both ways:
 
-- **It is off until the owner's command sets it,** to one name, over https. The setting is where no agent reaches.
-- **Who reaches that name is the private network's to say.** Core asks for a sign-in there as in any browser, and the owner allows it on the computer.
-- **It is not for the internet.** Tailscale marks what comes from there (Funnel), and Core refuses it. Another tunnel may not mark it: use none that is open to everyone.
+- **Each is off until the owner turns it on,** on the page Connect a device or with the command. The switches are where no agent reaches, and turning one off ends its open lines at once.
+- **Being able to reach Core is not being let in.** A device signs in with a code that works once and for five minutes, or with digits that the owner compares.
+- **A code from the window is the owner's yes,** since only a window that may give it makes one, and it goes in the record. A code from the terminal is not: a program can run the command. The phone that uses it waits for Allow in a window, also when none is open.
 - **The owner token does not work there,** and the sign-in's cookie is sent over https only.
+- **A stolen cookie stays short-lived.** The 30 days start anew only with the page's key, also when the app only looks.
 
-A lost phone is signed out in Preferences, System, Signed-in browsers, and removed from the private network.
+By Tailscale:
+
+- **Who reaches that name is the private network's to say.**
+- **It is not for the internet.** Tailscale marks what comes from there (Funnel), and Core refuses it. Core does not share anything at an address that has Funnel on. Another tunnel may not mark it: use none that is open to everyone.
+
+On the home network others may be there too, so:
+
+- **Everything is encrypted.** The phone has the pin of this computer's key from the QR code, so another computer cannot stand in for it. A browser on another computer has no pin, and warns once that it does not know the certificate: whoever is on the network at that moment could stand in between. Tailscale has no such gap.
+- **The app takes that one key at home and no other.** It never trusts a certificate just because it is there, and the pin counts for the computer's own home addresses only. A studio's page follows the same rule. When the router gives the computer another address, the app looks for it by the pin, and sends the sign-in only to the one that has the key.
+- **A link cannot connect a phone by itself.** The app asks first when a link opens it, and says which computer it would leave.
+- **Only this network's devices get a word in.** A connection from an address that is not private, or that came by another network of the computer's, is dropped before anything is read. A request has to name one of the computer's own addresses there, so no web page elsewhere can be led to it by its name (DNS rebinding).
+- **A neighbour cannot get in the owner's way.** Attempts are counted for each device by itself, and connections too. Asking with digits works only while the page Connect a device is open, so nobody fills the owner's window with requests.
+- **The key stays with Core,** in `~/.workstation/core`, which no agent reads.
+- **What is left:** others on the network can see that Workstation is there, and what this computer is called.
+
+A lost phone is signed out in Preferences, Connect a device, and removed from the private network.
 
 ## The cards
 
@@ -200,7 +216,7 @@ An agent that needs something switched on, or a password or key, asks on a card,
 
 - **A yes is a click on that card.** `switch_ability`, `studios` and `make` name the one thing and where it applies, and act on what the card showed, also when it changed meanwhile. Athena may pass on what the owner wrote for an ordinary question, never for one of these. A helper cannot ask: it is refused, and says so in its report.
 - **The owner token alone gives no yes.** A program that can read it signs in to talk and to look. Of what changes something it may ask for what `FOR_PROGRAMS` lists (`http/owner-only.ts`), and a route made later is refused until it is listed: answers on cards, permissions of studios, tools, hooks, widgets and computers, settings, secrets, sign-ins, updates and restores are the owner's. The look an agent takes at a studio's screen has such a sign-in too, so nothing it presses there is a yes.
-- **A new sign-in waits.** While a window that may answer is open, a new browser or desktop app may only do what a program may, until the owner presses Allow in that window: New sign-in at its foot, or Preferences, System. With no such window open there is nobody to ask, so it may answer, until one opens. A program always waits, and `workstation chat` asks when a card comes up in it. The check is one, `ownersYes` (`http/router.ts`), and `Auth.mayAnswer` says for whom it holds.
+- **A new sign-in waits.** While a window that may answer is open, a new browser or desktop app may only do what a program may, until the owner presses Allow in that window: New sign-in at its foot, or Preferences, Connect a device. With no such window open there is nobody to ask, so it may answer, until one opens. A program always waits, and `workstation chat` asks when a card comes up in it. The check is one, `ownersYes` (`http/router.ts`), and `Auth.mayAnswer` says for whom it holds.
 - **A browser can ask to be signed in.** It shows a code of six digits, and so does every window that may give the owner's yes, with Allow and Refuse. Anything on this computer can ask, a program of an agent's too, and can call itself any browser, so the code is what tells the owner's own request from another: Allow is right only when the browser in front of them shows it. The notice takes no focus and no key, three requests wait at most, and each ends after five minutes. The secret that collects the sign-in stays with who asked, and the yes is in the record. What is left is an owner who presses Allow without looking.
 - **What a program writes for the owner approves nothing.** Agents see it as theirs with `via="program"`. It asks for work, and no merge, no answer and no quoted request goes by it.
 - **A secret has a card of its own** (`ask_secret`), which no other question can look like. Core takes what was typed out of the answer before the answer goes anywhere, and puts it in the secret store or a studio's setting. The agent learns the name. Tool results have secrets taken out before a hook or a model reads them.

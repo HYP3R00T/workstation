@@ -1,10 +1,13 @@
 // The Schedules form as plain data: what the owner fills in, and how it becomes a request (or a message saying what to
 // fix). Kept apart from the page so it can be tested without a browser.
-import type {
-  CreateSchedule,
-  GitHubEvent,
-  Schedule,
-  ScheduleWhen,
+import {
+  type CreateSchedule,
+  cronWords,
+  type GitHubEvent,
+  type Schedule,
+  type ScheduleEnds,
+  type ScheduleRun,
+  type ScheduleWhen,
 } from "@workstation/protocol";
 
 export type FormState = {
@@ -28,6 +31,17 @@ export type FormState = {
   /** "" is outside every project. */
   sectionId: string;
   missed: "run" | "skip";
+  ends: "never" | "date" | "runs";
+  /** The last day, `2026-12-31`. */
+  until: string;
+  count: string;
+  quiet: boolean;
+};
+
+/** What the form asks for, for a new schedule and for a changed one alike. */
+export type ScheduleRequest = Omit<CreateSchedule, "ends"> & {
+  /** Null: it has no end, also when it had one. */
+  ends: ScheduleEnds | null;
 };
 
 const pad = (value: number) => String(value).padStart(2, "0");
@@ -57,6 +71,10 @@ export function emptyForm(now: number, timezone: string): FormState {
     conversationId: "",
     sectionId: "",
     missed: "run",
+    ends: "never",
+    until: localValue(now + 7 * 86_400_000).slice(0, 10),
+    count: "10",
+    quiet: false,
   };
 }
 
@@ -96,6 +114,15 @@ export function formOf(schedule: Schedule, timezone: string): FormState {
     sectionId:
       schedule.where.kind === "fresh" ? (schedule.where.sectionId ?? "") : "",
     missed: schedule.missed,
+    quiet: schedule.quiet === true,
+    ...(schedule.ends === undefined
+      ? {}
+      : schedule.ends.kind === "date"
+        ? {
+            ends: "date" as const,
+            until: localValue(schedule.ends.at).slice(0, 10),
+          }
+        : { ends: "runs" as const, count: String(schedule.ends.count) }),
   };
 }
 
@@ -138,11 +165,32 @@ export function whenOf(form: FormState): ScheduleWhen | { error: string } {
   };
 }
 
+/** The end a form describes, or what is wrong with it. */
+function endsOf(form: FormState): ScheduleEnds | null | { error: string } {
+  if (form.kind === "once" || (form.ends !== "date" && form.ends !== "runs"))
+    return null;
+  if (form.ends === "runs") {
+    const count = Number(form.count);
+    return Number.isInteger(count) && count >= 1
+      ? { kind: "runs", count }
+      : { error: "End after a whole number of runs, at least 1." };
+  }
+  // The day counts whole.
+  const at = new Date(`${form.until}T23:59:59.999`).getTime();
+  return Number.isNaN(at)
+    ? { error: "Choose the last day." }
+    : { kind: "date", at };
+}
+
 /** The request for a form, or what is wrong with it. */
-export function requestOf(form: FormState): CreateSchedule | { error: string } {
+export function requestOf(
+  form: FormState,
+): ScheduleRequest | { error: string } {
   if (form.prompt.trim() === "") return { error: "Write the prompt." };
   const when = whenOf(form);
   if ("error" in when) return when;
+  const ends = endsOf(form);
+  if (ends !== null && "error" in ends) return ends;
   let where: CreateSchedule["where"];
   if (form.target === "conversation") {
     const id = Number(form.conversationId);
@@ -162,6 +210,8 @@ export function requestOf(form: FormState): CreateSchedule | { error: string } {
     where,
     // A one-off always runs late, so the choice only matters for the others.
     missed: form.missed,
+    ends,
+    quiet: form.quiet === true,
   };
 }
 
@@ -215,7 +265,8 @@ export function whenText(when: ScheduleWhen): string {
   if (when.kind === "github") return GITHUB_EVENTS[when.event];
   if (when.kind === "mail")
     return when.match === undefined ? "New mail" : `New mail, ${when.match}`;
-  return `Cron ${when.expression}${when.timezone === undefined ? "" : `, ${when.timezone}`}`;
+  const words = cronWords(when.expression);
+  return `${words === undefined ? `Cron ${when.expression}` : words.charAt(0).toUpperCase() + words.slice(1)}${when.timezone === undefined ? "" : `, ${when.timezone}`}`;
 }
 
 /** What happens to a run that came due while Core was off. A one-off always runs late. */
@@ -230,10 +281,31 @@ export function missedText(schedule: Schedule): string | undefined {
     : "Skipped if missed";
 }
 
+/** When it ends by itself, or that it has. */
+export function endsText({ ends, ran = 0 }: Schedule): string | undefined {
+  if (ends === undefined) return undefined;
+  if (ends.kind === "runs") return `${ran} of ${ends.count} runs`;
+  return `Until ${new Date(ends.at).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" })}`;
+}
+
+/** What came of a run, beside its time. */
+export function runText(run: ScheduleRun): string {
+  if (run.skipped !== undefined)
+    return `Skipped${run.times === undefined ? "" : ` ${run.times} times`}: ${run.skipped}`;
+  return [
+    run.manual === true ? "run by hand" : undefined,
+    run.status === "queued" ? "waited for the conversation" : undefined,
+    run.nothing === true ? "nothing new" : undefined,
+    run.error,
+  ]
+    .filter((part) => part !== undefined)
+    .join(" · ");
+}
+
 /** When it runs next, or why it does not. */
 export function nextText(schedule: Schedule, now: number): string {
   if (schedule.done === true) return "Done";
-  if (!schedule.enabled) return "Off";
+  if (!schedule.enabled) return schedule.ended === undefined ? "Off" : "Ended";
   if (schedule.waitsSince !== undefined) return "Waiting for memory";
   if (onEvent(schedule.when)) return "Watching";
   return schedule.nextAt === undefined

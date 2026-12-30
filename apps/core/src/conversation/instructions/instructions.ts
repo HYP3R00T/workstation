@@ -98,7 +98,10 @@ export class Instructions extends HostPart {
         projectId: conversation.coordinatorOf,
         work: this.#workItems(),
         ...(conversation.coordinatorOf === undefined
-          ? { tasks: this.env.tasks.state().items }
+          ? {
+              tasks: this.env.tasks.state().items,
+              specialists: this.host.specialists.shown(),
+            }
           : {
               studioWork: this.host.studioWork.endedIn(
                 conversation.coordinatorOf,

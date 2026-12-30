@@ -66,6 +66,15 @@ export async function readyStep(
     await free(at, { change: path.change, rule });
     return { ...input, [path.name]: at };
   }
+  // It gives names alone, of what is in a folder that may be read.
+  if (tool === "Glob") {
+    const pattern = String(input.pattern ?? "");
+    if (/^[/~]|(^|\/)\.\.(\/|$)/.test(pattern))
+      throw new Error("Give the folder as `path` and a pattern inside it.");
+    const { at, rule } = pathFor(String(input.path ?? where.folder), where);
+    await free(at, { change: false, rule });
+    return { ...input, path: at };
+  }
   // Only Workstation moves work to the background, when the person writes (session.ts).
   if (tool === "Agent") return { ...input, run_in_background: false };
   // By a name it would also reach the person's own sessions of Claude Code, outside Workstation.

@@ -3,7 +3,6 @@
 // is release-update.ts. See docs/develop/releases.md.
 import { mkdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   type SettingKey,
@@ -58,17 +57,24 @@ export type Offer = {
 
 export const CHANNEL: SettingKey = "updates.channel";
 
+/** A setting of this computer as the owner left it, read from its file: the command asks too, without Core. */
+export function localSetting(home: Home, key: SettingKey): unknown {
+  const setting = settingDefinition(key);
+  const kept = readJson<{ values?: Record<string, unknown> }>(
+    home.localPreferences,
+  )?.values?.[key];
+  return setting !== undefined && validSettingValue(setting, kept)
+    ? kept
+    : undefined;
+}
+
 /**
- * Which versions the owner wants. Read from the file: the command asks too, without Core. An app that was installed from
+ * Which versions the owner wants. An app that was installed from
  * its source has what no stable version has yet, so until the owner chooses it gets the dev versions.
  */
 export function channelOf(home: Home): Channel {
-  const setting = settingDefinition(CHANNEL);
-  const kept = readJson<{ values?: Record<string, unknown> }>(
-    join(home.core, "preferences.json"),
-  )?.values?.[CHANNEL];
-  if (setting !== undefined && validSettingValue(setting, kept))
-    return kept as Channel;
+  const kept = localSetting(home, CHANNEL);
+  if (kept !== undefined) return kept as Channel;
   return readJson<AppAbout>(appAt(home.app).about) === undefined
     ? "stable"
     : "dev";

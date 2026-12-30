@@ -19,6 +19,7 @@ ${handsOut ? THREADS : HELPERS}
 - Workstation's other tools are called mcp__ws__<name>: \`ask_human\` is mcp__ws__ask_human. Those you do not see yet, ToolSearch finds. There is no \`abilities\` and no \`codemode\` here.
 - A command starts in the conversation's folder each time: a \`cd\` does not last.
 - ${handsOut ? "Commands" : "Commands and agents"} run while you wait: \`run_in_background\` does nothing. When the person writes meanwhile, Workstation moves what runs to the background so that you can read them, and tells you when it ends. Read their message first. Do not start the same work again. Where a notice says that background work did not finish before the session ended, but Workstation told you of its end, Workstation is right.
+- A service such as mail that is not connected, or asks for a sign-in, is connected by the person in Workstation: Preferences, MCPs. Send them there, not to /mcp or a terminal.
 - What you remember, schedule or ask the person goes through Workstation's tools only.
 - A message may begin with a <workstation-update>: that part comes from Workstation, not from the person.`;
 
@@ -70,6 +71,10 @@ export const notForYou = (tool: string): string =>
   `${tool} is switched off for you in this conversation. It is there for your helpers: give one the work with Agent.`;
 export const notForHelpers = (tool: string): string =>
   `${tool} is switched off for helpers here. Say in your report what should be done with it.`;
+
+/** Why an agent may not use a tool of a service Claude Code is connected to. */
+export const notInItsFile = (tool: string): string =>
+  `Your agent file does not let you use ${tool}. Do not look for another way. If the work needs it, say so.`;
 
 /** What a call came to that the session never heard of. */
 export const cameTo = (tool: string, content: unknown): string =>

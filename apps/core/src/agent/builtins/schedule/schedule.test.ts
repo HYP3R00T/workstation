@@ -108,6 +108,42 @@ describe("schedules through Core", () => {
     );
   });
 
+  test("an agent gives a repeating one an end", async () => {
+    const day = await tool({
+      action: "create",
+      prompt: "look",
+      everyHours: 1,
+      until: "2099-12-31",
+    });
+    assert.equal(day.isError, false, day.text);
+    const few = await tool({
+      action: "create",
+      prompt: "look",
+      everyHours: 1,
+      times: 3,
+    });
+    assert.match(few.text, /0 of 3 runs/);
+    const { schedules } = (await request<ScheduleList>("GET", "/api/schedules"))
+      .body;
+    // The whole last day, here.
+    assert.deepEqual(
+      schedules.map((item) => item.ends),
+      [
+        { kind: "date", at: new Date("2099-12-31T23:59:59").getTime() },
+        { kind: "runs", count: 3 },
+      ],
+    );
+    const once = await tool({
+      action: "create",
+      prompt: "look",
+      inMinutes: 5,
+      times: 3,
+    });
+    assert.equal(once.isError, true);
+    for (const { id } of schedules)
+      await request("DELETE", `/api/schedules/${id}`);
+  });
+
   test("a one-off made by an agent comes back to its own conversation", async () => {
     const soon = new Date(Date.now() + 3_000).toISOString();
     const made = await tool({ action: "create", prompt: "tick", at: soon });

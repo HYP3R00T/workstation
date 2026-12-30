@@ -172,7 +172,7 @@ export function useEntries(workspace: Workspace | undefined) {
             ? where(item.conversationId)
             : "Schedules",
         line:
-          item.scheduleId !== undefined
+          item.scheduleId !== undefined && item.outcome === "stopped"
             ? `Failed again: ${item.text}`
             : item.kind === "worker_report" && item.outcome !== undefined
               ? `${SAYS[item.outcome]}: ${item.text}`

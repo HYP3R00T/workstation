@@ -25,7 +25,10 @@ order: 1
 | `workstation web on` | Turns the browser version on. `off` turns it off |
 | `workstation open` | Opens the browser version, signed in |
 | `workstation login` | Prints a link to sign in with |
-| `workstation phone <address>` | Lets [your phone](../use/phone.md) in. `off` ends it |
+| `workstation phone` | Connects [your phone](../use/phone.md): sets Tailscale up, asks about your home network, and shows a code to scan. Then press Allow in Workstation |
+| `workstation phone home on` | The same over your home network. `off` closes that |
+| `workstation phone off` | Closes both, for every other device |
+| `workstation phone <address>` | Opens Workstation at the address another private network gives this computer |
 
 ## Versions
 
@@ -43,6 +46,12 @@ order: 1
 | `workstation backup` | Saves everything in one file |
 | `workstation restore <file>` | Puts a backup back |
 | `workstation uninstall` | Takes Workstation away. Your data stays |
+
+## When something is wrong
+
+| Command | What it does |
+| --- | --- |
+| `workstation report` | Shows what helps to find [a problem](troubleshooting.md#ask): version, system and last errors. Works while Workstation is stopped, and sends nothing |
 
 ## For scripts
 

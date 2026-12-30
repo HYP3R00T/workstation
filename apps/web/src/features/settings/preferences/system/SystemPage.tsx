@@ -1,18 +1,19 @@
 // Preferences › System, Workstation itself on this computer: what to do when agents run without protection, its version and updates, your name, starting at login, where
-// it keeps what it makes and what agents may change there (Files), backups, which apps Open in uses, the browsers signed
-// in to this Core, and the log level (Advanced).
+// it keeps what it makes and what agents may change there (Files), backups, which apps Open in uses, the log level and
+// a report of a problem (Advanced).
 import type { OpenApp } from "@workstation/protocol";
 import {
+  Button,
   Section,
   SettingSelect,
   SettingsGroup,
   SettingsRow,
 } from "@workstation/ui";
 import { useOpenInApps } from "@/components/OpenIn.tsx";
+import { reportProblem } from "@/components/ReportProblem.tsx";
 import { DeclaredRows } from "@/components/settings/DeclaredRows.tsx";
 import { WholeLimits } from "@/components/settings/Limits.tsx";
 import { UnfencedHelp, useUnfenced } from "@/components/Unfenced.tsx";
-import { AccountPanel } from "@/features/settings/account/AccountPanel.tsx";
 import { onCoreMachine } from "@/lib/same-machine.ts";
 import { here } from "@/lib/window-words.ts";
 import { usePreferences } from "@/state/settings/preferences.tsx";
@@ -59,17 +60,17 @@ export function SystemPage({ nickname }: { nickname: string | undefined }) {
           <OpenInRow kind="editor" />
         </SettingsGroup>
       </Section>
-      <Section
-        title="Signed-in browsers"
-        info="Browsers and devices signed in to this Core."
-      >
-        <SettingsGroup className="py-1">
-          <AccountPanel />
-        </SettingsGroup>
-      </Section>
       <Section title="Advanced">
         <SettingsGroup>
           <DeclaredRows keys={["logging.level"]} />
+          <SettingsRow
+            label="Report a problem"
+            info="Shows the version, the system and the last errors, without keys, folders and addresses. Nothing is sent: you read it and paste it into the form on GitHub."
+          >
+            <Button variant="outline" size="sm" onClick={reportProblem}>
+              Show report
+            </Button>
+          </SettingsRow>
         </SettingsGroup>
       </Section>
     </div>

@@ -24,7 +24,13 @@ import type { ToolCatalog } from "../catalog.ts";
 import { type MadeToolFile, parseTool } from "./file.ts";
 import { runSteps } from "./flow.ts";
 import { runTool, type ToolRun } from "./run.ts";
-import { type Scope, scopes, type ToolProject } from "./scopes.ts";
+import {
+  onlyFor,
+  type Scope,
+  scopes,
+  type ToolAgent,
+  type ToolProject,
+} from "./scopes.ts";
 
 type FoundTool = MadeTool & { name: string; tool?: MadeToolFile };
 
@@ -49,7 +55,8 @@ export const madeGroup = (
     from,
     name: whose,
     projectId,
-  }: Pick<Scope, "from" | "name" | "projectId"> = {
+    agent,
+  }: Pick<Scope, "from" | "name" | "projectId" | "agent"> = {
     from: "own",
   },
   run?: (
@@ -83,12 +90,14 @@ export const madeGroup = (
     id,
     name: whose === undefined ? "Your tools" : `${whose}'s tools`,
     description:
-      projectId === undefined
-        ? "Made here, for every project."
-        : "Made for this project.",
+      agent !== undefined
+        ? `Only for the agent ${agent}.`
+        : projectId === undefined
+          ? "Made here, for every project."
+          : "Made for this project.",
     kind: "made",
     needsFolder: false,
-    ...(projectId === undefined ? {} : { projectId, only: true }),
+    ...onlyFor({ projectId, agent }),
     tools: found.map(({ name, tool, ...made }) => ({
       name,
       label: tool?.label ?? name,
@@ -117,19 +126,27 @@ export class MadeTools {
   }
 
   /** Reads the owner's tools, the studios' and those of `projects`, and offers what changed from the next step on. */
-  async read(projects: readonly ToolProject[] = []): Promise<void> {
+  async read(
+    projects: readonly ToolProject[] = [],
+    agents: readonly ToolAgent[] = [],
+  ): Promise<void> {
     const { owner, userHome = homedir(), studios } = this.#options;
-    const here = await scopes("tools", { owner, userHome, studios }, projects);
+    const here = await scopes(
+      "tools",
+      { owner, userHome, studios },
+      projects,
+      agents,
+    );
     for (const from of this.#groups.keys())
       if (
-        from.startsWith("studio:") &&
+        /^(studio|agent):/.test(from) &&
         !here.some((scope) => scope.from === from)
       )
         await this.#offer({ from, folders: [] });
     for (const scope of here) await this.#offer(scope);
   }
 
-  /** The owner's, those studios bring, and a project's. */
+  /** The owner's, those studios and agents have, and a project's. */
   list(projectId?: string): FoundTool[] {
     return [...this.#groups].flatMap(([from, { found }]) =>
       from.startsWith("project:") && from !== `project:${projectId}`

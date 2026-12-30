@@ -57,11 +57,27 @@ export const ConversationInfo = z.object({
   /** Its last run was stopped before it answered, until the next run starts. */
   stopped: z.boolean().optional(),
   /** Its newest finished answer since Core started: when it ended, and how it begins, in one plain line. */
-  lastAnswer: z.object({ at: z.number(), text: z.string() }).optional(),
+  lastAnswer: z
+    .object({
+      at: z.number(),
+      text: z.string(),
+      /** No news for the owner: another agent is told and goes on from it, or work handed out for it still runs. */
+      quiet: z.boolean().optional(),
+      /** A schedule's, and not for the owner: it found nothing, or Athena is told. Not even marked as unread. */
+      nothing: z.boolean().optional(),
+    })
+    .optional(),
   /** A worker whose last report left questions for the agent that started it, until it is sent more work. */
   asking: z.boolean().optional(),
   /** The dev worktree and branch a worker works in, when its project has Dev worktree on. */
-  checkout: z.object({ path: z.string(), branch: z.string() }).optional(),
+  checkout: z
+    .object({
+      path: z.string(),
+      branch: z.string(),
+      /** What was brought to it and run there when it was new. */
+      ready: z.string().optional(),
+    })
+    .optional(),
   /**
    * A conversation outside every project: its own folder under the Workstation folder, with `outputs/` and `scratch/`.
    * `DELETE /api/conversations/:id?files=1` removes it with the conversation.

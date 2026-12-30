@@ -11,6 +11,12 @@ export const PREFERENCE_TABS = [
   { id: "keyboard", title: "Shortcuts", place: "client", group: "app" },
   { id: "system", title: "System", place: "machine", group: "computer" },
   {
+    id: "connect",
+    title: "Connect a device",
+    place: "machine",
+    group: "computer",
+  },
+  {
     id: "providers",
     title: "Models & providers",
     place: "machine",

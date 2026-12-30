@@ -6,6 +6,7 @@ import type { HttpOptions } from "./options.ts";
 import { type Api, answer, type Call, routeList, type SENT } from "./router.ts";
 import { artifactsRoutes } from "./routes/artifacts.ts";
 import { computersRoutes } from "./routes/computers.ts";
+import { connectRoutes } from "./routes/connect.ts";
 import { connectionsRoutes } from "./routes/connections.ts";
 import { conversationsRoutes } from "./routes/conversations.ts";
 import { filesRoutes } from "./routes/files.ts";
@@ -53,6 +54,7 @@ export function apiRoutes(
     schedulesRoutes,
     tasksRoutes,
     switchesRoutes,
+    connectRoutes,
     connectionsRoutes,
     hooksRoutes,
     projectsRoutes,

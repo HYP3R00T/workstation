@@ -6,6 +6,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type {
+  AgentDefCatalog,
   ConversationInfo,
   Project,
   QuestionInfo,
@@ -451,4 +452,101 @@ test("a service for one project has its file there, apart from the one for every
   assert.equal((await ask({ project })).status, 409);
   assert.equal((await ask({ project: "nobody" })).status, 404);
   assert.equal(existsSync(join(s.core.data.root, "mcp/notion.json")), false);
+});
+
+test("what is in an agent's own folder is that agent's alone", async () => {
+  const folder = join(s.core.data.root, "agents/ledger");
+  await mkdir(join(folder, "skills/bills"), { recursive: true });
+  await writeFile(
+    join(folder, "ledger.md"),
+    "---\nname: ledger\ndescription: Watches the bills.\ntools: read\n---\nWatch.\n",
+  );
+  await writeFile(
+    join(folder, "skills/bills/SKILL.md"),
+    "---\nname: bills\ndescription: How bills are filed.\n---\nBy year.\n",
+  );
+  await s.request("POST", "/api/agent-defs/refresh");
+  const own = { agent: "ledger", kind: "tool", name: "add_up" };
+  const made = await make({
+    ...own,
+    action: "create",
+    text: greet("Added up"),
+  });
+  assert.match(made.text, /tool add_up {2}agent {2}waits for the person/);
+  await make({ ...own, action: "allow" }, ({ question }) => {
+    assert.equal(question.title, "Let ledger use the tool add_up?");
+    return true;
+  });
+  const ledger = await chat();
+  await s.request("PUT", `/api/conversations/${ledger}/agent`, {
+    agent: "ledger",
+  });
+  assert.equal(
+    (await call(ledger, "add_up", { who: "Asha" })).text,
+    "Added up, Asha",
+  );
+  assert.deepEqual(
+    [await has(ledger, "add_up"), await has(id, "add_up")],
+    [true, false],
+  );
+  assert.equal((await call(id, "add_up", { who: "Asha" })).failed, true);
+  const skills = async (conversation: number) =>
+    (
+      await s.request<{ skills: { name: string }[] }>(
+        "GET",
+        `/api/conversations/${conversation}/setup`,
+      )
+    ).body.skills.some(({ name }) => name === "bills");
+  assert.deepEqual([await skills(ledger), await skills(id)], [true, false]);
+
+  // The yes was for the ledger: another agent without a shell cannot run it by trying it out.
+  const other = await chat();
+  await s.request("PUT", `/api/conversations/${other}/tools`, {
+    tools: { bash: false },
+  });
+  const tried = await call(other, "make", {
+    ...own,
+    action: "test",
+    input: '{"who":"Asha"}',
+  });
+  assert.match(tried.text, /Only ledger may use it/);
+
+  // An agent of a project that has its name gets nothing of it.
+  const shop = join(s.base, "shop");
+  await mkdir(join(shop, ".agents/agents"), { recursive: true });
+  await writeFile(
+    join(shop, ".agents/agents/ledger.md"),
+    "---\nname: ledger\ndescription: Another one.\n---\nSell.\n",
+  );
+  const project = await s.request<{ id: string }>("POST", "/api/projects", {
+    name: "Shop",
+    folders: [shop],
+  });
+  const section = (await s.workspace()).sections.find(
+    ({ projectId }) => projectId === project.body.id,
+  );
+  const namesake = await chat(section?.id);
+  await s.request("PUT", `/api/conversations/${namesake}/agent`, {
+    agent: "ledger",
+  });
+  assert.equal((await call(namesake, "add_up", { who: "Asha" })).failed, true);
+  assert.equal(await skills(namesake), false);
+
+  // The page names what it has, and changing its file there leaves it where it is.
+  const listed = async () =>
+    (
+      await s.request<AgentDefCatalog>("GET", "/api/agent-defs")
+    ).body.agents.filter(({ name }) => name === "ledger");
+  await s.request("PUT", "/api/agent-defs", {
+    name: "ledger",
+    text: "---\nname: ledger\ndescription: Watches all bills.\n---\nWatch.\n",
+  });
+  assert.deepEqual(
+    (await listed()).map(({ path, description, own }) => [
+      path,
+      description,
+      own,
+    ]),
+    [[join(folder, "ledger.md"), "Watches all bills.", ["bills", "add_up"]]],
+  );
 });

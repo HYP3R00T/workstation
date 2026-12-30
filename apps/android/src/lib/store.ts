@@ -5,6 +5,8 @@ export type Store<T> = {
   get: () => T;
   set: (next: T) => void;
   use: () => T;
+  /** Runs `then` after each change. Returns what ends that. */
+  listen: (then: () => void) => () => void;
 };
 
 export function createStore<T>(first: T): Store<T> {
@@ -13,7 +15,7 @@ export function createStore<T>(first: T): Store<T> {
   const get = () => value;
   const listen = (listener: () => void) => {
     listeners.add(listener);
-    return () => listeners.delete(listener);
+    return () => void listeners.delete(listener);
   };
   return {
     get,
@@ -22,6 +24,7 @@ export function createStore<T>(first: T): Store<T> {
       value = next;
       for (const listener of listeners) listener();
     },
+    listen,
     use: () => useSyncExternalStore(listen, get, get),
   };
 }

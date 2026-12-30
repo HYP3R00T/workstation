@@ -7,9 +7,11 @@ import Header from "../components/Header.astro";
 interface Props {
   title: string;
   description: string;
+  /** Where the same page is as Markdown. */
+  markdown?: string | undefined;
 }
 
-const { title, description } = Astro.props;
+const { title, description, markdown } = Astro.props;
 ---
 
 <!doctype html>
@@ -24,6 +26,7 @@ const { title, description } = Astro.props;
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
     <meta name="theme-color" content="#070809" />
+    {markdown && <link rel="alternate" type="text/markdown" href={markdown} />}
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   </head>
   <body>

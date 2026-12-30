@@ -435,6 +435,13 @@ describe("using agents", () => {
       join(userHome, ".claude", "skills", "audit", "SKILL.md"),
       "---\nname: audit\ndescription: Audit a note.\ncontext: fork\nagent: reviewer\n---\n\nAudit it.\n",
     );
+    // What is in an agent's own folder is for it alone.
+    const keeper = join(userHome, ".agents", "agents", "keeper");
+    await write(join(keeper, "keeper.md"), agent("keeper", "Keeps bees."));
+    await write(
+      join(keeper, "skills", "bees", "SKILL.md"),
+      "---\nname: bees\ndescription: About bees.\n---\n\nBees dance the way.\n",
+    );
     const core = await startCore({
       scripted: true,
       home: join(base, "data"),
@@ -512,6 +519,20 @@ describe("using agents", () => {
         30_000,
         "the child's skill",
       );
+      // And one that is in its own folder, which no other agent gets.
+      const asked = async (name: string) => {
+        const before = (await results()).length;
+        await send(
+          `delegate to ${name}: show the instructions about bees dance`,
+        );
+        return until(
+          async () => (await results())[before]?.output.text,
+          30_000,
+          `the skills of ${name}`,
+        );
+      };
+      assert.match(await asked("keeper"), /Bees dance the way/);
+      assert.doesNotMatch(await asked("reviewer"), /Bees dance the way/);
       // An unknown name is refused with the names that exist.
       await send("delegate to nobody: a short note");
       const refused = await until(
@@ -521,7 +542,7 @@ describe("using agents", () => {
       );
       assert.match(
         refused.output.text,
-        /No agent is called "nobody"\. Agents: reader, reviewer\./,
+        /No agent is called "nobody"\. Agents: keeper, reader, reviewer\./,
       );
       // A plain conversation's prompt does not list the agents: it starts one by a name it is given. (A coordinator's
       // does.)

@@ -98,6 +98,11 @@ export class Projects extends HostPart {
         if (patch.commands.length === 0) delete project.commands;
         else project.commands = patch.commands;
       }
+      if (patch.newWorktree !== undefined) {
+        const { copy = [], run = "" } = patch.newWorktree;
+        if (copy.length === 0 && run === "") delete project.newWorktree;
+        else project.newWorktree = { copy, run };
+      }
       if (patch.status !== undefined) {
         const text = patch.status.trim();
         if (text === "") delete project.status;

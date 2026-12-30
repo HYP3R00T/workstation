@@ -8,7 +8,7 @@ Core is one background process on this computer. It runs every agent and owns ev
 
 ## Running and stopping
 
-Core listens on 127.0.0.1 only, answers to no other name but the one the owner may set for [their phone](parts.md#on-a-phone), and writes its address and process ID to `~/.workstation/core.json`, which other programs read to find it. One Core runs per machine folder and per owner's folder. Each lock is an SQLite file held open exclusively, so the operating system drops it when the process dies and a crash never leaves a stale one.
+Core listens on 127.0.0.1 only, unless the owner opens it to [their other devices](parts.md#on-a-phone), and writes its address and process ID to `~/.workstation/core.json`, which other programs read to find it. One Core runs per machine folder and per owner's folder. Each lock is an SQLite file held open exclusively, so the operating system drops it when the process dies and a crash never leaves a stale one.
 
 On SIGTERM or SIGUSR2 Core stops gracefully: no new turn starts, scheduled messages wait, and running turns get up to 90 seconds (`WORKSTATION_DRAIN_SECONDS`) to end. A turn still running then continues when Core starts again. A turn waiting for the owner's answer does not hold it up. A second signal, or Ctrl+C, stops at once.
 
@@ -16,11 +16,11 @@ On SIGTERM or SIGUSR2 Core stops gracefully: no new turn starts, scheduled messa
 
 - A browser sends a cookie to every port of a computer, so a page an agent serves on `127.0.0.1` receives the sign-in's cookie when it is opened. The cookie alone therefore only reads. The first page opened with a sign-in makes a key, keeps it in the storage of its own address, tells Core (`POST /api/session/page`, where the first key holds), and sends it with every change. It keeps the key before it tells Core, so a page that closes in between does not lose the sign-in. The same sign-in cannot be used at another address; a new login link is needed there.
 - The owner token is a random file only the owner can read. A program that can read it may ask for a login link; `workstation login` does. Agents' programs cannot ([Safety](safety.md)).
-- A login link carries a one-time code that lasts five minutes. Opening it gives that browser its own session: an `HttpOnly`, `SameSite=Strict` cookie for 30 days. Core keeps only a hash of it. The 30 days start anew, once a day at most, when its page changes something: that takes the page's key, so a cookie that got away does not keep itself alive.
+- A login link carries a one-time code that lasts five minutes. Opening it gives that browser its own session: an `HttpOnly`, `SameSite=Strict` cookie for 30 days. Core keeps only a hash of it. The 30 days start anew, once a day at most, when its page changes something, or opens and says its key: that takes the page's key, so a cookie that got away does not keep itself alive.
 - A browser without a session can ask for one instead (`safety/auth/asks.ts`): `POST /api/sign-in-asks` gives it a code to show and a secret to collect with, the owner presses Allow in a window that is signed in, and the browser gets a login code. What was asked for stays in the address after the `#`, so a link to a place in the app still leads there after signing in. With no window open, `workstation login` is the way in.
-- A link is for a browser unless it was asked for the command, a desktop app or a phone. Such a session goes on when the browser version is off ([The app and its parts](parts.md#the-browser-version)).
+- A link is for a browser unless it was asked for the command, a desktop app or a phone. A phone's QR code has such a link too. Such a session goes on when the browser version is off ([The app and its parts](parts.md#the-browser-version)).
 - Sessions are listed in Preferences and can be ended one by one, which also closes that browser's live lines.
-- Attempts are limited to ten a minute. Core answers only its own host names, refuses a change asked for by another site's page, and sends a strict content security policy.
+- Attempts are limited to ten a minute, for each device on the home network by itself. Core answers only its own host names, refuses a change asked for by another site's page, and sends a strict content security policy.
 
 ## Events
 
@@ -53,7 +53,7 @@ The owner can add to those providers (`apps/core/src/models/providers/own-provid
 
 With a sign-in, only what a provider offers other programs is read. Radius has a list for its accounts, read when Core starts, after a sign-in and on the refresh button. GitHub Copilot's comes along each time its access is renewed. Claude and ChatGPT have none, so their new models come with a new Pi, and neither says how much of a plan is used except in its answers.
 
-A conversation has its own model and thinking level. With no provider connected, the echo model answers with what was typed. `WORKSTATION_SCRIPTED=1` adds the scripted model (`apps/core/src/models/scripted`), which answers the same way every time and is what tests and drills use.
+A conversation has its own model and thinking level. Until a level is chosen, it is medium. With no provider connected, the echo model answers with what was typed. `WORKSTATION_SCRIPTED=1` adds the scripted model (`apps/core/src/models/scripted`), which answers the same way every time and is what tests and drills use.
 
 Core asks a **background model** for its own small jobs: naming conversations, and deciding when no account has a decision model. Unless one is picked in Preferences, it is the newest small model of the owner's accounts, from a subscription before a paid key and from the picker before the rest (`apps/core/src/models/providers/background.ts`), and Preferences names it. Off means Core asks no model on its own. What these calls spend is counted on the conversation they were for, and Usage lists it as `background: titles` and `background: decisions`. What learns has a choice of its own ([Learning](learning.md)).
 

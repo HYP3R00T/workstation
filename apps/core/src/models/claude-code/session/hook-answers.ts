@@ -28,7 +28,7 @@ export async function helperMay(
   const has = by === undefined || helpers.has(by) || guard.leads(helper, by);
   if (!has) return refused(notForHelpers(tool));
   try {
-    const why = await guard.helperStep(tool, input);
+    const why = await guard.helperStep(helper, tool, input);
     return why === undefined
       ? allowed(await guard.prepare(tool, input))
       : refused(why);

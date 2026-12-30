@@ -37,3 +37,5 @@ It gathers what needs you from all projects: open questions, facts that were not
 ## Notifications
 
 Workstation can tell you in the app, on the desktop, or both. Choose in **Preferences, Behaviour**.
+
+A piece of work tells you once, when it is done, with what was done, however many agents worked on it. A question that waits for you and a failure tell you at once. When you write to a worker yourself, its answer tells you too.

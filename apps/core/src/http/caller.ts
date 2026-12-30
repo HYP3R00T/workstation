@@ -1,9 +1,11 @@
-// Who a request comes from: this computer or the owner's phone, a browser or a program, and with which sign-in.
+// Who a request comes from: this computer, the private network or the home network, a browser or a program, and with
+// which sign-in.
 import type { IncomingMessage } from "node:http";
 import { SESSION_COOKIE } from "@workstation/protocol/names";
 import { phoneAddress } from "../base/storage/phone-address.ts";
 import { webIsOn } from "../base/storage/web-switch.ts";
 import { cookieAt, readCookie, type SessionInfo } from "../safety/auth/auth.ts";
+import { byHomeNetwork } from "./home-network.ts";
 import type { HttpOptions } from "./options.ts";
 
 export class Callers {
@@ -14,15 +16,30 @@ export class Callers {
   }
 
   /** Whether a request came by the owner's private network (base/storage/phone-address.ts). */
-  fromPhone(req: IncomingMessage): boolean {
+  #byPrivateNetwork(req: IncomingMessage): boolean {
     const phone = phoneAddress(this.#options.machineHome);
-    return phone !== undefined && new URL(phone).host === req.headers.host;
+    return (
+      !byHomeNetwork(req) &&
+      phone !== undefined &&
+      new URL(phone).host === req.headers.host
+    );
   }
 
-  /** The origins a request may name: this computer's, or the phone's address when it came by that. */
+  /** The address a request came from on the home network, or undefined when it came another way. */
+  atHome(req: IncomingMessage): string | undefined {
+    return byHomeNetwork(req) ? (req.socket.remoteAddress ?? "") : undefined;
+  }
+
+  /** Whether it came from another device, or may have. */
+  fromAfar(req: IncomingMessage): boolean {
+    return byHomeNetwork(req) || this.#byPrivateNetwork(req);
+  }
+
+  /** The origins a request may name: those of the way it came by. */
   originsFor(req: IncomingMessage): string[] {
+    if (byHomeNetwork(req)) return this.#options.home.origins;
     const phone = phoneAddress(this.#options.machineHome);
-    return phone !== undefined && this.fromPhone(req)
+    return phone !== undefined && this.#byPrivateNetwork(req)
       ? [phone]
       : this.#options.address.origins();
   }
@@ -64,7 +81,7 @@ export class Callers {
   }
 
   #cookie(req: IncomingMessage, value: string, seconds: number): string {
-    return `${this.#cookieName(req)}=${value}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${seconds}${this.fromPhone(req) ? "; Secure" : ""}`;
+    return `${this.#cookieName(req)}=${value}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${seconds}${this.fromAfar(req) ? "; Secure" : ""}`;
   }
 
   #cookieName(req: IncomingMessage): string {

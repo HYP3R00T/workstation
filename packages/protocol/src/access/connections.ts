@@ -43,6 +43,8 @@ export type ClaudePlugin = z.infer<typeof ClaudePlugin>;
 export const Connections = z.object({
   connections: z.array(Connection),
   plugins: z.array(ClaudePlugin),
+  /** Claude Code still finds out: more can come, those of the Claude account last. */
+  looking: z.boolean(),
 });
 export type Connections = z.infer<typeof Connections>;
 

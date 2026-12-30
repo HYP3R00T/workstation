@@ -1,13 +1,16 @@
 // What Workstation decides for a session of Claude Code's, put together from what the conversations tell about
 // themselves (conversation/claude-code/claude-ops.ts).
+
 import type { FoundSkill } from "../../../base/shared/found-skill.ts";
 import { room } from "../../../safety/fence/room.ts";
 import type { Place } from "../connections/connections.ts";
+import { mayUse, type Services } from "../connections/services.ts";
 import type { HelperDid } from "../helpers/helper-steps.ts";
 import type { HelperAgents } from "../helpers/helpers.ts";
 import { whyNotStarted } from "../helpers/helpers.ts";
 import type { Start } from "./launch.ts";
 import { shownAs } from "./names.ts";
+import { notInItsFile } from "./notes.ts";
 import { aboutFence, failedIn, type Prepare, readyStep } from "./reach.ts";
 import type { Behind } from "./under-way.ts";
 
@@ -23,8 +26,9 @@ export type Guard = {
   ): string | undefined;
   /** Whether this is a helper whose file has it start others, and the step does. */
   leads(helper: string, tool: string): boolean;
-  /** Why a step of one of Claude Code's own helpers may not run, as the owner's hooks say. */
+  /** Why a step of one of Claude Code's own helpers may not run, as its file and the owner's hooks say. */
   helperStep(
+    helper: string,
     tool: string,
     input: Record<string, unknown>,
   ): Promise<string | undefined>;
@@ -60,12 +64,14 @@ export type ClaudeOps = {
   };
   /** Its project and the switches there, for what Claude Code brings. */
   brings(conversation: number): Place;
+  /** What the agent it became may use of the services Claude Code is connected to. */
+  services(conversation: number): Promise<Services>;
   /** The skills switched on for it that Claude Code runs itself, but for those of plugins. */
   skills(conversation: number): Promise<readonly FoundSkill[]>;
   /** The owner's choice of when its older messages become a summary, for a model with this context window. */
   summaries(conversation: number, window: number): Start["summaries"];
   /** The tools a helper of this conversation may use, by Workstation's names. */
-  helperTools(conversation: number): ReadonlySet<string>;
+  helperTools(conversation: number): Promise<ReadonlySet<string>>;
   /** The agents switched on for this conversation, which its Claude Code can start as helpers. */
   agents(conversation: number): Promise<HelperAgents>;
   /** The owner's hooks on a step one of Claude Code's own helpers takes: why it may not. */
@@ -99,6 +105,7 @@ export function guardFor(
   const where = { folder: start.cwd, conversation };
   return {
     prepare: async (tool, input, say) => {
+      if (!mayUse(start.services, tool)) throw new Error(notInItsFile(tool));
       const why = whyNotStarted(tool, input, start.agents);
       if (why !== undefined) throw new Error(why);
       // Its own helpers start inside it, where Workstation's queue of background work does not reach.
@@ -116,7 +123,10 @@ export function guardFor(
     leads: (helper, tool) =>
       tool === "agent" &&
       start.agents.agents[helper]?.tools?.includes("Agent") === true,
-    helperStep: async (tool, input) => {
+    helperStep: async (helper, tool, input) => {
+      const services = start.agents.services?.[helper];
+      if (services !== undefined && !mayUse(services, tool))
+        return notInItsFile(tool);
       const as = shownAs(tool, input);
       return as === undefined
         ? undefined

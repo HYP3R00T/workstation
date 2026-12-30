@@ -36,6 +36,16 @@ export function projectsRoutes({ on, options }: Api): void {
   on("PATCH", "/api/projects/:id", async (c, id) => {
     const patch = await c.body(UpdateProject);
     const project = await conversation.projects.updateProject(id, patch);
+    if (patch.newWorktree !== undefined)
+      changed(
+        conversation.env.record,
+        `what a new worktree of the project ${project.name} gets`,
+        [
+          ...(project.newWorktree?.copy ?? []),
+          project.newWorktree?.run ?? "",
+        ].filter((item) => item !== ""),
+        signedInAs(c.session),
+      );
     for (const key of ["folders", "sandbox", "network", "computer"] as const)
       if (patch[key] !== undefined)
         changed(

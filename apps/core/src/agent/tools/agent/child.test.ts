@@ -7,7 +7,8 @@ import {
   PROJECT_UPDATE_ENTRY,
   USER_ENTRY,
 } from "../../../models/engine/mapping.ts";
-import { agentInput, hasOpenQuestions, reportOf } from "./child.ts";
+import { workers } from "../../agents/use.ts";
+import { agentInput, hasOpenQuestions, inItsPlace, reportOf } from "./child.ts";
 import { ownerRequestOf } from "./owner-request.ts";
 
 const done = { status: "done" };
@@ -271,4 +272,22 @@ test("a project update that wakes Athena carries the owner's request it answers"
     ownerRequestOf(newestFirst(bare, call(10, "m1")), "m1"),
     undefined,
   );
+});
+
+test("a worker with a place of its own is told where a whole path in its task lies", () => {
+  const { checkoutOf } = workers;
+  workers.checkoutOf = (id) =>
+    id === 1 ? { path: "/home/me/site-dev", branch: "dev" } : undefined;
+  try {
+    const task = "Read /home/me/site/page.txt.";
+    assert.match(
+      inItsPlace(task, 1),
+      /page\.txt\.\n\n\(You work in \/home\/me\/site-dev\./,
+    );
+    assert.equal(inItsPlace(task, 2), task);
+    for (const plain of ["Read src/page.ts and/or b.", "See /home/me/site-dev"])
+      assert.equal(inItsPlace(plain, 1), plain);
+  } finally {
+    workers.checkoutOf = checkoutOf;
+  }
 });

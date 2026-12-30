@@ -1,6 +1,8 @@
 // Where a project's workers change code: the dev worktree, in turns, or a worktree each when the project lets several
 // work at once. The first one there still gets the dev worktree itself, unless that is the owner's folder. The git side is
 // worktrees/.
+import type { Project } from "@workstation/protocol";
+import { given } from "../../base/shared/given.ts";
 import {
   type Checkout,
   devWorktree,
@@ -11,6 +13,7 @@ import {
   takeFreeTurn,
   takeTurn,
 } from "../../computer/worktrees/folder-lock.ts";
+import { makeReady } from "../../computer/worktrees/prepare.ts";
 import {
   besides,
   bringIn,
@@ -49,7 +52,7 @@ export class WorkerPlaces extends HostPart {
     ) {
       const own = await ownTree(dev, key);
       this.env.log.info(`project ${project.id}: worktree ${own.path}`);
-      return own;
+      return this.#ready(project, folder, own);
     }
     // One dev worktree per repository: its workers take turns in it, and each turn starts from the main branch's
     // latest commits when nothing is left uncommitted.
@@ -58,26 +61,48 @@ export class WorkerPlaces extends HostPart {
     this.env.log.info(
       `project ${project.id}: dev worktree ${dev.path}: ${synced}`,
     );
-    return dev;
+    return this.#ready(project, folder, dev);
+  }
+
+  /** The place with what the owner has each new worktree get. */
+  async #ready(
+    project: Project,
+    folder: string,
+    checkout: Checkout,
+  ): Promise<Checkout> {
+    const ready = await makeReady(folder, checkout, project.newWorktree);
+    if (ready !== undefined)
+      this.env.log.info(
+        `project ${project.id}: made ${checkout.path} ready: ${ready}`,
+      );
+    const { path, branch } = checkout;
+    return { path, branch, ...given({ ready }) };
   }
 
   async #own(
     id: number,
-  ): Promise<{ dev: Checkout; own: Checkout } | undefined> {
+  ): Promise<
+    | { dev: Checkout; own: Checkout; project: Project; folder: string }
+    | undefined
+  > {
     const own = this.store.find(id)?.checkout;
     if (own === undefined || !isOwn(own)) return undefined;
     const parent = this.store.find(this.store.find(id)?.workerOf);
-    const folder = this.store.state.projects.find(
+    const project = this.store.state.projects.find(
       (item) => item.id === parent?.coordinatorOf,
-    )?.folders[0];
-    const dev = folder === undefined ? undefined : await devWorktree(folder);
-    return dev === undefined ? undefined : { dev, own };
+    );
+    const folder = project?.folders[0];
+    if (project === undefined || folder === undefined) return undefined;
+    const dev = await devWorktree(folder);
+    return dev === undefined ? undefined : { dev, own, project, folder };
   }
 
   /** Before a worker is sent more: its own worktree may have gone after the last merge. */
   async ready(id: number): Promise<void> {
     const place = await this.#own(id);
-    if (place !== undefined) await openTree(place.dev, place.own);
+    if (place === undefined) return;
+    await openTree(place.dev, place.own);
+    await this.#ready(place.project, place.folder, place.own);
   }
 
   /** Merges what a worker with a worktree of its own did into dev, once dev is free; how it went, or undefined. */

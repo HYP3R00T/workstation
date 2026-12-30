@@ -2,6 +2,7 @@
 // list, and how an agent's instructions reach the child that plays it. The design note is
 // docs/develop/agents.md
 
+import { basename, dirname } from "node:path";
 import type { AgentDef, MessageSource, ModelRef } from "@workstation/protocol";
 import { given } from "../../base/shared/given.ts";
 import { shortList } from "../../base/shared/short-list.ts";
@@ -26,7 +27,7 @@ export { checkoutNote };
 import { PROFILES, renderProfile } from "../profiles/profiles.ts";
 import { agentIntro } from "./be.ts";
 import { agentLine } from "./scan.ts";
-import { narrowTools, ruledOut } from "./tools.ts";
+import { leftBy } from "./tools.ts";
 
 /** What the conversations know of the agents one may start. */
 export type AgentDefs = {
@@ -65,10 +66,12 @@ export type AgentDefs = {
     model: ModelRef | undefined,
     effort: ModelThinkingLevel,
   ) => ModelThinkingLevel;
+  /** The names of the tools a conversation has as the agent it is; undefined for one that is no agent. */
+  within: (conversationId: number) => Promise<string[] | undefined>;
   /** What the owner chose for helpers, as provider/model; empty for their parent's. */
   usual: () => string;
-  /** The whole text of the skills an agent's file starts it with. */
-  skillTexts: (id: number, names?: readonly string[]) => Promise<string[]>;
+  /** The whole text of the skills a helper starts with: those its file names, and its own. */
+  skillTexts: (id: number, def: AgentDef) => Promise<string[]>;
   /** What the tool catalog knows: the tools of a group, and which of some tools are declared to the model. */
   catalog: Pick<ToolCatalog, "groupTools" | "declared">;
 };
@@ -81,6 +84,7 @@ export const agentDefs: AgentDefs = {
   lookup: async () => [],
   effort: (_id, _model, effort) => effort,
   usual: () => "",
+  within: async () => undefined,
   skillTexts: async () => [],
   catalog: { groupTools: () => undefined, declared: () => null },
   listed: () => "none",
@@ -103,6 +107,24 @@ export async function branchLine(
     ? ""
     : `\n\nIts work is on the branch ${checkout.branch}, in ${isOwn(checkout) ? "its own" : "the dev"} worktree at ${checkout.path}.`;
 }
+
+/**
+ * The folder an agent keeps its own skills, MCP servers and tools in: the one with its name that its file is in, in the
+ * owner's folder. Only the agent gets what is there.
+ */
+export const agentFolder = ({
+  name,
+  path,
+  scope,
+  editable,
+}: Pick<AgentDef, "name" | "path" | "scope" | "editable">):
+  | string
+  | undefined => {
+  const folder = dirname(path);
+  return scope === "user" && editable && basename(folder) === name
+    ? folder
+    : undefined;
+};
 
 /** An agent by name among the usable ones, or why not. */
 export function findAgent(
@@ -129,6 +151,8 @@ export type Cast = {
   /** The only tools its file leaves it, and those it never has, as written there. */
   only?: string[];
   never?: string[];
+  /** The tools of the agent that starts it, where that is held to a file of its own: a helper gets no more. */
+  within?: string[];
 };
 
 /**
@@ -175,7 +199,7 @@ export async function castAgent(
       : {
           role: [
             agentIntro(def),
-            ...(await agentDefs.skillTexts(parentId, def.skills)),
+            ...(await agentDefs.skillTexts(parentId, def)),
           ].join("\n\n"),
         }),
     ...given({
@@ -187,6 +211,7 @@ export async function castAgent(
       maxTurns: def?.maxTurns,
       only: def?.tools,
       never: def?.disallowedTools,
+      within: await agentDefs.within(parentId),
     }),
   };
 }
@@ -213,7 +238,7 @@ export async function configureChild(
   parentId: number,
   childId: ConversationId,
   remove: readonly ToolRegistration[],
-  { role, only, never, ...runs }: Cast = {},
+  { role, only, never, within, ...runs }: Cast = {},
   checkout?: Checkout,
 ): Promise<void> {
   const own = {
@@ -222,13 +247,14 @@ export async function configureChild(
   };
   const worker = agentDefs.worker(parentId, role, checkout);
   if (worker !== undefined) {
-    const has = (name: string) =>
-      worker.tools.some((tool) => tool.name === name);
-    const out = ruledOut(never, agentDefs.catalog.groupTools);
-    const { tools } = narrowTools(only, worker.tools, has);
-    const kept = tools.filter(
+    const kept = leftBy(
+      { tools: only, disallowedTools: never },
+      worker.tools,
+      agentDefs.catalog.groupTools,
+    ).filter(
       (tool) =>
-        !out.has(tool.name) && !remove.some((gone) => gone.name === tool.name),
+        within?.includes(tool.name) !== false &&
+        !remove.some((gone) => gone.name === tool.name),
     );
     return configure(tx, childId, {
       tools: kept,

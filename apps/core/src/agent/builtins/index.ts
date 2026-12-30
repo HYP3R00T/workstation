@@ -17,6 +17,7 @@ import { computersGroup } from "./computers/tool.ts";
 import { makeGroup } from "./make/tool.ts";
 import { filmingGroup, hearingGroup, speakingGroup } from "./media/tool.ts";
 import { decisionsGroup, imagesGroup, modelsGroup } from "./models/tool.ts";
+import { otherProgramsGroup } from "./other-programs/tool.ts";
 import { scheduleGroup } from "./schedule/tool.ts";
 import { searchGroup } from "./search/tool.ts";
 import { studiosGroup } from "./studios/tool.ts";
@@ -100,6 +101,14 @@ export const BUILTINS: readonly BuiltinManifest[] = [
       "Lets an agent search what was said in its project's earlier conversations.",
     file: here("./search/tool.ts"),
     group: searchGroup,
+  },
+  {
+    id: "other-programs",
+    name: "Other programs",
+    description:
+      "Lets an agent read what you said in Codex, Claude Code and other programs, after your yes.",
+    file: here("./other-programs/tool.ts"),
+    group: otherProgramsGroup,
   },
   {
     id: "afresh",

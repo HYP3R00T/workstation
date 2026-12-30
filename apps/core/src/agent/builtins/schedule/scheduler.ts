@@ -5,96 +5,33 @@
 import { randomUUID } from "node:crypto";
 import type {
   CreateSchedule,
-  Provenance,
+  Schedule,
+  ScheduleEnds,
+  ScheduleWhen,
   UpdateSchedule,
 } from "@workstation/protocol";
-import { provenance, Schedule, type ScheduleWhen } from "@workstation/protocol";
-import { z } from "zod";
 import type { Logger } from "../../../base/logging/logger.ts";
 import { RequestError } from "../../../base/shared/errors.ts";
 import { given } from "../../../base/shared/given.ts";
-import { writePrivateFile } from "../../../base/storage/home.ts";
-import { readOrSetAside } from "../../../base/storage/json-file.ts";
 import { ASK_AGAIN_MS } from "../../../safety/fence/room.ts";
-import { type EventWhen, isEvent, type Look, promptWith } from "./events.ts";
+import { type EventWhen, isEvent, promptWith } from "./events.ts";
 import { type Found, Offline } from "./found.ts";
 import { checkWhen, nextDue } from "./next.ts";
-
-/** What a schedule needs of Core to run: kept small so tests can stand in for the host. */
-export type ScheduleRunner = {
-  /** Whether a run that has waited since then may start now, by the memory that is left. */
-  admits?(since: number, where: Schedule["where"]): boolean;
-  /**
-   * Sends the prompt to a conversation as a follow-up, `from` the schedule: it waits if a run is going. Throws if there
-   * is none.
-   */
-  send(
-    conversationId: number,
-    text: string,
-    from: Provenance,
-  ): Promise<{ queued: boolean }>;
-  /** Starts a fresh conversation, in a section or on its own, with the prompt as its first message, `from` the schedule. */
-  start(
-    sectionId: string | undefined,
-    text: string,
-    title: string | undefined,
-    from: Provenance,
-  ): Promise<{ conversationId: number }>;
-  /** Looks for what an event rule waits for. */
-  look: Look;
-  /** Tells the owner, once, that a schedule keeps failing. */
-  failing(item: Schedule): Promise<void>;
-};
-
-/** A schedule as it is kept: with what an event rule has seen. */
-const Stored = Schedule.extend({ seen: z.array(z.string()).optional() });
-
-type Stored = z.infer<typeof Stored>;
-
-/** What everyone else sees of it. */
-function shown({ seen: _seen, ...item }: Stored): Schedule {
-  // An event has no time of its own; the next look is Core's business.
-  if (isEvent(item.when)) delete item.nextAt;
-  return item;
-}
-
-/** A schedule's messages: Core's, on the owner's standing order, which wakes the agent and approves nothing new. */
-export function scheduleProvenance(item: {
-  id: string;
-  title?: string | undefined;
-}): Provenance {
-  return provenance(
-    {
-      kind: "schedule",
-      id: item.id,
-      ...(item.title === undefined || item.title === ""
-        ? {}
-        : { name: item.title }),
-    },
-    "schedule",
-  );
-}
-
-/** A schedule's run as the owner's inbox lists it: in the conversation it went to, under the schedule's name. */
-export function scheduleItem(
-  conversationId: number,
-  text: string,
-  from: Provenance,
-): { kind: "schedule"; conversationId: number; title: string; text: string } {
-  const source = from.source;
-  const name =
-    source.kind === "schedule" && source.name !== undefined
-      ? source.name
-      : "Schedule";
-  return { kind: "schedule", conversationId, title: name, text };
-}
+import { quietPrompt, settle } from "./quiet.ts";
+import type { ScheduleRunner } from "./runner.ts";
+import {
+  addRun,
+  addSkip,
+  endRuns,
+  endsAfter,
+  overBecause,
+  RUNS_KEPT,
+  stillWorks,
+} from "./runs.ts";
+import { scheduleProvenance } from "./sender.ts";
+import { ScheduleFile, type Stored, shown } from "./stored.ts";
 
 export class ScheduleError extends RequestError {}
-
-const File = z.object({ schedules: z.array(z.unknown()) });
-
-/** Runs kept per schedule. */
-const RUNS_KEPT = 10;
 
 /** An event rule that ran this often within `STORM_MS` most likely starts itself, and is switched off. */
 const STORM = RUNS_KEPT;
@@ -102,6 +39,9 @@ const STORM_MS = 30 * 60_000;
 
 /** Failures in a row before the owner hears of it. */
 const TELL_AFTER = 2;
+
+/** Why a run is left out. */
+const STILL_WORKS = "the last run still works";
 
 /** GitHub items remembered as seen. */
 const SEEN_KEPT = 300;
@@ -117,25 +57,20 @@ type SchedulerOptions = {
 };
 
 export class Scheduler {
-  readonly #path: string;
+  readonly #file: ScheduleFile;
   readonly #runner: ScheduleRunner;
   readonly #log: Logger;
   readonly #now: () => number;
   #items: Stored[] = [];
-  /** Of a newer version: kept as they are, for when it is back. */
-  #unread: unknown[] = [];
   /** Event rules that take what is there now as seen at their next look. */
   readonly #afresh = new Set<string>();
-  /** The schedule whose run is going in a conversation. */
-  readonly #going = new Map<number, string>();
   #timer: NodeJS.Timeout | undefined;
   #chain: Promise<unknown> = Promise.resolve();
-  #saving: Promise<void> = Promise.resolve();
   #closed = false;
   #started = false;
 
   private constructor(options: SchedulerOptions) {
-    this.#path = options.path;
+    this.#file = new ScheduleFile(options.path, options.log);
     this.#runner = options.runner;
     this.#log = options.log;
     this.#now = options.now ?? Date.now;
@@ -143,42 +78,12 @@ export class Scheduler {
 
   static async open(options: SchedulerOptions): Promise<Scheduler> {
     const scheduler = new Scheduler(options);
-    scheduler.#load();
+    scheduler.#items = scheduler.#file.read();
     return scheduler;
   }
 
-  #load(): void {
-    const file = readOrSetAside(
-      this.#path,
-      (value) => File.parse(value),
-      this.#log,
-    );
-    // A record that does not read here is left alone.
-    for (const raw of file?.schedules ?? []) {
-      const parsed = Stored.safeParse(raw);
-      if (parsed.success) this.#items.push(parsed.data);
-      else {
-        this.#unread.push(raw);
-        this.#log.warn("left a schedule alone that could not be read");
-      }
-    }
-  }
-
-  /**
-   * Writes the file, one write at a time: a change and a timer's run can both save at once, and two writes through the
-   * same temporary file would trip over each other. Each write takes the schedules as they are when its turn comes.
-   */
   #save(): Promise<void> {
-    const write = this.#saving
-      .catch(() => {})
-      .then(() =>
-        writePrivateFile(
-          this.#path,
-          `${JSON.stringify({ schedules: [...this.#items, ...this.#unread] }, null, 2)}\n`,
-        ),
-      );
-    this.#saving = write;
-    return write;
+    return this.#file.save(() => this.#items);
   }
 
   /**
@@ -206,7 +111,7 @@ export class Scheduler {
       }
       if (item.when.kind !== "once" && item.missed !== "run")
         this.#setNext(item, now);
-      else if (!this.#waits(item, now)) await this.#fire(item.id);
+      else await this.#due(item, now);
     }
     await this.#save();
     this.#arm();
@@ -229,6 +134,8 @@ export class Scheduler {
     const now = this.#now();
     this.#check(input.when, now);
     const enabled = input.enabled !== false;
+    const ends = input.when.kind === "once" ? undefined : input.ends;
+    if (enabled) this.#checkEnds({ ends }, input.when, now, now);
     // Nobody's mail is looked at for one that is off; switching it on looks first.
     const seen =
       enabled || input.when.kind !== "mail"
@@ -245,7 +152,8 @@ export class Scheduler {
       missed: input.missed ?? "run",
       enabled,
       createdAt: now,
-      ...given({ seen, studio }),
+      ...given({ seen, studio, ends }),
+      ...(input.quiet === true ? { quiet: true } : {}),
     };
     this.#setNext(item, now);
     this.#items.push(item);
@@ -263,14 +171,29 @@ export class Scheduler {
     if (studio !== undefined) item.studio = studio;
     const now = this.#now();
     if (patch.when !== undefined) this.#check(patch.when, now);
+    const when = patch.when ?? item.when;
+    const { ends, ran } = endsAfter(item, patch, when);
+    if (patch.enabled ?? item.enabled)
+      this.#checkEnds(
+        { ends, ran },
+        when,
+        now,
+        patch.when === undefined ? item.createdAt : now,
+      );
     // What came while it was off, or before the rule changed, is not news.
     const seen =
       patch.when !== undefined || (patch.enabled === true && !item.enabled)
-        ? await this.#baseline(patch.when ?? item.when)
+        ? await this.#baseline(when)
         : item.seen;
     if (seen === undefined) delete item.seen;
     else item.seen = seen;
-    if (patch.enabled === true) delete item.failures;
+    if (patch.enabled === true) {
+      delete item.failures;
+      delete item.ended;
+    }
+    delete item.ends;
+    delete item.ran;
+    Object.assign(item, given({ ends, ran }));
     if (patch.title !== undefined) {
       if (patch.title === "") delete item.title;
       else item.title = patch.title;
@@ -278,6 +201,8 @@ export class Scheduler {
     if (patch.prompt !== undefined) item.prompt = patch.prompt;
     if (patch.where !== undefined) item.where = patch.where;
     if (patch.missed !== undefined) item.missed = patch.missed;
+    if (patch.quiet === true) item.quiet = true;
+    else if (patch.quiet === false) delete item.quiet;
     if (patch.enabled !== undefined) item.enabled = patch.enabled;
     if (patch.when !== undefined) {
       item.when = patch.when;
@@ -327,26 +252,48 @@ export class Scheduler {
 
   /** A conversation's run ended: `error` when it failed. It counts for the schedule that started it. */
   async ended(conversationId: number, error?: string): Promise<void> {
-    const item = this.#items.find(
-      (found) => found.id === this.#going.get(conversationId),
+    const its = endRuns(
+      this.#items,
+      conversationId,
+      this.#now(),
+      error,
+      (run) => this.#runner.waits?.(conversationId, run) === true,
     );
-    if (item === undefined) return;
-    this.#going.delete(conversationId);
-    if (error === undefined) delete item.failures;
-    else {
-      item.lastStatus = "failed";
-      item.lastError = error;
-      const [run] = item.runs ?? [];
-      if (run !== undefined) Object.assign(run, { status: "failed", error });
-      await this.#failed(item);
+    for (const item of its) {
+      if (error === undefined) delete item.failures;
+      else {
+        item.lastStatus = "failed";
+        item.lastError = error;
+        await this.#failed(item, true);
+      }
     }
-    await this.#save();
+    if (its.length > 0) await this.#save();
   }
 
-  /** Counts a failure, and tells the owner once per row of them. */
-  async #failed(item: Stored): Promise<void> {
+  /**
+   * An answer ended in a conversation: `text` is what it says, or undefined when it failed or was stopped. Returns
+   * whether it is a quiet run's and there is nothing for the owner.
+   */
+  answered(conversationId: number, text: string | undefined): boolean {
+    const its = settle(this.#items, conversationId, text);
+    if (its.length === 0) return false;
+    const warn = (error: unknown) =>
+      this.#log.warn("could not keep what a schedule found", { error });
+    for (const { item, nothing } of its)
+      if (!nothing && text !== undefined)
+        void this.#runner.found(shown(item), conversationId, text).catch(warn);
+    void this.#save().catch(warn);
+    return its.every(({ nothing }) => nothing);
+  }
+
+  /**
+   * Counts a failure, and tells the owner once per row of them. A quiet one that did not even start is told of at once:
+   * its silence would say that there is nothing.
+   */
+  async #failed(item: Stored, started = false): Promise<void> {
     item.failures = (item.failures ?? 0) + 1;
-    if (item.failures === TELL_AFTER) await this.#tell(item);
+    const after = item.quiet === true && !started ? 1 : TELL_AFTER;
+    if (item.failures === after) await this.#tell(item);
   }
 
   async #tell(item: Stored): Promise<void> {
@@ -396,12 +343,23 @@ export class Scheduler {
 
   /** Looks, and runs the schedule when something is new. Returns whether there is anything to save. */
   async #watch(item: Stored, when: EventWhen): Promise<boolean> {
-    const before = JSON.stringify(item.seen);
+    const { seen } = item;
+    const before = JSON.stringify(seen);
     try {
       const news = await this.#news(item, when);
+      if (news.length > 0 && seen !== undefined && this.#stillWorks(item)) {
+        // What is new stays new, for the run after this one.
+        item.seen = seen;
+        this.#setNext(item, this.#now());
+        if (item.runs?.[0]?.skipped !== undefined) return false;
+        addSkip(item, this.#now(), STILL_WORKS);
+        return true;
+      }
       if (news.length > 0) {
         await this.#fire(item.id, false, news);
-        const { runs = [] } = item;
+        const runs = (item.runs ?? []).filter(
+          ({ skipped }) => skipped === undefined,
+        );
         const oldest = runs[STORM - 1]?.at;
         if (
           oldest !== undefined &&
@@ -454,13 +412,44 @@ export class Scheduler {
     }
   }
 
-  /** Sets `nextAt` from the rule: none when the schedule is off or finished. */
+  /** Refuses an end that comes before the first run. */
+  #checkEnds(
+    item: { ends?: ScheduleEnds | undefined; ran?: number | undefined },
+    when: ScheduleWhen,
+    now: number,
+    anchor: number,
+  ): void {
+    if (item.ends === undefined) return;
+    const next = isEvent(when) ? now : (nextDue(when, now, anchor) ?? now);
+    if (overBecause(given(item), next) !== undefined)
+      throw new ScheduleError(400, "It would end before it runs.");
+  }
+
+  #stillWorks(item: Stored): boolean {
+    return stillWorks(
+      item,
+      (id, run) => this.#runner.works?.(id, run) === true,
+    );
+  }
+
+  /** Sets `nextAt` from the rule: none when the schedule is off or finished. One whose end has come is switched off. */
   #setNext(item: Stored, from: number): void {
     delete item.nextAt;
     delete item.waitsSince;
     if (!item.enabled || item.done === true) return;
     const next = nextDue(item.when, from, item.createdAt);
-    if (next !== undefined) item.nextAt = next;
+    const over = overBecause(item, isEvent(item.when) ? from : (next ?? from));
+    if (over === undefined) {
+      if (next !== undefined) item.nextAt = next;
+      return;
+    }
+    item.enabled = false;
+    item.ended = over;
+    void this.#runner
+      .over(shown(item))
+      .catch((error: unknown) =>
+        this.#log.warn("could not tell that a schedule ended", { error }),
+      );
   }
 
   /** One timer, set to the earliest due time, set again after every change. */
@@ -497,6 +486,25 @@ export class Scheduler {
     return !admitted;
   }
 
+  /** Runs one that is due, unless it has to wait or is left out. Returns whether there is anything to save. */
+  async #due(item: Stored, now: number): Promise<boolean> {
+    const event = isEvent(item.when);
+    const { kind } = item.when;
+    // Core was off when its end came: what is new since then is not its business any more.
+    const late = event && overBecause(item, now) !== undefined;
+    if (!event && kind !== "once" && this.#stillWorks(item))
+      addSkip(item, now, STILL_WORKS);
+    else if (!late) {
+      const waited = item.waitsSince !== undefined;
+      if (this.#waits(item, now)) return !waited;
+      if (isEvent(item.when)) return this.#watch(item, item.when);
+      await this.#fire(item.id);
+      return true;
+    }
+    this.#setNext(item, now);
+    return true;
+  }
+
   async #tick(): Promise<void> {
     if (this.#closed) return;
     const now = this.#now();
@@ -508,17 +516,7 @@ export class Scheduler {
         item.nextAt !== undefined &&
         item.nextAt <= now
       ) {
-        const waited = item.waitsSince !== undefined;
-        if (this.#waits(item, now)) {
-          changed ||= !waited;
-          continue;
-        }
-        if (isEvent(item.when))
-          changed = (await this.#watch(item, item.when)) || changed;
-        else {
-          await this.#fire(item.id);
-          changed = true;
-        }
+        changed = (await this.#due(item, now)) || changed;
       }
     }
     // A look that found nothing is not worth a write.
@@ -538,6 +536,7 @@ export class Scheduler {
     const item = this.#items.find((found) => found.id === id);
     if (item === undefined) return;
     const now = this.#now();
+    let ranIn: number | undefined;
     try {
       const from = scheduleProvenance(item);
       // By hand, an event rule runs as if the newest thing there had just come.
@@ -545,24 +544,30 @@ export class Scheduler {
         manual && isEvent(item.when)
           ? (await this.#runner.look(item.when)).slice(0, 1)
           : news;
-      const prompt = promptWith(item.prompt, item.when, found);
+      const prompt = quietPrompt(
+        item,
+        promptWith(item.prompt, item.when, found),
+      );
+      const quiet = item.quiet === true;
       if (item.where.kind === "conversation") {
         const sent = await this.#runner.send(
           item.where.conversationId,
           prompt,
           from,
+          quiet,
         );
         item.lastStatus = sent.queued ? "queued" : "started";
-        this.#going.set(item.where.conversationId, item.id);
+        ranIn = item.where.conversationId;
       } else {
         const { conversationId } = await this.#runner.start(
           item.where.sectionId,
           prompt,
           item.title,
           from,
+          quiet,
         );
         item.lastStatus = "started";
-        this.#going.set(conversationId, item.id);
+        ranIn = conversationId;
       }
       delete item.lastError;
     } catch (error) {
@@ -572,16 +577,15 @@ export class Scheduler {
       await this.#failed(item);
     }
     item.lastRunAt = now;
-    item.runs = [
-      {
-        at: now,
-        status: item.lastStatus ?? "started",
-        ...(item.lastError === undefined ? {} : { error: item.lastError }),
-        ...(manual ? { manual: true } : {}),
-      },
-      ...(item.runs ?? []),
-    ].slice(0, RUNS_KEPT);
+    addRun(item, {
+      at: now,
+      status: item.lastStatus ?? "started",
+      ...given({ error: item.lastError, conversationId: ranIn }),
+      ...(manual ? { manual: true } : {}),
+      ...(item.quiet && ranIn !== undefined ? { open: true } : {}),
+    });
     if (manual) return;
+    if (item.ends !== undefined) item.ran = (item.ran ?? 0) + 1;
     if (item.when.kind === "once") {
       item.done = true;
       delete item.nextAt;

@@ -32,6 +32,10 @@ order: 6
 - Link to other pages as files: `[Models](../start/models.md#pictures)`. The website turns these into addresses. `tests/docs.test.ts` checks where they lead.
 - `mise run dev:website` shows it.
 
+## For agents elsewhere
+
+The website gives every page as Markdown too, at its address with `.md` for the last `/`: `/docs/start/install.md`. **Copy page** copies that. [`/llms.txt`](https://workstation.hyperoot.dev/llms.txt) lists all pages with their descriptions. Both are made from the same files, so there is nothing to keep up to date, and hidden folders are in neither.
+
 ## Folders of the website
 
 [`website/src/lib/groups.ts`](../website/src/lib/groups.ts) has the folders in the order of the menu, each with its name and a line on it, and `HIDDEN`, those that are not shown. A new folder must be in one of the two, or the website does not build. Hidden pages can still be read by everyone in the public repository.

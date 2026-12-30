@@ -6,6 +6,7 @@ import {
   useRegisterCommands,
 } from "@/commands/CommandProvider.tsx";
 import type { Choice, Command } from "@/commands/registry.ts";
+import { reportProblem } from "@/components/ReportProblem.tsx";
 import { askToStopEverything } from "@/components/StopEverything.tsx";
 import type { QuickPick } from "@/features/agent/models/QuickPicks.tsx";
 import { signOut } from "@/features/settings/account/sign-out.ts";
@@ -168,10 +169,11 @@ export function AppCommands({
           ]),
       {
         id: "account.open",
-        keywords: "sessions devices security",
-        title: "Show signed-in browsers",
+        keywords:
+          "phone android qr code computer laptop tablet home network wifi tailscale sessions devices browsers security sign out",
+        title: "Connect a device",
         category: "Account",
-        run: () => shellRef.current?.openPreferences("system"),
+        run: () => shellRef.current?.openPreferences("connect"),
       },
       {
         id: "account.signOut",
@@ -215,6 +217,13 @@ export function AppCommands({
         keys: [{ key: "Mod+/" }],
         worksWhileTyping: true,
         run: openShortcutSheet,
+      },
+      {
+        id: "help.reportProblem",
+        keywords: "bug issue error feedback github log help support",
+        title: "Report a problem",
+        category: "General",
+        run: reportProblem,
       },
       {
         id: "preferences.close",

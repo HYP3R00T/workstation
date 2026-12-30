@@ -137,6 +137,10 @@ describe("tools and a conversation's setup", () => {
 
     const answer = await ask(conversation.id, "read the file notes.txt");
     assert.match(answer, /heron/);
+    assert.match(
+      await ask(conversation.id, "read the file ."),
+      /in this folder, the newest first[\s\S]*\d\d:\d\d {2}notes\.txt/,
+    );
     assert.ok(((await setup(conversation.id)).context.used ?? 0) > 0);
   });
 

@@ -24,6 +24,7 @@ import { SpaceView, useShare } from "@/app/tab/SpaceView.tsx";
 import { type Conversation, useTalk } from "@/app/tab/talk.ts";
 import { CommandProvider } from "@/commands/CommandProvider.tsx";
 import { Box } from "@/components/Box.tsx";
+import { ReportProblemDialog } from "@/components/ReportProblem.tsx";
 import { StopEverythingDialog } from "@/components/StopEverything.tsx";
 import { ArtifactsPage } from "@/features/apps/artifacts/ArtifactsPage.tsx";
 import { HistoryHost } from "@/features/apps/navigation/HistoryHost.tsx";
@@ -278,6 +279,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
               />
               <ShortcutSheet />
               <StopEverythingDialog />
+              <ReportProblemDialog />
               <ThemePicker open={themePicker} onOpenChange={setThemePicker} />
               <StatusBar
                 status={conversation.status}

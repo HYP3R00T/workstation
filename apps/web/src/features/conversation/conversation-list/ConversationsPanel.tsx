@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 import { ConversationList, Row } from "./ConversationRow.tsx";
 import { CoordinatorButton } from "./CoordinatorButton.tsx";
 import { HeadingActions } from "./HeadingActions.tsx";
-import { inProject, looseTalks } from "./in-project.ts";
+import { inProject, looseTalks, team } from "./in-project.ts";
 import { useListActions } from "./list-actions.tsx";
 import {
   ArchivedList,
@@ -61,6 +61,11 @@ export function ConversationsPanel({
           : b.updatedAt - a.updatedAt,
       ) ?? [];
 
+  const specialists =
+    workspace === undefined
+      ? []
+      : team(workspace).filter((item) => item.pinned !== true);
+
   const looseArchived =
     workspace === undefined
       ? []
@@ -73,6 +78,7 @@ export function ConversationsPanel({
 
   const [pinnedOpen, setPinnedOpen] = useState(true);
   const [projectsOpen, setProjectsOpen] = useState(true);
+  const [teamOpen, setTeamOpen] = useState(true);
   const [looseOpen, setLooseOpen] = useState(true);
   // Newest project first by default.
   const [sort, setSort] = useState<ProjectSort>(() => {
@@ -186,6 +192,24 @@ export function ConversationsPanel({
                     actions={actions}
                   />
                 ))}
+          </>
+        )}
+        {workspace === undefined || specialists.length === 0 ? null : (
+          <>
+            <GroupHeading
+              title="Team"
+              open={teamOpen}
+              onToggle={() => setTeamOpen(!teamOpen)}
+              className="mt-3"
+            />
+            {teamOpen ? (
+              <ConversationList
+                conversations={specialists}
+                workspace={workspace}
+                selectedId={selectedId}
+                actions={actions}
+              />
+            ) : null}
           </>
         )}
         {workspace === undefined ? null : (

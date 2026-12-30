@@ -2,7 +2,8 @@
 // That is the default every project and conversation inherits until it sets its own. Groups fold; a tool row is its name
 // and its switch, and opens to the description the model gets, the JSON schema of its arguments, and its code
 // (read-only). On Claude Code its own four groups come first, and what Workstation adds after them. Below the groups: the
-// programs an agent's bash can find and rtk's shorter output, the computers it can run on, and on pi the web tools and
+// programs an agent's bash can find and rtk's shorter output, the programs whose conversations it may read, the computers
+// it can run on, and on pi the web tools and
 // code mode's limits. The tools of MCP servers are on McpPage.tsx.
 
 import type { SecretInfo } from "@workstation/protocol";
@@ -31,6 +32,7 @@ import { read } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { useOnClaudeCode } from "@/state/settings/mode.ts";
 import { ComputersSection } from "./ComputersSection.tsx";
+import { OtherProgramsSection } from "./OtherProgramsSection.tsx";
 import { useToolCatalog } from "./tool-catalog.ts";
 
 type RtkStatus = { found: boolean; version?: string; problem?: string };
@@ -109,6 +111,7 @@ export function ToolsPage() {
             <CommandLine />
             <ShortOutput />
           </div>
+          <OtherProgramsSection />
           <ComputersSection />
           {onClaudeCode ? null : (
             <>

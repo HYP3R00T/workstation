@@ -61,6 +61,7 @@ async function allow(
   host: Host,
   made: Made,
   about: About | undefined,
+  agent: string | undefined,
   api: ToolExecutionApi,
   context: Context,
 ) {
@@ -74,7 +75,7 @@ async function allow(
     );
   const said = await askPerson(
     {
-      title: `Let agents use the ${made.kind === "server" ? "MCP server" : "tool"} ${made.name} ${made.level === "everywhere" ? "in every project" : `in ${projectHere(id)?.name}`}?`,
+      title: `Let ${agent ?? "agents"} use the ${made.kind === "server" ? "MCP server" : "tool"} ${made.name}${agent !== undefined ? "" : made.level === "everywhere" ? " in every project" : ` in ${projectHere(id)?.name}`}?`,
       message: [
         ...(about === undefined
           ? [
@@ -114,7 +115,9 @@ async function allow(
   const channel = await host.channels.channel(id);
   await host.config.prepare(channel.conversation);
   return text(
-    `Allowed. You have ${made.kind === "server" ? "its tools" : made.name} from your next step: load ${made.kind === "server" ? "them" : "it"} with ${finder(host)}.`,
+    agent !== undefined
+      ? `Allowed. ${agent} has it from its next answer on.`
+      : `Allowed. You have ${made.kind === "server" ? "its tools" : made.name} from your next step: load ${made.kind === "server" ? "them" : "it"} with ${finder(host)}.`,
   );
 }
 
@@ -159,6 +162,15 @@ async function tryOut(
     return refusal(
       "It can be tried once the person allowed it: you have no shell to run it with.",
     );
+  // The yes to an agent's own tool is for that agent.
+  if (
+    made.agent !== undefined &&
+    made.agent !== host.store.find(Number(api.conversationId))?.agent &&
+    !tools.some((tool) => tool.name === "bash")
+  )
+    return refusal(
+      `Only ${made.agent} may use it. Hand it something small that needs it.`,
+    );
   if (made.steps !== undefined)
     return text(
       `The file is right: ${made.steps.join(", ")}. Steps are tried by using it: ask with allow, then call it with something small.`,
@@ -189,7 +201,7 @@ const makeTool = defineTool({
   name: NAME,
   deferred: true,
   description:
-    'Make and change skills, personas (agent profiles), custom tools (a script, or a workflow of steps), connections to MCP servers, and hooks, which are files. Read the skill `workstation` first: it says which kind fits a wish, and the files beside it how each looks. "list": those here. "read": one whole. "create" and "update": write the whole file; a skill or persona counts at once, a tool or server waits for the person\'s yes. "test": check the file, run a tool on `input`, or start a server. "allow": ask the person to let agents use a tool or server; they see its file. "move": to another level. "delete": asks first. Levels: "everywhere", every project; "project", this one only; "studio", the studio this conversation is about. Choose from the wish and say which you chose. "search": the official registry of MCP servers, by a word of their name such as github, for a wish to connect a service or program; read `mcp.md` of the skill before you offer one. A hook acts at a set moment, such as before a tool runs: it always happens, where a note may be forgotten. Read `hooks.md` of the skill before you write one. For a hook: "list" (its state and last run), "create" (off; level project keeps it with this project, otherwise it is the person\'s, for every conversation), "test" (run it on `input`, or on the latest thing it would have seen; nothing it says is done), "on" and "off", which ask the person, who sees the file; `where` says for which place, everywhere without it.',
+    'Make and change skills, personas (agent profiles), custom tools (a script, or a workflow of steps), connections to MCP servers, and hooks, which are files. Read the skill `workstation` first: it says which kind fits a wish, and the files beside it how each looks. "list": those here. "read": one whole. "create" and "update": write the whole file; a skill or persona counts at once, a tool or server waits for the person\'s yes. "test": check the file, run a tool on `input`, or start a server. "allow": ask the person to let agents use a tool or server; they see its file. "move": to another level. "delete": asks first. Levels: "everywhere", every project; "project", this one only; "studio", the studio this conversation is about. "agent", only the agent named in `agent`, from its own folder (all but personas and hooks). Choose from the wish and say which you chose. "search": the official registry of MCP servers, by a word of their name such as github, for a wish to connect a service or program; read `mcp.md` of the skill before you offer one. A hook acts at a set moment, such as before a tool runs: it always happens, where a note may be forgotten. Read `hooks.md` of the skill before you write one. For a hook: "list" (its state and last run), "create" (off; level project keeps it with this project, otherwise it is the person\'s, for every conversation), "test" (run it on `input`, or on the latest thing it would have seen; nothing it says is done), "on" and "off", which ask the person, who sees the file; `where` says for which place, everywhere without it.',
   parameters: obj({
     action: oneOf([
       "list",
@@ -218,9 +230,15 @@ const makeTool = defineTool({
     ),
     text: opt(str({ description: "create, update: the whole file." })),
     level: opt(
-      oneOf(["everywhere", "project", "studio"], {
+      oneOf(["everywhere", "project", "studio", "agent"], {
         description:
           "create, move: where it counts. Otherwise which one is meant; the nearest without it.",
+      }),
+    ),
+    agent: opt(
+      str({
+        description:
+          "The agent whose own it is, with every action on something of its own.",
       }),
     ),
     input: opt(
@@ -256,7 +274,9 @@ const makeTool = defineTool({
     const host = admin.ops?.host;
     if (host === undefined) return refusal("Workstation is not ready.");
     const id = Number(api.conversationId);
-    const { action, kind, level } = args;
+    const { action, kind } = args;
+    const agent = args.agent?.trim() || undefined;
+    const level = agent === undefined ? args.level : "agent";
     const name = args.name?.trim() ?? "";
     try {
       if (action === "search") {
@@ -274,20 +294,23 @@ const makeTool = defineTool({
         );
       if (action === "list")
         return text(
-          (await host.making.list(kind, id)).map(show).join("\n") ||
+          (await host.making.list(kind, id, agent)).map(show).join("\n") ||
             `No ${kind} is made here yet.`,
         );
       if (action === "create") {
         if (level === undefined)
           return refusal(
-            'Say for which "level": everywhere, project or studio.',
+            'Say for which "level": everywhere, project, studio or agent.',
           );
+        if (level === "agent" && agent === undefined)
+          return refusal('Name the "agent".');
         const made = await host.making.create(
           kind,
           name,
           args.text ?? "",
           id,
           level,
+          agent,
         );
         return text(
           `Made.\n${show(made)}${kind === "tool" || kind === "server" ? "\nTest it, then ask with allow." : ""}`,
@@ -300,19 +323,19 @@ const makeTool = defineTool({
         );
         if (from === undefined)
           return refusal(`There is no ${kind} ${name} on another level.`);
-        const made = await host.making.move(from, level, id);
+        const made = await host.making.move(from, level, id, agent);
         return text(
           `Moved.\n${show(made)}${kind === "tool" || kind === "server" ? "\nIts yes was for the other place: ask again with allow." : ""}`,
         );
       }
-      const made = await host.making.find(kind, name, id, level);
+      const made = await host.making.find(kind, name, id, level, agent);
       if (action === "read") return text(`${show(made)}\n\n${made.text}`);
       if (action === "update") {
-        const now = await host.making.update(made, args.text ?? "", id);
+        const now = await host.making.update(made, args.text ?? "", id, agent);
         return text(`Changed.\n${show(now)}`);
       }
       if (action === "allow")
-        return await allow(host, made, args.about, api, context);
+        return await allow(host, made, args.about, agent, api, context);
       if (action === "delete") return await remove(host, made, api, context);
       return await tryOut(host, made, args.input, api, context);
     } catch (error) {

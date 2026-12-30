@@ -52,6 +52,16 @@ A program that finds no command there installs it like this:
 
 Both files are in every [release](releases.md). From the source it is `node apps/core/src/cli/workstation.ts install`, which brings no desktop app; `workstation desktop install` then builds that of the same commit.
 
+### As a .deb or .rpm
+
+These hold the desktop app made as an installer, in `/opt/Workstation`, with an entry among the applications, the AppArmor profile and the names of the packages it needs. electron-builder only wraps the folder that `pack.ts --core` made (`--prepackaged`), as `apps/desktop/electron-builder.yml` says:
+
+```sh
+pnpm --filter @workstation/desktop exec electron-builder --linux --prepackaged <folder>/workstation-desktop-x64 --publish never
+```
+
+Opened for the first time, the app installs Core and its own copy in the home folder, as above. From then on that copy is the one that opens, and `workstation update` moves it; electron-builder's own updater is not used. The package's entry is called `workstation.desktop` like the one Core writes, so the owner's stands in its place and there are never two.
+
 ## The command, for a program
 
 With `--json` each line it prints is an object. Steps are `{"step":"download","done":1048576,"total":90000000}`; the last line is `{"ok":true,…}` or `{"ok":false,"error":"…"}`, and the exit code says the same. `update` and `back` end with `detail` in place of `error`. A question to the owner is answered with `--yes`, which a program passes on only after asking them.
@@ -62,14 +72,15 @@ With `--json` each line it prints is an object. Steps are `{"step":"download","d
 | `workstation start --json`                           | `core`, Core's address, once it answers; also when it ran already                      |
 | `workstation login --for desktop --json`             | `url`, a link that signs the desktop app in, once and within 5 minutes                 |
 | `workstation web on` or `off`                        | The browser version                                                                    |
-| `workstation phone <https address>` or `off`         | The one other address Core answers to, for the owner's phone; with neither it says which |
+| `workstation phone`, `phone home on` or `off`, `phone off`, `phone <https address>` | Connects a phone by a QR code, over Tailscale, the home network or both (`cli/phone.ts`). With `--json` it asks nothing, and gives the link and how both ways stand |
 | `workstation desktop open [route]`, `close`, `install`, `remove` | The desktop app                                                            |
 | `workstation update --json`, `back --json`           | Moves every part to the newest version, or the one from before                         |
 | `workstation channel [stable or dev] --json`          | `channel`, which versions the owner gets; with a name it changes that                 |
+| `workstation report --json`                          | `text`, what helps to find a problem, and `form`, the address of the form for it       |
 
 `update <commit>` is only there where the app was installed from its source.
 
-`start`, `stop`, `status`, `update`, `channel`, `back` and `desktop` need no running Core. `back` runs the version from before, so that it works when the newest is broken.
+`start`, `stop`, `status`, `update`, `channel`, `back`, `report` and `desktop` need no running Core. `back` runs the version from before, so that it works when the newest is broken.
 
 Core takes 7431 for every program, and 5173 as well for the browser version. Ask `status` or `start` for the address, and do not write it down.
 
@@ -88,10 +99,10 @@ The one in `apps/desktop` is Electron, with one window on the page Core serves. 
 ```sh
 node apps/desktop/scripts/pack.ts --to <folder>
 node apps/core/src/cli/pack.ts --to <folder>/workstation --commit <commit> --file --desktop <the app's file>
-node apps/desktop/scripts/pack.ts --to <another folder> --core <the package's file>
+node apps/desktop/scripts/pack.ts --to <folder> --core <the package's file>
 ```
 
-`--desktop-url` and `--core-url` say where each will be got from; without them it is the file made here.
+The last one makes the app's folder anew, with Core's address in it. `--from <address>`, for the last two, is where the file they name will be; without it that is the file made here.
 
 - **Opening.** The command starts `program --open`, with `--route=/…` for a page in the app, and `WORKSTATION_HOME` in its environment. A start while it runs hands these to the one that runs, brings its window to the front and ends. The app takes no other argument.
 - **Saying that it runs.** Once it is open it writes `app/desktop/running.json`, `{ "pid": …, "version": … }`, and removes it when it ends. The process with that number must be a program in the app's own folder, or it does not count.
@@ -142,19 +153,23 @@ Core serves the page itself. A web server apart from it would cost a Node of its
 
 ## On a phone
 
-Core listens on this computer alone. A private network the owner has set up, such as Tailscale, can hand on to it what their phone asks:
+Core listens on this computer alone until the owner opens one of two ways in, on the page Connect a device or with `workstation phone`. Both ask the same code (`http/connect.ts`), and both can be on at once:
 
-1. With Tailscale on the computer and the phone, and HTTPS certificates on in its settings, `tailscale serve --bg 7431` makes an address that only the owner's own devices reach, and prints it.
-2. `workstation phone <that address>` has Core answer to it. Until then Core refuses every name but this computer's own.
-3. The phone opens the address and asks to be signed in, and the owner presses Allow on the computer.
+- **Tailscale** hands on what the owner's own devices ask, wherever they are. Core looks at how Tailscale stands (`computer/machine/tailscale.ts`), says in plain words what is missing, and has it share port 443 of the computer's address there with Core (`tailscale serve`). When something else is shared at that address, Core leaves it alone and says so. Core then answers to that one name (`base/storage/phone-address.ts`). An address of another private network can be given by hand: `workstation phone <https address>`.
+- **The home network** needs nothing else installed. Core answers over https on port 7443, on this computer's own addresses there (`http/home-network.ts`). Workstation Dev takes 7444. No authority vouches for an address at home, so Core makes its own certificate (`safety/auth/certificate.ts`), and a device knows it by its pin, the SHA-256 of the public key. While it is on, Core tells the network that it is there (mDNS, `_workstation._tcp`, with the pin), so that a phone finds it again when the router gives it another address.
 
-`workstation phone off` ends it at once. Only the command changes the address, which is kept where no agent reaches (`base/storage/phone-address.ts`). The browser version has to be on. What else holds there is in [Safety](safety.md#the-phones-address).
+A phone connects with one QR code. It holds a link, `https://workstation.hyperoot.dev/connect#…` (`packages/protocol/src/access/connect-link.ts`), with the computer's name, a code that signs in once, the pin, and the addresses of both ways. All of it stands after the `#`, which no browser sends, so the website never sees it. The code of Workstation Dev has `workstation-dev://connect#…` instead, which opens [its own app](development.md#the-android-app-on-a-phone). A signed-in device asks `GET /api/connect/addresses` for where the computer is now.
+
+`workstation phone off` closes both at once. What holds for them is in [Safety](safety.md#other-devices).
 
 ### The Android app
 
 `apps/android` is a small app in React Native with Expo, in Android's own Material 3. It has what is needed away from the computer: the projects and what needs the owner, conversations with their questions, and the studios, which it shows as Workstation's page. Settings, terminals and Home's widgets stay on the computer.
 
-- It signs in as a browser does: `POST /api/sign-in-asks`, six digits to compare, and Allow on the computer. The cookie and the page key are the app's own, and are not in the phone's backups.
+- It connects with the QR code (`src/lib/links.ts`), scanned in the app or opened as a link by the camera. A link from outside the app is asked about first. An address that is typed signs in as a browser does: `POST /api/sign-in-asks`, six digits to compare, and Allow on the computer. The cookie and the page key are the app's own, and are not in the phone's backups.
+- It takes the home network when the computer is there and Tailscale otherwise (`ways.ts` decides, `way.ts` does it): when it opens, when a network comes or goes, and when the line breaks. The home network has a head start of 1.5 seconds. The sign-in goes along as a cookie for the other address, and a message that got no answer goes out again there. A studio's page that is open keeps its address while that answers.
+- What needs Android itself is in a module of its own, `modules/computer`: which certificate counts, the cookies, news of the networks, the search for the computer at home, and Google's scanner. That scanner runs outside the app, so the app has no permission for the camera.
+- `react-native-webview` has a patch (`patches`), so that a studio's page may show the computer's own certificate. A new version of it needs the patch again: `pnpm patch` there.
 - One live line, `GET /api/events`, carries everything, and is closed while the app is not on screen.
 - It gives Workstation's page in a studio its page key, and never the studio's own frames.
 - It says so when Core speaks another `protocol`.

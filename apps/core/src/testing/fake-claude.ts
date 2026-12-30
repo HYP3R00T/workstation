@@ -193,6 +193,7 @@ const control = ({
 };
 
 const session = randomUUID();
+const INIT = { type: "system", subtype: "init", session_id: session };
 const transcript = resumed ?? join(home, "sessions", `${session}.jsonl`);
 const settings = once
   ? undefined
@@ -518,14 +519,15 @@ if (resumed !== undefined && existsSync(unfinished)) {
     task_id: readFileSync(unfinished, "utf8"),
     reason: "unfinished_at_resume",
   });
-  print({ type: "system", subtype: "init", session_id: session });
+  print(INIT);
   print({ type: "result", is_error: false, num_turns: 0, result: "" });
   rmSync(unfinished);
 }
 
 async function answer(content: unknown): Promise<void> {
   const said = words(content);
-  print({ type: "system", subtype: "init", session_id: session });
+  const late = existsSync(ofAccount) ? [{ name: "claude.ai Gmail" }] : [];
+  print({ ...INIT, mcp_servers: late });
   await ask("UserPromptSubmit");
   keep("user", content);
   if (!once && fails(said)) {

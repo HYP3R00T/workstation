@@ -1,5 +1,17 @@
-// What a page of the documentation does by itself: a button on each block of code, and the section that is being read
-// marked in the list beside it.
+// What a page of the documentation does by itself: a button on each block of code and one for the whole page, a link on
+// each heading, and the section that is being read marked in the list beside it.
+
+/** Says on the button how the copying went, for a moment. */
+const tell = async (button: HTMLElement, copying: Promise<void>) => {
+  const name = button.textContent;
+  button.textContent = await copying.then(
+    () => "Copied",
+    () => "Not copied",
+  );
+  setTimeout(() => {
+    button.textContent = name;
+  }, 1800);
+};
 
 for (const block of document.querySelectorAll<HTMLElement>("main pre")) {
   const holder = document.createElement("div");
@@ -7,19 +19,40 @@ for (const block of document.querySelectorAll<HTMLElement>("main pre")) {
   const button = document.createElement("button");
   button.type = "button";
   button.textContent = "Copy";
-  button.addEventListener("click", async () => {
-    button.textContent = await navigator.clipboard
-      .writeText(block.textContent ?? "")
-      .then(
-        () => "Copied",
-        () => "Not copied",
-      );
-    setTimeout(() => {
-      button.textContent = "Copy";
-    }, 1800);
-  });
+  button.addEventListener("click", () =>
+    tell(button, navigator.clipboard.writeText(block.textContent ?? "")),
+  );
   block.replaceWith(holder);
   holder.append(block, button);
+}
+
+const copyPage = document.querySelector<HTMLElement>("[data-copy-page]");
+const markdown = async (address: string) => {
+  const answer = await fetch(address);
+  if (!answer.ok) throw new Error(`The page answered ${answer.status}`);
+  return new Blob([await answer.text()], { type: "text/plain" });
+};
+copyPage?.addEventListener("click", () =>
+  tell(
+    copyPage,
+    // Handed over before it has loaded: Safari lets a page copy only in the click itself.
+    navigator.clipboard.write([
+      new ClipboardItem({
+        "text/plain": markdown(copyPage.dataset.copyPage ?? ""),
+      }),
+    ]),
+  ),
+);
+
+for (const heading of document.querySelectorAll<HTMLElement>(
+  ".prose :is(h2, h3)[id]",
+)) {
+  const link = document.createElement("a");
+  link.className = "anchor";
+  link.href = `#${heading.id}`;
+  link.textContent = "#";
+  link.ariaLabel = `Link to ${heading.textContent}`;
+  heading.append(link);
 }
 
 const links = [

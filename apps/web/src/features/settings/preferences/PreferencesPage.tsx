@@ -20,6 +20,7 @@ import { AppearanceTab } from "@/features/settings/appearance/AppearanceTab.tsx"
 import { CoordinatorPreferences } from "@/features/settings/coordinator/CoordinatorPreferences.tsx";
 import { AgentsPage } from "@/features/settings/preferences/agents/AgentsPage.tsx";
 import { BehaviourPage } from "@/features/settings/preferences/behaviour/BehaviourPage.tsx";
+import { ConnectPage } from "@/features/settings/preferences/connect/ConnectPage.tsx";
 import { ConversationsPage } from "@/features/settings/preferences/conversations/ConversationsPage.tsx";
 import { HooksPage } from "@/features/settings/preferences/hooks/HooksPage.tsx";
 import { KeyboardTab } from "@/features/settings/preferences/keyboard/KeyboardTab.tsx";
@@ -125,6 +126,8 @@ function pageFor(
       return <KeyboardTab />;
     case "system":
       return <SystemPage nickname={workspace?.personalization?.nickname} />;
+    case "connect":
+      return <ConnectPage />;
     case "providers":
       return <ModelsPage state={providers} />;
     case "conversations":
