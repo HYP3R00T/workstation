@@ -1,6 +1,6 @@
 // What git and GitHub say about the projects' folders.
 
-import type { ProjectRepositories } from "@workstation/protocol";
+import type { CurrentBranch, ProjectRepositories } from "@workstation/protocol";
 import { RequestError } from "../../base/shared/errors.ts";
 import {
   branchChanges,
@@ -12,7 +12,11 @@ import {
   projectGitHub,
   pullsOf,
 } from "../../computer/files/git-home.ts";
-import { repositorySummary } from "../../computer/files/git-summary.ts";
+import {
+  currentBranch,
+  repositorySummary,
+} from "../../computer/files/git-summary.ts";
+import { folderFor } from "../../conversation/workspace/workspace.ts";
 import type { Api } from "../router.ts";
 
 export function repositoriesRoutes({ on, projectOf, options }: Api): void {
@@ -57,6 +61,19 @@ export function repositoriesRoutes({ on, projectOf, options }: Api): void {
   on("GET", "/api/conversations/:n/branch/diff", (c, id) =>
     branchDiff(folderOf(id), c.query("path") ?? ""),
   );
+  on("GET", "/api/git/branch", async (c): Promise<CurrentBranch> => {
+    const { store } = conversation;
+    const project = c.query("project");
+    const id = Number(c.query("conversation"));
+    // A conversation outside every project has a folder too, but no branch of the owner's.
+    const folder =
+      project !== undefined
+        ? projectOf(project).folders[0]
+        : store.find(id) === undefined || store.projectIdOf(id) === undefined
+          ? undefined
+          : folderFor(store.state, store.find(id));
+    return folder === undefined ? {} : currentBranch(folder);
+  });
   on("GET", "/api/git/activity", (c) => {
     const project = c.query("project");
     return gitActivity(

@@ -1,7 +1,7 @@
 // The status bar, on every screen: facts about the machine, left to right, and each opens the screen that explains it.
 // Whether agents run without protection; what agents run on, with the menu that changes it; how many agents are running; how many things need you; tokens spent; the machine's load; the notifications not cleared yet. The machine
-// is named only while it does not answer. Nothing here belongs to one conversation: its model and context sit by its
-// message box. A count shows only while there is something to count.
+// is named only while it does not answer. Only the branch belongs to the conversation in view: here it stays on screen
+// also while a studio covers the chat. Its model and context sit by its message box. A count shows only while there is something to count.
 import type { Workspace } from "@workstation/protocol";
 import { cn, Hint, Spinner, StatusDot, StatusIcon } from "@workstation/ui";
 import { KeyRoundIcon, ShieldAlertIcon } from "lucide-react";
@@ -29,6 +29,7 @@ import {
 } from "@/state/core/machine.ts";
 import { useSignIns } from "@/state/core/sign-ins.ts";
 import { useShell } from "@/state/window/shell.ts";
+import { BranchReadout } from "./BranchReadout.tsx";
 import { MachinePopup } from "./MachinePopup.tsx";
 import { ModeMenu } from "./ModeMenu.tsx";
 import { Notices } from "./Notices.tsx";
@@ -108,6 +109,7 @@ export function StatusBar({
         </Readout>
       )}
       <ModeMenu />
+      <BranchReadout />
       {running.length === 0 ? null : (
         <Readout
           title="Running"

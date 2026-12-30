@@ -401,3 +401,16 @@ export function onScreen(space: Space, covers: boolean): number[] {
     item?.type === "conversation" ? [item.of] : [],
   );
 }
+
+/** The conversation being worked in: of two side by side the one last used, and one that covers the other. */
+export function talkInUse(
+  space: Space,
+  covers: boolean,
+  side: "left" | "right",
+): Talk | undefined {
+  const item = space.right ? itemOn(space) : undefined;
+  return (item?.type === "conversation" || item?.type === "new") &&
+    (covers || side === "right")
+    ? item
+    : leftOf(space);
+}

@@ -67,6 +67,7 @@ Below 900px a list and the page chosen from it take turns, never one over the ot
 ## One place for each fact
 
 - What needs the owner is one list (`useNeedsYou`): the Inbox, the badge of Home on the rail, the count in the status bar and the card on Home, which adds pull requests whose checks are over and results nobody read. The status bar leaves its count out on Home. Not today puts one off until tomorrow, everywhere (`state/workspace/not-today.ts`).
+- The branch of the folder that the conversation in view works in is in the status bar (`app/status-bar/BranchReadout.tsx`), since the chat's title row goes when a studio covers the chat. Of two conversations side by side it is that of the one last used. The page asks every three seconds while it is visible, and Core runs one short git command that does not look at the files.
 - The computer's load is in the status bar and its pop-up, and nowhere else.
 - A subscription shows how much of it is used, never what is left, and `SubscriptionShare` draws it everywhere. Cost is always said to be at list prices, because a subscription bills its own price.
 - A row that names a thread, a project or a schedule opens it.

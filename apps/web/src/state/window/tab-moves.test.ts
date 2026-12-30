@@ -22,6 +22,7 @@ import {
   swap,
   type Tabs,
   tabOf,
+  talkInUse,
   tidy,
 } from "./tab-moves.ts";
 
@@ -184,4 +185,20 @@ test("what is gone leaves the tabs", () => {
   assert.deepEqual(left.spaces.a?.items, [talk(5)]);
   assert.equal(left.spaces.a?.lead, 2);
   assert.equal(left.spaces.b, undefined);
+});
+
+test("the conversation in use is the side last used, or the one that covers the other", () => {
+  const two = put(led, talk(5));
+  assert.deepEqual(talkInUse(two, false, "left"), leftOf(led));
+  assert.deepEqual(talkInUse(two, false, "right"), talk(5));
+  assert.deepEqual(talkInUse(two, true, "left"), talk(5));
+  assert.deepEqual(
+    talkInUse({ ...two, right: false }, true, "right"),
+    leftOf(led),
+  );
+  // Files beside a conversation belong to it.
+  assert.deepEqual(
+    talkInUse(put(led, { type: "files", of: 1 }), true, "right"),
+    leftOf(led),
+  );
 });

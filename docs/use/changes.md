@@ -16,9 +16,13 @@ The card under an answer opens the list. Read each file line by line, undo one f
 
 Files that the project ignores and files over 10 MB are left out.
 
+## The branch you are on
+
+The status bar at the foot of the window names the git branch of the project in view, also while a studio is open. It is the branch of the folder that this conversation really works in: for a worker with a copy of the repository of its own, the branch of that copy. It follows within seconds when the branch changes in a terminal or an editor. Rest the pointer on it for the folder. Without a branch checked out it shows the commit, and for a folder without git nothing.
+
 ## Review a branch
 
-`/review` in a conversation shows all that its branch changes. Write a comment on a line, and your comments go into the message box, ready to send to the agent.
+A press on the branch in the status bar, or `/review` in a conversation, shows all that its branch changes. Write a comment on a line, and your comments go into the message box, ready to send to the agent.
 
 ## How it got there
 

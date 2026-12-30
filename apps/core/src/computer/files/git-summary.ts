@@ -1,7 +1,7 @@
 // Reads a folder's git state for a project's overview: branch, upstream distance, changed files and recent commits.
 // Only read-only git commands run, each with a time limit; a folder that is not a repository gives nothing.
 import { execFile } from "node:child_process";
-import type { RepositorySummary } from "@workstation/protocol";
+import type { CurrentBranch, RepositorySummary } from "@workstation/protocol";
 import { fenced } from "../../safety/fence/fence.ts";
 
 /** Reads with git. A path is taken as it is written, not as a pattern. */
@@ -26,6 +26,19 @@ export function readGit(
       (error, stdout) => (error === null ? resolve(stdout) : reject(error)),
     );
   });
+}
+
+/** What is checked out in a folder. Asked every few seconds, so it never looks at the files: one short command. */
+export async function currentBranch(folder: string): Promise<CurrentBranch> {
+  const read = (...args: string[]) =>
+    readGit(folder, args).then(
+      (text) => text.trim(),
+      () => "",
+    );
+  const ref = await read("symbolic-ref", "--quiet", "HEAD");
+  if (ref !== "") return { folder, branch: ref.replace(/^refs\/heads\//, "") };
+  const commit = await read("rev-parse", "--short", "--verify", "HEAD");
+  return commit === "" ? {} : { folder, commit };
 }
 
 /** Parses `git status --porcelain=v1 --branch`: its `## branch...upstream [ahead N, behind M]` line and the file lines. */

@@ -1,5 +1,9 @@
 // The route table's own rules, over HTTP: a stream answers live and ends at sign-out, and a wrong address says so.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import type { CurrentBranch, Project } from "@workstation/protocol";
 import { test } from "vitest";
 import { signIn } from "../testing/helpers.ts";
 import { scriptedCore } from "../testing/scripted-core.ts";
@@ -57,6 +61,44 @@ test("an address no route has, or with the wrong kind of value, is not found", a
     ])
       assert.equal((await s.request("GET", path)).status, 404, path);
     assert.equal((await s.request("DELETE", "/api/workspace")).status, 404);
+  } finally {
+    await s.close();
+  }
+});
+
+test("the branch is that of the project's folder, now, and none outside a project", async () => {
+  const s = await scriptedCore();
+  try {
+    const folder = join(s.base, "shop");
+    await mkdir(folder);
+    const git = (...args: string[]) =>
+      execFileSync("git", ["-C", folder, ...args], { stdio: "ignore" });
+    git("init", "-q", "-b", "main");
+    const project = (
+      await s.request<Project>("POST", "/api/projects", {
+        name: "Shop",
+        folders: [folder],
+      })
+    ).body;
+    await s.request("POST", `/api/projects/${project.id}/coordinator`, {});
+    const { conversations, coordinator } = await s.workspace();
+    const lead = conversations.find(
+      (item) => item.coordinatorOf === project.id,
+    );
+    assert.ok(lead);
+    const branch = async (query: string) =>
+      (await s.request<CurrentBranch>("GET", `/api/git/branch?${query}`)).body;
+    assert.deepEqual(await branch(`project=${project.id}`), {
+      folder,
+      branch: "main",
+    });
+    git("symbolic-ref", "HEAD", "refs/heads/checkout-page");
+    assert.deepEqual(await branch(`conversation=${lead.id}`), {
+      folder,
+      branch: "checkout-page",
+    });
+    assert.deepEqual(await branch(`conversation=${coordinator}`), {});
+    assert.deepEqual(await branch("conversation=9999"), {});
   } finally {
     await s.close();
   }

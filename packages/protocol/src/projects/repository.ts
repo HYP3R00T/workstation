@@ -30,6 +30,18 @@ export const ProjectRepositories = z.object({
 });
 export type ProjectRepositories = z.infer<typeof ProjectRepositories>;
 
+/**
+ * `GET /api/git/branch?conversation=` or `?project=`: what is checked out in the folder a conversation works in, or a new
+ * one of the project would. All absent without a project or a repository; `commit`, shortened, stands for a branch on a
+ * detached HEAD.
+ */
+export const CurrentBranch = z.object({
+  folder: z.string().optional(),
+  branch: z.string().optional(),
+  commit: z.string().optional(),
+});
+export type CurrentBranch = z.infer<typeof CurrentBranch>;
+
 export const BranchFile = z.object({
   /** From the top of the repository. */
   path: z.string(),
