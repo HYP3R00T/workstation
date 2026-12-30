@@ -132,6 +132,11 @@ const ASKS: Record<string, string[]> = {
   browser: ["open a page in the browser", "fill in a form on a website"],
   studio_screen: ["look at a studio's screen", "picture of the studio"],
   search_conversations: ["find what we decided earlier"],
+  other_conversations: [
+    "what did I tell Codex",
+    "read my old Claude Code conversations",
+    "learn from what I said in other programs",
+  ],
   show_card: ["show a chart"],
   widgets: ["show the weather on Home", "add a widget to the project page"],
 };

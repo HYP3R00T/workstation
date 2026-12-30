@@ -106,7 +106,10 @@ jobs:
           if [ -e "$rules" ]; then sudo apparmor_parser --remove "$rules"; fi
           # Without a fence its tests are skipped, and nobody would hear of it. This stops here instead.
           bwrap --ro-bind / / --dev /dev --bind /proc /proc --unshare-net bwrap --ro-bind / / true
+      # The phone app's are apart from the others, and its tests load them.
       - name: Install packages
-        run: pnpm install --frozen-lockfile
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --dir apps/android install --frozen-lockfile
       - name: Run the tests
         run: pnpm exec vitest run --reporter verbose --reporter github-actions ${{ matrix.part.run }}
