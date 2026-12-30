@@ -1,4 +1,5 @@
 // The status bar, on every screen: facts about the machine, left to right, and each opens the screen that explains it.
+// On the left what works here, agents and systems, in the middle what is on screen, on the right what is measured.
 // Whether agents run without protection; what agents run on, with the menu that changes it; how many agents are running; how many things need you; tokens spent; the machine's load; the notifications not cleared yet. The machine
 // is named only while it does not answer. In the middle is git, of the conversation in view: here it stays on screen also
 // while a studio covers the chat. That conversation's model and context sit by its message box. A count shows only while there is something to count.
@@ -176,14 +177,9 @@ export function StatusBar({
             {parked.length} parked
           </Segment>
         )}
-      </div>
-      <GitGroup room={room} />
-      <div ref={right} className="flex shrink-0 items-center gap-0.5">
-        {newer.dialog}
         {update?.running === true ? (
           <Readout
             title="Update"
-            align="end"
             className="text-foreground"
             onClick={() => shell.openPreferences("system")}
             popup={() => (
@@ -203,6 +199,10 @@ export function StatusBar({
             Updating
           </Readout>
         ) : null}
+      </div>
+      <GitGroup room={room} />
+      <div ref={right} className="flex shrink-0 items-center gap-0.5">
+        {newer.dialog}
         {tight.map((item) => (
           <Segment
             key={item.provider}
