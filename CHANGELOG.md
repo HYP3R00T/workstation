@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.0-dev.20
+
+### Minor Changes
+
+- c8660de: A dot at the right of each project shows what goes on in it: grey and breathing while it works, blue when it needs you. Conversations have the same dot, and Athena too. A conversation that finished and was not opened is no longer marked, only Athena and the Leads are, so the board has no column for new results and the menu no "Mark as unread".
+- 4a6c3fe: Workstation tells you when another program adds skills to the folders that programs share, as an app may do when you install it. Agents here can use such skills at once, and the news leads to the page where you can switch them off.
+- 10ab019: A project shows the logo or favicon from its own folder as its icon, until you choose another icon or a colour.
+- f925553: The middle of the status bar shows where your code stands in a project, also while a studio is open: the git branch, how many files are not committed, how many commits are not pushed or pulled yet, and your open pull request on GitHub with its checks. It is about the folder that the conversation in view works in, and follows when something changes in a terminal or an editor. Press the pull request to open it, or the branch for a list of all branches and worktrees: press another branch to switch to it, or a worktree to go to the conversation that works there. Work that is not committed is never lost, and you are told first when an agent is working in the folder.
+- a1f8784: Setup and New project offer the folders you worked in lately with Claude Code, Codex and other programs, so that a project takes one click. It goes by where those conversations were held, never by what was said, and nothing is added until you choose it.
+- 80faada: Personas and specialists are both simply agents now. An agent has a role, its abilities and, if you want, a schedule: open one of yours in Preferences, Agents, to have it start by itself and tell Athena what it finds. Your agents, their schedules and #name work as before. Athena's own persona.md is now called role.md, and is renamed for you.
+
+### Patch Changes
+
+- d592e03: Needs you on Home no longer lists results that other conversations found: they stay in the Inbox. It keeps questions, approvals, what failed, and results that came to Athena or a Lead.
+
 ## 0.2.0-dev.19
 
 ### Patch Changes
