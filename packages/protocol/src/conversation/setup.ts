@@ -45,7 +45,7 @@ export const PROMPT_LABELS: Readonly<Record<string, string>> = {
   workstation: "Workstation",
   personal: "Your name",
   profile: "Profile",
-  coordinator: "Persona",
+  coordinator: "Role",
   place: "Place",
   project: "Project",
   section: "Section",
@@ -71,7 +71,7 @@ export const PromptPreviewRequest = z.object({
   /** Changes not saved yet, applied to this preview only. */
   draft: z
     .object({
-      /** The coordinator's persona: general instructions and sections. */
+      /** The coordinator's role: general instructions and sections. */
       instructions: z.string().max(100_000).optional(),
       sections: z.array(InstructionSection).max(20).optional(),
       /** The coordinator's operating.md, whole. */

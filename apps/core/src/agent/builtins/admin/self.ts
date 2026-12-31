@@ -12,7 +12,7 @@ export const adminSelf = adminTool({
   summary:
     "Keep and drop the coordinator's notes, change its own name, color and files, start it afresh, and open its files in your editor.",
   description:
-    'Your own notes and files. remember: keep a short note (`text`) for next time: a preference the owner stated, a decision, where something lives. It is in your instructions from your next answer, and the owner can see and edit it. Never store secrets, and keep what is private about the owner out of a project\'s notes. forget: drop a note by its `id`. update: change yourself, only when the owner asks; every change is kept in history and can be undone. The global coordinator: its name, color, or one of its files (persona: who you are and your voice; operating: how you work; topics/<name>.md: details read when needed), or clear its conversation (needs \'full\' mode). A project\'s Lead: its own lead.md (file "lead"), how it runs this project. Write a file whole with `write`, or change one passage with `replace` and `with`. open, only for the global coordinator: open a `file` on the owner\'s screen, in the editor they use, when they ask to see or edit it: "notes", "persona", "operating", "topics/<name>.md", or the full path of a project\'s notes.md or lead.md in the owner\'s folder. Only Markdown files that are there; what the owner changes in one counts from your next answer.',
+    'Your own notes and files. remember: keep a short note (`text`) for next time: a preference the owner stated, a decision, where something lives. It is in your instructions from your next answer, and the owner can see and edit it. Never store secrets, and keep what is private about the owner out of a project\'s notes. forget: drop a note by its `id`. update: change yourself, only when the owner asks; every change is kept in history and can be undone. The global coordinator: its name, color, or one of its files (role: who you are and your voice; operating: how you work; topics/<name>.md: details read when needed), or clear its conversation (needs \'full\' mode). A project\'s Lead: its own lead.md (file "lead"), how it runs this project. Write a file whole with `write`, or change one passage with `replace` and `with`. open, only for the global coordinator: open a `file` on the owner\'s screen, in the editor they use, when they ask to see or edit it: "notes", "role", "operating", "topics/<name>.md", or the full path of a project\'s notes.md or lead.md in the owner\'s folder. Only Markdown files that are there; what the owner changes in one counts from your next answer.',
   parameters: obj({
     action: oneOf(["remember", "forget", "update", "open"]),
     text: opt(
@@ -22,7 +22,7 @@ export const adminSelf = adminTool({
     file: opt(
       str({
         description:
-          'update: "persona", "operating" or "topics/<name>.md" (global coordinator), or "lead" (a project\'s Lead). open: the file\'s name, or its full path.',
+          'update: "role", "operating" or "topics/<name>.md" (global coordinator), or "lead" (a project\'s Lead). open: the file\'s name, or its full path.',
       }),
     ),
     write: opt(str({ description: "update: the file's whole new text." })),
@@ -37,7 +37,7 @@ export const adminSelf = adminTool({
     instructions: opt(
       str({
         description:
-          "update: new general instructions (the Instructions section of persona.md). Pass empty string to clear.",
+          "update: new general instructions (the Instructions section of role.md). Pass empty string to clear.",
       }),
     ),
     color: opt(str({ description: COLOR_HINT })),

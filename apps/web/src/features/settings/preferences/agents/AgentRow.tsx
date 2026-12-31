@@ -1,6 +1,10 @@
 // One agent: its marks, switch and actions, opening to its file.
 
-import type { AgentState, ProviderState } from "@workstation/protocol";
+import type {
+  AgentState,
+  ProviderState,
+  Schedule,
+} from "@workstation/protocol";
 import {
   Badge,
   CodeBlock,
@@ -13,14 +17,17 @@ import {
   SettingsRow,
 } from "@workstation/ui";
 import {
+  ClockIcon,
   CopyPlusIcon,
   PencilIcon,
   SquareArrowOutUpRightIcon,
   Trash2Icon,
 } from "lucide-react";
+import type { ReactNode } from "react";
 import { AgentFace } from "@/components/faces/AgentFace.tsx";
 import { PlaceLine } from "@/components/OpenIn.tsx";
 import { ModelSelect } from "@/features/agent/models/ModelSelect.tsx";
+import { whenText } from "@/features/conversation/schedules/form.ts";
 import { useOnClaudeCode } from "@/state/settings/mode.ts";
 
 export function AgentRow({
@@ -32,6 +39,8 @@ export function AgentRow({
   onRemove,
   onToggle,
   onAthena,
+  scheduled,
+  schedule,
 }: {
   agent: AgentState;
   providers: ProviderState | undefined;
@@ -42,6 +51,10 @@ export function AgentRow({
   onToggle: (value: boolean) => void;
   /** Opens Athena's own page, from her profile. */
   onAthena?: () => void;
+  /** The schedule that starts it, when it has one that is on. */
+  scheduled?: Schedule | undefined;
+  /** Where its schedule is set. */
+  schedule?: ReactNode;
 }) {
   // Claude Code lists every agent, whatever a file says.
   const onClaudeCode = useOnClaudeCode();
@@ -57,6 +70,15 @@ export function AgentRow({
       muted={!usable}
       status={
         <>
+          {scheduled === undefined ? null : (
+            <Hint
+              label={`Starts by itself: ${whenText(scheduled.when)}`}
+              render={<Badge variant="secondary" />}
+            >
+              <ClockIcon />
+              Scheduled
+            </Hint>
+          )}
           {agent.scope === "studio" ? (
             <Badge variant="secondary">{agent.label}</Badge>
           ) : null}
@@ -200,6 +222,7 @@ export function AgentRow({
           </>
         )}
       </dl>
+      {schedule}
       {mine ? (
         <div className="flex flex-col gap-1">
           <SettingsRow

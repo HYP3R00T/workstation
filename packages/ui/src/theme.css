@@ -52,4 +52,11 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+  /* Work that goes on: a StatusDot grows fainter and comes back, slowly. */
+  --animate-breathe: breathe 2.4s ease-in-out infinite;
+  @keyframes breathe {
+    50% {
+      opacity: 0.3;
+    }
+  }
 }

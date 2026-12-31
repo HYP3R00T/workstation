@@ -61,7 +61,7 @@ export function ConversationsPanel({
           : b.updatedAt - a.updatedAt,
       ) ?? [];
 
-  const specialists =
+  const members =
     workspace === undefined
       ? []
       : team(workspace).filter((item) => item.pinned !== true);
@@ -194,7 +194,7 @@ export function ConversationsPanel({
                 ))}
           </>
         )}
-        {workspace === undefined || specialists.length === 0 ? null : (
+        {workspace === undefined || members.length === 0 ? null : (
           <>
             <GroupHeading
               title="Team"
@@ -204,7 +204,7 @@ export function ConversationsPanel({
             />
             {teamOpen ? (
               <ConversationList
-                conversations={specialists}
+                conversations={members}
                 workspace={workspace}
                 selectedId={selectedId}
                 actions={actions}

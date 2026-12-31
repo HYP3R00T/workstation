@@ -1,6 +1,7 @@
 // What each conversation is doing, for its row in the list: working (with how long), waiting on the owner, failed, or
-// finished since it was last looked at. Core says the first three; "finished, not seen" is this browser's own.
-import type { ConversationInfo } from "@workstation/protocol";
+// finished since it was last looked at. Core says the first three; "finished, not seen" is this browser's own, and only
+// Athena and the Leads have it.
+import type { ConversationInfo, Workspace } from "@workstation/protocol";
 import type { Status } from "@workstation/ui";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
@@ -33,6 +34,45 @@ export function runState(
   if (conversation.failure !== undefined)
     return { kind: "failed", reason: conversation.failure };
   return unread ? { kind: "unread" } : { kind: "idle" };
+}
+
+/**
+ * Whether a conversation finished and was not opened, as far as the person is told: only Athena and the Leads say so.
+ * They start many others, whose results come back through them, so those need no look.
+ */
+export const isNews = (
+  { coordinator }: Pick<Workspace, "coordinator">,
+  { id, coordinatorOf }: ConversationInfo,
+  unread: ReadonlySet<number>,
+): boolean =>
+  (id === coordinator || coordinatorOf !== undefined) && unread.has(id);
+
+/**
+ * What a conversation's mark says in a list, a tab or on its project. Beside its own run this counts a question that it
+ * asked for a worker without waiting itself, and what it handed out that goes on while it is free.
+ */
+export function markState(
+  workspace: Pick<Workspace, "coordinator" | "questions">,
+  conversation: ConversationInfo,
+  unread: ReadonlySet<number>,
+): RunState {
+  if (
+    workspace.questions?.some(
+      (item) =>
+        item.conversationId === conversation.id &&
+        item.detached === true &&
+        item.state === "pending",
+    )
+  )
+    return { kind: "waiting" };
+  const state = runState(conversation, isNews(workspace, conversation, unread));
+  const { helpers = [] } = conversation;
+  return state.kind === "idle" && helpers.length > 0
+    ? {
+        kind: "working",
+        since: Math.min(...helpers.map(({ since }) => since)),
+      }
+    : state;
 }
 
 /** What a worker that waits for memory says, in place of waiting its turn. */
@@ -133,19 +173,6 @@ export function useUnread(
     });
   }, [conversations, onScreen]);
   useEffect(() => {
-    mark = (id, on) =>
-      setUnread((current) => {
-        if (current.has(id) === on) return current;
-        const next = new Set(current);
-        if (on) next.add(id);
-        else next.delete(id);
-        return next;
-      });
-    return () => {
-      mark = undefined;
-    };
-  }, []);
-  useEffect(() => {
     shared = unread;
     for (const listener of listeners) listener();
     try {
@@ -157,15 +184,9 @@ export function useUnread(
 }
 
 let shared: ReadonlySet<number> = new Set();
-let mark: ((id: number, on: boolean) => void) | undefined;
-
-/** Marks a conversation unread, to come back to, or read. */
-export function markUnread(id: number, on: boolean) {
-  mark?.(id, on);
-}
 const listeners = new Set<() => void>();
 
-/** The unread set `useUnread` keeps, for other views such as a project's board. */
+/** The unread set `useUnread` keeps, of every conversation. `isNews` says which of them the person is told of. */
 export function useUnreadSet(): ReadonlySet<number> {
   return useSyncExternalStore(
     (listener) => {

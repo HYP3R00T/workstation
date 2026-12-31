@@ -103,7 +103,7 @@ const ASKS: Record<string, string[]> = {
   make: [
     "create a skill",
     "write a custom tool",
-    "make a persona",
+    "make an agent",
     "move a tool to every project",
     "connect github over mcp",
     "find an mcp server",

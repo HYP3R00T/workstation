@@ -20,9 +20,9 @@ export const adminDelegate = adminTool({
   globalOnly: true,
   label: "Delegate",
   summary:
-    "Hand project work to its coordinator, a specialist's work to that specialist, and anything else to a conversation of its own.",
+    "Hand project work to its coordinator, an agent's work to that agent, and anything else to a conversation of its own.",
   description:
-    "Hand project work to that project's coordinator, which decides how to handle it. Name the project when the work belongs to one. Name the agent when the work is one of your specialists'. For other work outside all projects, name an existing standalone conversation or leave the destinations out to create one. The result comes back to you as a report when it ends. Only for the global coordinator.",
+    "Hand project work to that project's coordinator, which decides how to handle it. Name the project when the work belongs to one. Name the agent when the work is for one that works for you. For other work outside all projects, name an existing standalone conversation or leave the destinations out to create one. The result comes back to you as a report when it ends. Only for the global coordinator.",
   parameters: obj({
     prompt: str({
       description: "Clear task or message for the delegated conversation.",
@@ -36,7 +36,7 @@ export const adminDelegate = adminTool({
     agent: opt(
       str({
         description:
-          "A specialist's name: the work goes to its one lasting conversation, which knows what it did before.",
+          "The name of an agent that works for you: the work goes to its one lasting conversation, which knows what it did before.",
       }),
     ),
     conversationId: opt(
@@ -88,7 +88,7 @@ export const adminDelegate = adminTool({
     const to =
       referenced ??
       (agent
-        ? await ops.host.specialists.named(agent)
+        ? await ops.host.team.named(agent)
         : await ops.host.conversations.createConversation(
             title ? { title } : {},
             from,
@@ -110,7 +110,7 @@ export const adminDelegate = adminTool({
       requestedBy: w.caller,
       handoff,
     });
-    return `Delegated to ${agent ? `your specialist ${agent}` : referenced === undefined ? "a new conversation" : `conversation "${referenced.title}"`} [conversation:${to.id}] as [work:${row.id}]. Its report wakes you here when it ends.`;
+    return `Delegated to ${agent ? `the agent ${agent}` : referenced === undefined ? "a new conversation" : `conversation "${referenced.title}"`} [conversation:${to.id}] as [work:${row.id}]. Its report wakes you here when it ends.`;
   },
 });
 

@@ -342,6 +342,7 @@ export function PreferencesNav({
                       <ProjectIcon
                         icon={project.icon}
                         color={project.color}
+                        project={project.id}
                         className="size-4"
                       />
                       <span className="min-w-0 truncate text-sm">

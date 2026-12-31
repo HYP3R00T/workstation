@@ -1,4 +1,4 @@
-// Where skills, personas, hooks and the rest are looked for, the same for every kind. Nearest first:
+// Where skills, agents, hooks and the rest are looked for, the same for every kind. Nearest first:
 //
 //   a project's `.agents/<kind>`, from the folder worked in up to the repository's root; a studio's own `<kind>` too
 //   the owner's `<kind>` in the Workstation folder, for every project

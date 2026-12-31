@@ -1,10 +1,16 @@
 // The first-run walk, over the whole app until it is finished or skipped. Whether it is done is a setting of this
 // computer's Core (`onboarding.done`), so a fresh machine folder asks again and every browser of a set-up one does
 // not. Beside the steps, Workstation's mark and a greeting over its own photo.
-import type { CoordinatorProfile, ProviderState } from "@workstation/protocol";
+import type {
+  CoordinatorProfile,
+  Project,
+  ProviderState,
+  UsedFolder,
+} from "@workstation/protocol";
 import { Onboarding } from "@workstation/ui";
 import { Logo } from "@/components/Logo.tsx";
 import { SAND_PICTURE } from "@/features/pages/home/Scene.tsx";
+import { useFetched } from "@/lib/use-fetched.ts";
 import { usePreferences } from "@/state/settings/preferences.tsx";
 import { onboardingSteps } from "./steps.tsx";
 
@@ -14,20 +20,29 @@ export function useFirstRunDue(loaded: boolean): boolean {
   return loaded && preferences.value("onboarding.done") !== true;
 }
 
+const NONE: UsedFolder[] = [];
+
 export function FirstRun({
   profile,
   nickname,
   providers,
+  projects,
 }: {
   profile: CoordinatorProfile | undefined;
   nickname: string | undefined;
   providers: ProviderState | undefined;
+  projects: readonly Project[];
 }) {
   const preferences = usePreferences();
+  // Asked once, so that the steps hold still. A folder that starts programs is added under New project, which asks first.
+  const used = useFetched<UsedFolder[]>("/api/used-folders").value ?? NONE;
   const finish = () => preferences.set("onboarding.done", true);
   return (
     <Onboarding
-      steps={onboardingSteps({ profile, nickname, providers })}
+      steps={onboardingSteps({
+        ...{ profile, nickname, providers, projects },
+        used: used.filter(({ starts }) => starts !== true),
+      })}
       onFinish={finish}
       onSkipAll={finish}
       aside={<Backdrop nickname={nickname} />}

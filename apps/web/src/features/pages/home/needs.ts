@@ -192,7 +192,7 @@ export function needsOf(
     now,
   }: {
     needs: readonly Entry[];
-    /** Results nobody read yet. */
+    /** Unread results that are for Home. */
     results: readonly Entry[];
     pulls: readonly GitHubItem[];
     now: number;

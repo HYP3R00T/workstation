@@ -1,6 +1,7 @@
-// The one way to show the state of a piece of work. Ten states, each with one colour and two forms of the same mark:
-// the icon (16px, a circle with the state's sign inside) where the mark alone has to tell the state, and the dot (8px)
-// where space is tight or a label beside it already says it. Only Working moves. Quiet states are grey and hollow.
+// The one way to show the state of a piece of work, in two forms: the icon (16px, a circle with the state's sign inside)
+// where the mark alone has to tell which of ten states it is, and the dot (8px) in lists, tabs and beside a label. The
+// dot says less: grey and breathing while it works, blue when it needs the person, red when it failed. Only Working
+// moves. Quiet states are grey and hollow.
 // StatusDot is the dot on its own, by tone, for lights that are not work: a connection, a tool found on the PATH.
 import {
   CircleAlertIcon,
@@ -143,8 +144,8 @@ const TONE: Record<StatusTone, string> = {
 };
 
 /**
- * An 8px light in a tone: filled, hollow for a quiet tone, and with a soft pulsing halo while `pulse` (something is
- * under way). Sits centred in a 16px box so it lines up with icons in rows.
+ * An 8px light in a tone: filled, hollow for a quiet tone that stands still, and breathing while `pulse` (something is
+ * under way), or steady where less motion is asked for. Sits centred in a 16px box so it lines up with icons in rows.
  */
 export function StatusDot({
   tone,
@@ -172,16 +173,24 @@ export function StatusDot({
       <span
         className={cn(
           "block size-2 rounded-full",
-          tone === "quiet" ? "border-[1.5px] border-current" : "bg-current",
-          pulse &&
-            "shadow-[0_0_0_3px_color-mix(in_oklab,currentColor_22%,transparent)] animate-pulse",
+          tone === "quiet" && !pulse
+            ? "border-[1.5px] border-current"
+            : "bg-current",
+          pulse && "animate-breathe motion-reduce:animate-none",
         )}
       />
     </span>
   );
 }
 
-/** A state's mark: the icon by default, or `dot` where space is tight or a label already names the state. */
+/** Where the dot of a state differs from its icon: blue is kept for what needs the person, and work is grey. */
+const DOT: Partial<Record<Status, { tone: StatusTone; label: string }>> = {
+  working: { tone: "quiet", label: "Working" },
+  waiting: { tone: "info", label: "Needs you" },
+  new: { tone: "info", label: "New answer" },
+};
+
+/** A state's mark: the icon by default, or the `dot` of lists, tabs and labels. */
 export function StatusIcon({
   status,
   dot = false,
@@ -198,9 +207,9 @@ export function StatusIcon({
   if (dot)
     return (
       <StatusDot
-        tone={style.tone}
+        tone={DOT[status]?.tone ?? style.tone}
         pulse={status === "working"}
-        label={label ?? style.label}
+        label={label ?? DOT[status]?.label ?? style.label}
         {...(className === undefined ? {} : { className })}
       />
     );

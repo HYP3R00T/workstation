@@ -21,8 +21,8 @@ const NEEDS = {
   admin_list: "read",
   admin_delegate: "organize",
   admin_organize: (args) =>
-    // Ending a specialist only archives its conversation; its file stays.
-    args.action === "delete" && args.kind !== "specialist"
+    // Ending an agent's work only archives its conversation; its file stays.
+    args.action === "delete" && args.kind !== "agent"
       ? "full"
       : looksWith("list_old")(args),
   admin_work: looksWith("list", "questions"),

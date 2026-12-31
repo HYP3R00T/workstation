@@ -125,7 +125,7 @@ export function ProfileForm({
           {onTab === undefined ? null : (
             <SettingsRow
               label="Profile"
-              info="Athena is a profile, like the Lead and the worker: the file says who she is and which tools she has. Her name and face on this page fill it in, and persona.md in her folder says how she is. To change the rest, copy the profile on the Agents page: your file replaces it."
+              info="Athena is an agent, like the Lead and the worker: the file says who she is and which tools she has. Her name and face on this page fill it in, and role.md in her folder says how she is. To change the rest, copy the profile on the Agents page: your file replaces it."
             >
               <IconButton
                 label="Open Athena's profile on the Agents page"
@@ -183,7 +183,7 @@ export function ProfileForm({
         <SettingsGroup>
           <SettingsRow
             label="Folder"
-            info={`${profile.folder ?? "Her folder"}: persona.md, operating.md, notes.md and topics/. Edit them anywhere. They are part of your own folder: track it with git to keep their history.`}
+            info={`${profile.folder ?? "Her folder"}: role.md, operating.md, notes.md and topics/. Edit them anywhere. They are part of your own folder: track it with git to keep their history.`}
           >
             <OpenIn folder={profile.folder} />
           </SettingsRow>

@@ -20,7 +20,7 @@ Losing the machine folder costs sign-ins and logs, never work. Everything is rea
 ```text
 ~/Workstation/
   workstation.json      marks the folder and the computers it was used on
-  coordinator/          persona.md, operating.md, notes.md, topics/
+  coordinator/          role.md, operating.md, notes.md, topics/
   projects/<name>/      notes.md, lead.md, outputs, scratch/
   conversations/<name>/ outputs/, scratch/, attachments/
   conversations/imports/ copies of the owner's chats from Claude and ChatGPT, which they put there
@@ -28,7 +28,7 @@ Losing the machine folder costs sign-ins and logs, never work. Everything is rea
   setup/                what a new computer needs
   studio/<id>/          each studio's code
   skills/<name>/        skills for every project
-  agents/<name>.md      personas for every project
+  agents/<name>.md      agents for every project
   hooks/<name>.md       hooks for every project
   tools/<name>.md       tools for every project
   mcp/<name>.json       MCP servers for every project

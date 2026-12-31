@@ -196,7 +196,7 @@ export type DataFolder = {
   readonly hooks: string;
   /** `conversations/imports/`: copies of the owner's chats elsewhere, which they unpack there. */
   readonly imports: string;
-  /** `skills/` and `agents/`: skills and personas for every project. */
+  /** `skills/` and `agents/`: skills and agents for every project. */
   readonly skills: string;
   readonly agents: string;
   /** `studio/`: the code of the studios the owner and their agents make, one folder each. */

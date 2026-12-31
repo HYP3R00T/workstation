@@ -109,6 +109,7 @@ export class AgentCatalog extends HostPart {
 
   async deleteAgentDef(name: string): Promise<AgentDefCatalog> {
     await this.env.agents.remove(name);
+    await this.host.team.fileGone(name);
     return this.agentCatalog();
   }
 

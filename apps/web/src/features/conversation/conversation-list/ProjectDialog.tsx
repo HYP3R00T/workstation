@@ -5,6 +5,7 @@ import {
   PROJECT_ICONS,
   type Project,
   type ProjectColor,
+  type UsedFolder,
 } from "@workstation/protocol";
 import {
   Button,
@@ -28,6 +29,7 @@ import {
   ProjectIcon,
   useProjectColor,
 } from "@/components/ProjectIcon.tsx";
+import { useFetched } from "@/lib/use-fetched.ts";
 import { useFormDraft } from "@/state/drafts/drafts.ts";
 import { workspaceApi } from "@/state/workspace/workspace.ts";
 
@@ -75,6 +77,10 @@ export function ProjectDialog({
   );
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const used =
+    useFetched<UsedFolder[]>(
+      open && project === undefined ? "/api/used-folders" : undefined,
+    ).value ?? [];
   const [shown, setShown] = useState<{ open: boolean; project?: Project }>({
     open: false,
   });
@@ -121,7 +127,12 @@ export function ProjectDialog({
       onSubmit={submit}
     >
       <div className="flex items-end gap-2">
-        <IconPicker icon={draft.icon} color={draft.color} onChange={set} />
+        <IconPicker
+          icon={draft.icon}
+          color={draft.color}
+          project={project?.id}
+          onChange={set}
+        />
         <div className="grid min-w-0 flex-1 gap-1.5">
           <Label htmlFor="project-name">Name</Label>
           <Input
@@ -141,7 +152,17 @@ export function ProjectDialog({
               ? { path, badges: ["Main"] }
               : path,
           )}
-          onAdd={(paths) => set({ folders: [...draft.folders, ...paths] })}
+          offers={
+            project === undefined && draft.folders.length === 0 ? used : []
+          }
+          onAdd={(paths) =>
+            set({
+              folders: [...draft.folders, ...paths],
+              ...(project === undefined && draft.name.trim() === ""
+                ? { name: paths[0]?.split("/").findLast(Boolean) ?? "" }
+                : {}),
+            })
+          }
           onRemove={(path) =>
             set({ folders: draft.folders.filter((item) => item !== path) })
           }
@@ -220,10 +241,13 @@ function firstEmoji(text: string): string | undefined {
 export function IconPicker({
   icon,
   color,
+  project,
   onChange,
 }: {
   icon: IconId;
   color: ProjectColor;
+  /** Its id, once it is made. */
+  project?: string | undefined;
   onChange: (change: { icon?: IconId; color?: ProjectColor }) => void;
 }) {
   const [tab, setTab] = useState<"icons" | "emoji">(
@@ -251,7 +275,7 @@ export function IconPicker({
           />
         }
       >
-        <ProjectIcon icon={icon} color={color} />
+        <ProjectIcon icon={icon} color={color} project={project} />
       </PopoverTrigger>
       <PopoverContent align="start" className="w-72 gap-3 p-3">
         <div className="flex gap-1" role="tablist" aria-label="Kind of icon">

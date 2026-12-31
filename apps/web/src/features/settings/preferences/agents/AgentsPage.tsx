@@ -8,6 +8,7 @@ import type {
   AgentDefCatalog,
   AgentState,
   ProviderState,
+  Workspace,
 } from "@workstation/protocol";
 import type { PreferenceTab } from "@workstation/protocol/settings";
 import {
@@ -20,6 +21,7 @@ import {
 import { PlusIcon, RefreshCwIcon, RotateCcwIcon } from "lucide-react";
 import { useState } from "react";
 import { AppFolders } from "@/components/AppFolders.tsx";
+import { useSchedules } from "@/features/conversation/schedules/use-schedules.ts";
 import { byPlace } from "@/features/settings/preferences/by-place.ts";
 import {
   PlaceSection,
@@ -30,6 +32,7 @@ import { useFetched } from "@/lib/use-fetched.ts";
 import { useOpenEditor } from "@/state/drafts/drafts.ts";
 import { AgentEditor, agentDraftKey } from "./AgentEditor.tsx";
 import { AgentRow } from "./AgentRow.tsx";
+import { AgentSchedule, canBeScheduled, workOf } from "./AgentSchedule.tsx";
 import {
   type AgentForm,
   agentFile,
@@ -42,7 +45,7 @@ const PLACES = [
     id: "workstation",
     title: "Yours",
     path: "~/Workstation/agents",
-    info: "One Markdown file each, for both programs. Type #name to use one. Skills can name one too, and agents choose by the description.",
+    info: "One Markdown file each, for both programs. Type #name to use one. Skills can name one too, and agents choose by the description. One with a schedule starts by itself and reports to Athena.",
   },
   {
     id: "shared",
@@ -106,10 +109,13 @@ const formOf = (agent: AgentState): AgentForm => {
 
 export function AgentsPage({
   state,
+  workspace,
   onTab,
 }: {
   /** The providers, for the model choices. */
   state: ProviderState | undefined;
+  /** Which agents work for Athena, and in which conversation. */
+  workspace: Workspace | undefined;
   /** Opens another Preferences page: Athena's, from her profile. */
   onTab: (tab: PreferenceTab) => void;
 }) {
@@ -124,6 +130,7 @@ export function AgentsPage({
     existing?: string | undefined;
   }>("agent.open", ({ form, existing }) => agentDraftKey(form, existing));
   const [filter, setFilter] = useState("");
+  const schedules = useSchedules();
 
   const run = async (method: string, path: string, body?: unknown) => {
     setError(undefined);
@@ -171,6 +178,18 @@ export function AgentsPage({
       key={agent.path}
       agent={agent}
       providers={state}
+      scheduled={workOf(agent, workspace, schedules.schedules).schedules.find(
+        ({ enabled }) => enabled,
+      )}
+      schedule={
+        canBeScheduled(agent) ? (
+          <AgentSchedule
+            agent={agent}
+            workspace={workspace}
+            store={schedules}
+          />
+        ) : undefined
+      }
       onModel={(model) =>
         void run("PUT", "/api/agent-defs", {
           name: agent.name,
@@ -220,9 +239,9 @@ export function AgentsPage({
       <Section
         foldId="agents-builtin"
         title="Workstation's own"
-        info="The profiles Workstation gives a conversation by what it is: Athena, a project's Lead (coordinator), and a worker. Copy one to change it: your file of the same name replaces it."
+        info="The agents Workstation comes with: Athena, a project's Lead (coordinator), and a worker. Copy one to change it: your file of the same name replaces it."
         count={builtin.length}
-        countLabel="profiles"
+        countLabel="agents"
       >
         {builtin.map((agent) => (
           <AgentRow

@@ -190,6 +190,19 @@ export function fromStored(json: Readonly<JsonObject>): WorkspaceState {
     model: stored.model ?? undefined,
     thinkingLevel: stored.thinkingLevel ?? undefined,
     profile: { ...DEFAULT_PROFILE, ...stored.profile },
+    // Until 2026-12-30 an agent was called a persona there.
+    ...(stored.proposals === undefined
+      ? {}
+      : {
+          proposals: stored.proposals.map((item) =>
+            (item.edit?.kind as string | undefined) === "persona"
+              ? ({
+                  ...item,
+                  edit: { ...item.edit, kind: "agent" },
+                } as Proposal)
+              : item,
+          ),
+        }),
   };
 }
 
@@ -261,7 +274,7 @@ export function compactionFor(
 /**
  * The profile a conversation runs as, from where it stands: the conversation above every project is Athena, a
  * project's coordinator is a coordinator, and one another agent started is a worker. Any other has none: it is the
- * plain agent, or the persona the owner picked with `#name`. What each profile is told and which tools it has is in
+ * plain agent, or the agent the owner picked with `#name`. What each profile is told and which tools it has is in
  * its file (src/profiles), not here.
  */
 export function profileOf(

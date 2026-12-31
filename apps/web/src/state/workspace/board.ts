@@ -6,9 +6,13 @@ import type {
   Workspace,
 } from "@workstation/protocol";
 import type { Status } from "@workstation/ui";
-import { type RunState, runState } from "@/state/conversations/run-state.ts";
+import {
+  isNews,
+  type RunState,
+  runState,
+} from "@/state/conversations/run-state.ts";
 
-type Column = "working" | "waiting" | "failed" | "new" | "done";
+type Column = "working" | "waiting" | "failed" | "done";
 
 /** The columns in the order work moves through them, each in the colour of its state. */
 export const COLUMNS: {
@@ -30,12 +34,6 @@ export const COLUMNS: {
     empty: "No questions for you.",
   },
   { id: "failed", title: "Failed", status: "failed", empty: "Nothing failed." },
-  {
-    id: "new",
-    title: "New result",
-    status: "new",
-    empty: "Every result is read.",
-  },
   { id: "done", title: "Done", status: "done", empty: "Nothing done yet." },
 ];
 
@@ -63,8 +61,6 @@ function columnOf(card: Card): Column {
       return "waiting";
     case "failed":
       return "failed";
-    case "unread":
-      return "new";
     default:
       return "done";
   }
@@ -102,7 +98,6 @@ export function boardOf(
     working: [],
     waiting: [],
     failed: [],
-    new: [],
     done: [],
   };
   for (const conversation of workspace.conversations) {
@@ -117,7 +112,7 @@ export function boardOf(
     const from = nameOf(conversation.workerOf ?? conversation.delegatedBy);
     const card: Card = {
       conversation,
-      state: runState(conversation, unread.has(conversation.id)),
+      state: runState(conversation, isNews(workspace, conversation, unread)),
       stopped: conversation.stopped === true,
       ...(projectId === undefined
         ? conversation.sectionId === undefined
@@ -133,7 +128,7 @@ export function boardOf(
   const since = (card: Card) =>
     card.state.kind === "working" ? (card.state.since ?? 0) : 0;
   board.working.sort((a, b) => since(a) - since(b));
-  for (const column of ["waiting", "failed", "new", "done"] as const)
+  for (const column of ["waiting", "failed", "done"] as const)
     board[column].sort(
       (a, b) => b.conversation.updatedAt - a.conversation.updatedAt,
     );

@@ -38,7 +38,7 @@ export function Athena({
   const now = Date.now();
   // Who looks at Home is here: she does not sleep.
   const presence = presenceOf(workspace, {
-    unread: useUnreadSet().has(coordinator),
+    unread: useUnreadSet(),
     visit: now,
     now,
   });

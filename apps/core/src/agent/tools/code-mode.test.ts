@@ -8,7 +8,7 @@ import { test } from "vitest";
 import { allItems, until } from "../../testing/helpers.ts";
 import { scriptedCore } from "../../testing/scripted-core.ts";
 
-test("Athena, a Lead, a conversation, a worker and a persona start with code mode", async () => {
+test("Athena, a Lead, a conversation, a worker and an agent of the owner's start with code mode", async () => {
   const s = await scriptedCore();
   try {
     const folder = join(s.core.data.root, "agents");

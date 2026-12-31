@@ -327,7 +327,7 @@ describe("projects, sections and conversations", () => {
 
   test("the coordinator has a name, look and instructions the owner can change", async () => {
     const current = await workspace();
-    // Her folder's copy (persona.md, operating.md) comes along with what Core keeps.
+    // Her folder's copy (role.md, operating.md) comes along with what Core keeps.
     assert.deepEqual(
       {
         name: current.profile.name,

@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
-import type {
-  AskQuestion,
-  GitHubItem,
-  QuestionInfo,
-  Workspace,
+import {
+  type AskQuestion,
+  type GitHubItem,
+  type InboxItem,
+  isForHome,
+  type QuestionInfo,
+  type Workspace,
 } from "@workstation/protocol";
 import { test } from "vitest";
 import type { Entry } from "@/features/pages/inbox/inbox-entries.ts";
@@ -60,6 +62,21 @@ test("a question comes before a pull request, and both before a result", () => {
   );
   assert.equal(lineOf(needs[0]).line, "Start with Garden");
   assert.equal(lineOf(undefined).line, "Nothing needs you now");
+});
+
+test("of what arrived, Home has what came to Athena or a Lead, and what asks or stopped", () => {
+  const shown = (
+    kind: InboxItem["kind"],
+    conversationId: number,
+    outcome?: InboxItem["outcome"],
+  ) => isForHome({ kind, conversationId, outcome }, space);
+  assert.equal(shown("schedule", 1), true);
+  assert.equal(shown("studio", 8), true);
+  assert.equal(shown("schedule", 20), false);
+  // A worker's report lands with its Lead, and is still the worker's.
+  assert.equal(shown("worker_report", 8, "answered"), false);
+  assert.equal(shown("worker_report", 8, "questions"), true);
+  assert.equal(shown("worker_report", 8, "stopped"), true);
 });
 
 test("a pull request waits for the person only once its checks are over, in a project of theirs", () => {

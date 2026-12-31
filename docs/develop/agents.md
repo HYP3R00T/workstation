@@ -13,7 +13,7 @@ What every agent in Workstation is made of. Athena, a project's coordinator, a w
 - **Instructions.** Text in layers, general before specific.
 - **Skill.** A folder with a `SKILL.md`. The prompt has one line per skill, and the agent reads the file when a task needs it. Claude Code runs it as a skill of its own.
 - **Tool.** Something the agent can call. Tools come in groups.
-- **Profile.** A Markdown file that says who the agent is and which tools it starts with.
+- **Agent file.** A Markdown file that says who the agent is and which tools it starts with. Those of Workstation's own agents are called profiles in the code.
 - **Conversation.** Where an agent runs. A conversation can start children, which report back to it.
 
 ## How an agent reaches the world
@@ -31,7 +31,7 @@ Nothing asks before a tool runs. A tool that is on is allowed, and the agent ask
 Durable puts these sections first: the folder's `AGENTS.md` and `CLAUDE.md`, the skills list, the agents list, and a note on tools that are off. Then come the instructions, built by `instructionLayers` in `apps/core/src/conversation/instructions/instruction-layers.ts`:
 
 1. **Base.** Workstation's own text, the same for everyone: what Workstation offers in one line per ability, how to work, and how to read a message. The longer text on each ability is the built-in skill `workstation`, read when needed.
-2. **Owner.** What to call them, and nothing else: how an agent talks and works is in its own instructions. What an older version kept there, traits and facts, is moved to Athena's `persona.md` (`old-texts.ts`).
+2. **Owner.** What to call them, and nothing else: how an agent talks and works is in its own instructions. What an older version kept there, traits and facts, is moved to Athena's `role.md` (`old-texts.ts`).
 3. **Profile.** Who the agent is, then the role it plays when it was started with one.
 4. **Place.** The project, its folders, where files go; then the project's, the section's and the conversation's own instructions.
 5. **State.** What changes while it runs: status, notes, Athena's briefing.
@@ -64,7 +64,7 @@ Mail comes through the owner's own connection to Gmail (`mail.ts`), with only it
 
 A run is left out while the schedule's last one works, or what it handed out does (`runs.ts`): a run keeps its conversation and when its answer ended. For an event the look then counts as not made, so what it found comes again. Run now runs all the same.
 
-A quiet schedule tells the owner only what it found (`quiet.ts`). Its prompt ends with a line that asks for only "Nothing new." when there is nothing, the same as in a specialist's look (`base/shared/nothing-new.ts`). Words were chosen over a tool, since they work the same on pi and on Claude Code and with every tool switched off. Nothing goes to the Inbox at the start. When the answer ends, those two words alone (`foundNothing`, one check for all of Core) make the run "nothing new", and the answer is marked `nothing`, which keeps the page from telling of it. Anything else, also an answer that is unclear, goes to the Inbox. An answer that waits for work it handed out does not count yet. A quiet schedule that cannot start is told of the first time, not the second. What a specialist of Athena's finds at a set time goes to Athena, so it is not in the Inbox, no alert and not unread, quiet or not (`isSpecialist`, `answer-news.ts`).
+A quiet schedule tells the owner only what it found (`quiet.ts`). Its prompt ends with a line that asks for only "Nothing new." when there is nothing, the same as in a run of an agent that works for Athena (`base/shared/nothing-new.ts`). Words were chosen over a tool, since they work the same on pi and on Claude Code and with every tool switched off. Nothing goes to the Inbox at the start. When the answer ends, those two words alone (`foundNothing`, one check for all of Core) make the run "nothing new", and the answer is marked `nothing`, which keeps the page from telling of it. Anything else, also an answer that is unclear, goes to the Inbox. An answer that waits for work it handed out does not count yet. A quiet schedule that cannot start is told of the first time, not the second. What an agent that works for Athena finds goes to her, so it is not in the Inbox, no alert and not unread, quiet or not (`onTeam`, in the protocol's `conversations.ts`).
 
 An event schedule can start itself, such as when its work writes into the folder it watches. One that ran ten times within half an hour is switched off, and the owner is told. The owner's own comments never count, because an agent comments as the owner.
 
@@ -113,6 +113,8 @@ The words are checked in code first (`conversation/learning/habit-checks.ts`). O
 
 The other programs' own variables for these folders count (`CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`). Only files of the known names are opened, and no links are followed, so sign-in files beside them stay closed. Nothing is copied or indexed: a search reads the files, newest first, for at most 20 seconds, and says how far back it came. Core keeps in memory only where things are: how a conversation began, where a chat is in an export, and when the owner last spoke in a conversation it read to the end. 600 MB in four programs take one to two seconds, and other work goes on meanwhile, as files are read a part at a time.
 
+`GET /api/used-folders` offers the folders of these conversations as projects, in setup and under New project (`folders.ts`). It goes by where they were held in the last 30 days, a worktree counting as its repository, and never by what was said. A folder that is no repository needs three conversations. Left out is what cannot be a project, is temporary or hidden, or belongs to a project already.
+
 `new` gives what is at least five seconds old, so that a line that another program is still writing is not passed over for a later one. A piece is measured as it is shown, and is never cut off, since what is missing from it would not come again.
 
 - **`list`**, **`search`** and **`read`** give places such as `codex:<id>:<line>`, with the time, the folder and who wrote it. A search looks in the owner's words alone unless `answers` is set.
@@ -134,6 +136,8 @@ Core looks at the folder before and after each tool that can change files (`writ
 Stop everything, in Activity's header and the palette, ends every answer, worker, background command, wait and open question at once (`conversation/runs/stop-all.ts`), and goes on until nothing has run for a moment. Work handed to a project is set aside first, so nobody is woken to hear that it stopped. Schedules stay, and so does a merge under way, because half a merge is worse than a whole one.
 
 ## Agent files
+
+An agent is one thing: a role (the text), its abilities (tools, skills, model) and, if it starts by itself, a schedule. The schedule is not in the file, where whoever writes the file could start work: it is one of the [schedules](#schedules), given with the owner's yes, and the agent works for Athena with it ([Who does what](athena-and-projects.md#who-does-what)).
 
 A Markdown file with frontmatter, in the format Claude Code reads. The body is the agent's instructions.
 
@@ -160,7 +164,7 @@ Files are looked for in the places below, then in `.claude/agents` and the agent
 
 ## Places
 
-Skills, personas (agent files), hooks, tools and MCP servers (`mcp`) are looked for in the same places, nearest first (`base/shared/places.ts`):
+Skills, agents, hooks, tools and MCP servers (`mcp`) are looked for in the same places, nearest first (`base/shared/places.ts`):
 
 1. `.agents/<kind>` in the project's folder and its parents up to the repository's root. In a studio's folder its own `<kind>` folder counts as well, whether or not the studio is on: a studio that is on and names the folder in `studio.json` brings it to every project.
 2. `<kind>` in the owner's folder, for every project.
@@ -178,7 +182,7 @@ A file in `tools/` is a tool: a few fields, its inputs and a script in bash, nod
 - **It can do what an agent's shell can**: it runs inside the same fence, in the conversation's folder, with the project's secrets by name. Its results are masked and cut as any tool's.
 - **A project's own tools are only in that project.** One with the name of the owner's takes its place there, once agreed to. A name of Workstation's own cannot be taken.
 
-The `make` tool writes, tests, moves and deletes skills, personas and tools (`conversation/abilities/making.ts`). A skill or persona is words and counts at once. The built-in skill `workstation` tells an agent which kind fits a wish.
+The `make` tool writes, tests, moves and deletes skills, agents and tools (`conversation/abilities/making.ts`). A skill or an agent is words and counts at once. The built-in skill `workstation` tells an agent which kind fits a wish.
 
 ### Tools of several steps
 

@@ -34,7 +34,7 @@ const of = (
   space: Workspace,
   visit: number | undefined = now - HOUR,
   unread = false,
-) => presenceOf(space, { unread, visit, now });
+) => presenceOf(space, { unread: new Set(unread ? [1] : []), visit, now });
 
 test("it is awake within a day of a visit and asleep after, and says how long", () => {
   assert.equal(of(workspace({})).mood, "calm");
@@ -48,7 +48,8 @@ test("it is awake within a day of a visit and asleep after, and says how long", 
 test("without a visit in this browser, its last message counts", () => {
   const space = (updatedAt: number) => workspace({ updatedAt });
   const mood = (updatedAt: number) =>
-    presenceOf(space(updatedAt), { unread: false, visit: undefined, now }).mood;
+    presenceOf(space(updatedAt), { unread: new Set(), visit: undefined, now })
+      .mood;
   assert.equal(mood(now - HOUR), "calm");
   assert.equal(mood(now - 30 * HOUR), "asleep");
 });
@@ -61,6 +62,18 @@ test("news keeps it awake, however long ago the visit was", () => {
   );
   assert.equal(of(workspace({ failure: "model_error" }), long).mood, "failed");
   assert.equal(of(workspace({}), long, true).mood, "pleased");
+});
+
+test("a question it asked for a worker, and work it handed out, show while it is free", () => {
+  const asked = { conversationId: 1, detached: true, state: "pending" };
+  assert.equal(
+    of(workspace({}, { questions: [asked] } as never)).mood,
+    "asking",
+  );
+  assert.equal(
+    of(workspace({ helpers: [{ id: "a", title: "Look", since: 1 }] })).line,
+    "Working",
+  );
 });
 
 test("at work it says the step, and each step is another one", () => {

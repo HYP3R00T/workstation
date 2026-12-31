@@ -64,7 +64,11 @@ export function ProjectPage({
       <PageHeader
         trail={[
           <>
-            <ProjectIcon icon={project.icon} color={project.color} />
+            <ProjectIcon
+              icon={project.icon}
+              color={project.color}
+              project={project.id}
+            />
             {project.name}
           </>,
         ]}

@@ -74,6 +74,12 @@ export class OtherPrograms {
       .map(({ program }) => program);
   }
 
+  /** Where the conversations since a moment were held, and when each was last gone on with. */
+  places(since: number): Promise<Pick<Talk, "folder" | "changedAt">[]> {
+    const programs = this.#readers.map(({ program }) => program);
+    return this.#talks({ programs, since });
+  }
+
   async #talks({ programs, folder, since = 0, until }: Wish): Promise<Talk[]> {
     const all = await Promise.all(
       this.#readers

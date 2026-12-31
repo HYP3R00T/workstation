@@ -3,7 +3,6 @@
 import type { Schedule, Workspace } from "@workstation/protocol";
 import {
   Button,
-  cn,
   Empty,
   EmptyContent,
   EmptyDescription,
@@ -24,7 +23,7 @@ import { usePreviews } from "./ProjectBoard.tsx";
 
 const RESULTS = 5;
 
-/** The newest finished conversations, unread first in green, each with the start of its last answer. */
+/** The newest finished conversations, each with the start of its last answer. */
 export function LatestResults(props: ComponentProps<typeof ResultsList>) {
   return (
     <Block title="Latest results">
@@ -45,7 +44,7 @@ export function ResultsList({
   onOpen: (id: number) => void;
   onNew: (() => void) | undefined;
 }) {
-  const recent = [...board.new, ...board.done]
+  const recent = board.done
     .filter((card) => card.conversation.coordinatorOf === undefined)
     .sort((a, b) => b.conversation.updatedAt - a.conversation.updatedAt)
     .slice(0, RESULTS);
@@ -74,12 +73,7 @@ export function ResultsList({
     <ul className="flex flex-col gap-1.5">
       {recent.map((card) => {
         const item = card.conversation;
-        const status: Status =
-          card.state.kind === "unread"
-            ? "new"
-            : card.stopped
-              ? "stopped"
-              : "done";
+        const status: Status = card.stopped ? "stopped" : "done";
         return (
           <li key={item.id}>
             <button
@@ -95,12 +89,7 @@ export function ResultsList({
               />
               <span className="flex min-w-0 flex-1 flex-col gap-1">
                 <span className="flex items-start gap-2">
-                  <span
-                    className={cn(
-                      "min-w-0 flex-1 truncate",
-                      status === "new" ? "font-semibold" : "font-medium",
-                    )}
-                  >
+                  <span className="min-w-0 flex-1 truncate font-medium">
                     {item.title}
                   </span>
                   <span className="shrink-0 text-xs text-muted-foreground tabular-nums">

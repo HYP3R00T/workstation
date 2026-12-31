@@ -1,5 +1,5 @@
 // Under Athena on Home: every project with what goes on in it, when it was last used and its studio, then
-// Athena's specialists and the conversations outside every project.
+// the agents that work for Athena and the conversations outside every project.
 import type {
   ConversationInfo,
   Project,
@@ -29,10 +29,10 @@ import type {
   Actions,
   Entry,
 } from "@/features/conversation/conversation-list/list-types.ts";
-import { RunStateIcon } from "@/features/conversation/conversation-list/RunStateMark.tsx";
+import { RunStateDot } from "@/features/conversation/conversation-list/RunStateMark.tsx";
 import { ago } from "@/lib/ago.ts";
 import { useNow } from "@/lib/use-now.ts";
-import { runState } from "@/state/conversations/run-state.ts";
+import { markState } from "@/state/conversations/run-state.ts";
 import { threadButton } from "@/state/conversations/threads-ahead.ts";
 import { asksBehind, openStudioIn } from "@/state/window/tabs.ts";
 import {
@@ -57,7 +57,7 @@ export function Projects({ workspace }: { workspace: Workspace }) {
   const loose = looseTalks(workspace)
     .filter((item) => item.archived !== true && item.sideOf === undefined)
     .sort((a, b) => b.updatedAt - a.updatedAt);
-  const specialists = team(workspace);
+  const members = team(workspace);
   const shown = all ? loose : loose.slice(0, MOST);
   return (
     <div className="mx-auto w-full max-w-3xl px-5 pb-8">
@@ -85,13 +85,13 @@ export function Projects({ workspace }: { workspace: Workspace }) {
           />
         ))}
       </ul>
-      {specialists.length === 0 ? null : (
+      {members.length === 0 ? null : (
         <>
           <h2 className="mt-5 mb-1 flex min-h-8 items-center pl-3 text-sm font-medium text-muted-foreground">
             Team
           </h2>
           <ul>
-            {specialists.map((item) => (
+            {members.map((item) => (
               <TalkRow
                 key={item.id}
                 talk={item}
@@ -166,6 +166,7 @@ function ProjectRow({
         <ProjectIcon
           icon={project.icon}
           color={project.color}
+          project={project.id}
           className="size-4"
         />
       }
@@ -227,7 +228,7 @@ function TalkRow({
   actions: Actions;
   now: number;
 }) {
-  const state = runState(talk, actions.unread.has(talk.id));
+  const state = markState(workspace, talk, actions.unread);
   return (
     <HomeRow
       icon={
@@ -238,11 +239,9 @@ function TalkRow({
         )
       }
       name={talk.title}
-      state={
-        state.kind === "idle" ? null : <RunStateIcon state={state} named />
-      }
+      state={<RunStateDot state={state} />}
       at={ago(talk.updatedAt, now)}
-      menu={conversationMenu(talk, workspace, actions, false)}
+      menu={conversationMenu(talk, workspace, actions)}
       onOpen={(behind) => actions.open(talk.id, behind)}
       ahead={talk.id}
     />

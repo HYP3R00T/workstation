@@ -30,6 +30,77 @@ export const ProjectRepositories = z.object({
 });
 export type ProjectRepositories = z.infer<typeof ProjectRepositories>;
 
+/**
+ * `GET /api/git/branch?conversation=` or `?project=`: what is checked out in the folder a conversation works in, or a new
+ * one of the project would. All absent without a project or a repository; `commit`, shortened, stands for a branch on a
+ * detached HEAD.
+ */
+export const CurrentBranch = z.object({
+  folder: z.string().optional(),
+  branch: z.string().optional(),
+  commit: z.string().optional(),
+});
+export type CurrentBranch = z.infer<typeof CurrentBranch>;
+
+/**
+ * `GET /api/git/branch/work`, asked like the one above: what is not committed there, and how far the branch is from its
+ * upstream. `branch` says which one was read; empty without a project or a repository.
+ */
+export const BranchWork = RepositorySummary.pick({
+  branch: true,
+  upstream: true,
+  ahead: true,
+  behind: true,
+  changes: true,
+}).partial();
+export type BranchWork = z.infer<typeof BranchWork>;
+
+export const ListedBranch = z.object({
+  /** Its whole name in git, which says whether it is a remote's: `refs/heads/dev`. */
+  ref: z.string(),
+  name: z.string(),
+  /** Its last commit, in milliseconds since the epoch. */
+  at: z.number(),
+  /** The folder of another worktree that has it checked out: it cannot be switched to elsewhere. */
+  openIn: z.string().optional(),
+});
+export type ListedBranch = z.infer<typeof ListedBranch>;
+
+/** `GET /api/git/branches`, asked like `GET /api/git/branch`: the repository's worktrees and branches, newest first. */
+export const Branches = z.object({
+  worktrees: z.array(
+    z.object({
+      path: z.string(),
+      /** Absent on a detached HEAD, where `commit` stands for it. */
+      branch: z.string().optional(),
+      commit: z.string().optional(),
+      /** The one that was asked about. */
+      here: z.boolean().optional(),
+      /** The conversation that works there. */
+      conversation: z.number().int().optional(),
+    }),
+  ),
+  local: z.array(ListedBranch),
+  /** Those of remotes, as last fetched, without a local branch of that name. */
+  remote: z.array(ListedBranch),
+  /** The branch changes something, so there is something to review. */
+  changes: z.boolean(),
+});
+export type Branches = z.infer<typeof Branches>;
+
+/**
+ * `POST /api/git/switch`: checks out a branch of that list where a conversation, or a new one of the project, works.
+ * 409 with the reason when git cannot without losing something. 423 while an agent works there: `anyway` says that the
+ * owner wants it all the same.
+ */
+export const SwitchBranch = z.object({
+  conversation: z.number().int().optional(),
+  project: z.string().optional(),
+  ref: z.string().min(1).max(1000),
+  anyway: z.boolean().optional(),
+});
+export type SwitchBranch = z.infer<typeof SwitchBranch>;
+
 export const BranchFile = z.object({
   /** From the top of the repository. */
   path: z.string(),
@@ -97,8 +168,20 @@ export const GitHubItem = z.object({
   review: z.enum(["review", "changes", "approved"]).optional(),
   /** The project whose folder is this repository. */
   projectId: z.string().optional(),
+  /** The branch a pull request comes from, and the repository that has it: a fork, or the same one. */
+  from: z.object({ repository: z.string(), branch: z.string() }).optional(),
 });
 export type GitHubItem = z.infer<typeof GitHubItem>;
+
+/**
+ * `GET /api/git/branch/pull`, asked like `GET /api/git/branch`: the open pull request the owner wrote from the branch
+ * checked out there. Absent when there is none, and when GitHub cannot be asked.
+ */
+export const BranchPull = z.object({
+  branch: z.string().optional(),
+  pull: GitHubItem.optional(),
+});
+export type BranchPull = z.infer<typeof BranchPull>;
 
 /**
  * `GET /api/github/pulls` and `GET /api/github/issues`: open pull requests the owner wrote, open issues assigned to

@@ -1,5 +1,5 @@
 // Until 2026-12-25 Preferences had a page of traits and facts and a text of instructions, both for every agent. What was
-// saved there goes to the coordinator's persona.md once, as sections (coordinators/coordinator-profile.ts, takeOldTexts); the
+// saved there goes to the coordinator's role.md once, as sections (coordinators/coordinator-profile.ts, takeOldTexts); the
 // owner's name stays a setting.
 import type { InstructionSection } from "@workstation/protocol";
 import type { WorkspaceState } from "../workspace/workspace.ts";
@@ -42,7 +42,7 @@ const TRAITS: Record<string, Record<string, string>> = {
   emoji: { more: "Use emoji now and then.", less: "Never use emoji." },
 };
 
-/** What is still saved from then, as sections of the persona. */
+/** What is still saved from then, as sections of her role. */
 export function oldTexts(state: WorkspaceState): InstructionSection[] {
   const { instructions = "", personalization = {} } = state as Old;
   const { style = "", traits = {}, occupation, about = "" } = personalization;

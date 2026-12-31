@@ -71,7 +71,7 @@ test("a worker and a Lead that report are quiet, unless the owner wrote to them"
   assert.equal(reports({}, byAgent, 1), false);
 });
 
-test("what a specialist finds at a set time goes to Athena, and what others find to the owner", () => {
+test("what the schedule of an agent on her team finds goes to Athena, and what others find to the owner", () => {
   const bySchedule = { by: "schedule", at: 0 } as const;
   assert.equal(reports({ delegatedBy: 1, agent: "mail" }, bySchedule, 1), true);
   assert.equal(reports({ delegatedBy: 1 }, bySchedule, 1), false);

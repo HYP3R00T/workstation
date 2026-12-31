@@ -1,4 +1,5 @@
-// A conversation's run state as the app shows it everywhere: its StatusIcon and, while it works, a running timer.
+// A conversation's run state as the app shows it everywhere: its dot in lists, its StatusIcon where the mark has to say
+// more, and a running timer while it works.
 import { Hint, STATUS, StatusIcon } from "@workstation/ui";
 import { useEffect, useState } from "react";
 import {
@@ -22,6 +23,16 @@ function useNow(on: boolean): number {
   return now;
 }
 
+/** The dot at the right end of a conversation's row. A failure keeps its icon, and nothing marks one that is done. */
+export function RunStateDot({ state }: { state: RunState }) {
+  if (state.kind === "idle") return null;
+  return state.kind === "failed" ? (
+    <RunStateIcon state={state} named />
+  ) : (
+    <StatusIcon status={statusOf(state.kind)} dot />
+  );
+}
+
 /** The status icon of a run state, named for screen readers, and on hover where nothing beside it names it. */
 export function RunStateIcon({
   state,
@@ -38,9 +49,7 @@ export function RunStateIcon({
   const label =
     state.kind === "failed"
       ? `Failed: ${failureText(state.reason)}`
-      : status === "new"
-        ? "Finished, not opened yet"
-        : STATUS[status].label;
+      : STATUS[status].label;
   return (
     <Hint
       label={named || status === "done" ? undefined : label}
@@ -56,5 +65,5 @@ export function RunStateTimer({ state }: { state: RunState }) {
   const on = state.kind === "working" && state.since !== undefined;
   const now = useNow(on);
   if (state.kind !== "working" || state.since === undefined) return null;
-  return <span className="text-info">{elapsed(now - state.since)}</span>;
+  return <span>{elapsed(now - state.since)}</span>;
 }

@@ -62,12 +62,12 @@ export function briefing(
       title: string;
       answer: StudioAnswer;
     }[];
-    /** Athena's specialists (workers/specialists.ts). */
-    specialists?: readonly {
+    /** The agents that work for Athena (workers/team.ts). */
+    team?: readonly {
       id: number;
       name: string;
-      /** When it looks by itself, and last did. */
-      looks?: string | undefined;
+      /** When its schedule starts it, and last did. */
+      starts?: string | undefined;
       last?: number | undefined;
     }[];
     /** The owner's tasks and parked ideas, for Athena. */
@@ -118,12 +118,12 @@ export function briefing(
       return `- ${project.name} [${project.id}]: ${state}.${folder}${status}`;
     });
 
-  if ((options.specialists ?? []).length > 0)
+  if ((options.team ?? []).length > 0)
     lines.push(
-      "Your specialists (admin_delegate, agent):",
-      ...(options.specialists ?? []).map(
-        ({ id, name, looks, last }) =>
-          `- ${name} [conversation:${id}]${looks === undefined ? "" : `: looks ${oneLine(looks, 60)}${last === undefined ? "" : `, last ${age(last, now)} ago`}`}`,
+      "Agents that work for you (admin_delegate, agent):",
+      ...(options.team ?? []).map(
+        ({ id, name, starts, last }) =>
+          `- ${name} [conversation:${id}]${starts === undefined ? "" : `: starts ${oneLine(starts, 60)}${last === undefined ? "" : `, last ${age(last, now)} ago`}`}`,
       ),
     );
 

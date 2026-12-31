@@ -11,7 +11,7 @@ order: 2
 | **Athena** | Everything, above all projects | Anything: what to do next, why something fails, reminders, ideas, new projects |
 | **A Lead** | One project | Any work in that project |
 | **A worker** | One task | More detail on the task it is doing |
-| **A specialist** | One area, such as mail and calendar | What it saw there. Only if you have one |
+| **Your own agents** | One area each, such as mail and calendar | What they saw there. Only if you have any |
 
 Athena and the Leads hand work on and never wait for it, so they always have time for you. Each worker has a conversation of its own. You can open it, read along and write in it.
 
@@ -26,15 +26,15 @@ You do not have to choose. Tell Athena anything and it goes to the right place. 
 
 Too much or too little of it? Tell her, and she keeps to that.
 
-## A team of specialists
+## A team of agents
 
-Some things need somebody who looks every day and remembers what was there yesterday. For those Athena can start a specialist: an agent with one area, a name and times at which it looks. It reports to her, and she tells you what matters. When it finds nothing, you hear nothing. It reaches only what it was given: one that watches your mail can be allowed to search it and not to send.
+Some things need somebody who looks every day and remembers what was there yesterday. For those one of your [agents](../build/agents.md) can work for Athena: it has a name, one area and a schedule. It reports to her, and she tells you what matters. When it finds nothing, you hear nothing. It reaches only what it was given: one that watches your mail can be allowed to search it and not to send.
 
 > I keep missing things in my mail. Can you do something about that?
 
-She suggests one herself when the same thing keeps coming back and nobody looks after it. A card shows what it watches, when it looks and what it may use, and it starts with your yes. You find it under **Team**, on Home and in the list of conversations, and can write to it yourself. To end it, tell her, or archive its conversation: then it no longer looks. What it said is kept.
+She suggests one herself when the same thing keeps coming back and nobody looks after it. A card shows what it watches, when it starts and what it may use, and it starts with your yes. You can also give an agent a schedule yourself, under **Preferences, Agents**. You find it under **Team**, on Home and in the list of conversations, and can write to it. To end it, tell her, or archive its conversation: then its schedule is off. What it said is kept.
 
-Each has only what its area needs, also [skills, tools and connections of its own](../build/agents.md#what-only-this-agent-has). Every look uses some of your plan, so a few good ones do better than many.
+Each has only what its area needs, also [skills, tools and connections of its own](../build/agents.md#what-only-this-agent-has). Every run uses some of your plan, so a few good ones do better than many.
 
 ## What they know
 

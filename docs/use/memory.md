@@ -35,7 +35,7 @@ You can ask an agent what you decided in Codex, or have Athena learn how you wor
 
 > Read what I said to Codex and Claude Code, and learn how I like to work.
 
-Athena keeps few things of it, tells you what she learned, and you tell her what is wrong. When it is a lot, or should go on, she suggests a [specialist](athena.md#a-team-of-specialists) that reads it.
+Athena keeps few things of it, tells you what she learned, and you tell her what is wrong. When it is a lot, or should go on, she suggests an [agent with a schedule](athena.md#a-team-of-agents) that reads it.
 
 They only read, and keys are hidden from them. What a tool printed is left out, and so are conversations that Workstation or a script started. In a project that runs in a sandbox, agents cannot do this.
 

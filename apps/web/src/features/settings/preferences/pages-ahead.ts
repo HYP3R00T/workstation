@@ -19,7 +19,7 @@ const READS: Partial<Record<PreferenceTab, readonly string[]>> = {
     "/api/saved-prompts",
   ],
   plugins: ["/api/plugins"],
-  agentdefs: ["/api/agent-defs"],
+  agentdefs: ["/api/agent-defs", "/api/schedules"],
   skills: ["/api/skills"],
   tools: [
     "/api/tools",

@@ -1,5 +1,5 @@
-// A project's board: its conversations in five columns by what each is doing now (working, waiting on you, failed, a
-// new result, done), each in its state's colour, moving as the work changes. A card opens its conversation; a waiting
+// A project's board: its conversations in four columns by what each is doing now (working, waiting on you, failed,
+// done), each in its state's colour, moving as the work changes. A card opens its conversation; a waiting
 // one offers Answer, and a failed one Retry, or Done to leave it. Empty columns stay narrow so the busy ones get the room.
 
 import type { Page } from "@workstation/protocol";
@@ -16,6 +16,7 @@ import { RotateCwIcon, SquareIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   failureText,
+  RunStateDot,
   RunStateIcon,
   RunStateTimer,
 } from "@/features/conversation/conversation-list/RunStateMark.tsx";
@@ -31,7 +32,7 @@ import {
 } from "@/state/workspace/board.ts";
 import { markInboxRead } from "@/state/workspace/inbox.ts";
 
-/** The board's five columns for one project. */
+/** The board's four columns for one project. */
 export function ProjectBoard({
   board,
   now,
@@ -41,7 +42,7 @@ export function ProjectBoard({
   now: number;
   onOpen: (id: number) => void;
 }) {
-  const previews = usePreviews([...board.waiting, ...board.new]);
+  const previews = usePreviews(board.waiting);
   return (
     <div
       className="grid min-w-0 items-start gap-3 overflow-x-auto pb-1"
@@ -109,7 +110,7 @@ export function ProjectBoard({
 }
 
 /**
- * For waiting cards their question, and for new results the start of their answer, read from each conversation's
+ * For waiting cards their question, and for finished ones the start of their answer, read from each conversation's
  * newest messages. Read again when a card's conversation changes.
  */
 export function usePreviews(cards: readonly Card[]): Map<number, string> {
@@ -202,7 +203,9 @@ export function BoardCard({
               aria-label="Stopped"
               className="mx-0.5 size-3 fill-current"
             />
-          ) : idle ? null : (
+          ) : idle ? null : state.kind === "unread" ? (
+            <RunStateDot state={state} />
+          ) : (
             <RunStateIcon state={state} named={state.kind === "failed"} />
           )}
           {state.kind === "working"

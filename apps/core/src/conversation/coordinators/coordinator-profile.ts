@@ -1,4 +1,4 @@
-// Who the coordinators are and how they work: Athena's persona and operating files and each Lead's lead.md, kept in line
+// Who the coordinators are and how they work: Athena's role and operating files and each Lead's lead.md, kept in line
 // with Core's copy (../coordinator-files.ts reads and writes the files).
 import { realpath, rm } from "node:fs/promises";
 import { dirname, isAbsolute } from "node:path";
@@ -22,9 +22,9 @@ import {
   type FileEdit,
   leadFile,
   operatingClashed,
-  parsePersona,
+  parseRole,
   readText,
-  renderPersona,
+  renderRole,
   resetOperating,
   settleOperating,
   writeText,
@@ -49,7 +49,7 @@ function withProfile(
 export class CoordinatorProfiles extends HostPart {
   /**
    * Changes the coordinator's name, look or instructions; it uses them from its next answer. Her name and instructions
-   * are persona.md and how she works is operating.md, in her folder: this writes them.
+   * are role.md and how she works is operating.md, in her folder: this writes them.
    */
   async updateCoordinator(
     patch: UpdateCoordinator,
@@ -86,10 +86,7 @@ export class CoordinatorProfiles extends HostPart {
         patch.instructions !== undefined ||
         patch.sections !== undefined
       )
-        await writeText(
-          coordinatorFile(root, "persona"),
-          renderPersona(profile),
-        );
+        await writeText(coordinatorFile(root, "role"), renderRole(profile));
       if (patch.resetOperating === true) await resetOperating(root);
       else if (patch.operating !== undefined)
         await writeText(
@@ -106,7 +103,7 @@ export class CoordinatorProfiles extends HostPart {
   }
 
   /**
-   * Changes one of the coordinator's own files: `persona`, `operating` or `topics/<name>.md`, whole or one passage.
+   * Changes one of the coordinator's own files: `role`, `operating` or `topics/<name>.md`, whole or one passage.
    * Returns the file's path. Her prompt has the change from her next answer.
    */
   async editCoordinatorFile(file: string, edit: FileEdit): Promise<string> {
@@ -117,7 +114,7 @@ export class CoordinatorProfiles extends HostPart {
     if (path === undefined)
       throw new WorkspaceError(
         400,
-        'Name "persona", "operating" or "topics/<name>.md"; notes change with admin_self (remember and forget).',
+        'Name "role", "operating" or "topics/<name>.md"; notes change with admin_self (remember and forget).',
       );
     await ensureCoordinatorFolder(root, { profile: this.store.state.profile });
     await editText(path, (text) => {
@@ -183,13 +180,13 @@ export class CoordinatorProfiles extends HostPart {
     )
       throw new WorkspaceError(
         400,
-        'No such file. Name "notes", "persona", "operating" or "topics/<name>.md", or give the full path of a project\'s notes.md or lead.md in the owner\'s folder.',
+        'No such file. Name "notes", "role", "operating" or "topics/<name>.md", or give the full path of a project\'s notes.md or lead.md in the owner\'s folder.',
       );
     return path;
   }
 
   /**
-   * Puts what was once written for every agent on pages that are gone into the coordinator's persona, where the owner
+   * Puts what was once written for every agent on pages that are gone into the coordinator's role.md, where the owner
    * finds it and can change it by asking. It stays where it was until it is in the file.
    */
   async takeOldTexts(): Promise<void> {
@@ -203,10 +200,10 @@ export class CoordinatorProfiles extends HostPart {
     if (missing.length > 0)
       await this.updateCoordinator({ sections: [...have, ...missing] });
     if (this.env.workstationFolder !== undefined) {
-      const persona = await readText(
-        coordinatorFile(this.store.root(), "persona"),
+      const role = await readText(
+        coordinatorFile(this.store.root(), "role"),
       ).catch(() => undefined);
-      if (!old.every(({ text }) => persona?.includes(text))) return;
+      if (!old.every(({ text }) => role?.includes(text))) return;
     }
     await this.store.update(async (state) => withoutOldTexts(state));
   }
@@ -229,7 +226,7 @@ export class CoordinatorProfiles extends HostPart {
 
   /**
    * Brings Core's copy of the coordinator in line with her folder, which anyone may have edited: makes the folder the
-   * first time (from what Core kept before) and reads persona.md and operating.md.
+   * first time (from what Core kept before) and reads role.md and operating.md.
    */
   async syncCoordinator(): Promise<void> {
     if (this.env.workstationFolder === undefined) return;
@@ -238,15 +235,15 @@ export class CoordinatorProfiles extends HostPart {
       await ensureCoordinatorFolder(root, {
         profile: this.store.state.profile,
       });
-      const persona = await readText(coordinatorFile(root, "persona"));
+      const role = await readText(coordinatorFile(root, "role"));
       const operating = await readText(coordinatorFile(root, "operating"));
       setOperating(operating);
       const clashed = await operatingClashed(root);
       await this.store.update(async (state) => {
         const parsed =
-          persona === undefined
+          role === undefined
             ? undefined
-            : parsePersona(persona, state.profile.sections ?? []);
+            : parseRole(role, state.profile.sections ?? []);
         const next: CoordinatorProfile = {
           ...state.profile,
           folder: coordinatorFolder(root),

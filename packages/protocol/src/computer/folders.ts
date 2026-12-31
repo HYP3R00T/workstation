@@ -21,6 +21,17 @@ export const FolderListing = z.object({
 
 export type FolderListing = z.infer<typeof FolderListing>;
 
+/** `GET /api/used-folders`: where the owner lately worked with other programs, such as Claude Code, and no project is yet. */
+export const UsedFolder = z.object({
+  path: z.string(),
+  name: z.string(),
+  lastAt: z.number(),
+  /** As in a listing. */
+  starts: z.boolean().optional(),
+});
+
+export type UsedFolder = z.infer<typeof UsedFolder>;
+
 /** What a yes to such a place means, on a card and where the owner adds it to a project. */
 export const STARTS_PROGRAMS =
   "What is changed here can start programs outside Workstation's fence.";

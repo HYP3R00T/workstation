@@ -1,6 +1,7 @@
 // The scheduler on the running conversations: where a due prompt goes, where an event rule looks, and who hears that a
 // schedule keeps failing.
 import { randomUUID } from "node:crypto";
+import { onTeam } from "@workstation/protocol";
 import {
   createLook,
   Scheduler,
@@ -9,7 +10,6 @@ import {
 } from "../agent/builtins/kernel.ts";
 import type { Logger } from "../base/logging/logger.ts";
 import type { ConversationHost } from "../conversation/host.ts";
-import { isSpecialist } from "../conversation/usage/answer-news.ts";
 import { room } from "../safety/fence/room.ts";
 
 export function openScheduler(
@@ -22,7 +22,7 @@ export function openScheduler(
     const conversation = opened.store.find(id);
     return (
       conversation !== undefined &&
-      isSpecialist(conversation, opened.store.coordinatorId)
+      onTeam(conversation, opened.store.coordinatorId)
     );
   };
   const waits = (id: number, { at }: { at: number }) =>

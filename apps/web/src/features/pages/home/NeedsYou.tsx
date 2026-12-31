@@ -125,6 +125,7 @@ function NeedRow({
             <ProjectIcon
               icon={project.icon}
               color={project.color}
+              project={project.id}
               className="size-4"
             />
           )}

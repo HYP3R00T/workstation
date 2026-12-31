@@ -79,7 +79,11 @@ export function ChatHeader({
         <CoordinatorFace workspace={conversation.workspace} />
       ) : place.project !== undefined && !beside ? (
         <span className="flex shrink-0 [&_svg]:size-4">
-          <ProjectIcon icon={place.project.icon} color={place.project.color} />
+          <ProjectIcon
+            icon={place.project.icon}
+            color={place.project.color}
+            project={place.project.id}
+          />
         </span>
       ) : (
         <MessageSquareIcon className="size-4 shrink-0 text-muted-foreground" />

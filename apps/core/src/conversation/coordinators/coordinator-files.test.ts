@@ -30,22 +30,22 @@ import {
   ensureCoordinatorFolder,
   hashOf,
   operatingClashed,
-  parsePersona,
-  renderPersona,
+  parseRole,
+  renderRole,
   writeText,
 } from "./coordinator-files.ts";
 
-test("persona.md round-trips her name, instructions and sections", () => {
+test("role.md round-trips her name, instructions and sections", () => {
   const profile = {
     name: "Athena",
     instructions: "Be brief.",
     sections: [{ id: "p1", title: "Projects", text: "Workstation first." }],
   };
-  const text = renderPersona(profile);
+  const text = renderRole(profile);
   assert.match(text, /^---\nname: Athena\n---/);
-  assert.deepEqual(parsePersona(text, profile.sections), profile);
+  assert.deepEqual(parseRole(text, profile.sections), profile);
   // A new heading becomes a section; text before the first heading is general.
-  const edited = parsePersona(
+  const edited = parseRole(
     `---\nname: Nova\n---\nHello.\n\n## Instructions\nBe brief.\n\n## Tone\nWarm.\n`,
   );
   assert.equal(edited.name, "Nova");
@@ -57,7 +57,7 @@ test("persona.md round-trips her name, instructions and sections", () => {
 
 test("only her own files can be edited, and a passage must be there once", () => {
   const root = "/w";
-  assert.equal(editablePath(root, "persona"), "/w/coordinator/persona.md");
+  assert.equal(editablePath(root, "role"), "/w/coordinator/role.md");
   assert.equal(
     editablePath(root, "topics/git.md"),
     "/w/coordinator/topics/git.md",
@@ -91,7 +91,7 @@ test("the folder is made once, never overwritten, and is no git repository of it
     };
     await ensureCoordinatorFolder(root, { profile });
     assert.match(
-      await readFile(coordinatorFile(root, "persona"), "utf8"),
+      await readFile(coordinatorFile(root, "role"), "utf8"),
       /## Instructions\n\nPrefer bullets\./,
     );
     assert.equal(
@@ -100,17 +100,35 @@ test("the folder is made once, never overwritten, and is no git repository of it
     );
     assert.equal(coordinatorFolder(root), join(root, "coordinator"));
     await writeFile(
-      coordinatorFile(root, "persona"),
+      coordinatorFile(root, "role"),
       "---\nname: Athena\n---\nMine.\n",
     );
     await ensureCoordinatorFolder(root, {
       profile: { ...profile, instructions: "Other." },
     });
     assert.equal(
-      await readFile(coordinatorFile(root, "persona"), "utf8"),
+      await readFile(coordinatorFile(root, "role"), "utf8"),
       "---\nname: Athena\n---\nMine.\n",
     );
     assert.equal(existsSync(join(coordinatorFolder(root), ".git")), false);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("a persona.md from before is her role.md now, with what it said", async () => {
+  const root = await mkdtemp(join(tmpdir(), "ws-coordinator-"));
+  try {
+    const mine = "---\nname: Juno\n---\nMine.\n";
+    const old = join(coordinatorFolder(root), "persona.md");
+    await mkdir(coordinatorFolder(root), { recursive: true });
+    await writeFile(old, mine);
+    await ensureCoordinatorFolder(root, {
+      profile: { name: "Athena", avatar: "Briar", color: "default" },
+    });
+    assert.equal(await readFile(coordinatorFile(root, "role"), "utf8"), mine);
+    assert.equal(existsSync(old), false);
+    assert.equal(editablePath(root, "persona"), coordinatorFile(root, "role"));
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -228,18 +246,18 @@ test("she reads her files before each answer, edits them herself, and a Lead rea
         )
       ).body;
 
-    // The page's fields write persona.md.
+    // The page's fields write role.md.
     await s.request("PATCH", "/api/coordinator", {
       instructions: "Answer in haiku.",
     });
     assert.match(
-      await readFile(coordinatorFile(root, "persona"), "utf8"),
+      await readFile(coordinatorFile(root, "role"), "utf8"),
       /Answer in haiku\./,
     );
 
     // An edit in an editor applies from her next answer.
     await writeFile(
-      coordinatorFile(root, "persona"),
+      coordinatorFile(root, "role"),
       "---\nname: Nova\n---\n\n## Instructions\n\nAnswer in limericks.\n",
     );
     await s.tool(athena, "admin_list", { kind: "projects" });
@@ -321,7 +339,7 @@ test("she reads her files before each answer, edits them herself, and a Lead rea
     );
     const refused = await s.tool(lead.id, "admin_self", {
       action: "update",
-      file: "persona",
+      file: "role",
       write: "x",
     });
     assert.equal(refused.isError, true);

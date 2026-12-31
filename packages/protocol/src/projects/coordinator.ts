@@ -22,7 +22,7 @@ export const CoordinatorProfile = z.object({
   instructions: z.string().optional(),
   /** Sections the owner added, in order. */
   sections: z.array(InstructionSection).optional(),
-  /** Her folder (`coordinator/` in the Workstation folder), where persona.md, operating.md, notes.md and topics/ live. */
+  /** Her folder (`coordinator/` in the Workstation folder), where role.md, operating.md, notes.md and topics/ live. */
   folder: z.string().optional(),
   /** operating.md as it is now: how she works, frontmatter and all. */
   operating: z.string().optional(),

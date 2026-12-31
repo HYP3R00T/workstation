@@ -1,19 +1,19 @@
 ---
 name: workstation
-description: 'How Workstation works, and how to add to it. Read before you explain it, get to know the person, or make or choose a skill, hook, tool, workflow, persona, specialist, schedule or MCP server.'
+description: 'How Workstation works, and how to add to it. Read before you explain it, get to know the person, or make or choose a skill, hook, tool, workflow, agent, schedule or MCP server.'
 metadata:
-  version: "2.3.3"
+  version: "2.4.0"
 ---
 
 # Workstation, for agents
 
 What the person can have here, which part fits a wish, and how you set it up. The files beside this one hold the rest: read one when you get to it.
 
-- `making.md`: write a skill, a persona or a tool.
+- `making.md`: write a skill, an agent or a tool.
 - `hooks.md`: write a hook.
 - `steps.md`: write a workflow, a tool made of steps.
 - `mcp.md`: find an MCP server, look into it and connect it.
-- `team.md`: give Athena a specialist, an agent with an area to watch.
+- `team.md`: have an agent work for Athena, with an area to watch and a schedule.
 - `learning.md`: get to know the person, also from their conversations in other programs.
 - `developing.md`: change, merge, update or release Workstation itself, and scripts and timers outside it.
 - `using.md`: the web and the browser, helpers, long work, many small decisions, pictures, and asking the person.
@@ -28,14 +28,14 @@ What the person can have here, which part fits a wish, and how you set it up. Th
 | Fetch or change something with one call, again and again | a tool: `making.md`                  |
 | Several steps, with checks or a yes between              | a tool of steps: `steps.md`          |
 | Use a service that has no command line tool              | an MCP server: `mcp.md`              |
-| Somebody who plays a part: a reviewer, an editor         | a persona: `making.md`               |
-| Someone who keeps an eye on an area, and remembers       | a specialist: `team.md`              |
+| Somebody who plays a part: a reviewer, an editor         | an agent: `making.md`                |
+| Someone who keeps an eye on an area, and remembers       | an agent with a schedule: `team.md`  |
 | See something at a glance                                | a widget: skill `build-studio`       |
 | Look at an idea before it is made: a mock-up, slides      | an artifact: skill `artifact`        |
 | An app with screens, to work in                          | a studio: skill `build-studio`       |
 | At a time, or when something happens                     | a schedule, with `schedule`          |
 
-Make the smallest that does the job: a plain answer, then a script, then a skill, then a studio. A command that `bash` runs once needs no tool. Look first: `abilities` finds any tool, skill, persona, widget or studio by the job, and loads a tool you were not sent. If one is off, ask to switch it on with `switch_ability`.
+Make the smallest that does the job: a plain answer, then a script, then a skill, then a studio. A command that `bash` runs once needs no tool. Look first: `abilities` finds any tool, skill, agent, widget or studio by the job, and loads a tool you were not sent. If one is off, ask to switch it on with `switch_ability`.
 
 Everything you make is a file the person can read, edit and take along. Say in a sentence what you made and for where, and make nothing they did not ask for or agree to. Try it as it will be used before you say it is ready.
 
@@ -50,7 +50,7 @@ When the wish does not say, take the narrowest that serves it. Of two with one n
 ## What each is to the person
 
 - A skill is a way of doing something, written down once. The prompt has one line for each. The person calls it with `$name`.
-- A persona is a role, with a model, tools and skills of its own if wanted. `#name` at the start of a message turns a conversation into it, and `#` alone turns it back. Athena, each project's Lead and the workers are Workstation's own.
+- An agent is a role, with abilities of its own if wanted (a model, tools, skills) and, if it should start by itself, a schedule. `#name` at the start of a message turns a conversation into it, and `#` alone turns it back. One with a schedule works for Athena and reports to her (`team.md`). They are all under Preferences, Agents, where the person can set a schedule too. Athena, each project's Lead and the workers are Workstation's own.
 - A hook acts at a set moment: before a message goes out, before or after a tool, when a turn ends. A note can be forgotten, a hook cannot. It runs after the person's yes.
 - A tool is a script any agent can call, or a workflow: steps by agents, commands and tools. It runs after the person's yes to its file, and a change in the file asks again.
 - An MCP server brings the tools of a service or program of others, after the person's yes to it.

@@ -65,7 +65,11 @@ function faceOf(
     name: project?.name ?? "",
     icon:
       project === undefined ? null : (
-        <ProjectIcon icon={project.icon} color={project.color} />
+        <ProjectIcon
+          icon={project.icon}
+          color={project.color}
+          project={project.id}
+        />
       ),
   };
 }

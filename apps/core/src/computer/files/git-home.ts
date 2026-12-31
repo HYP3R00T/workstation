@@ -182,7 +182,7 @@ export function parseSearch(text: string): GitHubItem[] {
 }
 
 /** The owner's open pull requests with their checks and reviews, in one question: `gh search` tells neither. */
-const PULLS = `query { search(query: "is:pr is:open archived:false author:@me sort:updated-desc", type: ISSUE, first: 20) { nodes { ... on PullRequest { number title url isDraft updatedAt reviewDecision repository { nameWithOwner } commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } } } } }`;
+const PULLS = `query { search(query: "is:pr is:open archived:false author:@me sort:updated-desc", type: ISSUE, first: 20) { nodes { ... on PullRequest { number title url isDraft updatedAt reviewDecision headRefName headRepository { nameWithOwner } repository { nameWithOwner } commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } } } } }`;
 
 /** Parses the answer to `PULLS`. */
 export function parsePulls(text: string): GitHubItem[] {
@@ -197,6 +197,9 @@ export function parsePulls(text: string): GitHubItem[] {
           updatedAt: string;
           reviewDecision: string | null;
           repository: { nameWithOwner: string };
+          headRefName: string;
+          /** None when the fork is gone. */
+          headRepository: { nameWithOwner: string } | null;
           commits: {
             nodes: {
               commit: { statusCheckRollup: { state: string } | null };
@@ -219,6 +222,14 @@ export function parsePulls(text: string): GitHubItem[] {
       draft: pull.isDraft,
       ...(checks === undefined ? {} : { checks }),
       ...(review === undefined ? {} : { review }),
+      ...(pull.headRepository === null
+        ? {}
+        : {
+            from: {
+              repository: pull.headRepository.nameWithOwner,
+              branch: pull.headRefName,
+            },
+          }),
     };
   });
 }
@@ -300,6 +311,21 @@ export async function pullsOf(
       return projectId === undefined ? item : { ...item, projectId };
     }),
   };
+}
+
+/** The owner's open pull request from this branch of the folder's repository, if there is one. */
+export async function pullFrom(
+  folder: string,
+  branch: string,
+): Promise<GitHubItem | undefined> {
+  const repository = await repositoryOf(folder);
+  if (repository === undefined) return undefined;
+  return (await githubItems("pulls")).items.find(
+    ({ from }) =>
+      from?.branch === branch &&
+      // GitHub's names go by any case, and an address may be written in another.
+      from.repository.toLowerCase() === repository.toLowerCase(),
+  );
 }
 
 /** A pull request's checks summed up: any failure fails, anything unfinished is pending. */

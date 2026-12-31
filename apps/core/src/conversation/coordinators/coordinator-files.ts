@@ -1,7 +1,7 @@
 // The global coordinator's own folder, `coordinator/` in the owner's folder (named for the role, so renaming her changes nothing on disk): the hand-written parts of who she is,
 // kept as files the owner can open, edit and version, and that Workstation's upgrades never overwrite.
 //
-//   persona.md     her name (frontmatter) and her voice, personality and focus, one `## ` section each
+//   role.md     her name (frontmatter) and her voice, personality and focus, one `## ` section each
 //   operating.md   how she works: a copy of the built-in profile (agent/profiles/athena.md), frontmatter and all
 //   notes.md       the facts she keeps, one bullet each, in her prompt on every turn (conversation/coordinators/notes-file.ts)
 //   topics/*.md    details she reads when a task needs them
@@ -31,7 +31,7 @@ export function coordinatorFolder(root: string): string {
   return join(root, "coordinator");
 }
 
-type CoordinatorFileName = "persona" | "operating" | "notes";
+type CoordinatorFileName = "role" | "operating" | "notes";
 
 export function coordinatorFile(
   root: string,
@@ -57,13 +57,13 @@ export function hashOf(text: string): string {
   return createHash("sha256").update(text).digest("hex").slice(0, 16);
 }
 
-// ---- persona.md
+// ---- role.md
 
-const PERSONA_HINT =
+const ROLE_HINT =
   '<!-- Who she is: her voice, personality and focus. Each "## " heading is a section. -->';
 
-/** persona.md's text: her name in the frontmatter, then her instructions as sections. */
-export function renderPersona(
+/** role.md's text: her name in the frontmatter, then her instructions as sections. */
+export function renderRole(
   profile: Pick<CoordinatorProfile, "name" | "instructions" | "sections">,
 ): string {
   const parts = [
@@ -75,7 +75,7 @@ export function renderPersona(
     `name: ${profile.name}`,
     "---",
     "",
-    PERSONA_HINT,
+    ROLE_HINT,
     "",
     parts.join("\n\n"),
     "",
@@ -83,11 +83,11 @@ export function renderPersona(
 }
 
 /**
- * What persona.md says: her name, and her instructions split at `## ` headings. The first section called
+ * What role.md says: her name, and her instructions split at `## ` headings. The first section called
  * "Instructions", and any text before the first heading, are her general instructions; each other heading is a
  * section, which keeps the ID it had when its title is unchanged. HTML comments are left out.
  */
-export function parsePersona(
+export function parseRole(
   text: string,
   have: readonly InstructionSection[] = [],
 ): { name?: string; instructions: string; sections: InstructionSection[] } {
@@ -181,13 +181,14 @@ export function editText(
 }
 
 /**
- * The path a file name she gives stands for, inside her folder: `persona`, `operating`, or `topics/<name>.md`.
+ * The path a file name she gives stands for, inside her folder: `role`, `operating`, or `topics/<name>.md`.
  * Undefined for anything else, so nothing outside the folder (or its notes, which have their own tools) is written.
  */
 export function editablePath(root: string, file: string): string | undefined {
   const name = file.trim().replace(/^\.?\//, "");
-  if (name === "persona" || name === "persona.md")
-    return coordinatorFile(root, "persona");
+  // `persona` is what the file was called until 2026-12-30.
+  if (/^(role|persona)(\.md)?$/.test(name))
+    return coordinatorFile(root, "role");
   if (name === "operating" || name === "operating.md")
     return coordinatorFile(root, "operating");
   const topic = /^topics\/([a-z0-9][a-z0-9._-]{0,63})$/i.exec(name);
@@ -224,7 +225,7 @@ type Seed = {
 };
 
 /**
- * Makes her folder and its files when missing: persona.md from her name and the owner's instructions for her,
+ * Makes her folder and its files when missing: role.md from her name and the owner's instructions for her,
  * operating.md from the built-in profile, and topics/. A file that is already there is left alone, so this can run on
  * every start. When the built-in operating file changes, an operating.md nobody changed follows it, and an edited one
  * takes its changes with a three-way merge. Where both changed the same lines both stay, and she tidies them
@@ -236,9 +237,12 @@ export async function ensureCoordinatorFolder(
 ): Promise<void> {
   const folder = coordinatorFolder(root);
   await mkdir(join(folder, "topics"), { recursive: true });
-  const persona = coordinatorFile(root, "persona");
-  if (!(await exists(persona)))
-    await writeText(persona, renderPersona(seed.profile));
+  const role = coordinatorFile(root, "role");
+  // Its name until 2026-12-30.
+  const before = join(folder, "persona.md");
+  if (!(await exists(role)) && (await exists(before)))
+    await rename(before, role);
+  if (!(await exists(role))) await writeText(role, renderRole(seed.profile));
   const operating = coordinatorFile(root, "operating");
   const current = await readText(operating);
   if (current === undefined) {

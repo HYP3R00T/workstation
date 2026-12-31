@@ -57,10 +57,10 @@ export const Proposal = z.object({
       text: z.string(),
     })
     .optional(),
-  /** A passage of a skill, a persona or the instructions, and what replaces it; with none before, a new file. */
+  /** A passage of a skill, an agent or the instructions, and what replaces it; with none before, a new file. */
   edit: z
     .object({
-      kind: z.enum(["skill", "persona", "instructions"]),
+      kind: z.enum(["skill", "agent", "instructions"]),
       name: z.string(),
       before: z.string().optional(),
       after: z.string(),

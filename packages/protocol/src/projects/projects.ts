@@ -198,6 +198,11 @@ export const Section = z.object({
 
 export type Section = z.infer<typeof Section>;
 
+/** `GET /api/project-logos`: the image found in each project's folder, as a `data:` address by the project's id. */
+export const ProjectLogos = z.record(z.string(), z.string());
+
+export type ProjectLogos = z.infer<typeof ProjectLogos>;
+
 /** `POST /api/projects`. Folders must exist on Core's machine; `~` means the owner's home. */
 export const CreateProject = z.object({
   name: Name,

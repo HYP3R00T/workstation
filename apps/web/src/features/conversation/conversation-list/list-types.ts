@@ -15,7 +15,7 @@ export type Actions = {
   editProject: (project: Project | undefined) => void;
   form: (spec: FormSpec) => void;
   confirm: (spec: ConfirmSpec) => void;
-  /** Conversations that finished while you looked elsewhere. */
+  /** Conversations that finished while you looked elsewhere; `isNews` says which of them show it. */
   unread: ReadonlySet<number>;
 };
 

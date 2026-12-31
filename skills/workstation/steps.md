@@ -41,7 +41,7 @@ back: draft
 A step is `## name`, its fields, an empty line and its text. Headings inside a text use `###`.
 
 - `do` is `agent` (without it too), `command`, or the name of a tool: one made here, a studio's, a server's or Workstation's own. The steps use the tools of the conversation that calls it, so what is off there is off here.
-- An agent sees only the text of its step, so say all it needs. `as` names a persona; `model` and `effort` are optional. What it answers is what the step gives.
+- An agent sees only the text of its step, so say all it needs. `as` names an agent; `model` and `effort` are optional. What it answers is what the step gives.
 - A command runs in the project's folder, and its output is what it gives. `timeout` is in seconds.
 - A tool's text is its input as JSON.
 

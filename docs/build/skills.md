@@ -33,7 +33,7 @@ description: 'Write the weekly report. Use when asked for the report or on Frida
 
 The description decides when the skill is used, so say when, in under 200 characters. Write the steps that are not obvious and leave the rest out. Scripts, examples and longer notes go beside it in the folder.
 
-Skills in `~/.agents/skills` are found too. Other agent programs read that folder as well.
+Skills in `~/.agents/skills` are found too. Other agent programs read that folder as well. When a program adds skills there, or to the folders of Claude Code and Pi, Workstation tells you which: agents here can use them at once. In Preferences, Skills you can switch them off.
 
 ## Skills of plugins
 

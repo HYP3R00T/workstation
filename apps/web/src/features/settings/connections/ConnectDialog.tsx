@@ -82,7 +82,13 @@ export function ConnectDialog({
               {
                 value: project.id,
                 label: project.name,
-                icon: <ProjectIcon icon={project.icon} color={project.color} />,
+                icon: (
+                  <ProjectIcon
+                    icon={project.icon}
+                    color={project.color}
+                    project={project.id}
+                  />
+                ),
                 hint: "Only this project has it, with a sign-in of its own.",
                 disabled: fixed,
               },

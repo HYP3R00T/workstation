@@ -27,6 +27,10 @@ Folders are looked at every 30 seconds, GitHub and mail every five minutes. All 
 
 Mail can come from anybody, so a mail schedule that an agent makes stays off until you switch it on.
 
+## For an agent of yours
+
+One of your [agents](../build/agents.md#give-it-a-schedule) can have a schedule: set it under **Preferences, Agents**, or ask Athena. It starts in its own conversation, remembers what it saw, and tells Athena what it finds.
+
 ## Where it runs
 
 In one conversation, which then remembers the last time, or in a new one each time.

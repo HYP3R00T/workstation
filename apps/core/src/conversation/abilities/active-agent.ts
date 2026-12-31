@@ -1,5 +1,10 @@
 // The agent a conversation has become with #name: found, merged into what the conversation runs with, and shown.
-import type { ActiveAgent, ModelRef, SendMessage } from "@workstation/protocol";
+import {
+  type ActiveAgent,
+  type ModelRef,
+  onTeam,
+  type SendMessage,
+} from "@workstation/protocol";
 import {
   beInstructions,
   type HashCommand,
@@ -25,7 +30,6 @@ import { OTHER_STEP } from "../../models/claude-code/session/names.ts";
 import { matchModel } from "../../models/providers/match-model.ts";
 import { claudeAgents } from "../claude-code/claude-agents.ts";
 import { HostPart } from "../host/part.ts";
-import { isSpecialist } from "../usage/answer-news.ts";
 import { replaced } from "../workspace/edits.ts";
 import {
   folderFor,
@@ -197,17 +201,18 @@ export class ActiveAgents extends HostPart {
     };
   }
 
-  #specialist(stored: StoredConversation): boolean {
-    return isSpecialist(stored, this.store.coordinatorId);
+  /** Whether it works for Athena, and so unwatched. */
+  #unwatched(stored: StoredConversation): boolean {
+    return onTeam(stored, this.store.coordinatorId);
   }
 
-  /** A specialist works unwatched, so it gets only what its file names, also where that lists no tools or is missing. */
+  /** An agent that works for Athena is unwatched, so it gets only what its file names, also where that lists no tools or is missing. */
   #servicesFor(
     stored: StoredConversation,
     def: Parameters<typeof servicesOf>[0] = {},
   ): Services {
     const said = servicesOf(def, (name) => this.env.tools.has(name));
-    return this.#specialist(stored) ? { only: [], ...said } : said;
+    return this.#unwatched(stored) ? { only: [], ...said } : said;
   }
 
   /** `base` (what a conversation runs with) with its active agent merged in: instructions added, model replaced, tools narrowed. */
@@ -220,9 +225,9 @@ export class ActiveAgents extends HostPart {
     },
   >(stored: StoredConversation, base: T): Promise<T> {
     const active = await this.#activeFor(stored);
-    // A specialist looks by itself: without its file nothing says how far it may go, so it gets nothing.
+    // It works by itself: without its file nothing says how far it may go, so it gets nothing.
     if (active === undefined)
-      return this.#specialist(stored)
+      return this.#unwatched(stored)
         ? {
             ...base,
             instructions: `${base.instructions}\n\nThe file of the agent you are, ${stored.agent}, is missing, broken or switched off. You have no tools until that is put right. Say so in one sentence, and do nothing else.`,
@@ -265,7 +270,7 @@ export class ActiveAgents extends HostPart {
     if (stored?.agent === undefined) return undefined;
     const active = await this.#activeFor(stored);
     if (active !== undefined) return active.tools.tools.map(({ name }) => name);
-    return this.#specialist(stored) ? [] : undefined;
+    return this.#unwatched(stored) ? [] : undefined;
   }
 
   /** The agent a conversation is, as the header shows it; undefined when it is itself. */

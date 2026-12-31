@@ -3,8 +3,13 @@
 // settled. Kept in this browser, so a reload keeps them.
 import { createStore } from "@/lib/store.ts";
 
-/** What its button does: show a conversation or the Usage page, move to the version that waits, or fetch a newer one. */
-export type Opens = { conversation: number } | "usage" | "restart" | "update";
+/** What its button does: show a conversation, the Usage page or the skills, move to the version that waits, or fetch a newer one. */
+export type Opens =
+  | { conversation: number }
+  | "usage"
+  | "skills"
+  | "restart"
+  | "update";
 
 export type Listed = {
   id: string;

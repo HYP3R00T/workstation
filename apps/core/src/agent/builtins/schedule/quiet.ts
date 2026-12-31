@@ -9,7 +9,7 @@ import {
 const HOW = `The person hears of this run only when there is something: say then in a few sentences what you found. ${SAY_NOTHING_NEW}`;
 
 export const quietPrompt = (item: Schedule, prompt: string): string =>
-  // The prompt of a specialist's look says so itself.
+  // The schedule of an agent that works for Athena says so itself.
   item.quiet !== true || prompt.includes(SAY_NOTHING_NEW)
     ? prompt
     : `${prompt}\n\n${HOW}`;

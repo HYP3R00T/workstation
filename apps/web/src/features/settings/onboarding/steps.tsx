@@ -1,7 +1,12 @@
 // The first-run questions, in order: the one list to change to add, remove or reorder a step. Each entry is data for
 // the generic Onboarding walk in @workstation/ui; its body is a component in bodies.tsx that saves its own answers.
 // The folder comes first, because everything after it is saved in that folder.
-import type { CoordinatorProfile, ProviderState } from "@workstation/protocol";
+import type {
+  CoordinatorProfile,
+  Project,
+  ProviderState,
+  UsedFolder,
+} from "@workstation/protocol";
 import type { OnboardingStep } from "@workstation/ui";
 import {
   CoordinatorBody,
@@ -9,6 +14,7 @@ import {
   LookBody,
   ModelsBody,
   NameBody,
+  ProjectsBody,
 } from "./bodies.tsx";
 
 /** What the steps read from the app. */
@@ -16,6 +22,9 @@ type OnboardingContext = {
   profile: CoordinatorProfile | undefined;
   nickname: string | undefined;
   providers: ProviderState | undefined;
+  projects: readonly Project[];
+  /** Where they lately worked with other programs. */
+  used: readonly UsedFolder[];
 };
 
 export function onboardingSteps(context: OnboardingContext): OnboardingStep[] {
@@ -37,6 +46,16 @@ export function onboardingSteps(context: OnboardingContext): OnboardingStep[] {
       info: "Claude Code keeps its own sign-in, which Workstation never sees. Each computer signs in on its own; sign-ins never leave it. Change this any time in the status bar or Preferences.",
       optional: true,
       body: <ModelsBody state={context.providers} />,
+    },
+    {
+      id: "projects",
+      label: "Your projects",
+      title: "Bring your projects.",
+      line: "You lately worked in these folders with other programs.",
+      info: "Agents can change what is in a project's folder. Nothing is moved or copied, and you can add or remove projects any time.",
+      optional: true,
+      when: context.used.length > 0,
+      body: <ProjectsBody used={context.used} projects={context.projects} />,
     },
     {
       id: "name",
