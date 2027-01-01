@@ -4,8 +4,8 @@
 // choice of its own of the same kind, where the lowest price decides among those.
 import type { BackgroundModel } from "@workstation/protocol";
 import { BACKGROUND_OFF } from "@workstation/protocol/settings";
-import { onClaude } from "../claude-code/runs-on.ts";
 import type { Models } from "../engine/ai.ts";
+import { programOf } from "../programs/programs.ts";
 import { newestOf } from "./versions.ts";
 
 type ChatModel = Awaited<ReturnType<Models["getAvailable"]>>[number];
@@ -95,7 +95,7 @@ export class BackgroundChoice {
     const all = this.#reachable.filter((model) => model.provider !== builtin);
     const beside = this.#options.beside?.();
     const near = all.filter(
-      (model) => beside === undefined || onClaude(model) === onClaude(beside),
+      (model) => beside === undefined || programOf(model) === programOf(beside),
     );
     const own = near.length > 0 ? near : all;
     const byPrice = (a: ChatModel, b: ChatModel) =>

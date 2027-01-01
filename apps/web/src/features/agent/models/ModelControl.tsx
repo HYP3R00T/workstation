@@ -17,6 +17,7 @@ import {
 import { ChevronDownIcon, ChevronRightIcon, ChevronUpIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { usePreferences } from "@/state/settings/preferences.tsx";
+import { useProgramOf } from "@/state/settings/programs.ts";
 import { type Choice, pickerChoices } from "./ModelPicker.tsx";
 import { useModelNames, useProviderModels } from "./model-names.ts";
 import { ModelLogo, ProviderLogo } from "./ProviderLogo.tsx";
@@ -175,7 +176,7 @@ export function ModelControl({
   const groups = grouped(choices);
   const choose = (provider: string, modelId: string) => {
     if (provider !== state.model.provider || modelId !== state.model.modelId)
-      void chooseModel({ provider, modelId }, state, conversation);
+      void chooseModel({ provider, modelId }, conversation);
   };
 
   return (
@@ -367,9 +368,10 @@ function ProviderGroup({
         modelId: choice.modelId,
         name: nameOf(choice),
       }));
+  // A program's own are all in the list.
+  const whole = useProgramOf({ provider: id }) !== undefined;
   const offersMore =
-    picked.length > SHORT_LIST ||
-    (id !== "workstation" && id !== "claude-code");
+    picked.length > SHORT_LIST || (id !== "workstation" && !whole);
   return (
     <div className="flex flex-col">
       <button

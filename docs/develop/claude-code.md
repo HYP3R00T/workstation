@@ -117,6 +117,18 @@ Workstation keeps which steps were let go and when (`saved.ts`), and Claude Code
 - It thinks at low or more: there is no level below, and none of its models can be told not to think.
 - Limits in dollars count paid keys and not the plan. The plan has a limit of its own, **Subscriptions, without you**: at that share, work without the owner waits (`#planReached` in `models/usage/spending.ts`). How much is used is what Claude Code says with its answers.
 
+## The boundary
+
+Workstation wraps round the program that answers, and asks what that program can do instead of which one it is. `programOf(model)` in `models/programs/programs.ts` gives the facts: what it finds tools with, whether it sums up by itself, which tools are only there with it, whether it runs skills itself, and what a conversation loses without it. `program.ts` says what each fact means. Claude Code's are in `models/claude-code/as-program.ts`, and pi's in `models/programs/pi.ts`. The page gets those it needs from Core: with the provider (`program` in `GET /api/providers`), and with a conversation (`brings` in its setup).
+
+A further program would have to bring:
+
+- a provider for its models, as `models/claude-code/provider.ts` is, which runs its steps through Durable's tool calls;
+- its facts, in the list in `programs.ts`, and its name in `RunsOn`;
+- for the hooks, `TakesSteps` where it takes steps by itself: it must wait before and after each one.
+
+What still names Claude Code outside its folders sets it up, shows its accounts and connections, moves old settings, or opens it as Core starts.
+
 ## At an update of Claude Code
 
 Check that the control message `background_tasks` still moves a step, that `stop_task` ends one, that an agent's `task_started` has `is_backgrounded` and `task_type`, that calls of `mcp__ws__agent` in one round run side by side, that a plugin's skill with `context: fork` still runs, that a turn kept from it by `UserPromptSubmit` still ends with a `result` of no turns, also for what it asks after as a session goes on (`unfinished_at_resume`), and that the note on that begins with `<task-notification>`. Check that a skill of Workstation's still runs (`$name`, `own-skills.ts`), that its front matter has no new field that starts a program, the names and arguments of its tools (`names.ts`), the hooks `PreToolUse`, `PostToolUse` `PostToolUseFailure`, `PreCompact`, `PostCompact` and `PostToolBatch` with `updatedInput` and `updatedToolOutput`, that each tool's `tool_response` still has the shape in `results.ts` (in another one a change is dropped without a word), that `PreCompact` with `decision: "block"` still holds up an automatic summary, the shape of its transcript (`transcript.ts`), the flags in `launch.ts`, and its settings `autoCompactEnabled` and `autoCompactWindow`. `--bare` ignores the plan's sign-in, so it must not be used, also when it becomes usual for `-p`.

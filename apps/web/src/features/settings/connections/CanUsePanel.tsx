@@ -79,9 +79,9 @@ export function CanUsePanel({
     0,
     again,
   );
-  // Claude Code answers in it, which brings connections of its own.
-  const onClaudeCode = setup.value?.runsOn === "claude-code";
-  const here = useConnections(project?.id, onClaudeCode);
+  // The program that answers in it, where it brings connections of its own.
+  const brings = setup.value?.brings;
+  const here = useConnections(project?.id, brings !== undefined);
 
   const change = (kind: SwitchKind) => async (values: SwitchChange) => {
     setError(await setSwitches({ at: "conversation", id }, kind, values));
@@ -161,7 +161,7 @@ export function CanUsePanel({
   );
   const nothing =
     looked !== "" &&
-    (onClaudeCode ? connections?.length === 0 : true) &&
+    (brings === undefined || connections?.length === 0) &&
     plugins.length + agents.length === 0 &&
     [serverGroups, skillGroups, otherTools].every(
       (kind) => findIn(kind, looked).length === 0,
@@ -208,13 +208,13 @@ export function CanUsePanel({
         <ErrorLine className="px-1">
           {error ??
             here.problem ??
-            (here.failed ? "Core could not ask Claude Code." : undefined)}
+            (here.failed ? `Core could not ask ${brings}.` : undefined)}
         </ErrorLine>
         {nothing ? (
           <p className="px-1 text-sm text-muted-foreground">Nothing found.</p>
         ) : null}
-        {/* Workstation's are the same on either program; on Claude Code an empty list says nothing. */}
-        {onClaudeCode && serverGroups.length === 0 ? null : (
+        {/* Workstation's are the same on either program; where it has its own an empty list says nothing. */}
+        {brings !== undefined && serverGroups.length === 0 ? null : (
           <Switched
             id="uses.connections"
             title="Connections"
@@ -224,11 +224,12 @@ export function CanUsePanel({
             onChange={change("tools")}
           />
         )}
-        {onClaudeCode && (looked === "" || connections?.length !== 0) ? (
+        {brings !== undefined &&
+        (looked === "" || connections?.length !== 0) ? (
           <Part
             looked={looked}
             id="uses.claude"
-            title="Claude Code's own"
+            title={`${brings}'s own`}
             summary={
               connections === undefined
                 ? here.failed

@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import { tmpdir } from "node:os";
 import { test } from "vitest";
 import type { Message } from "../../engine/ai.ts";
+import { PI } from "../../programs/pi.ts";
+import { lacks } from "../../programs/programs.ts";
+import { CLAUDE_PROGRAM } from "../as-program.ts";
 import { limitHeaders } from "../models.ts";
-import { lacks } from "../runs-on.ts";
 import { asMeant } from "./answer.ts";
 import { inputFrom, newNames, shownAs, toolsFor } from "./names.ts";
 import { readyStep } from "./reach.ts";
@@ -232,12 +234,12 @@ test("a step that Core never let go did not run; a command that met a closed por
 
 test("a tool is left out where the program has its own, or does not have what it needs", () => {
   // The servers of plugins it has itself; the owner's own it gets from Workstation.
-  assert.equal(lacks("find", { id: "x", plugin: "a@b" }, true), true);
-  assert.equal(lacks("find", { id: "x" }, true), false);
-  assert.equal(lacks("abilities", { id: "x" }, true), true);
-  assert.equal(lacks("list_models", { id: "x" }, true), false);
-  assert.equal(lacks("find", { id: "x", plugin: "a@b" }, false), false);
-  assert.equal(lacks("claude_step", { id: "claude-code" }, false), true);
+  assert.equal(lacks("find", { id: "x", plugin: "a@b" }, CLAUDE_PROGRAM), true);
+  assert.equal(lacks("find", { id: "x" }, CLAUDE_PROGRAM), false);
+  assert.equal(lacks("abilities", { id: "x" }, CLAUDE_PROGRAM), true);
+  assert.equal(lacks("list_models", { id: "x" }, CLAUDE_PROGRAM), false);
+  assert.equal(lacks("find", { id: "x", plugin: "a@b" }, PI), false);
+  assert.equal(lacks("claude_step", { id: "claude-code" }, PI), true);
   assert.equal(lacks("claude_step", { id: "claude-code" }, undefined), false);
 });
 

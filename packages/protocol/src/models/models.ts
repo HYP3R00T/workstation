@@ -18,6 +18,16 @@ export const AuthMethod = z.object({
 
 export type AuthMethod = z.infer<typeof AuthMethod>;
 
+/** What the page needs to know of a program that answers with models of its own, such as Claude Code. */
+export const ProviderProgram = z.object({
+  /** The least it thinks, where it cannot think less. */
+  leastThinking: z.string().optional(),
+  /** It may start helpers inside itself, which are no conversations here. */
+  ownHelpers: z.boolean(),
+});
+
+export type ProviderProgram = z.infer<typeof ProviderProgram>;
+
 /** A model provider Core knows. Credentials never leave Core; `connected` says only which kind is stored. */
 export const ProviderInfo = z.object({
   id: z.string(),
@@ -35,7 +45,7 @@ export const ProviderInfo = z.object({
   /** The built-in echo model, which needs no connection. */
   builtin: z.boolean(),
   /** Another program on this computer, such as Claude Code, which signs in and answers by itself. */
-  program: z.boolean().optional(),
+  program: ProviderProgram.optional(),
   /** Where its models are, for a provider the owner added. */
   address: z.string().optional(),
   /** The name of the studio that brought it. */

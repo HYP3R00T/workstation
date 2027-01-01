@@ -5,9 +5,6 @@ import type { AskQuestion, Provenance } from "@workstation/protocol";
 import { AskSignal, HOOK_SIGNAL } from "../../agent/tools/ask.ts";
 import { envelope } from "../../base/provenance/envelope.ts";
 import { shownAlone } from "../../base/shared/command-about.ts";
-import type { ClaudeCode } from "../../models/claude-code/claude-code.ts";
-import type { LookedAt } from "../../models/claude-code/session/guard.ts";
-import { arrived } from "../../models/claude-code/session/results.ts";
 import type { AssistantMessage } from "../../models/engine/ai.ts";
 import type { Context } from "../../models/engine/chord-context.ts";
 import type { JsonValue } from "../../models/engine/chord-json.ts";
@@ -22,6 +19,7 @@ import {
   type ToolHooks,
   ToolTask,
 } from "../../models/engine/durable.ts";
+import type { LookedAt, TakesSteps } from "../../models/programs/program.ts";
 import type { OwnerHooks } from "./owner-hooks.ts";
 
 /** A hook's words reach a model as Core's own: the owner agreed to the hook. */
@@ -52,7 +50,7 @@ export const helperCannotAsk = (why: string): string =>
 
 export function hookPoints(
   hooksNow: () => OwnerHooks | undefined,
-  claude?: Pick<ClaudeCode, "lookedAt">,
+  program?: TakesSteps,
 ) {
   return defineExtension({
     name: "workstation-hooks",
@@ -66,8 +64,8 @@ export function hookPoints(
           const hooks = hooksNow();
           return (
             hooks &&
-            lookedAt(hooks, call, result, api, context, () =>
-              claude?.lookedAt(call.id),
+            lookedAt(hooks, call, result, api, context, (got) =>
+              program?.lookedAt(call.id, got),
             )
           );
         },
@@ -140,8 +138,8 @@ async function lookedAt(
   result: ToolExecutionResult,
   api: HookApi,
   context: Context,
-  /** What they made of it already, where Claude Code took the step and waited for them. */
-  known: () => LookedAt | null | undefined,
+  /** What they made of it already, where the program took the step itself and waited for them. */
+  known: (got: string) => LookedAt | null | undefined,
 ): Promise<ToolExecutionResult | undefined> {
   // A call that was held back or cut off has nothing to look at.
   if (result.diagnostics?.some(({ code }) => NOT_RUN.has(code ?? "")))
@@ -151,7 +149,7 @@ async function lookedAt(
   const text = (result.output ?? [])
     .map((part) => (part.type === "text" ? part.text : ""))
     .join("");
-  const earlier = known();
+  const earlier = known(text);
   const said =
     earlier === undefined
       ? madeOf(
@@ -168,11 +166,7 @@ async function lookedAt(
           ),
         )
       : earlier;
-  // What Claude Code put in its place already stays as the model got it.
-  const now =
-    earlier?.now !== undefined && arrived(text, earlier.now)
-      ? undefined
-      : said?.now;
+  const now = said?.now;
   if (earlier && now !== undefined) hooks.onlyBeside(earlier.by, id);
   const add = [before?.add, ...(said?.add ?? [])].filter(
     (text) => text !== undefined,

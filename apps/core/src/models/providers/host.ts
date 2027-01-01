@@ -42,6 +42,7 @@ import {
 } from "../engine/ai.ts";
 import { builtinModels } from "../engine/ai-providers.ts";
 import { isFreeModel } from "../engine/free-models.ts";
+import { programOf, programOfProvider } from "../programs/programs.ts";
 import { withChatgptImages } from "./chatgpt-images.ts";
 import { FileCredentialStore } from "./credentials.ts";
 import { keyPageOf } from "./key-links.ts";
@@ -241,7 +242,7 @@ export class ProviderHost {
           decisionModels: count((model) => isModelType(model, "classifier")),
           freeModels: count((model) => isFreeModel(provider.id, model)),
           builtin,
-          ...(provider.id === CLAUDE_CODE ? { program: true } : {}),
+          ...given({ program: programOfProvider(provider.id)?.shown }),
           ...(address === undefined ? {} : { address }),
           ...(this.#own.has(provider.id) ? { own: true } : {}),
           ...(connected === "api_key" ||
@@ -260,7 +261,7 @@ export class ProviderHost {
         info.program
           ? true
           : info.builtin
-            ? !realConnected && !onClaude(model)
+            ? !realConnected && programOf(model).provider === undefined
             : info.methods.length > 0,
       )
       .sort(

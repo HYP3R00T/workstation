@@ -37,7 +37,6 @@ export function quickPickItems(
         pick: () =>
           void chooseModel(
             { provider: choice.provider, modelId: choice.modelId },
-            state,
             conversation,
           ),
       });

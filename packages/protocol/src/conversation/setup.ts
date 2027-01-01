@@ -129,6 +129,8 @@ export type PromptPreview = z.infer<typeof PromptPreview>;
 export const ConversationSetup = z.object({
   /** The program its model makes it run on. */
   runsOn: RunsOn,
+  /** That program by name, where it brings connections of its own. */
+  brings: z.string().optional(),
   groups: z.array(
     ToolGroup.omit({ tools: true }).extend({ tools: z.array(ToolState) }),
   ),

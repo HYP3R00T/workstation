@@ -110,6 +110,8 @@ export const ToolGroup = z.object({
   projectId: z.string().optional(),
   /** The agent whose own they are, from its folder. */
   agent: z.string().optional(),
+  /** The program that answers brings them: they are no choice of the owner's, and not shown. */
+  ofProgram: z.boolean().optional(),
   /** They exist in that project, or for that agent, only. */
   only: z.boolean().optional(),
   /** The MCP server they are from. */

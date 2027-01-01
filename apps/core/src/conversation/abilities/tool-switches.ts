@@ -14,8 +14,8 @@ import { given } from "../../base/shared/given.ts";
 import { pluginSwitch } from "../../base/shared/plugins.ts";
 import { currentSwitches, nowNamed } from "../../base/shared/renamed-tools.ts";
 import { WorkspaceError } from "../../base/shared/workspace-error.ts";
-import { onlyOn } from "../../models/claude-code/runs-on.ts";
 import type { ToolGroupEntry } from "../../models/engine/tool-group.ts";
+import { onlyOn } from "../../models/programs/programs.ts";
 import { HostPart } from "../host/part.ts";
 import {
   profileOf,
@@ -128,7 +128,7 @@ export class ToolSwitches extends HostPart {
       agent: conversation.agent,
       worker: conversation.workerOf !== undefined,
       athena: conversation.id === this.store.coordinatorId,
-      claude: this.host.models.onClaude(state, conversation),
+      program: this.host.models.program(state, conversation),
       defaults: strip(levels.defaults),
       project: strip(levels.project),
       // What the owner switched off for the project is off for its Lead too.

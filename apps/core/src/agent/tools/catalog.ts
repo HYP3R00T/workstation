@@ -13,7 +13,6 @@ import {
 import { fewNames, shortList } from "../../base/shared/short-list.ts";
 import { switchAt } from "../../base/shared/switches.ts";
 import { Pages } from "../../computer/machine/pages.ts";
-import { lacks, onClaude } from "../../models/claude-code/runs-on.ts";
 import {
   defineExtension,
   type Extension,
@@ -22,6 +21,8 @@ import {
   type ToolRegistration,
 } from "../../models/engine/durable.ts";
 import type { ToolGroupEntry } from "../../models/engine/tool-group.ts";
+import type { Program } from "../../models/programs/program.ts";
+import { lacks, programOf } from "../../models/programs/programs.ts";
 import { Commands } from "./command/process.ts";
 import { type ShownGroup, usable, waits } from "./usable.ts";
 import { Waits } from "./wait/waits.ts";
@@ -48,8 +49,8 @@ type ToolLevels = {
   worker?: boolean;
   /** It is Athena, so the tools that act on all of Workstation are its too. */
   athena?: boolean;
-  /** Whether Claude Code answers in it, which does the work of some tools itself; unset where no program is meant. */
-  claude?: boolean | undefined;
+  /** What answers in it, which may do the work of some tools itself; unset where no program is meant. */
+  program?: Program | undefined;
 };
 
 export class ToolCatalog {
@@ -225,7 +226,7 @@ export class ToolCatalog {
                 (tool) => tool.name,
               ),
             ),
-            onClaude(input.agent.model),
+            programOf(input.agent.model),
           ),
         ),
         // Every rarely used tool it has, loaded or not, so that loading one leaves the prompt as it was.
@@ -239,7 +240,7 @@ export class ToolCatalog {
   /** The note on switched-off tools for a conversation offered `offered`, as its prompt gets it; undefined for none. */
   switchedOffNote(
     offered: ReadonlySet<string>,
-    claude: boolean,
+    program: Program,
   ): string | undefined {
     const groups = this.#groups
       // A studio's tools are for its project: where nobody switched them on they are not mentioned at all.
@@ -253,7 +254,7 @@ export class ToolCatalog {
       .flatMap((group) => {
         const off = group.tools.filter(
           (tool) =>
-            !lacks(tool.name, group, claude) &&
+            !lacks(tool.name, group, program) &&
             !offered.has(tool.name) &&
             tool.workersOnly !== true &&
             waits(tool) === undefined,
@@ -346,7 +347,7 @@ export class ToolCatalog {
           .filter(
             (tool) =>
               (nearer.get(tool.name) ?? group.id) === group.id &&
-              !lacks(tool.name, group, levels.claude),
+              !lacks(tool.name, group, levels.program),
           )
           .map((tool) => {
             const why = waits(tool) ?? blockedBy?.();

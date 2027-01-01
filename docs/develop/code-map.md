@@ -117,7 +117,8 @@ Beside them are `main.ts`, which runs Core, `core.ts`, which lists the steps of 
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | `engine/`      | The only code that imports Pi                                                                                                    |
 | `providers/`   | Model providers and their sign-ins                                                                                               |
-| `claude-code/` | The installed Claude Code as a model provider, and which conversations run on it ([Running on Claude Code](claude-code.md)) |
+| `claude-code/` | The installed Claude Code as a model provider ([Running on Claude Code](claude-code.md)) |
+| `programs/` | What each program that answers can do, and which one does with a model ([The boundary](claude-code.md#the-boundary)) |
 | `usage/`       | Tokens, cost, subscriptions and spending limits                                                                                  |
 | `media/`       | Engines for speech and video ([Sound and video](media.md))                                                                       |
 | `scripted/`    | The scripted model that tests and drills run on                                                                                  |

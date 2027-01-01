@@ -39,7 +39,7 @@ import { SCENES } from "@/features/pages/home/Scene.tsx";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { usePreferences } from "@/state/settings/preferences.tsx";
-import { onClaude } from "@/state/settings/programs.ts";
+import { useProgramOf } from "@/state/settings/programs.ts";
 import { workspaceApi } from "@/state/workspace/workspace.ts";
 
 /** A labelled field, with an optional info button. */
@@ -182,7 +182,7 @@ export function ModelsBody({ state }: { state: ProviderState | undefined }) {
   const connected = all.some(
     (provider) => !provider.builtin && provider.connected !== undefined,
   );
-  const onClaudeCode = onClaude(state?.model);
+  const onClaudeCode = useProgramOf(state?.model) !== undefined;
   useOnboardingStep({ ready: connected || onClaudeCode, wide: more });
   const run: Run = async (method, path, body) => {
     setError(undefined);

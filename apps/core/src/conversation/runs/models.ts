@@ -6,12 +6,13 @@ import type {
 } from "@workstation/protocol";
 import { given } from "../../base/shared/given.ts";
 import { WorkspaceError } from "../../base/shared/workspace-error.ts";
-import { onClaude } from "../../models/claude-code/runs-on.ts";
 import {
   clampThinkingLevel,
   getSupportedThinkingLevels,
   type ModelThinkingLevel,
 } from "../../models/engine/ai.ts";
+import type { Program } from "../../models/programs/program.ts";
+import { programOf } from "../../models/programs/programs.ts";
 import type { ModelOptionValues } from "../../models/providers/provider-options.ts";
 import { HostPart } from "../host/part.ts";
 import { replaced } from "../workspace/edits.ts";
@@ -125,12 +126,12 @@ export class ModelChoices extends HostPart {
     );
   }
 
-  /** Whether Claude Code answers in a conversation, and not pi with a provider's model. */
-  onClaude(
+  /** The program that answers in a conversation. */
+  program(
     state: WorkspaceState,
     stored: StoredConversation | undefined,
-  ): boolean {
-    return stored !== undefined && onClaude(this.answering(state, stored));
+  ): Program {
+    return programOf(stored && this.answering(state, stored));
   }
 
   /** What a new conversation in a section's project starts with, where the project sets its own. */

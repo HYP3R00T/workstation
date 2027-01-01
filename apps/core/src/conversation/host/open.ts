@@ -12,6 +12,7 @@ import {
   claudeExtension,
   claudeStepGroup,
   cutOffSteps,
+  stepsTaken,
 } from "../../models/claude-code/session/extension.ts";
 import { CodemodeSandbox } from "../../models/engine/codemode-sandbox.ts";
 import {
@@ -129,7 +130,10 @@ export async function openEngine(
         ...(options.claude === undefined
           ? []
           : [cutOffSteps(options.claude.code)]),
-        hookPoints(() => host()?.hooks, options.claude?.code),
+        hookPoints(
+          () => host()?.hooks,
+          options.claude && stepsTaken(options.claude.code),
+        ),
         habitPoints(() => host()?.habits),
         spendingPoints(host),
         changePoints(host),

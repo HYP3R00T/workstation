@@ -103,7 +103,7 @@ export class RunConfig extends HostPart {
       if (reserve !== undefined) compaction.reserveTokens = reserve;
     }
     // It keeps its own session short, and Durable's record of the whole conversation stays.
-    if (this.host.models.onClaude(state, conversation))
+    if (this.host.models.program(state, conversation).sumsUp)
       compaction.enabled = false;
     return Object.keys(compaction).length === 0 ? null : compaction;
   }

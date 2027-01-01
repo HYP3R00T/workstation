@@ -17,10 +17,12 @@ import {
 } from "../../engine/durable.ts";
 import { obj, str } from "../../engine/schema.ts";
 import type { ToolGroupEntry } from "../../engine/tool-group.ts";
+import type { TakesSteps } from "../../programs/program.ts";
 import type { ClaudeCode } from "../claude-code.ts";
 import { CLAUDE_CODE } from "../models.ts";
 import { DONE_THERE, OTHER_STEP } from "./names.ts";
 import { NOT_BEGUN } from "./notes.ts";
+import { arrived } from "./results.ts";
 import type { StepResult } from "./transcript.ts";
 
 type Output = NonNullable<ToolExecutionResult["output"]>;
@@ -117,6 +119,7 @@ export function claudeStepGroup(
     kind: "builtin",
     needsFolder: false,
     unlisted: true,
+    ofProgram: true,
     tools: [
       {
         name: OTHER_STEP,
@@ -226,3 +229,13 @@ function contentOf(result: ToolExecutionResult): Output {
     ? [...output]
     : [...output, { type: "text", text: remarks.join("\n") }];
 }
+
+/** What the owner's hooks made of the steps Claude Code took. */
+export const stepsTaken = (claude: ClaudeCode): TakesSteps => ({
+  lookedAt: (id, got) => {
+    const looked = claude.lookedAt(id);
+    if (!looked?.now || !arrived(got, looked.now)) return looked;
+    const { now: _, ...rest } = looked;
+    return rest;
+  },
+});

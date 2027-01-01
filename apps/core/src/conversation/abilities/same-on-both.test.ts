@@ -236,11 +236,11 @@ test("a server, a skill and an agent from those files do the same on both progra
 });
 
 test("what only one program has is said before a conversation changes to the other, and its agent is told after", async () => {
-  const onlyHere = async (id: number) =>
+  const onlyHere = async (id: number, other: string) =>
     (
       await s.request<{ names: string[] }>(
         "GET",
-        `/api/conversations/${id}/only-here`,
+        `/api/conversations/${id}/only-here?provider=${other}`,
       )
     ).body.names;
   const told = async (id: number) =>
@@ -249,11 +249,13 @@ test("what only one program has is said before a conversation changes to the oth
     ).body.sections.find(({ key }) => key === "used_elsewhere")?.text;
   const id = await make("claude-code");
   await answers(id, "Hello.");
-  assert.deepEqual(await onlyHere(id), []);
+  assert.deepEqual(await onlyHere(id, "workstation"), []);
   await answers(id, 'NAT mcp__claude_ai_Gmail__search {"command":"true"}');
-  assert.deepEqual(await onlyHere(id), ["Gmail"]);
+  assert.deepEqual(await onlyHere(id, "workstation"), ["Gmail"]);
+  // Another model of the same program loses nothing.
+  assert.deepEqual(await onlyHere(id, "claude-code"), []);
   await use(id, "pi");
-  assert.deepEqual(await onlyHere(id), []);
+  assert.deepEqual(await onlyHere(id, "claude-code"), []);
   await answers(id, "Go on.");
   assert.match((await told(id)) ?? "", /Only on Claude Code.*: Gmail\./);
   // Back where it is, nothing is missing any more.

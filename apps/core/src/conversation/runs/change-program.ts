@@ -1,6 +1,5 @@
 // A conversation whose model is changed from one program to the other, Claude Code or pi with a provider. An answer that
 // runs ends where it began; what is written meanwhile is for the new one.
-import { CLAUDE_CODE } from "../../models/claude-code/models.ts";
 import {
   accountOf,
   accountStands,
@@ -18,6 +17,7 @@ import {
   LiveDoc,
 } from "../../models/engine/durable.ts";
 import { ACCOUNT_ENTRY } from "../../models/engine/mapping.ts";
+import { programOf } from "../../models/programs/programs.ts";
 import { context, HostPart } from "../host/part.ts";
 import type { HostParts } from "../host/parts.ts";
 
@@ -25,7 +25,7 @@ type Runs = { provider: string } | undefined;
 
 /** Whether two models are run by different programs. */
 export const otherProgram = (one: Runs, other: Runs): boolean =>
-  (one?.provider === CLAUDE_CODE) !== (other?.provider === CLAUDE_CODE);
+  programOf(one) !== programOf(other);
 
 export class ProgramChange extends HostPart {
   /** Whether an answer runs, and whether messages wait behind it. */
@@ -52,7 +52,7 @@ export class ProgramChange extends HostPart {
     const sessions = this.env.claude?.code.saved;
     const id = Number(conversation.id);
     const account =
-      sessions === undefined || want.model.provider === CLAUDE_CODE
+      sessions === undefined || programOf(want.model).sumsUp
         ? undefined
         : accountOf(
             sessions,

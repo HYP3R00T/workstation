@@ -1,7 +1,6 @@
 // What happened and what it cost: the activity log, tokens and subscriptions.
 
 import { GoOnSpending } from "@workstation/protocol";
-import { CLAUDE_CODE } from "../../models/claude-code/models.ts";
 import type { Api } from "../router.ts";
 
 export function usageRoutes({ on, options }: Api): void {
@@ -22,7 +21,8 @@ export function usageRoutes({ on, options }: Api): void {
     subscriptions: await options.subscriptions.list(
       (await providers.state()).providers
         .filter(
-          ({ id, connected }) => connected === "oauth" || id === CLAUDE_CODE,
+          ({ connected, program }) =>
+            connected === "oauth" || program !== undefined,
         )
         .map((provider) => provider.id),
     ),

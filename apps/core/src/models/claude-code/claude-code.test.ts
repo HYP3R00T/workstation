@@ -203,7 +203,7 @@ test("its models are there beside the providers, and where it is not installed t
   assert.deepEqual(
     body.providers
       .filter(({ program, connected }) => program || connected)
-      .map(({ id, program }) => [id, program === true]),
+      .map(({ id, program }) => [id, program !== undefined]),
     [
       [FAKE_PROVIDER, false],
       ["claude-code", true],
@@ -213,7 +213,7 @@ test("its models are there beside the providers, and where it is not installed t
   await set({ "claudeCode.command": "/nowhere/claude" });
   const without = await state();
   assert.equal(without.ofPrograms, undefined);
-  assert.ok(without.providers.every(({ program }) => program !== true));
+  assert.ok(without.providers.every(({ program }) => program === undefined));
   const refused = await request<{ error: string }>("PUT", "/api/model", {
     provider: "claude-code",
     modelId: "claude-opus-5-6",

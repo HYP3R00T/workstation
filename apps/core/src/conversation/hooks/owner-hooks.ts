@@ -254,7 +254,7 @@ export class OwnerHooks extends HostPart {
         ...{ hook, event: "after-tool", at: Date.now(), ms: 0 },
         conversationId: id,
         effect: "failed",
-        text: "This result cannot be changed on Claude Code. The agent read it, and then what you put in its place.",
+        text: "The program that answers cannot change this result. The agent read it, and then what you put in its place.",
       });
   }
 

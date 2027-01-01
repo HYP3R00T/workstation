@@ -18,15 +18,13 @@ export function chooseThinking(level: string, conversation?: number) {
   );
 }
 
-/** `state` has the model there is now. */
 export function chooseModel(
   model: { provider: string; modelId: string },
-  state: Pick<ProviderState, "model">,
   conversation?: number,
 ) {
   return conversation === undefined
     ? call("PUT", "/api/model", model)
-    : changeModel(conversation, state.model, model);
+    : changeModel(conversation, model);
 }
 
 /** The Fast switch or the answer length: for one conversation, or the defaults new conversations start with. */

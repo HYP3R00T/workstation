@@ -14,9 +14,9 @@ export function projectHere(id: number) {
   return store?.state.projects.find((project) => project.id === here);
 }
 
-/** What an agent finds and loads its other tools with: Claude Code has its own search. */
-export const finder = ({ models, store }: AdminOps["host"], id: number) =>
-  models.onClaude(store.state, store.find(id)) ? "ToolSearch" : "`abilities`";
+/** The program that answers in a conversation. */
+export const programHere = ({ models, store }: AdminOps["host"], id: number) =>
+  models.program(store.state, store.find(id));
 
 /** What a tool returns while the person's answer is out. */
 export const WAITING = {

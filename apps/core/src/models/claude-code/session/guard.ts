@@ -3,6 +3,7 @@
 
 import type { FoundSkill } from "../../../base/shared/found-skill.ts";
 import { room } from "../../../safety/fence/room.ts";
+import type { LookedAt } from "../../programs/program.ts";
 import type { Place } from "../connections/connections.ts";
 import { mayUse, type Services } from "../connections/services.ts";
 import type { HelperDid } from "../helpers/helper-steps.ts";
@@ -13,18 +14,6 @@ import { shownAs } from "./names.ts";
 import { notInItsFile } from "./notes.ts";
 import { aboutFence, failedIn, type Prepare, readyStep } from "./reach.ts";
 import type { Behind } from "./under-way.ts";
-
-/** What the owner's hooks made of a step's result. */
-export type LookedAt = {
-  /** Said beside it. */
-  add: string[];
-  /** In its place, without secrets. */
-  now?: string;
-  /** It counts as failed: a hook held it back. */
-  stopped?: boolean;
-  /** The hooks that put something in its place. */
-  by: string[];
-};
 
 /** What the owner's hooks say to a step a helper is about to take. */
 export type HelperSays = {

@@ -11,7 +11,7 @@ import {
 } from "../../../models/engine/durable.ts";
 import { bool, obj, oneOf, opt, str } from "../../../models/engine/schema.ts";
 import type { AdminOps } from "../admin/ops.ts";
-import { askPerson, finder, projectHere, WAITING } from "../agree.ts";
+import { askPerson, programHere, projectHere, WAITING } from "../agree.ts";
 import { switchHook } from "../hooks/hooks.ts";
 import { admin } from "../lent.ts";
 import { switchStudio } from "../studios/asking.ts";
@@ -95,7 +95,7 @@ const next = (
   kind === "skill"
     ? `Read ${path} and follow it.`
     : kind === "tool"
-      ? `Load it with ${finder(host, id)}, by its name, unless you see it already.`
+      ? `Load it with ${programHere(host, id).finder}, by its name, unless you see it already.`
       : "Name it when you start a helper.";
 
 export const switchTool = defineTool({
@@ -138,7 +138,7 @@ export const switchTool = defineTool({
       const what = `${KINDS[kind]} ${name}`;
       if (found === undefined)
         return refusal(
-          `There is no ${what} here.${finder(host, id) === "ToolSearch" ? "" : " abilities finds what there is."}`,
+          `There is no ${what} here.${programHere(host, id).finds ? "" : " abilities finds what there is."}`,
         );
       if (found.unavailable !== undefined)
         return refusal(

@@ -17,7 +17,7 @@ import { hasSearch } from "../../agent/tools/catalog.ts";
 import { envelope } from "../../base/provenance/envelope.ts";
 import { given } from "../../base/shared/given.ts";
 import { currentSwitches } from "../../base/shared/renamed-tools.ts";
-import { onClaude } from "../../models/claude-code/runs-on.ts";
+import { programOf } from "../../models/programs/programs.ts";
 import { HostPart } from "../host/part.ts";
 import type { StoredMessages } from "../messages/stored-messages.ts";
 import type { RunConfig } from "../runs/run-config.ts";
@@ -207,7 +207,7 @@ export class Prompt extends HostPart {
       ...segment("agents", agents, "The agents folders"),
       ...segment(
         "tools_off",
-        this.env.tools.switchedOffNote(offered, onClaude(agent.model)),
+        this.env.tools.switchedOffNote(offered, programOf(agent.model)),
         "The tool switches",
       ),
       ...segment(
@@ -251,6 +251,7 @@ export class Prompt extends HostPart {
     const stored = this.store.stored(state, id);
     const folder = this.host.folders.folderOf(state, stored);
     const agent = this.host.config.agentFor(state, stored);
+    const program = programOf(agent.model);
     const limit = this.host.models.modelOf(agent.model)?.contextWindow;
     const scan = await (
       await this.host.channels.channel(id)
@@ -260,7 +261,8 @@ export class Prompt extends HostPart {
     const instructions = this.host.instructions.instructionsOf(state, stored);
     const folderFiles = folderFilesSection(found?.folderFiles ?? []);
     return {
-      runsOn: onClaude(agent.model) ? "claude-code" : "pi",
+      runsOn: program.id,
+      ...(program.ownStep === undefined ? {} : { brings: program.name }),
       groups: this.env.tools.usable(this.host.tools.toolGroups(state, stored)),
       ...(folder === undefined ? {} : { folder }),
       context: {
@@ -270,7 +272,7 @@ export class Prompt extends HostPart {
           skills: listing.text ?? "",
           instructions,
           folderFiles: folderFiles ?? "",
-          claude: onClaude(agent.model),
+          finds: program.finds,
         }),
       },
       mayChange: this.host.places.given(id),
@@ -297,13 +299,13 @@ export class Prompt extends HostPart {
     tools: Agent["tools"],
     scan: Awaited<ReturnType<StoredMessages["contextScan"]>>,
     {
-      claude,
+      finds,
       ...texts
     }: {
       skills: string;
       instructions: string;
       folderFiles: string;
-      claude: boolean;
+      finds: boolean;
     },
   ): ConversationSetup["context"]["parts"] {
     const skillsShown = tools.some((tool) => tool.name === READ_TOOL);
@@ -318,8 +320,7 @@ export class Prompt extends HostPart {
       0,
       systemTotal - instructionTokens - skillTokens - folderTokens,
     );
-    // Claude Code looks for them itself, as an agent with `abilities` does.
-    const searches = hasSearch(tools) || claude;
+    const searches = hasSearch(tools) || finds;
     const toolTokens = tokens(
       tools.reduce(
         (sum, tool) =>

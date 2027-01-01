@@ -27,7 +27,6 @@ import {
   type Services,
   servicesOf,
 } from "../../models/claude-code/connections/services.ts";
-import { OTHER_STEP } from "../../models/claude-code/session/names.ts";
 import { matchModel } from "../../models/providers/match-model.ts";
 import { HostPart } from "../host/part.ts";
 import { replaced } from "../workspace/edits.ts";
@@ -172,15 +171,15 @@ export class ActiveAgents extends HostPart {
     // (where they can run here) whatever the conversation's switches say.
     const has = (name: string) => this.env.tools.has(name);
     const services = this.#servicesFor(stored, def);
-    const claude = this.host.models.onClaude(state, stored);
-    // A service's tool that its file names runs as a step of Claude Code's own.
-    const theirs = claude ? (services.only ?? []) : [];
+    // A service's tool that its file names runs as a step of the program's own.
+    const { ownStep } = this.host.models.program(state, stored);
+    const theirs = ownStep === undefined ? [] : (services.only ?? []);
     const narrowed = narrowTools(
-      def.tools === undefined || theirs.length === 0
+      def.tools === undefined || ownStep === undefined || !theirs.length
         ? def.tools
         : [
             ...def.tools.filter((name) => !theirs.includes(name.trim())),
-            OTHER_STEP,
+            ownStep,
           ],
       here,
       has,

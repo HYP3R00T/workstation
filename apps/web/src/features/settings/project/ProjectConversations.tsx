@@ -15,14 +15,14 @@ import { startChoices } from "@/features/agent/agents/start-choices.ts";
 import { Notes, notesFor } from "@/features/agent/memory/Notes.tsx";
 import { pickerChoices } from "@/features/agent/models/ModelPicker.tsx";
 import {
-  LESS_THAN_CLAUDE_CODE,
+  levelsFrom,
   THINKING_LABELS,
 } from "@/features/agent/models/thinking.ts";
 import { PromptView } from "@/features/conversation/context/PromptView.tsx";
 import { ThresholdRows } from "@/features/conversation/context/ThresholdRows.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { usePreferences } from "@/state/settings/preferences.tsx";
-import { onClaude } from "@/state/settings/programs.ts";
+import { useProgramOf } from "@/state/settings/programs.ts";
 import { Choice, TextSetting } from "./project-fields.tsx";
 
 /** The files every agent in a folder reads first. */
@@ -45,7 +45,8 @@ export function ProjectConversations({
     lead?: string;
   }>({});
   const preferences = usePreferences();
-  const onClaudeCode = onClaude(project.model ?? providers?.model);
+  const program = useProgramOf(project.model ?? providers?.model);
+  const levels = levelsFrom(program?.leastThinking);
   // The agents a conversation can start as, and the computer's choice, for "Start as".
   const agentDefs = useFetched<AgentDefCatalog>("/api/agent-defs").value;
   const models =
@@ -64,8 +65,8 @@ export function ProjectConversations({
     project.model === undefined
       ? undefined
       : `${project.model.provider}/${project.model.modelId}`;
-  const thinking = Object.entries(THINKING_LABELS).filter(
-    ([level]) => !onClaudeCode || !LESS_THAN_CLAUDE_CODE.includes(level),
+  const thinking = Object.entries(THINKING_LABELS).filter(([level]) =>
+    levels.includes(level),
   );
   const machineSummarize = preferences.value("agent.autoCompaction") !== false;
   return (
@@ -117,10 +118,10 @@ export function ProjectConversations({
               <Choice
                 label="Thinking"
                 value={
-                  onClaudeCode &&
-                  LESS_THAN_CLAUDE_CODE.includes(project.thinkingLevel ?? "")
-                    ? "low"
-                    : project.thinkingLevel
+                  project.thinkingLevel === undefined ||
+                  levels.includes(project.thinkingLevel)
+                    ? project.thinkingLevel
+                    : program?.leastThinking
                 }
                 machine={THINKING_LABELS[providers?.thinkingLevel ?? "off"]}
                 options={thinking.map(([value, label]) => ({ value, label }))}

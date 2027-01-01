@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { needSystemProgram } from "../../../base/shared/system-programs.ts";
-import type { LookedAt } from "./guard.ts";
+import type { LookedAt } from "../../programs/program.ts";
 import type { Behind } from "./under-way.ts";
 
 type SavedCall = {

@@ -30,7 +30,8 @@ export function pickerChoices(
     const slash = ref.indexOf("/");
     const provider = byId.get(ref.slice(0, slash));
     if (slash < 0 || provider === undefined) continue;
-    if (provider.program !== true && provider.connected === undefined) continue;
+    if (provider.program === undefined && provider.connected === undefined)
+      continue;
     choices.push({
       provider: provider.id,
       modelId: ref.slice(slash + 1),

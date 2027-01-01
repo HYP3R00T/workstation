@@ -1,5 +1,5 @@
 // Which model a name written by hand means.
-import { onClaude } from "../claude-code/runs-on.ts";
+import { programOf } from "../programs/programs.ts";
 
 /**
  * The model a `model` line names among the models the owner can use: a full `provider/id`, a bare id, or a word such
@@ -23,7 +23,7 @@ export function matchModel<T extends { provider: string; id: string }>(
   return (
     byName(
       value,
-      available.filter((model) => onClaude(model) === onClaude(beside)),
+      available.filter((model) => programOf(model) === programOf(beside)),
     ) ?? byName(value, available)
   );
 }
