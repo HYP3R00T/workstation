@@ -9,6 +9,7 @@ import { asMeant } from "./answer.ts";
 import { inputFrom, newNames, shownAs, toolsFor } from "./names.ts";
 import { readyStep } from "./reach.ts";
 import {
+  accountFor,
   atLastAnswer,
   changedPart,
   handover,
@@ -154,6 +155,37 @@ test("what another model said meanwhile is told, and what waits for an answer st
   assert.deepEqual(waiting, [talk[4]]);
   assert.match(meanwhile(before, 1, "claude-code") ?? "", /b[\s\S]*B/);
   assert.equal(meanwhile(before.slice(0, 2), 1, "claude-code"), undefined);
+});
+
+test("a model of a provider is told a long talk of Claude Code's in short, and a short one whole", () => {
+  const talk = (count: number, provider?: string) =>
+    Array.from({ length: count }, (_, at) => [
+      user(`question ${at} ${"x".repeat(900)}`, at),
+      said(`answer ${at}`, provider),
+    ]).flat();
+  const account = (
+    messages: Message[],
+    summary?: { text: string; inputs: number },
+    window = 200_000,
+  ) => accountFor(messages, summary, "claude-code", window);
+  assert.equal(account(talk(20)), undefined);
+  const long = account(talk(200)) ?? "";
+  assert.ok(long.length < 42_000, String(long.length));
+  assert.match(long, /question 0 [\s\S]*search_conversations[\s\S]*answer 199/);
+  const summed =
+    account(talk(200), { text: "s".repeat(90_000), inputs: 190 }) ?? "";
+  assert.ok(summed.length < 42_000, String(summed.length));
+  assert.match(summed, /characters left out[\s\S]*question 190 /);
+  // A small model is told less, and the other's own long talk stays as it is.
+  assert.ok((account(talk(20), undefined, 8000) ?? "").length < 10_000);
+  assert.equal(account(talk(200, "openai")), undefined);
+  // Pictures count too.
+  const pictures = Array.from({ length: 8 }, () => ({
+    ...{ type: "image", data: "", mimeType: "image/png" },
+  }));
+  assert.ok(
+    account([{ ...user("look", 1), content: pictures } as Message, said("A")]),
+  );
 });
 
 test("a transcript tells what a step came to, also with its last line cut off", () => {

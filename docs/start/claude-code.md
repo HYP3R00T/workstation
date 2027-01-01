@@ -35,6 +35,10 @@ What the program does well by itself is left to it. Workstation adds the rest, s
 
 A Lead and Athena are the same on both: what they hand out always gets a conversation of its own.
 
+## Changing in the middle of a conversation
+
+A conversation goes on when its program changes. The new one is told in short what the other did, never the whole of a long conversation, so changing costs few tokens. It can look up the rest. An answer that is being written ends on the program it began on.
+
 ## What still needs a provider
 
 Claude Code draws no pictures. For [pictures](models.md#pictures) agents use a provider that you connected while on pi, also when they run on Claude Code. That provider counts it apart from your Claude plan. [Sound and video](../look-up/sound.md) use the engines you set up in Workstation.

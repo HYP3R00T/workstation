@@ -12,6 +12,9 @@ export const words = (content: unknown): string =>
     ? content
     : (content as { text?: string }[]).map(({ text = "" }) => text).join("\n");
 
+/** What it sums its session up as. */
+export const SUMMARY = { compact_summary: "They spoke of a boat." };
+
 /** A helper's own session, as Claude Code saves it: what it was asked, and one answer in two lines, with its cost. */
 export function spends(
   transcript: string,

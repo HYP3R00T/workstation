@@ -1,9 +1,11 @@
 // What a conversation runs with (model, folder, instructions, tools, limits), brought up to date before each answer.
 import { hasSearch } from "../../agent/tools/catalog.ts";
 import { given } from "../../base/shared/given.ts";
+import type { AssistantMessage } from "../../models/engine/ai.ts";
 import type {
   CompactionSettings,
   Conversation,
+  ConversationId,
 } from "../../models/engine/durable.ts";
 import { context, HostPart } from "../host/part.ts";
 import {
@@ -12,6 +14,7 @@ import {
   type StoredConversation,
   type WorkspaceState,
 } from "../workspace/workspace.ts";
+import { otherProgram } from "./change-program.ts";
 
 /**
  * The room kept for the answer that makes a conversation summarize at `summarizeAt` percent of its limit: the window
@@ -117,6 +120,29 @@ export class RunConfig extends HostPart {
     const stored = this.store.stored(this.store.state, conversation.id);
     this.host.answers.begins(stored);
     await this.host.making.readTools(conversation.id);
+    const { same, want, other } = await this.#change(conversation, stored);
+    if (same) return;
+    if (!other) await conversation.configure(want, context);
+    // An answer that runs ends where it began, with what it began with (`afterAnswer` takes it from there).
+    else if (!(await this.host.program.now(conversation.id)).runs)
+      await this.host.program.take(conversation, want);
+  }
+
+  /** The other program was chosen while this answer ran: it takes what is queued behind it. */
+  async afterAnswer(
+    id: ConversationId,
+    answer: AssistantMessage,
+  ): Promise<void> {
+    const stored = this.store.find(id);
+    if (stored === undefined || !(await this.host.program.now(id)).queued)
+      return;
+    const { conversation } = await this.host.channels.channel(id);
+    const { want, other } = await this.#change(conversation, stored);
+    if (other) await this.host.program.take(conversation, want, answer);
+  }
+
+  /** What a conversation is to run with, whether it does already, and whether another program runs it then. */
+  async #change(conversation: Conversation, stored: StoredConversation) {
     const want = await this.host.activeAgent.withActiveAgent(
       stored,
       this.agentFor(this.store.state, stored),
@@ -138,10 +164,10 @@ export class RunConfig extends HostPart {
         JSON.stringify(want.compaction ?? null) &&
       sameNames(have.tools, want.tools) &&
       this.env.tools.leavesOut(have.extensions, want.extensions);
-    if (!same)
-      await conversation.configure(
-        { ...want, ...given({ modelTools }) },
-        context,
-      );
+    return {
+      same,
+      want: { ...want, ...given({ modelTools }) },
+      other: have.model !== undefined && otherProgram(have.model, want.model),
+    };
   }
 }

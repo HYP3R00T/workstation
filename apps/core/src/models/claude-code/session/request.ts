@@ -146,9 +146,16 @@ export const blocksOf = (input: Input): Block[] =>
     ? [{ type: "text", text: input.content }]
     : input.content.map(block);
 
-/** How much of the talk before is handed over, besides a summary: about ten thousand tokens. */
-const MOST_HANDED = 40_000;
+/** How much of the talk before is handed over, its summary included: about ten thousand tokens. */
+export const MOST_HANDED = 40_000;
 const MOST_EACH = 6000;
+/** What a picture counts as, in characters. */
+const PICTURE = 6000;
+/** What an account of the talk so far begins with: one of ours, and a summary of pi's. */
+const ACCOUNTS = [
+  "<earlier-conversation>",
+  "The conversation history before this point was compacted",
+];
 
 const short = (text: string, most: number) =>
   text.length <= most
@@ -157,8 +164,13 @@ const short = (text: string, most: number) =>
 
 function line(message: Message): string {
   if (message.role === "system") return "";
-  if (message.role !== "assistant")
-    return `<${message.role === "user" ? "message" : `result of="${message.toolName}"`}>\n${short(wordsOf(message.content), message.role === "user" ? MOST_EACH : 1500)}\n</${message.role === "user" ? "message" : "result"}>`;
+  if (message.role === "toolResult")
+    return `<result of="${message.toolName}">\n${short(wordsOf(message.content), 1500)}\n</result>`;
+  if (message.role === "user") {
+    const words = wordsOf(message.content);
+    const account = ACCOUNTS.some((start) => words.startsWith(start));
+    return `<message>\n${short(words, account ? MOST_HANDED / 2 : MOST_EACH)}\n</message>`;
+  }
   const said = message.content
     .map((part) =>
       part.type === "text"
@@ -174,6 +186,8 @@ function line(message: Message): string {
 
 const LOST =
   "This conversation went on in a session that is not there any more. This is what was said before, for you to go on from.";
+const TAKEN =
+  "Another agent answered in this conversation until now, and you go on with it. This is what was said before.";
 const AWAY =
   "Another agent answered in this conversation for a while. This is what was said since you last did.";
 
@@ -182,19 +196,23 @@ function told(
   why: string,
   messages: readonly Message[],
   summary?: Saved["summary"],
+  most = MOST_HANDED,
 ): string | undefined {
   const lines = messages.map(line).filter((text) => text !== "");
+  const [first] = lines;
+  const sum = summary && short(summary.text, most / 2);
+  const whole = lines.reduce((size, text) => size + text.length, 0);
   const kept: string[] = [];
-  let size = 0;
+  // What stands before the newest messages takes its part of the room.
+  let size = sum?.length ?? (whole > most ? (first?.length ?? 0) : 0);
   for (const text of lines.toReversed()) {
-    if (size + text.length > MOST_HANDED && kept.length > 0) break;
+    if (size + text.length > most && kept.length > 0) break;
     kept.unshift(text);
     size += text.length;
   }
   const missing = lines.length - kept.length;
-  const [first] = lines;
   const parts = [
-    summary === undefined ? undefined : `Its summary:\n${summary.text}`,
+    sum === undefined ? undefined : `Its summary:\n${sum}`,
     summary === undefined && missing > 0 && first !== undefined
       ? `It began with:\n${first}`
       : undefined,
@@ -223,6 +241,43 @@ export const handover = (
   summary: Saved["summary"],
 ): string | undefined =>
   told(LOST, after(messages, summary?.inputs ?? 0), summary);
+
+/** How long the talk is as a model is sent it, in characters. */
+const lengthOf = (messages: readonly Message[]): number =>
+  messages.reduce((sum, { role, content }) => {
+    if (role === "system") return sum;
+    if (typeof content === "string") return sum + content.length;
+    return content.reduce(
+      (size, part) =>
+        size +
+        (part.type === "text"
+          ? part.text.length
+          : part.type === "image"
+            ? PICTURE
+            : part.type === "toolCall"
+              ? JSON.stringify(part.arguments).length
+              : 0),
+      sum,
+    );
+  }, 0);
+
+/**
+ * What a model of a provider is told of a talk Claude Code had, in place of all of it; undefined where the talk is short
+ * enough to be sent whole, or Claude Code was not the last to answer. `window` is how many tokens the model takes.
+ */
+export function accountFor(
+  messages: readonly Message[],
+  summary: Saved["summary"],
+  own: string,
+  window: number | undefined,
+): string | undefined {
+  // A quarter of a small window, as a token is about four characters.
+  const most = Math.min(MOST_HANDED, window || MOST_HANDED);
+  const last = messages.findLast(({ role }) => role === "assistant");
+  if (last?.role !== "assistant" || last.provider !== own) return undefined;
+  if (lengthOf(messages) <= most) return undefined;
+  return told(TAKEN, after(messages, summary?.inputs ?? 0), summary, most);
+}
 
 /** What another model did in the conversation since the session was last told something; undefined when none did. */
 export function meanwhile(

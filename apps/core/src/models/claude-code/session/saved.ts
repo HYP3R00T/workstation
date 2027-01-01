@@ -102,6 +102,11 @@ export class SavedSessions {
     )?.transcript;
   }
 
+  /** A conversation's session, also when it was asked nothing since Core started. */
+  of(conversation: number): Saved | undefined {
+    return this.all().findLast((saved) => saved.conversation === conversation);
+  }
+
   all(): Saved[] {
     return [...this.#all.values()];
   }

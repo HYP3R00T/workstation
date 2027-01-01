@@ -78,7 +78,7 @@ export class ClaudeCode {
   readonly connections: ClaudeConnections;
   ops: ClaudeOps | undefined;
   readonly #door: Door;
-  readonly #saved: SavedSessions;
+  readonly saved: SavedSessions;
   readonly #skills: OwnSkills;
   readonly #views = new HelperViews();
   readonly #options: Options;
@@ -95,7 +95,7 @@ export class ClaudeCode {
     const { program, folder, log } = options;
     this.connections = new ClaudeConnections(program, folder, log);
     this.#door = door;
-    this.#saved = new SavedSessions(options.folder);
+    this.saved = new SavedSessions(options.folder);
     this.#skills = new OwnSkills(options.shared);
     const stream = (
       model: Model<Api>,
@@ -174,7 +174,7 @@ export class ClaudeCode {
     const { key, request } = work;
     clearTimeout(this.#quiet.get(key));
     const live = this.#live.get(key);
-    const saved = this.#saved.get(key);
+    const saved = this.saved.get(key);
     const fresh =
       saved === undefined ? undefined : newSince(saved, request.inputs);
     if (saved === undefined || fresh === undefined) {
@@ -223,7 +223,7 @@ export class ClaudeCode {
   /** A session with nothing before it, told in short what this conversation came to so far. */
   async #begin(work: Work, before: Saved | undefined): Promise<void> {
     const { messages, inputs } = work.request;
-    const saved = this.#saved.fresh(work.key);
+    const saved = this.saved.fresh(work.key);
     const summary = summaryFor(before?.summary, inputs);
     if (summary !== undefined) saved.summary = summary;
     const { before: said, waiting } = atLastAnswer(messages);
@@ -310,7 +310,7 @@ export class ClaudeCode {
     }
     const session = new Session(
       this.#door,
-      this.#saved,
+      this.saved,
       saved,
       start,
       guardFor(
@@ -349,7 +349,7 @@ export class ClaudeCode {
     const last = inputs.at(-1);
     saved.inputs = inputs.length;
     if (last !== undefined) saved.last = markOf(last);
-    this.#saved.write(saved);
+    this.saved.write(saved);
   }
 
   #follow(work: Work, session: Session, say: () => void): void {
@@ -373,7 +373,7 @@ export class ClaudeCode {
           saved.transcript = undefined;
           saved.inputs = 0;
         }
-        this.#saved.write(saved);
+        this.saved.write(saved);
       }
     });
     if (signal?.aborted === true) {
@@ -408,7 +408,7 @@ export class ClaudeCode {
   ): Promise<HelperPage | undefined> {
     // After a restart it was asked nothing yet, but what it saved is known.
     const transcript =
-      this.transcriptOf(conversation) ?? this.#saved.transcriptOf(conversation);
+      this.transcriptOf(conversation) ?? this.saved.transcriptOf(conversation);
     if (transcript === undefined) return undefined;
     return this.#views.page(
       transcript,
@@ -438,12 +438,12 @@ export class ClaudeCode {
 
   /** Core is back: what the last one cut off is told of, so that it goes on without the person asking. */
   tellCutOff(): void {
-    for (const saved of this.#saved.all()) {
+    for (const saved of this.saved.all()) {
       const { behind = [], conversation } = saved;
       if (behind.length === 0) continue;
       saved.behind = [];
       if (conversation !== undefined) this.ops?.cutOff(conversation, behind);
-      this.#saved.write(saved);
+      this.saved.write(saved);
     }
   }
 
@@ -478,7 +478,7 @@ export class ClaudeCode {
   /** The file Claude Code saves a conversation's session in, once it was asked something there. */
   transcriptOf(conversation: number): string | undefined {
     const key = this.#keys.get(conversation);
-    return key === undefined ? undefined : this.#saved.get(key)?.transcript;
+    return key === undefined ? undefined : this.saved.get(key)?.transcript;
   }
 
   // Steps, for extension.ts.
@@ -492,7 +492,7 @@ export class ClaudeCode {
 
   /** Whether a call is one Claude Code made: `own` for one of Workstation's tools. */
   callOf(id: string): { own: boolean; started: boolean } | undefined {
-    const call = this.#saved.byCall(id)?.calls[id];
+    const call = this.saved.byCall(id)?.calls[id];
     return call && { own: call.own, started: call.startedAt !== undefined };
   }
 
@@ -567,7 +567,7 @@ export class ClaudeCode {
 
   /** What came of a step that was under way when Core stopped. */
   async cameOf(id: string): Promise<StepResult> {
-    const saved = this.#saved.byCall(id);
+    const saved = this.saved.byCall(id);
     if (saved === undefined) return { content: UNKNOWN_END, isError: true };
     await leftBehind(saved);
     const transcript = await readTranscript(saved.transcript);

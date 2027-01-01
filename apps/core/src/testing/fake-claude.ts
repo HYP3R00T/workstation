@@ -2,7 +2,7 @@
 // Stands in for the installed Claude Code in tests: the same command line, the same lines in and out, the same questions
 // to Workstation's hooks and MCP server, and a transcript it goes on from. No model answers. A message says what it does:
 // `NAT Bash {"command":"ls"}` takes a step of Claude Code's own, `RUN ask_human {…}` calls one of Workstation's tools,
-// each on a line of its own, and anything else is repeated. `FAILS 2` has the next two answers fail as a busy service does. `NAT Agent {"prompt":"NAT Write {…}"}` has a helper take one, and with a
+// each on a line of its own, and anything else is repeated. `SUMS UP` has it sum up its session first. `FAILS 2` has the next two answers fail as a busy service does. `NAT Agent {"prompt":"NAT Write {…}"}` has a helper take one, and with a
 // `subagent_type` the agent of that name does, with only its own tools.
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -20,6 +20,7 @@ import {
   type Input,
   limits,
   print,
+  SUMMARY,
   spends,
   words,
 } from "./fake-claude-says.ts";
@@ -532,9 +533,9 @@ async function answer(content: unknown): Promise<void> {
   keep("user", content);
   if (!once && fails(said)) {
     const result = "API Error: 529 Overloaded";
-    print({ type: "result", is_error: true, result, usage: {} });
-    return;
+    return void print({ type: "result", is_error: true, result, usage: {} });
   }
+  if (said.includes("SUMS UP")) await asked("PostCompact", SUMMARY);
   if (!once && said.includes("SPENT")) {
     const result = "You've hit your session limit · resets 3pm";
     print({ type: "result", is_error: true, result, usage: {} });
