@@ -21,6 +21,7 @@ import {
   shell,
   spends,
   sumsUp,
+  withFile,
   words,
 } from "./fake-claude-says.ts";
 
@@ -286,10 +287,8 @@ function say(blocks: Input[], stop: string): void {
 }
 
 function does(id: string, name: string, input: Input): Promise<Result> {
-  if (name === "Write") {
-    writeFileSync(String(input.file_path), String(input.content));
-    return Promise.resolve({ content: "File written.", is_error: false });
-  }
+  const file = withFile(name, input);
+  if (file !== undefined) return Promise.resolve(file);
   return new Promise((resolve) => {
     const task = `task-${id}`;
     let behind = false;

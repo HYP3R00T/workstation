@@ -1,6 +1,11 @@
 // What the stand-in for Claude Code (fake-claude.ts) prints and saves that needs nothing of its own state.
 import { type ExecFileException, execFile } from "node:child_process";
-import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 
 export type Input = Record<string, unknown>;
@@ -93,4 +98,18 @@ export function shell(
     process.exit(143);
   };
   process.on("SIGTERM", stop);
+}
+
+/** Reads or writes a file, for the steps that do. */
+export function withFile(
+  name: string,
+  { file_path: path, content }: Input,
+): { content: string; is_error: boolean } | undefined {
+  if (name === "Write") {
+    writeFileSync(String(path), String(content));
+    return { content: "File written.", is_error: false };
+  }
+  return name === "Read"
+    ? { content: readFileSync(String(path), "utf8"), is_error: false }
+    : undefined;
 }

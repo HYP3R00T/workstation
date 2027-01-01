@@ -18,7 +18,10 @@ import {
   type ToolRegistration,
 } from "../../../models/engine/durable.ts";
 import { unsafe } from "../../../models/engine/schema.ts";
-import type { ToolGroupEntry } from "../../../models/engine/tool-group.ts";
+import {
+  IN_ORDER,
+  type ToolGroupEntry,
+} from "../../../models/engine/tool-group.ts";
 import { readOpen } from "../../../safety/fence/guard.ts";
 import type { ToolCatalog } from "../catalog.ts";
 import { type MadeToolFile, parseTool } from "./file.ts";
@@ -80,6 +83,8 @@ export const madeGroup = (
         parameters: unsafe<Record<string, unknown>>(tool.parameters),
         // Steps go on after a restart; how far a script came nobody knows.
         replay: tool.steps === undefined ? "unsafe" : "safe",
+        // A script may change anything. Steps are mostly the work of agents, who work side by side.
+        ...(tool.steps === undefined ? IN_ORDER : {}),
         // One that starts itself would never end.
         ...(tool.steps === undefined ? {} : { callers: ["model"] as const }),
         execute: async (args, api, context) => run(item, args, api, context),

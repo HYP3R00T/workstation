@@ -11,7 +11,10 @@ import {
   createWriteTool,
   type ImageProcessor,
 } from "../../models/engine/durable-tools.ts";
-import type { ToolGroupEntry } from "../../models/engine/tool-group.ts";
+import {
+  IN_ORDER,
+  type ToolGroupEntry,
+} from "../../models/engine/tool-group.ts";
 import { BUILTINS } from "../builtins/index.ts";
 import { agentsGroup } from "./agent/tool.ts";
 import { askGroup } from "./ask.ts";
@@ -32,8 +35,8 @@ import { Waits } from "./wait/waits.ts";
  */
 function folderGroups(images: ImageProcessor | undefined): ToolGroupEntry[] {
   const read = readTool(images);
-  const write = createWriteTool();
-  const edit = createEditTool();
+  const write = { ...createWriteTool(), ...IN_ORDER };
+  const edit = { ...createEditTool(), ...IN_ORDER };
   return [
     {
       id: "files",

@@ -20,7 +20,10 @@ import {
   opt,
   str,
 } from "../../../models/engine/schema.ts";
-import type { ToolGroupEntry } from "../../../models/engine/tool-group.ts";
+import {
+  IN_ORDER,
+  type ToolGroupEntry,
+} from "../../../models/engine/tool-group.ts";
 import { whyReadOnly } from "../../../safety/fence/reach.ts";
 import { whyBoxed } from "../../../safety/fence/sandbox.ts";
 import type { CommandRecord, Commands } from "./process.ts";
@@ -65,6 +68,7 @@ export function commandsGroup(
   });
   const shell = {
     ...bash,
+    ...IN_ORDER,
     description: bash.description.replace(
       "Optionally provide a timeout in seconds.",
       `It is stopped after ${LIMIT_SECONDS} seconds unless \`timeout\` says otherwise, and what it left running ends with it. Set \`background\` for a server, a watcher or a long build: it goes on while you work, \`${COMMANDS_TOOL}\` reads its output, and you are told when it ends.`,
