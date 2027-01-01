@@ -41,6 +41,7 @@ import { type ConversationOptions, DEFAULT_RUN } from "../options.ts";
 import { putBack } from "../runs/after-summary.ts";
 import { programPoints } from "../runs/change-program.ts";
 import { extrasNote } from "../runs/extras.ts";
+import { turnPoints } from "../runs/in-order.ts";
 import { recordPoints } from "../runs/recording.ts";
 import { withSummaryModel } from "../runs/summaries.ts";
 import { spendingPoints } from "../usage/spending.ts";
@@ -114,6 +115,7 @@ export async function openEngine(
         skillsExtension(
           async (id) => host()?.skills.conversationSkills(id) ?? undefined,
         ),
+        turnPoints(host),
         defineExtension({
           name: "workstation-edit-turns",
           hooks: [

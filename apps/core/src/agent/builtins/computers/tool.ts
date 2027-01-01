@@ -18,10 +18,7 @@ import {
   opt,
   str,
 } from "../../../models/engine/schema.ts";
-import {
-  IN_ORDER,
-  type ToolGroupEntry,
-} from "../../../models/engine/tool-group.ts";
+import type { ToolGroupEntry } from "../../../models/engine/tool-group.ts";
 import { sandboxOf } from "../../../safety/fence/sandbox.ts";
 import { type CommandTask, inBackground } from "../../tools/command/task.ts";
 import { LIMIT_SECONDS } from "../../tools/command/tool.ts";
@@ -44,7 +41,6 @@ function thereTool(task: CommandTask): ToolRegistration {
   const bash = createBashTool();
   return defineTool({
     name: "run_there",
-    ...IN_ORDER,
     deferred: true,
     description: `Run a heavy command on another computer of the person's, such as a server. It sends your folder there first (not what .gitignore names, .git, or .env files), runs the command in that copy, and brings back only the paths in \`bring\`. What it leaves there stays for the next time. Saved secrets are not there. It is stopped after ${LIMIT_SECONDS} seconds unless \`timeout\` says otherwise; use \`background\` for anything longer.`,
     parameters: obj({
@@ -163,6 +159,7 @@ export function computersGroup({
       },
     ],
     changes: { [tool.name]: "folder" },
+    inOrder: [tool.name],
     extension: defineExtension({
       name: "workstation-computers",
       tools: [tool],

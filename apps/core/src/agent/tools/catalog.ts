@@ -89,6 +89,11 @@ export class ToolCatalog {
     return this.#byName.get(name)?.changes?.[name];
   }
 
+  /** Whether a tool takes its turn among the steps of an answer (conversation/runs/in-order.ts). */
+  takesTurn(name: string): boolean {
+    return this.#byName.get(name)?.inOrder?.includes(name) === true;
+  }
+
   /** What the owner's yes that lets a tool run is to (base/storage/yeses.ts); undefined for Workstation's own tools. */
   agreedAs(name: string): string | undefined {
     const group = this.#byName.get(name);

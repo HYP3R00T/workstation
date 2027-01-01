@@ -26,7 +26,13 @@ Use the first of these that works, so that new tools stay rare:
 
 Nothing asks before a tool runs. A tool that is on is allowed, and the agent asks with `ask_human` where a decision is the owner's. What is off is switched on with `switch_ability`, and a password is given with `ask_secret`; both wait for the owner's click. Agents cannot answer for the owner or reach Core's own keys; see [Safety](safety.md). Otherwise they are not sandboxed.
 
-An answer may ask for several tools at once. Those that change something, `bash`, `write`, `edit`, `run_there` and the owner's own scripts, are marked `IN_ORDER` (`models/engine/tool-group.ts`). With one of them in it the whole answer's steps run one after another, in the order they were asked for, on both programs. An answer without one has its steps side by side, such as several files read or several agents started. So agents started in one answer with a command work one after another too, unless they run in the background. Calls that a script of code mode makes are its own affair, and a tool of an MCP server is not marked.
+An answer may ask for several tools at once. They run side by side, but for those that would get in each other's way (`conversation/runs/in-order.ts`), on both programs:
+
+- **One that changes something** waits for those before it that change something or read a file. These are `bash`, `write`, `edit`, `run_there` and the owner's own scripts, which their group names in `inOrder`.
+- **A file is read** only after the steps before it that write that same file with `write` or `edit`. A command before it is not waited for, so what a command writes is to be read in the next answer.
+- **Everything else**, such as agents started in the foreground, waits for nothing.
+
+Calls that a script of code mode makes are its own affair, and a tool of an MCP server is not in `inOrder`. Claude Code may hold back more by itself.
 
 ## The prompt
 
