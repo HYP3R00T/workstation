@@ -126,6 +126,30 @@ test("changed instructions are told, and taken away ones ask for a new beginning
   assert.equal(withdrawn("one", first, first), true);
 });
 
+test("what changes all the time is told by its name, also when it is gone, and nothing begins anew for it", () => {
+  const system = (sections: Record<string, string | null>) =>
+    ({ role: "system", content: "", sections }) as unknown as Message;
+  const begin = system({ instructions: "Be kind.", notes: "<notes>\nOak" });
+  const first = readRequest([begin]);
+  const began = marks(first.instructions);
+  const state = first.state.flatMap(marks);
+  const changed = readRequest([begin, system({ notes: "<notes>\nPine" })]);
+  const told = changedPart(changed.instructions, began) ?? "";
+  assert.match(told, /Pine/);
+  assert.doesNotMatch(told, /Be kind|Oak/);
+  const now = marks(changed.instructions);
+  assert.equal(withdrawn(changed.instructions, now, began, state), false);
+  // Back to how it began: told again, as the other still stands.
+  assert.match(changedPart(first.instructions, now) ?? "", /Oak/);
+  const gone = readRequest([begin, system({ notes: null })]);
+  assert.match(
+    changedPart(gone.instructions, now) ?? "",
+    /<notes> said before no longer holds/,
+  );
+  // What is fixed and was taken away still asks for a new beginning.
+  assert.equal(withdrawn("<notes>\nOak", began, began, state), true);
+});
+
 test("a handover is short: the summary, what fits of the newest, and where to find the rest", () => {
   const long = Array.from({ length: 200 }, (_, index) => [
     user(`question ${index} ${"x".repeat(900)}`, index),

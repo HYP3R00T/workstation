@@ -10,6 +10,7 @@ import type {
   ToolResultMessage,
   UserMessage,
 } from "../../engine/ai.ts";
+import { isState } from "../../engine/state-sections.ts";
 import type { Saved } from "./saved.ts";
 
 export type Input = UserMessage | ToolResultMessage;
@@ -17,6 +18,8 @@ export type Input = UserMessage | ToolResultMessage;
 export type Request = {
   /** The instructions' sections, joined. */
   instructions: string;
+  /** Those of them that change while the conversation goes on: a change of theirs is told, and nothing begins anew. */
+  state: string[];
   tools: Tool[];
   /** What the session is given: messages and results. */
   inputs: Input[];
@@ -33,6 +36,10 @@ export const wordsOf = (
     ? content
     : content.map((part) => (part.type === "text" ? part.text : "")).join("");
 
+/** Told where a part of the state is gone, as what was said before would go on standing. */
+const goneNote = (name: string) =>
+  `<${name}>\nThere is nothing here now: what <${name}> said before no longer holds.\n</${name}>`;
+
 export function readRequest(messages: Message[]): Request {
   let base = "";
   const sections = new Map<string, string>();
@@ -41,8 +48,9 @@ export function readRequest(messages: Message[]): Request {
     if (message.role !== "system") continue;
     base += wordsOf(message.content);
     for (const [name, text] of Object.entries(message.sections ?? {}))
-      if (text === null) sections.delete(name);
-      else sections.set(name, text);
+      if (text !== null) sections.set(name, text);
+      else if (isState(name)) sections.set(name, goneNote(name));
+      else sections.delete(name);
     // A tool that was changed, such as in its description, is in both: removed as it was, and added as it is now.
     for (const tool of message.toolsRemoved ?? []) tools.delete(tool.name);
     for (const tool of message.toolsAdded ?? []) tools.set(tool.name, tool);
@@ -51,6 +59,9 @@ export function readRequest(messages: Message[]): Request {
     instructions: [base, ...sections.values()]
       .filter((text) => text.trim() !== "")
       .join("\n\n"),
+    state: [...sections].flatMap(([name, text]) =>
+      isState(name) ? [text] : [],
+    ),
     tools: [...tools.values()],
     inputs: messages.filter(
       (message): message is Input =>
@@ -102,11 +113,13 @@ export const withdrawn = (
   instructions: string,
   told: readonly string[],
   first: readonly string[],
+  /** Those that a change is told of by name, so that nothing of theirs is left standing. */
+  state: readonly string[] = [],
 ): boolean => {
   const now = new Set(marks(instructions));
   return (
     changedPart(instructions, told) === undefined &&
-    first.some((mark) => !now.has(mark))
+    first.some((mark) => !now.has(mark) && !state.includes(mark))
   );
 };
 

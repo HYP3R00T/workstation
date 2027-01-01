@@ -53,7 +53,7 @@ export class RunConfig extends HostPart {
         conversation.thinkingLevel ?? defaults.thinkingLevel,
       ).level,
       cwd: this.host.folders.folderOf(state, conversation) ?? null,
-      instructions: this.host.instructions.instructionsOf(state, conversation),
+      instructions: this.host.instructions.fixedOf(state, conversation),
       tools: this.host.tools.toolsFor(state, conversation),
       extensions: this.env.tools.extensionsFor({
         projectId: projectOf(state, conversation).project?.id,
@@ -130,6 +130,7 @@ export class RunConfig extends HostPart {
     const stored = this.store.stored(this.store.state, conversation.id);
     this.host.answers.begins(stored);
     await this.host.making.readTools(conversation.id);
+    this.host.instructions.readState(this.store.state, stored);
     const { same, want, other } = await this.#change(conversation, stored);
     if (same) return;
     if (!other) await conversation.configure(want, context);

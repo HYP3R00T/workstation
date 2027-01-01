@@ -39,8 +39,10 @@ export type Saved = {
   /** How many inputs (messages and results) it was given, and which came last. */
   inputs: number;
   last?: string | undefined;
-  /** The paragraphs of the instructions it began with, and all it was told since, as short hashes. */
+  /** The paragraphs of the instructions it began with, and those it knows now, as short hashes. */
   first: string[];
+  /** Which of the first were of what changes all the time. */
+  state?: string[];
   told: string[];
   /** The round under way. */
   calls: Record<string, SavedCall>;

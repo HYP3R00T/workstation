@@ -35,6 +35,7 @@ import { SIDE_LACKS } from "../abilities/tool-switches.ts";
 import { changePoints } from "../changes/changes.ts";
 import { claudeOps } from "../claude-code/claude-ops.ts";
 import { hookPoints } from "../hooks/hook-points.ts";
+import { stateExtension } from "../instructions/state-parts.ts";
 import { habitPoints } from "../learning/habits.ts";
 import { type ConversationOptions, DEFAULT_RUN } from "../options.ts";
 import { programPoints } from "../runs/change-program.ts";
@@ -139,6 +140,7 @@ export async function openEngine(
         changePoints(host),
         programPoints(host),
         extrasNote(host),
+        stateExtension((id) => host()?.instructions.states.get(id)),
         // Last, so that it writes down what the others made of a call.
         recordPoints(host),
         providerOptionsExtension(

@@ -77,7 +77,7 @@ Claude Code is a provider to pi (`models/claude-code/claude-code.ts`), so Durabl
 - **What is cut off is told of.** When Core or Claude Code ends, what runs behind the turn ends too. `saved.ts` keeps what that was, and the conversation is woken with it when Core is back, or at once when Claude Code ended by itself. The work of a helper of Claude Code's own is then started anew with `agent`. Workstation's helpers are not behind the turn: they go on after a restart, as on pi.
 - **A session with something behind it is not started again** for a changed note, agent or tool, only for another account, folder or model, and then it is told what was cut off.
 - **A tool that is switched on** during a turn is there for the next step. One that Claude Code was not started with, it cannot get while it runs: Core ends it after the round and goes on with the saved session.
-- **Instructions** are the ones pi gets, plus a short note on names. A changed paragraph is told as a note, so that the cached beginning stays. Only when something was taken away does a session get its instructions anew.
+- **Instructions** are the ones pi gets, plus a short note on names. A changed paragraph is told as a note, so that the cached beginning stays. Only when something fixed was taken away does a session get its instructions anew; of a part of the state that is gone, such as the notes, it is told that it no longer holds.
 - **Core's small questions**, such as a title, are a process each, without tools and with nothing saved (`one-shot.ts`).
 
 ## Reach

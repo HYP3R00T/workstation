@@ -72,13 +72,14 @@ export class Prompt extends HostPart {
     );
     const segments = [
       ...(await this.#extensionParts(state, stored, offered, worked.profile)),
-      ...this.#layerParts(state, projectId, worked),
+      ...this.#layerParts(state, projectId, worked, false),
       ...segment("secrets", this.env.shortenNote(), "Preferences, Tools"),
       ...segment(
         "secrets",
         this.host.instructions.secretsNote(projectId),
         "Preferences, Secrets",
       ),
+      ...this.#layerParts(state, projectId, worked, true),
     ];
     return {
       segments,
@@ -218,7 +219,7 @@ export class Prompt extends HostPart {
     ];
   }
 
-  /** The instructions themselves, layer by layer. */
+  /** The instructions themselves, layer by layer: what is fixed, or how things are now. */
   #layerParts(
     state: WorkspaceState,
     projectId: string | undefined,
@@ -229,11 +230,13 @@ export class Prompt extends HostPart {
       layers: ReturnType<ConversationInstructions["layersOf"]>;
       profile: ReturnType<typeof profileOf>;
     },
+    now: boolean,
   ): PromptPreview["segments"] {
     const root =
       this.env.workstationFolder === undefined ? undefined : this.store.root();
     const project = state.projects.find((item) => item.id === projectId);
     return layers.flatMap((layer) => {
+      if ((layer.level === "state") !== now) return [];
       const { source, ...where } = layerSource(layer, {
         root,
         project: project?.name,

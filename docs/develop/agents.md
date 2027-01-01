@@ -34,7 +34,9 @@ Durable puts these sections first: the folder's `AGENTS.md` and `CLAUDE.md`, the
 2. **Owner.** What to call them, and nothing else: how an agent talks and works is in its own instructions. What an older version kept there, traits and facts, is moved to Athena's `role.md` (`old-texts.ts`).
 3. **Profile.** Who the agent is, then the role it plays when it was started with one.
 4. **Place.** The project, its folders, where files go; then the project's, the section's and the conversation's own instructions.
-5. **State.** What changes while it runs: status, notes, Athena's briefing.
+5. **State.** What changes while it runs: status, notes, a coordinator's briefing, plans near their limit.
+
+State is not part of the instructions' own text. Each of its parts is a section (`state-parts.ts`), after all that is fixed. It is read once for each message and sent again only when its words changed, at the end of what the model has already, with the instructions left as they were. A part that is gone is taken back. So that nothing changes by itself, the briefing gives times by the clock and never ages. Notes are one part: a change to one sends them all again.
 
 A coordinator's page and a project's settings show the whole prompt live, each part with its source and size, from the same code a turn uses. Each part is a box that opens and closes (`PromptBox`), its text rendered or raw. Athena's page has no fields for her instructions: they are files in her folder, edited there or by asking her.
 

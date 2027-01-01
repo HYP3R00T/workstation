@@ -4,6 +4,7 @@ import type {
   UpdatePersonalization,
 } from "@workstation/protocol";
 import { PROFILES } from "../../agent/profiles/profiles.ts";
+import { given } from "../../base/shared/given.ts";
 import { type BriefingWork, briefing } from "../coordinators/briefing.ts";
 import { clashNote } from "../coordinators/coordinator-files.ts";
 import { HostPart } from "../host/part.ts";
@@ -14,9 +15,26 @@ import {
   type StoredConversation,
   type WorkspaceState,
 } from "../workspace/workspace.ts";
-import { instructionLayers, instructionsFor } from "./instruction-layers.ts";
+import {
+  instructionLayers,
+  joinLayers,
+  type LiveParts,
+  stateParts,
+} from "./instruction-layers.ts";
+import type { StateParts } from "./state-parts.ts";
 
 export class Instructions extends HostPart {
+  /** What each conversation is told of what changes, as of its last message. */
+  readonly states = new Map<number, StateParts>();
+
+  /** Reads what changes anew for a conversation, for the answer about to begin. */
+  readState(state: WorkspaceState, conversation: StoredConversation): void {
+    this.states.set(
+      conversation.id,
+      stateParts(state, conversation, this.live(state, conversation)),
+    );
+  }
+
   /** A conversation's instructions, level by level. */
   layersOf(state: WorkspaceState, conversation: StoredConversation) {
     return instructionLayers(
@@ -24,30 +42,48 @@ export class Instructions extends HostPart {
       conversation,
       this.host.folders.folderNote(state, conversation),
       undefined,
-      this.briefing(state, conversation),
+      this.live(state, conversation),
     );
   }
 
-  /** A conversation's instructions, with what there is to know of its bash. */
+  /** All a conversation is told: what is fixed, then how things are now. */
   instructionsOf(
     state: WorkspaceState,
     conversation: StoredConversation,
     role?: string,
-  ) {
-    const text = instructionsFor(
+  ): string {
+    const { fixed, now } = this.#parts(state, conversation, role);
+    return [fixed, now].filter((text) => text !== "").join("\n\n");
+  }
+
+  /** What stays the same from message to message, with what there is to know of its bash. The rest goes beside it. */
+  fixedOf(state: WorkspaceState, conversation: StoredConversation): string {
+    return this.#parts(state, conversation).fixed;
+  }
+
+  #parts(
+    state: WorkspaceState,
+    conversation: StoredConversation,
+    role?: string,
+  ): { fixed: string; now: string } {
+    const layers = instructionLayers(
       state,
       conversation,
       this.host.folders.folderNote(state, conversation),
       role,
-      role === undefined ? this.briefing(state, conversation) : undefined,
+      role === undefined ? this.live(state, conversation) : undefined,
     );
-    return [
-      text,
-      ...this.bashNotes(projectOf(state, conversation).project?.id),
-    ].join("\n\n");
+    const isNow = ({ level }: { level: string }) => level === "state";
+    return {
+      fixed: [
+        joinLayers(layers.filter((layer) => !isNow(layer))),
+        ...this.bashNotes(projectOf(state, conversation).project?.id),
+      ].join("\n\n"),
+      now: joinLayers(layers.filter(isNow)),
+    };
   }
 
-  /** Last in the instructions: that rtk shortens what commands print, and the secrets bash has. */
+  /** Last in what is fixed: that rtk shortens what commands print, and the secrets bash has. */
   bashNotes(projectId: string | undefined): string[] {
     return [this.env.shortenNote(), this.secretsNote(projectId)].filter(
       (note) => note !== undefined,
@@ -66,14 +102,11 @@ export class Instructions extends HostPart {
     return this.host.work.workShown(this.store.state).work ?? [];
   }
 
-  /** Core's briefing for Athena and a project's coordinator; undefined for any other conversation. */
-  briefing(
-    state: WorkspaceState,
-    conversation: StoredConversation,
-  ): string | undefined {
+  /** Core's briefing for Athena and a project's coordinator, and the plans near their limit; nothing for any other conversation. */
+  live(state: WorkspaceState, conversation: StoredConversation): LiveParts {
     const profile = profileOf(state, conversation);
     if (profile !== PROFILES.athena && profile !== PROFILES.coordinator)
-      return undefined;
+      return {};
     const workspace = { ...this.host.workspace(), projects: state.projects };
     const setup =
       this.env.newComputer &&
@@ -111,11 +144,10 @@ export class Instructions extends HostPart {
       profile === PROFILES.athena && state.profile.operatingClashed === true
         ? clashNote(this.store.root())
         : undefined;
-    return (
-      [setup, clash, text, this.env.subscriptions()]
-        .filter(Boolean)
-        .join("\n\n") || undefined
-    );
+    return given({
+      state: [setup, clash, text].filter(Boolean).join("\n") || undefined,
+      plans: this.env.subscriptions(),
+    });
   }
 
   /** Changes what agents call the owner; empty removes it. */

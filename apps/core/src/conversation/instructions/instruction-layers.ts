@@ -12,6 +12,7 @@ import {
   type Profile,
   renderProfile,
 } from "../../agent/profiles/profiles.ts";
+import { given } from "../../base/shared/given.ts";
 import { renamedNote } from "../../base/shared/renamed-tools.ts";
 import { checkoutNote } from "../../computer/worktrees/checkouts.ts";
 import { ATHENA_NOTES_LIMIT } from "../coordinators/notes-file.ts";
@@ -27,6 +28,10 @@ import {
   SIDE_CHAT_RULE,
   sandboxNote,
 } from "./instruction-text.ts";
+import { type StateParts, statePartsIn } from "./state-parts.ts";
+
+/** What Core works out for a coordinator: its briefing (conversation/coordinators/briefing.ts), and the plans near their limit. */
+export type LiveParts = Pick<StateParts, "state" | "plans">;
 
 /** What a profile's `{variables}` stand for in one conversation. */
 function profileVariables(
@@ -91,7 +96,7 @@ function profileInstructions(
  * 4. Place: the project and section, its folders and saved commands, then the project's, section's and
  *    conversation's own instructions.
  * 5. State: what changes while the conversation runs (the project's status note and notes, or a side chat's rule),
- *    and last a coordinator's briefing.
+ *    and last a coordinator's briefing. In the prompt each of these is a section of its own (state-parts.ts).
  *
  * Every level the conversation has is listed, empty or not, so each can be edited. `role` is the agent a new worker
  * plays, which goes with its profile.
@@ -102,8 +107,8 @@ export function instructionLayers(
   /** Where it keeps what it makes (the Workstation folder), after its folders. */
   folderNote?: string,
   role?: string,
-  /** Core's briefing for a coordinator (conversation/coordinators/briefing.ts), last of all. */
-  briefing?: string,
+  /** What Core works out for a coordinator at each message, last of all. */
+  live?: LiveParts,
 ): InstructionLayer[] {
   const { project, section } = projectOf(state, conversation);
   const profile = profileOf(state, conversation);
@@ -190,6 +195,21 @@ export function instructionLayers(
       text: conversation.instructions ?? "",
     });
   // What changes while the conversation runs comes last, so the parts before it stay as they were.
+  layers.push({
+    level: "state",
+    text: stateText(stateParts(state, conversation, live)),
+  });
+  return layers;
+}
+
+/** What changes while a conversation runs, part by part (state-parts.ts). */
+export function stateParts(
+  state: WorkspaceState,
+  conversation: StoredConversation | undefined,
+  live: LiveParts = {},
+): StateParts {
+  const { project } = projectOf(state, conversation);
+  const profile = profileOf(state, conversation);
   const status =
     project === undefined
       ? undefined
@@ -200,25 +220,27 @@ export function instructionLayers(
         : profile?.workers === undefined
           ? undefined
           : "The project's status note is empty.";
-  layers.push({
-    level: "state",
-    text: [
-      status,
-      project === undefined
-        ? profile === PROFILES.athena
-          ? memoryText(state, "global")
-          : undefined
-        : memoryText(state, project.id),
-      conversation?.sideOf === undefined ? undefined : SIDE_CHAT_RULE,
-      briefing,
-    ]
-      .filter(Boolean)
-      .join("\n\n"),
-  });
-  return layers;
+  const notes =
+    project === undefined
+      ? profile === PROFILES.athena
+        ? memoryText(state, "global")
+        : undefined
+      : memoryText(state, project.id);
+  return {
+    ...given({ project_status: status, notes }),
+    ...(conversation?.sideOf === undefined
+      ? {}
+      : { side_chat: SIDE_CHAT_RULE }),
+    ...live,
+  };
 }
 
-function joinLayers(layers: readonly InstructionLayer[]): string {
+export const stateText = (parts: StateParts): string =>
+  statePartsIn(parts)
+    .map(([, text]) => text)
+    .join("\n\n");
+
+export function joinLayers(layers: readonly InstructionLayer[]): string {
   return layers
     .map((layer) => layer.text.trim())
     .filter((text) => text.length > 0)
@@ -231,9 +253,9 @@ export function instructionsFor(
   conversation: StoredConversation | undefined,
   folderNote?: string,
   role?: string,
-  briefing?: string,
+  live?: LiveParts,
 ): string {
   return joinLayers(
-    instructionLayers(state, conversation, folderNote, role, briefing),
+    instructionLayers(state, conversation, folderNote, role, live),
   );
 }

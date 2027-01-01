@@ -261,7 +261,7 @@ export class ClaudeCode {
     }
     const start = await this.#startOf(work, saved);
     const { instructions } = start;
-    start.anew = withdrawn(instructions, saved.told, saved.first);
+    start.anew = withdrawn(instructions, saved.told, saved.first, saved.state);
     const written = fresh.some(({ role }) => role === "user");
     await this.#send(work, this.#open(work, saved, start), start, [
       ...(again !== undefined
@@ -310,6 +310,7 @@ export class ClaudeCode {
     if (saved.transcript === undefined || start.anew) {
       saved.first = marks(start.instructions);
       saved.told = saved.first;
+      saved.state = work.request.state.flatMap(marks);
     }
     const session = new Session(
       this.#door,
@@ -330,8 +331,8 @@ export class ClaudeCode {
 
   #updateFor(saved: Saved, instructions: string): string | undefined {
     const update = changedPart(instructions, saved.told);
-    if (update !== undefined)
-      saved.told = [...new Set([...saved.told, ...marks(instructions)])];
+    // Only what stands now: what changes back to how it was before is told again.
+    if (update !== undefined) saved.told = marks(instructions);
     return update;
   }
 
