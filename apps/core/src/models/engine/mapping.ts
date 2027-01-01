@@ -249,6 +249,9 @@ function assistantItem(
     id: entry.id,
     blocks,
     stopReason: message.stopReason,
+    ...(message.provider && message.model
+      ? { model: { provider: message.provider, modelId: message.model } }
+      : {}),
     ...(message.errorMessage === undefined
       ? {}
       : { error: message.errorMessage }),

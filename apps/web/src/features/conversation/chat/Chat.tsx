@@ -31,6 +31,7 @@ import {
   LiveView,
   QueuedMessages,
 } from "@/features/conversation/chat/transcript/LiveView.tsx";
+import { useModelLines } from "@/features/conversation/chat/transcript/ModelLine.tsx";
 import { ProjectReports } from "@/features/conversation/chat/transcript/ProjectReports.tsx";
 import {
   EmptyConversation,
@@ -195,6 +196,11 @@ export function Chat({
     useTranscriptScroll({ items, text, live, outbox, before, loadOlder });
   useJump(conversation, scroller, unpin);
   const allTurns = useMemo(() => turns(items), [items]);
+  const modelLine = useModelLines(
+    allTurns,
+    place.conversation?.model,
+    conversation.providers,
+  );
   const changed = useChangedFiles(conversationId, live.busy);
   const lastTurn = allTurns.at(-1);
   const held =
@@ -262,7 +268,8 @@ export function Chat({
                   </div>
                   {loading ? <LoadingTranscript /> : null}
                   {empty ? (emptyView ?? <EmptyConversation />) : null}
-                  {allTurns.map((turn, index) =>
+                  {allTurns.flatMap((turn, index) => [
+                    modelLine(index),
                     turn.kind === "agent" ? (
                       <div
                         key={turn.items[0]?.id}
@@ -344,7 +351,7 @@ export function Chat({
                         />
                       </div>
                     ),
-                  )}
+                  ])}
                   {live.busy && lastTurn?.kind !== "agent" ? (
                     <AgentTurn
                       conversationId={conversationId}
@@ -373,6 +380,7 @@ export function Chat({
                       ? {}
                       : { onSave: saveQuestion })}
                   />
+                  {modelLine(allTurns.length)}
                   <QueuedMessages
                     queued={live.queued}
                     onWithdraw={(id) => report(conversation.withdraw(id))}
