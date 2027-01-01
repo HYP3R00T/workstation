@@ -193,7 +193,17 @@ export function Chat({
     starting === undefined;
 
   const { scroller, top, awayFromEnd, onScroll, toEnd, pin, unpin } =
-    useTranscriptScroll({ items, text, live, outbox, before, loadOlder });
+    useTranscriptScroll({
+      items,
+      text,
+      live,
+      outbox,
+      before,
+      loadOlder,
+      model:
+        place.conversation &&
+        `${place.conversation.model.provider}/${place.conversation.model.modelId}`,
+    });
   useJump(conversation, scroller, unpin);
   const allTurns = useMemo(() => turns(items), [items]);
   const modelLine = useModelLines(
