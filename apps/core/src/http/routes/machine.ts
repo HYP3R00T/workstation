@@ -138,6 +138,7 @@ export function machineRoutes({ on, options }: Api): void {
       cpu: options.load.cpu(),
       memoryUsed: memoryUsed(),
       memoryTotal: totalmem(),
+      recent: options.load.recent(),
     };
   });
   // For the pop-up over the status bar's load, only while it is open.

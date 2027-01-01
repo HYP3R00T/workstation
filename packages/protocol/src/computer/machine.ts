@@ -2,22 +2,6 @@
 
 import { z } from "zod";
 
-/** `GET /api/machine`. */
-export const MachineLoad = z.object({
-  hostname: z.string(),
-  /** Logical CPUs. */
-  cores: z.number(),
-  /** Percent of all CPUs together, over the last few seconds. */
-  cpu: z.number(),
-  memoryUsed: z.number(),
-  memoryTotal: z.number(),
-  /** The disk that holds the home folder, when Core could read it. */
-  diskUsed: z.number().optional(),
-  diskTotal: z.number().optional(),
-});
-
-export type MachineLoad = z.infer<typeof MachineLoad>;
-
 export const LoadSample = z.object({
   at: z.number(),
   cpu: z.number(),
@@ -25,6 +9,24 @@ export const LoadSample = z.object({
 });
 
 export type LoadSample = z.infer<typeof LoadSample>;
+
+/** `GET /api/machine`. */
+export const MachineLoad = z.object({
+  hostname: z.string(),
+  /** Logical CPUs. */
+  cores: z.number(),
+  /** Percent of all CPUs together, over the last second. */
+  cpu: z.number(),
+  memoryUsed: z.number(),
+  memoryTotal: z.number(),
+  /** The disk that holds the home folder, when Core could read it. */
+  diskUsed: z.number().optional(),
+  diskTotal: z.number().optional(),
+  /** The last half minute, a reading each second, oldest first. Absent from an older Core. */
+  recent: z.array(LoadSample).optional(),
+});
+
+export type MachineLoad = z.infer<typeof MachineLoad>;
 
 /** One program, all its processes together, by name only: command lines can hold secrets. */
 export const ProgramLoad = z.object({

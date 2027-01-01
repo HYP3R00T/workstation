@@ -1,11 +1,13 @@
-// The machine's load. One timer looks at the CPUs' counters and the memory every five seconds and keeps the last five
-// minutes in memory. CPU is what the counters say was spent between two looks, not the load average, which lags by a
+// The machine's load. One timer looks at the CPUs' counters and the memory every second, which takes a fifth of a
+// millisecond, and keeps the last five minutes in memory. CPU is what the counters say was spent between two looks, not the load average, which lags by a
 // minute and counts waiting processes.
 import { cpus, freemem, totalmem } from "node:os";
 import type { LoadSample } from "@workstation/protocol";
 
-const EVERY = 5000;
-const KEEP = 60;
+const EVERY = 1000;
+const KEEP = 300;
+/** What the status bar's line shows, and a few more for a page that asks late. */
+const RECENT = 30;
 
 /** Milliseconds all CPUs have spent, in total and doing nothing, since the machine started. */
 export type CpuTimes = { total: number; idle: number };
@@ -77,5 +79,10 @@ export class LoadHistory {
   /** The last five minutes, oldest first. A gap, as after sleep, shows in the times. */
   history(now = Date.now()): LoadSample[] {
     return this.#samples.filter((item) => item.at > now - KEEP * EVERY);
+  }
+
+  /** The end of the history, short enough to go with every answer about the machine. */
+  recent(now = Date.now()): LoadSample[] {
+    return this.history(now).slice(-RECENT);
   }
 }
