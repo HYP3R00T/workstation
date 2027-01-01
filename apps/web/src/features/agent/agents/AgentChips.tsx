@@ -1,5 +1,5 @@
-// The chips at the right of a conversation's header: the agent it has become (its face, with a small warning when a
-// tool or model the agent lists is missing) and one chip for each skill loaded so far. Icon-first: the words are in the
+// The chips at the right of a conversation's header: the agent it has become (its face, and in words beside it
+// which tool or model of its file is missing) and one chip for each skill loaded so far. Icon-first: the words are in the
 // tooltips and labels. The face opens a menu to be the conversation itself again. The design note is
 // docs/develop/agents.md
 import type { ActiveAgent } from "@workstation/protocol";
@@ -29,7 +29,9 @@ function agentProblems(agent: ActiveAgent): string[] {
     ...agent.toolProblems.map((tool) =>
       tool.problem === "off"
         ? `Tool ${tool.name} is switched off here.`
-        : `Tool ${tool.name} is not a tool Workstation has; ignored.`,
+        : tool.name.startsWith("mcp__")
+          ? `${plainName(tool.name)} is a service of Claude Code's: not connected there, or this conversation runs on pi.`
+          : `Tool ${tool.name} is not a tool Workstation has; ignored.`,
     ),
     ...(agent.modelMissing === true
       ? [
@@ -37,6 +39,25 @@ function agentProblems(agent: ActiveAgent): string[] {
         ]
       : []),
   ];
+}
+
+/** A tool as a person knows it: `mcp__claude_ai_Gmail__search` is Gmail's search. */
+const plainName = (tool: string): string =>
+  tool
+    .replace(/^mcp__(claude_ai_)?/, "")
+    .replace("__", " ")
+    .replaceAll("_", " ");
+
+/** What is missing, in the few words that fit beside the face. */
+function without(agent: ActiveAgent): string | undefined {
+  if (agent.missing === true) return "Not found";
+  const names = [
+    ...agent.toolProblems.map(({ name }) => plainName(name)),
+    ...(agent.modelMissing === true ? [agent.model ?? "its model"] : []),
+  ];
+  const [first, ...rest] = names;
+  if (first === undefined) return undefined;
+  return `No ${first}${rest.length === 0 ? "" : ` +${rest.length}`}`;
 }
 
 export function AgentChips({
@@ -113,6 +134,7 @@ function AgentChip({
 }) {
   const problems = agentProblems(agent);
   const missing = agent.missing === true;
+  const lacks = without(agent);
   const [menuOpen, setMenuOpen] = useState(false);
   return (
     <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
@@ -138,7 +160,7 @@ function AgentChip({
               <button
                 type="button"
                 aria-label={[`Agent ${agent.name}`, ...problems].join(". ")}
-                className="relative grid size-7 shrink-0 place-items-center rounded-full outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex h-7 min-w-7 shrink-0 items-center justify-center gap-1 rounded-full px-1 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
               />
             }
           />
@@ -148,13 +170,10 @@ function AgentChip({
           agent={agent}
           className={cn("size-5", missing && "opacity-40 grayscale")}
         />
-        {problems.length === 0 ? null : (
-          <span className="absolute -right-0.5 -bottom-0.5 grid size-3.5 place-items-center rounded-full bg-background">
-            <TriangleAlertIcon
-              aria-hidden
-              className="size-3 fill-current text-warning"
-              strokeWidth={2.5}
-            />
+        {lacks === undefined ? null : (
+          <span className="flex min-w-0 items-center gap-1 pr-1 text-xs text-warning">
+            <TriangleAlertIcon aria-hidden className="size-3.5 shrink-0" />
+            <span className="max-w-40 truncate">{lacks}</span>
           </span>
         )}
       </Hint>

@@ -26,7 +26,7 @@ What the program does well by itself is left to it. Workstation adds the rest, s
 | Models | Claude, with the sign-in Claude Code has | Those of every provider you connect |
 | Files, commands and the web | Claude Code's own tools | Workstation's tools |
 | [Hooks](../build/hooks.md) | Claude Code's own. Workstation lists them | The files in `~/Workstation/hooks` |
-| [Connections](../build/connections.md) | Claude Code's servers, your Claude account's connectors, and your own servers | Services that are ready to connect, and your own servers |
+| [Connections](../build/connections.md) | Services that are ready to connect, and your own servers. Besides: Claude Code's servers and your Claude account's connectors | Services that are ready to connect, and your own servers |
 | Skills | Run as skills of Claude Code | Their text goes along with your message |
 | Plugins | All of a plugin | All but its hooks. Its MCP servers wait for your yes |
 | Long conversations | Claude Code summarizes by itself. You can give it a limit | Workstation summarizes. You choose the limit, and when |

@@ -198,7 +198,7 @@ The chat shows a run as one card with its steps, and the agent behind each is on
 
 ## MCP servers
 
-This is how they are on pi. Those of Claude Code are its own: [Connections](claude-code.md#connections). Preferences and the panel Can use call both connections.
+This is how they are on both programs. Claude Code has servers of its own besides: [Connections](claude-code.md#connections). Preferences and the panel Can use call both connections.
 
 A file `mcp/<name>.json` is one entry of the `mcpServers` shape other programs share: a program on this computer, or an address. It can be for everything, for a project or in a studio, and agents find, research and add one on the owner's yes.
 

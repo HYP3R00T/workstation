@@ -175,7 +175,7 @@ export function ModelControl({
   const groups = grouped(choices);
   const choose = (provider: string, modelId: string) => {
     if (provider !== state.model.provider || modelId !== state.model.modelId)
-      void chooseModel({ provider, modelId }, conversation);
+      void chooseModel({ provider, modelId }, state, conversation);
   };
 
   return (

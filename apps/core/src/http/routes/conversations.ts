@@ -178,6 +178,10 @@ export function conversationsRoutes({ on, options }: Api): void {
       signedInAs(c.session),
     );
   });
+  // What it used that only its own program has: said before a model of the other one is taken.
+  on("GET", "/api/conversations/:n/only-here", async (_, id) => ({
+    names: await conversation.extras.onlyHere(id),
+  }));
   on("PUT", "/api/conversations/:n/model", async (c, id) => {
     const model = await c.body(ModelRef);
     await providers.checkModel(model);

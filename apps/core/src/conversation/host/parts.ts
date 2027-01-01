@@ -28,6 +28,7 @@ import type { Inbox } from "../questions/inbox.ts";
 import type { Questions } from "../questions/questions.ts";
 import type { ProgramChange } from "../runs/change-program.ts";
 import type { BackgroundCommands } from "../runs/commands.ts";
+import type { Extras } from "../runs/extras.ts";
 import type { RunFailures } from "../runs/failures.ts";
 import type { ModelChoices } from "../runs/models.ts";
 import type { RunConfig } from "../runs/run-config.ts";
@@ -97,6 +98,7 @@ export type HostParts = {
   readonly models: ModelChoices;
   readonly instructions: Instructions;
   readonly config: RunConfig;
+  readonly extras: Extras;
   readonly program: ProgramChange;
   readonly switches: Switches;
   readonly tools: ToolSwitches;

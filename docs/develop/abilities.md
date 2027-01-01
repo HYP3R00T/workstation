@@ -22,6 +22,10 @@ Workstation is a layer over the program that answers, Claude Code or pi. **What 
 | Tools   | Its three groups (files, commands, web), and Workstation's                   | One list                                     |
 | Secrets | Both                                                                         | Both                                         |
 
+`same-on-both.test.ts` in `conversation/abilities` holds Core to that: it takes the same files of the owner's and of a project, and compares what a conversation gets on each program. Only five tools differ: `claude_step` is there for Claude Code's own steps, and `abilities`, `codemode`, `commands` and `start_afresh` for pi, as Claude Code finds its tools, runs its commands and sums up by itself.
+
+**What would be lost is said before a switch** (`runs/extras.ts`). When a conversation used a service of Claude Code's, or its agent's file names one, the model picker names it before a model of pi's is taken, and the other way round for code mode and commands in the background. After the switch the section `used_elsewhere` tells the agent the same. The header says in words which tool or model of its agent's file is missing.
+
 ## Plugins
 
 A plugin is a package: skills, commands, agents, MCP servers and hooks in one folder. Claude Code's way was taken over for both programs in place of one of our own.

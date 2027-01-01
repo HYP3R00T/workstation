@@ -6,6 +6,7 @@ import type {
   ProviderState,
 } from "@workstation/protocol";
 import { call } from "@/lib/api.ts";
+import { changeModel } from "./ChangeProgram.tsx";
 
 export function chooseThinking(level: string, conversation?: number) {
   return call(
@@ -17,17 +18,15 @@ export function chooseThinking(level: string, conversation?: number) {
   );
 }
 
+/** `state` has the model there is now. */
 export function chooseModel(
   model: { provider: string; modelId: string },
+  state: Pick<ProviderState, "model">,
   conversation?: number,
 ) {
-  return call(
-    "PUT",
-    conversation === undefined
-      ? "/api/model"
-      : `/api/conversations/${conversation}/model`,
-    model,
-  );
+  return conversation === undefined
+    ? call("PUT", "/api/model", model)
+    : changeModel(conversation, state.model, model);
 }
 
 /** The Fast switch or the answer length: for one conversation, or the defaults new conversations start with. */

@@ -27,6 +27,7 @@ import { CommandProvider } from "@/commands/CommandProvider.tsx";
 import { Box } from "@/components/Box.tsx";
 import { ReportProblemDialog } from "@/components/ReportProblem.tsx";
 import { StopEverythingDialog } from "@/components/StopEverything.tsx";
+import { ChangeProgramDialog } from "@/features/agent/models/ChangeProgram.tsx";
 import { ArtifactsPage } from "@/features/apps/artifacts/ArtifactsPage.tsx";
 import { HistoryHost } from "@/features/apps/navigation/HistoryHost.tsx";
 import { KeptStudios } from "@/features/apps/studios/KeptStudios.tsx";
@@ -284,6 +285,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
               />
               <ShortcutSheet />
               <StopEverythingDialog />
+              <ChangeProgramDialog />
               <ReportProblemDialog />
               <ThemePicker open={themePicker} onOpenChange={setThemePicker} />
               <StatusBar

@@ -19,7 +19,7 @@ ${threads ? THREADS : HELPERS}
 - Workstation's other tools are called mcp__ws__<name>: \`ask_human\` is mcp__ws__ask_human. Those you do not see yet, ToolSearch finds. There is no \`abilities\` and no \`codemode\` here.
 - A command starts in the conversation's folder each time: a \`cd\` does not last.
 - ${threads ? "Commands" : "Commands and agents"} run while you wait: \`run_in_background\` does nothing. When the person writes meanwhile, Workstation moves what runs to the background so that you can read them, and tells you when it ends. Read their message first. Do not start the same work again. Where a notice says that background work did not finish before the session ended, but Workstation told you of its end, Workstation is right.
-- A service such as mail that is not connected, or asks for a sign-in, is connected by the person in Workstation: Preferences, MCPs. Send them there, not to /mcp or a terminal.
+- A service such as mail that is not connected, or asks for a sign-in, is connected by the person in Workstation: Preferences, MCPs. Send them there, not to /mcp or a terminal. Tools called mcp__<service>__<name>, without ws, are of Claude Code's own services: conversations on a provider's model do not have them. For work that has to run on both, have the person connect one of the services that are ready there.
 - What you remember, schedule or ask the person goes through Workstation's tools only.
 - A message may begin with a <workstation-update>: that part comes from Workstation, not from the person.`;
 

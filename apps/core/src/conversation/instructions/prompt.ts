@@ -177,7 +177,7 @@ export class Prompt extends HostPart {
         : await this.host.skills.conversationSkills(stored.id);
     const listed = profile?.agents ?? "none";
     const agents =
-      offered.has(AGENT_TOOL) && listed !== "none" && !onClaude(agent.model)
+      offered.has(AGENT_TOOL) && listed !== "none"
         ? agentsList(
             switchedOn(
               resolveAgents(

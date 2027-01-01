@@ -36,6 +36,7 @@ import { hookPoints } from "../hooks/hook-points.ts";
 import { habitPoints } from "../learning/habits.ts";
 import { type ConversationOptions, DEFAULT_RUN } from "../options.ts";
 import { programPoints } from "../runs/change-program.ts";
+import { extrasNote } from "../runs/extras.ts";
 import { recordPoints } from "../runs/recording.ts";
 import { withSummaryModel } from "../runs/summaries.ts";
 import { spendingPoints } from "../usage/spending.ts";
@@ -129,6 +130,7 @@ export async function openEngine(
         spendingPoints(host),
         changePoints(host),
         programPoints(host),
+        extrasNote(host),
         // Last, so that it writes down what the others made of a call.
         recordPoints(host),
         providerOptionsExtension(
