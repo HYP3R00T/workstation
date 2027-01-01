@@ -34,6 +34,8 @@ npx prettier --check . >/dev/null 2>&1 || echo "Some files are not formatted: ru
 - `turn-end`: add, which sends the agent back to work, at most three times in a row.
 - `before-summary`: stop. `conversation-end`: a command only.
 
+Hooks run the same on Claude Code and on pi, with two exceptions. On Claude Code `after-tool` cannot take words out of the result of `write`, `edit`, or a failed step other than a command: what it says comes beside. And `before-summary` holds only while there is clear room. When a wish can be met at another moment, take that one, such as `before-tool` in place of `after-tool`. Claude Code's own hooks run only in its conversations, so propose one only for what these cannot do.
+
 `do` is one of:
 
 - `text`: adds the text below the fields. Costs nothing.

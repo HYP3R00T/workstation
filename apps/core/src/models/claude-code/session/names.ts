@@ -1,5 +1,6 @@
 // Claude Code's tools and Workstation's names for them. A step Claude Code takes is shown, switched, recorded and asked
 // about under the name the same step has in Workstation, so a hook on `bash` or a switch for `write` counts in both modes.
+import { isDeepStrictEqual } from "node:util";
 import { shownAlone } from "../../../base/shared/command-about.ts";
 
 type Args = Record<string, unknown>;
@@ -26,10 +27,6 @@ const some = (args: Args): Args =>
   Object.fromEntries(
     Object.entries(args).filter(([, value]) => value !== undefined),
   );
-const path =
-  (name: string) =>
-  (input: Args, args: Args): Args => ({ ...input, [name]: args.path });
-
 const STEPS: Record<string, Step> = {
   Bash: {
     ours: "bash",
@@ -38,13 +35,19 @@ const STEPS: Record<string, Step> = {
         command,
         timeout: typeof timeout === "number" ? timeout / 1000 : undefined,
       }),
-    back: (input, args) => ({ ...input, command: args.command }),
+    back: (input, { command, timeout }) =>
+      some({
+        ...input,
+        command,
+        timeout: typeof timeout === "number" ? timeout * 1000 : undefined,
+      }),
   },
   Read: {
     ours: "read",
     to: ({ file_path, offset, limit }) =>
       some({ path: file_path, offset, limit }),
-    back: path("file_path"),
+    back: (input, { path: file_path, offset, limit }) =>
+      some({ ...input, file_path, offset, limit }),
   },
   // Its reading opens no folder, so what is in one is asked of this, by who has no shell for it.
   Glob: {
@@ -80,8 +83,16 @@ const STEPS: Record<string, Step> = {
       };
     },
   },
-  WebFetch: { ours: "web_fetch", to: ({ url }) => some({ url }) },
-  WebSearch: { ours: "web_search", to: ({ query }) => some({ query }) },
+  WebFetch: {
+    ours: "web_fetch",
+    to: ({ url }) => some({ url }),
+    back: (input, { url }) => ({ ...input, url }),
+  },
+  WebSearch: {
+    ours: "web_search",
+    to: ({ query }) => some({ query }),
+    back: (input, { query }) => ({ ...input, query }),
+  },
   Agent: {
     ours: "agent",
     to: ({ prompt, description, subagent_type: agent }) =>
@@ -170,12 +181,26 @@ export function shownAs(name: string, input: Args): Shown | undefined {
       };
 }
 
-/** Claude Code's input, with the arguments Workstation's hooks left. */
-export function inputFrom(name: string, input: Args, args: Args): Args {
+/**
+ * Claude Code's input, with the arguments Workstation's hooks left. Undefined where its tool cannot take them: then the
+ * step may not run, as the change would be lost without a word.
+ */
+export function inputFrom(
+  name: string,
+  input: Args,
+  args: Args,
+): Args | undefined {
   const step = STEPS[name];
-  if (step?.back === undefined) return input;
-  return JSON.stringify(step.to(input)) ===
-    JSON.stringify(shownAlone(step.ours, args))
-    ? input
-    : step.back(input, args);
+  if (step === undefined)
+    return args.tool === name &&
+      args.input !== null &&
+      typeof args.input === "object"
+      ? (args.input as Args)
+      : undefined;
+  const wanted = shownAlone(step.ours, args);
+  if (isDeepStrictEqual(step.to(input), wanted)) return input;
+  const changed = step.back?.(input, args);
+  return changed !== undefined && isDeepStrictEqual(step.to(changed), wanted)
+    ? changed
+    : undefined;
 }

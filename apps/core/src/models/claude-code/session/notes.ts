@@ -84,6 +84,9 @@ export const cameTo = (tool: string, content: unknown): string =>
 export const written = (text: string): string =>
   `The person wrote this while you worked. Take it into account now:\n${text}`;
 
+/** A hook of the owner's changed a step in a way its tool has no word for. */
+export const CHANGE_LOST =
+  "A hook of the person's changed this step in a way that this tool cannot take, so it did not run. Do it another way, such as with a command, or tell the person.";
 export const NOT_BEGUN =
   "Workstation was restarted before this step began. It did not run.";
 export const UNKNOWN_END =

@@ -111,7 +111,7 @@ function OwnHooks() {
       <Section
         foldId="hooks-own"
         title="Yours"
-        info={`Small files that act at a set moment. They are in ${value?.folder ?? "your folder"}. Switching one on agrees to it as it is now: a change asks again.`}
+        info={`Small files that act at a set moment, on Claude Code and on pi. On Claude Code, after-tool cannot change the result of writing a file, only add to it, and before-summary holds only while there is room. They are in ${value?.folder ?? "your folder"}. Switching one on agrees to it as it is now: a change asks again.`}
         count={`${own.filter((hook) => hook.state === "on").length}/${own.length}`}
         countLabel="hooks, and how many are on"
         actions={

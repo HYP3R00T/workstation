@@ -5,6 +5,9 @@ import type { AskQuestion, Provenance } from "@workstation/protocol";
 import { AskSignal, HOOK_SIGNAL } from "../../agent/tools/ask.ts";
 import { envelope } from "../../base/provenance/envelope.ts";
 import { shownAlone } from "../../base/shared/command-about.ts";
+import type { ClaudeCode } from "../../models/claude-code/claude-code.ts";
+import type { LookedAt } from "../../models/claude-code/session/guard.ts";
+import { arrived } from "../../models/claude-code/session/results.ts";
 import type { AssistantMessage } from "../../models/engine/ai.ts";
 import type { Context } from "../../models/engine/chord-context.ts";
 import type { JsonValue } from "../../models/engine/chord-json.ts";
@@ -44,7 +47,13 @@ type Decided = {
   add?: string;
 };
 
-export function hookPoints(hooksNow: () => OwnerHooks | undefined) {
+export const helperCannotAsk = (why: string): string =>
+  `${why}\nThis needs the person's yes, and a helper cannot ask them: say so in your report.`;
+
+export function hookPoints(
+  hooksNow: () => OwnerHooks | undefined,
+  claude?: Pick<ClaudeCode, "lookedAt">,
+) {
   return defineExtension({
     name: "workstation-hooks",
     hooks: [
@@ -55,7 +64,12 @@ export function hookPoints(hooksNow: () => OwnerHooks | undefined) {
         },
         afterTool: async (call, result, api, context) => {
           const hooks = hooksNow();
-          return hooks && lookedAt(hooks, call, result, api, context);
+          return (
+            hooks &&
+            lookedAt(hooks, call, result, api, context, () =>
+              claude?.lookedAt(call.id),
+            )
+          );
         },
       }),
       hook(GenerationTask, {
@@ -97,7 +111,7 @@ async function mayRun(
   if (ask === undefined) return changed;
   if (hooks.isHelper(id))
     return {
-      block: `${ask}\nThis needs the person's yes, and a helper cannot ask them: say so in your report.`,
+      block: helperCannotAsk(ask),
     };
   const state = await api.readSignal(AskSignal, HOOK_SIGNAL, context);
   if (state === undefined) {
@@ -126,48 +140,72 @@ async function lookedAt(
   result: ToolExecutionResult,
   api: HookApi,
   context: Context,
+  /** What they made of it already, where Claude Code took the step and waited for them. */
+  known: () => LookedAt | null | undefined,
 ): Promise<ToolExecutionResult | undefined> {
   // A call that was held back or cut off has nothing to look at.
   if (result.diagnostics?.some(({ code }) => NOT_RUN.has(code ?? "")))
     return undefined;
   const before = await api.memo<Decided>(MEMO, context);
-  const said = await hooks.run(
-    "after-tool",
-    Number(api.conversationId),
-    {
-      tool: call.name,
-      arguments: shownAlone(call.name, call.arguments),
-      result: (result.output ?? [])
-        .map((part) => (part.type === "text" ? part.text : ""))
-        .join(""),
-      failed: result.isError === true,
-    },
-    await at(api, context),
-  );
+  const id = Number(api.conversationId);
+  const text = (result.output ?? [])
+    .map((part) => (part.type === "text" ? part.text : ""))
+    .join("");
+  const earlier = known();
+  const said =
+    earlier === undefined
+      ? madeOf(
+          await hooks.run(
+            "after-tool",
+            id,
+            {
+              tool: call.name,
+              arguments: shownAlone(call.name, call.arguments),
+              result: text,
+              failed: result.isError === true,
+            },
+            await at(api, context),
+          ),
+        )
+      : earlier;
+  // What Claude Code put in its place already stays as the model got it.
+  const now =
+    earlier?.now !== undefined && arrived(text, earlier.now)
+      ? undefined
+      : said?.now;
+  if (earlier && now !== undefined) hooks.onlyBeside(earlier.by, id);
   const add = [before?.add, ...(said?.add ?? [])].filter(
     (text) => text !== undefined,
   );
-  if (
-    add.length === 0 &&
-    said?.stop === undefined &&
-    said?.change === undefined
-  )
+  if (add.length === 0 && now === undefined && said?.stopped !== true)
     return undefined;
   return {
     ...result,
-    ...(said?.stop === undefined ? {} : { isError: true }),
+    ...(said?.stopped === true ? { isError: true } : {}),
     output: [
-      ...(said?.stop !== undefined
-        ? [{ type: "text" as const, text: said.stop }]
-        : typeof said?.change === "string"
-          ? [{ type: "text" as const, text: said.change }]
-          : (result.output ?? [])),
+      ...(now !== undefined
+        ? [{ type: "text" as const, text: now }]
+        : (result.output ?? [])),
       ...add.map((text) => ({
         type: "text" as const,
         text: `\n${text}`,
       })),
     ],
   };
+}
+
+/** What they want with a result, in one form. */
+export function madeOf(
+  said: Awaited<ReturnType<OwnerHooks["run"]>>,
+): LookedAt | undefined {
+  const now = said?.stop ?? said?.change;
+  return (
+    said && {
+      ...{ add: said.add, by: said.by },
+      ...(typeof now === "string" ? { now } : {}),
+      ...(said.stop === undefined ? {} : { stopped: true }),
+    }
+  );
 }
 
 /** Sends the agent back to work when the hooks have something to say to its answer. */

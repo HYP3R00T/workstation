@@ -8,8 +8,8 @@ import {
   refused,
 } from "./door.ts";
 import type { Guard } from "./guard.ts";
-import { doneThere, OWN_SERVER, switchOf } from "./names.ts";
-import { notForHelpers } from "./notes.ts";
+import { doneThere, inputFrom, OWN_SERVER, switchOf } from "./names.ts";
+import { CHANGE_LOST, notForHelpers } from "./notes.ts";
 
 /** Whether a helper may take a step. */
 export async function helperMay(
@@ -18,7 +18,9 @@ export async function helperMay(
   helpers: ReadonlySet<string>,
   tool: string,
   input: Record<string, unknown>,
-  helper = "",
+  helper: string,
+  /** Given what the hooks want said beside its result. */
+  told: (add: string[]) => void,
 ): Promise<HookSays> {
   if (tool.startsWith(`mcp__${OWN_SERVER}__`))
     return refused(
@@ -28,10 +30,12 @@ export async function helperMay(
   const has = by === undefined || helpers.has(by) || guard.leads(helper, by);
   if (!has) return refused(notForHelpers(tool));
   try {
-    const why = await guard.helperStep(helper, tool, input);
-    return why === undefined
-      ? allowed(await guard.prepare(tool, input))
-      : refused(why);
+    const { why, args, add = [] } = await guard.helperStep(helper, tool, input);
+    if (why !== undefined) return refused(why);
+    const now = args === undefined ? input : inputFrom(tool, input, args);
+    if (now === undefined) return refused(CHANGE_LOST);
+    if (add.length > 0) told(add);
+    return allowed(await guard.prepare(tool, now));
   } catch (error) {
     return refused(error instanceof Error ? error.message : String(error));
   }
@@ -44,12 +48,20 @@ export function resultSays(
   tool: string,
   input: Record<string, unknown>,
   response: unknown,
+  /** What the owner's hooks made of it. */
+  hooks: { changed: unknown; beside: readonly string[] },
 ): { says: HookSays; remark: string | undefined } {
   const text = JSON.stringify(response) ?? "";
-  const hidden = guard.mask(text);
+  // Last of all: a hook cannot bring a secret back.
+  const given =
+    hooks.changed === undefined ? text : JSON.stringify(hooks.changed);
+  const hidden = guard.mask(given);
   const remark = guard.remark(tool, input, text);
+  const beside = [...(remark === undefined ? [] : [remark]), ...hooks.beside]
+    .map(guard.mask)
+    .join("\n\n");
   const says: Record<string, unknown> = {
-    ...(remark === undefined ? {} : { additionalContext: remark }),
+    ...(beside === "" ? {} : { additionalContext: beside }),
     // A failure's text cannot be replaced: reach.ts sees to it that a command given secrets does not fail.
     ...(hidden === text || event !== "PostToolUse"
       ? {}

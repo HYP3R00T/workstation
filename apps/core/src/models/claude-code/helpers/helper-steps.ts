@@ -26,12 +26,25 @@ export class HelperSteps {
   /** What was asked for, before it became a line inside the fence. */
   readonly #inputs = new Map<string, Input>();
 
+  /** What hooks said as a step began, for beside its result. */
+  readonly #added = new Map<string, string[]>();
+
   constructor(tell: HelperDid) {
     this.#tell = tell;
   }
 
   input(id: string): Input | undefined {
     return this.#inputs.get(id);
+  }
+
+  add(id: string, texts: string[]): void {
+    this.#added.set(id, texts);
+  }
+
+  added(id: string): string[] {
+    const texts = this.#added.get(id) ?? [];
+    this.#added.delete(id);
+    return texts;
   }
 
   /** A step it wants to take, and what Workstation says to it, which is passed on. */

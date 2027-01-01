@@ -12,6 +12,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { needSystemProgram } from "../../../base/shared/system-programs.ts";
+import type { LookedAt } from "./guard.ts";
 import type { Behind } from "./under-way.ts";
 
 type SavedCall = {
@@ -22,6 +23,8 @@ type SavedCall = {
   own: boolean;
   /** When it was let go; absent while it waits. */
   startedAt?: number;
+  /** What the owner's hooks made of its result; null when they let it be, absent while they have not looked. */
+  looked?: LookedAt | null;
 };
 
 export type Saved = {
@@ -41,6 +44,8 @@ export type Saved = {
   told: string[];
   /** The round under way. */
   calls: Record<string, SavedCall>;
+  /** What hooks made of results that were looked at only after a restart: said as the session goes on. */
+  late?: string[];
   /** What goes on behind the turn, to tell of when it is cut off. */
   behind?: Behind[];
   /** Claude Code's newest summary of the session, and how many inputs it covers. */
@@ -116,6 +121,14 @@ export class SavedSessions {
     for (const saved of this.#all.values())
       if (saved.calls[id] !== undefined) return saved;
     return undefined;
+  }
+
+  /** Core is just back: a session is told this as it goes on. */
+  tellLater(id: string, said: string): void {
+    const saved = this.byCall(id);
+    if (saved === undefined) return;
+    saved.late = [...(saved.late ?? []), said];
+    this.write(saved);
   }
 
   fresh(key: string): Saved {

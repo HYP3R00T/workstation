@@ -10,6 +10,7 @@ import { promised } from "../../../base/shared/promised.ts";
 import { room } from "../../../safety/fence/room.ts";
 import type { Tool } from "../../engine/ai.ts";
 import { HelperSteps } from "../helpers/helper-steps.ts";
+import { AfterSteps } from "./after-steps.ts";
 import {
   allowed,
   type Door,
@@ -21,7 +22,7 @@ import {
   type Visitor,
 } from "./door.ts";
 import type { Guard } from "./guard.ts";
-import { goesOnWith, helperMay, resultSays, toolsFor } from "./hook-answers.ts";
+import { goesOnWith, helperMay, toolsFor } from "./hook-answers.ts";
 import {
   launch,
   offeredBy,
@@ -32,6 +33,7 @@ import {
 import { doneThere, newNames, shownAs, switchOf } from "./names.ts";
 import { notForYou, nowOn } from "./notes.ts";
 import type { Block } from "./request.ts";
+import { RoomLeft } from "./room-left.ts";
 import type { Part, Said } from "./said.ts";
 import { beganAt, type Saved, type SavedSessions } from "./saved.ts";
 import { readTranscript, type StepResult, textIn } from "./transcript.ts";
@@ -71,8 +73,8 @@ export class Session implements Visitor {
   readonly #watchers = new Map<string, (line: string) => void>();
   /** The steps of the round under way that Workstation shows. */
   #round = new Set<string>();
-  /** What was said beside the result of each step. */
-  readonly #noted = new Map<string, string>();
+  readonly #after: AfterSteps;
+  readonly #room = new RoomLeft();
   readonly #helping: HelperSteps;
   /** Its commands and helpers that run now, before or behind the turn. */
   readonly #underWay: UnderWay;
@@ -111,6 +113,9 @@ export class Session implements Visitor {
     this.#store = store;
     this.#guard = guard;
     this.#helping = new HelperSteps(guard.helperDid);
+    this.#after = new AfterSteps(guard, this.#helping, saved, () =>
+      store.write(saved),
+    );
     this.#underWay = new UnderWay(
       (id) => this.#ask({ subtype: "background_tasks", tool_use_id: id }),
       () => guard.steered(),
@@ -249,6 +254,7 @@ export class Session implements Visitor {
       this.#notBegun--;
       return;
     }
+    if (said.type === "stream_event") this.#room.hear(said);
     if (said.type === "stream_event" || said.type === "result") this.#say(said);
   }
 
@@ -277,7 +283,7 @@ export class Session implements Visitor {
         this.#asking,
         this.#arrived,
         this.#answers,
-        this.#noted,
+        this.#after,
       ])
         over.clear();
       this.saved.calls = {};
@@ -414,17 +420,12 @@ export class Session implements Visitor {
               this.#helpers,
               tool,
               input,
-              ask.agent_type,
+              ask.agent_type ?? "",
+              (add) => this.#helping.add(id, add),
             ),
           );
-    if (event === "PostToolUse" || event === "PostToolUseFailure") {
-      const says = this.#after(
-        ...([event, id, tool, ask.tool_response ?? ask.error] as const),
-      );
-      if (ask.agent_id !== undefined)
-        this.#helping.did(ask, this.#noted.get(id));
-      return says;
-    }
+    if (event === "PostToolUse" || event === "PostToolUseFailure")
+      return this.#after.answer(ask);
     if (ask.agent_id !== undefined) return {};
     if (event === "UserPromptSubmit") {
       const ended = endedIn(ask.prompt);
@@ -434,6 +435,11 @@ export class Session implements Visitor {
       this.#guard.ended(ended.id, await saidOf(ended));
       return { decision: "block", reason: "Workstation passes this on." };
     }
+    if (event === "PreCompact")
+      return this.#room.isClear(this.start.room) &&
+        (await this.#guard.holdsUp())
+        ? { decision: "block", reason: "A hook of the person's holds it up." }
+        : {};
     if (event === "PostCompact") {
       this.saved.summary = {
         text: ask.compact_summary ?? "",
@@ -463,19 +469,6 @@ export class Session implements Visitor {
     const known = this.#decided.get(id);
     if (known !== undefined) return known;
     return new Promise((resolve) => this.#asking.set(id, resolve));
-  }
-
-  #after(event: string, id: string, tool: string, response: unknown): HookSays {
-    const input = this.saved.calls[id]?.input ?? this.#helping.input(id) ?? {};
-    const { says, remark } = resultSays(
-      this.#guard,
-      event,
-      tool,
-      input,
-      response,
-    );
-    if (remark !== undefined) this.#noted.set(id, remark);
-    return says;
   }
 
   #decide(id: string, says: HookSays): void {
@@ -525,7 +518,7 @@ export class Session implements Visitor {
   }
 
   notedOn(id: string): string | undefined {
-    return this.#noted.get(id);
+    return this.#after.notedOn(id);
   }
 
   resultOf(id: string): StepResult | undefined {

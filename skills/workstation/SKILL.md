@@ -2,7 +2,7 @@
 name: workstation
 description: 'How Workstation works, and how to add to it. Read before you explain it, get to know the person, or make or choose a skill, hook, tool, workflow, agent, schedule or MCP server.'
 metadata:
-  version: "2.4.1"
+  version: "2.5.0"
 ---
 
 # Workstation, for agents

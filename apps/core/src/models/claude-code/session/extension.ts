@@ -132,6 +132,25 @@ export function claudeStepGroup(
 
 const OURS = [...DONE_THERE].filter((name) => name !== OTHER_STEP);
 
+/** Installed first: what came of a step that was under way when Core stopped, for all others to look at. */
+export const cutOffSteps = (claude: ClaudeCode): Extension =>
+  defineExtension({
+    name: "workstation-claude-cut-off",
+    hooks: [
+      hook(ToolTask, {
+        afterTool: async (call, result) => {
+          const known = claude.callOf(call.id);
+          const cut = result.diagnostics?.some(
+            ({ code }) => code === "interrupted" || code === "restart_limit",
+          );
+          return known?.own === false && known.started && cut === true
+            ? resultOf("", await claude.cameOf(call.id))
+            : undefined;
+        },
+      }),
+    ],
+  });
+
 /** Installed last, so that it hears what every other hook made of a call. */
 export function claudeExtension(
   claude: ClaudeCode,
@@ -187,13 +206,8 @@ export function claudeExtension(
         afterTool: async (call, result) => {
           const known = claude.callOf(call.id);
           if (known === undefined) return undefined;
-          const cut = result.diagnostics?.some(
-            ({ code }) => code === "interrupted" || code === "restart_limit",
-          );
-          if (!known.own && known.started && cut === true)
-            return resultOf("", await claude.cameOf(call.id));
           if (!known.own && known.started) {
-            claude.remark(call.id, call.name, words(result.output));
+            await claude.remark(call.id, call.name, words(result.output));
             return undefined;
           }
           claude.finish(call.id, contentOf(result), result.isError === true);

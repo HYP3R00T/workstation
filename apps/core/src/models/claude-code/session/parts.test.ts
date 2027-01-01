@@ -78,7 +78,7 @@ test("one that reads and has no shell can ask what is in a folder, and only in o
     own: false,
   });
   const where = { folder: tmpdir(), conversation: 1 };
-  const given = { secrets: {}, shorten: async () => undefined };
+  const given = { secrets: {}, looked: false, shorten: async () => undefined };
   const ready = (input: Record<string, unknown>) =>
     readyStep("Glob", input, where, given);
   assert.equal((await ready({ pattern: "*" })).path, tmpdir());

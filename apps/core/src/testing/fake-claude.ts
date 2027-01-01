@@ -18,9 +18,9 @@ import {
   type Input,
   limits,
   print,
-  SUMMARY,
   shell,
   spends,
+  sumsUp,
   words,
 } from "./fake-claude-says.ts";
 
@@ -535,7 +535,7 @@ async function answer(content: unknown): Promise<void> {
     const result = "API Error: 529 Overloaded";
     return void print({ type: "result", is_error: true, result, usage: {} });
   }
-  if (said.includes("SUMS UP")) await asked("PostCompact", SUMMARY);
+  if (said.includes("SUMS UP")) await sumsUp(asked);
   if (!once && said.includes("SPENT")) {
     const result = "You've hit your session limit · resets 3pm";
     print({ type: "result", is_error: true, result, usage: {} });

@@ -17,6 +17,7 @@ import { hooksFor } from "./own-things/own-hooks.ts";
 import { OwnSkills } from "./own-things/own-skills.ts";
 import type { ClaudeProgram } from "./program.ts";
 import { providerOf } from "./provider.ts";
+import { besideResult, cameOf } from "./session/after-steps.ts";
 import { emptyAnswer, finish, follow, sayWhole } from "./session/answer.ts";
 import { Door } from "./session/door.ts";
 import { duringRound } from "./session/during-round.ts";
@@ -30,6 +31,7 @@ import {
 import { leftBehind } from "./session/left-behind.ts";
 import { inputFrom } from "./session/names.ts";
 import {
+  CHANGE_LOST,
   CUT_OFF,
   cutOffWith,
   GO_ON,
@@ -37,7 +39,6 @@ import {
   STARTED_AGAIN,
   TOOLS_LATER,
   toolNames,
-  UNKNOWN_END,
 } from "./session/notes.ts";
 import { answerOnce } from "./session/one-shot.ts";
 import { besideClaude, failedIn } from "./session/reach.ts";
@@ -60,7 +61,6 @@ import {
 import { type Saved, SavedSessions } from "./session/saved.ts";
 import { Session } from "./session/session.ts";
 import {
-  neverRan,
   readTranscript,
   type StepResult,
   textIn,
@@ -246,7 +246,13 @@ export class ClaudeCode {
     const cutOff = fresh.some(({ role }) => role === "toolResult");
     // Results it has already, and those it has not: a question answered after Core came back, for one.
     const untold = untoldOf(fresh, transcript.results);
-    if (cutOff && untold.length === 0 && transcript.answer !== undefined) {
+    const { late = [] } = saved;
+    delete saved.late;
+    if (
+      cutOff &&
+      ![...untold, ...late].length &&
+      transcript.answer !== undefined
+    ) {
       // It had finished before it ended: that is the answer, and asking again would only cost.
       const answer = emptyAnswer(work.model);
       this.#given(saved, work.request);
@@ -264,6 +270,7 @@ export class ClaudeCode {
           ? [text(CUT_OFF)]
           : []),
       ...(news ?? untold),
+      ...late.map(text),
       ...(behind.length === 0 ? [] : [text(cutOffWith(behind))]),
       ...(cutOff && !written ? [text(GO_ON)] : []),
     ]);
@@ -281,7 +288,7 @@ export class ClaudeCode {
       command: await this.program.needed(),
       env: { ...this.program.env, ...besideClaude(secrets) },
       ...{ account: this.program.used, cwd: folder, model: model.id },
-      effort: effortOf(model, options),
+      ...{ effort: effortOf(model, options), room: model.contextWindow },
       tools: request.tools,
       // A plugin's skill may still run in a helper of Claude Code's own, which gets no more than the conversation has.
       helpers: helps ? await ops.helperTools(conversation) : offeredBy(request),
@@ -511,6 +518,8 @@ export class ClaudeCode {
     const call = session?.saved.calls[id];
     if (session === undefined || call === undefined)
       return { content: NOT_BEGUN, isError: true };
+    const input = inputFrom(call.tool, call.input, args);
+    if (input === undefined) return { content: CHANGE_LOST, isError: true };
     let left = (_: Error) => {};
     const closed = new Promise<never>((_, reject) => {
       left = reject;
@@ -522,7 +531,7 @@ export class ClaudeCode {
     signal?.addEventListener("abort", stop, { once: true });
     try {
       const result = await Promise.race([
-        session.run(id, inputFrom(call.tool, call.input, args), watch),
+        session.run(id, input, watch),
         closed,
       ]);
       return call.tool === "Bash" && failedIn(textIn(result.content))
@@ -551,36 +560,25 @@ export class ClaudeCode {
     return this.#sessionOf(id)?.notedOn(id);
   }
 
+  /** What the owner's hooks made of a step's result before Claude Code read it; undefined while they have not looked. */
+  lookedAt(id: string) {
+    return this.saved.byCall(id)?.calls[id]?.looked;
+  }
+
   /** What Workstation's own hooks made of a step's result that Claude Code has read already. */
-  remark(id: string, tool: string, now: string): void {
+  async remark(id: string, tool: string, now: string): Promise<void> {
     const session = this.#sessionOf(id);
-    const had = session?.resultOf(id);
-    if (session === undefined || had === undefined) return;
-    const before = textIn(had.content);
-    if (now === before) return;
-    session.remark(
-      now.startsWith(before)
-        ? now.slice(before.length).trim()
-        : `Take this for the result of ${tool}:\n${now}`,
-    );
+    const had = session?.resultOf(id) ?? (await this.cameOf(id));
+    const said = besideResult(tool, textIn(had.content), now);
+    if (said === undefined) return;
+    if (session === undefined) this.saved.tellLater(id, said);
+    else session.remark(said);
   }
 
   /** What came of a step that was under way when Core stopped. */
-  async cameOf(id: string): Promise<StepResult> {
-    const saved = this.saved.byCall(id);
-    if (saved === undefined) return { content: UNKNOWN_END, isError: true };
-    await leftBehind(saved);
-    const transcript = await readTranscript(saved.transcript);
-    const result = transcript?.results.get(id);
-    if (result === undefined) return { content: UNKNOWN_END, isError: true };
-    if (neverRan(result)) return { content: NOT_BEGUN, isError: true };
-    return {
-      content:
-        typeof result.content === "string"
-          ? (this.ops?.mask(result.content) ?? result.content)
-          : result.content,
-      isError: result.isError,
-    };
+  cameOf(id: string): Promise<StepResult> {
+    const mask = (said: string) => this.ops?.mask(said) ?? said;
+    return cameOf(this.saved.byCall(id), id, mask);
   }
 
   /** Core closes: what waits ends, and what runs a command finishes that by itself. */

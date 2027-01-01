@@ -23,6 +23,8 @@ export type Start = {
   account: string;
   cwd: string;
   model: string;
+  /** The model's whole context, in tokens. */
+  room: number;
   effort: string | undefined;
   tools: readonly Tool[];
   /** What its helpers may use of the tools Claude Code has itself, by Workstation's names. */
@@ -136,6 +138,7 @@ export function launch(
     PostToolUse: hook,
     PostToolUseFailure: hook,
     PostToolBatch: hook,
+    PreCompact: hook,
     PostCompact: hook,
   };
   const file = (name: string, text: string) => {

@@ -57,6 +57,8 @@ export async function readyStep(
   where: Where,
   given: {
     secrets: Readonly<Record<string, string>>;
+    /** A hook may change what it prints. */
+    looked: boolean;
     shorten: (command: string) => Promise<string | undefined>;
   },
 ): Promise<Input> {
@@ -96,9 +98,9 @@ export async function readyStep(
     // What Claude Code calls it when it ends in the background: without one it gives the line below, fence and all.
     description: input.description ?? asked.trim().split("\n")[0]?.slice(0, 80),
     run_in_background: false,
-    // Claude Code lets nobody change what a failed command printed, so one that could print a secret does not fail.
+    // Claude Code lets nobody change what a failed command printed, so one that could print a secret, or that a hook looks at, does not fail.
     command:
-      names.length === 0
+      names.length === 0 && !given.looked
         ? line
         : `${line} || echo "[It ended with exit code $?.]"`,
   };

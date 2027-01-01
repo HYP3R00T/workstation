@@ -5,8 +5,11 @@ import { provenance } from "@workstation/protocol";
 import { agentInput } from "../../agent/tools/agent/child.ts";
 import type { ToolCatalog } from "../../agent/tools/catalog.ts";
 import { maskSecrets } from "../../base/secrets/store.ts";
+import { shownAlone } from "../../base/shared/command-about.ts";
+import { given } from "../../base/shared/given.ts";
 import type { ClaudeOps } from "../../models/claude-code/session/guard.ts";
 import { cutOffWith } from "../../models/claude-code/session/notes.ts";
+import { helperCannotAsk, madeOf } from "../hooks/hook-points.ts";
 import { context } from "../host/part.ts";
 import type { HostParts } from "../host/parts.ts";
 import type { ConversationOptions } from "../options.ts";
@@ -60,6 +63,7 @@ export function claudeOps(
   };
   const untold = (error: unknown) =>
     log.warn("could not tell what ended in the background", { error });
+  const mask = (text: string) => maskSecrets(text, secrets?.allValues() ?? {});
   return {
     knows: (id) => now().places.know(id),
     passing: (id) => host()?.store.find(id) === undefined,
@@ -96,13 +100,36 @@ export function claudeOps(
         "before-tool",
         id,
         { tool, arguments: args },
-        { cwd: folderOf(id) },
+        { cwd: folderOf(id), helper: true },
       );
-      if (said?.stop !== undefined) return said.stop;
-      return said?.ask === undefined
-        ? undefined
-        : `${said.ask}\nThis needs the person's yes, and a helper cannot ask them: say so in your report.`;
+      return given({
+        why: said?.stop ?? (said?.ask && helperCannotAsk(said.ask)),
+        args: said?.change as Record<string, unknown> | undefined,
+        add: said?.add,
+      });
     },
+    looked: async (id, step, helper) => {
+      const made = madeOf(
+        await now().hooks.run(
+          "after-tool",
+          id,
+          { ...step, arguments: shownAlone(step.tool, step.arguments) },
+          { cwd: folderOf(id), helper },
+        ),
+      );
+      return made?.now === undefined ? made : { ...made, now: mask(made.now) };
+    },
+    holdsUp: async (id) =>
+      (
+        await now().hooks.run(
+          "before-summary",
+          id,
+          { text: "threshold" },
+          { cwd: folderOf(id) },
+        )
+      )?.stop !== undefined,
+    looksAt: (id, tool) =>
+      now().hooks.any("after-tool", id, tool, folderOf(id)),
     helperDid: (id, { helper, ...step }) => {
       const parts = host();
       if (parts !== undefined)
@@ -135,7 +162,7 @@ export function claudeOps(
         `claude-ended:${task}`,
         `What went on in the background has ended. ${said}`,
       ).catch(untold),
-    mask: (text) => maskSecrets(text, secrets?.allValues() ?? {}),
+    mask,
     rare: (name) =>
       tools.groups.some(({ registrations }) =>
         registrations.some(

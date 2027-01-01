@@ -18,7 +18,7 @@ Workstation is a layer over the program that answers, Claude Code or pi. **What 
 | Skills  | Real skill calls: a plugin's, and Workstation's own                          | The skill's text goes along with the message |
 | Agents  | Workstation's own. A plugin's skill may run in one of its                    | Workstation's own                            |
 | MCPs    | Its own, those of the Claude account and of plugins, and the files in `mcp/` | The files in `mcp/`, and those of plugins    |
-| Hooks   | Its own. Workstation only lists them                                         | Workstation's own ([Hooks](hooks.md))        |
+| Hooks   | Workstation's own ([Hooks](hooks.md)), and Claude Code's, which Workstation only lists | Workstation's own ([Hooks](hooks.md)) |
 | Tools   | Its three groups (files, commands, web), and Workstation's                   | One list                                     |
 | Secrets | Both                                                                         | Both                                         |
 
@@ -50,7 +50,7 @@ A skill that is to run in an agent (`context: fork`) is not given this way eithe
 
 ## Hooks
 
-There is no second kind on Claude Code. Those in `~/.claude/settings.json` run in Workstation's conversations too (`own-hooks.ts`), and to have a new one the owner asks Claude Code for it. Preferences lists them, and those of plugins. A repository's own settings do not count, because whoever wrote the repository would start programs on this computer.
+Workstation's own hooks are in the common set ([Hooks](hooks.md)). Claude Code's are an extra of its conversations. Those in `~/.claude/settings.json` run in Workstation's conversations too (`own-hooks.ts`), and to have a new one the owner asks Claude Code for it. Preferences lists them, and those of plugins. A repository's own settings do not count, because whoever wrote the repository would start programs on this computer.
 
 The fence is put round a command by a hook of Core's. Of two hooks that change one command, Claude Code takes the one that ends last, so a hook of the owner's could take the fence off without meaning to. At a step, therefore, only hooks that run a command are taken over, and they may stop the step or say something, not rewrite it (`hook-keeper.mjs`). **A plugin's hooks are not held this way:** Claude Code reads them itself. A plugin with a hook that rewrites commands can take the fence off, so install only plugins you trust.
 
