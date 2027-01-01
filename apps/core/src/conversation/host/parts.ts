@@ -14,6 +14,7 @@ import type { DailyBrief } from "../coordinators/daily-brief.ts";
 import type { EditTurns } from "../coordinators/edit-turns.ts";
 import type { Notes } from "../coordinators/notes.ts";
 import type { OwnerHooks } from "../hooks/owner-hooks.ts";
+import type { FolderRules } from "../instructions/folder-rules.ts";
 import type { Instructions } from "../instructions/instructions.ts";
 import type { Prompt } from "../instructions/prompt.ts";
 import type { Habits } from "../learning/habits.ts";
@@ -101,6 +102,7 @@ export type HostParts = {
   readonly config: RunConfig;
   readonly extras: Extras;
   readonly afterSummary: AfterSummary;
+  readonly folderRules: FolderRules;
   readonly program: ProgramChange;
   readonly switches: Switches;
   readonly tools: ToolSwitches;

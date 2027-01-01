@@ -114,10 +114,22 @@ export function claudeOps(
           "after-tool",
           id,
           { ...step, arguments: shownAlone(step.tool, step.arguments) },
-          { cwd: folderOf(id), helper },
+          { cwd: folderOf(id), helper: helper !== undefined },
         ),
       );
-      return made?.now === undefined ? made : { ...made, now: mask(made.now) };
+      const looked =
+        made?.now === undefined ? made : { ...made, now: mask(made.now) };
+      // The conversation's own steps get them by way of Durable, as on every program.
+      if (helper === undefined || step.failed) return looked;
+      const rules = await now().folderRules.forHelper(
+        id,
+        helper,
+        { name: step.tool, arguments: step.arguments },
+        folderOf(id),
+      );
+      return rules === undefined
+        ? looked
+        : { ...(looked ?? { by: [] }), add: [...(looked?.add ?? []), rules] };
     },
     holdsUp: async (id) =>
       (

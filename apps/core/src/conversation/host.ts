@@ -39,6 +39,7 @@ import { context } from "./host/part.ts";
 import type { HostParts } from "./host/parts.ts";
 import { Reports } from "./host/reports.ts";
 import { WorkspaceStore } from "./host/store.ts";
+import { FolderRules } from "./instructions/folder-rules.ts";
 import { Instructions } from "./instructions/instructions.ts";
 import { Prompt } from "./instructions/prompt.ts";
 import { Habits } from "./learning/habits.ts";
@@ -134,6 +135,7 @@ export class ConversationHost implements HostParts {
   readonly config = new RunConfig(this);
   readonly extras = new Extras(this);
   readonly afterSummary = new AfterSummary(this);
+  readonly folderRules = new FolderRules(this);
   readonly program = new ProgramChange(this);
   readonly switches = new Switches(this);
   readonly tools = new ToolSwitches(this);

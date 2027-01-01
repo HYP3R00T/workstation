@@ -238,4 +238,5 @@ export const stepsTaken = (claude: ClaudeCode): TakesSteps => ({
     const { now: _, ...rest } = looked;
     return rest;
   },
+  shortUntil: (conversation) => claude.saved.of(conversation)?.short ?? 0,
 });

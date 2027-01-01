@@ -48,7 +48,7 @@ export type Guard = {
     input: Record<string, unknown>,
     said: string,
     failed: boolean,
-    helper: boolean,
+    helper: string | undefined,
   ): Promise<LookedAt | undefined>;
   /** Whether a hook of the owner's holds up a summary that is not needed yet. */
   holdsUp(): Promise<boolean>;
@@ -113,7 +113,7 @@ export type ClaudeOps = {
       result: string;
       failed: boolean;
     },
-    helper: boolean,
+    helper: string | undefined,
   ): Promise<LookedAt | undefined>;
   /** Whether a hook of the owner's looks at what commands print, and may change it. */
   looksAt(conversation: number, tool: string): Promise<boolean>;

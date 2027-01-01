@@ -19,22 +19,29 @@ export async function folderFiles(
   userHome: string,
 ): Promise<FolderFile[]> {
   const files: FolderFile[] = [];
-  for (const dir of (await projectDirs(folder, userHome)).reverse()) {
-    for (const name of NAMES) {
-      const path = join(dir, name);
-      const info = await stat(path).catch(() => undefined);
-      if (info?.isFile() !== true) continue;
-      const whole = await readOpen(path).catch(() => undefined);
-      if (whole === undefined) continue;
-      const text =
-        whole.length > MAX_CHARS
-          ? `${whole.slice(0, MAX_CHARS)}\n\n[cut at ${MAX_CHARS} characters]`
-          : whole;
-      files.push({ path, text, tokens: tokens(text.length) });
-      break;
-    }
-  }
+  for (const dir of (await projectDirs(folder, userHome)).reverse())
+    files.push(...given(await folderFile(dir)));
   return files;
+}
+
+const given = (file: FolderFile | undefined) =>
+  file === undefined ? [] : [file];
+
+/** The instruction file of one folder, if it has any. */
+export async function folderFile(dir: string): Promise<FolderFile | undefined> {
+  for (const name of NAMES) {
+    const path = join(dir, name);
+    const info = await stat(path).catch(() => undefined);
+    if (info?.isFile() !== true) continue;
+    const whole = await readOpen(path).catch(() => undefined);
+    if (whole === undefined) continue;
+    const text =
+      whole.length > MAX_CHARS
+        ? `${whole.slice(0, MAX_CHARS)}\n\n[cut at ${MAX_CHARS} characters]`
+        : whole;
+    return { path, text, tokens: tokens(text.length) };
+  }
+  return undefined;
 }
 
 /** The prompt section for them, or undefined when there are none. */

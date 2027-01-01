@@ -48,6 +48,12 @@ State is not part of the instructions' own text. Each of its parts is a section 
 
 A coordinator's page and a project's settings show the whole prompt live, each part with its source and size, from the same code a turn uses. Each part is a box that opens and closes (`PromptBox`), its text rendered or raw. Athena's page has no fields for her instructions: they are files in her folder, edited there or by asking her.
 
+## Instructions of folders further down
+
+The `AGENTS.md` (or `CLAUDE.md`) files of an agent's folder and of those above it are in the prompt. When it reads or changes a file further down with `read`, `write` or `edit`, the files of the folders between go along with the result, the nearest last (`conversation/instructions/folder-rules.ts`). For another folder of its project that folder's own file goes along too. Each goes once, and again when it changed or when a summary took it away. What was given is read from the conversation's record, so a restart changes nothing. Folders such as `node_modules`, and places outside the project, bring none, and a file is cut at the same length as the one on top.
+
+This is one step after a tool, the same on every program. A program that sums up by itself says how much of the record it has only in short (`shortUntil` in `models/programs/program.ts`). A helper that Claude Code runs itself is counted for itself, in memory. A command brings none, as nobody can tell which files it touches, and neither does a call from a script of code mode.
+
 ## After a summary
 
 On a program that leaves summaries to Workstation, what a summary loses is put back from Core's records (`conversation/runs/after-summary.ts`), as one part of the prompt, `after_summary`:

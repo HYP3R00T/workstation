@@ -50,6 +50,8 @@ export type Saved = {
   late?: string[];
   /** What goes on behind the turn, to tell of when it is cut off. */
   behind?: Behind[];
+  /** How many of the first inputs it has only in short: those before it began, or before its newest summary. */
+  short?: number;
   /** Claude Code's newest summary of the session, and how many inputs it covers. */
   summary?: { text: string; inputs: number; last?: string | undefined };
 };

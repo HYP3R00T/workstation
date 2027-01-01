@@ -64,4 +64,6 @@ export type TakesSteps = {
    * without `now` what they put in its place is there.
    */
   lookedAt(id: string, got: string): LookedAt | null | undefined;
+  /** How many of a conversation's first messages and results it has only in short, as it summed them up. */
+  shortUntil(conversation: number): number;
 };

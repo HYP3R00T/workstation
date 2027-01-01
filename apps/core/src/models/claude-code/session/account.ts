@@ -68,5 +68,6 @@ export function accountStands(
   saved.inputs = 1;
   saved.last = markOf(account);
   delete saved.summary;
+  delete saved.short;
   sessions.write(saved);
 }

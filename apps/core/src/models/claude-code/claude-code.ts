@@ -222,6 +222,7 @@ export class ClaudeCode {
     if (summary !== undefined) saved.summary = summary;
     const { before: said, waiting } = atLastAnswer(messages);
     const earlier = handover(said, summary);
+    if (earlier !== undefined) saved.short = inputs.length - waiting.length;
     const start = await this.#startOf(work, saved);
     await this.#send(work, this.#open(work, saved, start), start, [
       ...(earlier === undefined ? [] : [text(earlier)]),

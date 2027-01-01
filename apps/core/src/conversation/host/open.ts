@@ -35,6 +35,7 @@ import { SIDE_LACKS } from "../abilities/tool-switches.ts";
 import { changePoints } from "../changes/changes.ts";
 import { claudeOps } from "../claude-code/claude-ops.ts";
 import { hookPoints } from "../hooks/hook-points.ts";
+import { folderRulePoints } from "../instructions/folder-rules.ts";
 import { stateExtension } from "../instructions/state-parts.ts";
 import { habitPoints } from "../learning/habits.ts";
 import { type ConversationOptions, DEFAULT_RUN } from "../options.ts";
@@ -136,6 +137,10 @@ export async function openEngine(
           : [cutOffSteps(options.claude.code)]),
         hookPoints(
           () => host()?.hooks,
+          options.claude && stepsTaken(options.claude.code),
+        ),
+        folderRulePoints(
+          host,
           options.claude && stepsTaken(options.claude.code),
         ),
         habitPoints(() => host()?.habits),

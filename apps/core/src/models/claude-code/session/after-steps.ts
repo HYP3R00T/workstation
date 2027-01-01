@@ -55,7 +55,7 @@ export class AfterSteps {
             input,
             text,
             event !== "PostToolUse" || failedIn(text),
-            helper !== undefined,
+            helper,
           );
     if (call !== undefined && !call.own) {
       // Known from here on, also after a restart: no hook runs twice for one step.

@@ -490,9 +490,10 @@ async function step(
         : { tool_response: { stdout: came.content } }),
     },
   );
-  return after.updatedToolOutput?.stdout === undefined
-    ? came
-    : { ...came, content: after.updatedToolOutput.stdout };
+  const content = after.updatedToolOutput?.stdout ?? came.content;
+  // A helper reports what it was told beside its step too.
+  const told = agent === undefined ? undefined : after.additionalContext;
+  return { ...came, content: told ? `${content}\n${told}` : content };
 }
 
 /** Whether this answer fails, counted in a file as each try may be a process of its own. */
