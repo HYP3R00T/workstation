@@ -36,6 +36,8 @@ export const PROJECT_UPDATE_ENTRY = "workstation.project-update";
 export const QUESTION_ANSWER_ENTRY = "workstation.question-answer";
 /** From here on the model is sent a short account of the talk before, as another program answered until then. */
 export const ACCOUNT_ENTRY = "workstation.account";
+/** A summary was asked for and none was written, but the program's own session goes on from a shorter account. */
+export const SHORTER_ENTRY = "workstation.shorter";
 /** What the model sees in place of everything before them. */
 const STARTS_ANEW = new Set(["pi.compaction", "pi.reset", ACCOUNT_ENTRY]);
 export type UserEntryData = {
@@ -346,6 +348,8 @@ function noteText(kind: string, handoff = false): string {
   if (kind === "pi.compaction") return "Older messages were summarized.";
   if (kind === ACCOUNT_ENTRY)
     return "Another program took over, from a short account of what was said.";
+  if (kind === SHORTER_ENTRY)
+    return "The agent goes on from a shorter account of what was said.";
   return `Entry of kind ${kind}.`;
 }
 

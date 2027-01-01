@@ -17,7 +17,7 @@ import {
   InboxDoc,
   LiveDoc,
 } from "../../models/engine/durable.ts";
-import { ACCOUNT_ENTRY } from "../../models/engine/mapping.ts";
+import { ACCOUNT_ENTRY, SHORTER_ENTRY } from "../../models/engine/mapping.ts";
 import { programOf } from "../../models/programs/programs.ts";
 import { context, HostPart } from "../host/part.ts";
 import type { HostParts } from "../host/parts.ts";
@@ -79,16 +79,33 @@ export class ProgramChange extends HostPart {
 
   /**
    * After a summary that was asked for; `summarized` is whether the record got one. A program that keeps its own session
-   * goes on from it, and from an account where the record had too little beside it. False where nothing got shorter.
+   * goes on from it, and from an account where the record had too little beside it: a line in the chat
+   * says so, which no model is sent. False where nothing got shorter.
    */
-  shorten(id: number, summarized: boolean): boolean {
+  async shorten(
+    conversation: Conversation,
+    summarized: boolean,
+  ): Promise<boolean> {
+    const id = Number(conversation.id);
     const sessions = this.env.claude?.code.saved;
     const { state } = this.host.store;
     const stored = state.conversations.find((item) => item.id === id);
-    return sessions !== undefined &&
-      this.host.models.program(state, stored).sumsUp
-      ? startsShorter(sessions, id, summarized)
-      : summarized;
+    if (
+      sessions === undefined ||
+      !this.host.models.program(state, stored).sumsUp
+    )
+      return summarized;
+    const shorter = startsShorter(sessions, id, summarized);
+    if (shorter && !summarized)
+      await conversation.commit(
+        (tx) =>
+          conversation.admit(tx, {
+            type: "write",
+            entry: { kind: SHORTER_ENTRY },
+          }),
+        context,
+      );
+    return shorter;
   }
 }
 

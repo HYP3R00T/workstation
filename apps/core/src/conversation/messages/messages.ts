@@ -248,7 +248,7 @@ export class Messages extends HostPart {
       .state;
     if (outcome.status === "completed")
       return this.host.program.shorten(
-        id,
+        channel.conversation,
         outcome.result.entryId !== undefined ||
           outcome.result.submissionId !== undefined,
       );

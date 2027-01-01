@@ -111,6 +111,14 @@ const compact = async (id: number) =>
       {},
     )
   ).body.compacted;
+/** The lines in the chat that say older messages take less room now. */
+const shorter = async (id: number) =>
+  (await items(id)).flatMap((item) =>
+    item.kind === "note" &&
+    /^(pi\.compaction|workstation\.shorter)$/.test(item.entryKind)
+      ? [item.text]
+      : [],
+  );
 const ACCOUNT = /<earlier-conversation>/;
 /** What Claude Code was told last, whole, from the session it saved. */
 function toldLast(): string {
@@ -146,9 +154,14 @@ test("a summary asked for after the way back shortens Claude Code's own session,
   await use(id, "claude-code");
   assert.doesNotMatch(await tell(id, "back again"), /masts/);
 
+  assert.deepEqual(await shorter(id), []);
   assert.equal(await compact(id), true);
+  // No summary was written, and the chat does not say so.
+  const line = "The agent goes on from a shorter account of what was said.";
+  assert.deepEqual(await shorter(id), [line]);
   await tell(id, "go on");
   const next = toldLast();
+  assert.ok(!next.includes(line));
   assert.match(next, ACCOUNT);
   assert.match(
     next,
@@ -158,6 +171,7 @@ test("a summary asked for after the way back shortens Claude Code's own session,
 
   // It knows no more than the record now, and goes on as before.
   assert.equal(await compact(id), false);
+  assert.deepEqual(await shorter(id), [line]);
   assert.doesNotMatch(await tell(id, "and on"), ACCOUNT);
 });
 
@@ -168,6 +182,7 @@ test("a summary of a single message shortens the session, too", async () => {
   await tell(id, long("boats"));
   await tell(id, "and masts");
   assert.equal(await compact(id), true);
+  assert.deepEqual(await shorter(id), ["Older messages were summarized."]);
   const next = await tell(id, "go on");
   assert.match(next, /<summary>[\s\S]*and masts[\s\S]*go on/);
   // The stand-in repeats what it hears, so its own answer still has them.
