@@ -136,6 +136,8 @@ test("a long talk goes on from a short account, there and back again", async () 
   const account = wordsOf(sent[0] as Message);
   assert.match(account, /They spoke of a boat\.[\s\S]*and then masts/);
   assert.doesNotMatch(account, /first of all/);
+  assert.match(account, /<said from="owner" at="[^"]+">\nand then masts/);
+  assert.doesNotMatch(account, /<message/);
   assert.match(wordsOf(sent[1] as Message), /what about oars\?/);
   // All that was said is still there to read, with a line where the other took over.
   const now = await items(id);
