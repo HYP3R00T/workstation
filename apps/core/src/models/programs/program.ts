@@ -32,6 +32,11 @@ export type Program = {
   ownStep?: string;
   /** What it calls a skill of Workstation's that it runs itself. Without this the skill's text goes along. */
   skillName?: (name: string) => string;
+  /** The name of the skill that one of its own steps ran, as it calls it; undefined for any other step. */
+  skillIn?: (
+    tool: string,
+    args: Readonly<Record<string, unknown>>,
+  ) => string | undefined;
   /** Whether this tool is there only with it. */
   owns(tool: string, group: ToolPlace): boolean;
   /** Whether it has the tools of this group already, and is not given them. */

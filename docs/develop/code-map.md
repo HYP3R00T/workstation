@@ -161,7 +161,7 @@ Beside them are `main.ts`, which runs Core, `core.ts`, which lists the steps of 
 | `host/`         | What the pieces stand on: opening Durable and the tools, the workspace record, what the admin tools get      |
 | `workspace/`    | Projects, sections and conversations: made, moved, archived, deleted; their folders and switches              |
 | `messages/`     | Sending, the live stream a client follows, search, and a conversation as a document                          |
-| `runs/`         | An answer while it runs: what it runs with, its models, its record, summaries, and stopping everything        |
+| `runs/`         | An answer while it runs: what it runs with, its models, its record, summaries and what is put back after one, and stopping everything |
 | `questions/`    | Questions for the owner, and the Inbox                                                                       |
 | `workers/`      | Work handed out: the ledger, the workers' folders and turns, their reports and grades, and merges             |
 | `coordinators/` | Athena and the projects' Leads: their files, notes and briefing, and the daily brief                          |

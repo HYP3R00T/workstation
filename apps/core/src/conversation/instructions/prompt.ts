@@ -216,6 +216,11 @@ export class Prompt extends HostPart {
         this.env.tools.toFindNote(agent.tools),
         "Rarely used tools",
       ),
+      ...segment(
+        "after_summary",
+        this.host.afterSummary.standing(stored.id),
+        "Core's records, when older messages became a summary",
+      ),
     ];
   }
 

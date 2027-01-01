@@ -26,6 +26,7 @@ import type { Messages } from "../messages/messages.ts";
 import type { ConversationSearch } from "../messages/search.ts";
 import type { Inbox } from "../questions/inbox.ts";
 import type { Questions } from "../questions/questions.ts";
+import type { AfterSummary } from "../runs/after-summary.ts";
 import type { ProgramChange } from "../runs/change-program.ts";
 import type { BackgroundCommands } from "../runs/commands.ts";
 import type { Extras } from "../runs/extras.ts";
@@ -99,6 +100,7 @@ export type HostParts = {
   readonly instructions: Instructions;
   readonly config: RunConfig;
   readonly extras: Extras;
+  readonly afterSummary: AfterSummary;
   readonly program: ProgramChange;
   readonly switches: Switches;
   readonly tools: ToolSwitches;

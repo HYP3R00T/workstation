@@ -53,6 +53,7 @@ import { SearchIndex } from "./messages/search-index.ts";
 import type { ConversationOptions } from "./options.ts";
 import { Inbox } from "./questions/inbox.ts";
 import { Questions } from "./questions/questions.ts";
+import { AfterSummary } from "./runs/after-summary.ts";
 import { ProgramChange } from "./runs/change-program.ts";
 import { BackgroundCommands } from "./runs/commands.ts";
 import { Extras } from "./runs/extras.ts";
@@ -132,6 +133,7 @@ export class ConversationHost implements HostParts {
   readonly instructions = new Instructions(this);
   readonly config = new RunConfig(this);
   readonly extras = new Extras(this);
+  readonly afterSummary = new AfterSummary(this);
   readonly program = new ProgramChange(this);
   readonly switches = new Switches(this);
   readonly tools = new ToolSwitches(this);

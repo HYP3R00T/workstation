@@ -18,6 +18,12 @@ export const CLAUDE_PROGRAM: Program = {
   ...{ finder: "ToolSearch", finds: true, sumsUp: true },
   ownStep: OTHER_STEP,
   skillName: ownSkillName,
+  skillIn: (tool, { tool: step, input }) => {
+    const skill = (input as { skill?: unknown } | undefined)?.skill;
+    return tool === OTHER_STEP && step === "Skill" && typeof skill === "string"
+      ? skill
+      : undefined;
+  },
   owns: (_, { id }) => id === CLAUDE_CODE,
   // It has the plugins' servers itself. Those from files in `mcp/` it gets from Workstation.
   brings: ({ plugin }) => plugin !== undefined,

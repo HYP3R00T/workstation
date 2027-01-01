@@ -38,6 +38,7 @@ import { hookPoints } from "../hooks/hook-points.ts";
 import { stateExtension } from "../instructions/state-parts.ts";
 import { habitPoints } from "../learning/habits.ts";
 import { type ConversationOptions, DEFAULT_RUN } from "../options.ts";
+import { putBack } from "../runs/after-summary.ts";
 import { programPoints } from "../runs/change-program.ts";
 import { extrasNote } from "../runs/extras.ts";
 import { recordPoints } from "../runs/recording.ts";
@@ -140,6 +141,7 @@ export async function openEngine(
         changePoints(host),
         programPoints(host),
         extrasNote(host),
+        putBack(host),
         stateExtension((id) => host()?.instructions.states.get(id)),
         // Last, so that it writes down what the others made of a call.
         recordPoints(host),

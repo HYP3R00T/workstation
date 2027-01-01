@@ -40,6 +40,16 @@ State is not part of the instructions' own text. Each of its parts is a section 
 
 A coordinator's page and a project's settings show the whole prompt live, each part with its source and size, from the same code a turn uses. Each part is a box that opens and closes (`PromptBox`), its text rendered or raw. Athena's page has no fields for her instructions: they are files in her folder, edited there or by asking her.
 
+## After a summary
+
+On a program that leaves summaries to Workstation, what a summary loses is put back from Core's records (`conversation/runs/after-summary.ts`), as one part of the prompt, `after_summary`:
+
+- **Skills in use**, the latest first: those named with `$name` or `/skill:name`, and those whose `SKILL.md` the agent read. One that is still among the messages kept is left out. Each gets at most 5,000 tokens and all together 25,000, or an eighth of the model's window where that is less, with half of it for one. A longer one is cut at its end, with the path of the rest.
+- **Files** it changed or read lately, at most 15, with the advice to read them again. What a command changed counts too, where undo is on.
+- **What still runs**: background commands and agents, with their ids.
+
+It is made once for each summary and stands unchanged until the next, which puts a new one in its place. A long talk taken over from a program that sums up by itself begins with an account, which counts as a summary here. Such a program itself gets none of this. It looks back over the newest 2,000 entries.
+
 ## Commands
 
 `bash` is Durable's own, stopped after ten minutes unless the call gives another `timeout`. It runs in a process group of its own, and what a command left running ends with it.

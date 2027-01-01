@@ -2,7 +2,13 @@
 // of the whole talk stays with Workstation, so a long one goes on from a short account of it instead.
 import type { Message, UserMessage } from "../../engine/ai.ts";
 import { CLAUDE_CODE } from "../models.ts";
-import { accountFor, atLastAnswer, markOf, summaryFor } from "./request.ts";
+import {
+  accountFor,
+  atLastAnswer,
+  markOf,
+  summaryFor,
+  wordsOf,
+} from "./request.ts";
 import type { SavedSessions } from "./saved.ts";
 
 /**
@@ -20,7 +26,7 @@ export function accountOf(
     (message) => message.role === "user" || message.role === "toolResult",
   );
   const text = accountFor(
-    before,
+    before.map(withoutSkills),
     summaryFor(sessions.of(conversation)?.summary, inputs),
     CLAUDE_CODE,
     window,
@@ -32,6 +38,21 @@ export function accountOf(
         ...waiting.filter((message) => message.role === "user"),
       ];
 }
+
+/**
+ * A skill's text is left out: who goes on gets the skills in use whole, beside the account
+ * (conversation/runs/after-summary.ts).
+ */
+const withoutSkills = (message: Message): Message =>
+  message.role !== "user"
+    ? message
+    : {
+        ...message,
+        content: wordsOf(message.content).replace(
+          /^<skill name="([^"\n]*)" location="[^"\n]*">\n[\s\S]*?^<\/skill>$/gm,
+          "[the skill $1]",
+        ),
+      };
 
 /**
  * The account stands. Claude Code's session knows all that is in it, so when the conversation comes back to it, it is

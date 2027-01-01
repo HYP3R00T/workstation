@@ -21,6 +21,19 @@ export const programOf = (model: Model): Program =>
 export const othersThan = (program: Program): Program[] =>
   PROGRAMS.filter((other) => other !== program);
 
+/** Whether a step, of whichever program, ran the skill of this name. Undefined for a step that runs none. */
+export function skillRun(
+  tool: string,
+  args: Readonly<Record<string, unknown>>,
+): ((name: string) => boolean) | undefined {
+  for (const { skillIn, skillName } of PROGRAMS) {
+    const ran = skillIn?.(tool, args);
+    if (ran !== undefined)
+      return (name) => ran === name || ran === skillName?.(name);
+  }
+  return undefined;
+}
+
 const ownerOf = (tool: string, group: ToolPlace) =>
   PROGRAMS.find((program) => program.owns(tool, group));
 
