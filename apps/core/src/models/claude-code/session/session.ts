@@ -447,6 +447,7 @@ export class Session implements Visitor {
         last: this.saved.last,
       };
       this.saved.short = this.saved.inputs;
+      delete this.saved.beyond;
       // What it was told since it began is only in the summary now, if at all.
       this.saved.told = this.saved.first;
       this.#store.write(this.saved);

@@ -69,5 +69,25 @@ export function accountStands(
   saved.last = markOf(account);
   delete saved.summary;
   delete saved.short;
+  saved.beyond = true;
   sessions.write(saved);
+}
+
+/**
+ * A summary was asked for. Where the record got one, or is short only because an account stands in it, the session goes on
+ * from that as well: a new one begins with the next message. False where nothing got shorter.
+ */
+export function startsShorter(
+  sessions: SavedSessions,
+  conversation: number,
+  summarized: boolean,
+): boolean {
+  const saved = sessions.of(conversation);
+  if (saved === undefined || (!summarized && saved.beyond !== true))
+    return summarized;
+  // As one that was told nothing.
+  saved.inputs = 0;
+  delete saved.beyond;
+  sessions.write(saved);
+  return true;
 }

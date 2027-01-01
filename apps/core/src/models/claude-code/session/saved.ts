@@ -52,6 +52,8 @@ export type Saved = {
   behind?: Behind[];
   /** How many of the first inputs it has only in short: those before it began, or before its newest summary. */
   short?: number;
+  /** It knows all of a talk of which the record has only an account by now. */
+  beyond?: boolean;
   /** Claude Code's newest summary of the session, and how many inputs it covers. */
   summary?: { text: string; inputs: number; last?: string | undefined };
 };

@@ -3,6 +3,7 @@
 import {
   accountOf,
   accountStands,
+  startsShorter,
 } from "../../models/claude-code/session/account.ts";
 import type { AssistantMessage } from "../../models/engine/ai.ts";
 import {
@@ -74,6 +75,20 @@ export class ProgramChange extends HostPart {
     }, context);
     if (account !== undefined && sessions !== undefined)
       accountStands(sessions, id, account[0]);
+  }
+
+  /**
+   * After a summary that was asked for; `summarized` is whether the record got one. A program that keeps its own session
+   * goes on from it, and from an account where the record had too little beside it. False where nothing got shorter.
+   */
+  shorten(id: number, summarized: boolean): boolean {
+    const sessions = this.env.claude?.code.saved;
+    const { state } = this.host.store;
+    const stored = state.conversations.find((item) => item.id === id);
+    return sessions !== undefined &&
+      this.host.models.program(state, stored).sumsUp
+      ? startsShorter(sessions, id, summarized)
+      : summarized;
   }
 }
 
