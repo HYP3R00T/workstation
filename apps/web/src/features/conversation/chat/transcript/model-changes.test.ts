@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import type { Item } from "@workstation/protocol";
+import type { Item, ProviderState } from "@workstation/protocol";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 import { turns } from "@/features/conversation/chat/steps/work-groups.ts";
-import { ModelLine } from "./ModelLine.tsx";
+import { useModelLines } from "./ModelLine.tsx";
 import { modelChanges } from "./model-changes.ts";
 
 const A = { provider: "claude-code", modelId: "a" };
@@ -51,14 +51,30 @@ test("nothing is said before the first answer, or for an attempt that failed", (
   assert.deepEqual(lines([...failed, answer(5, A)], A), []);
 });
 
-test("the line names the model, also for a screen reader", () => {
-  const html = renderToStaticMarkup(
-    createElement(ModelLine, {
-      change: { index: 2, from: A, to: B },
-      name: "Model B",
-      providerName: "OpenAI",
-    }),
+const PROVIDERS = {
+  providers: [
+    { id: "claude-code", name: "Claude Code" },
+    { id: "openai", name: "OpenAI" },
+  ],
+} as unknown as ProviderState;
+
+/** The line at the end, as the page draws it for these two models. */
+function AtTheEnd({ from, to }: { from: typeof A; to: typeof A }) {
+  return useModelLines(turns([ask(1), answer(2, from)]), to, PROVIDERS)(2);
+}
+const drawn = (from: typeof A, to: typeof A) =>
+  renderToStaticMarkup(createElement(AtTheEnd, { from, to }));
+
+test("the line names the model before and the new one, also for a screen reader", () => {
+  const html = drawn(A, B);
+  assert.match(html, /role="separator" aria-label="Changed from a to b"/);
+  // No longer known, a model goes by the id that is stored.
+  assert.match(html, />a<\/span>[\s\S]*<svg[\s\S]*>b<\/span>/);
+});
+
+test("the same model from elsewhere is told apart by the providers", () => {
+  assert.match(
+    drawn(A, { provider: "openai", modelId: "a" }),
+    /"Changed from a, Claude Code to a, OpenAI"/,
   );
-  assert.match(html, /role="separator" aria-label="From here on: Model B"/);
-  assert.match(html, />Model B</);
 });

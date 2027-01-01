@@ -14,7 +14,7 @@ All models are in one list, and each conversation can have another one. They com
 | Models | Those of every provider you connect | Those Claude Code offers |
 | The agent program that runs | pi, which comes with Workstation | Claude Code itself |
 
-You can change the model of a conversation at any time, also from one to the other. It goes on where it was, and an answer that is running ends on the model it began with. A line in the chat shows where another model took over.
+You can change the model of a conversation at any time, also from one to the other. It goes on where it was, and an answer that is running ends on the model it began with. A line in the chat shows where another model took over, and which one answered before.
 
 ## Connect a provider
 
