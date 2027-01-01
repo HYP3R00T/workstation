@@ -16,6 +16,7 @@ import { Markdown } from "@/components/Markdown.tsx";
 import { ActivityMessage } from "@/features/conversation/chat/steps/ActivityMessage.tsx";
 import { ToolSteps } from "@/features/conversation/chat/steps/ToolSteps.tsx";
 import { useSubagents } from "@/features/conversation/chat/workers/WorkerTray.tsx";
+import { titleOf } from "@/features/conversation/chat/workers/workers.ts";
 import { PanelSection } from "@/features/conversation/context/PanelSection.tsx";
 import { label, stands } from "@/features/conversation/tasks/task-text.ts";
 import { ago } from "@/lib/ago.ts";
@@ -26,16 +27,6 @@ import {
   takeAgentRequest,
   useAgentRequest,
 } from "@/state/window/open-agent.ts";
-
-/** The first line of a task, without its Markdown marks. */
-function titleOf(task: string, fallback: string): string {
-  const line =
-    task
-      .replace(/^[#>*\-\s]+/, "")
-      .split("\n", 1)[0]
-      ?.trim() ?? "";
-  return line === "" ? fallback : line;
-}
 
 const ROW = "flex h-8 w-full items-center gap-2 rounded-md px-2 text-sm";
 
