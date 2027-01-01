@@ -268,6 +268,7 @@ export class ConversationHost implements HostParts {
       coordinator: this.store.coordinatorId,
       profile: state.profile,
       projects: state.projects,
+      ...this.models.startsShown(state),
       sections: state.sections,
       conversations: state.conversations.map((conversation) =>
         this.conversations.info(state, conversation),

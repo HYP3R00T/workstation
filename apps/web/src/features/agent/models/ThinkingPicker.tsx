@@ -4,6 +4,7 @@ import type {
   AnswerLength,
   ConversationInfo,
   ProviderState,
+  Workspace,
 } from "@workstation/protocol";
 import { call } from "@/lib/api.ts";
 import { changeModel } from "./ChangeProgram.tsx";
@@ -56,4 +57,15 @@ export function settingOf(
       ? {}
       : { controls: conversation.controls }),
   };
+}
+
+/** The same for a new conversation in this section: its project may start them with a model and level of its own. */
+export function settingOfNew(
+  state: ProviderState | undefined,
+  workspace: Workspace | undefined,
+  section: string | undefined,
+): ProviderState | undefined {
+  const project = workspace?.sections.find((item) => item.id === section);
+  const starts = project && workspace?.starts?.[project.projectId];
+  return state && { ...state, ...starts };
 }

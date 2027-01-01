@@ -33,7 +33,7 @@ Its MCP servers, plugins and hooks come along. Your own memory, agents, skills a
 ## Choose a model
 
 - **For all new conversations:** Preferences, Conversations.
-- **For one project:** its page in Preferences. Its Lead uses it too, and the threads the Lead starts.
+- **For one project:** its page in Preferences. Its Lead uses it too, and the threads the Lead starts. The message box of a new conversation there shows it, and one you pick in the box wins for that conversation.
 - **For one conversation:** the model's name in the message box, or `Ctrl+Alt+M`. It counts from your next message.
 
 ## The background model

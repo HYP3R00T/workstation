@@ -1,6 +1,6 @@
 // What stands around a conversation wherever it is drawn: its title before it has begun, and its model.
 
-import type { Workspace } from "@workstation/protocol";
+import type { ConversationInfo, Workspace } from "@workstation/protocol";
 import { quickPickChoices } from "@/app/commands.ts";
 import { ProjectIcon } from "@/components/ProjectIcon.tsx";
 import { ModelControl } from "@/features/agent/models/ModelControl.tsx";
@@ -9,7 +9,10 @@ import {
   QuickPicks,
   quickPickItems,
 } from "@/features/agent/models/QuickPicks.tsx";
-import { settingOf } from "@/features/agent/models/ThinkingPicker.tsx";
+import {
+  settingOf,
+  settingOfNew,
+} from "@/features/agent/models/ThinkingPicker.tsx";
 import { ContextMeter } from "@/features/conversation/context/ContextMeter.tsx";
 import { createStore } from "@/lib/store.ts";
 import { usePreferences } from "@/state/settings/preferences.tsx";
@@ -57,12 +60,23 @@ export function terminalFolder(
   return placeOf(workspace, id).project?.folders[0];
 }
 
+type Shown = Pick<Conversation, "workspace" | "providers" | "draftSection">;
+
+/** The model and level shown: a conversation's own, or those a new one would start with. */
+const shownSetting = (
+  { workspace, providers, draftSection }: Shown,
+  info: ConversationInfo | undefined,
+) =>
+  info === undefined
+    ? settingOfNew(providers, workspace, draftSection)
+    : settingOf(providers, info);
+
 /** The model control for one conversation, or for the defaults of a new one when `id` is undefined. */
 export function ComposerControls({
   conversation,
   id,
 }: {
-  conversation: Pick<Conversation, "workspace" | "providers" | "live">;
+  conversation: Shown & Pick<Conversation, "live">;
   id: number | undefined;
 }) {
   const info = conversation.workspace?.conversations.find(
@@ -78,7 +92,7 @@ export function ComposerControls({
         />
       )}
       <ModelControl
-        state={settingOf(conversation.providers, info)}
+        state={shownSetting(conversation, info)}
         conversation={info?.id}
       />
     </>
@@ -98,7 +112,7 @@ export function ModelQuickPicks({
     (item) => item.id === conversation.conversationId,
   );
   const preferences = usePreferences();
-  const state = settingOf(conversation.providers, info);
+  const state = shownSetting(conversation, info);
   quickPickChoices.current = (kind) =>
     quickPickItems(
       kind,

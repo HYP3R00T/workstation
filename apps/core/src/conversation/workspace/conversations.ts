@@ -96,8 +96,7 @@ export class Conversations extends HostPart {
         createdAt: now,
         updatedAt: now,
         ...(ofStudio ? { ofStudio: {} } : {}),
-        ...this.host.models.defaults(state),
-        ...this.host.models.projectDefaults(state, input.sectionId),
+        ...this.host.models.startsWith(state, input.sectionId),
         ...(state.modelOptions?.fast === true ? { fast: true } : {}),
         ...given({ answerLength: state.modelOptions?.answerLength }),
         // It starts as the agent its project names, or else the machine's: a starting point the owner can change
