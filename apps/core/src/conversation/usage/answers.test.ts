@@ -225,7 +225,7 @@ test("what Claude Code's helpers spent counts once, by model, and the day that b
       .body.days;
   try {
     await set(s, {
-      "agents.runsOn": "claude-code",
+      "models.defaultModel": "claude-code/claude-sonnet-5-6",
       "claudeCode.command": join(
         import.meta.dirname,
         "../../testing/fake-claude.ts",

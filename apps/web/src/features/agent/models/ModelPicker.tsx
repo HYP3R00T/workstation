@@ -14,8 +14,8 @@ export type Choice = {
 };
 
 /**
- * The picker's models: the owner's list, in its order, from connected providers; the built-in ones always. Claude Code
- * brings its own list.
+ * The picker's models: the owner's list, in its order, from connected providers, and all of each other program installed
+ * here, such as Claude Code.
  */
 export function pickerChoices(
   state: ProviderState,
@@ -24,17 +24,13 @@ export function pickerChoices(
   const byId = new Map(
     state.providers.map((provider) => [provider.id, provider]),
   );
-  const refs = [...new Set(state.picker ?? enabled)];
+  const refs = [...new Set([...(state.ofPrograms ?? []), ...enabled])];
   const choices: Choice[] = [];
   for (const ref of refs) {
     const slash = ref.indexOf("/");
     const provider = byId.get(ref.slice(0, slash));
     if (slash < 0 || provider === undefined) continue;
-    if (
-      state.picker === undefined &&
-      (provider.builtin || provider.connected === undefined)
-    )
-      continue;
+    if (provider.program !== true && provider.connected === undefined) continue;
     choices.push({
       provider: provider.id,
       modelId: ref.slice(slash + 1),

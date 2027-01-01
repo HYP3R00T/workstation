@@ -13,7 +13,6 @@ import {
 } from "@workstation/ui";
 import { ChevronRightIcon } from "lucide-react";
 import { SettingSelect, SettingsRow } from "@/components/settings/layout.tsx";
-import { useOnClaudeCode } from "@/state/settings/mode.ts";
 import { usePreferences } from "@/state/settings/preferences.tsx";
 
 type Thresholds = NonNullable<ConversationInfo["compaction"]>;
@@ -55,11 +54,7 @@ export function ThresholdRows({
   page?: boolean;
 }) {
   const preferences = usePreferences();
-  const onClaudeCode = useOnClaudeCode();
-  // Claude Code summarizes by itself in its own way; a summary asked for with /compact is Core's, and keeps this much.
-  const shown = (field: string) =>
-    !onClaudeCode || field === "keepRecentTokens";
-  const own = Object.keys(compaction ?? {}).filter(shown).length;
+  const own = Object.keys(compaction ?? {}).length;
   return (
     <Collapsible className={page ? "text-sm" : "px-1 pt-1 text-xs"}>
       <CollapsibleTrigger
@@ -98,7 +93,6 @@ export function ThresholdRows({
             ];
           }),
         ].flatMap(({ field, label, items }) => {
-          if (!shown(field)) return [];
           const value = compaction?.[field];
           const choice = {
             label,

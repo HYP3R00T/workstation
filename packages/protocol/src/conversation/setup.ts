@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { AgentState } from "../agents/agent-defs.ts";
 import { InstructionSection } from "../agents/personalization.ts";
+import { RunsOn } from "../agents/runs-on.ts";
 import { FolderFile, SkillState } from "../agents/skills.ts";
 import { ToolGroup, ToolState } from "../agents/tools.ts";
 
@@ -126,6 +127,8 @@ export type PromptPreview = z.infer<typeof PromptPreview>;
 
 /** What one conversation runs with: `GET /api/conversations/:id/setup`. */
 export const ConversationSetup = z.object({
+  /** The program its model makes it run on. */
+  runsOn: RunsOn,
   groups: z.array(
     ToolGroup.omit({ tools: true }).extend({ tools: z.array(ToolState) }),
   ),

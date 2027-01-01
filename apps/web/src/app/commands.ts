@@ -13,7 +13,6 @@ import { signOut } from "@/features/settings/account/sign-out.ts";
 import { openShortcutSheet } from "@/features/window/palette/ShortcutSheet.tsx";
 import { activeTheme } from "@/lib/theme.ts";
 import { here } from "@/lib/window-words.ts";
-import { useOnClaudeCode } from "@/state/settings/mode.ts";
 import { usePreferences } from "@/state/settings/preferences.tsx";
 import { focusChatInput } from "@/state/window/chat-input.ts";
 import { type Shell, useShell } from "@/state/window/shell.ts";
@@ -39,7 +38,6 @@ export function AppCommands({
 }) {
   const shell = useShell();
   preferencesRef.current = usePreferences();
-  const onClaudeCode = useOnClaudeCode();
   const { setPaletteOpen } = useCommands();
   useContextKey("settingsOpen", shell.preferencesTab !== undefined);
 
@@ -155,18 +153,13 @@ export function AppCommands({
         choices: () => quickPickChoices.current?.("thinking") ?? [],
         run: () => onQuickPick("thinking"),
       },
-      // Claude Code has accounts of its own.
-      ...(onClaudeCode
-        ? []
-        : [
-            {
-              id: "models.open",
-              keywords: "providers api key login openai anthropic",
-              title: "Connect providers and choose models",
-              category: "Models",
-              run: () => shellRef.current?.openPreferences("providers"),
-            },
-          ]),
+      {
+        id: "models.open",
+        keywords: "providers api key login openai anthropic",
+        title: "Connect providers and choose models",
+        category: "Models",
+        run: () => shellRef.current?.openPreferences("providers"),
+      },
       {
         id: "account.open",
         keywords:
@@ -276,7 +269,7 @@ export function AppCommands({
         },
       },
     ],
-    [setPaletteOpen, onSelectTheme, onQuickPick, onClaudeCode],
+    [setPaletteOpen, onSelectTheme, onQuickPick],
   );
   shellRef.current = shell;
   useRegisterCommands(commands);

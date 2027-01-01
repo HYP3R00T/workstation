@@ -7,7 +7,7 @@ import { test } from "vitest";
 import { search, searchEntries } from "./search.ts";
 
 const projects = [{ id: "p1", name: "Temp", folders: ["/tmp/x"] } as never];
-const entries = searchEntries(projects, "pi");
+const entries = searchEntries(projects, false);
 
 test("every declared setting and page can be found by its title, and one that is not shown cannot", () => {
   for (const setting of SETTINGS as readonly SettingDefinition[]) {
@@ -62,29 +62,11 @@ test("words a title does not say find it too, and projects have pages", () => {
   assert.deepEqual(search(entries, "zzqqxx"), []);
 });
 
-test("on Claude Code only what counts there is found", () => {
-  const there = searchEntries(projects, "claude-code");
+test("with Claude Code installed its own settings are found too, beside all others", () => {
+  const there = searchEntries(projects, true);
   const has = (id: string) => there.some((entry) => entry.id === id);
   for (const setting of SETTINGS as readonly SettingDefinition[])
-    if (setting.runsOn === "pi")
-      assert.ok(!has(`setting.${setting.key}`), setting.title);
-  for (const id of ["x.models", "x.code-mode"]) assert.ok(!has(id), id);
-  for (const id of [
-    "setting.claudeCode.contextLimit",
-    "setting.agent.autoCompaction",
-    "setting.agent.maxTurns",
-    "setting.claudeCode.model",
-    "setting.models.defaultThinking",
-    "setting.models.background",
-    "setting.models.summaries",
-    "setting.agent.retries",
-    "setting.agent.compactionKeepRecent",
-    "page.providers",
-    "page.tools",
-  ])
-    assert.ok(has(id), id);
-  assert.deepEqual(search(there, "code mode sandbox"), []);
-  // The page a result opens is the same with both programs.
-  for (const all of [there, entries])
-    assert.equal(search(all, "background model")[0]?.tab, "providers");
+    if (setting.hidden !== true)
+      assert.ok(has(`setting.${setting.key}`), setting.title);
+  for (const { id } of entries) assert.ok(has(id), id);
 });

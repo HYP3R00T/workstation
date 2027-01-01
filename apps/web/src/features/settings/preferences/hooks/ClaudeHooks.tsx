@@ -1,4 +1,5 @@
 // Claude Code's hooks: those in the owner's settings, and those of plugins. Only listed: Claude Code makes and changes them.
+
 import type { ClaudeHook } from "@workstation/protocol";
 import {
   Badge,
@@ -9,6 +10,7 @@ import {
   Section,
 } from "@workstation/ui";
 import { PuzzleIcon, RefreshCwIcon, WebhookIcon } from "lucide-react";
+import { OnlyOn } from "@/components/settings/OnlyOn.tsx";
 import { isOnHere } from "@/features/settings/connections/connections.ts";
 import { PlacePath } from "@/features/settings/connections/PlacePath.tsx";
 import {
@@ -26,7 +28,12 @@ export function ClaudeHooks() {
       <ErrorLine className="px-2">{problem}</ErrorLine>
       <Section
         title="Your Claude Code"
-        badge={<PlacePath path="~/.claude/settings.json" />}
+        badge={
+          <>
+            <PlacePath path="~/.claude/settings.json" />
+            <OnlyOn program="claude-code" />
+          </>
+        }
         info="Ask Claude Code to make or change one. It is listed here, and runs in your conversations here too."
         actions={
           <IconButton label="Look again" onClick={reload}>
@@ -42,7 +49,11 @@ export function ClaudeHooks() {
           ))}
         </div>
       </Section>
-      <Section title="From plugins" info="On and off with their plugin.">
+      <Section
+        title="From plugins"
+        badge={<OnlyOn program="claude-code" />}
+        info="On and off with their plugin."
+      >
         {value !== undefined && plugins.length === 0 ? <None /> : null}
         <div className="flex flex-col">
           {plugins.map((item) => (

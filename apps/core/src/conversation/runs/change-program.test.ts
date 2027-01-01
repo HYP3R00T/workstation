@@ -61,8 +61,16 @@ async function set(values: Record<string, unknown>) {
   assert.equal(status, 200);
 }
 
-const use = (_id: number, program: "claude-code" | "pi") =>
-  set({ "agents.runsOn": program });
+async function use(id: number, program: "claude-code" | "pi") {
+  const { status } = await s.request(
+    "PUT",
+    `/api/conversations/${id}/model`,
+    program === "pi"
+      ? { provider: "own", modelId: "own-1" }
+      : { provider: "claude-code", modelId: "claude-sonnet-5-6" },
+  );
+  assert.equal(status, 200);
+}
 
 const make = async () =>
   (await s.request<{ id: number }>("POST", "/api/conversations", {})).body.id;

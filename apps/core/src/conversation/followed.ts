@@ -4,11 +4,10 @@ import {
   DEFAULT_ADMIN_MODE,
 } from "@workstation/protocol/settings";
 import type { PreferencesStore } from "../base/preferences/store.ts";
-import type { Mode } from "../models/claude-code/mode.ts";
 import { harnessSettingsFrom } from "./host/harness-settings.ts";
 import type { ConversationOptions } from "./options.ts";
 
-export const followed = (preferences: PreferencesStore, mode: Mode) =>
+export const followed = (preferences: PreferencesStore) =>
   ({
     learning: () => preferences.value("coordinator.learning") !== false,
     offers: () => preferences.value("learning.offers") !== false,
@@ -26,10 +25,8 @@ export const followed = (preferences: PreferencesStore, mode: Mode) =>
       model: String(preferences.value("models.defaultModel") ?? ""),
       thinking: String(preferences.value("models.defaultThinking") ?? "last"),
     }),
-    helperModel: () =>
-      mode.ref(String(preferences.value("models.helpers") ?? "")),
-    summaryModel: () =>
-      mode.ref(String(preferences.value("models.summaries") ?? "")),
+    helperModel: () => String(preferences.value("models.helpers") ?? ""),
+    summaryModel: () => String(preferences.value("models.summaries") ?? ""),
     admin: {
       mode: () =>
         (preferences.value("coordinator.adminMode") as AdminMode | undefined) ??

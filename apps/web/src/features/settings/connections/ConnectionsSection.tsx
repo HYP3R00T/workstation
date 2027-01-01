@@ -1,5 +1,6 @@
 // The MCP servers Claude Code brings, as sections of a page: Preferences › MCPs for this computer, all there are, those of
 // plugins apart; and a project's page for that project, with only what is connected.
+
 import {
   Button,
   ErrorLine,
@@ -9,6 +10,7 @@ import {
 } from "@workstation/ui";
 import { PlusIcon, RefreshCwIcon } from "lucide-react";
 import { useState } from "react";
+import { OnlyOn } from "@/components/settings/OnlyOn.tsx";
 import { ConnectDialog } from "./ConnectDialog.tsx";
 import { ConnectionRows } from "./ConnectionRows.tsx";
 import {
@@ -37,11 +39,12 @@ export function ConnectionsSection({ project }: { project?: ForProject }) {
   return (
     <>
       <Section
-        title={project === undefined ? "Claude Code" : "MCPs"}
+        title="Claude Code"
+        badge={<OnlyOn program="claude-code" />}
         info={
           project === undefined
             ? "Servers you added to Claude Code, and the connectors of your Claude account. One for a single project is on that project's page, with a sign-in of its own."
-            : `What agents reach in ${project.name}. A sign-in for this project alone is separate from every other.`
+            : `What Claude Code brings in ${project.name}. A sign-in for this project alone is separate from every other.`
         }
         actions={
           <>
@@ -87,6 +90,7 @@ export function ConnectionsSection({ project }: { project?: ForProject }) {
       {plugins.length === 0 ? null : (
         <Section
           title="From plugins"
+          badge={<OnlyOn program="claude-code" />}
           info="On and off with their plugin. One works once you are signed in to it."
         >
           <ConnectionRows items={plugins} here={here} project={project} whole />

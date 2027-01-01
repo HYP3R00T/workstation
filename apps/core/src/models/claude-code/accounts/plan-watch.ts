@@ -53,6 +53,9 @@ export class PlanWatch {
   readonly switchAt = (provider: string): number | undefined =>
     provider === CLAUDE_CODE ? (this.#at ?? WARN_AT) : undefined;
 
+  /** Claude Code's work stays there: nothing moves between it and pi by itself. */
+  readonly stays = (provider: string): boolean => provider === CLAUDE_CODE;
+
   readonly accountOf = (provider: string): string =>
     provider === CLAUDE_CODE ? this.#options.program.used : "";
 

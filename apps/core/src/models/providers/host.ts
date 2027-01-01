@@ -23,7 +23,12 @@ import type {
 import { baseProvider } from "@workstation/protocol";
 import type { Logger } from "../../base/logging/logger.ts";
 import { given } from "../../base/shared/given.ts";
-import type { Mode } from "../claude-code/mode.ts";
+import { CLAUDE_CODE } from "../claude-code/models.ts";
+import {
+  CLAUDE_MODELS,
+  onClaude,
+  whereInstalled,
+} from "../claude-code/runs-on.ts";
 import {
   type AnyModel,
   type AuthContext,
@@ -75,10 +80,10 @@ type ProviderHostOptions = {
   ownPath: string;
   /** Providers that need no sign-in and are always there, such as the stub. The first one's first model is the default. */
   builtin: readonly Provider[];
-  /** The installed Claude Code, and whether everything runs on it. */
+  /** The Claude Code installed here. */
   claude?: {
     provider: Provider;
-    mode: Mode;
+    installed: () => Promise<boolean>;
     /** Whether its sign-in is a plan, not a key paid by use. */
     onPlan: () => Promise<boolean>;
   };
@@ -149,7 +154,8 @@ export class ProviderHost {
     ]) {
       models.setProvider(provider);
     }
-    options.claude?.mode.limit(models);
+    if (options.claude !== undefined)
+      whereInstalled(models, options.claude.installed);
     const own = await OwnProviders.open(
       options.ownPath,
       models,
@@ -177,12 +183,8 @@ export class ProviderHost {
     this.#setting = setting;
   }
 
-  get onClaudeCode(): boolean {
-    return this.#claude?.mode.claude === true;
-  }
-
-  /** The mode, or how Claude Code is signed in, changed: everyone who shows models is told. */
-  modeChanged(): Promise<void> {
+  /** The default model, or how Claude Code is signed in, changed: everyone who shows models is told. */
+  changed(): Promise<void> {
     return this.#changed();
   }
 
@@ -193,14 +195,14 @@ export class ProviderHost {
         info.type,
       ]),
     );
+    const model = await this.currentModel();
+    const installed = (await this.#claude?.installed()) === true;
     const realConnected = [...stored.keys()].some(
       (id) => !this.#builtin.has(id),
     );
     const providers: ProviderInfo[] = this.models
       .getProviders()
-      .filter(
-        (provider) => this.#claude?.mode.has({ provider: provider.id }) ?? true,
-      )
+      .filter(({ id }) => id !== CLAUDE_CODE || installed)
       .map((provider) => {
         const builtin = this.#needsNoSignIn(provider.id);
         const methods: ProviderInfo["methods"] = [];
@@ -239,6 +241,7 @@ export class ProviderHost {
           decisionModels: count((model) => isModelType(model, "classifier")),
           freeModels: count((model) => isFreeModel(provider.id, model)),
           builtin,
+          ...(provider.id === CLAUDE_CODE ? { program: true } : {}),
           ...(address === undefined ? {} : { address }),
           ...(this.#own.has(provider.id) ? { own: true } : {}),
           ...(connected === "api_key" ||
@@ -252,11 +255,13 @@ export class ProviderHost {
             : { keyUrl: keyPageOf(baseProvider(provider.id)) }),
         };
       })
-      // The built-in model is for before any real provider is connected; then it leaves the lists.
+      // The built-in model is for before anything real answers; then it leaves the lists.
       .filter((info) =>
-        info.builtin
-          ? !realConnected || this.onClaudeCode
-          : info.methods.length > 0,
+        info.program
+          ? true
+          : info.builtin
+            ? !realConnected && !onClaude(model)
+            : info.methods.length > 0,
       )
       .sort(
         (a, b) =>
@@ -266,7 +271,6 @@ export class ProviderHost {
           a.name.localeCompare(b.name),
       );
     const login = this.logins.state;
-    const model = await this.currentModel();
     const thinking = await this.#thinking(model);
     return {
       providers,
@@ -279,9 +283,7 @@ export class ProviderHost {
         this.models.getModel(model.provider, model.modelId),
       ),
       ...(login === undefined ? {} : { login: structuredClone(login) }),
-      ...(this.#claude?.mode.claude === true
-        ? { picker: this.#claude.mode.picker }
-        : {}),
+      ...(installed ? { ofPrograms: [...CLAUDE_MODELS] } : {}),
     };
   }
 
@@ -463,12 +465,10 @@ export class ProviderHost {
         `${provider.name} has no model ${model.modelId}.`,
       );
     }
-    if (this.#claude?.mode.has(model) === false)
+    if (onClaude(model) && (await this.#claude?.installed()) !== true)
       throw new ProviderError(
         409,
-        this.onClaudeCode
-          ? "Agents run on Claude Code now, which has only its own models."
-          : `Agents run on pi now, which ${provider.name}'s models are not for.`,
+        "Claude Code was not found on this computer. Install it, or say where it is in Preferences, Models & providers.",
       );
     if (
       !this.#needsNoSignIn(provider.id) &&

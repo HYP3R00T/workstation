@@ -140,7 +140,6 @@ export async function openEngine(
   );
   const { claude } = options;
   agentDefs.catalog = tools;
-  tools.lacks = (tool, group) => claude?.mode.lacks(tool, group) ?? false;
   tools.install(registry);
   if (claude !== undefined) {
     claude.code.ops = claudeOps(host, options, tools);
@@ -207,10 +206,11 @@ export async function openWorkspace(
   });
   const stored = await harness.snapshot(WorkspaceDoc, context);
   const kept = fromStored(stored ?? WorkspaceDoc.definition.initial());
-  let state =
+  const moved =
     options.workstationFolder === undefined
       ? kept
       : movedPaths(kept, options.workstationFolder());
+  let state = (await options.upToDate?.(moved)) ?? moved;
   if (state !== kept) {
     const now = state;
     await harness.commit(async (tx) => {

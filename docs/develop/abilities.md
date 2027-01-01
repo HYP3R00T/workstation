@@ -10,7 +10,7 @@ What agents can use beside their own judgement: plugins, skills, agents, MCP ser
 
 ## The rule
 
-Workstation is a layer over the program that answers, Claude Code or pi. **What that program has itself is used from there, and Workstation's own is shown only where it adds something.** Nothing is kept twice, and no page offers what does not count on the chosen program.
+Workstation is a layer over the program that answers, Claude Code or pi. **What is kept in Workstation's folders is one set, and is the same on both.** What a program has besides is an extra of that program: it is used from there, nothing is kept twice, and its page and the agents' instructions say that it is there only on that program.
 
 | Kind    | On Claude Code                                                               | On pi                                        |
 | ------- | ---------------------------------------------------------------------------- | -------------------------------------------- |

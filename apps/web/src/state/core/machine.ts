@@ -100,12 +100,11 @@ export function useSubscriptions(): SubscriptionUsage[] {
   return subscriptions()?.subscriptions ?? NONE;
 }
 
-/** Those but Claude's while agents run on Claude Code, whose accounts have their own place in the status bar. */
+/** Those but Claude's, whose accounts have their own place in the status bar. */
 export function useOtherSubscriptions(): SubscriptionUsage[] {
-  const all = useSubscriptions();
-  return usePreferences().value("agents.runsOn") === "claude-code"
-    ? all.filter(({ provider }) => provider !== "claude-code")
-    : all;
+  return useSubscriptions().filter(
+    ({ provider }) => provider !== "claude-code",
+  );
 }
 
 /** Reads them again now, once something changed what they say. */
@@ -122,13 +121,13 @@ export function plansChanged(): void {
   void readSubscriptions();
 }
 
-/** The share used from which new work goes to another subscription, or another Claude account. */
-export function useSwitchAt(): number {
-  const preferences = usePreferences();
-  return preferences.value("agents.runsOn") === "claude-code"
-    ? Number(preferences.value("claudeCode.switchAt")) || 90
-    : Number(preferences.value("usage.switchAt"));
-}
+/** The share used from which new work goes to another subscription. */
+export const useSwitchAt = (): number =>
+  Number(usePreferences().value("usage.switchAt"));
+
+/** The share used from which another Claude account answers. */
+export const useClaudeSwitchAt = (): number =>
+  Number(usePreferences().value("claudeCode.switchAt")) || 90;
 
 /** The share of a subscription's fullest window, 100 once its limit is reached; undefined when nobody has said. */
 export function fullest(item: SubscriptionUsage): number | undefined {

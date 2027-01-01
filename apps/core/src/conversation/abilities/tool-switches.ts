@@ -14,6 +14,7 @@ import { given } from "../../base/shared/given.ts";
 import { pluginSwitch } from "../../base/shared/plugins.ts";
 import { currentSwitches, nowNamed } from "../../base/shared/renamed-tools.ts";
 import { WorkspaceError } from "../../base/shared/workspace-error.ts";
+import { onlyOn } from "../../models/claude-code/runs-on.ts";
 import type { ToolGroupEntry } from "../../models/engine/tool-group.ts";
 import { HostPart } from "../host/part.ts";
 import {
@@ -127,6 +128,7 @@ export class ToolSwitches extends HostPart {
       agent: conversation.agent,
       worker: conversation.workerOf !== undefined,
       athena: conversation.id === this.store.coordinatorId,
+      claude: this.host.models.onClaude(state, conversation),
       defaults: strip(levels.defaults),
       project: strip(levels.project),
       // What the owner switched off for the project is off for its Lead too.
@@ -189,7 +191,6 @@ export class ToolSwitches extends HostPart {
   toolCatalog(): ToolCatalogInfo {
     return {
       groups: this.env.tools.groups
-        .map((group) => this.env.tools.lacking(group))
         .filter((group) => group.tools.length > 0)
         .map(
           ({
@@ -207,6 +208,7 @@ export class ToolSwitches extends HostPart {
                 ...tool,
                 ...given({
                   parameters: registration?.parameters,
+                  runsOn: onlyOn(tool.name, group),
                   origin:
                     tool.made === undefined
                       ? toolOrigin(group.id, tool.name)

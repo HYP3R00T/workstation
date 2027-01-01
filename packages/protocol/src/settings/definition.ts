@@ -1,4 +1,5 @@
 // What a setting says of itself: its page, where it is kept, how far it reaches and what it takes.
+import type { RunsOn } from "../agents/runs-on.ts";
 import type { PreferenceTab } from "./tabs.ts";
 
 /**
@@ -34,8 +35,6 @@ export const SCOPE_TITLES: Record<SettingScope, string> = {
 /** When a change takes effect. */
 export type SettingApplies = "live" | "next-request" | "restart" | "creation";
 
-/** The programs agents can run on. */
-export type RunsOn = "claude-code" | "pi";
 /** The context limit Claude Code goes by itself, in tokens: only for showing where its default stands. */
 export const CLAUDE_USUAL_CONTEXT = "400000";
 
@@ -56,8 +55,8 @@ type Base = {
   /** Kept and read by Core, but not offered in Preferences or its search, such as a feature switched off for now. */
   hidden?: boolean;
   /**
-   * It does something only while agents run on this program, so Preferences and its search leave it out on the other.
-   * Its value stays. Absent: it counts on both.
+   * It does something only in conversations that run on this program, which Preferences says beside it. Absent: it counts
+   * in all.
    */
   runsOn?: RunsOn;
   /** Only the owner changes it, in Preferences: no agent may, whatever its Admin mode. */

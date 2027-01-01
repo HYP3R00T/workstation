@@ -25,17 +25,17 @@ Where a setting is, and why there.
 - **The devices that are signed in are under Connect a device,** beside what lets one in.
 - **Version and updates are under System,** since each computer has its own. About is the product and is the same on all of them.
 
-## One program decides
+## Both programs in one place
 
-Models & providers starts with what agents run on, Claude Code or pi. The rest of that page follows it, and so do the pages under Abilities: only what does something there is shown ([the rule](abilities.md#the-rule)). A setting names its program in its declaration (`runsOn`).
+Models & providers has a section for each place models come from: the providers, which answer through pi, and other programs on this computer, which is Claude Code now. It and the pages under Abilities show what there is for both ([the rule](abilities.md#the-rule)). What counts on one alone has a badge that says so. A setting names its program in its declaration (`runsOn`).
 
-| Page               | On Claude Code                                                                   | On pi                                             |
-| ------------------ | -------------------------------------------------------------------------------- | ------------------------------------------------- |
-| Models & providers | The program, its accounts, how much of the plan is used                          | Accounts and models, spending                     |
-| Skills, Agents     | The same on both: by where they lie, those of plugins without a switch           | The same                                          |
-| MCPs               | Claude Code's, those of plugins, the owner's files                               | The owner's files, those of plugins, the services |
-| Hooks              | A list of Claude Code's own                                                      | Workstation's, with switches and tries            |
-| Tools              | Claude Code's four groups, then what Workstation adds, folded                    | One list, web tools and code mode                 |
+| Page               | For both                                            | With the name of one                                                  |
+| ------------------ | --------------------------------------------------- | --------------------------------------------------------------------- |
+| Models & providers | Spending, models for other work, pictures, sound    | Claude Code's program, accounts and plan, under Other programs        |
+| Skills, Agents     | All, those of plugins without a switch              | Nothing                                                               |
+| MCPs               | The owner's files, the services                     | Claude Code's own servers; those of plugins, apart for each program   |
+| Hooks              | Nothing                                             | Workstation's, with switches and tries; a list of Claude Code's own   |
+| Tools              | One list, web search                                | Code mode                                                             |
 
 ## A project's page
 

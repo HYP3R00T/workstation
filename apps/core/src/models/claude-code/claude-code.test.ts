@@ -78,6 +78,21 @@ async function set(change: Record<string, unknown>): Promise<void> {
   assert.equal(status, 200);
 }
 
+/** Has a conversation answered by the built-in model on pi, or by Claude Code. */
+async function use(id: number, program: "pi" | "claude-code"): Promise<void> {
+  const { defaultModel } = (
+    await request<ProviderState>("GET", "/api/providers")
+  ).body;
+  const { status } = await request(
+    "PUT",
+    `/api/conversations/${id}/model`,
+    program === "pi"
+      ? defaultModel
+      : { provider: "claude-code", modelId: "claude-sonnet-5-6" },
+  );
+  assert.equal(status, 200);
+}
+
 const info = async (id: number) =>
   (await request<Workspace>("GET", "/api/workspace")).body.conversations.find(
     (item) => item.id === id,
@@ -149,7 +164,7 @@ beforeAll(async () => {
     );
   await start();
   await set({
-    "agents.runsOn": "claude-code",
+    "models.defaultModel": "claude-code/claude-sonnet-5-6",
     "claudeCode.command": FAKE,
   });
 });
@@ -182,14 +197,32 @@ test("Preferences shows the installed program, its account and what it brings", 
   );
 });
 
-test("only Claude Code's models are there, and no provider", async () => {
-  const { body } = await request<ProviderState>("GET", "/api/providers");
+test("its models are there beside the providers, and where it is not installed they are not", async () => {
+  const state = async () =>
+    (await request<ProviderState>("GET", "/api/providers")).body;
+  const body = await state();
   assert.deepEqual(
-    body.providers.map(({ id }) => id),
-    ["claude-code"],
+    body.providers
+      .filter(({ program, connected }) => program || connected)
+      .map(({ id, program }) => [id, program === true]),
+    [
+      [FAKE_PROVIDER, false],
+      ["claude-code", true],
+    ].toSorted(),
   );
   assert.equal(body.model.provider, "claude-code");
-  assert.ok(body.picker?.includes("claude-code/claude-sonnet-5-6"));
+  await set({ "claudeCode.command": "/nowhere/claude" });
+  const without = await state();
+  assert.equal(without.ofPrograms, undefined);
+  assert.ok(without.providers.every(({ program }) => program !== true));
+  const refused = await request<{ error: string }>("PUT", "/api/model", {
+    provider: "claude-code",
+    modelId: "claude-opus-5-6",
+  });
+  assert.equal(refused.status, 409);
+  assert.match(refused.body.error, /not found on this computer/);
+  await set({ "claudeCode.command": FAKE });
+  assert.ok(body.ofPrograms?.includes("claude-code/claude-sonnet-5-6"));
 });
 
 test("its steps are shown as Workstation's own, with their results and changes", async () => {
@@ -506,12 +539,12 @@ test("after a restart the saved session goes on; where it is gone, a short accou
 test("a conversation goes on when the program is changed, and hears what was said meanwhile", async () => {
   const id = await make();
   await tell(id, "first");
-  await set({ "agents.runsOn": "pi" });
+  await use(id, "pi");
   assert.notEqual((await info(id))?.model.provider, "claude-code");
   const before = starts().length;
   await tell(id, "on the other one");
   assert.equal(starts().length, before);
-  await set({ "agents.runsOn": "claude-code" });
+  await use(id, "claude-code");
   const answer = await tell(id, "back again");
   assert.match(answer, /Another agent answered[\s\S]*on the other one/);
   // The new message stands on its own, not in what is over.
@@ -521,7 +554,7 @@ test("a conversation goes on when the program is changed, and hears what was sai
 test("an answer that runs while the program is changed ends where it began", async () => {
   const id = await make();
   /** Sends it, and changes the program once its first step is there. */
-  const during = async (text: string, runsOn: string) => {
+  const during = async (text: string, program: "pi" | "claude-code") => {
     const had = (await allItems(core.url, cookie, 100, id)).length;
     const answer = tell(id, text);
     await until(async () =>
@@ -529,7 +562,7 @@ test("an answer that runs while the program is changed ends where it began", asy
         .slice(had)
         .some((item) => item.kind === "assistant"),
     );
-    await set({ "agents.runsOn": runsOn });
+    await use(id, program);
     return answer;
   };
   assert.match(
@@ -787,9 +820,11 @@ test("a project's Lead hears nothing of what only pi's workers do", async () => 
   const there = await lead();
   assert.match(there, /Review is on for this project/);
   assert.doesNotMatch(there, /dev worktree|Agents you can start by name/);
-  await set({ "agents.runsOn": "pi" });
+  const { defaultModel } = (
+    await request<ProviderState>("GET", "/api/providers")
+  ).body;
+  await request("PATCH", `/api/projects/${id}`, { model: defaultModel });
   assert.match(await lead(), /dev worktree/);
-  await set({ "agents.runsOn": "claude-code" });
 });
 
 test("another account can be added and switched to, and the conversation goes on", async () => {

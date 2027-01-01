@@ -85,13 +85,14 @@ export class RunConfig extends HostPart {
       compaction.reserveTokens === undefined &&
       defaults.context !== undefined
     ) {
-      const model = this.host.models.modelFor(state, conversation);
+      const model = this.host.models.answering(state, conversation);
       const window = this.host.models.modelOf(model)?.contextWindow;
       const reserve = reserveFor(window, defaults.context);
       if (reserve !== undefined) compaction.reserveTokens = reserve;
     }
     // It keeps its own session short, and Durable's record of the whole conversation stays.
-    if (this.env.claude?.mode.claude === true) compaction.enabled = false;
+    if (this.host.models.onClaude(state, conversation))
+      compaction.enabled = false;
     return {
       maxTurns: turns > 0 ? turns : null,
       compaction: Object.keys(compaction).length === 0 ? null : compaction,
@@ -143,6 +144,7 @@ export class RunConfig extends HostPart {
 
   /** What a conversation is to run with, whether it does already, and whether another program runs it then. */
   async #change(conversation: Conversation, stored: StoredConversation) {
+    await this.host.activeAgent.readModel(stored);
     const want = await this.host.activeAgent.withActiveAgent(
       stored,
       this.agentFor(this.store.state, stored),

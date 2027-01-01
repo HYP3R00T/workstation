@@ -1,5 +1,5 @@
-// Preferences › Hooks. On Claude Code its own, only listed (ClaudeHooks.tsx). On pi Workstation's: the owner's and each
-// project's, with a switch, what each did last, and a try on something that happened before. Switching one on is a yes to
+// Preferences › Hooks: Workstation's, the owner's and each project's, and below them Claude Code's, only listed
+// (ClaudeHooks.tsx). Those of Workstation have a switch, what each did last, and a try on something that happened before. Switching one on is a yes to
 // its file as it is shown here. The design is docs/develop/hooks.md.
 import type { HookInfo, HookList } from "@workstation/protocol";
 import {
@@ -16,7 +16,7 @@ import { ConfirmDialog, type ConfirmSpec } from "@/components/dialogs.tsx";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { useFormDraft, useOpenEditor } from "@/state/drafts/drafts.ts";
-import { useOnClaudeCode } from "@/state/settings/mode.ts";
+import { useClaudeHere } from "@/state/settings/programs.ts";
 import { ClaudeHooks } from "./ClaudeHooks.tsx";
 import { HookRow } from "./HookRow.tsx";
 
@@ -35,7 +35,12 @@ type HookFile = { name?: string; text: string };
 const hookDraftKey = ({ name }: HookFile) => `hook:${name ?? ""}`;
 
 export function HooksPage() {
-  return useOnClaudeCode() ? <ClaudeHooks /> : <OwnHooks />;
+  return (
+    <>
+      <OwnHooks />
+      {useClaudeHere() ? <ClaudeHooks /> : null}
+    </>
+  );
 }
 
 function OwnHooks() {

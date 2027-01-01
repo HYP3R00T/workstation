@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { tmpdir } from "node:os";
 import { test } from "vitest";
 import type { Message } from "../../engine/ai.ts";
-import { Mode } from "../mode.ts";
 import { limitHeaders } from "../models.ts";
+import { lacks } from "../runs-on.ts";
 import { asMeant } from "./answer.ts";
 import { inputFrom, newNames, shownAs, toolsFor } from "./names.ts";
 import { readyStep } from "./reach.ts";
@@ -230,26 +230,15 @@ test("a step that Core never let go did not run; a command that met a closed por
   );
 });
 
-test("the mode keeps each program's own choice of model", () => {
-  let runsOn = "claude-code";
-  const mode = new Mode(
-    () => runsOn,
-    () => "claude-haiku-5-5",
-  );
-  const usual = { provider: "openai", modelId: "gpt-6" };
-  const claude = (modelId: string) => ({ provider: "claude-code", modelId });
-  assert.deepEqual(mode.now(usual, usual), claude("claude-haiku-5-5"));
-  assert.deepEqual(
-    mode.now({ provider: "anthropic", modelId: "claude-opus-5-6" }, usual),
-    claude("claude-opus-5-6"),
-  );
+test("a tool is left out where the program has its own, or does not have what it needs", () => {
   // The servers of plugins it has itself; the owner's own it gets from Workstation.
-  assert.equal(mode.lacks("find", { id: "x", plugin: "a@b" }), true);
-  assert.equal(mode.lacks("find", { id: "x" }), false);
-  runsOn = "pi";
-  assert.deepEqual(mode.now(claude("claude-opus-5-6"), usual), usual);
-  assert.equal(mode.lacks("find", { id: "x", plugin: "a@b" }), false);
-  assert.equal(mode.lacks("claude_step", { id: "claude-code" }), true);
+  assert.equal(lacks("find", { id: "x", plugin: "a@b" }, true), true);
+  assert.equal(lacks("find", { id: "x" }, true), false);
+  assert.equal(lacks("abilities", { id: "x" }, true), true);
+  assert.equal(lacks("list_models", { id: "x" }, true), false);
+  assert.equal(lacks("find", { id: "x", plugin: "a@b" }, false), false);
+  assert.equal(lacks("claude_step", { id: "claude-code" }, false), true);
+  assert.equal(lacks("claude_step", { id: "claude-code" }, undefined), false);
 });
 
 test("both windows of the plan are read, also where only the one it warns about is told", () => {

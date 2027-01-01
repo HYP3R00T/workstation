@@ -20,6 +20,7 @@ import {
   notificationProblem,
 } from "@/state/news/notifications.ts";
 import { usePreferences } from "@/state/settings/preferences.tsx";
+import { OnlyOn } from "./OnlyOn.tsx";
 import { scopeLines } from "./ScopeBadges.tsx";
 
 export function SettingRow({
@@ -54,6 +55,7 @@ export function SettingRow({
       data-setting={setting.key}
       label={worded(setting.title)}
       htmlFor={id}
+      badges={<OnlyOn program={setting.runsOn} />}
       info={[
         worded(setting.description),
         ...appNotes(setting.key),

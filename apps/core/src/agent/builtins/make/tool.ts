@@ -117,7 +117,7 @@ async function allow(
   return text(
     agent !== undefined
       ? `Allowed. ${agent} has it from its next answer on.`
-      : `Allowed. You have ${made.kind === "server" ? "its tools" : made.name} from your next step: load ${made.kind === "server" ? "them" : "it"} with ${finder(host)}.`,
+      : `Allowed. You have ${made.kind === "server" ? "its tools" : made.name} from your next step: load ${made.kind === "server" ? "them" : "it"} with ${finder(host, id)}.`,
   );
 }
 

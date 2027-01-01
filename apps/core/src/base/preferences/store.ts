@@ -137,6 +137,11 @@ export class PreferencesStore {
       : settingDefinition(key)?.default;
   }
 
+  /** What a file still holds under the name of a setting there is no more, such as one of an older version. */
+  leftOver(key: string): unknown {
+    return this.#unread.local[key] ?? this.#unread.shared[key];
+  }
+
   subscribe(listener: (preferences: Preferences) => void): () => void {
     this.#listeners.add(listener);
     return () => this.#listeners.delete(listener);

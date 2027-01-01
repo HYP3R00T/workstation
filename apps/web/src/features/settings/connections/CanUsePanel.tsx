@@ -43,7 +43,6 @@ import {
 import { compact } from "@/features/conversation/context/ContextBreakdown.tsx";
 import { PanelSection } from "@/features/conversation/context/PanelSection.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { useOnClaudeCode } from "@/state/settings/mode.ts";
 import { openProjectSettings } from "@/state/window/project-settings.ts";
 import { useShell } from "@/state/window/shell.ts";
 import { placeOf, workspaceApi } from "@/state/workspace/workspace.ts";
@@ -66,7 +65,6 @@ export function CanUsePanel({
   workspace: Workspace | undefined;
 }) {
   const shell = useShell();
-  const onClaudeCode = useOnClaudeCode();
   const [error, setError] = useState<string>();
   const [connecting, setConnecting] = useState(false);
   const [filter, setFilter] = useState("");
@@ -81,6 +79,8 @@ export function CanUsePanel({
     0,
     again,
   );
+  // Claude Code answers in it, which brings connections of its own.
+  const onClaudeCode = setup.value?.runsOn === "claude-code";
   const here = useConnections(project?.id, onClaudeCode);
 
   const change = (kind: SwitchKind) => async (values: SwitchChange) => {
@@ -155,7 +155,7 @@ export function CanUsePanel({
       hint: [skill.description, skillCost(skill), skill.path].join("\n\n"),
     },
   }));
-  const serverGroups = onClaudeCode ? [] : toolGroups(servers);
+  const serverGroups = toolGroups(servers);
   const otherTools = toolGroups(
     groups.filter((group) => group.server === undefined),
   );
@@ -213,11 +213,22 @@ export function CanUsePanel({
         {nothing ? (
           <p className="px-1 text-sm text-muted-foreground">Nothing found.</p>
         ) : null}
+        {/* Workstation's are the same on either program; on Claude Code an empty list says nothing. */}
+        {onClaudeCode && serverGroups.length === 0 ? null : (
+          <Switched
+            id="uses.connections"
+            title="Connections"
+            groups={serverGroups}
+            looked={looked}
+            defaultOpen
+            onChange={change("tools")}
+          />
+        )}
         {onClaudeCode && (looked === "" || connections?.length !== 0) ? (
           <Part
             looked={looked}
-            id="uses.connections"
-            title="Connections"
+            id="uses.claude"
+            title="Claude Code's own"
             summary={
               connections === undefined
                 ? here.failed
@@ -242,16 +253,7 @@ export function CanUsePanel({
               />
             )}
           </Part>
-        ) : onClaudeCode ? null : (
-          <Switched
-            id="uses.connections"
-            title="Connections"
-            groups={serverGroups}
-            looked={looked}
-            defaultOpen
-            onChange={change("tools")}
-          />
-        )}
+        ) : null}
         {folders.length + mayChange.length === 0 || looked !== "" ? null : (
           <Part
             looked={looked}

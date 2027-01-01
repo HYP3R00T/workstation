@@ -1,10 +1,10 @@
 ---
 title: On Claude Code
-description: What stays the same and what is different when your agents run on the Claude Code of this computer.
+description: What stays the same and what is different in a conversation that runs on the Claude Code of this computer.
 order: 4
 ---
 
-Agents run on one of two programs: the Claude Code you installed yourself, or pi, which comes with Workstation. [Models](models.md) says how to choose and set up each. This page says what the choice changes.
+A conversation runs on one of two programs: the Claude Code you installed yourself, or pi, which comes with Workstation. Its model decides which: with a model of Claude Code's it is Claude Code, with any other it is pi. So one project can use Claude and another something else, at the same time. [Models](models.md) says how to choose. This page says what the choice changes.
 
 What the program does well by itself is left to it. Workstation adds the rest, so most of this documentation holds for both. Where a page does not, it says so.
 
@@ -37,12 +37,12 @@ A Lead and Athena are the same on both: what they hand out always gets a convers
 
 ## Changing in the middle of a conversation
 
-A conversation goes on when its program changes. The new one is told in short what the other did, never the whole of a long conversation, so changing costs few tokens. It can look up the rest. An answer that is being written ends on the program it began on.
+Pick a model of the other program, and the conversation goes on there from your next message. The new one is told in short what the other did, never the whole of a long conversation, so changing costs few tokens. It can look up the rest. An answer that is being written ends on the program it began on.
 
 ## What still needs a provider
 
-Claude Code draws no pictures. For [pictures](models.md#pictures) agents use a provider that you connected while on pi, also when they run on Claude Code. That provider counts it apart from your Claude plan. [Sound and video](../look-up/sound.md) use the engines you set up in Workstation.
+Claude Code draws no pictures. For [pictures](models.md#pictures) agents use a provider that you connected, also in a conversation on Claude Code. That provider counts it apart from your Claude plan. [Sound and video](../look-up/sound.md) use the engines you set up in Workstation.
 
-## Settings you do not see
+## Settings for one program
 
-Preferences shows only what does something on the program in use. What it leaves out keeps its value, and is back when you change back.
+Preferences has everything in one place. What counts on one program alone says so beside its name, such as **pi only**. Without Claude Code on this computer there is only pi, and what is for Claude Code is left out.

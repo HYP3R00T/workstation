@@ -77,7 +77,7 @@ export class Skills extends HostPart {
       }),
       this.env.skills.folderFiles(folder),
     ]);
-    const model = this.host.models.modelFor(state, stored);
+    const model = this.host.models.answering(state, stored);
     const skills = resolveSkills(
       scan.skills,
       this.host.switches.levels("skills", state, stored),
@@ -100,7 +100,7 @@ export class Skills extends HostPart {
    */
   #calls(stored: StoredConversation): CallAs {
     const itself =
-      this.env.claude?.mode.claude === true &&
+      this.host.models.onClaude(this.store.state, stored) &&
       this.host.tools
         .toolsFor(this.store.state, stored)
         .some(({ name }) => name === OTHER_STEP);

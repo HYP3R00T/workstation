@@ -102,4 +102,4 @@ Every setting is declared once in `packages/protocol/src/settings/pages`, a file
 - `applies`: when a change takes effect: at once, from the next request, when a conversation is made, or on restart.
 - `local`: it belongs to this computer and is kept in the machine folder.
 
-Preferences, its search and the command palette are drawn from these declarations. A setting that does something only on pi or only on Claude Code says so (`runsOn`), and is not shown while agents run on the other. Frequent choices for one conversation are in its setup sidebar.
+Preferences, its search and the command palette are drawn from these declarations. A setting that does something only on pi or only on Claude Code says so (`runsOn`), and has a badge with that. Frequent choices for one conversation are in its setup sidebar.

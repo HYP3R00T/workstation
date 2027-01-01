@@ -1,6 +1,6 @@
 // The status bar, on every screen: facts about the machine, left to right, and each opens the screen that explains it.
 // On the left what works here, agents and systems, in the middle what is on screen, on the right what is measured.
-// Whether agents run without protection; what agents run on, with the menu that changes it; how many agents are running; how many things need you; tokens spent; the machine's load; the notifications not cleared yet. The machine
+// Whether agents run without protection; the Claude account in use; how many agents are running; how many things need you; tokens spent; the machine's load; the notifications not cleared yet. The machine
 // is named only while it does not answer. In the middle is git, of the conversation in view: here it stays on screen also
 // while a studio covers the chat. That conversation's model and context sit by its message box. A count shows only while there is something to count.
 import type { Workspace } from "@workstation/protocol";
@@ -30,9 +30,9 @@ import {
 } from "@/state/core/machine.ts";
 import { useSignIns } from "@/state/core/sign-ins.ts";
 import { useShell } from "@/state/window/shell.ts";
+import { ClaudeMenu } from "./ClaudeMenu.tsx";
 import { GitGroup } from "./GitGroup.tsx";
 import { MachinePopup } from "./MachinePopup.tsx";
-import { ModeMenu } from "./ModeMenu.tsx";
 import { useMiddle } from "./middle.ts";
 import { Notices } from "./Notices.tsx";
 import { PopupHeader, Readout, SEGMENT } from "./Readout.tsx";
@@ -114,7 +114,7 @@ export function StatusBar({
             No protection
           </Readout>
         )}
-        <ModeMenu />
+        <ClaudeMenu />
         {running.length === 0 ? null : (
           <Readout
             title="Running"

@@ -35,4 +35,4 @@ A project's page has its folders, commands, instructions and notes, and one more
 
 ## Settings that are missing
 
-Only what does something on the program you chose is shown. If a page of the documentation names a setting you do not see, look at whether your agents run on pi or on Claude Code. [On Claude Code](../start/claude-code.md) says what differs.
+What counts only in conversations on one program says so beside its name, such as **pi only**. What is for Claude Code is there only if it is installed. [On Claude Code](../start/claude-code.md) says what differs.

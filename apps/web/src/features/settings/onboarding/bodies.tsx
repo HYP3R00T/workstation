@@ -38,8 +38,8 @@ import { useOwnPicture } from "@/features/pages/home/own-picture.ts";
 import { SCENES } from "@/features/pages/home/Scene.tsx";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { useOnClaudeCode } from "@/state/settings/mode.ts";
 import { usePreferences } from "@/state/settings/preferences.tsx";
+import { onClaude } from "@/state/settings/programs.ts";
 import { workspaceApi } from "@/state/workspace/workspace.ts";
 
 /** A labelled field, with an optional info button. */
@@ -182,7 +182,7 @@ export function ModelsBody({ state }: { state: ProviderState | undefined }) {
   const connected = all.some(
     (provider) => !provider.builtin && provider.connected !== undefined,
   );
-  const onClaudeCode = useOnClaudeCode();
+  const onClaudeCode = onClaude(state?.model);
   useOnboardingStep({ ready: connected || onClaudeCode, wide: more });
   const run: Run = async (method, path, body) => {
     setError(undefined);
@@ -227,7 +227,7 @@ export function ModelsBody({ state }: { state: ProviderState | undefined }) {
         aria-label="Sign in"
         className="flex animate-in flex-col gap-1 fade-in duration-500"
       >
-        <ClaudeCodeRow on={onClaudeCode} />
+        <ClaudeCodeRow on={onClaudeCode} model={state?.ofPrograms?.[0]} />
         {main.map(({ provider, name, info }) => (
           <li
             key={provider}
@@ -275,8 +275,15 @@ export function ModelsBody({ state }: { state: ProviderState | undefined }) {
   );
 }
 
-/** Has agents run on the Claude Code installed here, with the sign-in it has. */
-function ClaudeCodeRow({ on }: { on: boolean }) {
+/** Has new conversations start on the Claude Code installed here, with the sign-in it has. */
+function ClaudeCodeRow({
+  on,
+  model,
+}: {
+  on: boolean;
+  /** The one of its models they start with. */
+  model: string | undefined;
+}) {
   const preferences = usePreferences();
   const { value: found } = useFetched<ClaudeCodeStatus>("/api/claude-code");
   return (
@@ -293,11 +300,14 @@ function ClaudeCodeRow({ on }: { on: boolean }) {
         )}
       </span>
       <Switch
-        aria-label="Run on Claude Code"
+        aria-label="Start new conversations on Claude Code"
         checked={on}
-        disabled={!on && found?.installed !== true}
+        disabled={!on && model === undefined}
         onCheckedChange={(next) =>
-          void preferences.set("agents.runsOn", next ? "claude-code" : "pi")
+          void preferences.set(
+            "models.defaultModel",
+            next ? (model ?? null) : null,
+          )
         }
       />
     </li>

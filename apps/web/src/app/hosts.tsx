@@ -25,7 +25,7 @@ import {
   conversationPlace,
   offerMessage,
 } from "@/state/drafts/message-drafts.ts";
-import { useMode } from "@/state/settings/mode.ts";
+import { useClaudeHere } from "@/state/settings/programs.ts";
 import { focusChatInput } from "@/state/window/chat-input.ts";
 import {
   closeProjectSettings,
@@ -194,7 +194,7 @@ export function ProjectSettingsHost({
     (item) => item.id === key,
   );
   const projects = conversation.workspace?.projects;
-  const { mode } = useMode();
+  const claudeHere = useClaudeHere();
   const commands = useMemo<Command[]>(
     () => [
       // The project's saved commands, each run in a terminal of its own.
@@ -224,7 +224,7 @@ export function ProjectSettingsHost({
             },
           ]),
       // Every setting and page by name, from the palette too.
-      ...searchEntries(projects ?? [], mode).map(
+      ...searchEntries(projects ?? [], claudeHere).map(
         (entry): Command => ({
           id: `find.${entry.id}`,
           title: entry.title,
@@ -239,7 +239,7 @@ export function ProjectSettingsHost({
         }),
       ),
     ],
-    [current, projects, mode],
+    [current, projects, claudeHere],
   );
   useRegisterCommands(commands);
   return null;

@@ -50,7 +50,6 @@ import {
 } from "@/features/settings/preferences/models/model-rows.tsx";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { useOnClaudeCode } from "@/state/settings/mode.ts";
 import { usePreferences } from "@/state/settings/preferences.tsx";
 import { workspaceApi } from "@/state/workspace/workspace.ts";
 import { SavedPromptsSection } from "./SavedPromptsSection.tsx";
@@ -64,7 +63,6 @@ export function ConversationsPage({
   state: ProviderState | undefined;
   workspace: Workspace | undefined;
 }) {
-  const onClaudeCode = useOnClaudeCode();
   const archiveDays = settingDefinition("conversations.archiveDays");
   return (
     <div className="flex flex-col gap-10 py-2">
@@ -73,16 +71,13 @@ export function ConversationsPage({
         info="What a new one starts with. A project can have its own."
       >
         <SettingsGroup>
-          <DeclaredRows keys={["claudeCode.model"]} />
-          {onClaudeCode ? null : (
-            <ModelRow
-              setting="models.defaultModel"
-              label="Model"
-              none="Same as last"
-              info="Same as last: the model you used most recently."
-              state={state}
-            />
-          )}
+          <ModelRow
+            setting="models.defaultModel"
+            label="Model"
+            none="Same as last"
+            info="Same as last: the model you used most recently."
+            state={state}
+          />
           <DefaultThinking />
           <StartAs />
         </SettingsGroup>
@@ -102,22 +97,20 @@ export function ConversationsPage({
           />
         </SettingsGroup>
       </Section>
-      {onClaudeCode ? null : (
-        <Section
-          title="Workers"
-          info="Agents that other agents start. One that has to wait shows as Waiting its turn."
-        >
-          <SettingsGroup>
-            <DeclaredRows
-              keys={[
-                "agent.workersAtOnce",
-                "agent.taskMinutes",
-                "agent.taskTokens",
-              ]}
-            />
-          </SettingsGroup>
-        </Section>
-      )}
+      <Section
+        title="Workers"
+        info="Agents that other agents start. One that has to wait shows as Waiting its turn."
+      >
+        <SettingsGroup>
+          <DeclaredRows
+            keys={[
+              "agent.workersAtOnce",
+              "agent.taskMinutes",
+              "agent.taskTokens",
+            ]}
+          />
+        </SettingsGroup>
+      </Section>
       <Section
         title="Context"
         info="How much of the model's window a conversation uses, and when older messages become a summary."

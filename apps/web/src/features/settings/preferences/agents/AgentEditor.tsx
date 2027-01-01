@@ -33,7 +33,6 @@ import { FacePicker } from "@/components/faces/FacePicker.tsx";
 import { ModelSelect } from "@/features/agent/models/ModelSelect.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { useFormDraft } from "@/state/drafts/drafts.ts";
-import { useOnClaudeCode } from "@/state/settings/mode.ts";
 import { type AgentForm, agentFile, NAME, parseAgent } from "./agent-file.ts";
 import { Chips, Field, Swatch } from "./editor-fields.tsx";
 
@@ -74,7 +73,6 @@ export function AgentEditor({
     onClose();
   };
   const [problem, setProblem] = useState<string>();
-  const onClaudeCode = useOnClaudeCode();
   const tools = useFetched<ToolCatalog>("/api/tools").value;
   const skills = useFetched<SkillCatalog>("/api/skills").value;
 
@@ -335,19 +333,17 @@ export function AgentEditor({
                     label="On by default"
                   />
                 </Field>
-                {onClaudeCode ? null : (
-                  <Field
-                    label="Lists agents"
-                    tag="Optional"
-                    hint="Which agents its prompt lists to choose from: all, or names separated by commas. Default: none; it can still start one by a name it is given."
-                  >
-                    <Input
-                      value={form.agents}
-                      placeholder="None"
-                      onChange={(event) => set({ agents: event.target.value })}
-                    />
-                  </Field>
-                )}
+                <Field
+                  label="Lists agents"
+                  tag="Optional"
+                  hint="Which agents its prompt lists to choose from: all, or names separated by commas. Default: none; it can still start one by a name it is given."
+                >
+                  <Input
+                    value={form.agents}
+                    placeholder="None"
+                    onChange={(event) => set({ agents: event.target.value })}
+                  />
+                </Field>
                 <Field
                   label="Max turns"
                   tag="Optional"

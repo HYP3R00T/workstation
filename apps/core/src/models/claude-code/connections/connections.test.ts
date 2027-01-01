@@ -64,7 +64,7 @@ beforeAll(async () => {
   await request("PATCH", "/api/preferences", {
     revision,
     set: {
-      "agents.runsOn": "claude-code",
+      "models.defaultModel": "claude-code/claude-sonnet-5-6",
       "claudeCode.command": join(
         import.meta.dirname,
         "../../../testing/fake-claude.ts",

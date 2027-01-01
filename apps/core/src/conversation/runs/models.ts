@@ -6,6 +6,7 @@ import type {
 } from "@workstation/protocol";
 import { given } from "../../base/shared/given.ts";
 import { WorkspaceError } from "../../base/shared/workspace-error.ts";
+import { onClaude } from "../../models/claude-code/runs-on.ts";
 import {
   clampThinkingLevel,
   getSupportedThinkingLevels,
@@ -25,7 +26,7 @@ export class ModelChoices extends HostPart {
    * Whether the owner picked a model or a level for the next conversation since the last one started: that pick wins
    * over Preferences' default until a conversation starts with it.
    */
-  picked: { model: boolean; thinking: boolean; claude?: ModelRef } = {
+  picked: { model: boolean; thinking: boolean } = {
     model: false,
     thinking: false,
   };
@@ -36,11 +37,6 @@ export class ModelChoices extends HostPart {
   }
 
   async setModel(model: ModelRef): Promise<void> {
-    // Pi's own default stays what it was.
-    if (this.env.claude?.mode.claude === true) {
-      this.picked.claude = model;
-      return;
-    }
     this.picked.model = true;
     await this.store.update(async (state) => ({ ...state, model }));
   }
@@ -100,10 +96,8 @@ export class ModelChoices extends HostPart {
         undefined
         ? { provider: ref.slice(0, slash), modelId: ref.slice(slash + 1) }
         : undefined;
-    const usual = set ?? state.model ?? this.env.defaultModel;
-    const { mode } = this.env.claude ?? {};
     return {
-      model: mode?.claude === true ? (this.picked.claude ?? mode.model) : usual,
+      model: set ?? state.model ?? this.env.defaultModel,
       thinkingLevel:
         !this.picked.thinking &&
         chosen.thinking !== "last" &&
@@ -113,15 +107,30 @@ export class ModelChoices extends HostPart {
     };
   }
 
-  /** The model a conversation runs on now: its own as this mode has it, else the default. */
+  /** The model chosen for a conversation: its own, else the default. */
   modelFor(
     state: WorkspaceState,
     { model }: { model?: ModelRef | undefined },
   ): ModelRef {
-    const usual = this.defaults(state).model;
-    return model === undefined
-      ? usual
-      : (this.env.claude?.mode.now(model, usual) ?? model);
+    return model ?? this.defaults(state).model;
+  }
+
+  /** The model that answers in a conversation: the one the file of the agent it is names, else the one chosen for it. */
+  answering(state: WorkspaceState, stored: StoredConversation): ModelRef {
+    return (
+      (stored.agent === undefined
+        ? undefined
+        : this.host.activeAgent.models.get(stored.id)) ??
+      this.modelFor(state, stored)
+    );
+  }
+
+  /** Whether Claude Code answers in a conversation, and not pi with a provider's model. */
+  onClaude(
+    state: WorkspaceState,
+    stored: StoredConversation | undefined,
+  ): boolean {
+    return stored !== undefined && onClaude(this.answering(state, stored));
   }
 
   /** What a new conversation in a section's project starts with, where the project sets its own. */
@@ -134,10 +143,7 @@ export class ModelChoices extends HostPart {
     } as StoredConversation);
     return {
       ...given({
-        model:
-          project?.model === undefined
-            ? undefined
-            : this.modelFor(state, project),
+        model: project?.model,
         thinkingLevel: project?.thinkingLevel,
       }),
     };

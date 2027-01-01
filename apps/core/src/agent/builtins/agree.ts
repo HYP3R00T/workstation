@@ -15,8 +15,8 @@ export function projectHere(id: number) {
 }
 
 /** What an agent finds and loads its other tools with: Claude Code has its own search. */
-export const finder = (host: AdminOps["host"]): string =>
-  host.env.claude?.mode.claude === true ? "ToolSearch" : "`abilities`";
+export const finder = ({ models, store }: AdminOps["host"], id: number) =>
+  models.onClaude(store.state, store.find(id)) ? "ToolSearch" : "`abilities`";
 
 /** What a tool returns while the person's answer is out. */
 export const WAITING = {

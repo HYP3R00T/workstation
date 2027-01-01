@@ -1,6 +1,6 @@
-// Preferences › Models & providers › Claude Code: the one installed on this computer, with its accounts, and while agents
-// run on it how much of the plan is used and its limits.
-import type { ClaudeCodeStatus, ExtraModels } from "@workstation/protocol";
+// Preferences › Models & providers › Claude Code: the one installed on this computer, with its accounts and
+// how much of the plan is used.
+import type { ClaudeCodeStatus } from "@workstation/protocol";
 import {
   Badge,
   ErrorLine,
@@ -14,9 +14,7 @@ import { RefreshCwIcon } from "lucide-react";
 import { useState } from "react";
 import { DeclaredRows } from "@/components/settings/DeclaredRows.tsx";
 import { SubscriptionShare } from "@/features/pages/usage/SubscriptionShare.tsx";
-import { useFetched } from "@/lib/use-fetched.ts";
 import { useSubscriptions } from "@/state/core/machine.ts";
-import { useOnClaudeCode } from "@/state/settings/mode.ts";
 import { usePreferences } from "@/state/settings/preferences.tsx";
 import { ClaudeAccounts } from "./ClaudeAccounts.tsx";
 
@@ -34,7 +32,6 @@ export function ClaudeCodeSection({
   /** Reads what Core knows once more. */
   reload: () => void;
 }) {
-  const on = useOnClaudeCode();
   return (
     <Section
       title="Claude Code"
@@ -51,14 +48,13 @@ export function ClaudeCodeSection({
         {status?.installed === true ? (
           <ClaudeAccounts accounts={status.accounts} reload={reload} />
         ) : null}
-        {on ? (
+        {status?.installed === true ? (
           <>
             {(status?.accounts.length ?? 0) > 1 ? (
               <DeclaredRows keys={["claudeCode.switchAt"]} />
             ) : null}
             {/* With several accounts, the Usage page has each one's. */}
             {(status?.accounts.length ?? 0) > 1 ? null : <PlanShare />}
-            <Limits status={status} />
           </>
         ) : null}
       </SettingsGroup>
@@ -111,23 +107,6 @@ function Program({ status }: { status: ClaudeCodeStatus | undefined }) {
 }
 
 /** Known once it has answered. */
-/** The limits that something here can reach: a plan's share, and dollars where a key pays, also for pictures alone. */
-function Limits({ status }: { status: ClaudeCodeStatus | undefined }) {
-  const pictures = useFetched<ExtraModels>("/api/extra-models/image").value;
-  if (status?.signedIn !== true) return null;
-  const onPlan = status.plan !== undefined;
-  return (
-    <DeclaredRows
-      keys={[
-        ...(onPlan ? (["spending.share"] as const) : []),
-        ...(!onPlan || (pictures?.models.length ?? 0) > 0
-          ? (["spending.day", "spending.month"] as const)
-          : []),
-      ]}
-    />
-  );
-}
-
 function PlanShare() {
   const plan = useSubscriptions().find(
     ({ provider }) => provider === "claude-code",

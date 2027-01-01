@@ -88,13 +88,14 @@ async function flip(
 /** What the agent can do with it now, once it is on. */
 const next = (
   { host }: AdminOps,
+  id: number,
   kind: Kind,
   path: string | undefined,
 ): string =>
   kind === "skill"
     ? `Read ${path} and follow it.`
     : kind === "tool"
-      ? `Load it with ${finder(host)}, by its name, unless you see it already.`
+      ? `Load it with ${finder(host, id)}, by its name, unless you see it already.`
       : "Name it when you start a helper.";
 
 export const switchTool = defineTool({
@@ -137,7 +138,7 @@ export const switchTool = defineTool({
       const what = `${KINDS[kind]} ${name}`;
       if (found === undefined)
         return refusal(
-          `There is no ${what} here.${ops.host.env.claude?.mode.claude === true ? "" : " abilities finds what there is."}`,
+          `There is no ${what} here.${finder(host, id) === "ToolSearch" ? "" : " abilities finds what there is."}`,
         );
       if (found.unavailable !== undefined)
         return refusal(
@@ -148,7 +149,7 @@ export const switchTool = defineTool({
         return refusal("This conversation is in no project.");
       if (where === "conversation" && found.enabled === on)
         return text(
-          `The ${what} is ${on ? "on" : "off"} already. ${on ? next(ops, kind, found.path) : ""}`.trim(),
+          `The ${what} is ${on ? "on" : "off"} already. ${on ? next(ops, id, kind, found.path) : ""}`.trim(),
         );
       const place = {
         conversation: "in this conversation",
@@ -182,7 +183,7 @@ export const switchTool = defineTool({
         await host.config.prepare(channel.conversation);
       }
       return text(
-        `The ${what} is ${on ? "on" : "off"} ${place}. ${on ? next(ops, kind, found.path) : ""}`.trim(),
+        `The ${what} is ${on ? "on" : "off"} ${place}. ${on ? next(ops, id, kind, found.path) : ""}`.trim(),
       );
     } catch (error) {
       return refusal(error instanceof Error ? error.message : String(error));

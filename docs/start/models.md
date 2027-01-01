@@ -1,20 +1,20 @@
 ---
 title: Models
-description: Agents run on models of the providers you connect, or on the Claude Code on your computer.
+description: Agents use the models of the providers you connect, and those of the Claude Code on your computer.
 order: 3
 ---
 
-## Two ways to run
+## Where models come from
 
-One switch decides what all agents run on. It is at the top of **Preferences, Models & providers**, and in the status bar.
+All models are in one list, and each conversation can have another one. They come from two places, which are the two parts of **Preferences, Models & providers**.
 
-| | pi | Claude Code |
+| | Providers | Claude Code |
 | --- | --- | --- |
-| What it is | The agent program that comes with Workstation | The program you installed yourself |
-| What you need | An account with one or more providers | Claude Code on this computer, signed in |
+| What you need | An account with one or more of them | Claude Code on this computer, signed in |
 | Models | Those of every provider you connect | Those Claude Code offers |
+| The agent program that runs | pi, which comes with Workstation | Claude Code itself |
 
-You can switch at any time. Your conversations, projects and skills stay the same, and an answer that is running ends on the program it began on.
+You can change the model of a conversation at any time, also from one to the other. It goes on where it was, and an answer that is running ends on the model it began with.
 
 ## Connect a provider
 
@@ -32,8 +32,8 @@ Its MCP servers, plugins and hooks come along. Your own memory, agents, skills a
 
 ## Choose a model
 
-- **For everything:** Preferences, Conversations.
-- **For one project:** its page in Preferences.
+- **For all new conversations:** Preferences, Conversations.
+- **For one project:** its page in Preferences. Its Lead uses it too, and the threads the Lead starts.
 - **For one conversation:** the model's name in the message box, or `Ctrl+Alt+M`. It counts from your next message.
 
 ## The background model
@@ -42,4 +42,4 @@ Titles, short summaries and small decisions go to a small, cheap model. Choose w
 
 ## Pictures
 
-Agents can draw and change pictures once a provider with an image model is connected. With most providers each picture costs money, also when your agents run on Claude Code. With a ChatGPT sign-in it counts against that plan instead. Providers are connected while the switch is on pi, and stay connected when you change it.
+Agents can draw and change pictures once a provider with an image model is connected. With most providers each picture costs money, also in a conversation on Claude Code. With a ChatGPT sign-in it counts against that plan instead.

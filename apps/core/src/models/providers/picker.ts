@@ -25,7 +25,7 @@ export async function prunePicker(
   providers: ProviderHost,
 ): Promise<void> {
   const enabled = preferences.value("models.enabled");
-  if (!Array.isArray(enabled) || providers.onClaudeCode) return;
+  if (!Array.isArray(enabled)) return;
   const connected = new Set(
     (await providers.state()).providers
       .filter((provider) => provider.connected !== undefined)
@@ -131,7 +131,6 @@ export async function offerNewVersions(
   providers: ProviderHost,
   log: Logger,
 ): Promise<void> {
-  if (providers.onClaudeCode) return;
   const strings = (key: string) => {
     const value = preferences.value(key);
     return Array.isArray(value)
@@ -245,13 +244,13 @@ export async function followConnections(options: {
 
   let before: Set<string> | undefined;
   await providers.subscribe((state) => {
-    // It shows none of the providers, so nothing was connected or left.
-    if (state.picker !== undefined) return;
     const now = real(state);
     const added =
       before === undefined ? [] : [...now].filter((id) => !before?.has(id));
     before = now;
-    if (now.size === 0) return;
+    // Nothing but the built-in model answers.
+    if (now.size === 0 && state.model.provider === state.defaultModel.provider)
+      return;
     void (async () => {
       for (const id of added) await seedPicker(preferences, providers, id);
       await choose(added.length > 0 ? await providers.state() : state, added);

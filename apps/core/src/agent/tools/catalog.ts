@@ -13,6 +13,7 @@ import {
 import { fewNames, shortList } from "../../base/shared/short-list.ts";
 import { switchAt } from "../../base/shared/switches.ts";
 import { Pages } from "../../computer/machine/pages.ts";
+import { lacks, onClaude } from "../../models/claude-code/runs-on.ts";
 import {
   defineExtension,
   type Extension,
@@ -47,6 +48,8 @@ type ToolLevels = {
   worker?: boolean;
   /** It is Athena, so the tools that act on all of Workstation are its too. */
   athena?: boolean;
+  /** Whether Claude Code answers in it, which does the work of some tools itself; unset where no program is meant. */
+  claude?: boolean | undefined;
 };
 
 export class ToolCatalog {
@@ -59,8 +62,6 @@ export class ToolCatalog {
   readonly waits: Waits;
   /** The web pages agents have open. */
   readonly pages: Pages;
-  /** Whether a tool has no place in the program agents run on now, as if it were not there. */
-  lacks: (tool: string, group: ToolGroupEntry) => boolean = () => false;
   readonly #byName = new Map<string, ToolGroupEntry>();
   #registry: Registry | undefined;
   constructor(
@@ -141,16 +142,6 @@ export class ToolCatalog {
     return owner === undefined || owner.kind === "made"
       ? undefined
       : `${owner.name} has a tool called ${name}. Use another name.`;
-  }
-
-  /** A group with only the tools that have a place here now. */
-  lacking<T extends ToolGroupEntry>(group: T): T {
-    return group.tools.some((tool) => this.lacks(tool.name, group))
-      ? {
-          ...group,
-          tools: group.tools.filter((tool) => !this.lacks(tool.name, group)),
-        }
-      : group;
   }
 
   /** The groups a conversation has: the own tools of another project or agent are not among them. */
@@ -234,6 +225,7 @@ export class ToolCatalog {
                 (tool) => tool.name,
               ),
             ),
+            onClaude(input.agent.model),
           ),
         ),
         // Every rarely used tool it has, loaded or not, so that loading one leaves the prompt as it was.
@@ -245,7 +237,10 @@ export class ToolCatalog {
   }
 
   /** The note on switched-off tools for a conversation offered `offered`, as its prompt gets it; undefined for none. */
-  switchedOffNote(offered: ReadonlySet<string>): string | undefined {
+  switchedOffNote(
+    offered: ReadonlySet<string>,
+    claude: boolean,
+  ): string | undefined {
     const groups = this.#groups
       // A studio's tools are for its project: where nobody switched them on they are not mentioned at all.
       .filter(
@@ -255,10 +250,10 @@ export class ToolCatalog {
           group.unlisted !== true &&
           group.scope !== "coordinators",
       )
-      .map((group) => this.lacking(group))
       .flatMap((group) => {
         const off = group.tools.filter(
           (tool) =>
+            !lacks(tool.name, group, claude) &&
             !offered.has(tool.name) &&
             tool.workersOnly !== true &&
             waits(tool) === undefined,
@@ -351,7 +346,7 @@ export class ToolCatalog {
           .filter(
             (tool) =>
               (nearer.get(tool.name) ?? group.id) === group.id &&
-              !this.lacks(tool.name, group as ToolGroupEntry),
+              !lacks(tool.name, group, levels.claude),
           )
           .map((tool) => {
             const why = waits(tool) ?? blockedBy?.();

@@ -28,7 +28,6 @@ import { AgentFace } from "@/components/faces/AgentFace.tsx";
 import { PlaceLine } from "@/components/OpenIn.tsx";
 import { ModelSelect } from "@/features/agent/models/ModelSelect.tsx";
 import { whenText } from "@/features/conversation/schedules/form.ts";
-import { useOnClaudeCode } from "@/state/settings/mode.ts";
 
 export function AgentRow({
   agent,
@@ -57,7 +56,6 @@ export function AgentRow({
   schedule?: ReactNode;
 }) {
   // Claude Code lists every agent, whatever a file says.
-  const onClaudeCode = useOnClaudeCode();
   const own = agent.scope === "builtin";
   const usable = agent.status === "ok";
   const mine = agent.editable && agent.scope === "user";
@@ -193,7 +191,7 @@ export function AgentRow({
             <dd>{agent.on.join(", ")}</dd>
           </>
         )}
-        {onClaudeCode || agent.agents === undefined ? null : (
+        {agent.agents === undefined ? null : (
           <>
             <dt>Lists agents</dt>
             <dd>{agent.agents.join(", ")}</dd>

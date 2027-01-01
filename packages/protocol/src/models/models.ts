@@ -34,6 +34,8 @@ export const ProviderInfo = z.object({
   keyUrl: z.string().optional(),
   /** The built-in echo model, which needs no connection. */
   builtin: z.boolean(),
+  /** Another program on this computer, such as Claude Code, which signs in and answers by itself. */
+  program: z.boolean().optional(),
   /** Where its models are, for a provider the owner added. */
   address: z.string().optional(),
   /** The name of the studio that brought it. */
@@ -204,8 +206,8 @@ export const ProviderState = z.object({
   /** Which of those the model new conversations start with has. */
   controls: ModelControls.optional(),
   login: LoginState.optional(),
-  /** The models to choose from as provider/model, where the owner's own list does not count: on Claude Code. */
-  picker: z.array(z.string()).optional(),
+  /** The models of the other programs installed here, as provider/model: always to choose from, besides the owner's list. */
+  ofPrograms: z.array(z.string()).optional(),
 });
 
 export type ProviderState = z.infer<typeof ProviderState>;

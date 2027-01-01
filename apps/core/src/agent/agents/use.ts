@@ -40,12 +40,13 @@ export type AgentDefs = {
   listed: (conversationId: number) => "none" | "all" | readonly string[];
   /**
    * What a child of this conversation runs with: its instructions, composed for a worker in the same place playing
-   * `role`, and the tools switched on for it. Undefined when Core does not know the conversation.
+   * `role`, and the tools switched on for it on `model`, or else its parent's. Undefined when Core does not know the conversation.
    */
   worker: (
     conversationId: number,
     role?: string,
     checkout?: Checkout,
+    model?: ModelRef,
   ) =>
     | {
         tools: ToolRegistration[];
@@ -66,6 +67,8 @@ export type AgentDefs = {
     model: ModelRef | undefined,
     effort: ModelThinkingLevel,
   ) => ModelThinkingLevel;
+  /** The model that answers in a conversation; undefined when Core does not know it. */
+  modelOf: (conversationId: number) => ModelRef | undefined;
   /** The names of the tools a conversation has as the agent it is; undefined for one that is no agent. */
   within: (conversationId: number) => Promise<string[] | undefined>;
   /** What the owner chose for helpers, as provider/model; empty for their parent's. */
@@ -84,6 +87,7 @@ export const agentDefs: AgentDefs = {
   lookup: async () => [],
   effort: (_id, _model, effort) => effort,
   usual: () => "",
+  modelOf: () => undefined,
   within: async () => undefined,
   skillTexts: async () => [],
   catalog: { groupTools: () => undefined, declared: () => null },
@@ -182,7 +186,11 @@ export async function castAgent(
   const found =
     wanted === undefined
       ? undefined
-      : matchModel(wanted, await models.getAvailable());
+      : matchModel(
+          wanted,
+          await models.getAvailable(),
+          agentDefs.modelOf(parentId),
+        );
   if (model !== undefined && model.trim() !== "" && found === undefined)
     return {
       error: `No chat model here is called ${model}: list_models names them. Leave model out for the usual one.`,
@@ -245,7 +253,7 @@ export async function configureChild(
     ...(checkout === undefined ? {} : { cwd: checkout.path }),
     ...given(runs),
   };
-  const worker = agentDefs.worker(parentId, role, checkout);
+  const worker = agentDefs.worker(parentId, role, checkout, runs.model);
   if (worker !== undefined) {
     const kept = leftBy(
       { tools: only, disallowedTools: never },

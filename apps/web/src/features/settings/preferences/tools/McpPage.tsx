@@ -1,5 +1,6 @@
-// Preferences › MCPs: what agents reach in every project. On Claude Code its own servers and those of plugins first. The
-// owner's own are for both programs: each with its file, the person's yes to it, and a switch for each of its tools.
+// Preferences › MCPs: what agents reach in every project. Workstation's are the same on both
+// programs: each with its file, the person's yes to it, and a switch for each of its tools.
+
 import type { ToolGroup } from "@workstation/protocol";
 import { mayRun } from "@workstation/protocol";
 import {
@@ -11,33 +12,30 @@ import {
   Section,
 } from "@workstation/ui";
 import { PlugIcon, RefreshCwIcon } from "lucide-react";
+import { OnlyOn } from "@/components/settings/OnlyOn.tsx";
 import { MadeFile } from "@/features/agent/switches/MadeFile.tsx";
 import { SwitchRows } from "@/features/agent/switches/SwitchList.tsx";
 import { ToolDetails } from "@/features/agent/switches/ToolDetails.tsx";
 import { ConnectionsSection } from "@/features/settings/connections/ConnectionsSection.tsx";
 import { PlacePath } from "@/features/settings/connections/PlacePath.tsx";
 import { ServicesSection } from "@/features/settings/connections/ServicesSection.tsx";
-import { useOnClaudeCode } from "@/state/settings/mode.ts";
+import { useClaudeHere } from "@/state/settings/programs.ts";
 import { useToolCatalog } from "./tool-catalog.ts";
 
 export function McpPage() {
   return (
     <div className="flex flex-col gap-10 py-2">
-      {useOnClaudeCode() ? <ConnectionsSection /> : null}
       <OwnServers />
+      {useClaudeHere() ? <ConnectionsSection /> : null}
     </div>
   );
 }
 
 function OwnServers() {
   const { catalog, error, reload, put, groups, isOn } = useToolCatalog();
-  const onClaudeCode = useOnClaudeCode();
   const servers = groups.filter((group) => group.server !== undefined);
   const own = servers.filter((group) => group.plugin === undefined);
-  // On Claude Code those of plugins are its own to start.
-  const plugins = onClaudeCode
-    ? []
-    : servers.filter((group) => group.plugin !== undefined);
+  const plugins = servers.filter((group) => group.plugin !== undefined);
   const row = (server: ToolGroup) => {
     // Every tool of a server carries its file.
     const made = server.tools[0]?.made;
@@ -121,14 +119,13 @@ function OwnServers() {
       {plugins.length === 0 ? null : (
         <Section
           title="From plugins"
-          info="On and off with their plugin. Each runs after your yes to it."
+          badge={<OnlyOn program="pi" />}
+          info="On and off with their plugin. Each runs after your yes to it. Claude Code starts a plugin's servers itself."
         >
           <div className="flex flex-col">{plugins.map(row)}</div>
         </Section>
       )}
-      {onClaudeCode ? null : (
-        <ServicesSection onChanged={() => void reload()} />
-      )}
+      <ServicesSection onChanged={() => void reload()} />
     </>
   );
 }

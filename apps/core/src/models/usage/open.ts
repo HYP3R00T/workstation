@@ -13,22 +13,25 @@ export async function openMeters(options: {
   providers: ProviderHost;
   preferences: PreferencesStore;
   activity: ActivityLog;
-  /** The models the owner may move to: none of a program that agents do not run on now. */
-  picker: () => readonly string[];
   /** The several accounts of Claude Code: which one answers, from what share on it is full, and who is told then. */
-  claude: Required<Pick<SubscriptionsOptions, "accountOf" | "onHigh">> & {
+  claude: Required<
+    Pick<SubscriptionsOptions, "accountOf" | "onHigh" | "stays">
+  > & {
     switchAt: (provider: string) => number | undefined;
   };
   log: Logger;
 }): Promise<{ subscriptions: Subscriptions; spending: Spending }> {
-  const { home, providers, preferences, activity, picker, claude, log } =
-    options;
+  const { home, providers, preferences, activity, claude, log } = options;
   const { models } = providers;
   const isSubscription = (id: string) => providers.isSubscription(id);
   const subscriptions = await Subscriptions.open({
     path: home.subscriptions,
     models,
-    picker,
+    picker: () =>
+      (preferences.value("models.enabled") as readonly string[]).filter(
+        (ref) => !claude.stays(ref.slice(0, ref.indexOf("/"))),
+      ),
+    stays: claude.stays,
     accountOf: claude.accountOf,
     onHigh: claude.onHigh,
     switchAt: (provider) =>
