@@ -5,7 +5,6 @@ import type { ClaudeCodeStatus, ProviderState } from "@workstation/protocol";
 import { Section, SettingsGroup } from "@workstation/ui";
 import { useState } from "react";
 import { DeclaredRows } from "@/components/settings/DeclaredRows.tsx";
-import { NARROW } from "@/components/settings/layout.tsx";
 import { ModelsPanel } from "@/features/agent/models/ModelsPanel.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { usePreferences } from "@/state/settings/preferences.tsx";
@@ -33,7 +32,8 @@ export function ModelsPage({ state }: { state: ProviderState | undefined }) {
           <ModelsPanel state={state} />
         </div>
       </Section>
-      <div className={`${NARROW} flex flex-col gap-10`}>
+      {/* A column as on a narrow page, but at the left, under the table. */}
+      <div className="flex w-full max-w-3xl flex-col gap-10">
         <Section
           title="Other programs"
           info="Agent programs installed on this computer. Their models are in the same list: a conversation with one of them runs on that program."
