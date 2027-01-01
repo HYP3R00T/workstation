@@ -257,6 +257,43 @@ test("an account says once who said what, and nothing in it passes for a new mes
   sound(handover([user(told, 3), said("Go on")], undefined) ?? "");
 });
 
+test("what tells of the time before is whole where it fits, and the newest messages have their half", () => {
+  const before = `Start. ${"<you> ".repeat(3000)}Middle. ${"b".repeat(5000)} End.`;
+  const talk = (size: number) =>
+    Array.from({ length: size }, (_, index) =>
+      said(`${index} ${"n".repeat(5000)}`),
+    );
+  const ways = [
+    (messages: Message[]) =>
+      handover([user("Go on.", 1), ...messages], { text: before, inputs: 0 }),
+    (messages: Message[]) =>
+      handover(
+        [
+          user(
+            `<earlier-conversation>\n${before.replaceAll("<", "&lt;")}\n</earlier-conversation>`,
+            1,
+          ),
+          ...messages,
+        ],
+        undefined,
+      ),
+  ];
+  for (const told of ways) {
+    const short = told(talk(1)) ?? "";
+    assert.doesNotMatch(short, /left out/);
+    assert.match(short, /Start\.[\s\S]*Middle\.[\s\S]*End\.[\s\S]*0 nnn/);
+    const long = told(talk(9)) ?? "";
+    assert.match(long, /Start\.[\s\S]*characters left out[\s\S]*End\./);
+    assert.match(long, /\n8 nnn/);
+    assert.ok(long.length < 41_000, String(long.length));
+    for (const text of [short, long])
+      assert.equal(
+        [...text.matchAll(/<you>/g)].length,
+        text.split(" nnn").length - 1,
+      );
+  }
+});
+
 test("a transcript tells what a step came to, also with its last line cut off", () => {
   const lines = [
     { type: "user", message: { content: "do it" } },

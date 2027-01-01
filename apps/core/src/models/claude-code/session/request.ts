@@ -163,6 +163,8 @@ export const blocksOf = (input: Input): Block[] =>
 /** How much of the talk before is handed over, its summary included: about ten thousand tokens. */
 export const MOST_HANDED = 40_000;
 const MOST_EACH = 6000;
+/** Room for the tags around an account or a summary. */
+const AROUND = 100;
 /** What a picture counts as, in characters. */
 const PICTURE = 6000;
 /** What a summary of pi's begins with. */
@@ -181,7 +183,8 @@ const short = (text: string, most: number) =>
     ? text
     : `${text.slice(0, most / 2)}\n[… ${text.length - most} characters left out …]\n${text.slice(-most / 2)}`;
 
-function line(message: Message): string {
+/** `room` is for an account or a summary that it begins with. */
+function line(message: Message, room = MOST_HANDED / 2): string {
   if (message.role === "system") return "";
   if (message.role === "toolResult")
     return `<result of="${message.toolName}">\n${plain(short(wordsOf(message.content), 1500))}\n</result>`;
@@ -190,9 +193,9 @@ function line(message: Message): string {
     // Its parts stay as they are: what was said in them was made plain when it was written.
     const ours = ACCOUNT.exec(words)?.[1];
     if (ours !== undefined)
-      return `<before>\n${neutralise(short(ours, MOST_HANDED / 2))}\n</before>`;
+      return `<before>\n${neutralise(short(ours, room))}\n</before>`;
     return words.startsWith(PI_SUMMARY)
-      ? `<before>\n${plain(short(words, MOST_HANDED / 2))}\n</before>`
+      ? `<before>\n${short(plain(words), room)}\n</before>`
       : asSaid(words, (body) => plain(short(body, MOST_EACH)));
   }
   const said = message.content
@@ -222,9 +225,18 @@ function told(
   summary?: Saved["summary"],
   most = MOST_HANDED,
 ): string | undefined {
-  const lines = messages.map(line).filter((text) => text !== "");
+  const spoken = messages.filter(({ role }) => role !== "system");
+  // What tells of the time before, the summary or else an account it begins with, is cut only where it does not fit.
+  const begins = summary === undefined ? spoken.slice(0, 1) : [];
+  const since = spoken
+    .slice(begins.length)
+    .map((message) => line(message))
+    .filter((text) => text !== "");
+  const taken = since.reduce((size, text) => size + text.length, 0);
+  const room = Math.max(most / 2, most - taken - AROUND);
+  const lines = [...begins.map((message) => line(message, room)), ...since];
   const [first] = lines;
-  const sum = summary && plain(short(summary.text, most / 2));
+  const sum = summary && short(plain(summary.text), room);
   const whole = lines.reduce((size, text) => size + text.length, 0);
   const kept: string[] = [];
   // What stands before the newest messages takes its part of the room.
