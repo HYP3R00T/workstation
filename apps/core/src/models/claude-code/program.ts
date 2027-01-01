@@ -192,6 +192,16 @@ export class ClaudeProgram {
     return found;
   }
 
+  /** The command, or why there is none. */
+  async needed(): Promise<string> {
+    const command = await this.ready();
+    if (command === undefined)
+      throw new Error(
+        "Claude Code is not installed, or not where Workstation looks. Install it, run `claude` in a terminal and sign in, then try again.",
+      );
+    return command;
+  }
+
   /** The command to answer with. Refuses an added account nobody is signed in to, before its session is touched. */
   async ready(): Promise<string | undefined> {
     const command = await this.command();

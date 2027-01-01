@@ -5,6 +5,7 @@
 export type Services = { only?: readonly string[]; never: readonly string[] };
 
 export const ALL_SERVICES: Services = { never: [] };
+export const NO_SERVICES: Services = { only: [], never: [] };
 
 const SERVICE_TOOL = /^mcp__(?!ws__)/;
 
@@ -35,6 +36,21 @@ export function namedPlainly(name: string): string {
 
 const covers = (names: readonly string[], tool: string) =>
   names.some((name) => tool === name || tool.startsWith(`${name}__`));
+
+/** What both leave: a helper gets no more than the agent that starts it, and no more than its own file says. */
+export function bothLeave(a: Services, b: Services): Services {
+  const only =
+    a.only === undefined || b.only === undefined
+      ? (a.only ?? b.only)
+      : [
+          ...a.only.filter((name) => covers(b.only ?? [], name)),
+          ...b.only.filter((name) => covers(a.only ?? [], name)),
+        ];
+  return {
+    ...(only === undefined ? {} : { only: [...new Set(only)] }),
+    never: [...new Set([...a.never, ...b.never])],
+  };
+}
 
 /** Whether a step may run; one that is no service's always may, as far as this goes. */
 export const mayUse = ({ only, never }: Services, tool: string): boolean =>

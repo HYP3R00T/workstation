@@ -16,6 +16,7 @@ What the program does well by itself is left to it. Workstation adds the rest, s
 - The [fence](../look-up/safety.md) round the commands that agents run
 - Schedules, studios, widgets, mock-ups and backups
 - Your skills, agents, tools and secrets, and your own MCP servers
+- Helpers an agent starts on the side: each has a conversation you can open, its own model on either program, and your limits on number, time and tokens
 - The list of changes, and undoing them
 
 ## What differs
@@ -24,7 +25,6 @@ What the program does well by itself is left to it. Workstation adds the rest, s
 | --- | --- | --- |
 | Models | Claude, with the sign-in Claude Code has | Those of every provider you connect |
 | Files, commands and the web | Claude Code's own tools | Workstation's tools |
-| Helpers an agent starts on the side | Claude Code's own. You can read what they do, but not write to them | Workstation's, each with a conversation. You can limit their number, time and tokens |
 | [Hooks](../build/hooks.md) | Claude Code's own. Workstation lists them | The files in `~/Workstation/hooks` |
 | [Connections](../build/connections.md) | Claude Code's servers, your Claude account's connectors, and your own servers | Services that are ready to connect, and your own servers |
 | Skills | Run as skills of Claude Code | Their text goes along with your message |
@@ -32,8 +32,6 @@ What the program does well by itself is left to it. Workstation adds the rest, s
 | Long conversations | Claude Code summarizes by itself. You can give it a limit | Workstation summarizes. You choose the limit, and when |
 | Thinking | Low or more | Can be off, if the model allows it |
 | [Limits](../use/usage.md) | A share of your plan for work without you. Dollars only where a key pays | Dollars per day and month, and a share of a subscription |
-
-A Lead and Athena are the same on both: what they hand out always gets a conversation of its own.
 
 ## Changing in the middle of a conversation
 

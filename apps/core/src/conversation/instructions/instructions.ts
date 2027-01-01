@@ -17,24 +17,10 @@ import {
 import { instructionLayers, instructionsFor } from "./instruction-layers.ts";
 
 export class Instructions extends HostPart {
-  /** Claude Code's helpers work in the project's own folder, so its Lead hears nothing there of dev worktrees. */
-  #onProgram(
-    state: WorkspaceState,
-    conversation: StoredConversation,
-  ): WorkspaceState {
-    if (!this.host.models.onClaude(state, conversation)) return state;
-    return {
-      ...state,
-      projects: state.projects.map(
-        ({ isolation: _isolation, parallel: _parallel, ...project }) => project,
-      ),
-    };
-  }
-
   /** A conversation's instructions, level by level. */
   layersOf(state: WorkspaceState, conversation: StoredConversation) {
     return instructionLayers(
-      this.#onProgram(state, conversation),
+      state,
       conversation,
       this.host.folders.folderNote(state, conversation),
       undefined,
@@ -49,7 +35,7 @@ export class Instructions extends HostPart {
     role?: string,
   ) {
     const text = instructionsFor(
-      this.#onProgram(state, conversation),
+      state,
       conversation,
       this.host.folders.folderNote(state, conversation),
       role,

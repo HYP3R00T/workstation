@@ -245,7 +245,7 @@ test("what Claude Code's helpers spent counts once, by model, and the day that b
     const row = await ask(
       s,
       made.id,
-      `NAT Agent ${JSON.stringify({ prompt: 'NAT Bash {"command":"true"}' })}`,
+      `NAT Skill ${JSON.stringify({ prompt: 'NAT Bash {"command":"true"}' })}`,
     );
     const haiku = "claude-code/claude-haiku-5-5";
     assert.deepEqual(Object.keys(row.helpers ?? {}), [haiku]);

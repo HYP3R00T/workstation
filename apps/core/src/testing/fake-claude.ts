@@ -2,9 +2,7 @@
 // Stands in for the installed Claude Code in tests: the same command line, the same lines in and out, the same questions
 // to Workstation's hooks and MCP server, and a transcript it goes on from. No model answers. A message says what it does:
 // `NAT Bash {"command":"ls"}` takes a step of Claude Code's own, `RUN ask_human {…}` calls one of Workstation's tools,
-// each on a line of its own, and anything else is repeated. `SUMS UP` has it sum up its session first. `FAILS 2` has the next two answers fail as a busy service does. `NAT Agent {"prompt":"NAT Write {…}"}` has a helper take one, and with a
-// `subagent_type` the agent of that name does, with only its own tools.
-import { execFile } from "node:child_process";
+// each on a line of its own, and anything else is repeated. `SUMS UP` has it sum up its session first. `FAILS 2` has the next two answers fail as a busy service does. `NAT Skill {"prompt":"NAT Write {…}"}` has a helper of its own take one.
 import { randomUUID } from "node:crypto";
 import {
   appendFileSync,
@@ -21,6 +19,7 @@ import {
   limits,
   print,
   SUMMARY,
+  shell,
   spends,
   words,
 } from "./fake-claude-says.ts";
@@ -315,7 +314,7 @@ function does(id: string, name: string, input: Input): Promise<Result> {
       });
       tell("task_started", { is_backgrounded: false });
     }, 100);
-    execFile("bash", ["-c", String(input.command)], (error, out, errors) => {
+    shell(String(input.command), (error, out, errors) => {
       clearTimeout(named);
       movable.delete(id);
       const printed = `${out}${errors}`.trimEnd();
@@ -452,7 +451,8 @@ async function step(
     return launched(agent);
   }
   let came: Result;
-  if (name === "Agent") {
+  // A skill of a plugin may run in an agent of its own: one with a prompt does here.
+  if (name === "Agent" || name === "Skill") {
     const agent = `a${randomUUID().replaceAll("-", "").slice(0, 16)}`;
     const title = String(input.description ?? "A task");
     spends(transcript, id, agent, title, String(input.prompt));

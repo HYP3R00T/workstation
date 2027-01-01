@@ -11,11 +11,20 @@ import {
   checkoutNote,
 } from "../../computer/worktrees/checkouts.ts";
 import { isOwn } from "../../computer/worktrees/worker-trees.ts";
+import {
+  bothLeave,
+  NO_SERVICES,
+  type Services,
+  servicesOf,
+} from "../../models/claude-code/connections/services.ts";
+import { OTHER_STEP } from "../../models/claude-code/session/names.ts";
 import type { Models, ModelThinkingLevel } from "../../models/engine/ai.ts";
 import {
   AgentDoc,
+  type CompactionSettings,
   type ConversationId,
   configure,
+  defineDoc,
   type ToolRegistration,
   type Tx,
 } from "../../models/engine/durable.ts";
@@ -27,7 +36,7 @@ export { checkoutNote };
 import { PROFILES, renderProfile } from "../profiles/profiles.ts";
 import { agentIntro } from "./be.ts";
 import { agentLine } from "./scan.ts";
-import { leftBy } from "./tools.ts";
+import { leftBy, narrowTools } from "./tools.ts";
 
 /** What the conversations know of the agents one may start. */
 export type AgentDefs = {
@@ -51,6 +60,8 @@ export type AgentDefs = {
     | {
         tools: ToolRegistration[];
         instructions: string;
+        /** As its own program and model need it, which may not be its parent's. */
+        compaction: CompactionSettings | null;
       }
     | undefined;
   /**
@@ -71,12 +82,14 @@ export type AgentDefs = {
   modelOf: (conversationId: number) => ModelRef | undefined;
   /** The names of the tools a conversation has as the agent it is; undefined for one that is no agent. */
   within: (conversationId: number) => Promise<string[] | undefined>;
+  /** What a conversation may use of the services Claude Code is connected to. */
+  services: (conversationId: number) => Promise<Services>;
   /** What the owner chose for helpers, as provider/model; empty for their parent's. */
   usual: () => string;
   /** The whole text of the skills a helper starts with: those its file names, and its own. */
   skillTexts: (id: number, def: AgentDef) => Promise<string[]>;
   /** What the tool catalog knows: the tools of a group, and which of some tools are declared to the model. */
-  catalog: Pick<ToolCatalog, "groupTools" | "declared">;
+  catalog: Pick<ToolCatalog, "groupTools" | "declared" | "has">;
 };
 
 /**
@@ -89,8 +102,13 @@ export const agentDefs: AgentDefs = {
   usual: () => "",
   modelOf: () => undefined,
   within: async () => undefined,
+  services: async () => NO_SERVICES,
   skillTexts: async () => [],
-  catalog: { groupTools: () => undefined, declared: () => null },
+  catalog: {
+    groupTools: () => undefined,
+    declared: () => null,
+    has: () => false,
+  },
   listed: () => "none",
   worker: () => undefined,
   checkout: async () => undefined,
@@ -157,7 +175,30 @@ export type Cast = {
   never?: string[];
   /** The tools of the agent that starts it, where that is held to a file of its own: a helper gets no more. */
   within?: string[];
+  /** What its file asks for that is not here, for its report. */
+  lacks?: string[];
+  /** What that agent may use of Claude Code's services. */
+  services?: Services;
 };
+
+/**
+ * What a helper may use of the services Claude Code is connected to, should it run there. Kept with its conversation,
+ * as it may have no record in the workspace.
+ */
+export const HelperServices = defineDoc<{
+  /** Null for all there are. */
+  only: string[] | null;
+  never: string[];
+}>({
+  kind: "workstation.helper-services",
+  version: 1,
+  scope: "conversation",
+  history: "latest",
+  fork: "current",
+  // One nothing is known of gets none.
+  initial: () => ({ only: [], never: [] }),
+  checkpointWhen: () => true,
+});
 
 /**
  * The child that `agent` (a name from the agents folders), `model` and `effort` ask for, or why there is none. A model
@@ -216,10 +257,15 @@ export async function castAgent(
         level === undefined
           ? undefined
           : agentDefs.effort(parentId, ref, level),
+      lacks:
+        model === undefined && def?.model !== undefined && found === undefined
+          ? [`the model ${def.model}`]
+          : undefined,
       maxTurns: def?.maxTurns,
       only: def?.tools,
       never: def?.disallowedTools,
       within: await agentDefs.within(parentId),
+      services: await agentDefs.services(parentId),
     }),
   };
 }
@@ -237,6 +283,30 @@ export function agentsList(defs: readonly AgentDef[]): string | undefined {
   ].join("\n");
 }
 
+/** What a file's `tools` names that its agent does not have here. */
+const notHad = (
+  only: readonly string[] | undefined,
+  tools: readonly ToolRegistration[],
+  services: Services,
+  exists: (tool: string) => boolean,
+): string[] =>
+  narrowTools(only, tools, exists)
+    .problems.map(({ name }) => name)
+    .filter(
+      (name) =>
+        !(
+          services.only?.includes(name.trim()) &&
+          tools.some((tool) => tool.name === OTHER_STEP)
+        ),
+    );
+
+const lacksNote = (without: readonly string[]): string[] =>
+  without.length === 0
+    ? []
+    : [
+        `Your file also asks for ${without.join(", ")}, which you do not have here. Say so in your report, and do not do that part as if you had it.`,
+      ];
+
 /**
  * Configures a new child: a copy of its parent's agent without the tools in `remove`, with the instructions of a
  * worker in the same place, playing the role and on the model it is cast with. The first message stays the bare task.
@@ -246,29 +316,36 @@ export async function configureChild(
   parentId: number,
   childId: ConversationId,
   remove: readonly ToolRegistration[],
-  { role, only, never, within, ...runs }: Cast = {},
+  { role, only, never, within, services, lacks = [], ...runs }: Cast = {},
   checkout?: Checkout,
 ): Promise<void> {
+  const known = (tool: string) => agentDefs.catalog.has(tool);
+  const file = { tools: only, disallowedTools: never };
+  const may = bothLeave(services ?? NO_SERVICES, servicesOf(file, known));
+  const kept = await tx.doc(HelperServices, childId);
+  kept.never = [...may.never];
+  kept.only = may.only === undefined ? null : [...may.only];
   const own = {
     ...(checkout === undefined ? {} : { cwd: checkout.path }),
     ...given(runs),
   };
   const worker = agentDefs.worker(parentId, role, checkout, runs.model);
   if (worker !== undefined) {
-    const kept = leftBy(
-      { tools: only, disallowedTools: never },
-      worker.tools,
+    const has = (tool: { name: string }) =>
+      within?.includes(tool.name) !== false &&
+      !remove.some((gone) => gone.name === tool.name);
+    const tools = leftBy(
+      file,
+      worker.tools.filter(has),
       agentDefs.catalog.groupTools,
-    ).filter(
-      (tool) =>
-        within?.includes(tool.name) !== false &&
-        !remove.some((gone) => gone.name === tool.name),
     );
+    const without = [...notHad(only, tools, may, known), ...lacks];
     return configure(tx, childId, {
-      tools: kept,
-      modelTools: agentDefs.catalog.declared(kept),
+      tools,
+      modelTools: agentDefs.catalog.declared(tools),
+      compaction: worker.compaction,
       ...own,
-      instructions: worker.instructions,
+      instructions: [worker.instructions, ...lacksNote(without)].join("\n\n"),
     });
   }
   // A parent Core's workspace does not know (the tools tried on their own): its instructions, then the worker's.

@@ -76,6 +76,8 @@ export function toolsFor(
       name,
       description,
       inputSchema: parameters,
+      // Claude Code runs calls of a server side by side only where they say this. Several agents are to work at once.
+      ...(name === "agent" ? { annotations: { readOnlyHint: true } } : {}),
       ...(guard.rare(name) ? {} : { _meta: { "anthropic/alwaysLoad": true } }),
     }));
 }

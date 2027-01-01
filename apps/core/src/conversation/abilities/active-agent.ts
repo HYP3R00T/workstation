@@ -23,12 +23,12 @@ import { given } from "../../base/shared/given.ts";
 import { WorkspaceError } from "../../base/shared/workspace-error.ts";
 import {
   ALL_SERVICES,
+  NO_SERVICES,
   type Services,
   servicesOf,
 } from "../../models/claude-code/connections/services.ts";
 import { OTHER_STEP } from "../../models/claude-code/session/names.ts";
 import { matchModel } from "../../models/providers/match-model.ts";
-import { claudeAgents } from "../claude-code/claude-agents.ts";
 import { HostPart } from "../host/part.ts";
 import { replaced } from "../workspace/edits.ts";
 import {
@@ -80,11 +80,6 @@ export class ActiveAgents extends HostPart {
           400,
           `Say what ${command.name} should do after #${command.name}.`,
         );
-      if (this.host.models.onClaude(state, stored)) {
-        const why = (await claudeAgents(this.host, id)).unable[command.name];
-        if (why !== undefined)
-          throw new WorkspaceError(409, `${command.name} cannot run: ${why}`);
-      }
       return { text: command.rest, changed: true, ask: command.name };
     }
     if (command.rest === "" && !withImages)
@@ -286,8 +281,10 @@ export class ActiveAgents extends HostPart {
   /** What a conversation may use of the services Claude Code is connected to: all, unless its agent's file says less. */
   async services(id: number): Promise<Services> {
     const stored = this.store.find(id);
-    if (stored?.agent === undefined)
-      return stored?.file === undefined
+    if (stored === undefined)
+      return this.store.helpers.get(id)?.services ?? NO_SERVICES;
+    if (stored.agent === undefined)
+      return stored.file === undefined
         ? ALL_SERVICES
         : servicesOf(stored.file, (name) => this.env.tools.has(name));
     const active = await this.#activeFor(stored);

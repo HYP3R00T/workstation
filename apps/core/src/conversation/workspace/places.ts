@@ -1,8 +1,10 @@
 // What the fence (safety/fence/reach.ts) lets agents change here: Workstation's working folders, the projects' folders
 // with their worktrees, and what the owner said yes to in one conversation, worked out from the workspace at every use.
 import { join } from "node:path";
+import { HelperServices } from "../../agent/agents/use.ts";
+import { given } from "../../base/shared/given.ts";
 import { WorkspaceError } from "../../base/shared/workspace-error.ts";
-import type { ConversationId } from "../../models/engine/durable.ts";
+import { AgentDoc, type ConversationId } from "../../models/engine/durable.ts";
 import { realSync } from "../../safety/fence/guard.ts";
 import { holdReach, whyNever } from "../../safety/fence/reach.ts";
 import { gitFolderOf } from "../../safety/fence/sandbox.ts";
@@ -18,8 +20,6 @@ const DAY = 24 * 60 * 60 * 1000;
 
 export class Places extends HostPart {
   #release = () => {};
-  /** The conversation a helper without a record of its own works for. */
-  readonly #worksFor = new Map<number, number>();
 
   start(machineHome: string | undefined): void {
     const machine =
@@ -61,21 +61,32 @@ export class Places extends HostPart {
 
   /** The conversation whose yeses count for this one: a helper's are those of the agent it works for. */
   #asker(id: number): number {
-    const next = this.store.find(id)?.workerOf ?? this.#worksFor.get(id);
+    const next =
+      this.store.find(id)?.workerOf ?? this.store.helpers.get(id)?.of;
     return next === undefined || next === id ? id : this.#asker(next);
   }
 
-  /** Finds out whom a helper works for, before it runs something. */
+  /** Finds out whom a helper works for, and what it may, before it runs something. */
   async know(id: number): Promise<void> {
-    if (this.store.find(id) !== undefined || this.#worksFor.has(id)) return;
-    const record = await this.env.harness.commit(
-      (tx) => tx.conversation(id as ConversationId),
-      context,
-    );
-    const owner = record?.owner?.conversationId;
-    if (owner === undefined) return;
-    this.#worksFor.set(id, Number(owner));
-    await this.know(Number(owner));
+    if (this.store.find(id) !== undefined || this.store.helpers.has(id)) return;
+    const helper = await this.env.harness.commit(async (tx) => {
+      const own = id as ConversationId;
+      const owner = (await tx.conversation(own))?.owner?.conversationId;
+      if (owner === undefined) return undefined;
+      const { cwd } = await tx.doc(AgentDoc, own);
+      const { only, never } = await tx.doc(HelperServices, own);
+      return {
+        of: Number(owner),
+        ...given({ folder: cwd }),
+        services: {
+          never: [...never],
+          ...(only === null ? {} : { only: [...only] }),
+        },
+      };
+    }, context);
+    if (helper === undefined) return;
+    this.store.helpers.set(id, helper);
+    await this.know(helper.of);
   }
 
   /** What the owner said yes to in a conversation, as far as it still counts. */

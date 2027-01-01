@@ -5,20 +5,20 @@ import type { Behind } from "./under-way.ts";
 
 /** `agent` of a conversation whose agents run inside Claude Code. */
 const HELPERS = `- \`agent\` is your own Agent, and an agent named in these instructions, such as the \`agent\` argument, is its \`subagent_type\`. It starts with nothing but your prompt, so put all it needs in there. When it cannot run, tell the person so, and do not do its part as if it had. SendMessage with an agent's agentId tells it more while it runs in the background, and has one that ended or was cut off go on with all it knows.`;
-/** `agent` of one that hands work to threads. */
+/** `agent` of one whose agents are Workstation's. */
 const THREADS =
-  "- `agent` is mcp__ws__agent: it gives the work a thread of its own in Workstation, which the person can open and write in.";
+  "- `agent` is mcp__ws__agent: it starts an agent of Workstation's, with a conversation of its own that the person can open. Claude Code's own Agent and SendMessage are not here.";
 
 /** Added to the instructions, which speak of Workstation's tools by Workstation's names. */
 export const toolNames = (
-  handsOut: boolean,
+  threads: boolean,
 ): string => `# Tools in this conversation
 You work inside Workstation, which runs you and shows the person what you do.
 - Where these instructions, a skill or a message name one of the tools \`read\`, \`write\`, \`edit\`, \`bash\`, \`web_fetch\` or \`web_search\`, that is your own Read, Write, Edit, Bash, WebFetch or WebSearch.
-${handsOut ? THREADS : HELPERS}
+${threads ? THREADS : HELPERS}
 - Workstation's other tools are called mcp__ws__<name>: \`ask_human\` is mcp__ws__ask_human. Those you do not see yet, ToolSearch finds. There is no \`abilities\` and no \`codemode\` here.
 - A command starts in the conversation's folder each time: a \`cd\` does not last.
-- ${handsOut ? "Commands" : "Commands and agents"} run while you wait: \`run_in_background\` does nothing. When the person writes meanwhile, Workstation moves what runs to the background so that you can read them, and tells you when it ends. Read their message first. Do not start the same work again. Where a notice says that background work did not finish before the session ended, but Workstation told you of its end, Workstation is right.
+- ${threads ? "Commands" : "Commands and agents"} run while you wait: \`run_in_background\` does nothing. When the person writes meanwhile, Workstation moves what runs to the background so that you can read them, and tells you when it ends. Read their message first. Do not start the same work again. Where a notice says that background work did not finish before the session ended, but Workstation told you of its end, Workstation is right.
 - A service such as mail that is not connected, or asks for a sign-in, is connected by the person in Workstation: Preferences, MCPs. Send them there, not to /mcp or a terminal.
 - What you remember, schedule or ask the person goes through Workstation's tools only.
 - A message may begin with a <workstation-update>: that part comes from Workstation, not from the person.`;
@@ -52,7 +52,7 @@ export function cutOffWith(behind: readonly Behind[]): string {
     ...(agents.length === 0
       ? []
       : [
-          "An agent remembers its work. Unless the person has called it off, have each go on now with SendMessage: say that it was cut off, and that it should first look at how far it got.",
+          "Unless the person has called it off, start the work of each anew with `agent` now: put all it needs in the task, and say that it was cut off before and should first look at how far it got.",
         ]),
     ...(others.length === 0
       ? []
@@ -68,7 +68,7 @@ export const nowOn = (names: readonly string[]): string =>
 
 /** Why it may not take a step that only its helpers may. */
 export const notForYou = (tool: string): string =>
-  `${tool} is switched off for you in this conversation. It is there for your helpers: give one the work with Agent.`;
+  `${tool} is switched off for you in this conversation.`;
 export const notForHelpers = (tool: string): string =>
   `${tool} is switched off for helpers here. Say in your report what should be done with it.`;
 

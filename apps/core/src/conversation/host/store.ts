@@ -7,6 +7,7 @@ import type {
   Workspace,
 } from "@workstation/protocol";
 import { WorkspaceError } from "../../base/shared/workspace-error.ts";
+import type { Services } from "../../models/claude-code/connections/services.ts";
 import {
   projectOf,
   type StoredConversation,
@@ -20,6 +21,14 @@ import { context, HostPart } from "./part.ts";
 
 import type { HostParts } from "./parts.ts";
 
+/** A helper that is no conversation of the workspace's own. */
+type Helper = {
+  /** The conversation that started it. */
+  of: number;
+  folder?: string;
+  services: Services;
+};
+
 type WorkspaceClient = (workspace: Workspace) => void;
 
 export class WorkspaceStore extends HostPart {
@@ -28,6 +37,9 @@ export class WorkspaceStore extends HostPart {
   queue: Promise<unknown> = Promise.resolve();
   /** Run once the change being made is stored and published, such as disconnecting a deleted conversation's viewers. */
   afterPublish: (() => void)[] = [];
+
+  /** Helpers without a record in the workspace, once they ran something: whom each works for, and where. */
+  readonly helpers = new Map<number, Helper>();
 
   constructor(host: HostParts, state: WorkspaceState) {
     super(host);
@@ -140,9 +152,15 @@ export class WorkspaceStore extends HostPart {
     };
   }
 
+  /** A conversation's record, or for a helper that has none, that of the one it works for. */
+  recordFor(id: number): StoredConversation | undefined {
+    const of = this.helpers.get(id)?.of;
+    return this.find(id) ?? (of === undefined ? undefined : this.recordFor(of));
+  }
+
   /** The project a conversation belongs to, for its secrets. */
   projectIdOf(id: number): string | undefined {
-    const stored = this.find(id);
+    const stored = this.recordFor(id);
     return stored?.coordinatorOf ?? projectOf(this.state, stored).project?.id;
   }
 

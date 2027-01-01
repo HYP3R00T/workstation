@@ -96,7 +96,9 @@ export class Skills extends HostPart {
 
   /**
    * What Claude Code calls each skill it runs itself here. It has no name for one whose text starts programs
-   * (own-skills.ts), one that only the owner may call, or one that is off: the text of those goes along, as on pi.
+   * (own-skills.ts), one
+   * that only the owner may call, one that is to run in an agent, or one that is off: the text of those goes along, as
+   * on pi.
    */
   #calls(stored: StoredConversation): CallAs {
     const itself =
@@ -112,7 +114,7 @@ export class Skills extends HostPart {
         ? undefined
         : skill.plugin !== undefined
           ? skill.name
-          : skill.startsPrograms
+          : skill.startsPrograms || skill.fork === true
             ? undefined
             : ownSkillName(skill.name);
   }

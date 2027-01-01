@@ -57,6 +57,10 @@ type HelperStep = {
 
 /** What the conversations tell about themselves. Set once they are open. */
 export type ClaudeOps = {
+  /** Finds out what the rest needs to know of a conversation: before anything else is asked of it. */
+  knows(conversation: number): Promise<void>;
+  /** Whether it is a helper that is seldom told more once it has answered, so its process need not wait long. */
+  passing(conversation: number): boolean;
   /** Where a conversation works, and the owner's secrets for it. */
   place(conversation: number): {
     folder: string;
@@ -84,8 +88,8 @@ export type ClaudeOps = {
   helperDid(conversation: number, step: HelperStep): void;
   /** Whether a message waits that is to join the work under way. */
   steered(conversation: number): Promise<boolean>;
-  /** Whether it hands work to threads of its own, with Workstation's `agent`, and has no helpers inside Claude Code. */
-  handsOut(conversation: number): boolean;
+  /** Whether it hands work to agents of Workstation's, with `agent`, and has no helpers inside Claude Code. */
+  threads(conversation: number): boolean;
   /** What goes on behind some conversation's turn changed. */
   behindChanged(): void;
   /** What went on behind its turn was cut off, by a restart or with its Claude Code. */

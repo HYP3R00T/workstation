@@ -21,7 +21,12 @@ import { emptyAnswer, finish, follow, sayWhole } from "./session/answer.ts";
 import { Door } from "./session/door.ts";
 import { duringRound } from "./session/during-round.ts";
 import { type ClaudeOps, guardFor } from "./session/guard.ts";
-import { type Start, sameGround, signatureOf } from "./session/launch.ts";
+import {
+  offeredBy,
+  type Start,
+  sameGround,
+  signatureOf,
+} from "./session/launch.ts";
 import { leftBehind } from "./session/left-behind.ts";
 import { inputFrom } from "./session/names.ts";
 import {
@@ -64,13 +69,11 @@ import type { Behind } from "./session/under-way.ts";
 import {
   type Options,
   type PictureBlock,
+  quietFor,
   text,
   untoldOf,
   type Work,
 } from "./work.ts";
-
-/** How long a session without work keeps its process. */
-const QUIET_MS = 10 * 60_000;
 
 export class ClaudeCode {
   readonly provider: Provider;
@@ -142,7 +145,7 @@ export class ClaudeCode {
     const request = readRequest(context.messages);
     if (asked?.conversation === undefined || this.ops === undefined)
       return answerOnce(
-        await this.#command(),
+        await this.program.needed(),
         this.program.env,
         this.program.used,
         model,
@@ -158,15 +161,6 @@ export class ClaudeCode {
     );
     this.#keys.set(conversation, key);
     await this.#goOn({ key, conversation, request, model, options, out });
-  }
-
-  async #command(): Promise<string> {
-    const command = await this.program.ready();
-    if (command === undefined)
-      throw new Error(
-        "Claude Code is not installed, or not where Workstation looks. Install it, run `claude` in a terminal and sign in, then try again.",
-      );
-    return command;
   }
 
   /** Gives a session what it was not given yet, and follows its answer. */
@@ -278,17 +272,19 @@ export class ClaudeCode {
   async #startOf(work: Work, saved: Saved): Promise<Start> {
     const { model, options, request, conversation } = work;
     const ops = this.ops as ClaudeOps;
+    await ops.knows(conversation);
     const { folder, secrets } = ops.place(conversation);
-    const threads = ops.handsOut(conversation);
+    const threads = ops.threads(conversation);
     const helps =
       !threads && request.tools.some(({ name }) => name === "agent");
     return {
-      command: await this.#command(),
+      command: await this.program.needed(),
       env: { ...this.program.env, ...besideClaude(secrets) },
       ...{ account: this.program.used, cwd: folder, model: model.id },
       effort: effortOf(model, options),
       tools: request.tools,
-      helpers: helps ? await ops.helperTools(conversation) : new Set(),
+      // A plugin's skill may still run in a helper of Claude Code's own, which gets no more than the conversation has.
+      helpers: helps ? await ops.helperTools(conversation) : offeredBy(request),
       threads,
       agents: helps ? await ops.agents(conversation) : NO_AGENTS,
       instructions: `${request.instructions}\n\n${toolNames(threads)}`,
@@ -455,12 +451,16 @@ export class ClaudeCode {
 
   /** Nothing to do for now: the process ends after a while, and the saved session waits. */
   #rest(key: string): void {
-    const { log } = this.#options;
-    const timer = setTimeout(() => {
-      // What it left running would end with it.
-      if ((this.#live.get(key)?.behind.length ?? 0) > 0) this.#rest(key);
-      else inBackground(this.#leave(key), log, "end a quiet Claude Code");
-    }, this.#options.quietMs ?? QUIET_MS);
+    const { log, quietMs } = this.#options;
+    const { conversation = -1 } = this.#live.get(key)?.saved ?? {};
+    const timer = setTimeout(
+      () => {
+        // What it left running would end with it.
+        if ((this.#live.get(key)?.behind.length ?? 0) > 0) this.#rest(key);
+        else inBackground(this.#leave(key), log, "end a quiet Claude Code");
+      },
+      quietMs ?? quietFor(this.ops?.passing(conversation) === true),
+    );
     timer.unref();
     this.#quiet.set(key, timer);
   }

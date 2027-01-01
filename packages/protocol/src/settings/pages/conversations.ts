@@ -216,7 +216,6 @@ export const CONVERSATIONS = [
     title: "Workers at once",
     description:
       "How many agents started by other agents run at the same time. The rest wait their turn.",
-    runsOn: "pi",
     place: "machine",
     scopes: ["backend", "run"],
     applies: "live",
@@ -238,7 +237,6 @@ export const CONVERSATIONS = [
     title: "Time per task",
     description:
       "A worker still on one task after this long is stopped, and says so to the agent that started it.",
-    runsOn: "pi",
     place: "machine",
     scopes: ["backend", "run"],
     applies: "live",
@@ -259,7 +257,6 @@ export const CONVERSATIONS = [
     title: "Tokens per task",
     description:
       "A worker that has used this many tokens on one task is stopped, and says so to the agent that started it. Counted as in Usage, after each step.",
-    runsOn: "pi",
     place: "machine",
     scopes: ["backend", "run"],
     applies: "live",

@@ -76,6 +76,18 @@ export class RunConfig extends HostPart {
   } {
     const defaults = this.env.runDefaults();
     const turns = conversation.maxTurns ?? defaults.maxTurns;
+    return {
+      maxTurns: turns > 0 ? turns : null,
+      compaction: this.compactionOf(state, conversation),
+    };
+  }
+
+  /** When its older messages become a summary, as the program and the model that answer in it need it. */
+  compactionOf(
+    state: WorkspaceState,
+    conversation: StoredConversation,
+  ): CompactionSettings | null {
+    const defaults = this.env.runDefaults();
     const compaction = compactionFor(
       projectOf(state, conversation).project,
       conversation,
@@ -93,10 +105,7 @@ export class RunConfig extends HostPart {
     // It keeps its own session short, and Durable's record of the whole conversation stays.
     if (this.host.models.onClaude(state, conversation))
       compaction.enabled = false;
-    return {
-      maxTurns: turns > 0 ? turns : null,
-      compaction: Object.keys(compaction).length === 0 ? null : compaction,
-    };
+    return Object.keys(compaction).length === 0 ? null : compaction;
   }
 
   /** Brings a conversation's stored agent in line with the workspace before it answers. */

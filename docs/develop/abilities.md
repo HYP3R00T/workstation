@@ -16,10 +16,10 @@ Workstation is a layer over the program that answers, Claude Code or pi. **What 
 | ------- | ---------------------------------------------------------------------------- | -------------------------------------------- |
 | Plugins | Its own, from its folder                                                     | The same, read from that folder              |
 | Skills  | Real skill calls: a plugin's, and Workstation's own                          | The skill's text goes along with the message |
-| Agents  | Its helpers, and Workstation's own                                           | Workstation's own workers                    |
+| Agents  | Workstation's own. A plugin's skill may run in one of its                    | Workstation's own                            |
 | MCPs    | Its own, those of the Claude account and of plugins, and the files in `mcp/` | The files in `mcp/`, and those of plugins    |
 | Hooks   | Its own. Workstation only lists them                                         | Workstation's own ([Hooks](hooks.md))        |
-| Tools   | Its four groups (files, commands, agents, web), and Workstation's            | One list                                     |
+| Tools   | Its three groups (files, commands, web), and Workstation's                   | One list                                     |
 | Secrets | Both                                                                         | Both                                         |
 
 ## Plugins
@@ -35,12 +35,14 @@ A plugin is a package: skills, commands, agents, MCP servers and hooks in one fo
 
 The owner's own are in `skills/` in their folder, and in `~/.agents/skills`, which other agent programs read too. Preferences shows the two as sections of their own.
 
-**On Claude Code `$name` makes a real skill call.** So what only Claude Code does for a skill works: running it in a helper of its own (`context: fork`), its model and effort, its arguments. Each start is given the skills that are on as one plugin named `ws` (`own-skills.ts`). `$audit` reaches Claude Code with a line that asks for `ws:audit`, and `$egm:egm-style` with one for the plugin's. Claude Code lists them all by itself, so Workstation's list leaves them out there. A skill that changes, or that is switched for a project or a conversation, makes another folder, and the session starts again with it at the next message.
+**On Claude Code `$name` makes a real skill call.** So what only Claude Code does for a skill works: its model and effort, its arguments. Each start is given the skills that are on as one plugin named `ws` (`own-skills.ts`). `$audit` reaches Claude Code with a line that asks for `ws:audit`, and `$egm:egm-style` with one for the plugin's. Claude Code lists them all by itself, so Workstation's list leaves them out there. A skill that changes, or that is switched for a project or a conversation, makes another folder, and the session starts again with it at the next message.
 
 In that folder everything is a link but `SKILL.md`, which Core writes anew. An agent may write skills, and two things in one would start a program outside the fence:
 
 - `hooks` in its front matter are left out, and `allowed-tools`, which would let commands in the text run.
 - Commands in the text (`` !`command` ``) run before the model sees it. A skill with one is not given this way: its text goes along with the message as on pi, where they are only words.
+
+A skill that is to run in an agent (`context: fork`) is not given this way either. Its text goes along, and says to start Workstation's `agent` with it, so it runs the same on both. A plugin's runs in a helper of Claude Code's own.
 
 ## Hooks
 

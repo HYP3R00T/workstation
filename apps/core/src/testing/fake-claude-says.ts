@@ -1,4 +1,5 @@
 // What the stand-in for Claude Code (fake-claude.ts) prints and saves that needs nothing of its own state.
+import { type ExecFileException, execFile } from "node:child_process";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -71,4 +72,20 @@ export function limits(used: number): void {
       },
     },
   });
+}
+
+/** Runs a command, which ends with this program as one of the real one's does. */
+export function shell(
+  command: string,
+  ended: (error: ExecFileException | null, out: string, errors: string) => void,
+): void {
+  const child = execFile("bash", ["-c", command], (error, out, errors) => {
+    process.off("SIGTERM", stop);
+    ended(error, out, errors);
+  });
+  const stop = () => {
+    child.kill("SIGTERM");
+    process.exit(143);
+  };
+  process.on("SIGTERM", stop);
 }

@@ -35,6 +35,10 @@ export type Work = {
   out: AssistantMessageEventStream;
 };
 
+/** How long a session without work keeps its process. A helper has mostly answered for good, and many may have run. */
+export const quietFor = (helper: boolean): number =>
+  helper ? 30_000 : 10 * 60_000;
+
 export const text = (value: string): Block => ({ type: "text", text: value });
 
 export type PictureBlock = { type: "image"; data: string; mimeType: string };

@@ -27,13 +27,23 @@ export function claudeOps(
   };
   const folderOf = (id: number): string => {
     const { store, folders } = now();
-    const stored = store.find(id);
-    // Without a folder of its own, as Athena is, it stands in the owner's.
-    return (stored && folders.folderOf(store.state, stored)) ?? store.root();
+    const stored = store.recordFor(id);
+    return (
+      // A helper may have a worktree of its own.
+      (store.find(id) === undefined
+        ? store.helpers.get(id)?.folder
+        : undefined) ??
+      (stored && folders.folderOf(store.state, stored)) ??
+      // Without a folder of its own, as Athena is, it stands in the owner's.
+      store.root()
+    );
   };
   /** Tells a conversation of its background, once for each `key`. */
   const tell = async (id: number, key: string, said: string) => {
-    const { conversation } = await now().channels.channel(id);
+    const { store, channels } = now();
+    const { conversation } = await (store.find(id) === undefined
+      ? channels.openChannel(id)
+      : channels.channel(id));
     await conversation.submit(
       {
         type: "input",
@@ -51,13 +61,15 @@ export function claudeOps(
   const untold = (error: unknown) =>
     log.warn("could not tell what ended in the background", { error });
   return {
+    knows: (id) => now().places.know(id),
+    passing: (id) => host()?.store.find(id) === undefined,
     place: (id) => ({
       folder: folderOf(id),
       secrets: secrets?.values(host()?.store.projectIdOf(id)) ?? {},
     }),
     brings: (id) => {
       const { store, switches } = now();
-      const stored = store.find(id);
+      const stored = store.recordFor(id);
       const project = stored && projectOf(store.state, stored).project;
       return placeFor(project, switches.levels("tools", store.state, stored));
     },
@@ -66,7 +78,7 @@ export function claudeOps(
     summaries: (id, window) => {
       const { store, env } = now();
       const usual = env.runDefaults();
-      const stored = store.find(id);
+      const stored = store.recordFor(id);
       const own =
         stored === undefined
           ? {}
@@ -104,10 +116,12 @@ export function claudeOps(
           return false;
         },
       ),
-    handsOut: (id) => now().coordinators.handsOut(id),
+    // Without this, and with what is true of it alone, its agents are helpers inside Claude Code again.
+    threads: () => true,
     behindChanged: () => host()?.store.publish(),
     cutOff: (id, behind) => {
-      if (host()?.store.find(id) === undefined) return;
+      const store = host()?.store;
+      if (store?.find(id) === undefined) return;
       const key = behind.map(({ id: task, since }) => `${task}:${since}`);
       void tell(
         id,

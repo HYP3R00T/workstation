@@ -28,18 +28,15 @@ export function connectAgents(host: ConversationHost): void {
       return host.models.thinking(model ?? modelOf(parentId), effort).level;
     },
     modelOf,
+    services: (id) => host.activeAgent.services(id),
     within: (id) => host.activeAgent.toolNames(id),
     usual: () => host.env.helperModel(),
     checkout: (parentId, key) => host.workerPlaces.take(parentId, key),
     listed: (id) =>
-      // Claude Code lists them itself, but for one whose agents are Workstation's own.
-      host.models.onClaude(host.store.state, host.store.find(id)) &&
-      !host.coordinators.handsOut(id)
-        ? "none"
-        : (profileOf(host.store.state, host.store.find(id))?.agents ??
-          // The agent a conversation has become says who it lists, as a profile does.
-          host.activeAgent.activeLists.get(id) ??
-          "none"),
+      profileOf(host.store.state, host.store.find(id))?.agents ??
+      // The agent a conversation has become says who it lists, as a profile does.
+      host.activeAgent.activeLists.get(id) ??
+      "none",
     worker: (id, role, checkout, model = modelOf(id)) => {
       const stored = host.store.find(id);
       if (stored === undefined) return undefined;
@@ -58,6 +55,7 @@ export function connectAgents(host: ConversationHost): void {
       return {
         instructions,
         tools,
+        compaction: host.config.compactionOf(host.store.state, draft),
       };
     },
     skillTexts: (id, def) =>
