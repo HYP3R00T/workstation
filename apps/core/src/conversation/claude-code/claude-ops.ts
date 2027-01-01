@@ -93,6 +93,8 @@ export function claudeOps(
         ...(limit === undefined ? {} : { window: Math.min(limit, window) }),
       };
     },
+    afterSummary: (id, about) =>
+      now().afterSummary.inSession(id, { ...about, cwd: folderOf(id) }),
     helperTools: (id) => helperToolsOf(now(), id),
     agents: (id) => claudeAgents(now(), id),
     helperStep: async (id, tool, args) => {

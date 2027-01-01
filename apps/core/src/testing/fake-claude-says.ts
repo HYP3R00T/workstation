@@ -1,5 +1,9 @@
 // What the stand-in for Claude Code (fake-claude.ts) prints and saves that needs nothing of its own state.
-import { type ExecFileException, execFile } from "node:child_process";
+import {
+  type ExecFileException,
+  execFile,
+  execFileSync,
+} from "node:child_process";
 import {
   appendFileSync,
   mkdirSync,
@@ -18,12 +22,18 @@ export const words = (content: unknown): string =>
     ? content
     : (content as { text?: string }[]).map(({ text = "" }) => text).join("\n");
 
-/** Sums its session up, unless a hook holds it up. */
+/** Sums its session up, unless a hook holds it up, and gives what the hooks that run a command say as it goes on. */
 export async function sumsUp(
   asks: (event: string, more: Input) => Promise<{ decision?: string }>,
-): Promise<void> {
-  if ((await asks("PreCompact", { trigger: "auto" })).decision !== "block")
-    await asks("PostCompact", { compact_summary: "They spoke of a boat." });
+  hooks: Record<string, { hooks: { command: string }[] }[]> = {},
+): Promise<string> {
+  if ((await asks("PreCompact", { trigger: "auto" })).decision === "block")
+    return "";
+  const said = (hooks.SessionStart ?? [])
+    .flatMap((group) => group.hooks)
+    .map(({ command }) => execFileSync("sh", ["-c", command]).toString());
+  await asks("PostCompact", { compact_summary: "They spoke of a boat." });
+  return said.join("");
 }
 
 /** A helper's own session, as Claude Code saves it: what it was asked, and one answer in two lines, with its cost. */

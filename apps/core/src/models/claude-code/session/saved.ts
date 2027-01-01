@@ -31,6 +31,8 @@ export type Saved = {
   /** The id Durable gives a conversation's model session. */
   key: string;
   conversation?: number;
+  /** When the session began. */
+  began?: number;
   /** Claude Code's session and the file it is saved in. */
   session?: string;
   transcript?: string | undefined;
@@ -138,7 +140,10 @@ export class SavedSessions {
   }
 
   fresh(key: string): Saved {
-    const saved: Saved = { key, inputs: 0, first: [], told: [], calls: {} };
+    const saved: Saved = {
+      ...{ key, began: Date.now() },
+      ...{ inputs: 0, first: [], told: [], calls: {} },
+    };
     this.#all.set(key, saved);
     return saved;
   }

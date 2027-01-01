@@ -56,13 +56,18 @@ This is one step after a tool, the same on every program. A program that sums up
 
 ## After a summary
 
-On a program that leaves summaries to Workstation, what a summary loses is put back from Core's records (`conversation/runs/after-summary.ts`), as one part of the prompt, `after_summary`:
+What a summary loses is put back from Core's records (`conversation/runs/after-summary.ts`), as `after_summary`. On a program that leaves summaries to Workstation it is one part of the prompt:
 
 - **Skills in use**, the latest first: those named with `$name` or `/skill:name`, and those whose `SKILL.md` the agent read. One that is still among the messages kept is left out. Each gets at most 5,000 tokens and all together 25,000, or an eighth of the model's window where that is less, with half of it for one. A longer one is cut at its end, with the path of the rest.
 - **Files** it changed or read lately, at most 15, with the advice to read them again. What a command changed counts too, where undo is on.
 - **What still runs**: background commands and agents, with their ids.
 
-It is made once for each summary and stands unchanged until the next, which puts a new one in its place. A long talk taken over from a program that sums up by itself begins with an account, which counts as a summary here. Such a program itself gets none of this. It looks back over the newest 2,000 entries.
+It is made once for each summary and stands unchanged until the next, which puts a new one in its place. A long talk taken over from a program that sums up by itself begins with an account, which counts as a summary here. It looks back over the newest 2,000 entries.
+
+A program that sums up by itself is given the same in its own session, without what it brings back itself:
+
+- **After a summary asked for with `/compact`**, and wherever else a new session begins with a short account, all of it stands beside that account. A command that went on behind the turn ends with the old session, and the new one is told so.
+- **After Claude Code's own summary** it stands in the first request that follows (`session/told-again.ts`). Claude Code brings back the skills it ran itself in that session, its own commands and the names of five files. So skills it ran itself since the session began are left out, and the list of files is given whole, as it is longer and says which were changed.
 
 ## Commands
 

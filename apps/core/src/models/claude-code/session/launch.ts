@@ -9,6 +9,7 @@ import type { HelperAgents } from "../helpers/helpers.ts";
 import type { ClaudeHooks } from "../own-things/own-hooks.ts";
 import { doneThere, OWN_SERVER, toolsFor } from "./names.ts";
 import type { Saved, SavedSessions } from "./saved.ts";
+import { againIn, hooksThatTell } from "./told-again.ts";
 
 const DAY_SECONDS = 24 * 60 * 60;
 /** Its own saved sessions stay this long: Claude Code throws them away after a month by itself. */
@@ -140,6 +141,7 @@ export function launch(
     PostToolBatch: hook,
     PreCompact: hook,
     PostCompact: hook,
+    SessionStart: hooksThatTell(againIn(store, saved)),
   };
   const file = (name: string, text: string) => {
     const path = store.path(`${saved.key}.${name}`);

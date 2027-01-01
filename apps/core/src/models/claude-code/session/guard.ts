@@ -52,6 +52,8 @@ export type Guard = {
   ): Promise<LookedAt | undefined>;
   /** Whether a hook of the owner's holds up a summary that is not needed yet. */
   holdsUp(): Promise<boolean>;
+  /** What it does not bring back itself after a summary, in a session that began then. */
+  afterSummary(began: number): Promise<string | undefined>;
   helperDid: HelperDid;
   /** Whether a message waits that is to join the work under way. */
   steered(): Promise<boolean>;
@@ -94,6 +96,14 @@ export type ClaudeOps = {
   skills(conversation: number): Promise<readonly FoundSkill[]>;
   /** The owner's choice of when its older messages become a summary, for a model with this context window. */
   summaries(conversation: number, window: number): Start["summaries"];
+  /**
+   * What it needs again once older messages are only in short: skills in use, files and what still runs. Claude Code
+   * brings back the skills it ran itself from `bringsBack` on; a new session brings none.
+   */
+  afterSummary(
+    conversation: number,
+    about: { window: number; bringsBack?: number },
+  ): Promise<string | undefined>;
   /** The tools a helper of this conversation may use, by Workstation's names. */
   helperTools(conversation: number): Promise<ReadonlySet<string>>;
   /** The agents switched on for this conversation, which its Claude Code can start as helpers. */
@@ -186,6 +196,10 @@ export function guardFor(
           );
     },
     holdsUp: () => ops.holdsUp(conversation),
+    afterSummary: (began) =>
+      ops.afterSummary(conversation, {
+        ...{ window: start.room, bringsBack: began },
+      }),
     helperDid: (helper, tool, input, came) => {
       const as = shownAs(tool, input);
       if (as === undefined) return;

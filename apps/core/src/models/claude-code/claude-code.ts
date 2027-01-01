@@ -47,7 +47,6 @@ import {
   type Block,
   blocksOf,
   changedPart,
-  handover,
   type Input,
   markOf,
   marks,
@@ -60,6 +59,7 @@ import {
 } from "./session/request.ts";
 import { type Saved, SavedSessions } from "./session/saved.ts";
 import { Session } from "./session/session.ts";
+import { beginsWith } from "./session/told-again.ts";
 import {
   readTranscript,
   type StepResult,
@@ -168,6 +168,7 @@ export class ClaudeCode {
     const { key, request } = work;
     clearTimeout(this.#quiet.get(key));
     const live = this.#live.get(key);
+    if (live?.dead === false) work.behind = live.behind;
     const saved = this.saved.get(key);
     const fresh =
       saved === undefined ? undefined : newSince(saved, request.inputs);
@@ -209,7 +210,7 @@ export class ClaudeCode {
       if (stays || live.signature === signatureOf(start))
         return this.#send(work, live, start, news ?? fresh.flatMap(blocksOf));
       await this.#leave(key);
-      return this.#resume(work, saved, fresh, news, undefined, behind);
+      return this.#resume(work, saved, fresh, news);
     }
     await this.#resume(work, saved, fresh, news);
   }
@@ -221,11 +222,12 @@ export class ClaudeCode {
     const summary = summaryFor(before?.summary, inputs);
     if (summary !== undefined) saved.summary = summary;
     const { before: said, waiting } = atLastAnswer(messages);
-    const earlier = handover(said, summary);
-    if (earlier !== undefined) saved.short = inputs.length - waiting.length;
+    const ops = this.ops as ClaudeOps;
+    const earlier = await beginsWith(work, said, summary, ops);
+    if (earlier.length > 0) saved.short = inputs.length - waiting.length;
     const start = await this.#startOf(work, saved);
     await this.#send(work, this.#open(work, saved, start), start, [
-      ...(earlier === undefined ? [] : [text(earlier)]),
+      ...earlier.map(text),
       ...waiting.flatMap(blocksOf),
     ]);
   }
@@ -238,8 +240,6 @@ export class ClaudeCode {
     news: Block[] | undefined,
     /** Set where Workstation started it again itself, for a tool: what it was still to be told. */
     again?: string,
-    /** What was cut off with the last process. */
-    behind: readonly Behind[] = [],
   ): Promise<void> {
     await leftBehind(saved, work.options?.signal);
     const transcript = await readTranscript(saved.transcript);
@@ -272,7 +272,7 @@ export class ClaudeCode {
           : []),
       ...(news ?? untold),
       ...late.map(text),
-      ...(behind.length === 0 ? [] : [text(cutOffWith(behind))]),
+      ...(work.behind?.length ? [text(cutOffWith(work.behind))] : []),
       ...(cutOff && !written ? [text(GO_ON)] : []),
     ]);
   }

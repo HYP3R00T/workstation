@@ -36,6 +36,7 @@ import type { Block } from "./request.ts";
 import { RoomLeft } from "./room-left.ts";
 import type { Part, Said } from "./said.ts";
 import { beganAt, type Saved, type SavedSessions } from "./saved.ts";
+import { againIn, writeDown } from "./told-again.ts";
 import { readTranscript, type StepResult, textIn } from "./transcript.ts";
 import { type Behind, endedIn, saidOf, UnderWay } from "./under-way.ts";
 
@@ -435,12 +436,20 @@ export class Session implements Visitor {
       this.#guard.ended(ended.id, await saidOf(ended));
       return { decision: "block", reason: "Workstation passes this on." };
     }
-    if (event === "PreCompact")
-      return this.#room.isClear(this.start.room) &&
-        (await this.#guard.holdsUp())
-        ? { decision: "block", reason: "A hook of the person's holds it up." }
-        : {};
+    if (event === "PreCompact") {
+      if (this.#room.isClear(this.start.room) && (await this.#guard.holdsUp()))
+        return {
+          decision: "block",
+          reason: "A hook of the person's holds it up.",
+        };
+      await writeDown(againIn(this.#store, this.saved), this.#log, () =>
+        this.#guard.afterSummary(this.saved.began ?? 0),
+      );
+      return {};
+    }
     if (event === "PostCompact") {
+      // A helper's own summary is not followed by it.
+      await writeDown(againIn(this.#store, this.saved), this.#log);
       this.saved.summary = {
         text: ask.compact_summary ?? "",
         inputs: this.saved.inputs,

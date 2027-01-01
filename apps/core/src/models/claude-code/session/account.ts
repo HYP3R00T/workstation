@@ -43,7 +43,7 @@ export function accountOf(
  * A skill's text is left out: who goes on gets the skills in use whole, beside the account
  * (conversation/runs/after-summary.ts).
  */
-const withoutSkills = (message: Message): Message =>
+export const withoutSkills = (message: Message): Message =>
   message.role !== "user"
     ? message
     : {

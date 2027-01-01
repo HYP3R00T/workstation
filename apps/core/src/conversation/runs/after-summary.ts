@@ -1,7 +1,8 @@
 // What an agent needs again once its older messages became a summary: the skills it follows, the files it worked on, and
 // what still runs. All from what Core has stored, not from the model that wrote the summary. It is one part of the
 // prompt that stands until the next summary, which puts a new one in its place. A handover from a program that sums up
-// by itself is a summary too (change-program.ts), and gets the same.
+// by itself is a summary too (change-program.ts), and gets the same. Such a program is given it in its own session, when
+// it sums up and when a new session of its begins with a short account, without what it brings back itself.
 import { homedir } from "node:os";
 import { isAbsolute, resolve } from "node:path";
 import { skillText } from "../../agent/skills/skills.ts";
@@ -106,6 +107,21 @@ function seenIn(
   return { skills: [...used], steps };
 }
 
+/** Only the skills that the program itself ran in this message, which is from `since` on. */
+const ranItself = (message: Message, since: number): Message[] =>
+  message.role !== "assistant" || message.timestamp < since
+    ? []
+    : [
+        {
+          ...message,
+          content: message.content.filter(
+            (part) =>
+              part.type === "toolCall" &&
+              skillRun(part.name, part.arguments) !== undefined,
+          ),
+        },
+      ];
+
 export class AfterSummary extends HostPart {
   /** What each conversation was given, and for which summary. */
   readonly #given = new Map<number, { head: number; text?: string }>();
@@ -162,14 +178,29 @@ export class AfterSummary extends HostPart {
     return text;
   }
 
+  /**
+   * The same for the session of a program that sums up by itself, whose newest message it still gets whole. The skills
+   * it ran itself from `bringsBack` on come back by themselves; without it none do, as in a new session.
+   */
+  async inSession(
+    conversation: number,
+    about: { cwd: string; window: number; bringsBack?: number },
+  ): Promise<string | undefined> {
+    return this.#make(conversation as ConversationId, {
+      begin: `<${KEY}>`,
+      ...about,
+    });
+  }
+
   async #make(
     conversationId: ConversationId,
     about: {
       begin: string;
-      /** The messages that the model still has. */
-      kept: readonly Message[];
+      /** The messages that the model still has; without them, those that wait for an answer. */
+      kept?: readonly Message[];
       cwd: string | undefined;
       window: number | undefined;
+      bringsBack?: number;
     },
   ): Promise<string | undefined> {
     const id = Number(conversationId);
@@ -183,12 +214,17 @@ export class AfterSummary extends HostPart {
       (await this.host.skills.conversationSkills(id))?.skills ?? []
     ).filter(({ status, fork }) => status === "ok" && fork !== true);
     const entries = await this.#entries(conversationId);
-    const seen = seenIn(
-      entries.flatMap(({ model }) => model?.toReversed() ?? []),
-      usable,
-      pathOf,
-    );
-    const still = new Set(seenIn(about.kept, usable, pathOf).skills);
+    const newest = entries.flatMap(({ model }) => model?.toReversed() ?? []);
+    const seen = seenIn(newest, usable, pathOf);
+    const answered = newest.findIndex(({ role }) => role !== "user");
+    const kept =
+      about.kept ?? newest.slice(0, answered < 0 ? undefined : answered);
+    const { bringsBack } = about;
+    const again =
+      bringsBack === undefined
+        ? []
+        : newest.flatMap((message) => ranItself(message, bringsBack));
+    const still = new Set(seenIn([...kept, ...again], usable, pathOf).skills);
     const texts = await Promise.all(
       seen.skills
         .filter((skill) => !still.has(skill))

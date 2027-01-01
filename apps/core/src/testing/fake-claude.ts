@@ -199,7 +199,7 @@ const transcript = resumed ?? join(home, "sessions", `${session}.jsonl`);
 const settings = once
   ? undefined
   : (JSON.parse(readFileSync(flag("--settings") ?? "", "utf8")) as {
-      hooks: Record<string, { hooks: { url: string }[] }[]>;
+      hooks: Record<string, { hooks: { url: string; command: string }[] }[]>;
     });
 const server = once
   ? undefined
@@ -340,8 +340,7 @@ async function ownTurn(task: string, file: string): Promise<void> {
 }
 
 async function hears(prompt: string, task: string): Promise<void> {
-  const { decision } = await asked("UserPromptSubmit", { prompt });
-  if (decision === "block") {
+  if ((await asked("UserPromptSubmit", { prompt })).decision === "block") {
     print({ type: "result", is_error: false, num_turns: 0, result: "" });
     // It never took it in, so it asks after it when the session goes on.
     writeFileSync(`${transcript}.unfinished`, task);
@@ -535,7 +534,8 @@ async function answer(content: unknown): Promise<void> {
     const result = "API Error: 529 Overloaded";
     return void print({ type: "result", is_error: true, result, usage: {} });
   }
-  if (said.includes("SUMS UP")) await sumsUp(asked);
+  if (said.includes("SUMS UP"))
+    keep("after-summary", await sumsUp(asked, settings?.hooks));
   if (!once && said.includes("SPENT")) {
     const result = "You've hit your session limit · resets 3pm";
     print({ type: "result", is_error: true, result, usage: {} });
