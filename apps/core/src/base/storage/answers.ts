@@ -172,6 +172,17 @@ export class Answers {
     }));
   }
 
+  /** What each project's answers have spent since then, in tokens. */
+  spentSince(at: number): Record<string, number> {
+    const rows = this.#db
+      .prepare(
+        `SELECT project, SUM(tokens) AS tokens FROM answers
+         WHERE at >= ? AND project IS NOT NULL GROUP BY project`,
+      )
+      .all(at) as { project: string; tokens: number }[];
+    return Object.fromEntries(rows.map((row) => [row.project, row.tokens]));
+  }
+
   /** Which project each conversation is in. One that is no longer named keeps the last it had, and is marked deleted. */
   know(all: readonly KnownConversation[]): void {
     this.#try(() => {

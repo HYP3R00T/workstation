@@ -116,6 +116,17 @@ test("each answer leaves a row, which outlives its conversation and holds none o
     assert.deepEqual(row.tools, { read: { calls: 1, failed: 1 } });
     assert.equal(row.steps, 2);
     assert.ok(row.spent.totalTokens > 0);
+    const spentSince = async (at: number) =>
+      (
+        await s.request<{ tokens: Record<string, number> }>(
+          "GET",
+          `/api/usage/projects?since=${at}`,
+        )
+      ).body.tokens;
+    assert.deepEqual(await spentSince(row.at), {
+      [project.id]: row.spent.totalTokens,
+    });
+    assert.deepEqual(await spentSince(row.at + 1), {});
     assert.ok((row.ms ?? 0) >= 0 && (row.entries?.[0] ?? 0) > 0);
     assert.equal(row.helpers, undefined);
     assert.doesNotMatch(JSON.stringify(rows(s)), /zebra/);

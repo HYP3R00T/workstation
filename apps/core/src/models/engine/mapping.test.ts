@@ -21,6 +21,7 @@ test("an answer keeps its blocks in order, and only a card's arguments go out wh
       stopReason: "toolUse",
       provider: "somewhere",
       model: "small",
+      usage: { totalTokens: 1200 },
       content: [
         { type: "thinking", thinking: "Hm." },
         { type: "text", text: "Here." },
@@ -37,6 +38,7 @@ test("an answer keeps its blocks in order, and only a card's arguments go out wh
   assert.ok(JSON.stringify(item).length < long.length);
   assert.equal(item.stopReason, "toolUse");
   assert.deepEqual(item.model, { provider: "somewhere", modelId: "small" });
+  assert.partialDeepStrictEqual(item, { tokens: 1200 });
 });
 
 test("a tool's result comes without the remarks that are shown apart", () => {
