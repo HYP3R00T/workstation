@@ -1,19 +1,22 @@
 // The sums of the Activity page: which answers a filter lets through, and what they come to in all, over time and by
 // group. Nothing here reads a file or the workspace.
 import type {
+  WorkAnswer,
   WorkAsker,
   WorkChoice,
   WorkFilter,
   WorkGroup,
+  WorkGrouping,
   WorkPage,
   WorkPeriod,
 } from "@workstation/protocol";
+import { given } from "../../base/shared/given.ts";
 
 /** An answer as it is counted, or what one day spent from before answers were written down. */
 export type Piece = {
   at: number;
-  /** Tokens by model; "" for one that is not known. */
-  models: Record<string, number>;
+  /** By model and account; "" for one that is not known. */
+  parts: WorkAnswer["ran"];
   tokens: number;
   /** Absent for an earlier day. */
   answer?: {
@@ -28,10 +31,10 @@ export type Piece = {
   };
 };
 
-type Field = "project" | "model" | "by";
+type Field = "project" | "model" | "account" | "by";
 
 export const NO_PROJECT = "none";
-const EARLIER = "earlier";
+export const EARLIER = "earlier";
 /** A usual day is told from no fewer days than these, and no more. */
 const USUAL = { least: 3, most: 7 };
 /** All time is drawn by weeks once it has more days than this. */
@@ -86,7 +89,7 @@ export function counts(
   without?: Field,
 ): number | undefined {
   const { answer } = piece;
-  const { project, model, by, failed } = filter;
+  const { project, model, account, by, failed } = filter;
   if (answer === undefined) {
     if (
       asksMore(
@@ -106,22 +109,64 @@ export function counts(
     if (without !== "by" && by !== undefined && answer.by !== by)
       return undefined;
   }
-  if (without === "model" || model === undefined) return piece.tokens;
-  return piece.models[model];
+  const chosen = {
+    model: without === "model" ? undefined : model,
+    account: without === "account" ? undefined : account,
+  };
+  if (chosen.model === undefined && chosen.account === undefined)
+    return piece.tokens;
+  const parts = partsOf(piece, chosen);
+  return parts.length === 0 ? undefined : spentOn(parts);
+}
+
+const spentOn = (parts: Piece["parts"]): number =>
+  parts.reduce((sum, { tokens }) => sum + tokens, 0);
+
+/** What of a piece ran on the model and the account asked for. */
+export const partsOf = (
+  { parts }: Piece,
+  {
+    model,
+    account,
+  }: { model?: string | undefined; account?: string | undefined },
+): Piece["parts"] =>
+  parts.filter(
+    (part) =>
+      (model === undefined || part.model === model) &&
+      (account === undefined || part.account === account),
+  );
+
+/** One choice for each of a name, with what was spent on all of them. */
+export function summed(choices: readonly WorkChoice[]): WorkChoice[] {
+  const found = new Map<string, WorkChoice>();
+  for (const choice of choices) {
+    const had = found.get(choice.key);
+    if (had === undefined) found.set(choice.key, { ...choice });
+    else {
+      // The newest piece comes first, and has the newest name.
+      if (choice.name !== undefined) had.name ??= choice.name;
+      had.tokens += choice.tokens;
+    }
+  }
+  return [...found.values()].sort((a, b) => b.tokens - a.tokens);
 }
 
 /** The groups a piece is in, and what of it counts there. */
 export function groupsOf(
   piece: Piece,
-  { group, model }: WorkFilter,
+  filter: WorkFilter,
   tokens: number,
 ): WorkChoice[] {
   const { answer } = piece;
+  const { group } = filter;
   if (group === "day") return [{ key: String(dayStart(piece.at)), tokens }];
-  if (group === "model")
-    return Object.entries(piece.models)
-      .filter(([key]) => model === undefined || key === model)
-      .map(([key, part]) => ({ key, tokens: part }));
+  if (group === "model" || group === "account")
+    return summed(
+      partsOf(piece, filter).map((part) => ({
+        key: part[group],
+        tokens: part.tokens,
+      })),
+    );
   if (answer === undefined) return [{ key: EARLIER, tokens }];
   if (group === "by") return [{ key: answer.by ?? "", tokens }];
   if (group === "project")
@@ -151,35 +196,28 @@ function choicesOf(
   filter: WorkFilter,
   field: Field,
 ): WorkChoice[] {
-  const found = new Map<string, WorkChoice>();
-  for (const piece of pieces) {
-    // An earlier day has a model alone.
-    if (piece.answer === undefined && field !== "model") continue;
-    const tokens = counts(piece, filter, field);
-    if (tokens === undefined) continue;
-    for (const { key, name, tokens: part } of groupsOf(
-      piece,
-      // The model chosen holds for the other fields, and not for the list of models.
-      {
-        ...filter,
-        group: field,
-        ...(field === "model" ? { model: undefined } : {}),
-      },
-      tokens,
-    )) {
-      if (key === "") continue;
-      const had = found.get(key);
-      if (had === undefined)
-        found.set(key, {
-          key,
-          ...(name === undefined ? {} : { name }),
-          tokens: part,
-        });
-      else had.tokens += part;
-    }
-  }
-  return [...found.values()].sort((a, b) => b.tokens - a.tokens);
+  return summed(
+    pieces.flatMap((piece) => {
+      // An earlier day has a model alone.
+      if (
+        piece.answer === undefined &&
+        field !== "model" &&
+        field !== "account"
+      )
+        return [];
+      const tokens = counts(piece, filter, field);
+      if (tokens === undefined) return [];
+      // What is chosen holds for the other lists, and not for its own.
+      const of = { ...filter, group: field };
+      if (field === "model" || field === "account") of[field] = undefined;
+      return groupsOf(piece, of, tokens).filter(({ key }) => key !== "");
+    }),
+  );
 }
+
+/** What the line is coloured by: conversations and days are too many, and take their project's. */
+const layerOf = (group: WorkGrouping): WorkGrouping =>
+  group === "conversation" || group === "day" ? "project" : group;
 
 /** The stretches the line is drawn over. None begins before tokens are known. */
 function stretches(
@@ -193,7 +231,7 @@ function stretches(
     for (let at = from; at <= now; ) {
       const next = new Date(at);
       next.setHours(next.getHours() + 1);
-      line.push({ at, to: next.getTime(), tokens: 0 });
+      line.push({ at, to: next.getTime(), tokens: 0, parts: [] });
       at = next.getTime();
     }
     return { line, step: "hour" };
@@ -202,7 +240,7 @@ function stretches(
   // Counted back from today, so that the last week is a whole one.
   for (let to = end; to > from; ) {
     const at = Math.max(from, dayStart(to - 1, weeks ? -6 : 0));
-    line.unshift({ at, to, tokens: 0 });
+    line.unshift({ at, to, tokens: 0, parts: [] });
     to = at;
   }
   return { line, step: weeks ? "week" : "day" };
@@ -268,11 +306,24 @@ export function pageOf(
     Math.max(from, dayStart(first)),
     now,
   );
+  const layered = { ...filter, group: layerOf(filter.group) };
+  const layers: WorkChoice[] = [];
   for (const piece of period) {
     const slot = line.findLast(({ at }) => at <= piece.at);
-    if (slot !== undefined) slot.tokens += counts(piece, filter) ?? 0;
+    const tokens = counts(piece, filter);
+    if (slot === undefined || tokens === undefined) continue;
+    slot.tokens += tokens;
+    const parts = groupsOf(piece, layered, tokens);
+    for (const one of parts) {
+      slot.parts.push(one);
+      layers.push(one);
+    }
   }
+  // The same few for each stretch, whose names are in the layers.
+  for (const slot of line)
+    slot.parts = summed(slot.parts.map(({ key, tokens }) => ({ key, tokens })));
   const groups = new Map<string, WorkGroup>();
+  const projects = new Map<string, WorkChoice[]>();
   const total = { tokens: 0, answers: 0, failed: 0 };
   for (const piece of part) {
     const tokens = counts(piece, filter);
@@ -297,6 +348,14 @@ export function pageOf(
       group.answers += answers;
       group.failed += failed;
       groups.set(key, group);
+      if (
+        (filter.group === "day" || filter.group === "conversation") &&
+        piece.answer !== undefined
+      )
+        projects.set(key, [
+          ...(projects.get(key) ?? []),
+          ...groupsOf(piece, layered, tokens),
+        ]);
     }
   }
   const sorted = [...groups.values()].sort((a, b) =>
@@ -312,24 +371,35 @@ export function pageOf(
       : {}),
     ...(before === undefined ? {} : { before }),
     line,
+    layers: summed(layers),
     step,
     choices: {
       project: choicesOf(part, filter, "project"),
       model: choicesOf(part, filter, "model"),
+      account: choicesOf(part, filter, "account"),
       by: choicesOf(part, filter, "by"),
     },
-    groups: sorted.slice(0, filter.count),
+    groups: sorted.slice(0, filter.count).map((group) => {
+      const within = projects.get(group.key);
+      return within === undefined
+        ? group
+        : {
+            ...group,
+            projects: summed(within)
+              .slice(0, 3)
+              .map(({ key, name }) => ({ key, ...given({ name }) })),
+          };
+    }),
     more: sorted.length > filter.count,
   };
 }
 
-/** Whether an answer is in the filter, and in the group asked for. */
-export function isIn(piece: Piece, filter: WorkFilter): boolean {
+/** What of a piece is in the filter and in the group asked for; undefined when none of it is. */
+export function spentIn(piece: Piece, filter: WorkFilter): number | undefined {
   const tokens = counts(piece, filter);
-  return (
-    tokens !== undefined &&
-    within(filter, piece.at) &&
-    (filter.key === undefined ||
-      groupsOf(piece, filter, tokens).some(({ key }) => key === filter.key))
-  );
+  if (tokens === undefined || !within(filter, piece.at)) return undefined;
+  return filter.key === undefined
+    ? tokens
+    : groupsOf(piece, filter, tokens).find(({ key }) => key === filter.key)
+        ?.tokens;
 }

@@ -33,7 +33,12 @@ type Event = {
 type Part = AssistantMessage["content"][number];
 type Call = { id: string; tool: string; json: string };
 
-export const emptyAnswer = (model: Model<Api>): AssistantMessage => ({
+/** An answer also says which of the accounts gave it, for what each one spent (conversation/usage/ran-on.ts). */
+export const emptyAnswer = (
+  model: Model<Api>,
+  account?: string,
+): AssistantMessage & { account?: string } => ({
+  ...(account === undefined ? {} : { account }),
   role: "assistant",
   content: [],
   api: model.api,
@@ -109,7 +114,7 @@ export function follow(
   out: AssistantMessageEventStream,
   done: (reason: AssistantMessage["stopReason"]) => void,
 ): { stop(): void } {
-  const answer = emptyAnswer(model);
+  const answer = emptyAnswer(model, session.start.account);
   const { usage } = answer;
   /** The answer's parts by their place in the message under way, and the calls being written. */
   let parts = new Map<number, number>();

@@ -25,6 +25,7 @@ export function usageRoutes({ on, options }: Api): void {
   on("GET", "/api/work/answers/:id", (c, id) =>
     conversation.workDone.steps(Number(id) || 0, c.count("count", 1000)),
   );
+  on("GET", "/api/work/inside", (c) => conversation.workDone.inside(filter(c)));
   on("GET", "/api/work/apart", (c) => conversation.workDone.apart(filter(c)));
   on("GET", "/api/work/live", () => conversation.workDone.live());
   on("GET", "/api/usage", () => conversation.usage.usage());

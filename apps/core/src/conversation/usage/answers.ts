@@ -1,6 +1,6 @@
 // Writes down each answer as a row of numbers and names (base/storage/answers.ts), and counts what Claude Code's helpers spent
 // in it. All of it happens after the answer has ended, but for noting which instructions it starts with.
-import type { Usage } from "@workstation/protocol";
+import type { MessageSource, Usage } from "@workstation/protocol";
 import { AGENT_TOOL } from "../../agent/tools/agent/tool.ts";
 import { given } from "../../base/shared/given.ts";
 import type { AnswerPart, AnswerRow } from "../../base/storage/answers.ts";
@@ -22,6 +22,7 @@ import {
 import { notesPath } from "../changes/history.ts";
 import { context, HostPart } from "../host/part.ts";
 import { projectOf, type StoredConversation } from "../workspace/workspace.ts";
+import { ranOn } from "./ran-on.ts";
 import { askedBy } from "./spending.ts";
 
 /** Core sees a moment late that an answer began. */
@@ -238,8 +239,9 @@ export class Answers extends HostPart {
       stored ?? (await this.#listedAbove(parent)),
     );
     const from = (since ?? at) - SLACK_MS;
-    const { entries, asked } = await this.#read(id, from);
-    const did = didIn(entries, from, this.#seen.get(id));
+    const { entries, source } = await this.#read(id, from);
+    const seen = this.#seen.get(id);
+    const did = didIn(entries, from, seen);
     if (did.entries !== undefined) this.#seen.set(id, did.entries[1]);
     const spent = subtractUsage(now.total, before.total);
     // Nothing was asked of a model.
@@ -278,13 +280,15 @@ export class Answers extends HostPart {
             : "failed",
       spent,
       models,
+      accounts: ranOn(models, entries, from, seen),
       ...did,
       ...given({
         ms: since === undefined ? undefined : at - since,
         project: project?.id,
         projectName: project?.name,
         parent,
-        asked,
+        asked: source?.kind,
+        schedule: source?.kind === "schedule" ? source.id : undefined,
         agent: stored?.agent,
         model:
           config?.model === undefined
@@ -306,7 +310,7 @@ export class Answers extends HostPart {
   async #read(
     id: number,
     since: number,
-  ): Promise<{ entries: EntryRecord[]; asked: string | undefined }> {
+  ): Promise<{ entries: EntryRecord[]; source: MessageSource | undefined }> {
     return this.env.harness.commit(async (tx) => {
       const query = {
         conversationId: id as ConversationId,
@@ -324,7 +328,7 @@ export class Answers extends HostPart {
           page.next === undefined ||
           pages >= MOST_PAGES
         )
-          return { entries, asked: source?.kind };
+          return { entries, source };
         page = await tx.scanEntries(query, PAGE, page.next);
       }
     }, context);

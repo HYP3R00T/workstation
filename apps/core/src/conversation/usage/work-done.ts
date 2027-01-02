@@ -1,35 +1,39 @@
 // What the Activity page shows of finished work. Answers are rows of numbers (base/storage/answers.ts), and stay so: their
 // titles and last words come from the workspace and the activity log, and what they ran from the record.
-import type {
-  ActivityEvent,
-  LiveWork,
-  UsageDay,
-  WorkAnswer,
-  WorkAnswers,
-  WorkApart,
-  WorkAsker,
-  WorkFilter,
-  WorkPage,
-  WorkSteps,
+import {
+  type ActivityEvent,
+  claudeAccountKey,
+  type LiveWork,
+  type UsageDay,
+  type WorkAnswer,
+  type WorkAnswers,
+  type WorkApart,
+  type WorkAsker,
+  type WorkFilter,
+  type WorkInside,
+  type WorkPage,
+  type WorkSteps,
 } from "@workstation/protocol";
 import { ANCHOR_TASK } from "../../agent/tools/agent/tasks.ts";
 import { given } from "../../base/shared/given.ts";
 import { WorkspaceError } from "../../base/shared/workspace-error.ts";
-import type { AnswerLine } from "../../base/storage/answers.ts";
+import { type AnswerLine, accountless } from "../../base/storage/answers.ts";
 import { BESIDE } from "../../base/storage/run-record.ts";
+import { CLAUDE_CODE } from "../../models/claude-code/models.ts";
 import type { ConversationId } from "../../models/engine/durable.ts";
 import { context, HostPart } from "../host/part.ts";
 import { projectOf, titleOf } from "../workspace/workspace.ts";
 import { askedBy } from "./spending.ts";
+import { type Answered, insideOf } from "./work-inside.ts";
 import {
   beginOf,
   dayStart,
-  isIn,
   type Known,
   NO_PROJECT,
   type Piece,
   pageOf,
   readFrom,
+  spentIn,
 } from "./work-sums.ts";
 
 /** How far the log's time of an answer may be after its row's. */
@@ -41,11 +45,7 @@ const MOST_PARENTS = 5;
 const DAYS = 366;
 
 /** An answer with its words, as far as they are kept. */
-type Done = Piece & {
-  answer: NonNullable<Piece["answer"]>;
-  line: AnswerLine;
-  text: string | undefined;
-};
+type Done = Answered & { line: AnswerLine };
 
 const ASKERS: Record<string, WorkAsker> = {
   owner: "you",
@@ -75,19 +75,37 @@ export class WorkDone extends HostPart {
   }
 
   async answers(filter: WorkFilter, now = Date.now()): Promise<WorkAnswers> {
-    const { done, known } = await this.#read(filter, now);
-    const from = beginOf(
-      filter.period,
-      now,
-      Math.min(known.tokens, known.answers),
-    );
-    const found = done.filter(
-      (item) =>
-        (filter.period === "all" || item.at >= from) && isIn(item, filter),
-    );
+    const { done } = await this.#period(filter, now);
+    const found = done.filter((item) => spentIn(item, filter) !== undefined);
     return {
       answers: found.slice(0, filter.count).map((item) => this.#shown(item)),
       more: found.length > filter.count,
+    };
+  }
+
+  /** What the group with `key` is made of. */
+  async inside(filter: WorkFilter, now = Date.now()): Promise<WorkInside> {
+    const { done, days } = await this.#period(filter, now);
+    return insideOf(
+      done,
+      days,
+      filter,
+      (id) => this.store.find(id) !== undefined,
+    );
+  }
+
+  /** What is in the period, without what came before it. */
+  async #period(filter: WorkFilter, now: number) {
+    const { pieces, done, known } = await this.#read(filter, now);
+    const from =
+      filter.period === "all"
+        ? 0
+        : beginOf(filter.period, now, Math.min(known.tokens, known.answers));
+    return {
+      done: done.filter(({ at }) => at >= from),
+      days: pieces.filter(
+        ({ at, answer }) => answer === undefined && at >= from,
+      ),
     };
   }
 
@@ -110,7 +128,11 @@ export class WorkDone extends HostPart {
   /** What ran outside every finished answer. Who asked and which model is not known of it. */
   apart(filter: WorkFilter, now = Date.now()): WorkApart {
     const { project, by, count } = filter;
-    if (filter.model !== undefined || (by !== undefined && by !== "you"))
+    if (
+      filter.model !== undefined ||
+      filter.account !== undefined ||
+      (by !== undefined && by !== "you")
+    )
       return { lines: [], more: false };
     const from = filter.from ?? beginOf(filter.period, now, 0);
     const to = filter.to ?? Number.MAX_SAFE_INTEGER;
@@ -161,6 +183,7 @@ export class WorkDone extends HostPart {
         const own = runs.busy.has(id);
         const spent =
           own && answerLog.saw(id) ? await answerLog.spentBy(id) : undefined;
+        const model = spent?.models.length === 1 ? spent.models[0] : undefined;
         // A free conversation has only what it left running. An agent's own task is as old as the agent, not its work.
         const left = runs.tasks.filter(
           (task) => task.conversationId === id && task.kind !== ANCHOR_TASK,
@@ -170,7 +193,9 @@ export class WorkDone extends HostPart {
           given({
             by: await this.#askerNow(id, began),
             tokens: spent?.tokens || undefined,
-            model: spent?.models.length === 1 ? spent.models[0] : undefined,
+            model,
+            account:
+              model === undefined ? undefined : this.#accountNow(id, model),
             since: own
               ? answerLog.saw(id)
                 ? began
@@ -183,6 +208,14 @@ export class WorkDone extends HostPart {
       }),
     );
     return Object.fromEntries(found);
+  }
+
+  /** The account that answers in a conversation at work, where it is known. */
+  #accountNow(id: number, model: string): string | undefined {
+    const [provider] = model.split("/", 1);
+    if (provider !== CLAUDE_CODE) return provider;
+    const account = this.env.claude?.code.saved.of(id)?.account;
+    return account === undefined ? undefined : claudeAccountKey(account);
   }
 
   async #askerNow(
@@ -249,7 +282,7 @@ export class WorkDone extends HostPart {
           tools: {},
           project: project?.id ?? known?.project,
           projectName: project?.name ?? known?.projectName,
-          models: model === undefined ? {} : { [model]: tokens },
+          parts: model === undefined ? [] : [accountless(model, tokens)],
           ...(ms === undefined ? {} : { ms }),
         },
       ];
@@ -315,7 +348,7 @@ export class WorkDone extends HostPart {
     );
     const names = new Map(state.projects.map(({ id, name }) => [id, name]));
     return lines.map((line) => {
-      const { id, at, ms = 0, conversation, project } = line;
+      const { id, at, ms = 0, conversation, project, parts, tokens } = line;
       const begun = at - ms - BESIDE;
       const event = said
         .get(conversation)
@@ -342,7 +375,8 @@ export class WorkDone extends HostPart {
           : (names.get(project) ?? line.projectName);
       const text = event?.text ?? line.failure?.replaceAll("_", " ");
       return {
-        ...{ at, line, text, models: line.models, tokens: line.tokens },
+        ...{ at, line, text, parts, tokens },
+        ...{ ms: line.ms, outcome: line.outcome, schedule: line.schedule },
         answer: {
           ...{ conversation: shown, title, project, projectName },
           by: this.#asker(line.asked, this.#starter(conversation, line.parent)),
@@ -359,14 +393,14 @@ export class WorkDone extends HostPart {
     });
   }
 
-  #shown({ line, answer, text, tokens, models }: Done): WorkAnswer {
+  #shown({ line, answer, text, tokens, parts }: Done): WorkAnswer {
     const { id, at, ms, outcome, role, tools } = line;
     const { conversation, title, project, projectName, by } = answer;
     const all = Object.values(tools);
     return {
       ...{ id, at, outcome, tokens, conversationId: conversation },
       open: this.store.find(conversation) !== undefined,
-      models: Object.keys(models),
+      ran: parts,
       steps: all.reduce((sum, { calls }) => sum + calls, 0),
       failedSteps: all.reduce((sum, { failed }) => sum + failed, 0),
       ...given({
@@ -391,23 +425,25 @@ function earlier(day: UsageDay, done: readonly Done[]): Piece {
   const at = startOf(day);
   const next = dayStart(at, 1);
   const left: Record<string, number> = {};
-  for (const [model, usage] of Object.entries(day.models ?? {}))
-    left[model] = usage.totalTokens;
+  for (const [model, usage] of Object.entries(day.models ?? {})) {
+    const key = accountless(model, 0).model;
+    left[key] = (left[key] ?? 0) + usage.totalTokens;
+  }
   const named = Object.values(left).reduce((sum, tokens) => sum + tokens, 0);
   left[""] = Math.max(0, (day.tokens ?? 0) - named);
   for (const piece of done) {
     if (piece.at < at || piece.at >= next) continue;
-    for (const [model, tokens] of Object.entries(piece.models)) {
+    for (const { model, tokens } of piece.parts) {
       const from = (left[model] ?? 0) > 0 ? model : "";
       left[from] = Math.max(0, (left[from] ?? 0) - tokens);
     }
   }
-  const models = Object.fromEntries(
-    Object.entries(left).filter(([, tokens]) => tokens > 0),
-  );
+  const parts = Object.entries(left)
+    .filter(([, tokens]) => tokens > 0)
+    .map(([model, tokens]) => accountless(model, tokens));
   return {
     at,
-    models,
-    tokens: Object.values(models).reduce((sum, tokens) => sum + tokens, 0),
+    parts,
+    tokens: parts.reduce((sum, { tokens }) => sum + tokens, 0),
   };
 }

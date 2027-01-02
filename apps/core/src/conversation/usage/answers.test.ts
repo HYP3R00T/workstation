@@ -271,6 +271,16 @@ test("what Claude Code's helpers spent counts once, by model, and the day that b
     assert.ok(cost > 0);
     assert.equal(row.models[haiku]?.totalTokens, 1320);
     assert.ok(row.spent.totalTokens > 1320);
+    // Whose plan paid is known of all of it: the owner's first account has no id.
+    assert.deepEqual(
+      row.accounts,
+      Object.fromEntries(
+        Object.entries(row.models).map(([model, { totalTokens }]) => [
+          model,
+          { "claude-code#": totalTokens },
+        ]),
+      ),
+    );
     // Not again with the next answer.
     assert.equal((await ask(s, made.id, "hello")).helpers, undefined);
     const usage = await s.request<UsageSummary>("GET", "/api/usage");

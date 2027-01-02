@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { WorkFilter } from "@workstation/protocol";
 import { test } from "vitest";
-import { dayStart, isIn, type Piece, pageOf } from "./work-sums.ts";
+import { insideOf } from "./work-inside.ts";
+import { dayStart, type Piece, pageOf, spentIn } from "./work-sums.ts";
 
 const NOW = new Date(2027, 0, 20, 12).getTime();
 const HOUR = 60 * 60_000;
@@ -15,11 +16,15 @@ const done = (
   tokens: number,
   more: Partial<NonNullable<Piece["answer"]>> = {},
   models: Record<string, number> = { "a/big": tokens },
-): Piece => ({
-  ...{ at, tokens, models },
+  account = "a",
+) => ({
+  ...{ at, tokens },
+  parts: Object.entries(models).map(([model, spent]) => ({
+    ...{ model, account, tokens: spent },
+  })),
   answer: {
     ...{ conversation: 1, title: "Water", project: "g", projectName: "Garden" },
-    ...{ by: "you", failed: false, found: true },
+    ...{ by: "you" as const, failed: false, found: true },
     ...more,
   },
 });
@@ -82,10 +87,13 @@ test("every filter holds for the total, the line and the groups, and each menu l
   assert.equal(day.tokens, 50);
   assert.equal(day.line.at(-1)?.tokens, 100);
   assert.equal(
-    isIn(pieces[0] as Piece, filter({ group: "day", key: `${dayStart(NOW)}` })),
-    true,
+    spentIn(
+      pieces[0] as Piece,
+      filter({ group: "day", key: `${dayStart(NOW)}` }),
+    ),
+    100,
   );
-  assert.equal(isIn(pieces[1] as Piece, filter({ key: "g" })), false);
+  assert.equal(spentIn(pieces[1] as Piece, filter({ key: "g" })), undefined);
 });
 
 test("the time before is compared only where all of it is known, and as far into the day as now", () => {
@@ -112,7 +120,10 @@ test("the time before is compared only where all of it is known, and as far into
 test("days from before answers were kept count by day and model alone, and the page says since when", () => {
   const pieces: Piece[] = [
     done(ago(0), 10),
-    { at: dayStart(NOW, -3), tokens: 90, models: { "a/big": 90 } },
+    {
+      ...{ at: dayStart(NOW, -3), tokens: 90 },
+      parts: [{ model: "a/big", account: "a?", tokens: 90 }],
+    },
   ];
   const known = { tokens: dayStart(NOW, -4), answers: ago(2) };
   const all = pageOf(pieces, filter(), known, NOW);
@@ -149,4 +160,113 @@ test("today goes by hours up to now, and a long time by whole weeks back from to
   assert.equal(all.line.length, 15);
   assert.equal(all.line.at(-1)?.at, dayStart(NOW, -6));
   assert.equal(all.line[0]?.at, since);
+});
+
+/** Two accounts that took turns in one answer, one alone, and a day from before accounts were known. */
+const shared = () => [
+  {
+    ...done(ago(0), 100),
+    parts: [
+      { model: "a/big", account: "a", tokens: 60 },
+      { model: "a/big", account: "a~2", tokens: 30 },
+      { model: "a/big", account: "a?", tokens: 10 },
+    ],
+  },
+  done(
+    ago(1),
+    50,
+    { project: undefined, projectName: undefined },
+    undefined,
+    "a~2",
+  ),
+];
+
+test("an account has what was spent on it, as a filter, a group and a layer of the line", () => {
+  const all = pageOf(shared(), filter({ group: "account" }), LONG, NOW);
+  assert.deepEqual(
+    all.groups.map(({ key, tokens, answers }) => [key, tokens, answers]),
+    [
+      ["a~2", 80, 2],
+      ["a", 60, 1],
+      ["a?", 10, 1],
+    ],
+  );
+  assert.deepEqual(
+    all.layers.map(({ key }) => key),
+    ["a~2", "a", "a?"],
+  );
+  assert.deepEqual(all.line.at(-2)?.parts, [{ key: "a~2", tokens: 50 }]);
+  const second = pageOf(shared(), filter({ account: "a~2" }), LONG, NOW);
+  assert.deepEqual([second.tokens, second.answers], [80, 2]);
+  assert.equal(second.choices.account.length, 3);
+  assert.deepEqual(second.choices.model, [{ key: "a/big", tokens: 80 }]);
+  const days = pageOf(shared(), filter({ group: "day" }), LONG, NOW);
+  assert.deepEqual(days.groups[0]?.projects, [{ key: "g", name: "Garden" }]);
+  assert.deepEqual(
+    days.layers.map(({ key }) => key),
+    ["g", "none"],
+  );
+});
+
+test("each kind of group opens to its own", () => {
+  const answered = [
+    ...shared(),
+    done(ago(2), 30, { by: "schedule", conversation: 2, title: "Backup" }),
+    done(ago(3), 20, { by: "schedule", conversation: 3, failed: true }),
+    done(ago(4), 5, { by: "lead", conversation: 4 }),
+  ].map((piece, index) => ({
+    ...piece,
+    ...{ ms: index === 0 ? undefined : 1000, text: `words ${index}` },
+    outcome: piece.answer.failed ? ("failed" as const) : ("answered" as const),
+    schedule: piece.answer.by === "schedule" ? "nightly" : undefined,
+  }));
+  const early: Piece = {
+    ...{ at: dayStart(NOW, -5), tokens: 7 },
+    parts: [{ model: "a/big", account: "a?", tokens: 7 }],
+  };
+  const open = (group: string, key: string) =>
+    insideOf(answered, [early], filter({ group, key }), (id) => id !== 2);
+  const project = open("project", "g");
+  assert.deepEqual(
+    [project.answers, project.conversations, project.days, project.failed],
+    [4, 4, 4, 1],
+  );
+  assert.deepEqual([project.ms, project.timed], [3000, 3]);
+  const [talks] = project.sections;
+  assert.ok(talks?.kind === "talks");
+  assert.deepEqual(
+    talks.rows.map(({ conversationId, tokens, open }) => [
+      ...[conversationId, tokens, open],
+    ]),
+    [
+      [1, 100, true],
+      [2, 30, false],
+      [3, 20, true],
+      [4, 5, true],
+    ],
+  );
+  const rows = (group: string, key: string) =>
+    open(group, key).sections.map(({ kind, rows }) => [
+      kind,
+      ...rows.map(({ tokens }) => tokens),
+    ]);
+  assert.deepEqual(rows("model", "a/big"), [
+    ["account", 115, 80, 17],
+    ["project", 155, 50, 7],
+  ]);
+  assert.deepEqual(rows("account", "a~2"), [
+    ["model", 80],
+    ["project", 50, 30],
+  ]);
+  // Its runs had a conversation each.
+  const [runs] = open("by", "schedule").sections;
+  assert.ok(runs?.kind === "schedules");
+  assert.deepEqual(
+    runs.rows.map(({ schedule, answers, failed, text }) => [
+      ...[schedule, answers, failed, text],
+    ]),
+    [["nightly", 2, 1, "words 2"]],
+  );
+  assert.deepEqual(rows("by", "lead"), [["talks", 5]]);
+  assert.deepEqual(rows("conversation", "1"), []);
 });

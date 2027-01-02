@@ -253,7 +253,7 @@ export class ClaudeCode {
       transcript.answer !== undefined
     ) {
       // It had finished before it ended: that is the answer, and asking again would only cost.
-      const answer = emptyAnswer(work.model);
+      const answer = emptyAnswer(work.model, saved.account);
       this.#given(saved, work.request);
       sayWhole(work.out, answer, transcript.answer);
       return finish(work.out, answer, "stop");
