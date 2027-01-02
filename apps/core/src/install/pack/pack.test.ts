@@ -131,6 +131,23 @@ test("it has every skill that ships with Workstation", { skip }, () => {
     assert.ok(existsSync(join(made, "skills", name, "SKILL.md")), name);
 });
 
+test("the speech library and its compiled parts are all there", {
+  skip,
+}, () => {
+  const library = join(made, "node_modules/transcribe-cpp/dist/index.js");
+  const said = execFileSync(
+    join(made, "bin/node"),
+    [
+      "--input-type=module",
+      "-e",
+      `import { getAvailableBackends } from ${JSON.stringify(library)};
+console.log(getAvailableBackends().map(({ kind }) => kind).join());`,
+    ],
+    { encoding: "utf8" },
+  );
+  assert.match(said, /cpu/i);
+});
+
 test("it installs from its own files alone and runs", { skip }, async () => {
   // A package leaves the browser version off, unless it is asked for.
   const said = await command("install", "--web");

@@ -1,5 +1,5 @@
-// Dictation in the message box: a click records, another writes down what was said. Nothing is sent by itself. It shows
-// once there is an engine that hears, and the sound goes to that engine only.
+// Dictation in the message box: a click records, another writes down what was said, and so does Enter; Escape drops it.
+// Nothing is sent by itself. The sound goes only to the engine that hears. Without one, the button gets Workstation's own.
 import type { HeardText } from "@workstation/protocol";
 import { cn, Hint, InputGroupButton, Spinner } from "@workstation/ui";
 import { MicIcon, SquareIcon } from "lucide-react";
@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { request } from "@/lib/api.ts";
 import { useMedia } from "@/state/core/media.ts";
 import { useUnderWay } from "@/state/drafts/typed.ts";
+import { GetSpeech } from "./GetSpeech.tsx";
 import { speechOf } from "./wav.ts";
 
 /** What Core takes at once is a little more. */
@@ -19,22 +20,45 @@ export function DictateButton({
   onText: (text: string) => void;
   onProblem: (problem: string | undefined) => void;
 }) {
-  const hears = useMedia()?.using.hears;
+  const { using, builtIn } = useMedia() ?? {};
+  const hears = using?.hears;
   const [state, setState] = useState<"idle" | "recording" | "writing">("idle");
   useUnderWay(state !== "idle");
   const recorder = useRef<MediaRecorder>(undefined);
+  const drop = () => {
+    const now = recorder.current;
+    if (now === undefined) return;
+    recorder.current = undefined;
+    now.onstop = null;
+    now.stop();
+    for (const track of now.stream.getTracks()) track.stop();
+    setState("idle");
+  };
+  const dropNow = useRef(drop);
+  dropNow.current = drop;
   // Leaving the page lets the microphone go, and what was said with it.
-  useEffect(
-    () => () => {
-      const now = recorder.current;
-      if (now === undefined) return;
-      now.onstop = null;
-      for (const track of now.stream.getTracks()) track.stop();
-    },
-    [],
-  );
+  useEffect(() => () => dropNow.current(), []);
+  // Wherever the cursor is: an Enter in the box would send what was typed without what is being said.
+  useEffect(() => {
+    if (state === "idle") return;
+    const onKey = (event: KeyboardEvent) => {
+      const { key } = event;
+      if (event.isComposing) return;
+      // While it is written down there is nothing left to drop.
+      if (key !== "Enter" && (key !== "Escape" || state === "writing")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.repeat) return;
+      if (key === "Enter") recorder.current?.stop();
+      else dropNow.current();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [state]);
   // A browser gives the microphone only to a page from this computer or over https.
-  if (hears === undefined || !navigator.mediaDevices) return null;
+  if (!navigator.mediaDevices) return null;
+  if (hears === undefined)
+    return builtIn === undefined ? null : <GetSpeech speech={builtIn} />;
   const start = async () => {
     onProblem(undefined);
     let stream: MediaStream;
@@ -52,7 +76,9 @@ export function DictateButton({
     const now = new MediaRecorder(stream);
     recorder.current = now;
     now.ondataavailable = ({ data }) => void parts.push(data);
-    const end = setTimeout(() => now.stop(), MOST_MS);
+    const end = setTimeout(() => {
+      if (now.state !== "inactive") now.stop();
+    }, MOST_MS);
     now.onstop = async () => {
       clearTimeout(end);
       recorder.current = undefined;
@@ -77,7 +103,7 @@ export function DictateButton({
   };
   const label =
     state === "recording"
-      ? "Stop and write it down"
+      ? "Write it down (Enter)\nEscape drops it"
       : state === "writing"
         ? "Writing it down"
         : "Dictate";
@@ -89,6 +115,8 @@ export function DictateButton({
           size="icon-xs"
           aria-label={label}
           disabled={state === "writing"}
+          // The cursor stays in the box, so that the next Enter is for the message.
+          onMouseDown={(event) => event.preventDefault()}
           onClick={() =>
             state === "recording" ? recorder.current?.stop() : void start()
           }

@@ -38,6 +38,7 @@ export function HomeComposer({
   const { text } = draft;
   useGivenText(HOME, setText);
   const selection = useSelection();
+  const box = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string>();
@@ -76,6 +77,7 @@ export function HomeComposer({
     <div className="w-full max-w-2xl">
       <div className="rounded-[20px] bg-card/95 p-2.5 ring-1 ring-border/60">
         <textarea
+          ref={box}
           data-focus="chatInput"
           {...KEPT_BOX}
           aria-label={`Message ${name}`}
@@ -149,11 +151,12 @@ export function HomeComposer({
             conversation={coordinator}
           />
           <DictateButton
-            onText={(said) =>
+            onText={(said) => {
               setText((now) =>
                 now === "" || /\s$/.test(now) ? now + said : `${now} ${said}`,
-              )
-            }
+              );
+              box.current?.focus();
+            }}
             onProblem={setProblem}
           />
           <Button

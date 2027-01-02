@@ -8,14 +8,15 @@ How to use it: [Sound and video](../look-up/sound.md). This page is about how it
 
 Pi has no models for sound or video, so Workstation has engines of its own (`apps/core/src/models/media/`). They are for transcripts, dictation, narration and hands-free use.
 
-An **engine** (`models/media/engine.ts`) is one small shape whatever runs it, and everything goes through `models/media/media.ts`, which picks the engine, asks the spending limits, and counts the cost in Usage. There are four kinds:
+An **engine** (`models/media/engine.ts`) is one small shape whatever runs it, and everything goes through `models/media/media.ts`, which picks the engine, asks the spending limits, and counts the cost in Usage. There are five kinds:
 
+- **Workstation's own**, which only hears ([below](#the-built-in-speech-to-text)). It costs nothing, and nothing leaves the computer.
 - **A program on this computer.** The owner gives the line that runs it. To hear, it gets the sound as a file and prints the text; to speak, it reads the text and writes a sound file. It runs inside the fence, and nothing leaves the computer.
 - **An address that speaks OpenAI's audio API**, such as `llama-server` here or a service elsewhere.
 - **ElevenLabs**, whose API is its own. It is the one that also says who spoke and when, and it needs the ID of a voice to speak.
 - **One an add-on brings** ([Studios](studios.md)), for a service or a kind of model Core knows nothing of. It is never used before the owner picks it. Pictures are not among them: those come from the accounts under Models & providers.
 
-No engine or model comes with Workstation, and none is downloaded. With no engine, the tools, the microphone and the button that reads an answer aloud are not there. One engine can do both jobs, and the owner picks which does each.
+No model comes with Workstation, and none is downloaded before the owner says so. With no engine, the tools and the button that reads an answer aloud are not there, and the microphone offers to get the model of the built-in one. One engine can do both jobs, and the owner picks which does each. Until they pick, one of their own goes before the built-in one.
 
 - **Keys** are in the machine folder with the engines, out of reach of agents, and are never shown again. A key is not sent to another address than it was given for.
 - **Cost** is a price per hour of sound that is heard, or per million letters that are spoken. An engine elsewhere whose price is not known is still held at a limit that was reached. What runs here is free.
@@ -23,7 +24,16 @@ No engine or model comes with Workstation, and none is downloaded. With no engin
 - **`speak`** saves a sound file. A long text goes in parts, cut at a sentence, and comes back as one sound.
 - **Studios** have `ctx.models.hear` and `ctx.models.speak`, which count under their name.
 - **`make_video`** makes one clip. The engine says what it would cost before anything starts, a card shows that with the description, and only the owner's own yes starts it. The call then sleeps and looks every few seconds, so a restart of Core loses nothing. Stop stops it at the service where that is possible, and what is paid all the same still counts. When Core ends just as it asks, it does not ask again by itself: a video could be paid twice.
-- **Dictation** records in the browser, turns the sound into a plain WAV there, and puts the text in the message box, where the owner reads it before they send it. The sound is not kept. A browser gives the microphone only to a page from this computer or over https.
+- **Dictation** records in the browser, turns the sound into a plain WAV there, and puts the text in the message box, where the owner reads it before they send it. The sound is not kept. While it records, Enter ends it and Escape drops it, wherever the cursor is, so that an Enter never sends a message without what is being said. A browser gives the microphone only to a page from this computer or over https.
+
+## The built-in speech to text
+
+- **The model** is Parakeet Unified 0.6B by NVIDIA, for English, with punctuation, under the NVIDIA Open Model License. It is one file of 477 MB in the GGUF format, from huggingface.co to `~/.workstation/models/speech`, pinned by size and hash (`models/media/speech.ts`, `base/shared/pinned-files.ts`). The switch in Preferences takes it away again.
+- **The library** is [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) through its npm package `transcribe-cpp`, pinned to one version. Its compiled code for the processor goes into the package of Workstation; the part for graphics cards, 42 MB, is left out (`install/pack/pack.ts`).
+- **A process of its own** (`models/media/speech-process.ts`) holds the model, about 1 GB while it is there. It starts with the first sound and ends five minutes after the last, or with Core. A fault in the library ends that process and not Core.
+- **How quick it is.** On a laptop processor of 2021, with four threads: 11 seconds of speech in 0.6 seconds, or 1.7 when the model is not in memory yet, and 4 minutes in 14 seconds.
+- **Other sound than a plain WAV**, such as an MP3 given to `transcribe`, is made into one with ffmpeg, inside the fence.
+- **Where it runs.** Linux, macOS and Windows on x64, and Linux and macOS on ARM. Elsewhere it is not offered.
 
 ## Video
 

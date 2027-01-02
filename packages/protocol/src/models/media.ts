@@ -14,8 +14,17 @@ const EngineUse = z.object({
   price: z.number().min(0).max(1000).optional(),
 });
 
-/** Where an engine is: a program here, an address that speaks OpenAI's audio API, a service Core knows, or an add-on. */
-export const EngineKind = z.enum(["program", "server", "elevenlabs", "studio"]);
+/**
+ * Where an engine is: a program here, an address that speaks OpenAI's audio API, a service Core knows, an add-on, or
+ * Workstation itself.
+ */
+export const EngineKind = z.enum([
+  "program",
+  "server",
+  "elevenlabs",
+  "studio",
+  "built-in",
+]);
 
 export type EngineKind = z.infer<typeof EngineKind>;
 
@@ -38,6 +47,24 @@ export const MediaEngine = z.object({
 
 export type MediaEngine = z.infer<typeof MediaEngine>;
 
+/** Workstation's own speech to text: a model that is got once, on the owner's word. */
+export const BuiltInSpeech = z.object({
+  /** The model is there. */
+  on: z.boolean(),
+  /** How large the model is. */
+  bytes: z.number(),
+  /** How much of it is there, from 0 to 1, while it is being got. */
+  getting: z.number().optional(),
+  problem: z.string().optional(),
+});
+
+export type BuiltInSpeech = z.infer<typeof BuiltInSpeech>;
+
+/** `PUT /api/media/built-in`: gets the model, or takes it away. */
+export const SetBuiltInSpeech = z.object({ on: z.boolean() });
+
+export type SetBuiltInSpeech = z.infer<typeof SetBuiltInSpeech>;
+
 /** `GET /api/media`: the engines there are, and the one each job goes to. */
 export const MediaInfo = z.object({
   engines: z.array(MediaEngine),
@@ -46,6 +73,8 @@ export const MediaInfo = z.object({
     speaks: z.string().optional(),
     films: z.string().optional(),
   }),
+  /** Absent where it does not run on this kind of computer. */
+  builtIn: BuiltInSpeech.optional(),
 });
 
 export type MediaInfo = z.infer<typeof MediaInfo>;
@@ -53,7 +82,7 @@ export type MediaInfo = z.infer<typeof MediaInfo>;
 /** `PUT /api/media/engines/:id`: adds or changes one. A key left out stays as it is. */
 export const SaveEngine = z.object({
   name: z.string().trim().min(1).max(60),
-  kind: EngineKind.exclude(["studio"]),
+  kind: EngineKind.exclude(["studio", "built-in"]),
   address: z.url({ protocol: /^https?$/ }).optional(),
   key: z.string().trim().max(500).optional(),
   hears: EngineUse.optional(),

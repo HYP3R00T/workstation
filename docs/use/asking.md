@@ -33,7 +33,7 @@ The agents' browser has an empty profile. It is signed in nowhere, unless you si
 
 ## Speak
 
-With an engine for speech set up, the microphone in the message box writes down what you say, and answers can be read aloud. See [Sound and video](../look-up/sound.md).
+The microphone in the message box writes down what you say, in English, on this computer ([Dictate](../look-up/sound.md#dictate)). With an engine for speech set up, answers can be read aloud.
 
 ## Commands in a conversation
 

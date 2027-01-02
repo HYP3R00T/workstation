@@ -1,6 +1,11 @@
 // The engines for sound, and dictation: sound in the body, and what was said back. Reading aloud is the
 // other way round.
-import { SaveEngine, SpeakText, UseEngine } from "@workstation/protocol";
+import {
+  SaveEngine,
+  SetBuiltInSpeech,
+  SpeakText,
+  UseEngine,
+} from "@workstation/protocol";
 import { RequestError } from "../../base/shared/errors.ts";
 import type { Api } from "../router.ts";
 
@@ -12,6 +17,10 @@ export function mediaRoutes({ on, options: { media } }: Api): void {
   on("PUT", "/api/media/using", async (c) => {
     const { job, engine } = await c.body(UseEngine);
     await media.use(job, engine);
+    return media.info();
+  });
+  on("PUT", "/api/media/built-in", async (c) => {
+    await media.setBuiltIn((await c.body(SetBuiltInSpeech)).on);
     return media.info();
   });
   on("PUT", "/api/media/engines/:id", async (c, id) => {

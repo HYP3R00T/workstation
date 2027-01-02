@@ -37,6 +37,7 @@ import {
   serverHears,
   serverSpeaks,
 } from "./server.ts";
+import { BUILT_IN, type Speech } from "./speech.ts";
 
 type Kept = Omit<MediaEngine, "key" | "kind"> & {
   kind: SaveEngine["kind"];
@@ -58,6 +59,8 @@ type Options = {
     model: { provider: string; id: string; cost?: { input: number } },
     by: By,
   ) => Promise<string | undefined>;
+  /** Workstation's own speech to text. */
+  speech?: Speech;
   /** Counts what a use cost. */
   spent: (dollars: number, by: By) => void;
 };
@@ -66,7 +69,8 @@ type Options = {
 const HEAR_MS = 60 * 60_000;
 const SPEAK_MS = 30 * 60_000;
 const NONE: Record<MediaJob, string> = {
-  hears: "Needs an engine for it, added in Preferences, Models & providers",
+  hears:
+    "Needs the speech model or another engine, added in Preferences, Models & providers",
   speaks: "Needs an engine for it, added in Preferences, Models & providers",
   films:
     "Needs an add-on that makes videos, picked in Preferences, Models & providers",
@@ -182,8 +186,18 @@ export class Media {
           films: usedAs(engine.films),
         }),
       });
+    const own = this.#options.speech?.engine();
+    if (own !== undefined)
+      engines.push({
+        id: own.id,
+        name: own.name,
+        kind: "built-in",
+        key: false,
+        hears: {},
+      });
     return {
       engines,
+      ...given({ builtIn: this.#options.speech?.state() }),
       using: given({
         films: this.#chosen("films")?.id,
         hears: this.#chosen("hears")?.id,
@@ -195,6 +209,8 @@ export class Media {
   async save(id: string, { key, address, ...rest }: SaveEngine): Promise<void> {
     if (!/^[a-z0-9][a-z0-9-]{0,40}$/.test(id))
       throw new WorkspaceError(400, "Its id is lowercase letters and digits.");
+    if (id === BUILT_IN)
+      throw new WorkspaceError(400, "That id is Workstation's own.");
     const old = this.#file.engines.find((engine) => engine.id === id);
     const at = address === undefined ? undefined : apiAddress(address);
     // A key is for where it was given: another address does not get it.
@@ -231,6 +247,14 @@ export class Media {
       throw new WorkspaceError(404, `${id} cannot do that.`);
     this.#file.using[job] = id;
     await this.#save();
+  }
+
+  /** Gets the model for the built-in speech to text, or takes it away. */
+  async setBuiltIn(on: boolean): Promise<void> {
+    const { speech } = this.#options;
+    if (speech?.state() === undefined)
+      throw new WorkspaceError(409, "It does not run on this computer.");
+    await speech.set(on);
   }
 
   /** What a studio brings, in place of what it brought before; nothing once it is off. */
@@ -383,8 +407,10 @@ export class Media {
   }
 
   #engines(): Engine[] {
+    const own = this.#options.speech?.engine();
     return [
       ...this.#file.engines.map(engineOf),
+      ...(own === undefined ? [] : [own]),
       ...[...this.#brought.values()].flat(),
     ];
   }

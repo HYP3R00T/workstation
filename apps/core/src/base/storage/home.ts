@@ -65,6 +65,8 @@ export type Home = {
   readonly claudeAccounts: string;
   /** The table for search by meaning, once the owner got it. */
   readonly meaning: string;
+  /** The model for speech to text, once the owner got it. */
+  readonly speech: string;
   /** What each project's and each studio's sandbox keeps, one folder each. */
   readonly sandboxes: string;
   /** Save points of the studios' code. Not in `core/`: git works on them inside the fence. */
@@ -144,6 +146,7 @@ export function resolveHome(
     claudeAccounts: join(root, "claude-accounts"),
     search: join(core, "search.sqlite"),
     meaning: join(root, "models", "meaning"),
+    speech: join(root, "models", "speech"),
     sandboxes: join(root, "sandbox"),
     studioSaves: join(root, "studio-saves"),
     app: join(root, "app"),

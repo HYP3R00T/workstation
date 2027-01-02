@@ -148,6 +148,21 @@ function samplesOf({ data }: Sound) {
   return undefined;
 }
 
+/** The samples of a WAV of 16 kHz with one channel of 16 bits; undefined for anything else. */
+export function speechSamples(sound: Sound): Uint8Array | undefined {
+  const found = samplesOf(sound);
+  if (found === undefined) return undefined;
+  const { format, samples } = found;
+  const at = new DataView(format.buffer, format.byteOffset, format.byteLength);
+  return at.getUint16(8, true) === 1 &&
+    at.getUint16(10, true) === 1 &&
+    at.getUint32(12, true) === 16_000 &&
+    format.length >= 24 &&
+    at.getUint16(22, true) === 16
+    ? samples
+    : undefined;
+}
+
 /** Sounds one after another as one: WAVs of one format, or MP3s, which only follow each other. */
 export function joined(sounds: readonly Sound[]): Sound {
   const [first] = sounds;
