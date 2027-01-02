@@ -38,15 +38,19 @@ export function chooseOptions(
     : call("PATCH", `/api/conversations/${conversation}`, change);
 }
 
+/** What the model menu shows: the providers' state, and the account chosen for the conversation alone. */
+export type Setting = ProviderState & { account?: string | undefined };
+
 /** The providers' state with one conversation's own model, thinking level and provider controls in place of the defaults. */
 export function settingOf(
   state: ProviderState | undefined,
   conversation: ConversationInfo | undefined,
-): ProviderState | undefined {
+): Setting | undefined {
   if (state === undefined || conversation === undefined) return state;
   return {
     ...state,
     model: conversation.model,
+    account: conversation.account,
     thinkingLevel: conversation.thinkingLevel,
     thinkingLevels: conversation.thinkingLevels,
     fast: conversation.fast === true,

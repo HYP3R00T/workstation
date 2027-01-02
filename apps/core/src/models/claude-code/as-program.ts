@@ -16,6 +16,7 @@ export const CLAUDE_PROGRAM: Program = {
   provider: CLAUDE_CODE,
   shown: { leastThinking: "low", ownHelpers: true },
   ...{ finder: "ToolSearch", finds: true, sumsUp: true },
+  ownHabits: true,
   ownStep: OTHER_STEP,
   skillName: ownSkillName,
   skillIn: (tool, { tool: step, input }) => {

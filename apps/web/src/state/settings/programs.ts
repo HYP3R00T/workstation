@@ -42,7 +42,7 @@ export const countsHere = (
   claudeHere: boolean,
 ): boolean => item.runsOn !== "claude-code" || claudeHere;
 
-/** Which Claude account answers: empty for the one the owner's own `claude` has. */
+/** The Claude account in use, empty for the one the owner's own `claude` has: a conversation may have another. */
 export function useClaudeAccount(): {
   account: string;
   setAccount: (id: string) => void;

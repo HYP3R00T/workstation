@@ -305,10 +305,16 @@ function firstSentence(text: string): string {
 }
 
 /** What the agent did, thoughts and messages aside. */
-export const countSteps = (parts: readonly ActivityPart[]): number =>
+const stepsOf = (parts: readonly ActivityPart[]) =>
   parts
     .flatMap((part) => part.steps)
-    .filter(({ kind }) => kind !== "thinking" && kind !== "message").length;
+    .filter(({ kind }) => kind !== "thinking" && kind !== "message");
+
+export const countSteps = (parts: readonly ActivityPart[]): number =>
+  stepsOf(parts).length;
+
+export const countFailed = (parts: readonly ActivityPart[]): number =>
+  stepsOf(parts).filter(({ failed }) => failed).length;
 
 /** How long an answer waited for the owner. */
 export const waitedFor = (parts: readonly ActivityPart[]): number =>

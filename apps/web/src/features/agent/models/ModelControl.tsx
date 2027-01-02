@@ -1,9 +1,9 @@
 // The model and its effort, as one button at the message box's right: the provider's logo, the model's name and the
 // effort in a word. It opens on the providers, each folding its models away; the one in use opens with the menu and
-// shows a short list, with "More models" for the rest. Under a line, only what the model in use supports: its effort
-// steps, which widen with their cost, and the provider's own controls it really has (Fast, Answer length). Connecting
-// providers lives in Preferences.
-import type { ProviderState } from "@workstation/protocol";
+// shows a short list, with "More models" for the rest. Under a line, the accounts where that provider has several, and
+// only what the model in use supports: its effort steps, which widen with their cost, and the provider's own controls it
+// really has (Fast, Answer length). Connecting providers lives in Preferences.
+import { baseProvider, type ProviderState } from "@workstation/protocol";
 import {
   Button,
   ChosenDot,
@@ -18,33 +18,18 @@ import { ChevronDownIcon, ChevronRightIcon, ChevronUpIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { usePreferences } from "@/state/settings/preferences.tsx";
 import { useProgramOf } from "@/state/settings/programs.ts";
-import { type Choice, pickerChoices } from "./ModelPicker.tsx";
+import { AccountRow } from "./AccountRow.tsx";
+import { useAccounts } from "./accounts.ts";
+import { type Choice, grouped, pickerChoices } from "./ModelPicker.tsx";
 import { useModelNames, useProviderModels } from "./model-names.ts";
 import { ModelLogo, ProviderLogo } from "./ProviderLogo.tsx";
 import {
   chooseModel,
   chooseOptions,
   chooseThinking,
+  type Setting,
 } from "./ThinkingPicker.tsx";
 import { thinkingLabel, thinkingShort } from "./thinking.ts";
-
-/** Choices grouped under their provider, in the owner's order. */
-function grouped(
-  choices: Choice[],
-): { id: string; provider: string; choices: Choice[] }[] {
-  const groups: { id: string; provider: string; choices: Choice[] }[] = [];
-  for (const choice of choices) {
-    const group = groups.find((item) => item.provider === choice.providerName);
-    if (group === undefined)
-      groups.push({
-        id: choice.provider,
-        provider: choice.providerName,
-        choices: [choice],
-      });
-    else group.choices.push(choice);
-  }
-  return groups;
-}
 
 /** Each level as a step you click, widening with its cost, with its name under it. */
 function ThinkingScale({
@@ -130,7 +115,7 @@ export function ModelControl({
   conversation,
 }: {
   /** The model and levels to show: the conversation's own, or the defaults for a new one. */
-  state: ProviderState | undefined;
+  state: Setting | undefined;
   /** The conversation to change; none changes the defaults for new conversations. */
   conversation?: number | undefined;
 }) {
@@ -153,6 +138,7 @@ export function ModelControl({
         .map((choice) => [choice.provider, choice.providerName] as const),
     ),
   ]);
+  const accounts = useAccounts(state, conversation, open);
   if (state === undefined)
     return (
       <Button variant="ghost" size="sm" disabled className="rounded-full">
@@ -172,8 +158,9 @@ export function ModelControl({
   const name = current === undefined ? state.model.modelId : nameOf(current);
   const levels = state.thinkingLevels;
   const thinks = levels.some((item) => item !== "off");
+  const account = accounts.find(({ chosen }) => chosen)?.name;
   const shown = level ?? state.thinkingLevel;
-  const groups = grouped(choices);
+  const groups = grouped(choices, state.providers);
   const choose = (provider: string, modelId: string) => {
     if (provider !== state.model.provider || modelId !== state.model.modelId)
       void chooseModel({ provider, modelId }, conversation);
@@ -186,7 +173,7 @@ export function ModelControl({
         setOpen(next);
         if (next) {
           setLevel(undefined);
-          setExpanded(state.model.provider);
+          setExpanded(baseProvider(state.model.provider));
         }
       }}
     >
@@ -195,8 +182,10 @@ export function ModelControl({
           <Button
             variant="ghost"
             size="sm"
-            aria-label={`${name}, ${thinkingLabel(state.thinkingLevel)}`}
-            className="h-7 max-w-72 gap-1.5 rounded-full px-2.5 font-normal text-foreground hover:bg-foreground/10 aria-expanded:bg-foreground/10"
+            aria-label={[name, thinkingLabel(state.thinkingLevel), account]
+              .filter(Boolean)
+              .join(", ")}
+            className="h-7 max-w-80 gap-1.5 rounded-full px-2.5 font-normal text-foreground hover:bg-foreground/10 aria-expanded:bg-foreground/10"
           />
         }
       >
@@ -212,6 +201,11 @@ export function ModelControl({
             {thinkingShort(state.thinkingLevel)}
           </span>
         ) : null}
+        {account === undefined ? null : (
+          <span className="max-w-28 shrink-0 truncate text-muted-foreground">
+            {account}
+          </span>
+        )}
         <ChevronDownIcon className="-mr-0.5 size-3.5 text-muted-foreground" />
       </PopoverTrigger>
       <PopoverContent
@@ -237,6 +231,9 @@ export function ModelControl({
             />
           ))}
         </div>
+        {accounts.length === 0 ? null : (
+          <AccountRow accounts={accounts} modelId={state.model.modelId} />
+        )}
         <ProviderControls state={state} conversation={conversation} />
         {thinks ? (
           <div className="mt-1 flex flex-col gap-2 border-border/60 border-t px-2 pt-2.5 pb-2">
@@ -341,15 +338,18 @@ function ProviderGroup({
   onChoose: (provider: string, modelId: string) => void;
 }) {
   const [more, setMore] = useState(false);
-  const all = useProviderModels(open && more ? id : undefined);
-  const holds = current.provider === id;
+  const holds = baseProvider(current.provider) === id;
+  // The account in use goes on with another model; without one it is the account that model was picked for.
+  const other = holds ? current.provider : (picked[0]?.provider ?? id);
+  const all = useProviderModels(open && more ? other : undefined);
   const inUse = picked.find((choice) => choice.modelId === current.modelId);
   const short = picked.slice(0, SHORT_LIST);
   if (inUse !== undefined && !short.includes(inUse))
     short[short.length - 1] = inUse;
-  const rows: { modelId: string; name: string }[] = more
+  const rows: { provider: string; modelId: string; name: string }[] = more
     ? [
         ...picked.map((choice) => ({
+          provider: holds ? other : choice.provider,
           modelId: choice.modelId,
           name: nameOf(choice),
         })),
@@ -360,11 +360,17 @@ function ProviderGroup({
             b.name.localeCompare(a.name, undefined, { numeric: true }),
           )
           .map((model) => ({
+            provider: other,
             modelId: model.id,
-            name: nameOf({ provider: id, modelId: model.id, name: model.name }),
+            name: nameOf({
+              provider: other,
+              modelId: model.id,
+              name: model.name,
+            }),
           })),
       ]
     : short.map((choice) => ({
+        provider: holds ? other : choice.provider,
         modelId: choice.modelId,
         name: nameOf(choice),
       }));
@@ -408,7 +414,7 @@ function ProviderGroup({
               <button
                 type="button"
                 key={row.modelId}
-                onClick={() => onChoose(id, row.modelId)}
+                onClick={() => onChoose(row.provider, row.modelId)}
                 className={cn(
                   "flex h-7 shrink-0 items-center gap-2 rounded-md pr-2 pl-7.5 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent",
                   chosen

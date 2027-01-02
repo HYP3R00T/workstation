@@ -304,7 +304,7 @@ export function WidgetGrid({
                 : {})}
               className={cn(
                 spot === undefined && "hidden",
-                "absolute rounded-xl outline-none",
+                "absolute rounded-[18px] outline-none",
                 arranging &&
                   "cursor-grab select-none ring-1 ring-border focus-visible:ring-2 focus-visible:ring-ring",
                 drag?.widget === info.id &&

@@ -74,6 +74,8 @@ export const Item = z.discriminatedUnion("kind", [
     error: z.string().optional(),
     /** The model that wrote it. */
     model: ModelRef.optional(),
+    /** What it spent. */
+    tokens: z.number().int().positive().optional(),
     /** Wall-clock bounds of the Durable run that wrote this entry, when recorded. */
     workStartedAt: z.number().optional(),
     workFinishedAt: z.number().optional(),

@@ -15,6 +15,7 @@ import {
 } from "../../../models/engine/durable.ts";
 import { obj, str } from "../../../models/engine/schema.ts";
 import type { ToolGroupEntry } from "../../../models/engine/tool-group.ts";
+import { cardLines, withCard } from "../../tools/card.ts";
 import type { AdminOps } from "../admin/ops.ts";
 import { admin, studioTools, widgetTools } from "../lent.ts";
 import { SECRET_TOOL, secretTool } from "./secret.ts";
@@ -85,8 +86,7 @@ async function abilities(ops: AdminOps, id: number): Promise<Ability[]> {
 const show = ({ kind, name, state, description, card }: Ability): string =>
   [
     `${kind} ${name} (${state}): ${description}`,
-    ...(card?.use === undefined ? [] : [`  Use it for: ${card.use}`]),
-    ...(card?.avoid === undefined ? [] : [`  Not for: ${card.avoid}`]),
+    ...cardLines(card).map((line) => `  ${line}`),
     ...(card?.with === undefined
       ? []
       : [`  Goes well with: ${card.with.join(", ")}`]),
@@ -138,10 +138,18 @@ export const findAbilities = async (
   );
 };
 
+const CARD: AbilityCard = {
+  use: "Not knowing which of several tools, skills or studios fits.",
+  avoid: "A job one of your tools plainly does.",
+  with: [SWITCH_TOOL],
+};
+
 const abilitiesTool = defineTool({
   name: ABILITIES_TOOL,
-  description:
+  description: withCard(
     "Find what there is for a job, on or off: tools, MCP servers' tools, skills, agent profiles, widgets and studios, with when to use each and when not. A tool you have but were not sent, which the instructions only name, is loaded with it and is yours from your next step. switch_ability asks the person to switch on what is off.",
+    CARD,
+  ),
   parameters: obj({
     query: str({
       description: "The job in a few words, or a name.",
@@ -199,11 +207,7 @@ export function abilitiesGroup(): ToolGroupEntry {
         description:
           "Search tools, skills, agents, widgets and studios. Off, every tool is sent in full.",
         enabledByDefault: true,
-        card: {
-          use: "Not knowing which of several tools, skills or studios fits.",
-          avoid: "A job one of your tools plainly does.",
-          with: [SWITCH_TOOL],
-        },
+        card: CARD,
       },
       {
         name: SWITCH_TOOL,

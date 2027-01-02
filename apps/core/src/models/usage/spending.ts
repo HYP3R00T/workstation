@@ -33,6 +33,8 @@ type Asked = {
   provider: string;
   id: string;
   cost?: { input?: number; output?: number };
+  /** The account chosen for the work alone, where the provider has several. */
+  account?: string | undefined;
 };
 type Cost = { cost: { total: number } };
 type Stored = {

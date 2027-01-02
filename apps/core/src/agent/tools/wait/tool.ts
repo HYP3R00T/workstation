@@ -2,6 +2,7 @@
 // waiting after Core restarts. Whatever it waits for, a message to the conversation ends it: nobody talks to a sleeper.
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
+import type { AbilityCard } from "@workstation/protocol";
 import type { JsonValue } from "../../../models/engine/chord-json.ts";
 import {
   defineExtension,
@@ -11,6 +12,7 @@ import {
 } from "../../../models/engine/durable.ts";
 import { num, obj, opt, str } from "../../../models/engine/schema.ts";
 import type { ToolGroupEntry } from "../../../models/engine/tool-group.ts";
+import { withCard } from "../card.ts";
 import type { Commands } from "../command/process.ts";
 import { outcomeOf } from "../command/task.ts";
 import { changedSince, lookOf, type Waits } from "./waits.ts";
@@ -50,11 +52,20 @@ const refusal = (value: string): ToolExecutionResult<never> => ({
 /** The longest a timer runs in JavaScript; a wait is never that long either. */
 const MOST_MS = 24 * 24 * 60 * 60 * 1000;
 
+const CARD: AbilityCard = {
+  use: "The next step depends on something that ends or changes within about an hour.",
+  avoid:
+    "Anything later than that, or repeated: schedule, which sends you a message when it is time, so that you can end your turn now.",
+  with: ["commands", "schedule"],
+};
+
 export function waitGroup(waits: Waits, commands: Commands): ToolGroupEntry {
   const wait = defineTool<typeof Parameters, JsonValue, Slept>({
     name: "wait",
-    description:
-      "Sleep until something happens, at no cost: a background command ends, a file or folder changes, or a time comes. The first one ends it, and so does a message to you. It goes on over a restart. Use it instead of `sleep` or checking again and again.",
+    description: withCard(
+      "Sleep until something happens, at no cost: a background command ends, a file or folder changes, or a time comes. The first one ends it, and so does a message to you. It goes on over a restart. Use it instead of `sleep` or checking again and again. You get back what ended it.",
+      CARD,
+    ),
     parameters: Parameters,
     replay: "safe",
     async execute(args, api) {
@@ -155,11 +166,7 @@ export function waitGroup(waits: Waits, commands: Commands): ToolGroupEntry {
         description:
           "Sleep until a command ends, a file changes, a time comes or a message arrives.",
         enabledByDefault: true,
-        card: {
-          use: "The next step depends on something that ends or changes within the hour.",
-          avoid: "Anything later or repeated: schedule.",
-          with: ["commands", "schedule"],
-        },
+        card: CARD,
       },
     ],
     extension: defineExtension({ name: "workstation-wait", tools: [wait] }),

@@ -1,14 +1,13 @@
-// The quiet card around a widget: its icon and title, then what the widget draws. A widget that fails says so in its
+// The quiet card around a widget: its title, then what the widget draws. A widget that fails says so in its
 // own card and leaves the page alone. Nothing that scrolls over Home's scene blurs what is behind it (`backdrop-blur`): each
 // one is drawn anew in every frame of a scroll, and eleven of them took the desktop app from 145 frames a second to 34.
 import { cn, ErrorBoundary } from "@workstation/ui";
 import { type ComponentType, useLayoutEffect, useRef } from "react";
-import { NamedIcon } from "@/components/NamedIcon.tsx";
 import { MostHeightContext } from "./heights.ts";
 import type { Widget } from "./widgets.ts";
 
 /** The card without its content, in pixels: its padding, the title and the gap under it. */
-const ROUND = 60;
+const ROUND = 64;
 
 export function WidgetFrame({
   widget: { info, component },
@@ -45,11 +44,10 @@ export function WidgetFrame({
     <section
       aria-label={info.title}
       data-widget={info.id}
-      className="flex h-full min-w-0 flex-col gap-3 rounded-xl bg-card/95 p-4 ring-1 ring-border/60"
+      className="flex h-full min-w-0 flex-col gap-3 rounded-[18px] bg-card/90 px-5 py-4"
     >
-      <h2 className="flex h-4 shrink-0 items-center gap-2 text-xs font-medium text-muted-foreground">
-        <NamedIcon name={info.icon} />
-        <span className="min-w-0 flex-1 truncate">{info.title}</span>
+      <h2 className="h-5 shrink-0 truncate text-[15px] leading-5 font-medium">
+        {info.title}
       </h2>
       <div
         className={cn(

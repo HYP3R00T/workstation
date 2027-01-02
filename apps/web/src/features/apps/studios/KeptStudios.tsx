@@ -14,11 +14,10 @@ const MEMORY_SHORT = 0.9;
 export function KeptStudios() {
   const { loaded } = useStudios();
   const kept = useKept();
-  const machine = useMachine();
   const limit = Number(usePreferences().value("studios.keepLoaded"));
-  const short =
-    machine !== undefined &&
-    machine.memoryUsed / machine.memoryTotal >= MEMORY_SHORT;
+  const short = useMachine(
+    ({ memoryUsed, memoryTotal }) => memoryUsed / memoryTotal >= MEMORY_SHORT,
+  );
   useEffect(() => keepAtMost(short ? 0 : limit), [short, limit]);
   return kept.map((item) =>
     createPortal(

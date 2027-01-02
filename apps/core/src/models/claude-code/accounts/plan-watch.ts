@@ -17,7 +17,7 @@ import type { ClaudeProgram } from "../program.ts";
 const WARN_AT = 90;
 
 type Options = {
-  program: Pick<ClaudeProgram, "used" | "status" | "planUse">;
+  program: Pick<ClaudeProgram, "used" | "has" | "status" | "planUse">;
   preferences: Pick<PreferencesStore, "value" | "get" | "patch">;
   activity: Pick<ActivityLog, "add">;
   log: Logger;
@@ -38,6 +38,8 @@ export class PlanWatch {
   meters: Meters | undefined;
   /** Told when there is news. */
   onNews: () => void = () => {};
+  /** Whether the owner chose this account for some conversation alone: a switch leaves those where they are. */
+  chosen: (provider: string, account: string) => boolean = () => false;
   #news: PlanNews | undefined;
   /** The owner chose the account in use themselves. */
   #byHand = false;
@@ -58,6 +60,10 @@ export class PlanWatch {
 
   readonly accountOf = (provider: string): string =>
     provider === CLAUDE_CODE ? this.#options.program.used : "";
+
+  /** Whether a provider has this account. */
+  readonly has = (provider: string, account: string): boolean =>
+    provider === CLAUDE_CODE && this.#options.program.has(account);
 
   readonly onHigh = (
     provider: string,
@@ -139,6 +145,7 @@ export class PlanWatch {
         : { hours: window.hours, usedPercent: window.usedPercent }),
       ...(resetsAt === undefined ? {} : { resetsAt }),
       ...(next === undefined ? {} : { next: nameOf(next) }),
+      ...(this.chosen(CLAUDE_CODE, from) ? { chosen: true } : {}),
       others: others.length,
     };
     this.onNews();

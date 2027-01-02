@@ -17,6 +17,11 @@ export function usageRoutes({ on, options }: Api): void {
   );
   on("GET", "/api/usage", () => conversation.usage.usage());
   on("GET", "/api/usage/breakdown", () => conversation.usage.usageBreakdown());
+  on("GET", "/api/usage/projects", (c) => ({
+    tokens: conversation.env.record.answers.spentSince(
+      Number(c.query("since")) || 0,
+    ),
+  }));
   on("GET", "/api/usage/subscriptions", async () => ({
     subscriptions: await options.subscriptions.list(
       (await providers.state()).providers

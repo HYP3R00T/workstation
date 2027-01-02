@@ -295,6 +295,22 @@ test("what an answer says counts for the account it began on, also after another
       [undefined, undefined],
     );
     assert.deepEqual(high, []);
+    // Work with an account of its own goes by that one's plan, and is counted there.
+    const asked = { provider: "main", id: "main-1" };
+    assert.equal(await subscriptions.planOf(asked), undefined);
+    assert.equal(
+      (await subscriptions.planOf({ ...asked, account: "" }))?.usedPercent,
+      100,
+    );
+    const spent = (account: string) =>
+      subscriptions.ofAccount("main", account, used).windows[0]?.tokens ?? 0;
+    const before = [spent(""), spent("1")];
+    subscriptions.spentBy("main", "", 50);
+    subscriptions.spentBy("main", undefined, 7);
+    assert.deepEqual(
+      [spent(""), spent("1")],
+      [(before[0] ?? 0) + 50, (before[1] ?? 0) + 7],
+    );
     await subscriptions.close();
   } finally {
     await s.close();

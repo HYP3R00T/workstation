@@ -107,6 +107,8 @@ export const ConversationInfo = z.object({
   controls: ModelControls.optional(),
   /** The agent it became with `#name`, by name; `GET /api/conversations/:id/agent` says how it looks. */
   agent: z.string().optional(),
+  /** The account of its model's provider chosen for it alone; absent where it follows the one in use. */
+  account: z.string().optional(),
   /** Its own limit on tool steps per answer, over the default; 0 is no limit. */
   maxTurns: z.number().int().nonnegative().optional(),
   /** Its own choice to summarize older messages when the context fills up, over the default. */
@@ -152,6 +154,8 @@ export const UpdateConversation = z.object({
   fast: z.boolean().optional(),
   /** The model picker's Answer length; null: the provider's own. */
   answerLength: AnswerLength.nullable().optional(),
+  /** The account of its model's provider that answers in it from now on; null: the one in use. */
+  account: z.string().max(20).nullable().optional(),
 });
 
 export type UpdateConversation = z.infer<typeof UpdateConversation>;

@@ -5,6 +5,7 @@ import { startedTask } from "@/features/conversation/chat/workers/delegate-args.
 import { answerWith } from "./ActivityPanel.tsx";
 import {
   activityOf,
+  countFailed,
   countSteps,
   helperParts,
   isAnswer,
@@ -135,6 +136,7 @@ test("steps stand under what was said before them, with what failed and how long
     ],
   );
   assert.equal(countSteps(parts), 2);
+  assert.equal(countFailed(parts), 1);
   assert.equal(waitedFor(parts), 60_000);
   const failed = parts[0]?.steps[1];
   assert.equal(failed?.call?.result?.output.text, "No such folder");

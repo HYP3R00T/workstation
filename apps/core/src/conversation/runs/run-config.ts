@@ -58,6 +58,9 @@ export class RunConfig extends HostPart {
       extensions: this.env.tools.extensionsFor({
         projectId: projectOf(state, conversation).project?.id,
         agent: conversation.agent,
+        leads:
+          conversation.id === this.store.coordinatorId ||
+          conversation.coordinatorOf !== undefined,
       }),
       ...this.#runFor(state, conversation),
     };

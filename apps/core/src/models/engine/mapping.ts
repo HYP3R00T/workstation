@@ -257,6 +257,9 @@ function assistantItem(
     ...(message.errorMessage === undefined
       ? {}
       : { error: message.errorMessage }),
+    ...((message.usage?.totalTokens ?? 0) > 0
+      ? { tokens: message.usage.totalTokens }
+      : {}),
   };
 }
 

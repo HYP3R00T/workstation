@@ -191,7 +191,7 @@ export function ProjectTree({
         }
         label={project.name}
         title={`Open the ${project.name} Lead\n${project.folders.join("\n")}`}
-        strong
+        strong={open}
         selected={coordinatorSelected}
         onOpen={(event) => actions.openProject(project, asksBehind(event))}
         {...(dot === undefined

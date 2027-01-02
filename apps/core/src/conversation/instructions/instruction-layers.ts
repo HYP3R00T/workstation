@@ -15,6 +15,7 @@ import {
 import { given } from "../../base/shared/given.ts";
 import { renamedNote } from "../../base/shared/renamed-tools.ts";
 import { checkoutNote } from "../../computer/worktrees/checkouts.ts";
+import type { Program } from "../../models/programs/program.ts";
 import { ATHENA_NOTES_LIMIT } from "../coordinators/notes-file.ts";
 import {
   profileOf,
@@ -23,7 +24,7 @@ import {
   type WorkspaceState,
 } from "../workspace/workspace.ts";
 import {
-  BASE,
+  baseFor,
   DELETE_RULE,
   SIDE_CHAT_RULE,
   sandboxNote,
@@ -90,7 +91,7 @@ function profileInstructions(
  * The parts of a conversation's instructions, in the one order every conversation gets them, general before
  * specific and fixed before changing:
  *
- * 1. Base: Workstation's own text, the same for every conversation.
+ * 1. Base: Workstation's own text, the same for every conversation that one program answers in.
  * 2. Owner: what to call them.
  * 3. Profile: who the agent is here (Athena, a coordinator, a worker), from its file. A plain conversation has none.
  * 4. Place: the project and section, its folders and saved commands, then the project's, section's and
@@ -104,6 +105,8 @@ function profileInstructions(
 export function instructionLayers(
   state: WorkspaceState,
   conversation: StoredConversation | undefined,
+  /** What answers in it, which may know already how to work. */
+  program: Program,
   /** Where it keeps what it makes (the Workstation folder), after its folders. */
   folderNote?: string,
   role?: string,
@@ -113,7 +116,7 @@ export function instructionLayers(
   const { project, section } = projectOf(state, conversation);
   const profile = profileOf(state, conversation);
   const layers: InstructionLayer[] = [
-    { level: "workstation", text: BASE },
+    { level: "workstation", text: baseFor(program) },
     {
       level: "personal",
       text:
@@ -251,11 +254,12 @@ export function joinLayers(layers: readonly InstructionLayer[]): string {
 export function instructionsFor(
   state: WorkspaceState,
   conversation: StoredConversation | undefined,
+  program: Program,
   folderNote?: string,
   role?: string,
   live?: LiveParts,
 ): string {
   return joinLayers(
-    instructionLayers(state, conversation, folderNote, role, live),
+    instructionLayers(state, conversation, program, folderNote, role, live),
   );
 }

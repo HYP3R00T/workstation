@@ -7,8 +7,10 @@ import { join } from "node:path";
 import type {
   ConversationInfo,
   Item,
+  Project,
   Schedule,
   ScheduleList,
+  Workspace,
 } from "@workstation/protocol";
 import { afterAll, beforeAll, describe, test } from "vitest";
 import { silentLogger } from "../../../base/logging/logger.ts";
@@ -252,5 +254,52 @@ describe("schedules through Core", () => {
     const gone = await request("DELETE", `/api/schedules/${id}`);
     assert.equal(gone.status, 200);
     assert.equal((await request("DELETE", `/api/schedules/${id}`)).status, 404);
+  });
+
+  test("a deleted project takes its schedules along, and no others", async () => {
+    const folder = await mkdtemp(join(home, "project-"));
+    const { body: project } = await request<Project>("POST", "/api/projects", {
+      name: "Passing",
+      folders: [folder],
+    });
+    const { body: workspace } = await request<Workspace>(
+      "GET",
+      "/api/workspace",
+    );
+    const sectionId = workspace.sections.find(
+      (item) => item.projectId === project.id,
+    )?.id;
+    const { body: inside } = await request<ConversationInfo>(
+      "POST",
+      "/api/conversations",
+      { sectionId },
+    );
+    const add = async (where: Schedule["where"]) =>
+      (
+        await request<Schedule>("POST", "/api/schedules", {
+          prompt: "look",
+          when: { kind: "cron", expression: "0 9 1 1 *", timezone: "UTC" },
+          where,
+        })
+      ).body.id;
+    const its = [
+      await add({ kind: "fresh", ...(sectionId ? { sectionId } : {}) }),
+      await add({ kind: "conversation", conversationId: inside.id }),
+    ];
+    const others = [
+      await add({ kind: "fresh" }),
+      await add({ kind: "conversation", conversationId: chat.id }),
+    ];
+    assert.equal(
+      (await request("DELETE", `/api/projects/${project.id}`)).status,
+      200,
+    );
+    const { body } = await request<ScheduleList>("GET", "/api/schedules");
+    const left = body.schedules.map(({ id }) => id);
+    assert.deepEqual(
+      [...its, ...others].filter((id) => left.includes(id)),
+      others,
+    );
+    for (const id of others) await request("DELETE", `/api/schedules/${id}`);
   });
 });

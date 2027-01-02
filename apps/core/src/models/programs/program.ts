@@ -28,6 +28,8 @@ export type Program = {
   finds: boolean;
   /** It keeps its own session short, so Workstation makes no summary by itself. */
   sumsUp: boolean;
+  /** It is told by its maker how to work well, such as to check a change, so Workstation does not say it again. */
+  ownHabits: boolean;
   /** The tool its own steps are shown as, where it has tools and services that Workstation has not. */
   ownStep?: string;
   /** What it calls a skill of Workstation's that it runs itself. Without this the skill's text goes along. */

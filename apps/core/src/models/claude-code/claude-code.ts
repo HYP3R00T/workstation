@@ -145,9 +145,7 @@ export class ClaudeCode {
     const request = readRequest(context.messages);
     if (asked?.conversation === undefined || this.ops === undefined)
       return answerOnce(
-        await this.program.needed(),
-        this.program.env,
-        this.program.used,
+        await this.program.answering(),
         model,
         request,
         options,
@@ -285,10 +283,11 @@ export class ClaudeCode {
     const threads = ops.threads(conversation);
     const helps =
       !threads && request.tools.some(({ name }) => name === "agent");
+    const by = await this.program.answering(ops.account(conversation));
     return {
-      command: await this.program.needed(),
-      env: { ...this.program.env, ...besideClaude(secrets) },
-      ...{ account: this.program.used, cwd: folder, model: model.id },
+      ...by,
+      env: { ...by.env, ...besideClaude(secrets) },
+      ...{ cwd: folder, model: model.id },
       ...{ effort: effortOf(model, options), room: model.contextWindow },
       tools: request.tools,
       // A plugin's skill may still run in a helper of Claude Code's own, which gets no more than the conversation has.
@@ -308,6 +307,7 @@ export class ClaudeCode {
   #open(work: Work, saved: Saved, start: Start): Session {
     const { conversation, key } = work;
     saved.conversation = conversation;
+    saved.account = start.account;
     if (saved.transcript === undefined || start.anew) {
       saved.first = marks(start.instructions);
       saved.told = saved.first;

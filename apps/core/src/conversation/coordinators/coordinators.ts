@@ -109,6 +109,7 @@ export class Coordinators extends HostPart {
           ...this.host.models.defaults(state),
           ...given({
             model: old.model,
+            accounts: old.accounts,
             thinkingLevel: old.thinkingLevel,
             tools: old.tools,
           }),
@@ -216,6 +217,7 @@ export class Coordinators extends HostPart {
         ...given({
           model: model ?? this.host.models.answering(state, parent),
           thinkingLevel: thinkingLevel ?? parent.thinkingLevel,
+          accounts: parent.accounts,
           maxTurns,
           file:
             only === undefined && never === undefined

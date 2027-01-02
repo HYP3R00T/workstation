@@ -7,6 +7,7 @@ import { onTestFinished, test } from "vitest";
 import { admin } from "../../agent/builtins/lent.ts";
 import { silentLogger } from "../../base/logging/logger.ts";
 import { type RunningCore, startCore } from "../../core.ts";
+import { PI } from "../../models/programs/pi.ts";
 import { client, signIn } from "../../testing/helpers.ts";
 import { fromStored } from "../workspace/workspace.ts";
 import { instructionLayers } from "./instruction-layers.ts";
@@ -24,7 +25,7 @@ test("every conversation is told what to call the owner, the coordinator's too",
   const state = fromStored({ ...base, personalization: { nickname: "Raj" } });
   for (const conversation of [state.conversations[0], undefined])
     assert.equal(
-      instructionLayers(state, conversation).find(
+      instructionLayers(state, conversation, PI).find(
         ({ level }) => level === "personal",
       )?.text,
       "Call the owner Raj.",

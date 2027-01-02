@@ -38,7 +38,7 @@ Calls that a script of code mode makes are its own affair, and a tool of an MCP 
 
 Durable puts these sections first: the folder's `AGENTS.md` and `CLAUDE.md`, the skills list, the agents list, and a note on tools that are off. Then come the instructions, built by `instructionLayers` in `apps/core/src/conversation/instructions/instruction-layers.ts`:
 
-1. **Base.** Workstation's own text, the same for everyone: what Workstation offers in one line per ability, how to work, and how to read a message. The longer text on each ability is the built-in skill `workstation`, read when needed.
+1. **Base.** Workstation's own text, the same for every conversation that one program answers in (`baseFor` in `instruction-text.ts`): what Workstation offers in one line per ability, how to work, and how to read a message. A program that its maker already tells how to work well (`ownHabits`) is not told the general habits again, and one that finds its tools itself (`finds`) hears of its own search and nothing of `abilities` and `codemode`. The longer text on each ability is the built-in skill `workstation`, read when needed.
 2. **Owner.** What to call them, and nothing else: how an agent talks and works is in its own instructions. What an older version kept there, traits and facts, is moved to Athena's `role.md` (`old-texts.ts`).
 3. **Profile.** Who the agent is, then the role it plays when it was started with one.
 4. **Place.** The project, its folders, where files go; then the project's, the section's and the conversation's own instructions.
@@ -269,6 +269,8 @@ The old names still count where someone wrote them down (`base/shared/renamed-to
 A tool, a skill and a studio can each have a card: when to use it, when something else is better, and what it goes well with. A tool's is beside its entry in its group, a skill's is `when-to-use`, `when-not-to-use` and `goes-with` in its frontmatter, and a studio's is `card` in `studio.json`. Cards are not part of the prompt. People see them where they switch the thing.
 
 **One search.** The `abilities` tool searches everything there is by the job: tools, MCP servers' tools, skills, agent profiles, widgets and studios, on or off. The prompt holds only short lists: the nearest skills and agents with a line each, more by name, and the rest as a number (`base/shared/short-list.ts`).
+
+**What a tool says of itself.** A tool that is sent with the first request says what it does, what comes back and its limits, and ends with its card: when to use it, and when something else is better. The card is one text (`agent/tools/card.ts`): the owner sees it in Preferences, and `abilities` prints it. So a tool that gets better words gets them in all three, which a test checks. `ask_human` has three fields, `effect`, `revision` and `agent`, that only one who leads others needs: Athena and a project's Lead get them, and all others get the tool without (`plain` in the tool's group).
 
 **Rarely used tools** are marked `deferred`, Durable's word for them; tools from files and from MCP servers always are. Their names stand on one line of the prompt, and `abilities` loads what it finds for the next step. Where `abilities` is off, they are all sent in full. A test shows that the search finds each built-in one among all there is; how well real models look is still to be seen in use.
 

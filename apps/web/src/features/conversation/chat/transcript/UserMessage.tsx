@@ -22,9 +22,9 @@ import {
 import { FileChip } from "@/features/conversation/files/FileChip.tsx";
 import { useDraft } from "@/state/drafts/drafts.ts";
 import { askedPrompt } from "@/state/settings/saved-prompts.ts";
-import { CopyAction } from "./AgentTurn.tsx";
 import { FoldedText } from "./FoldedText.tsx";
 import { MessageImages } from "./MessageImages.tsx";
+import { CopyAction } from "./TurnFooter.tsx";
 
 /** How wide the owner's side gets: nearly all of a narrow pane, less of a wide one, where a line would get too long. */
 const OWN_WIDTH = "max-w-[95%] @lg/chat:max-w-[85%]";
@@ -141,7 +141,7 @@ export function UserMessage({
         // A soft tint of the accent, mixed into the background, as your own messages' colour.
         className={`${OWN_WIDTH} *:data-[slot=bubble-content]:bg-[color-mix(in_oklab,var(--primary)_18%,var(--background))] *:data-[slot=bubble-content]:text-foreground`}
       >
-        <BubbleContent className="rounded-2xl px-4 py-2.5 text-(length:--chat-text) whitespace-pre-wrap">
+        <BubbleContent className="rounded-[18px] px-4 py-2.5 text-(length:--chat-text) whitespace-pre-wrap">
           <FoldedText onOpen={onMore}>
             <MarkedText text={text} skills={skillNames} agents={agentNames} />
           </FoldedText>

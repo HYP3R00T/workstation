@@ -83,7 +83,7 @@ export async function openApps(
 
 async function openUsageDays(
   { home, preferences, log }: Stores,
-  { subscriptions }: Models,
+  { subscriptions, claude }: Models,
   { conversations }: Agents,
   closing: Closing,
 ): Promise<UsageDays> {
@@ -94,8 +94,8 @@ async function openUsageDays(
   closing.add("stop counting by day", () => usageDays.close());
   const { answers } = conversations.env.record;
   usageDays.helpersFrom = () => (answers.helped ? answers.since : undefined);
-  conversations.answers.onHelpers = (tokens) =>
-    subscriptions.spent(CLAUDE_CODE, tokens);
+  conversations.answers.onHelpers = (tokens, id) =>
+    subscriptions.spentBy(CLAUDE_CODE, claude.saved.of(id)?.account, tokens);
   conversations.history.settings = () => preferences.get().values;
   closing.add(
     "stop keeping old settings",

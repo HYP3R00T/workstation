@@ -19,6 +19,7 @@ import {
 import { PointButton } from "@/features/apps/studios/PointButton.tsx";
 import { setPointing, usePointing } from "@/features/apps/studios/selection.ts";
 import { usePreferences } from "@/state/settings/preferences.tsx";
+import { ON_DEMAND } from "./HomeCard.tsx";
 import { setScene, useHome } from "./home.ts";
 
 export function HomeMenu({ onArrange }: { onArrange: () => void }) {
@@ -29,7 +30,9 @@ export function HomeMenu({ onArrange }: { onArrange: () => void }) {
     <div className="flex items-center gap-1">
       {pointing ? <PointButton /> : null}
       <DropdownMenu>
-        <DropdownMenuTrigger render={<IconButton label="Home settings" />}>
+        <DropdownMenuTrigger
+          render={<IconButton label="Home settings" className={ON_DEMAND} />}
+        >
           <SlidersHorizontalIcon />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-60">

@@ -35,6 +35,8 @@ One of your [agents](../build/agents.md#give-it-a-schedule) can have a schedule:
 
 In one conversation, which then remembers the last time, or in a new one each time.
 
+When you delete a project, the schedules that run in it go too.
+
 While its last run still works, the next one is left out, and the schedule lists it with the reason. A file, mail or issue that comes meanwhile is not lost: it goes into the run after that.
 
 ## Only when there is something

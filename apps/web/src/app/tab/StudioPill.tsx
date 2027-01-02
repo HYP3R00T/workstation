@@ -17,7 +17,7 @@ import { useBoxOffers } from "@/features/conversation/chat/composer/use-box-offe
 import { useConversationCommands } from "@/features/conversation/chat/use-conversation-commands.ts";
 import { failureText } from "@/state/conversations/run-state.ts";
 import { conversationPlace } from "@/state/drafts/message-drafts.ts";
-import { ComposerControls } from "./conversation-parts.tsx";
+import { ComposerContext, ComposerControls } from "./conversation-parts.tsx";
 import { PillTalk, pillAsks } from "./PillTalk.tsx";
 import { type PillPlace, pillState, placeAt, readPlace } from "./pill.ts";
 import type { Conversation } from "./talk.ts";
@@ -188,6 +188,10 @@ export function StudioPill({
                       <PanelLeftIcon />
                     </BoxButton>
                     <PointButton className="rounded-full" />
+                    <ComposerContext
+                      conversation={conversation}
+                      id={conversation.conversationId}
+                    />
                   </>
                 ),
                 below: place.edge === "top",

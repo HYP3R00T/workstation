@@ -54,13 +54,19 @@ export async function helperToolsOf(
 
 /** What a worker in the same place is told, playing `role`. Left out is the state, which would go stale: what counts of it is in the task. */
 function toldTo(
-  { store, folders, instructions }: HostParts,
+  { store, folders, instructions, models }: HostParts,
   draft: StoredConversation,
   role: string,
 ): string {
   const { state } = store;
   return [
-    ...instructionLayers(state, draft, folders.folderNote(state, draft), role)
+    ...instructionLayers(
+      state,
+      draft,
+      models.program(state, draft),
+      folders.folderNote(state, draft),
+      role,
+    )
       .filter(({ level }) => level !== "state")
       .map(({ text }) => text.trim()),
     ...instructions.bashNotes(projectOf(state, draft).project?.id),

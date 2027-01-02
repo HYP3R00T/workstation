@@ -28,20 +28,24 @@ test("the history follows a load that starts and ends, and keeps five minutes", 
   };
   step(75);
   assert.equal(load.cpu(), 75, "before the first look");
-  load.look(5000);
+  load.look(1000);
   step(2);
-  load.look(10_000);
+  load.look(2000);
   assert.equal(load.cpu(), 2, "at once when the load has ended");
-  assert.deepEqual(load.history(10_000), [
-    { at: 5000, cpu: 75, memory: 5 },
-    { at: 10_000, cpu: 2, memory: 5 },
+  assert.deepEqual(load.history(2000), [
+    { at: 1000, cpu: 75, memory: 5 },
+    { at: 2000, cpu: 2, memory: 5 },
   ]);
-  for (let at = 15_000; at <= 400_000; at += 5000) {
+  assert.deepEqual(load.recent(2000), load.history(2000));
+  for (let at = 3000; at <= 400_000; at += 1000) {
     step(10);
     load.look(at);
   }
-  assert.equal(load.history(400_000).length, 60);
+  const all = load.history(400_000);
+  assert.equal(all.length, 300);
+  assert.deepEqual(load.recent(400_000), all.slice(-30), "the newest ones");
   assert.equal(load.history(900_000).length, 0, "nothing old after a sleep");
+  assert.equal(load.recent(900_000).length, 0);
 });
 
 test("a program is named by its file, never by its arguments", () => {
@@ -106,6 +110,7 @@ test("the machine answers with its load, and in detail without command lines", a
   const s = await scriptedCore();
   try {
     const now = await s.request<MachineLoad>("GET", "/api/machine");
+    assert.ok(Array.isArray(now.body.recent));
     assert.ok(now.body.cpu >= 0 && now.body.cpu <= 100);
     assert.ok(now.body.memoryUsed < now.body.memoryTotal);
     const { body } = await s.request<MachineDetail>(

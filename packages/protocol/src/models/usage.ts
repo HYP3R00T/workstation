@@ -130,6 +130,8 @@ export const PlanNews = z.object({
   resetsAt: z.number().optional(),
   /** The account that answers from now on, where it was switched. */
   next: z.string().optional(),
+  /** The owner chose the full account for some conversations alone: those stay on it. */
+  chosen: z.boolean().optional(),
   /** How many others somebody is signed in to. */
   others: z.number().int().nonnegative(),
 });

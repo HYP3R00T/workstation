@@ -31,6 +31,8 @@ export type Saved = {
   /** The id Durable gives a conversation's model session. */
   key: string;
   conversation?: number;
+  /** The account that answered last. */
+  account?: string;
   /** When the session began. */
   began?: number;
   /** Claude Code's session and the file it is saved in. */

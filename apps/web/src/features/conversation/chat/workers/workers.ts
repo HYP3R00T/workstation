@@ -1,9 +1,10 @@
 // The workers of one conversation for its tray: the conversations it delegated to (as a coordinator, or with
-// `admin_delegate`), its subagents, and Claude Code's agents that go on while it is free, each with the state its chip shows.
-import type { SubagentInfo, Workspace } from "@workstation/protocol";
+// `admin_delegate`), its subagents, and Claude Code's agents that go on while it is free, each with what its row shows.
+import type { ModelRef, SubagentInfo, Workspace } from "@workstation/protocol";
 import { type RunState, runState } from "@/state/conversations/run-state.ts";
+import { questionFor } from "@/state/workspace/questions.ts";
 
-/** A chip's state: the sidebar's, with "done" in place of idle, and "stopped" for work stopped before it answered. */
+/** A row's state: the sidebar's, with "done" in place of idle, and "stopped" for work stopped before it answered. */
 export type WorkerState =
   | Exclude<RunState, { kind: "idle" | "unread" }>
   | { kind: "done" }
@@ -13,6 +14,11 @@ export type Worker = {
   key: string;
   title: string;
   state: WorkerState;
+  /** When it began, while it is at work or waits. */
+  since?: number | undefined;
+  model?: ModelRef;
+  /** What it asks the person. */
+  question?: string | undefined;
 } & (
   | { kind: "conversation"; id: number }
   | { kind: "subagent"; id: number; taskId: number; task: string }
@@ -49,20 +55,27 @@ export function workersOf(
     )
     .map((item) => {
       const state = runState(item, false);
+      const question = questionFor(workspace, item.id)?.title;
       return {
         key: `conversation:${item.id}`,
         kind: "conversation",
         id: item.id,
         title: item.title,
+        model: item.model,
+        since: item.busySince,
+        question,
         state:
           state.kind !== "idle" && state.kind !== "unread"
             ? state
-            : item.stopped === true
-              ? { kind: "stopped" }
-              : { kind: "done" },
+            : // It ended its turn with a question, which its Lead asked for it.
+              question !== undefined
+              ? { kind: "waiting" }
+              : item.stopped === true
+                ? { kind: "stopped" }
+                : { kind: "done" },
       };
     });
-  // A coordinator's background agent is also a worker conversation: its conversation chip stands for it.
+  // A coordinator's background agent is also a worker conversation: its conversation stands for it.
   const filed = new Set(
     conversations.map((worker) =>
       worker.kind === "conversation" ? worker.id : -1,
@@ -84,6 +97,8 @@ export function workersOf(
         taskId: agent.taskId,
         task: agent.task,
         title: titleOf(agent.task, `Subagent ${agent.id}`),
+        since: agent.running ? agent.startedAt : undefined,
+        question: questionFor(workspace, agent.id)?.title,
         state: !agent.running
           ? { kind: "done" }
           : agent.queued === true
@@ -106,6 +121,7 @@ export function workersOf(
     id,
     step,
     title,
+    since,
     state: { kind: "working", since },
   }));
   return [...conversations, ...agents, ...helpers];

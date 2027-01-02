@@ -30,11 +30,15 @@ Your own message goes through after one question. For dollars, a yes is worth th
 
 A request that is already on its way still ends, so spending can go a little over.
 
-## Several Claude accounts
+## Several accounts
 
-If you have more than one Claude account of your own, you can add them in Models & providers and choose which one answers in the status bar. Each signs in through Claude Code itself.
+If you have more than one account of your own at a provider, add them in Models & providers. Claude accounts sign in through Claude Code itself.
 
-When 90% of the plan's five hours or week is used, Workstation goes on with the account that has the most room, from the next message, and tells you. **Switch account at** makes that 95%, or leaves it to you.
+The model menu at the message box then has **Account** under the models. It opens into the accounts of the provider in use, with how much of each plan is used. Your choice is for that conversation, like its model, so two conversations can work on two accounts at once. In a new conversation it is the account that new work starts with.
+
+**Plans** in the status bar shows how much is used of every provider's plan, by the account that is nearest to full. Point at it for all accounts: the five hours, the week, and when the week starts over.
+
+When 90% of a Claude plan's five hours or week is used, Workstation goes on with the Claude account that has the most room, from the next message, and tells you. A conversation where you chose an account stays on it. **Switch account at** makes that 95%, or leaves it to you.
 
 ## Use less
 

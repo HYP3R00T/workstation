@@ -8,6 +8,12 @@
 
 @import "@workstation/ui/theme.css";
 
+@theme inline {
+  --color-level-1: var(--level-1);
+  --color-level-2: var(--level-2);
+  --color-level-3: var(--level-3);
+}
+
 :root {
   /* One duration and easing for things that open, close and slide: sidebars, collapsible lists. */
   --motion-duration: 180ms;
@@ -32,6 +38,11 @@
   --warning: #b45309;
   --info: #2563eb;
   --review: oklch(0.55 0.2 293);
+  /* How full or busy something is (lib/level.ts): normal, then from 70, 82 and 92 percent. As #rrggbb: a canvas reads them. */
+  --level-0: #227e94;
+  --level-1: #9e7200;
+  --level-2: #cc5600;
+  --level-3: #cf221e;
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
@@ -82,6 +93,10 @@
   --warning: #fbbf24;
   --info: #60a5fa;
   --review: oklch(0.72 0.15 293);
+  --level-0: #7cc7d9;
+  --level-1: #f2cf5b;
+  --level-2: #ff9a48;
+  --level-3: #ff5c54;
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
@@ -201,7 +216,7 @@
 .prose-chat ul,
 .prose-chat ol,
 .prose-chat blockquote,
-.prose-chat table {
+.prose-chat .table-scroll {
   margin: 0.75em 0;
 }
 .prose-chat .katex-display {
@@ -242,21 +257,32 @@
   padding-left: 0.9em;
   color: var(--muted-foreground);
 }
-.prose-chat table {
-  display: block;
+/* A line between the rows and nothing else: the columns stand apart by their distance. */
+.prose-chat .table-scroll {
   overflow-x: auto;
+}
+.prose-chat table {
+  width: 100%;
   border-collapse: collapse;
-  font-size: 0.92em;
+  font-size: 0.96em;
 }
 .prose-chat th,
 .prose-chat td {
-  border: 1px solid var(--border);
-  padding: 0.35em 0.7em;
+  padding: 0.6em 1.6em 0.6em 0;
   text-align: left;
+  vertical-align: top;
+}
+.prose-chat td {
+  border-top: 1px solid var(--border);
 }
 .prose-chat th {
-  background: var(--muted);
-  font-weight: 600;
+  padding-top: 0;
+  color: var(--muted-foreground);
+  font-size: 0.9em;
+  font-weight: 400;
+}
+.prose-chat :is(th, td):last-child {
+  padding-right: 0;
 }
 .prose-chat hr {
   margin: 1.5em 0;

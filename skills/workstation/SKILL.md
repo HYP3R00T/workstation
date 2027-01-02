@@ -2,7 +2,7 @@
 name: workstation
 description: 'How Workstation works, and how to add to it. Read before you explain it, get to know the person, or make or choose a skill, hook, tool, workflow, agent, schedule or MCP server.'
 metadata:
-  version: "2.5.0"
+  version: "2.6.0"
 ---
 
 # Workstation, for agents
@@ -51,7 +51,7 @@ When the wish does not say, take the narrowest that serves it. Of two with one n
 
 - A skill is a way of doing something, written down once. The prompt has one line for each. The person calls it with `$name`.
 - An agent is a role, with abilities of its own if wanted (a model, tools, skills) and, if it should start by itself, a schedule. `#name` at the start of a message turns a conversation into it, and `#` alone turns it back. One with a schedule works for Athena and reports to her (`team.md`). They are all under Preferences, Agents, where the person can set a schedule too. Athena, each project's Lead and the workers are Workstation's own.
-- A hook acts at a set moment: before a message goes out, before or after a tool, when a turn ends. A note can be forgotten, a hook cannot. It runs after the person's yes.
+- A hook acts at a set moment: before a message goes out, before or after a tool, when a turn ends. A note can be forgotten, while a hook runs each time. It is still no guarantee: one that fails or is late lets the step go on, and it stops only what it can recognize. It runs after the person's yes.
 - A tool is a script any agent can call, or a workflow: steps by agents, commands and tools. It runs after the person's yes to its file, and a change in the file asks again.
 - An MCP server brings the tools of a service or program of others, after the person's yes to it.
 - A studio is a small app inside Workstation with screens of its own, a project for its conversations and tools for its agents. It fits work the person comes back to and wants to see and handle: editing videos, tracking reading, sorting photos. It does not fit a question or a one-time job. `studios` lists them, makes one, switches them and reads their errors, and `studio_screen` shows you a screen. The person opens it under Studios in the bar at the side. Preferences, Studios & widgets has the switches.

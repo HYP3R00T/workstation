@@ -180,6 +180,8 @@ export class Conversations extends HostPart {
       if (patch.answerLength === null) delete conversation.answerLength;
       else if (patch.answerLength !== undefined)
         conversation.answerLength = patch.answerLength;
+      if (patch.account !== undefined)
+        this.host.models.setAccount(state, conversation, patch.account);
       if (patch.archived === true) {
         if (
           id === this.store.coordinatorId ||
@@ -474,6 +476,7 @@ export class Conversations extends HostPart {
       titled: _titled,
       model: _model,
       thinkingLevel: _level,
+      accounts,
       tools: _tools,
       skills: _skills,
       agents: _agents,
@@ -513,6 +516,7 @@ export class Conversations extends HostPart {
       ...(helpers.length === 0 ? {} : { helpers }),
       ...(parked ? { parked: true } : {}),
       model,
+      ...given({ account: accounts?.[model.provider] }),
       thinkingLevel: thinking.level,
       thinkingLevels: thinking.levels,
       controls: controlsFor(this.host.models.modelOf(model)),

@@ -40,6 +40,7 @@ export class Instructions extends HostPart {
     return instructionLayers(
       state,
       conversation,
+      this.host.models.program(state, conversation),
       this.host.folders.folderNote(state, conversation),
       undefined,
       this.live(state, conversation),
@@ -69,6 +70,7 @@ export class Instructions extends HostPart {
     const layers = instructionLayers(
       state,
       conversation,
+      this.host.models.program(state, conversation),
       this.host.folders.folderNote(state, conversation),
       role,
       role === undefined ? this.live(state, conversation) : undefined,

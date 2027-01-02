@@ -105,6 +105,11 @@ const components: ComponentProps<typeof ReactMarkdown>["components"] = {
     );
   },
   a: ({ href, children }) => <Link href={href}>{children}</Link>,
+  table: ({ children }) => (
+    <div className="table-scroll">
+      <table>{children}</table>
+    </div>
+  ),
 };
 
 type Maths = typeof import("@/lib/markdown-maths.ts");

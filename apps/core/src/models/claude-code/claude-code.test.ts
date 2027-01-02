@@ -44,6 +44,7 @@ import {
 } from "../../testing/helpers.ts";
 import { limitHeaders } from "./models.ts";
 import { askOnce } from "./session/one-shot.ts";
+import { SavedSessions } from "./session/saved.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "ws-claude-"));
 const account = join(folder, "account");
@@ -992,6 +993,86 @@ test("at the share the owner set, another account with room answers from then on
   assert.deepEqual([full?.next, full?.others], [undefined, 1]);
   assert.equal(await inUse(), other);
   await request("DELETE", "/api/claude-code/accounts", { id: other });
+});
+
+test("an account chosen for one conversation answers there alone, and a switch leaves it", async () => {
+  const other = (
+    await request<{ id: string }>("POST", "/api/claude-code/accounts")
+  ).body.id;
+  const place = join(folder, "machine", "claude-accounts", other);
+  const who = join(place, "who");
+  writeFileSync(who, "second@example.com");
+  const choose = async (id: number, account: string | null) =>
+    (await request("PATCH", `/api/conversations/${id}`, { account })).status;
+  const used = async () =>
+    Object.fromEntries(
+      (
+        await request<ClaudeAccountsUsage>("GET", "/api/claude-code/usage")
+      ).body.accounts.map(({ id, usage }) => [
+        id,
+        usage.windows[0]?.usedPercent,
+      ]),
+    );
+  const inUse = async () =>
+    (
+      await request<ClaudeAccountsUsage>("GET", "/api/claude-code/usage")
+    ).body.accounts.find((one) => one.inUse)?.id;
+  const answeredOn = (id: number) =>
+    new SavedSessions(core.home.claudeCode).of(id)?.account;
+
+  const own = await make();
+  const second = await make();
+  assert.equal(await choose(second, "77"), 404);
+  assert.equal(await choose(second, other), 200);
+  assert.equal((await info(second))?.account, other);
+  assert.equal((await info(own))?.account, undefined);
+
+  // Both at once, each on its own account and counted there.
+  const answers = await Promise.all([
+    tell(own, "PLAN 0.31 here"),
+    tell(second, "PLAN 0.62 there"),
+  ]);
+  assert.match(answers[0], /here/);
+  assert.match(answers[1], /there/);
+  assert.deepEqual([answeredOn(own), answeredOn(second)], ["", other]);
+  assert.deepEqual(await used(), { "": 31, [other]: 62 });
+
+  // Another provider's model has no account of this one, and the choice is there again on the way back.
+  await use(second, "pi");
+  assert.equal((await info(second))?.account, undefined);
+  assert.equal(await choose(second, other), 404);
+  await use(second, "claude-code");
+  assert.equal((await info(second))?.account, other);
+
+  // The account in use is full: what follows it goes on with the other one, what has it by choice stays.
+  const stays = await make();
+  assert.equal(await choose(stays, ""), 200);
+  await tell(own, "PLAN 0.2");
+  await tell(second, "PLAN 0.3");
+  await tell(own, "PLAN 0.93");
+  await until(async () => ((await inUse()) === other ? true : undefined));
+  const news = (await request<Workspace>("GET", "/api/workspace")).body
+    .planNews;
+  assert.deepEqual([news?.next, news?.chosen], ["Account 2", true]);
+  await tell(own, "moved");
+  await tell(stays, "PLAN 0.94 stayed");
+  assert.deepEqual([answeredOn(own), answeredOn(stays)], [other, ""]);
+  assert.equal(await inUse(), other);
+
+  // Nobody is signed in to the chosen one any more, or it is gone: the one in use answers.
+  await set({ "claudeCode.account": null });
+  rmSync(who);
+  await request("GET", "/api/claude-code?again=1");
+  assert.match(await tell(second, "signed out"), /signed out/);
+  assert.equal(answeredOn(second), "");
+  writeFileSync(who, "second@example.com");
+  await tell(second, "back in");
+  assert.equal(answeredOn(second), other);
+  await request("DELETE", "/api/claude-code/accounts", { id: other });
+  assert.match(await tell(second, "removed"), /removed/);
+  assert.equal(answeredOn(second), "");
+  assert.equal(await choose(second, null), 200);
+  assert.equal((await info(second))?.account, undefined);
 });
 
 /** Sends it, answers the first card with yes, and gives the last answer. */

@@ -3,55 +3,57 @@
 import type {
   LoadSample,
   MachineDetail,
-  MachineLoad,
   ProgramLoad,
 } from "@workstation/protocol";
 import { cn } from "@workstation/ui";
-import { type ReactNode, useState } from "react";
-import { ThinBar } from "@/components/ThinBar.tsx";
+import { type ReactNode, useEffect, useState } from "react";
+import { LEVEL_TEXT, type Level, levelOf } from "@/lib/level.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { elapsed } from "@/state/conversations/run-state.ts";
-import { CPU_BUSY, gigabytes, memoryText } from "@/state/core/machine.ts";
-import { along, linePath, nearest } from "./load-graph.ts";
+import { addReadings } from "@/state/core/load-readings.ts";
+import {
+  gigabytes,
+  memoryText,
+  useWholeMachine,
+} from "@/state/core/machine.ts";
+import { LoadLine } from "./LoadLine.tsx";
 import { PopupHeader } from "./Readout.tsx";
 
-const WIDTH = 296;
-const HEIGHT = 44;
-
-export function MachinePopup({ machine }: { machine: MachineLoad }) {
+export function MachinePopup() {
+  const machine = useWholeMachine();
   const detail = useFetched<MachineDetail>("/api/machine/detail", 5000).value;
-  const history = detail?.history ?? [];
-  const { diskUsed, diskTotal } = machine;
+  const history = detail?.history;
+  useEffect(() => {
+    if (history !== undefined) addReadings(history);
+  }, [history]);
+  if (machine === undefined) return null;
+  const { diskUsed, diskTotal, memoryTotal } = machine;
   return (
     <div className="flex flex-col gap-3">
       <PopupHeader title={machine.hostname} aside="Last 5 minutes" />
       <Graph
         label="CPU"
-        now={`${machine.cpu}%`}
-        samples={history}
-        value={(sample) => sample.cpu}
-        max={100}
-        text={(value) => `${value}%`}
-        warn={machine.cpu >= CPU_BUSY}
+        share={(sample) => sample.cpu}
+        text={(share) => `${Math.round(share)}%`}
       />
       <Graph
         label="Memory"
-        now={memoryText(machine.memoryUsed, machine.memoryTotal)}
-        samples={history}
-        value={(sample) => sample.memory}
-        max={machine.memoryTotal}
-        text={(value) => gigabytes(value)}
+        share={(sample) => (sample.memory / memoryTotal) * 100}
+        text={(share) => memoryText((share / 100) * memoryTotal, memoryTotal)}
       />
       {detail?.work === undefined ? null : (
-        <div className="flex flex-col gap-1.5">
-          <Line label="Agents and studios" warn={detail.work.short}>
+        <div className="flex flex-col gap-1">
+          <Line
+            label="Agents and studios"
+            level={
+              detail.work.most === undefined
+                ? 0
+                : levelOf((detail.work.used / detail.work.most) * 100)
+            }
+          >
             {detail.work.most === undefined
               ? gigabytes(detail.work.used)
               : memoryText(detail.work.used, detail.work.most)}
           </Line>
-          {detail.work.most === undefined ? null : (
-            <ThinBar share={detail.work.used / detail.work.most} />
-          )}
           {detail.work.short ? (
             <span className="text-muted-foreground">
               New background work waits until some is free.
@@ -60,12 +62,9 @@ export function MachinePopup({ machine }: { machine: MachineLoad }) {
         </div>
       )}
       {diskUsed === undefined || diskTotal === undefined ? null : (
-        <div className="flex flex-col gap-1.5">
-          <Line label="Disk">
-            {Math.round((diskUsed / diskTotal) * 100)}% full
-          </Line>
-          <ThinBar share={diskUsed / diskTotal} />
-        </div>
+        <Line label="Disk" level={levelOf((diskUsed / diskTotal) * 100)}>
+          {Math.round((diskUsed / diskTotal) * 100)}% full
+        </Line>
       )}
       {detail?.programs === undefined ? null : (
         <Programs
@@ -82,19 +81,17 @@ export function MachinePopup({ machine }: { machine: MachineLoad }) {
 
 function Line({
   label,
-  warn = false,
+  level,
   children,
 }: {
   label: string;
-  warn?: boolean;
+  level: Level;
   children: ReactNode;
 }) {
   return (
     <div className="flex justify-between gap-3">
       <span className="text-muted-foreground">{label}</span>
-      <span className={cn("tabular-nums", warn && "text-warning")}>
-        {children}
-      </span>
+      <span className={cn("tabular-nums", LEVEL_TEXT[level])}>{children}</span>
     </div>
   );
 }
@@ -102,74 +99,53 @@ function Line({
 /** A line over the last five minutes; the pointer on it shows one moment's value in place of the present one. */
 function Graph({
   label,
-  now: current,
-  samples,
-  value,
-  max,
+  share,
   text,
-  warn = false,
 }: {
   label: string;
-  now: string;
-  samples: readonly LoadSample[];
-  value: (sample: LoadSample) => number;
-  max: number;
-  text: (value: number) => string;
-  warn?: boolean;
+  share: (sample: LoadSample) => number;
+  text: (share: number) => string;
 }) {
-  const [place, setPlace] = useState<number>();
-  const now = Date.now();
-  const chosen = place === undefined ? undefined : nearest(samples, place, now);
-  const path = linePath(samples, value, max, now, WIDTH, HEIGHT);
-  const x = chosen === undefined ? 0 : along(chosen.at, now) * WIDTH;
-  const y =
-    chosen === undefined
-      ? 0
-      : HEIGHT - Math.min(1, value(chosen) / max) * HEIGHT;
+  const [words, setWords] = useState("");
+  const [when, setWhen] = useState("");
+  const [level, setLevel] = useState<Level>(0);
   return (
-    <div className="flex flex-col gap-1.5">
-      <Line label={label} warn={warn && chosen === undefined}>
-        {chosen === undefined
-          ? current
-          : `${text(value(chosen))}, ${elapsed(now - chosen.at)} ago`}
-      </Line>
-      <svg
-        role="img"
-        aria-label={`${label} over the last 5 minutes, now ${current}`}
-        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-        className={cn(
-          "w-full overflow-visible rounded-sm bg-foreground/5",
-          warn ? "text-warning" : "text-foreground/70",
-        )}
-        onPointerMove={(event) => {
-          const box = event.currentTarget.getBoundingClientRect();
-          setPlace((event.clientX - box.left) / box.width);
+    <div className="flex flex-col gap-1">
+      <div className="flex items-baseline gap-2">
+        {label}
+        <span className="text-muted-foreground tabular-nums">{when}</span>
+        <span
+          className={cn(
+            "ml-auto font-medium text-lg tabular-nums leading-7 tracking-tight transition-colors duration-700",
+            LEVEL_TEXT[level],
+          )}
+        >
+          {words}
+        </span>
+      </div>
+      <LoadLine
+        large
+        share={share}
+        label={`${label} over the last 5 minutes`}
+        className="h-18 w-full cursor-crosshair"
+        onShown={(shown) => {
+          setWords(text(shown.share));
+          setLevel(shown.level);
+          setWhen(
+            shown.ago === undefined ? "" : `${secondsAgo(shown.ago)} ago`,
+          );
         }}
-        onPointerLeave={() => setPlace(undefined)}
-      >
-        <path
-          d={path}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={1.5}
-          strokeLinejoin="round"
-          strokeLinecap="round"
-        />
-        {chosen === undefined ? null : (
-          <>
-            <line
-              x1={x}
-              x2={x}
-              y1={0}
-              y2={HEIGHT}
-              className="stroke-foreground/30"
-            />
-            <circle cx={x} cy={y} r={2.5} fill="currentColor" />
-          </>
-        )}
-      </svg>
+      />
     </div>
   );
+}
+
+/** "42s", "2m 5s". */
+function secondsAgo(ms: number): string {
+  const seconds = Math.round(ms / 1000);
+  return seconds < 60
+    ? `${seconds}s`
+    : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
 }
 
 /** Bytes as "1.2 GB", or "340 MB" below one. */

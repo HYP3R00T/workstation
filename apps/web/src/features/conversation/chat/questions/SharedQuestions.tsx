@@ -165,7 +165,7 @@ export function AthenaQuestions({
   const saved = all.filter((item) => item.state === "saved");
   if (shown.length === 0 && saved.length === 0) return null;
   return (
-    <div className="mx-auto flex max-h-[45%] w-full max-w-3xl shrink-0 flex-col gap-2 overflow-y-auto px-5 py-2">
+    <div className="mx-auto flex max-h-[45%] w-full max-w-[760px] shrink-0 flex-col gap-2 overflow-y-auto px-5 py-2">
       {shown.map((info) => (
         <SharedQuestion key={info.key} info={info} onOpen={onOpen} />
       ))}
@@ -252,7 +252,7 @@ export function WorkerQuestions({
   );
   if (linked.length === 0) return null;
   return (
-    <div className="mx-auto flex w-full max-w-3xl shrink-0 flex-col gap-2 px-5 py-2">
+    <div className="mx-auto flex w-full max-w-[760px] shrink-0 flex-col gap-2 px-5 py-2">
       {linked.map((info) => (
         <SharedQuestion key={info.key} info={info} onOpen={onOpen} />
       ))}

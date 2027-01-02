@@ -12,6 +12,7 @@ import type {
   SimpleStreamOptions,
 } from "../../engine/ai.ts";
 import { effortOf, tellLimits } from "../models.ts";
+import type { Answering } from "../program.ts";
 import { emptyAnswer, finish, sayWhole, whyFailed } from "./answer.ts";
 import { type Block, blocksOf, type Request, wordsOf } from "./request.ts";
 
@@ -103,9 +104,7 @@ export function askOnce(asked: OneShot): Promise<Reply> {
 
 /** One of Core's own small questions, such as a title: a process of its own, which nothing is saved of. */
 export async function answerOnce(
-  command: string,
-  env: Record<string, string>,
-  account: string,
+  { command, env, account }: Answering,
   model: Model<Api>,
   request: Request,
   options: SimpleStreamOptions | undefined,

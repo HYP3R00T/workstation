@@ -1,51 +1,18 @@
-// The plan of each Claude account, for an owner with several. The one in use is told with every answer; another one only
-// when its button is pressed or the menu of the status bar opens, so nothing is asked in the background.
-import type { ClaudeAccountsUsage } from "@workstation/protocol";
+// The plan of each Claude account, for an owner with several, each with a button that asks for it now.
 import { Badge, ErrorLine, IconButton } from "@workstation/ui";
 import { RefreshCwIcon } from "lucide-react";
 import { useState } from "react";
 import { agoInWords } from "@/lib/ago.ts";
 import { request } from "@/lib/api.ts";
-import { useFetched } from "@/lib/use-fetched.ts";
 import { useNow } from "@/lib/use-now.ts";
-import { readSubscriptions, useSubscriptions } from "@/state/core/machine.ts";
+import { type ClaudePlan, PLANS_PATH } from "@/state/core/plans.ts";
 import { SubscriptionShare } from "./SubscriptionShare.tsx";
-
-const PATH = "/api/claude-code/usage";
-
-type Plan = ClaudeAccountsUsage["accounts"][number];
-
-/** Read whenever the subscriptions are, so this page and the status bar say the same. */
-export function useClaudePlans(on: boolean) {
-  const subscriptions = useSubscriptions();
-  const { value } = useFetched<ClaudeAccountsUsage>(
-    on ? PATH : undefined,
-    0,
-    subscriptions,
-  );
-  return {
-    plans: value?.accounts ?? [],
-    reload: () => void readSubscriptions(),
-  };
-}
-
-/** What was said of a plan this lately is not asked again. */
-const FRESH = 5 * 60_000;
-
-/** Asks for what is used of the plans nobody spoke of lately, one after the other: each starts Claude Code. */
-export async function checkPlans(plans: readonly Plan[]): Promise<void> {
-  for (const { id, usage } of plans)
-    if (Date.now() - (usage.checkedAt ?? 0) > FRESH) {
-      await request("POST", PATH, { id });
-      await readSubscriptions();
-    }
-}
 
 export function ClaudePlans({
   plans,
   reload,
 }: {
-  plans: readonly Plan[];
+  plans: readonly ClaudePlan[];
   reload: () => void;
 }) {
   return plans.map((plan) => (
@@ -53,13 +20,13 @@ export function ClaudePlans({
   ));
 }
 
-function OnePlan({ plan, reload }: { plan: Plan; reload: () => void }) {
+function OnePlan({ plan, reload }: { plan: ClaudePlan; reload: () => void }) {
   const now = useNow(60_000);
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string>();
   const check = async () => {
     setAsking(true);
-    const answer = await request("POST", PATH, { id: plan.id });
+    const answer = await request("POST", PLANS_PATH, { id: plan.id });
     setAsking(false);
     setError(answer.ok ? undefined : answer.problem);
     reload();

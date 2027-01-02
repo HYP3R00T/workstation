@@ -219,7 +219,12 @@ export class Scheduler {
 
   async remove(id: string): Promise<void> {
     this.#find(id);
-    this.#items = this.#items.filter((item) => item.id !== id);
+    await this.removeWhere((item) => item.id === id);
+  }
+
+  /** Deletes those that `goes` picks, such as the schedules of a project that is deleted. */
+  async removeWhere(goes: (item: Schedule) => boolean): Promise<void> {
+    this.#items = this.#items.filter((item) => !goes(item));
     await this.#save();
     this.#arm();
   }
