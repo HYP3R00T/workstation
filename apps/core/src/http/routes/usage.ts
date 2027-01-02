@@ -1,7 +1,8 @@
 // What happened and what it cost: the activity log, tokens and subscriptions.
 
-import { GoOnSpending } from "@workstation/protocol";
+import { GoOnSpending, WorkFilter } from "@workstation/protocol";
 import type { Api } from "../router.ts";
+import { parse } from "../wire.ts";
 
 export function usageRoutes({ on, options }: Api): void {
   const { conversation, providers } = options;
@@ -15,6 +16,17 @@ export function usageRoutes({ on, options }: Api): void {
       count: c.count("count", 200),
     }),
   );
+  const filter = ({ url }: { url: URL }) =>
+    parse(WorkFilter, Object.fromEntries(url.searchParams));
+  on("GET", "/api/work", (c) => conversation.workDone.page(filter(c)));
+  on("GET", "/api/work/answers", (c) =>
+    conversation.workDone.answers(filter(c)),
+  );
+  on("GET", "/api/work/answers/:id", (c, id) =>
+    conversation.workDone.steps(Number(id) || 0, c.count("count", 1000)),
+  );
+  on("GET", "/api/work/apart", (c) => conversation.workDone.apart(filter(c)));
+  on("GET", "/api/work/live", () => conversation.workDone.live());
   on("GET", "/api/usage", () => conversation.usage.usage());
   on("GET", "/api/usage/breakdown", () => conversation.usage.usageBreakdown());
   on("GET", "/api/usage/projects", (c) => ({

@@ -104,5 +104,6 @@ async function openUsageDays(
   // Athena's trace (usage) reads the daily totals too.
   if (admin.ops !== undefined)
     admin.ops.usageDays = (count) => usageDays.list(count);
+  conversations.workDone.days = (count) => usageDays.list(count);
   return usageDays;
 }

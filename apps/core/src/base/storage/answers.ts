@@ -81,6 +81,21 @@ type Stored = {
   more: string;
 };
 
+/** What the Activity page needs of an answer. */
+export type AnswerLine = Pick<
+  AnswerRow,
+  "at" | "ms" | "conversation" | "parent" | "asked" | "failure" | "tools"
+> & {
+  id: number;
+  project: string | undefined;
+  projectName: string | undefined;
+  role: AnswerRow["role"];
+  outcome: AnswerRow["outcome"];
+  /** Tokens by model. */
+  models: Record<string, number>;
+  tokens: number;
+};
+
 export class Answers {
   readonly #db: DatabaseSync;
   readonly #log: Logger | undefined;
@@ -99,6 +114,7 @@ export class Answers {
         tokens INTEGER NOT NULL, cost REAL NOT NULL, more TEXT NOT NULL
       );
       CREATE INDEX IF NOT EXISTS answers_at ON answers (at);
+      CREATE INDEX IF NOT EXISTS answers_in ON answers (conversation, at);
       CREATE TABLE IF NOT EXISTS conversations (
         conversation INTEGER PRIMARY KEY, project TEXT, project_name TEXT, deleted INTEGER
       );
@@ -170,6 +186,63 @@ export class Answers {
       version: row.version,
       outcome: row.outcome,
     }));
+  }
+
+  /** The answers that ended in this time, newest first. */
+  between(from: number, to: number): AnswerLine[] {
+    return this.#lines(
+      "at >= ? AND at < ? ORDER BY at DESC, id DESC",
+      from,
+      to,
+    );
+  }
+
+  one(id: number): AnswerLine | undefined {
+    return this.#lines("id = ?", id)[0];
+  }
+
+  #lines(where: string, ...values: number[]): AnswerLine[] {
+    const rows = this.#db
+      .prepare(
+        `SELECT id, at, conversation, project, project_name, role, model, outcome, tokens,
+           json_extract(more, '$.ms', '$.parent', '$.asked', '$.failure', '$.models', '$.tools') AS more
+         FROM answers WHERE ${where}`,
+      )
+      .all(...values) as (Stored & { id: number })[];
+    return rows.map((row) => {
+      const [ms, parent, asked, failure, models, tools] = JSON.parse(
+        row.more,
+      ) as [
+        number | null,
+        number | null,
+        string | null,
+        string | null,
+        Record<string, Usage> | null,
+        AnswerRow["tools"] | null,
+      ];
+      const spent = Object.entries(models ?? {}).map(
+        ([model, usage]) => [model, usage.totalTokens] as const,
+      );
+      return {
+        id: row.id,
+        at: row.at,
+        conversation: row.conversation,
+        role: row.role,
+        outcome: row.outcome,
+        tokens: row.tokens,
+        tools: tools ?? {},
+        project: row.project ?? undefined,
+        projectName: row.project_name ?? undefined,
+        models:
+          spent.length === 0 && row.model !== null
+            ? { [row.model]: row.tokens }
+            : Object.fromEntries(spent),
+        ...(ms === null ? {} : { ms }),
+        ...(parent === null ? {} : { parent }),
+        ...(asked === null ? {} : { asked }),
+        ...(failure === null ? {} : { failure }),
+      };
+    });
   }
 
   /** What each project's answers have spent since then, in tokens. */

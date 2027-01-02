@@ -39,6 +39,8 @@ export class Runs extends HostPart {
   async watchBusy(): Promise<void> {
     const watch = await this.env.harness.watchTaskGraph(context);
     this.graph = watch;
+    // What the first look finds began before Core did.
+    let started = false;
     const update = async (graph: TaskGraph) => {
       const { busy, unfinished, activity, tasks } = this.#live.read(
         graph,
@@ -56,7 +58,7 @@ export class Runs extends HostPart {
       if (stopped.includes(this.store.coordinatorId)) this.host.editTurns.end();
       for (const id of busy) {
         this.host.failures.clear(id);
-        if (!this.busy.has(id)) this.host.answerLog.began(id);
+        if (!this.busy.has(id)) this.host.answerLog.began(id, started);
       }
       if (
         this.store.state.conversations.some(
@@ -98,6 +100,7 @@ export class Runs extends HostPart {
       if (stopped.length > 0) await this.host.work.reconcileStandalone(stopped);
     };
     await update(watch.value);
+    started = true;
     watch.start(async (call) => {
       if (call.kind === "value") await update(call.value);
     });

@@ -35,9 +35,18 @@ export class AnswerLog extends HostPart {
   /** Told what an answer says, or undefined for one that failed; says whether a schedule found nothing with it. */
   onAnswered: (id: number, text: string | undefined) => boolean = () => false;
 
-  /** A conversation started to work. */
-  began(id: number): void {
+  /** Work that was under way when Core started: when it began, and what it had spent by then, is not known. */
+  readonly #unseen = new Set<number>();
+
+  /** A conversation started to work, or was at work when Core started. */
+  began(id: number, seen = true): void {
+    if (!seen) this.#unseen.add(id);
     this.#spentAt.set(id, this.#spent(id));
+  }
+
+  /** Whether Core saw the work in this conversation begin. */
+  saw(id: number): boolean {
+    return !this.#unseen.has(id);
   }
 
   last(id: number): ConversationInfo["lastAnswer"] {
@@ -103,6 +112,7 @@ export class AnswerLog extends HostPart {
     const stored = this.store.find(id);
     const begun = this.#spentAt.get(id);
     this.#spentAt.delete(id);
+    this.#unseen.delete(id);
     try {
       const helpers = await this.host.answers
         .countHelpers(id)

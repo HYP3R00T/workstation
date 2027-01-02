@@ -69,6 +69,7 @@ import { AnswerLog } from "./usage/answer-log.ts";
 import { Answers } from "./usage/answers.ts";
 import { SpendingLimits } from "./usage/spending.ts";
 import { UsageTotals } from "./usage/usage.ts";
+import { WorkDone } from "./usage/work-done.ts";
 import { Handoffs } from "./workers/handoffs.ts";
 import type { MergeRecovery } from "./workers/merge-recovery.ts";
 import { mergeRecovery } from "./workers/merges.ts";
@@ -148,6 +149,7 @@ export class ConversationHost implements HostParts {
   readonly subagents = new Subagents(this);
   readonly messages = new Messages(this);
   readonly usage = new UsageTotals(this);
+  readonly workDone = new WorkDone(this);
   readonly search = new ConversationSearch(this);
   readonly #merges: MergeRecovery;
   readonly #reports: Reports;
