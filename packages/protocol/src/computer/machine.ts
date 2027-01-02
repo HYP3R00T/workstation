@@ -69,3 +69,22 @@ export const MachineDetail = z.object({
 });
 
 export type MachineDetail = z.infer<typeof MachineDetail>;
+
+/** `GET /api/machine/facts`: what this computer is. What its system does not tell is absent. */
+export type MachineFacts = {
+  /** `like`: the ids of the systems it is made from. */
+  os: { id: string; name: string; like?: string[] };
+  hostname: string;
+  bootedAt: number;
+  kernel: string;
+  desktop?: string;
+  cpu: { name: string; cores?: number; threads: number; maxGhz?: number };
+  /** Without `memory`, it uses the computer's. */
+  cards: {
+    maker: "nvidia" | "intel" | "amd";
+    name: string;
+    memory?: number;
+  }[];
+  memory: number;
+  swap?: number;
+};

@@ -13,6 +13,7 @@ import {
 import { RequestError } from "../../base/shared/errors.ts";
 import { given } from "../../base/shared/given.ts";
 import { findCommands } from "../../computer/machine/commands.ts";
+import { machineFacts } from "../../computer/machine/facts.ts";
 import { licences } from "../../computer/machine/licences.ts";
 import { findOpenInApps, openIn } from "../../computer/machine/open-in.ts";
 import { Programs } from "../../computer/machine/programs.ts";
@@ -141,6 +142,7 @@ export function machineRoutes({ on, options }: Api): void {
       recent: options.load.recent(),
     };
   });
+  on("GET", "/api/machine/facts", () => machineFacts());
   // For the pop-up over the status bar's load, only while it is open.
   on("GET", "/api/machine/detail", async (): Promise<MachineDetail> => {
     const found = await programs.read(
