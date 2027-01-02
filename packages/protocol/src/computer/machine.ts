@@ -34,6 +34,8 @@ export const ProgramLoad = z.object({
   /** Percent of all CPUs together. */
   cpu: z.number(),
   memory: z.number(),
+  /** Bytes a second it reads from and writes to disks. Absent where Core may not know, as of another user's. */
+  disk: z.number().optional(),
 });
 
 export type ProgramLoad = z.infer<typeof ProgramLoad>;
@@ -52,15 +54,37 @@ export const MachineDetail = z.object({
       short: z.boolean(),
     })
     .optional(),
-  /** The busiest programs, then `rest`; absent where this system does not say. */
+  /** What uses the most, and `rest` for all others; absent where this system does not say. */
   programs: z
     .object({
+      /** The busiest by each measure together, so that the page can put them in the order of any. */
       top: z.array(ProgramLoad),
       /** Each studio that runs, with the programs it started. */
       studios: z.array(ProgramLoad),
       rest: ProgramLoad,
+      /** Bytes a second of all disks together. */
+      disk: z.object({ read: z.number(), write: z.number() }).optional(),
     })
     .optional(),
 });
 
 export type MachineDetail = z.infer<typeof MachineDetail>;
+
+/** `GET /api/machine/facts`: what this computer is. What its system does not tell is absent. */
+export type MachineFacts = {
+  /** `like`: the ids of the systems it is made from. */
+  os: { id: string; name: string; like?: string[] };
+  hostname: string;
+  bootedAt: number;
+  kernel: string;
+  desktop?: string;
+  cpu: { name: string; cores?: number; threads: number; maxGhz?: number };
+  /** Without `memory`, it uses the computer's. */
+  cards: {
+    maker: "nvidia" | "intel" | "amd";
+    name: string;
+    memory?: number;
+  }[];
+  memory: number;
+  swap?: number;
+};

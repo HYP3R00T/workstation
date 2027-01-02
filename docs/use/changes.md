@@ -46,7 +46,7 @@ Review changes in the list that opens from the branch in the status bar, or `/re
 
 The chart button under an answer shows every request to the model and every step, with the time and tokens each took.
 
-**Activity** shows what is running now, what ended, and errors. **Record**, in Activity, lists every command and tool call of every agent: when it ran, how it ended, and which yes of yours allowed it. No agent can change or remove a line. Only the oldest go, after some 200,000.
+**Activity** shows what is running now and what was done. Open an answer there for every command and tool call in it: when it ran, how it ended, and which yes of yours allowed it. **Outside any answer**, at the end, has what hooks, widgets and studios ran, and what you allowed or changed. No agent can change or remove a line. Only the oldest go, after some 200,000.
 
 ## Keep versions of your folder
 

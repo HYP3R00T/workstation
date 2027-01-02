@@ -41,6 +41,7 @@ import type { AnswerLog } from "../usage/answer-log.ts";
 import type { Answers } from "../usage/answers.ts";
 import type { SpendingLimits } from "../usage/spending.ts";
 import type { UsageTotals } from "../usage/usage.ts";
+import type { WorkDone } from "../usage/work-done.ts";
 import type { Handoffs } from "../workers/handoffs.ts";
 import type { StudioWork } from "../workers/studio-work.ts";
 import type { Subagents } from "../workers/subagents.ts";
@@ -115,6 +116,7 @@ export type HostParts = {
   readonly subagents: Subagents;
   readonly messages: Messages;
   readonly usage: UsageTotals;
+  readonly workDone: WorkDone;
   readonly search: ConversationSearch;
   /** The workspace as every client sees it. */
   workspace(): Workspace;

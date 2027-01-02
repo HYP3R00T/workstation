@@ -22,6 +22,7 @@ import type {
   Preferences,
   ProviderState,
   SubscriptionUsage,
+  WorkPage,
   Workspace,
 } from "@workstation/protocol";
 import { afterAll, beforeAll, test } from "vitest";
@@ -865,6 +866,15 @@ test("another account can be added and switched to, and the conversation goes on
   assert.ok(start?.includes("--resume"));
   assert.ok(start?.includes("--allow-account-switch"));
   assert.equal((await accounts())[1]?.account, "work@example.com");
+  // Each answer is counted with the account that gave it.
+  await until(async () => {
+    const { groups } = (
+      await request<WorkPage>("GET", `/api/work?group=account&q=who+now`)
+    ).body;
+    return groups.some(({ key }) => key === `claude-code#${added}`)
+      ? true
+      : undefined;
+  });
 
   // Each has a name, and its plan can be asked about without a message, also while another one is in use.
   const plans = async (method = "GET", body?: unknown) =>

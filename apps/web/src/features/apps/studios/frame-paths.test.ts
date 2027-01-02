@@ -28,6 +28,8 @@ test("a studio's frame reads what is listed", () => {
   for (const path of [
     "/api/conversations/1/messages",
     "/api/secrets",
+    "/api/work",
+    "/api/work/answers?q=x",
     "/api/usage/../secrets",
     "//evil.example/api/usage",
     "https://evil.example/api/usage",

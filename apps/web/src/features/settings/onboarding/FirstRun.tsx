@@ -11,6 +11,7 @@ import { Onboarding } from "@workstation/ui";
 import { Logo } from "@/components/Logo.tsx";
 import { SAND_PICTURE } from "@/features/pages/home/Scene.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
+import { useMedia } from "@/state/core/media.ts";
 import { usePreferences } from "@/state/settings/preferences.tsx";
 import { onboardingSteps } from "./steps.tsx";
 
@@ -36,11 +37,13 @@ export function FirstRun({
   const preferences = usePreferences();
   // Asked once, so that the steps hold still. A folder that starts programs is added under New project, which asks first.
   const used = useFetched<UsedFolder[]>("/api/used-folders").value ?? NONE;
+  const dictates = useMedia()?.builtIn !== undefined;
   const finish = () => preferences.set("onboarding.done", true);
   return (
     <Onboarding
       steps={onboardingSteps({
         ...{ profile, nickname, providers, projects },
+        dictates,
         used: used.filter(({ starts }) => starts !== true),
       })}
       onFinish={finish}

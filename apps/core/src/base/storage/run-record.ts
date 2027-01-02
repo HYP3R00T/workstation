@@ -23,6 +23,8 @@ const WHY = 3000;
 const WARNINGS = 5000;
 /** A step that worked this soon after a failed one of the same tool may have been the way past it. */
 const SOON = 60 * 60_000;
+/** An answer is seen to begin a moment late, so a step of this much earlier is still its own. */
+export const BESIDE = 20;
 const DAY = 24 * 60 * 60_000;
 
 export type Recorded = Omit<RecordEntry, "id" | "at" | "times" | "yes"> & {
@@ -126,6 +128,7 @@ export class RunRecord {
       if (!columns.some((column) => column.name === name))
         this.#db.exec(`ALTER TABLE record ADD COLUMN ${name} TEXT`);
     this.#db.exec(`
+      CREATE INDEX IF NOT EXISTS record_at ON record (at);
       CREATE INDEX IF NOT EXISTS record_done ON record (conversation, tool, id) WHERE outcome = 'done';
       CREATE TABLE IF NOT EXISTS warnings (
         id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, kind TEXT NOT NULL, message TEXT NOT NULL,
@@ -234,6 +237,87 @@ export class RunRecord {
       }
       if (rows.length < 500) return { entries, more: false };
     }
+  }
+
+  /** What a conversation ran in this time and what was agreed to there, oldest first. */
+  during(
+    conversation: number,
+    from: number,
+    to: number,
+    count: number,
+  ): RecordPage {
+    const rows = this.#db
+      .prepare(
+        "SELECT * FROM record WHERE conversation = ? AND at >= ? AND at <= ? ORDER BY at, id LIMIT ?",
+      )
+      .all(conversation, from, to, count + 1) as Row[];
+    return {
+      entries: rows.slice(0, count).map((row) => this.#entry(row)),
+      more: rows.length > count,
+    };
+  }
+
+  /** Where and when the lines with all these words were written, in this time. */
+  places(
+    query: string,
+    from: number,
+    to: number,
+  ): { conversation: number; at: number }[] {
+    const words = queries(query, true)[0];
+    if (words === undefined) return [];
+    return this.#db
+      .prepare(
+        "SELECT conversation, at FROM record WHERE id IN (SELECT rowid FROM words WHERE words MATCH ?) AND at >= ? AND at < ? AND conversation IS NOT NULL",
+      )
+      .all(words, from, to) as { conversation: number; at: number }[];
+  }
+
+  /** The lines of this time that belong to no answer that was written down, newest first. */
+  apart({
+    from,
+    to,
+    count,
+    query,
+    failed = false,
+    agreed = false,
+    in: only,
+  }: {
+    from: number;
+    to: number;
+    count: number;
+    query?: string | undefined;
+    /** Only what went wrong. */
+    failed?: boolean;
+    /** Only the owner's yes and no. */
+    agreed?: boolean;
+    /** Only those of these conversations. */
+    in?: readonly number[] | undefined;
+  }): RecordPage {
+    const words = query === undefined ? undefined : queries(query, true)[0];
+    const values: SQLInputValue[] = [from, to];
+    let where = "at >= ? AND at < ?";
+    if (words !== undefined) {
+      where += " AND id IN (SELECT rowid FROM words WHERE words MATCH ?)";
+      values.push(words);
+    }
+    if (only !== undefined) {
+      where += " AND conversation IN (SELECT value FROM json_each(?))";
+      values.push(JSON.stringify(only));
+    }
+    if (agreed) where += " AND kind <> 'ran'";
+    const rows = this.#db
+      .prepare(
+        `SELECT * FROM record WHERE ${failed ? TROUBLE.failed : ""}${where}
+         AND NOT EXISTS (
+           SELECT 1 FROM answers WHERE answers.conversation = record.conversation AND answers.at >= record.at
+           AND answers.at - coalesce(json_extract(answers.more, '$.ms'), 0) - ${BESIDE} <= record.at
+         ) ORDER BY at DESC, id DESC LIMIT ?`,
+      )
+      .all(...values, count + 1) as Row[];
+    return {
+      entries: rows.slice(0, count).map((row) => this.#entry(row)),
+      more: rows.length > count,
+    };
   }
 
   /** The next call of the same tool there that worked soon after: perhaps the way past what went wrong. */

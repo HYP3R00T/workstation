@@ -76,7 +76,9 @@ export function SoundSection() {
     if (answer.ok) media.set(answer.value);
     return answer.ok;
   };
-  const engines = value?.engines ?? [];
+  // Workstation's own is under Dictation.
+  const all = value?.engines ?? [];
+  const engines = all.filter(({ kind }) => kind !== "built-in");
   const idFor = (name: string) => {
     const slug =
       name
@@ -91,7 +93,7 @@ export function SoundSection() {
   };
   const jobs = PICKS.map((job) => ({
     ...job,
-    able: engines.filter((engine) => engine[job.id] !== undefined),
+    able: all.filter((engine) => engine[job.id] !== undefined),
   })).filter(({ able }) => able.length > 0);
   return (
     <div className="flex flex-col gap-8">
@@ -334,7 +336,7 @@ function JobFields({
             <Field
               id={`${id}-price`}
               label={job.price}
-              info="Counts in Usage and toward your spending limits."
+              info="Counts in Activity and toward your spending limits."
             >
               <Input
                 id={`${id}-price`}

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.0-dev.23
+
+### Minor Changes
+
+- 474123e: You can dictate a message. Switch Dictation on at the first start, or in Preferences, Models & providers, where you also download its speech model, 477 MB once, and can delete it again. You are told when it is ready. Then click the microphone in the message box, speak, and click it again: what you said is in the box for you to check and send. It works with Claude Code and every other model, in English, and nothing you say leaves your computer. It runs on your graphics card when that is quicker, and Preferences says what the last dictation ran on, with a Test button to check.
+- 30ef250: Activity and Usage are one page now, and it is back at the left, with a dot while something works. At the top is what runs at this moment, who asked for it, what it does, and on which model and account. Below is what was done, with its tokens: filter it by time, project, model, account, who started it or what failed, and search in it. A graph in colours shows what each day went to. Group the work by project, conversation, model, account, who started it, or day, and open a row for what belongs to it: a project's conversations, a model's accounts, a schedule's runs, and at the end an answer with the commands it ran. Each answer now keeps the account it ran on. Older ones say "account not recorded". Beside it are your plans, one for each account, with the tokens of each, and your computer: its system, processor, graphics card, memory and disk, what it does now, and the programs sorted by CPU, memory or disk use as you like.
+
+### Patch Changes
+
+- ab4e724: Activity no longer lists helpers that finished long ago as running. Only what really works now is there.
+
 ## 0.2.0-dev.22
 
 ### Minor Changes

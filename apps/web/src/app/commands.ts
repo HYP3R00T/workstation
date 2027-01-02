@@ -103,19 +103,20 @@ export function AppCommands({
       },
       {
         id: "view.showActivity",
-        keywords: "resources processes errors load cpu memory",
+        keywords: "running resources processes errors record load cpu memory",
         title: "Show Activity",
         category: "View",
         worksWhileTyping: true,
         run: () => shellRef.current?.selectActivity("activity"),
       },
       {
+        // A part of Activity, under the name people look for.
         id: "view.showUsage",
         keywords: "usage cost spend tokens models",
         title: "Show Usage",
         category: "View",
         worksWhileTyping: true,
-        run: () => shellRef.current?.selectActivity("usage"),
+        run: () => shellRef.current?.selectActivity("activity"),
       },
       {
         id: "view.showComponents",

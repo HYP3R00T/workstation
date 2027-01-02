@@ -29,6 +29,7 @@ import {
   unlist,
 } from "@/state/news/notice-list.ts";
 import { tell, useWays } from "@/state/news/notifications.ts";
+import { revealSetting } from "@/state/settings/reveal.ts";
 import { useShell } from "@/state/window/shell.ts";
 import { PopupHeader, SEGMENT } from "./Readout.tsx";
 
@@ -151,9 +152,12 @@ function Rows({
         onClick={() => {
           listOpen.set(false);
           unlist([id]);
-          if (opens === "usage") shell.selectActivity("usage");
+          if (opens === "activity") shell.selectActivity("activity");
           else if (opens === "skills") shell.openPreferences("skills");
-          else onOpen?.(opens.conversation);
+          else if (opens === "dictation") {
+            shell.openPreferences("providers");
+            revealSetting("dictation.on");
+          } else onOpen?.(opens.conversation);
         }}
       >
         Open

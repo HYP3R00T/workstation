@@ -51,9 +51,12 @@ esac
 /** Source the package has no use for. */
 const LEFT_OUT =
   /(^|\/)(node_modules|fixtures|testing|dist|live)$|\.test\.tsx?$|\.tsbuildinfo$/;
-/** What a package has beside what runs: sources, types, and what was compiled for other systems. */
+/**
+ * What a package has beside what runs: sources, types and what was compiled for other systems. Koffi has what runs in its
+ * `src`.
+ */
 const NOT_RUN =
-  /\.(map|md|d\.[cm]?ts|pdb|gyp|c|cc|h)$|\/(third_party|deps|src|typings|scripts|node-addon-api)$/;
+  /\.(map|md|d\.[cm]?ts|pdb|gyp|c|cc|h)$|(?<!\/koffi)\/(third_party|deps|src|typings|scripts|node-addon-api)$/;
 
 const copy = (from: string, to: string, skip: RegExp): void =>
   cpSync(from, to, {

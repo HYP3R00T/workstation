@@ -1,14 +1,15 @@
-// The pop-ups of the counts in the status bar: the threads that run, each with Stop, and what needs you.
-import type { ConversationInfo, Workspace } from "@workstation/protocol";
+// The pop-ups of the counts in the status bar: the work that runs, each with Stop, and what needs you.
+import type { Workspace } from "@workstation/protocol";
 import { ErrorLine, IconButton, StatusIcon } from "@workstation/ui";
 import { SquareIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { type AtWork, useLive } from "@/features/pages/activity/at-work.ts";
+import { type LiveRow, stopRow } from "@/features/pages/activity/live-rows.ts";
 import {
   chooseEntry,
   type Entry,
   entryStatus,
 } from "@/features/pages/inbox/inbox-entries.ts";
-import { call } from "@/lib/api.ts";
 import { useNow } from "@/lib/use-now.ts";
 import { elapsed } from "@/state/conversations/run-state.ts";
 import { placeOf } from "@/state/workspace/workspace.ts";
@@ -53,34 +54,22 @@ const More = ({ count }: { count: number }) =>
   );
 
 export function RunningPopup({
-  running,
+  running: { rows, jobs },
   workspace,
   onOpen,
 }: {
-  running: readonly ConversationInfo[];
+  running: AtWork;
   workspace: Workspace | undefined;
   onOpen: (id: number) => void;
 }) {
   const now = useNow(1000);
+  const live = useLive(workspace, rows.length > 0);
   const [problem, setProblem] = useState<string>();
   const [stopping, setStopping] = useState<ReadonlySet<number>>(new Set());
-  const stop = async (id: number) => {
+  const stop = async (row: LiveRow) => {
+    const id = row.conversationId;
     setStopping((current) => new Set(current).add(id));
-    const item = running.find((one) => one.id === id);
-    // One that is free itself has only what it handed out to stop.
-    const failed =
-      item?.busy === false
-        ? (
-            await Promise.all(
-              (item.helpers ?? []).map((helper) =>
-                call(
-                  "POST",
-                  `/api/conversations/${id}/helpers/${helper.id}/stop`,
-                ),
-              ),
-            )
-          ).find((problem) => problem !== undefined)
-        : await call("POST", `/api/conversations/${id}/stop`);
+    const failed = await stopRow(row);
     setProblem(failed);
     if (failed !== undefined)
       setStopping((current) => {
@@ -89,41 +78,43 @@ export function RunningPopup({
         return next;
       });
   };
+  const titleOf = (id: number) =>
+    workspace?.conversations.find((item) => item.id === id)?.title ??
+    "A helper";
   return (
     <>
       <ul className="-mx-1.5 -my-1 flex flex-col">
-        {running.slice(0, MOST).map((item) => (
-          <Row
-            key={item.id}
-            icon={<StatusIcon status="working" dot />}
-            title={item.title}
-            line={[
-              placeOf(workspace, item.id).project?.name,
-              stopping.has(item.id)
-                ? "stopping"
-                : item.busySince === undefined
-                  ? item.helpers
-                      ?.map(
-                        ({ title, since }) =>
-                          `${title} ${elapsed(now - since)}`,
-                      )
-                      .join(", ")
-                  : elapsed(now - item.busySince),
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-            onClick={() => onOpen(item.id)}
-          >
-            <IconButton
-              label={`Stop ${item.title}`}
-              disabled={stopping.has(item.id)}
-              onClick={() => void stop(item.id)}
+        {rows.slice(0, MOST).map((row) => {
+          const id = row.conversationId;
+          const since = live?.[id]?.since;
+          return (
+            <Row
+              key={id}
+              icon={<StatusIcon status="working" dot />}
+              title={titleOf(id)}
+              line={[
+                placeOf(workspace, id).project?.name,
+                stopping.has(id) ? "stopping" : undefined,
+                row.helpers.length === 0
+                  ? undefined
+                  : `${row.helpers.length} helper${row.helpers.length === 1 ? "" : "s"}`,
+                since === undefined ? undefined : elapsed(now - since),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+              onClick={() => onOpen(id)}
             >
-              <SquareIcon />
-            </IconButton>
-          </Row>
-        ))}
-        <More count={running.length - MOST} />
+              <IconButton
+                label={`Stop ${titleOf(id)}`}
+                disabled={stopping.has(id)}
+                onClick={() => void stop(row)}
+              >
+                <SquareIcon />
+              </IconButton>
+            </Row>
+          );
+        })}
+        <More count={rows.length + jobs - Math.min(rows.length, MOST)} />
       </ul>
       <ErrorLine className="mt-2">{problem}</ErrorLine>
     </>

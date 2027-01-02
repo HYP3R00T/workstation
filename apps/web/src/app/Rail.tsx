@@ -1,23 +1,35 @@
-// The rail: icons only, 52px. Home with the count of what needs you, Studios, and Preferences at the bottom. The other
+// The rail: icons only, 52px. Home with the count of what needs you, Studios, Activity with a dot while something
+// works, and Preferences at the bottom. The other
 // pages open from where they matter: the status bar, Home and the palette.
+import type { Workspace } from "@workstation/protocol";
 import { cn, Hint } from "@workstation/ui";
-import { HomeIcon, LayoutGridIcon, SettingsIcon } from "lucide-react";
+import {
+  ActivityIcon,
+  HomeIcon,
+  LayoutGridIcon,
+  SettingsIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { useShortcut } from "@/commands/CommandProvider.tsx";
 import { prepareFrame } from "@/features/apps/studios/spare-frame.ts";
+import { useAtWork } from "@/features/pages/activity/at-work.ts";
 import { readPreferences } from "@/features/settings/preferences/pages-ahead.ts";
 import { ahead } from "@/lib/read-ahead.ts";
 import { useShell } from "@/state/window/shell.ts";
 
 export function Rail({
   needsYou,
+  workspace,
 }: {
   /** What needs the owner. */
   needsYou: number;
+  workspace: Workspace | undefined;
 }) {
   const shell = useShell();
   const homeKey = useShortcut("view.showHome");
   const studiosKey = useShortcut("view.showStudios");
+  const activityKey = useShortcut("view.showActivity");
+  const working = useAtWork(workspace).count > 0;
   const preferencesKey = useShortcut("preferences.open");
   return (
     <nav
@@ -42,6 +54,15 @@ export function Rail({
       >
         <LayoutGridIcon />
       </RailButton>
+      <RailButton
+        label="Activity"
+        shortcut={activityKey}
+        active={shell.activity === "activity"}
+        working={working}
+        onClick={() => shell.selectActivity("activity")}
+      >
+        <ActivityIcon />
+      </RailButton>
       <div className="flex-1 max-sm:hidden" />
       <RailButton
         label="Preferences"
@@ -61,6 +82,7 @@ function RailButton({
   shortcut,
   active,
   badge = 0,
+  working = false,
   load = () => {},
   onClick,
   children,
@@ -70,6 +92,8 @@ function RailButton({
   active: boolean;
   /** How many things there need the owner. */
   badge?: number;
+  /** Something is at work there now. */
+  working?: boolean;
   /** Reads what the page shows, while the pointer rests here. */
   load?: () => void;
   onClick: () => void;
@@ -83,7 +107,13 @@ function RailButton({
       render={
         <button
           type="button"
-          aria-label={badge === 0 ? label : `${label}, ${badge} need you`}
+          aria-label={
+            badge > 0
+              ? `${label}, ${badge} need you`
+              : working
+                ? `${label}, working`
+                : label
+          }
           aria-pressed={active}
           onClick={onClick}
           {...ahead(load)}
@@ -95,6 +125,9 @@ function RailButton({
       }
     >
       {children}
+      {working ? (
+        <span className="absolute top-1.5 right-1.5 size-1.5 animate-breathe rounded-full bg-primary motion-reduce:animate-none" />
+      ) : null}
       {badge === 0 ? null : (
         <span className="absolute -top-0.5 -right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-warning px-1 text-[10px] font-semibold text-background tabular-nums">
           {badge > 99 ? "99+" : badge}

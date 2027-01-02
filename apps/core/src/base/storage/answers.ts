@@ -2,7 +2,11 @@
 // Numbers and names only, never a word of the conversation. It lies in the record's file (run-record.ts), out of agents'
 // reach, and stays when the conversation is deleted. See docs/develop/answers-and-history.md.
 import type { DatabaseSync } from "node:sqlite";
-import type { Usage } from "@workstation/protocol";
+import {
+  accountNotRecorded,
+  baseProvider,
+  type Usage,
+} from "@workstation/protocol";
 import type { Logger } from "../logging/logger.ts";
 
 /** How many answers it keeps: more than ten years at 25 a day. The oldest go first, some at once. */
@@ -29,6 +33,8 @@ export type AnswerRow = {
   parent?: number;
   /** Who asked for it. */
   asked?: string;
+  /** The schedule that did, by its id. */
+  schedule?: string;
   /** The agent the conversation had become. */
   agent?: string;
   /** The `provider/model` it was set to, and how hard it was to think. */
@@ -43,6 +49,8 @@ export type AnswerRow = {
   spent: Usage;
   /** The same by model. */
   models: Record<string, Usage>;
+  /** Tokens by model and by the account they were spent on; "" where that is not known. Absent from older answers. */
+  accounts?: Record<string, Record<string, number>>;
   /** What of it those helpers spent, by model. */
   helpers?: Record<string, Usage>;
   /** How often a model was asked, and each tool called, with how many of the calls failed. */
@@ -81,6 +89,58 @@ type Stored = {
   more: string;
 };
 
+/** What an answer spent on one model with one account. */
+export type AnswerSpent = {
+  /** Under the provider's own id, whichever of its accounts it was; "" for one that is not known. */
+  model: string;
+  account: string;
+  tokens: number;
+};
+
+/** The same of a model whose account was not written down. */
+export const accountless = (model: string, tokens: number): AnswerSpent => {
+  const provider = baseProvider(model.split("/", 1)[0] ?? "");
+  return {
+    model: ofProvider(model),
+    account: provider === "" ? "" : accountNotRecorded(provider),
+    tokens,
+  };
+};
+
+/** What an answer spent beyond its models, such as on a small question of a tool's own: it was written down without a model. */
+function unnamed(tokens: number, spent: readonly AnswerSpent[]): AnswerSpent[] {
+  const left = spent.reduce((rest, part) => rest - part.tokens, tokens);
+  return left > 0 ? [accountless("", left)] : [];
+}
+
+const ofProvider = (model: string) => {
+  const slash = model.indexOf("/");
+  return slash < 0
+    ? model
+    : `${baseProvider(model.slice(0, slash))}${model.slice(slash)}`;
+};
+
+/** What the Activity page needs of an answer. */
+export type AnswerLine = Pick<
+  AnswerRow,
+  | "at"
+  | "ms"
+  | "conversation"
+  | "parent"
+  | "asked"
+  | "schedule"
+  | "failure"
+  | "tools"
+> & {
+  id: number;
+  project: string | undefined;
+  projectName: string | undefined;
+  role: AnswerRow["role"];
+  outcome: AnswerRow["outcome"];
+  parts: AnswerSpent[];
+  tokens: number;
+};
+
 export class Answers {
   readonly #db: DatabaseSync;
   readonly #log: Logger | undefined;
@@ -99,6 +159,7 @@ export class Answers {
         tokens INTEGER NOT NULL, cost REAL NOT NULL, more TEXT NOT NULL
       );
       CREATE INDEX IF NOT EXISTS answers_at ON answers (at);
+      CREATE INDEX IF NOT EXISTS answers_in ON answers (conversation, at);
       CREATE TABLE IF NOT EXISTS conversations (
         conversation INTEGER PRIMARY KEY, project TEXT, project_name TEXT, deleted INTEGER
       );
@@ -170,6 +231,76 @@ export class Answers {
       version: row.version,
       outcome: row.outcome,
     }));
+  }
+
+  /** The answers that ended in this time, newest first. */
+  between(from: number, to: number): AnswerLine[] {
+    return this.#lines(
+      "at >= ? AND at < ? ORDER BY at DESC, id DESC",
+      from,
+      to,
+    );
+  }
+
+  one(id: number): AnswerLine | undefined {
+    return this.#lines("id = ?", id)[0];
+  }
+
+  #lines(where: string, ...values: number[]): AnswerLine[] {
+    const rows = this.#db
+      .prepare(
+        `SELECT id, at, conversation, project, project_name, role, model, outcome, tokens,
+           json_extract(more, '$.ms', '$.parent', '$.asked', '$.failure', '$.models', '$.tools',
+             '$.accounts', '$.schedule') AS more
+         FROM answers WHERE ${where}`,
+      )
+      .all(...values) as (Stored & { id: number })[];
+    return rows.map((row) => {
+      const [ms, parent, asked, failure, models, tools, accounts, schedule] =
+        JSON.parse(row.more) as [
+          number | null,
+          number | null,
+          string | null,
+          string | null,
+          Record<string, Usage> | null,
+          AnswerRow["tools"] | null,
+          AnswerRow["accounts"] | null,
+          string | null,
+        ];
+      const spent = Object.entries(models ?? {}).flatMap(
+        ([model, { totalTokens }]) => {
+          const unknown = accountless(model, totalTokens);
+          const known = Object.entries(accounts?.[model] ?? {});
+          return known.length === 0
+            ? [unknown]
+            : known.map(([account, tokens]) => ({
+                model: unknown.model,
+                account: account || unknown.account,
+                tokens,
+              }));
+        },
+      );
+      return {
+        id: row.id,
+        at: row.at,
+        conversation: row.conversation,
+        role: row.role,
+        outcome: row.outcome,
+        tokens: row.tokens,
+        tools: tools ?? {},
+        project: row.project ?? undefined,
+        projectName: row.project_name ?? undefined,
+        parts:
+          spent.length === 0 && row.model !== null
+            ? [accountless(row.model, row.tokens)]
+            : [...spent, ...unnamed(row.tokens, spent)],
+        ...(ms === null ? {} : { ms }),
+        ...(parent === null ? {} : { parent }),
+        ...(asked === null ? {} : { asked }),
+        ...(schedule === null ? {} : { schedule }),
+        ...(failure === null ? {} : { failure }),
+      };
+    });
   }
 
   /** What each project's answers have spent since then, in tokens. */

@@ -7,7 +7,7 @@ test("every place survives the trip to an address and back", () => {
     { kind: "area", area: "home" },
     { kind: "area", area: "artifacts" },
     { kind: "area", area: "inbox" },
-    { kind: "area", area: "usage" },
+    { kind: "area", area: "activity" },
     { kind: "preferences", tab: "keyboard" },
     { kind: "preferences", tab: "appearance", project: "a b/c" },
     { kind: "studios" },
@@ -29,6 +29,7 @@ test("every place survives the trip to an address and back", () => {
 });
 
 test("a link to a page that became part of another lands there", () => {
+  assert.deepEqual(placeOf("#/usage"), { kind: "area", area: "activity" });
   for (const [old, tab] of [
     ["application", "behaviour"],
     ["notifications", "behaviour"],

@@ -130,7 +130,7 @@ export class Subscriptions {
     this.#told.unref();
   }
 
-  /** What the Usage page shows for each of these signed-in providers that is a subscription. */
+  /** What the Activity page shows for each of these signed-in providers that is a subscription. */
   async list(providers: readonly string[]): Promise<SubscriptionUsage[]> {
     const shown: SubscriptionUsage[] = [];
     for (const provider of providers)

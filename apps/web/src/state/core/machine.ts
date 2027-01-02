@@ -79,9 +79,6 @@ export function useMachine<Fact extends Plain>(
   });
 }
 
-/** All that is known of the computer, drawn again every second. */
-export const useWholeMachine = (): MachineLoad | undefined => useAll(machine);
-
 /** "11.2 GB": bytes as gigabytes. */
 export function gigabytes(bytes: number): string {
   return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
@@ -104,9 +101,6 @@ export function memoryText(used: number, total: number): string {
 export function useUsageDays(): UsageDay[] | undefined {
   return useAll(month)?.days;
 }
-
-/** Reads the days again now, for a page that shows them beside numbers it has just read. */
-export const readUsageDays = month.read;
 
 const NONE: SubscriptionUsage[] = [];
 

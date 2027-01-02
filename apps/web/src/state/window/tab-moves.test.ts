@@ -85,9 +85,9 @@ test("a page opens in the page tab in view, and from a project in the one that s
   const studios = openPage(two, "studios");
   assert.deepEqual(names(studios), ["home", "studios"]);
   const a = newTab(openSpace(studios, "a"));
-  assert.deepEqual(names(openPage(a, "usage")), ["home", "a", "usage"]);
-  const from = { ...openPage(a, "usage"), on: studios.on };
-  assert.equal(openPage(from, "usage").on, a.on);
+  assert.deepEqual(names(openPage(a, "activity")), ["home", "a", "activity"]);
+  const from = { ...openPage(a, "activity"), on: studios.on };
+  assert.equal(openPage(from, "activity").on, a.on);
 });
 
 test("a page goes to the page tab there is, which goes when it led to a project that has its own", () => {

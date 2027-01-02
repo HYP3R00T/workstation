@@ -1,7 +1,7 @@
 // Says when the Claude account in use is nearly full or at its limit, and which one answers now where Core switched.
 import type { PlanNews as News } from "@workstation/protocol";
 import { useEffect, useRef } from "react";
-import { planNewsText } from "@/features/pages/usage/usage-text.ts";
+import { planNewsText } from "@/features/pages/activity/usage-text.ts";
 import { tell, useWays } from "@/state/news/notifications.ts";
 import { useShell } from "@/state/window/shell.ts";
 
@@ -20,7 +20,7 @@ export function PlanNews({ news }: { news: News | undefined }) {
     const now = Date.now();
     // It started over since, such as overnight.
     if (news.resetsAt !== undefined && news.resetsAt <= now) return;
-    const open = () => shell.current.selectActivity("usage");
+    const open = () => shell.current.selectActivity("activity");
     tell(
       ways,
       {
@@ -28,8 +28,8 @@ export function PlanNews({ news }: { news: News | undefined }) {
         ...planNewsText(news, now),
         icon: news.next === undefined ? "warning" : "info",
         stays: true,
-        opens: "usage",
-        action: { label: "Usage", run: open },
+        opens: "activity",
+        action: { label: "Activity", run: open },
       },
       { open },
     );

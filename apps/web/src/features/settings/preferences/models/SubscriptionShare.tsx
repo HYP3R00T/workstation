@@ -1,26 +1,21 @@
 // How much of one subscription is used, window by window: the provider's own share, and only where it has said one.
+// With it what Workstation spent in each window, and where work goes meanwhile.
 import type { SubscriptionUsage } from "@workstation/protocol";
 import { ThinBar } from "@/components/ThinBar.tsx";
+import {
+  limitText,
+  usedText,
+  windowName,
+} from "@/features/pages/activity/usage-text.ts";
 import { useNow } from "@/lib/use-now.ts";
 import { compactTokens, useSwitchAt } from "@/state/core/machine.ts";
-import { limitText, usedText, windowName } from "./usage-text.ts";
 
-export function SubscriptionShare({
-  item,
-  detailed = false,
-  unknown = "Known after its next answer",
-}: {
-  item: SubscriptionUsage;
-  /** Also what Workstation spent in each window, and where work goes meanwhile. */
-  detailed?: boolean;
-  /** What stands there while nothing is known. */
-  unknown?: string;
-}) {
+export function SubscriptionShare({ item }: { item: SubscriptionUsage }) {
   const now = useNow(60_000);
   const switchAt = useSwitchAt();
   const limit = limitText(item, now);
   const known = item.windows.filter(
-    (window) => window.usedPercent !== undefined || (detailed && window.tokens),
+    (window) => window.usedPercent !== undefined || window.tokens,
   );
   return (
     <div className="flex flex-col gap-1.5 text-xs">
@@ -29,17 +24,13 @@ export function SubscriptionShare({
         {limit !== undefined ? (
           <span className="text-warning">{limit}</span>
         ) : item.windows.every((window) => window.usedPercent === undefined) ? (
-          <span className="text-muted-foreground">{unknown}</span>
+          <span className="text-muted-foreground">
+            Known after its next answer
+          </span>
         ) : null}
       </div>
       {known.length === 0 ? null : (
-        <div
-          className={
-            detailed
-              ? "grid gap-x-8 gap-y-2 sm:grid-cols-2"
-              : "flex flex-col gap-1.5"
-          }
-        >
+        <div className="grid gap-x-8 gap-y-2 sm:grid-cols-2">
           {known.map((window) => (
             <div key={window.hours} className="flex flex-col gap-1">
               <div className="flex justify-between gap-3">
@@ -54,7 +45,7 @@ export function SubscriptionShare({
                   warn={window.usedPercent >= switchAt}
                 />
               )}
-              {detailed && window.tokens ? (
+              {window.tokens ? (
                 <span className="text-muted-foreground tabular-nums">
                   {compactTokens(window.tokens)} tokens spent here
                 </span>
@@ -63,7 +54,7 @@ export function SubscriptionShare({
           ))}
         </div>
       )}
-      {detailed && item.standIn !== undefined ? (
+      {item.standIn !== undefined ? (
         <p className="text-muted-foreground">
           {item.out === undefined ? "New work" : "Its work"} goes to{" "}
           {item.standIn} until it resets.

@@ -10,6 +10,8 @@ import { cn, Hint, Spinner, StatusDot } from "@workstation/ui";
 import { type ReactNode, useRef } from "react";
 import { STATUS as CONNECTION } from "@/components/status.ts";
 import { UnfencedHelp, useUnfenced } from "@/components/Unfenced.tsx";
+import { useAtWork } from "@/features/pages/activity/at-work.ts";
+import { showToday } from "@/features/pages/activity/filters.ts";
 import { useNeedsYou } from "@/features/pages/inbox/inbox-entries.ts";
 import { shortClient } from "@/features/settings/account/format.ts";
 import {
@@ -52,10 +54,7 @@ export function StatusBar({
   const hostname = useMachine((machine) => machine.hostname);
   const days = useUsageDays();
   const conversations = workspace?.conversations ?? [];
-  const running = conversations.filter(
-    (item) =>
-      runState(item, false).kind === "working" || item.helpers !== undefined,
-  );
+  const running = useAtWork(workspace);
   const needsYou = useNeedsYou(workspace);
   const signIns = useSignIns();
   const unfenced = useUnfenced(status);
@@ -104,7 +103,7 @@ export function StatusBar({
             No protection
           </Readout>
         )}
-        {running.length === 0 ? null : (
+        {running.count === 0 ? null : (
           <Readout
             title="Working"
             onClick={() => shell.selectActivity("activity")}
@@ -119,7 +118,7 @@ export function StatusBar({
               />
             )}
           >
-            {running.length} working
+            {running.count} working
           </Readout>
         )}
         {/* Home names them itself, under its message box. */}
@@ -193,7 +192,10 @@ export function StatusBar({
           <Readout
             title="Tokens"
             align="end"
-            onClick={() => shell.selectActivity("usage")}
+            onClick={() => {
+              showToday();
+              shell.selectActivity("activity");
+            }}
             popup={() => <TokensPopup days={days} />}
           >
             {compactTokens(days.at(-1)?.tokens ?? 0)} tokens today

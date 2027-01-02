@@ -35,9 +35,18 @@ export class AnswerLog extends HostPart {
   /** Told what an answer says, or undefined for one that failed; says whether a schedule found nothing with it. */
   onAnswered: (id: number, text: string | undefined) => boolean = () => false;
 
-  /** A conversation started to work. */
-  began(id: number): void {
+  /** Work that was under way when Core started: when it began, and what it had spent by then, is not known. */
+  readonly #unseen = new Set<number>();
+
+  /** A conversation started to work, or was at work when Core started. */
+  began(id: number, seen = true): void {
+    if (!seen) this.#unseen.add(id);
     this.#spentAt.set(id, this.#spent(id));
+  }
+
+  /** Whether Core saw the work in this conversation begin. */
+  saw(id: number): boolean {
+    return !this.#unseen.has(id);
   }
 
   last(id: number): ConversationInfo["lastAnswer"] {
@@ -46,10 +55,23 @@ export class AnswerLog extends HostPart {
 
   /** What a busy conversation has spent, in tokens, since its work started. */
   async spentNow(id: number): Promise<number> {
+    return (await this.spentBy(id)).tokens;
+  }
+
+  /** The same, with the models it was spent on. */
+  async spentBy(id: number): Promise<{ tokens: number; models: string[] }> {
     const before = await this.#spentAt.get(id);
-    return before === undefined
-      ? 0
-      : subtractUsage((await this.#spent(id)).total, before.total).totalTokens;
+    if (before === undefined) return { tokens: 0, models: [] };
+    const now = await this.#spent(id);
+    return {
+      tokens: subtractUsage(now.total, before.total).totalTokens,
+      models: Object.entries(now.models)
+        .filter(
+          ([model, { totalTokens }]) =>
+            totalTokens > (before.models[model]?.totalTokens ?? 0),
+        )
+        .map(([model]) => model),
+    };
   }
 
   async #spent(id: number): Promise<Spent> {
@@ -103,6 +125,7 @@ export class AnswerLog extends HostPart {
     const stored = this.store.find(id);
     const begun = this.#spentAt.get(id);
     this.#spentAt.delete(id);
+    this.#unseen.delete(id);
     try {
       const helpers = await this.host.answers
         .countHelpers(id)

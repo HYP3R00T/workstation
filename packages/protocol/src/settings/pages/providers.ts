@@ -262,6 +262,20 @@ export const PROVIDERS = [
     ],
   },
   {
+    key: "dictation.on",
+    tab: "providers",
+    title: "Dictation",
+    description:
+      "The microphone in the message box writes down what you say. Nothing is sent until you send it.",
+    place: "machine",
+    applies: "live",
+    ownerOnly: true,
+    local: true,
+    type: "boolean",
+    default: false,
+    custom: true,
+  },
+  {
     key: "learning.model",
     tab: "providers",
     title: "Learning model",

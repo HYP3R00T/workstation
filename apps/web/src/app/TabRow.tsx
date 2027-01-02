@@ -4,7 +4,6 @@ import type { Workspace } from "@workstation/protocol";
 import { cn, Hint, StatusIcon } from "@workstation/ui";
 import {
   ActivityIcon,
-  ChartColumnIcon,
   ClockIcon,
   ComponentIcon,
   HomeIcon,
@@ -37,7 +36,6 @@ const PAGE_TABS: Record<Page, { name: string; icon: ReactNode }> = {
   artifacts: { name: "Artifacts", icon: <ShapesIcon /> },
   schedules: { name: "Schedules", icon: <ClockIcon /> },
   activity: { name: "Activity", icon: <ActivityIcon /> },
-  usage: { name: "Usage", icon: <ChartColumnIcon /> },
   gallery: { name: "Components", icon: <ComponentIcon /> },
   preferences: { name: "Preferences", icon: <SettingsIcon /> },
 };

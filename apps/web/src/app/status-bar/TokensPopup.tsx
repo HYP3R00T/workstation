@@ -7,7 +7,7 @@ import { useModelNames } from "@/features/agent/models/model-names.ts";
 import {
   againstAverage,
   averageBefore,
-} from "@/features/pages/usage/usage-text.ts";
+} from "@/features/pages/activity/usage-text.ts";
 import { compactTokens } from "@/state/core/machine.ts";
 
 const MODELS = 4;

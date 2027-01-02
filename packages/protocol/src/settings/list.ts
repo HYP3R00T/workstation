@@ -83,6 +83,7 @@ const ORDER: readonly SettingKey[] = [
   "agent.taskMinutes",
   "agent.taskTokens",
   "agent.retries",
+  "dictation.on",
   "queue.steering",
   "queue.followUp",
   "queue.afterFailedRun",

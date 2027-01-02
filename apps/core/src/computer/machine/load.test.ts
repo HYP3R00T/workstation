@@ -57,11 +57,12 @@ test("a program is named by its file, never by its arguments", () => {
 });
 
 test("a process name may hold brackets and spaces", () => {
-  const rest = "S 7 1 1 0 -1 0 0 0 0 0 30 12 0 0";
+  const rest = "S 7 1 1 0 -1 0 0 0 0 0 30 12 0 0 20 0 1 0 777 0";
   assert.deepEqual(parseStat(`42 (a) b (c) ${rest}`), {
     comm: "a) b (c",
     parent: 7,
     ticks: 42,
+    started: "777",
   });
 });
 
@@ -102,8 +103,10 @@ test("the busiest programs come first, and the rest adds up to the machine", () 
     { name: "a", cpu: 20, memory: 20 },
     { name: "b", cpu: 0, memory: 30 },
     { name: "d", cpu: 0, memory: 2 },
+    { name: "c", cpu: 0, memory: 1 },
+    { name: "e", cpu: 0, memory: 1 },
   ]);
-  assert.deepEqual(rest, { name: "Everything else", cpu: 30, memory: 8 });
+  assert.deepEqual(rest, { name: "Everything else", cpu: 30, memory: 6 });
 });
 
 test("the machine answers with its load, and in detail without command lines", async () => {
@@ -119,9 +122,15 @@ test("the machine answers with its load, and in detail without command lines", a
     );
     assert.ok(Array.isArray(body.history));
     if (process.platform !== "linux") return;
-    assert.equal(body.programs?.top.length, 3);
+    // A busy machine has more of them than an idle one.
+    assert.ok(body.programs !== undefined && body.programs.top.length > 0);
     for (const item of [...body.programs.top, body.programs.rest])
-      assert.deepEqual(Object.keys(item).sort(), ["cpu", "memory", "name"]);
+      assert.deepEqual(
+        Object.keys(item)
+          .filter((key) => key !== "disk")
+          .sort(),
+        ["cpu", "memory", "name"],
+      );
   } finally {
     await s.close();
   }

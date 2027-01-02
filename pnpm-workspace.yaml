@@ -9,6 +9,8 @@ packages:
 allowBuilds:
   # A tool of electron-builder for Windows.
   electron-winstaller: false
+  # Its compiled part comes in a package of its own, so there is nothing to build.
+  koffi: false
   node-pty: true
   protobufjs: false
 catalog:

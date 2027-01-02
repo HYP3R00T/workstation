@@ -141,7 +141,7 @@ export function useEntries(workspace: Workspace | undefined) {
         key: `s${wait.id}`,
         conversationId: wait.conversations[0] ?? workspace.coordinator,
         title: "Spending limit reached",
-        from: "Usage",
+        from: "Spending",
         line: wait.text,
         at: wait.at,
         kind: "spending",

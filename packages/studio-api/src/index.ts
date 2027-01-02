@@ -358,7 +358,7 @@ export type StudioContext = {
   /** Sent to the studio's open screens, which receive them with `ctx.events.on` in the web part. */
   events: { emit(type: string, data?: unknown): void };
   conversations: StudioConversations;
-  /** The person's models. What they cost counts in Usage under the studio's name. */
+  /** The person's models. What they cost counts in the usage under the studio's name. */
   models: StudioModels;
   /** Models it brings. Add each in `activate`. */
   engines: { add(engine: StudioEngine): void };

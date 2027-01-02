@@ -17,6 +17,7 @@ import { HookQuestion } from "@/app/news/HookQuestion.tsx";
 import { VersionNews } from "@/app/news/NewVersion.tsx";
 import { PlanNews } from "@/app/news/PlanNews.tsx";
 import { SkillNews } from "@/app/news/SkillNews.tsx";
+import { SpeechNews } from "@/app/news/SpeechNews.tsx";
 import { Toasts } from "@/app/news/Toasts.tsx";
 import { StatusBar } from "@/app/status-bar/StatusBar.tsx";
 import { ModelQuickPicks, quickPick } from "@/app/tab/conversation-parts.tsx";
@@ -50,7 +51,6 @@ import { HomeBackdrop, HomePage } from "@/features/pages/home/HomePage.tsx";
 import { InboxPage } from "@/features/pages/inbox/InboxPage.tsx";
 import { useNeedsYou } from "@/features/pages/inbox/inbox-entries.ts";
 import { ProjectPage } from "@/features/pages/projects/ProjectPage.tsx";
-import { UsageSpace } from "@/features/pages/usage/UsageSpace.tsx";
 import { SignedOut } from "@/features/settings/account/SignedOut.tsx";
 import { SignInAsks } from "@/features/settings/account/SignInAsks.tsx";
 import { ThemePicker } from "@/features/settings/appearance/ThemePicker.tsx";
@@ -186,7 +186,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
       <WidgetPlaceContext.Provider value={widgetPlace}>
         <KeptStudios />
         <ShellLayout
-          rail={<Rail needsYou={needsYouCount} />}
+          rail={<Rail needsYou={needsYouCount} workspace={workspace} />}
           tabs={<TabRow workspace={workspace} />}
           list={(activity, tab) =>
             hasList(activity) ? (
@@ -211,8 +211,6 @@ function Workbench({ conversation }: { conversation: Conversation }) {
                 <InboxPage workspace={workspace} onOpen={openConversation} />
               ) : activity === "activity" ? (
                 <ActivityPage workspace={workspace} onOpen={openConversation} />
-              ) : activity === "usage" ? (
-                <UsageSpace onOpen={openConversation} />
               ) : activity === "artifacts" ? (
                 <ArtifactsPage
                   workspace={workspace}
@@ -245,6 +243,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
               <VersionNews />
               <PlanNews news={workspace?.planNews} />
               <SkillNews />
+              <SpeechNews />
               <Toasts />
               <SignInAsks />
               <HookQuestion />

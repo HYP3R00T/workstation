@@ -12,12 +12,14 @@ export function FilterBox({
   value,
   onChange,
   className = "w-44",
+  placeholder = "Filter",
 }: {
   /** What it filters, for a screen reader: "Filter tools". */
   label: string;
   value: string;
   onChange: (value: string) => void;
   className?: string;
+  placeholder?: string;
 }) {
   return (
     <InputGroup className={`h-7 ${className}`}>
@@ -26,7 +28,7 @@ export function FilterBox({
       </InputGroupAddon>
       <InputGroupInput
         aria-label={label}
-        placeholder="Filter"
+        placeholder={placeholder}
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />

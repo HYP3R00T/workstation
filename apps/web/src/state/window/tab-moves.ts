@@ -10,7 +10,6 @@ export const PAGES = [
   "artifacts",
   "schedules",
   "activity",
-  "usage",
   "gallery",
   "preferences",
 ] as const;

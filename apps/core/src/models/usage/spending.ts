@@ -86,7 +86,7 @@ export class Spending {
     });
   }
 
-  /** What was spent and what may be, for the Usage page. */
+  /** What was spent and what may be, for the Activity page. */
   state(): SpendingState {
     const { day, month } = this.#limits();
     return {

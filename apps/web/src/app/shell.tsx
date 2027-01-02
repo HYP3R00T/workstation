@@ -43,7 +43,6 @@ import {
 /** What the way back is called on a page that has a list. */
 const LIST_NAMES: Partial<Record<Activity, string>> = {
   inbox: "the Inbox",
-  activity: "Activity",
   preferences: "Preferences",
 };
 

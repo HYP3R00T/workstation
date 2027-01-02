@@ -60,7 +60,7 @@ It is apart from the work ledger: the ledger is what agents were given, this is 
 
 ## The work ledger
 
-One row per piece of work: its project, who has it, its state, its result, and afterwards its model, tokens and how well it went (good, ok, redo, failed). Handing work out makes a row and the report settles it. Whether a row waits for the owner is read from the open questions, not stored. Athena moves rows with `admin_work`; the owner sees them in the Inbox. The last seven days by kind of work and model are on the Usage page and in the briefing.
+One row per piece of work: its project, who has it, its state, its result, and afterwards its model, tokens and how well it went (good, ok, redo, failed). Handing work out makes a row and the report settles it. Whether a row waits for the owner is read from the open questions, not stored. Athena moves rows with `admin_work`; the owner sees them in the Inbox. The last seven days by kind of work and model are in the briefing.
 
 Core checks a worker's report against its tool calls: whether it was committed or pushed, and whether tests or checks passed. A claim that nothing shows sends the worker back once, and after that its parent reads what is missing. A decision model reads both where one is connected, else the background model does, in one call: most often about 4,000 tokens, and 12,000 for a long job. It is left out at a spending limit. Where the decision model is not sure, or neither answers, words and commands are matched, which misses claims in other words. The matching is in `conversation/workers/grade.ts`.
 

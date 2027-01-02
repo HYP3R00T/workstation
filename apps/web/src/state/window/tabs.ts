@@ -37,11 +37,33 @@ const HOME: Tabs = {
   spaces: {},
 };
 
+/** Usage was a page of its own once: its tab is the one of Activity, unless that is open too. */
+function withoutUsage(value: Tabs): Tabs {
+  const old = value.tabs.find(
+    (tab) => "page" in tab && (tab.page as string) === "usage",
+  );
+  if (old === undefined) return value;
+  const there = value.tabs.find(
+    (tab) => "page" in tab && tab.page === "activity",
+  );
+  return {
+    ...value,
+    tabs:
+      there === undefined
+        ? value.tabs.map((tab) =>
+            tab === old ? { id: old.id, page: "activity" } : tab,
+          )
+        : value.tabs.filter((tab) => tab !== old),
+    on: there !== undefined && value.on === old.id ? there.id : value.on,
+  };
+}
+
 /** What was kept, as far as this version knows it. */
 export function readTabs(text: string | null): Tabs | undefined {
   try {
-    const value = JSON.parse(text ?? "null") as Tabs | null;
-    if (value === null || !Array.isArray(value.tabs)) return undefined;
+    const kept = JSON.parse(text ?? "null") as Tabs | null;
+    if (kept === null || !Array.isArray(kept.tabs)) return undefined;
+    const value = withoutUsage(kept);
     const tabs = value.tabs.filter((tab) =>
       "space" in tab
         ? typeof tab.space === "string"

@@ -19,6 +19,7 @@ import type { CoreOptions } from "../core-types.ts";
 import { CLAUDE_CODE } from "../models/claude-code/models.ts";
 import { follow } from "../models/claude-code/open.ts";
 import { countsTo, Media } from "../models/media/media.ts";
+import { Speech } from "../models/media/speech.ts";
 import {
   followConnections,
   offerNewVersions,
@@ -59,8 +60,11 @@ export async function openAgents(
     );
   extraModels.refusal = (conversation, model) =>
     spending.refusal(model, { conversation });
+  const speech = new Speech(home.speech);
+  closing.add("stop the speech model", () => speech.close());
   const media = await Media.open({
     path: home.media,
+    speech,
     refusal: (model, by) => spending.refusal(model, by),
     spent: countsTo(models.spending, background),
   });

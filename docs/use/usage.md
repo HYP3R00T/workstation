@@ -1,14 +1,45 @@
 ---
-title: Usage and spending limits
-description: See what your agents use, and set a point at which work waits for you.
+title: Activity and spending limits
+description: See what your agents do and use, and set a point at which work waits for you.
 order: 7
 ---
 
-## What was used
+## What is running
 
-**Usage** shows tokens and cost by day, by project and by model. On Claude Code it shows how much of the plan is used, as Claude Code reports it.
+**Activity**, the third icon at the left, has a small pulsing dot while something works. At the top of the page is each piece of work: what it is, who asked for it, what it does at this moment, the model and the account it runs on, its tokens and its time. Work that waits for you is in blue. Point at a row to stop it, or stop everything.
 
-Costs come from the list prices of the providers. A model without a known price counts as nothing.
+Helpers that an agent started are folded into its row. They belong to that work and end with it.
+
+## What was done
+
+Below is the finished work of today, 7 days, 30 days or all time, with its tokens. Narrow it by project, model, account or who started it, to what failed, or by a search in the work and its commands. Every filter counts for everything below it. The graph is coloured by what you group by. Point at a day to see what it went to, and click it to see only that day. A colour stays with its project, model or account. What is not among the biggest five is gray.
+
+Group it by project, conversation, model, account, who started it, or day. What a row opens to depends on what it is:
+
+| Row | Opens to |
+| --- | --- |
+| Project | Its conversations |
+| Conversation | Its answers |
+| Model | The accounts it ran on, and the projects that used it |
+| Account | Its models and projects |
+| Started by you | Your conversations |
+| Started by a Lead, Athena or another agent | What was handed out, by project |
+| Started by a schedule | Each schedule, with when it runs next and how the last run went |
+| Day | Its projects with their conversations |
+
+Open an answer for who asked, the account, the commands it ran and the yes that allowed them.
+
+A model is always named with its provider, because several providers can have the same one. Each answer keeps the account it ran on. When an account reached its limit and another one went on, each has its own part. Older answers, and the small part that nobody could tell, are under "account not recorded". A small amount that was written down without a model, such as for a tool's own question, is under "Not known".
+
+Work that still runs is added when it ends. The status bar counts it at once, so its number for today can be higher.
+
+## Plans and this computer
+
+**Plans** has each of your accounts with how much of it is used and when it starts over, as the provider reports it. **Tokens by account** is for the time you chose. Click an account to see only its work.
+
+**This computer** says what it is made of and what it is doing. What the system does not tell is left out. On a wide window it stands at the left, and else under the plans. Press **CPU**, **RAM** or **Disk** over the list of programs to put the ones that use the most of it first. Disk is what a program reads and writes each second. A dash means that Workstation may not know, as with programs of the system.
+
+If you use a paid key, its dollars are with the plans. They come from the list prices of the providers, and a model without a known price counts as nothing.
 
 ## Set a limit
 

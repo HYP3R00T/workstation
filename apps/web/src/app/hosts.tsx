@@ -16,16 +16,14 @@ import {
   useStudios,
 } from "@/features/apps/studios/runtime.ts";
 import { runInTerminal } from "@/features/apps/terminal/terminals.ts";
-import {
-  revealSetting,
-  searchEntries,
-} from "@/features/settings/preferences/search.ts";
+import { searchEntries } from "@/features/settings/preferences/search.ts";
 import { request } from "@/lib/api.ts";
 import {
   conversationPlace,
   offerMessage,
 } from "@/state/drafts/message-drafts.ts";
 import { useClaudeHere } from "@/state/settings/programs.ts";
+import { revealSetting } from "@/state/settings/reveal.ts";
 import { focusChatInput } from "@/state/window/chat-input.ts";
 import {
   closeProjectSettings,

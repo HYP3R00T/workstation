@@ -20,6 +20,7 @@ const PROGRAMS: Readonly<Record<string, string>> = {
   watchdog: "apps/core/src/apps/studios/inside/watchdog.ts",
   documents: "apps/core/src/computer/files/documents/worker.ts",
   sound: "apps/core/src/safety/fence/sound-filter.ts",
+  speech: "apps/core/src/models/media/speech-process.ts",
   merge: "apps/core/src/cli/merge-dev.ts",
 };
 
@@ -33,6 +34,7 @@ export const WHOLE = [
   "@tailwindcss/node",
   "@tailwindcss/oxide",
   "tailwindcss",
+  "transcribe-cpp",
 ];
 
 /** The folder of the bundles in the package. */
