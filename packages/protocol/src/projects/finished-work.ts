@@ -118,5 +118,11 @@ export type WorkApart = {
 /** `GET /api/work/live`: what Core knows of each conversation at work, by id. Leaves out what it did not see begin. */
 export type LiveWork = Record<
   string,
-  { by?: WorkAsker; tokens?: number; since?: number }
+  {
+    by?: WorkAsker;
+    tokens?: number;
+    since?: number;
+    /** The one model it has used since it began. */
+    model?: string;
+  }
 >;

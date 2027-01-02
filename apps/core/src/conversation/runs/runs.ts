@@ -28,6 +28,11 @@ export class Runs extends HostPart {
   /** Told when a conversation's run ended, with why when it failed. */
   onEnded: (id: number, error: string | undefined) => void = () => {};
 
+  /** Whether Core saw a live task begin, so that its `since` is right. */
+  sawBegin(taskId: number): boolean {
+    return this.#live.saw(taskId);
+  }
+
   /** Stops one live task and the work it owns, such as a subagent and its child. */
   async stopTask(id: number): Promise<void> {
     if (!this.tasks.some((task) => task.id === id))

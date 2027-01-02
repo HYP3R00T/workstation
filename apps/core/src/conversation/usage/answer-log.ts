@@ -55,10 +55,23 @@ export class AnswerLog extends HostPart {
 
   /** What a busy conversation has spent, in tokens, since its work started. */
   async spentNow(id: number): Promise<number> {
+    return (await this.spentBy(id)).tokens;
+  }
+
+  /** The same, with the models it was spent on. */
+  async spentBy(id: number): Promise<{ tokens: number; models: string[] }> {
     const before = await this.#spentAt.get(id);
-    return before === undefined
-      ? 0
-      : subtractUsage((await this.#spent(id)).total, before.total).totalTokens;
+    if (before === undefined) return { tokens: 0, models: [] };
+    const now = await this.#spent(id);
+    return {
+      tokens: subtractUsage(now.total, before.total).totalTokens,
+      models: Object.entries(now.models)
+        .filter(
+          ([model, { totalTokens }]) =>
+            totalTokens > (before.models[model]?.totalTokens ?? 0),
+        )
+        .map(([model]) => model),
+    };
   }
 
   async #spent(id: number): Promise<Spent> {

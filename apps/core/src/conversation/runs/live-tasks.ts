@@ -26,6 +26,13 @@ type LiveWork = {
 export class LiveTasks {
   /** When this process first saw each live task, for how long it has run. */
   readonly #seen = new Map<number, number>();
+  /** Those of its first look: they may have begun long before. */
+  #old: ReadonlySet<number> | undefined;
+
+  /** Whether `since` is when this task began. */
+  saw(taskId: number): boolean {
+    return this.#old?.has(taskId) === false;
+  }
 
   /** `before` is the state it gave last; `commandOf` names the command of a task that runs one. */
   read(
@@ -58,6 +65,7 @@ export class LiveTasks {
         };
       });
     const live = new Set(tasks.map((task) => task.id));
+    this.#old ??= live;
     for (const id of this.#seen.keys())
       if (!live.has(id)) this.#seen.delete(id);
     const activity: Activity = new Map();

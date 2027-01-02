@@ -12,6 +12,7 @@ import type {
   WorkPage,
   WorkSteps,
 } from "@workstation/protocol";
+import { ANCHOR_TASK } from "../../agent/tools/agent/tasks.ts";
 import { given } from "../../base/shared/given.ts";
 import { WorkspaceError } from "../../base/shared/workspace-error.ts";
 import type { AnswerLine } from "../../base/storage/answers.ts";
@@ -150,20 +151,33 @@ export class WorkDone extends HostPart {
 
   /** What is at work now: who asked for it, and since when and for how much where Core saw it begin. */
   async live(): Promise<LiveWork> {
-    const { busy, unfinished, activity } = this.host.runs;
-    const ids = [...new Set([...busy, ...unfinished])];
+    const { runs, answerLog } = this.host;
+    const ids = [...new Set(runs.tasks.map((task) => task.conversationId))];
     for (const id of this.#askers.keys())
       if (!ids.includes(id)) this.#askers.delete(id);
     const found = await Promise.all(
       ids.map(async (id) => {
-        const since = activity.get(id)?.since;
-        const seen = busy.has(id) && this.host.answerLog.saw(id);
+        const began = runs.activity.get(id)?.since;
+        const own = runs.busy.has(id);
+        const spent =
+          own && answerLog.saw(id) ? await answerLog.spentBy(id) : undefined;
+        // A free conversation has only what it left running. An agent's own task is as old as the agent, not its work.
+        const left = runs.tasks.filter(
+          (task) => task.conversationId === id && task.kind !== ANCHOR_TASK,
+        );
         return [
           String(id),
           given({
-            by: await this.#askerNow(id, since),
-            tokens: seen ? await this.host.answerLog.spentNow(id) : undefined,
-            since: seen ? since : undefined,
+            by: await this.#askerNow(id, began),
+            tokens: spent?.tokens || undefined,
+            model: spent?.models.length === 1 ? spent.models[0] : undefined,
+            since: own
+              ? answerLog.saw(id)
+                ? began
+                : undefined
+              : left.length > 0 && left.every((task) => runs.sawBegin(task.id))
+                ? Math.min(...left.map(({ since = Date.now() }) => since))
+                : undefined,
           }),
         ] as const;
       }),
