@@ -15,6 +15,8 @@ export type ToolGroupEntry = ToolGroup & {
    * (conversation/runs/in-order.ts). Not one that only brings a new file, such as a picture: several are made at once.
    */
   inOrder?: readonly string[];
+  /** Makes its tools simpler for a conversation that leads no others; Athena and a project's Lead go without it. */
+  plain?: Extension;
   extension: Extension;
   registrations: readonly ToolRegistration[];
 };

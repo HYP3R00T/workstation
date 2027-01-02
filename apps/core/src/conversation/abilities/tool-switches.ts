@@ -195,6 +195,7 @@ export class ToolSwitches extends HostPart {
         .map(
           ({
             extension: _extension,
+            plain: _plain,
             registrations,
             blockedBy: _,
             ...group

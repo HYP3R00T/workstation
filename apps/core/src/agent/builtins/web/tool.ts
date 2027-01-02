@@ -1,6 +1,7 @@
 // The web tools: `web_search` finds pages (./search.ts) and `web_fetch` reads one as text, with its scripts run when it
 // is empty without them. Both only read, and what they bring back is marked as coming from outside.
 
+import type { AbilityCard } from "@workstation/protocol";
 import {
   documentKind,
   documentText,
@@ -10,6 +11,7 @@ import { defineExtension, defineTool } from "../../../models/engine/durable.ts";
 import { int, obj, opt, str } from "../../../models/engine/schema.ts";
 import type { ToolGroupEntry } from "../../../models/engine/tool-group.ts";
 import { barred, fetchFor } from "../../../safety/fence/network.ts";
+import { withCard } from "../../tools/card.ts";
 import { admin } from "../lent.ts";
 import { outside } from "./outside.ts";
 import { pageText, titleOf } from "./page-text.ts";
@@ -127,10 +129,19 @@ async function readPage(
   }
 }
 
+const FETCH_CARD: AbilityCard = {
+  use: "Reading a page whose address you have.",
+  avoid:
+    "Finding pages: web_search. A page to click, fill in or see as a picture: browser.",
+  with: ["web_search", "browser"],
+};
+
 export const webFetch = defineTool({
   name: "web_fetch",
-  description:
-    'Read a web page or file at an http or https address, as text: an HTML page comes back as its readable text with links as "text (url)"; PDF and Office files as their text; JSON and plain text as they are. Long pages come in parts: call again with start to read on.',
+  description: withCard(
+    'Read a web page or file at an http or https address, as text: an HTML page comes back as its readable text with links as "text (url)"; PDF and Office files as their text; JSON and plain text as they are. Long pages come in parts: call again with start to read on. It cannot sign in, and it cannot read pictures, sound or zip files. Of a page over 5 MB you get the first part.',
+    FETCH_CARD,
+  ),
   parameters: obj({
     url: str({
       description: "The full address, starting with http:// or https://.",
@@ -220,10 +231,18 @@ export const webFetch = defineTool({
   },
 });
 
+const SEARCH_CARD: AbilityCard = {
+  use: "What may have changed since you learned it, such as versions, prices, news and how a library works now, or what you do not know.",
+  avoid: "What the folder's files already say.",
+  with: ["web_fetch"],
+};
+
 const webSearch = defineTool({
   name: "web_search",
-  description:
-    "Search the web and get the top results: title, address and a snippet each. Read a result with web_fetch.",
+  description: withCard(
+    "Search the web and get the top results: title, address and a snippet each. A snippet is a few words cut from the page and may be old or mean something else there: before you rely on one, read the page with web_fetch, and say where you have it from.",
+    SEARCH_CARD,
+  ),
   parameters: obj({
     query: str({ description: "What to search for." }),
     count: opt(int({ description: "How many results, 1 to 20. Default 8." })),
@@ -285,22 +304,14 @@ export function webGroup(): ToolGroupEntry {
         label: "Search",
         description: `Search the web for pages. A ${KEYS} secret makes it dependable.`,
         enabledByDefault: true,
-        card: {
-          use: "Facts that may have changed, or that you do not know.",
-          avoid: "What the folder's files already say.",
-          with: ["web_fetch"],
-        },
+        card: SEARCH_CARD,
       },
       {
         name: "web_fetch",
         label: "Read a page",
         description: "Read a web page, PDF or Office file as text.",
         enabledByDefault: true,
-        card: {
-          use: "Reading a page whose address you have.",
-          avoid: "Finding pages: web_search. Clicking or typing: browser.",
-          with: ["web_search", "browser"],
-        },
+        card: FETCH_CARD,
       },
     ],
     extension: defineExtension({

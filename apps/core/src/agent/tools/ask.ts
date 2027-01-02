@@ -2,7 +2,11 @@
 // on a Durable signal, so the question survives a restart; the web app shows it as a card and Core delivers the
 // answer with `harness.signal()`. The design is docs/develop/agents.md.
 
-import type { AskAnswer, AskQuestion } from "@workstation/protocol";
+import type {
+  AbilityCard,
+  AskAnswer,
+  AskQuestion,
+} from "@workstation/protocol";
 import { given } from "../../base/shared/given.ts";
 import type { Context } from "../../models/engine/chord-context.ts";
 import {
@@ -10,8 +14,10 @@ import {
   defineExtension,
   defineSignal,
   defineTool,
+  type Extension,
   type ToolExecutionApi,
   type Tx,
+  wrapTool,
 } from "../../models/engine/durable.ts";
 import {
   arr,
@@ -26,6 +32,7 @@ import {
 } from "../../models/engine/schema.ts";
 import type { ToolGroupEntry } from "../../models/engine/tool-group.ts";
 import { decisionText, parseQuestion, resultText } from "./ask-check.ts";
+import { withCard } from "./card.ts";
 
 export const ASK_TOOL = "ask_human";
 
@@ -76,7 +83,17 @@ const FIELD_KINDS = [
   "confirm",
 ] as const;
 
-const Parameters = obj({
+/** A choice, as every conversation may offer it. */
+const option = {
+  id: str(),
+  label: str(),
+  reason: opt(
+    str({ description: "Your argument for this option, shown under it." }),
+  ),
+};
+const CHOICES = { description: "The choices, for single and multi." };
+
+const FIELDS = {
   title: str({ description: "The question, short." }),
   message: opt(str({ description: "Context the owner needs to answer." })),
   kind: oneOf(["text", "single", "multi", "confirm", "form"], {
@@ -100,16 +117,27 @@ const Parameters = obj({
       { description: "The fields of a form. The answer is JSON by field id." },
     ),
   ),
+  options: opt(arr(obj(option), CHOICES)),
+  allowOther: opt(
+    bool({
+      description:
+        "Let the owner write an answer of their own instead of picking.",
+    }),
+  ),
+  path: opt(
+    str({
+      description: "A file the owner should look at before answering.",
+    }),
+  ),
+};
+
+/** With the fields for one who leads others: a protected action's decision, and a question of an agent it started. */
+const Parameters = obj({
+  ...FIELDS,
   options: opt(
     arr(
       obj({
-        id: str(),
-        label: str(),
-        reason: opt(
-          str({
-            description: "Your argument for this option, shown under it.",
-          }),
-        ),
+        ...option,
         effect: opt(
           oneOf(["approve", "hold", "decline"], {
             description:
@@ -117,24 +145,13 @@ const Parameters = obj({
           }),
         ),
       }),
-      { description: "The choices, for single and multi." },
+      CHOICES,
     ),
-  ),
-  allowOther: opt(
-    bool({
-      description:
-        "Let the owner write an answer of their own instead of picking.",
-    }),
   ),
   revision: opt(
     str({
       description:
         "The artifact revision an approval covers, such as a commit or a file hash. The answer then applies to that revision only.",
-    }),
-  ),
-  path: opt(
-    str({
-      description: "A file the owner should look at before answering.",
     }),
   ),
   agent: opt(
@@ -272,10 +289,18 @@ async function answeredBefore(
   return undefined;
 }
 
+const CARD: AbilityCard = {
+  use: "A choice that is the person's, or a step that cannot be undone.",
+  avoid:
+    "What you can find out or safely decide yourself, or whether to go on with what they asked for.",
+};
+
 export const askTool = defineTool({
   name: ASK_TOOL,
-  description:
-    "Ask the person on a card they answer with a press, and wait for the answer. Ask here, not in the text of your reply, whenever you need an answer to go on: confirm for yes or no, single to pick one, multi to pick several, text for words of their own, form for several questions at once, never one card after another. When you can name the likely answers, give them as options, your recommendation first, each with a short reason. Do not ask what you can find out or safely decide yourself, or whether to go on with what they asked for. Once they answer, act on it; they can also decline, or reply in the chat. Never ask for a password or key here: ask_secret does that.",
+  description: withCard(
+    'Ask the person on a card they answer with a press, and wait for the answer. Ask here, not in the text of your reply, whenever you need an answer to go on: confirm for yes or no, single to pick one, multi to pick several, text for words of their own, form for several questions at once, never one card after another. When you can name the likely answers, give them as options, your recommendation first, each with a short reason, such as: kind single, title "Where should exports be saved?", options "Downloads" (reason: "where you look for them today") and "The project\'s folder" (reason: "stays with the work, but shows up in git"). Once they answer, act on it; they can also decline, or reply in the chat. Never ask for a password or key here: ask_secret does that.',
+    CARD,
+  ),
   parameters: Parameters,
   // The call runs again when the answer arrives, and only reads what was stored.
   replay: "safe",
@@ -378,6 +403,20 @@ export const askTool = defineTool({
   },
 });
 
+/**
+ * The same tool without those fields, for a conversation that leads no others. Open, so that a question asked before
+ * with one of them can still be answered.
+ */
+const plainAsk: Extension = defineExtension({
+  name: "workstation-ask-plain",
+  wraps: [
+    wrapTool(askTool, (tool) => ({
+      ...tool,
+      parameters: obj(FIELDS, { open: true }) as typeof tool.parameters,
+    })),
+  ],
+});
+
 /** The question tool as a group, on by default: it only asks, and the owner can always decline. */
 export function askGroup(): ToolGroupEntry {
   const extension = defineExtension({
@@ -397,13 +436,11 @@ export function askGroup(): ToolGroupEntry {
         description:
           "Ask a question: written, pick one, pick several, or yes or no.",
         enabledByDefault: true,
-        card: {
-          use: "A choice that is the person's, or a step that cannot be undone.",
-          avoid: "What you can find out or safely assume yourself.",
-        },
+        card: CARD,
       },
     ],
     extension,
+    plain: plainAsk,
     registrations: [askTool],
   };
 }

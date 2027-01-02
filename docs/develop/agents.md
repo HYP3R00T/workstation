@@ -270,6 +270,8 @@ A tool, a skill and a studio can each have a card: when to use it, when somethin
 
 **One search.** The `abilities` tool searches everything there is by the job: tools, MCP servers' tools, skills, agent profiles, widgets and studios, on or off. The prompt holds only short lists: the nearest skills and agents with a line each, more by name, and the rest as a number (`base/shared/short-list.ts`).
 
+**What a tool says of itself.** A tool that is sent with the first request says what it does, what comes back and its limits, and ends with its card: when to use it, and when something else is better. The card is one text (`agent/tools/card.ts`): the owner sees it in Preferences, and `abilities` prints it. So a tool that gets better words gets them in all three, which a test checks. `ask_human` has three fields, `effect`, `revision` and `agent`, that only one who leads others needs: Athena and a project's Lead get them, and all others get the tool without (`plain` in the tool's group).
+
 **Rarely used tools** are marked `deferred`, Durable's word for them; tools from files and from MCP servers always are. Their names stand on one line of the prompt, and `abilities` loads what it finds for the next step. Where `abilities` is off, they are all sent in full. A test shows that the search finds each built-in one among all there is; how well real models look is still to be seen in use.
 
 What a conversation is sent before its first message, in tokens, counted as four characters each. Before is without the short lists and the search, after is with them:

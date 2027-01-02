@@ -114,7 +114,10 @@ export class ToolCatalog {
 
   install(registry: Registry): void {
     this.#registry = registry;
-    for (const group of this.#groups) registry.install(group.extension);
+    for (const group of this.#groups) {
+      registry.install(group.extension);
+      if (group.plain !== undefined) registry.install(group.plain);
+    }
     for (const extension of this.support) registry.install(extension);
     registry.install(this.#switchedOffExtension());
   }
@@ -179,9 +182,12 @@ export class ToolCatalog {
     );
   }
 
-  /** The extensions a conversation goes without: the own tools of others, and what its own replace. */
+  /**
+   * The extensions a conversation goes without: the own tools of others, what its own replace, and for one that leads
+   * others what makes tools simpler.
+   */
   extensionsFor(
-    place: Pick<ToolLevels, "projectId" | "agent">,
+    place: Pick<ToolLevels, "projectId" | "agent"> & { leads: boolean },
   ): { remove: Extension[] } | null {
     const here = new Set(this.#here(place));
     const remove = this.#groups
@@ -191,6 +197,8 @@ export class ToolCatalog {
           !here.has(group),
       )
       .map((group) => group.extension);
+    if (place.leads)
+      remove.push(...this.#groups.flatMap(({ plain }) => plain ?? []));
     return remove.length === 0 ? null : { remove };
   }
 
@@ -201,9 +209,9 @@ export class ToolCatalog {
   ): boolean {
     const out = new Set(without?.remove.map(({ name }) => name));
     const names = new Set(has.map(({ name }) => name));
-    return this.#groups.every(
-      ({ extension: { name } }) => names.has(name) !== out.has(name),
-    );
+    return this.#groups
+      .flatMap(({ extension, plain }) => [extension, ...(plain ? [plain] : [])])
+      .every(({ name }) => names.has(name) !== out.has(name));
   }
 
   /** Takes a group added with `add` away again. */
@@ -346,7 +354,7 @@ export class ToolCatalog {
         ),
     );
     return here.map(
-      ({ extension, registrations, unlisted, blockedBy, ...group }) => ({
+      ({ extension, plain, registrations, unlisted, blockedBy, ...group }) => ({
         ...group,
         tools: group.tools
           .filter(

@@ -2,7 +2,7 @@
 // Their yes on the card counts in that conversation for a day, for its helpers too.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import type { AskQuestion } from "@workstation/protocol";
+import type { AbilityCard, AskQuestion } from "@workstation/protocol";
 import { defineExtension, defineTool } from "../../../models/engine/durable.ts";
 import { bool, obj, opt, str } from "../../../models/engine/schema.ts";
 import type { ToolGroupEntry } from "../../../models/engine/tool-group.ts";
@@ -12,6 +12,7 @@ import {
   mayChange,
 } from "../../../safety/fence/reach.ts";
 import { allows, sandboxOf } from "../../../safety/fence/sandbox.ts";
+import { withCard } from "../../tools/card.ts";
 import { refusal, text } from "../admin/tool.ts";
 import { askPerson, WAITING } from "../agree.ts";
 import { admin } from "../lent.ts";
@@ -42,10 +43,18 @@ function question(path: string, folder: boolean, why: string): AskQuestion {
   };
 }
 
+const CARD: AbilityCard = {
+  use: "A file or folder you can only read, or a command that said the file system is read-only.",
+  avoid: "The project's and Workstation's own folders, which are open.",
+  with: ["bash", "write", "edit"],
+};
+
 const changeTool = defineTool({
   name: ASK_TO_CHANGE,
-  description:
+  description: withCard(
     "Ask the person to let you change a file or folder outside Workstation's and the projects' folders, which you can otherwise only read. After their yes you can change it in this conversation for a day. Name the smallest place that does the job.",
+    CARD,
+  ),
   parameters: obj({
     path: str({ description: "The file or folder." }),
     why: str({
@@ -122,11 +131,7 @@ export function changeGroup(): ToolGroupEntry {
         description:
           "Ask you to let it change a file or folder that is not in a project, in one conversation, for a day.",
         enabledByDefault: true,
-        card: {
-          use: "A file or folder you can only read, or a command that said the file system is read-only.",
-          avoid: "The project's and Workstation's own folders, which are open.",
-          with: ["bash", "write", "edit"],
-        },
+        card: CARD,
       },
     ],
     extension: defineExtension({

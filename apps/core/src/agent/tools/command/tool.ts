@@ -1,5 +1,6 @@
 // Shell commands. `bash` is Durable's own, with a time limit where it had none, and `background`, which starts the
 // command as a task of the conversation (task.ts) and returns at once. `commands` lists, reads and stops those.
+import type { AbilityCard } from "@workstation/protocol";
 import type { Context } from "../../../models/engine/chord-context.ts";
 import {
   defineTool,
@@ -23,12 +24,25 @@ import {
 import type { ToolGroupEntry } from "../../../models/engine/tool-group.ts";
 import { whyReadOnly } from "../../../safety/fence/reach.ts";
 import { whyBoxed } from "../../../safety/fence/sandbox.ts";
+import { withCard } from "../card.ts";
 import type { CommandRecord, Commands } from "./process.ts";
 import { type CommandTask, inBackground, outcomeOf } from "./task.ts";
 
 /** How long a command may hold up a turn, unless the agent gives it longer. */
 export const LIMIT_SECONDS = 600;
 const COMMANDS_TOOL = "commands";
+
+const BASH_CARD: AbilityCard = {
+  use: "Running programs, tests and git, and searching in the folder.",
+  avoid:
+    "Reading or changing one file: read says what it left out, and edit fails when the text is not as you thought, where a command may cut or change it without a word.",
+  with: ["read", "edit", "commands", "wait"],
+};
+const COMMANDS_CARD: AbilityCard = {
+  use: "Reading or stopping a command that bash left running.",
+  avoid: "Starting one: that is bash. Waiting for its end: wait.",
+  with: ["bash", "wait"],
+};
 
 const text = (value: string): ToolExecutionResult<never> => ({
   output: [{ type: "text" as const, text: value }],
@@ -65,9 +79,12 @@ export function commandsGroup(
   });
   const shell = {
     ...bash,
-    description: bash.description.replace(
-      "Optionally provide a timeout in seconds.",
-      `It is stopped after ${LIMIT_SECONDS} seconds unless \`timeout\` says otherwise, and what it left running ends with it. Set \`background\` for a server, a watcher or a long build: it goes on while you work, \`${COMMANDS_TOOL}\` reads its output, and you are told when it ends.`,
+    description: withCard(
+      bash.description.replace(
+        "Optionally provide a timeout in seconds.",
+        `Search that file instead of running the command again. Each call is a new shell in that directory: a \`cd\` or an \`export\` is gone in the next one, so join steps with \`&&\`, or use whole paths. Nobody can answer a question it asks: give the option that skips it. It is stopped after ${LIMIT_SECONDS} seconds unless \`timeout\` says otherwise, and what it left running ends with it. Set \`background\` for a server, a watcher or a long build: it goes on while you work, \`${COMMANDS_TOOL}\` reads its output, and you are told when it ends.`,
+      ),
+      BASH_CARD,
     ),
     parameters: obj(
       {
@@ -117,8 +134,10 @@ export function commandsGroup(
 
   const manage = defineTool({
     name: COMMANDS_TOOL,
-    description:
+    description: withCard(
       'The commands you started with `background`. "list": each with its state. "read": what one printed since you last read it, or its last `lines` lines. "stop": end one and all it started.',
+      COMMANDS_CARD,
+    ),
     parameters: obj({
       action: oneOf(["list", "read", "stop"]),
       id: opt(num({ description: "read, stop: the command's id." })),
@@ -180,22 +199,14 @@ export function commandsGroup(
         label: "Shell",
         description: "Run a command and read its output.",
         enabledByDefault: true,
-        card: {
-          use: "Running programs, tests, git and searches in the folder.",
-          avoid: "Reading or changing one file: read and edit show it better.",
-          with: ["read", "edit", "commands", "wait"],
-        },
+        card: BASH_CARD,
       },
       {
         name: COMMANDS_TOOL,
         label: "Background commands",
         description: "Read and stop commands that run on in the background.",
         enabledByDefault: true,
-        card: {
-          use: "Reading or stopping a command that bash left running.",
-          avoid: "Starting one: that is bash.",
-          with: ["bash", "wait"],
-        },
+        card: COMMANDS_CARD,
       },
     ],
     changes: { [shell.name]: "folder" },
