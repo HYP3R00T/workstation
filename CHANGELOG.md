@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.2.0-dev.22
+
+### Minor Changes
+
+- ddc1b0d: With several accounts at a provider, choose the one that answers under the models in the model menu, for one conversation or for new ones. Two conversations can work on two Claude accounts at the same time. **Plans** in the status bar shows how much of every account's plan is used.
+- 3ce7005: The status bar is calmer: processor and memory are lines that glide with every reading, and the plan, the tokens of today and the load are plain numbers that turn yellow, orange and red as they fill up.
+- 8543f06: When you ask that no agent ever changes a folder, the hook an agent writes for it can follow an example that still lets ordinary shell commands through. The agent is told to try both, to tell you what could still get past it, and that a folder outside every project is held more firmly.
+- b294727: Agents look at the code, file or log itself before they answer about it, not only at a document that may be out of date, and search before they say that something is missing. On pi they also change only what the task needs and write code like the code around it.
+- 29affd7: When you ask for the same thing again and again, or say that something must always or never happen, every agent offers once to make it stick, and picks what fits: what is there already, then a hook or a script, which cost nothing to run, then a skill or an agent.
+- 1d2df02: A conversation is easier to read: above an answer stand its time, its steps and what failed, under it the model and the tokens it took, and the message box says how full the context is as a number.
+- 452519d: Above the message box you see who works for a conversation, one row each: what it does now or what it asks you, its model and for how long. Tables in answers have only lines between their rows, and the list of conversations is calmer.
+- 9cd640a: Home says in one line what each project asks you, does now or last did, and how many tokens it took this week. Its cards are softer, and buttons you rarely need show when you point at their part of the page.
+- dbe6eb3: Agents know better which tool fits: each one tells them what it does, when to use it, when something else is better, and where it stops. So fewer wrong turns, such as a file replaced where one line had to change.
+
+### Patch Changes
+
+- a2d2ecd: When you delete a project, its schedules go too. They used to stay and fail, as the place they ran in was gone.
+
 ## 0.2.0-dev.21
 
 ### Minor Changes

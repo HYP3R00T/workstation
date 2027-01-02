@@ -1,6 +1,6 @@
 {
   "name": "@workstation/core",
-  "version": "0.2.0-dev.21",
+  "version": "0.2.0-dev.22",
   "private": true,
   "description": "Core, the background service",
   "license": "MIT",
