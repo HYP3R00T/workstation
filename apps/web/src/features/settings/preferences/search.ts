@@ -38,7 +38,7 @@ const PAGE_WORDS: Record<PreferenceTab, string> = {
   connect:
     "phone mobile android qr code scan another computer laptop tablet home network wifi wi-fi lan tailscale remote sessions browsers sign out devices security",
   providers:
-    "models provider api key sign in login openai anthropic thinking fast titles naming retries accounts claude code pi engine backend program both runs on plan account spending limits dollars share background summaries learning image sound video",
+    "models provider api key sign in login openai anthropic thinking fast titles naming retries accounts claude code pi engine backend program both runs on plan account spending limits dollars share background summaries learning image sound video dictation microphone voice speech",
   conversations:
     "compaction summary summarize window tokens context limit turns queue steering follow-up archive archived delete answers default model thinking start as thresholds workers global learning learn memory notes review past work corrections search meaning saved prompts",
   plugins:
@@ -221,24 +221,4 @@ export function search(
     return [{ entry, score }];
   });
   return scored.sort((a, b) => b.score - a.score).map(({ entry }) => entry);
-}
-
-const FLASH = ["ring-2", "ring-ring", "rounded-md", "bg-muted/50"];
-
-/** Scrolls a setting's row into view on its page and highlights it for a moment. */
-export function revealSetting(key: string) {
-  let tries = 0;
-  const find = () => {
-    const row = document.querySelector<HTMLElement>(
-      `[data-setting="${CSS.escape(key)}"]`,
-    );
-    if (row === null) {
-      if (++tries < 20) setTimeout(find, 50);
-      return;
-    }
-    row.scrollIntoView({ block: "center", behavior: "smooth" });
-    row.classList.add(...FLASH);
-    setTimeout(() => row.classList.remove(...FLASH), 1600);
-  };
-  find();
 }

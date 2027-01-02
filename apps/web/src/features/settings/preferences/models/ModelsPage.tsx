@@ -9,6 +9,7 @@ import { ModelsPanel } from "@/features/agent/models/ModelsPanel.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { usePreferences } from "@/state/settings/preferences.tsx";
 import { ClaudeCodeSection } from "./ClaudeCodeSection.tsx";
+import { DictationSection } from "./DictationSection.tsx";
 import { ExtraModelsSection } from "./ExtraModels.tsx";
 import { LearningModel } from "./LearningModel.tsx";
 import { BackgroundModelRow, ModelRow } from "./model-rows.tsx";
@@ -84,6 +85,7 @@ export function ModelsPage({ state }: { state: ProviderState | undefined }) {
             <DeclaredRows keys={["agent.retries", "usage.switchAt"]} />
           </SettingsGroup>
         </Section>
+        <DictationSection />
         <SoundSection />
       </div>
     </div>

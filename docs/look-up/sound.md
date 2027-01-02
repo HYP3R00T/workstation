@@ -6,12 +6,18 @@ order: 9
 
 ## Dictate
 
-1. Click the microphone in the message box. The first time it offers to get a speech model: 477 MB, once, from huggingface.co.
-2. Click it again and speak.
-3. Press Enter, or click once more. What you said is in the box a moment later. Escape drops the recording instead.
-4. Read it, change what you like, and press Enter to send.
+It is off until you switch it on. Click the microphone in the message box and choose **Set up dictation**, or go to **Preferences, Models & providers**:
 
-It works the same with Claude Code and with every other model. It understands English only. Nothing you say leaves this computer, and the recording is not kept. The model takes about 1 GB of memory while you use it, and gives it back five minutes later. To remove it, switch off **Built-in speech to text** in **Preferences, Models & providers**.
+1. Switch on **Dictation**.
+2. Under it, choose **Download** for the speech model: 477 MB, once, from huggingface.co.
+
+From then on, in any message box:
+
+1. Click the microphone and speak.
+2. Click it again to stop. What you said is in the box a moment later. It is never sent by itself. Enter stops it too, and Escape drops the recording.
+3. Read it, change what you like, and send it.
+
+It works the same with Claude Code and with every other model. It understands English only. Nothing you say leaves this computer, and the recording is not kept. The model takes about 1 GB of memory while you use it, and gives it back five minutes later. **Remove**, beside the model, deletes it again.
 
 ## Add an engine
 

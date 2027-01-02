@@ -24,12 +24,7 @@ import {
 import { AudioLinesIcon, PlusIcon } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
 import { request } from "@/lib/api.ts";
-import {
-  media,
-  setBuiltInSpeech,
-  speechSize,
-  useMedia,
-} from "@/state/core/media.ts";
+import { media, useMedia } from "@/state/core/media.ts";
 
 type Kind = SaveEngine["kind"];
 const KINDS: { value: Kind; label: string }[] = [
@@ -81,8 +76,7 @@ export function SoundSection() {
     if (answer.ok) media.set(answer.value);
     return answer.ok;
   };
-  // Workstation's own has a row of its own.
-  const own = value?.builtIn;
+  // Workstation's own is under Dictation.
   const all = value?.engines ?? [];
   const engines = all.filter(({ kind }) => kind !== "built-in");
   const idFor = (name: string) => {
@@ -104,32 +98,6 @@ export function SoundSection() {
   return (
     <div className="flex flex-col gap-8">
       <ErrorLine className="px-2">{error}</ErrorLine>
-      {own === undefined ? null : (
-        <Section title="Dictation">
-          <SettingsGroup>
-            <SettingsRow
-              label="Built-in speech to text"
-              htmlFor="built-in-speech"
-              info="For the microphone in the message box, and recordings. English only. Gets a model once from huggingface.co (Parakeet Unified 0.6B by NVIDIA, NVIDIA Open Model License); what you say stays on this computer."
-              hint={
-                own.problem !== undefined ? (
-                  <ErrorLine>{own.problem}</ErrorLine>
-                ) : own.on ? undefined : (
-                  speechSize(own)
-                )
-              }
-            >
-              <Switch
-                id="built-in-speech"
-                checked={own.on || own.getting !== undefined}
-                onCheckedChange={async (on) =>
-                  setError(await setBuiltInSpeech(on))
-                }
-              />
-            </SettingsRow>
-          </SettingsGroup>
-        </Section>
-      )}
       <Section
         title="Sound and video"
         info="For recordings, dictation, narration, reading aloud and video. Those that make videos come with add-ons."

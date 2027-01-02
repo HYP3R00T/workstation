@@ -50,15 +50,11 @@ import { STATUS } from "@/components/status.ts";
 import { ahead } from "@/lib/read-ahead.ts";
 import type { Status } from "@/state/core/connection.ts";
 import { useClaudeHere } from "@/state/settings/programs.ts";
+import { revealSetting } from "@/state/settings/reveal.ts";
 import { useProjectSettingsTarget } from "@/state/window/project-settings.ts";
 import { GROUP_TITLES } from "./group-titles.ts";
 import { readPreferences, readProjectSettings } from "./pages-ahead.ts";
-import {
-  revealSetting,
-  type SearchEntry,
-  search,
-  searchEntries,
-} from "./search.ts";
+import { type SearchEntry, search, searchEntries } from "./search.ts";
 
 const TAB_ICONS: Record<PreferenceTab, typeof PaletteIcon> = {
   appearance: PaletteIcon,

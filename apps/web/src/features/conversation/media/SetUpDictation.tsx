@@ -1,8 +1,7 @@
-// The microphone in the message box before there is anything that hears: a click says what is needed and gets it.
+// The microphone in the message box while it cannot write: a click says what is missing and leads to the setting.
 import type { BuiltInSpeech } from "@workstation/protocol";
 import {
   Button,
-  ErrorLine,
   Hint,
   InputGroupButton,
   Popover,
@@ -12,16 +11,29 @@ import {
 } from "@workstation/ui";
 import { MicIcon } from "lucide-react";
 import { useState } from "react";
-import { setBuiltInSpeech, speechSize } from "@/state/core/media.ts";
+import { speechSize } from "@/state/core/media.ts";
+import { revealSetting } from "@/state/settings/reveal.ts";
+import { useShell } from "@/state/window/shell.ts";
 
-export function GetSpeech({ speech }: { speech: BuiltInSpeech }) {
+export function SetUpDictation({
+  on,
+  speech,
+}: {
+  /** It is switched on, and only the model is missing. */
+  on: boolean;
+  speech: BuiltInSpeech | undefined;
+}) {
   const [open, setOpen] = useState(false);
-  const [problem, setProblem] = useState<string>();
-  const getting = speech.getting !== undefined;
+  const shell = useShell();
+  const getting = on && speech?.getting !== undefined;
   const label = getting
-    ? `Getting the speech model: ${speechSize(speech)}`
-    : "Dictate";
-  const set = async (on: boolean) => setProblem(await setBuiltInSpeech(on));
+    ? "The speech model is downloading"
+    : "Set up dictation";
+  const said = getting
+    ? `The speech model is downloading, ${speechSize(speech)}. Then you can dictate.`
+    : on
+      ? "Dictation is on. It still needs its speech model."
+      : "Dictation is off. Switch it on to speak instead of typing.";
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <Hint
@@ -33,7 +45,7 @@ export function GetSpeech({ speech }: { speech: BuiltInSpeech }) {
               <InputGroupButton
                 size="icon-xs"
                 aria-label={label}
-                className="size-7 rounded-full"
+                className="size-7 rounded-full text-muted-foreground"
               />
             }
           />
@@ -45,32 +57,22 @@ export function GetSpeech({ speech }: { speech: BuiltInSpeech }) {
         side="top"
         align="end"
         sideOffset={8}
-        aria-label="Get dictation"
+        aria-label="Dictation"
         className="w-72 gap-3"
       >
-        <p className="text-sm">
-          Dictation needs a speech model,{" "}
-          {speechSize({ ...speech, getting: undefined })} once from
-          huggingface.co. It understands English, and what you say stays on this
-          computer.
-        </p>
-        <ErrorLine>{problem ?? speech.problem}</ErrorLine>
-        <div className="flex items-center justify-end gap-2">
-          {getting ? (
-            <>
-              <span role="status" className="text-xs text-muted-foreground">
-                {speechSize(speech)}
-              </span>
-              <Button size="sm" variant="ghost" onClick={() => void set(false)}>
-                Cancel
-              </Button>
-            </>
-          ) : (
-            <Button size="sm" onClick={() => void set(true)}>
-              Get it
-            </Button>
-          )}
-        </div>
+        <p className="text-sm">{said}</p>
+        <Button
+          size="sm"
+          variant={getting ? "outline" : "default"}
+          className="self-end"
+          onClick={() => {
+            setOpen(false);
+            shell.openPreferences("providers");
+            revealSetting("dictation.on");
+          }}
+        >
+          {getting ? "Show" : "Set up dictation"}
+        </Button>
       </PopoverContent>
     </Popover>
   );

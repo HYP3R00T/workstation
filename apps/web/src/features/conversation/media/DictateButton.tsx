@@ -1,5 +1,6 @@
-// Dictation in the message box: a click records, another writes down what was said, and so does Enter; Escape drops it.
-// Nothing is sent by itself. The sound goes only to the engine that hears. Without one, the button gets Workstation's own.
+// Dictation in the message box: a click records, and the next one stops and puts what was said in the box. It never sends
+// the message. Enter stops it too, and Escape drops it. The sound goes only to the engine that hears. Until dictation is
+// switched on and has a model, the button leads to the setting.
 import type { HeardText } from "@workstation/protocol";
 import { cn, Hint, InputGroupButton, Spinner } from "@workstation/ui";
 import { MicIcon, SquareIcon } from "lucide-react";
@@ -7,7 +8,8 @@ import { useEffect, useRef, useState } from "react";
 import { request } from "@/lib/api.ts";
 import { useMedia } from "@/state/core/media.ts";
 import { useUnderWay } from "@/state/drafts/typed.ts";
-import { GetSpeech } from "./GetSpeech.tsx";
+import { usePreferences } from "@/state/settings/preferences.tsx";
+import { SetUpDictation } from "./SetUpDictation.tsx";
 import { speechOf } from "./wav.ts";
 
 /** What Core takes at once is a little more. */
@@ -22,6 +24,7 @@ export function DictateButton({
 }) {
   const { using, builtIn } = useMedia() ?? {};
   const hears = using?.hears;
+  const on = usePreferences().value("dictation.on") === true;
   const [state, setState] = useState<"idle" | "recording" | "writing">("idle");
   useUnderWay(state !== "idle");
   const recorder = useRef<MediaRecorder>(undefined);
@@ -57,8 +60,10 @@ export function DictateButton({
   }, [state]);
   // A browser gives the microphone only to a page from this computer or over https.
   if (!navigator.mediaDevices) return null;
-  if (hears === undefined)
-    return builtIn === undefined ? null : <GetSpeech speech={builtIn} />;
+  if (state === "idle" && (!on || hears === undefined))
+    return hears === undefined && builtIn === undefined ? null : (
+      <SetUpDictation on={on} speech={builtIn} />
+    );
   const start = async () => {
     onProblem(undefined);
     let stream: MediaStream;
@@ -103,9 +108,9 @@ export function DictateButton({
   };
   const label =
     state === "recording"
-      ? "Write it down (Enter)\nEscape drops it"
+      ? "Stop, and put the text in the box\nEscape drops it"
       : state === "writing"
-        ? "Writing it down"
+        ? "Writing down what you said"
         : "Dictate";
   return (
     <Hint
