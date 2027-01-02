@@ -137,7 +137,7 @@ const Tab = ({
   count: number;
   children: ReactNode;
 }) => (
-  <TabsTrigger value={value} className="text-base font-semibold">
+  <TabsTrigger value={value} className="text-[15px] font-medium">
     {children}
     {count === 0 ? null : (
       <span className="text-xs font-normal text-muted-foreground tabular-nums">

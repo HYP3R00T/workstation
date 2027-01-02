@@ -39,10 +39,11 @@ The steps are plain functions in `state/window/tab-moves.ts`, tested beside them
 
 ## Home
 
-- **One page for everything.** On its left are Athena's face, one line on where to start and why, her message box, and every project with its state, last use and studio. On its right are the cards: what needs the owner, then tasks and parked ideas, then the widgets. There is no page of projects besides it. It scrolls as one, so there is one scrollbar, at the outer edge.
+- **One page for everything.** On its left are Athena's face, one line on where to start and why, her message box, and every project with one line on what it asks, does now or last did (`state/workspace/space-now.ts`) and the tokens it took in the last seven days. On its right are the cards: what needs the owner, then tasks and parked ideas, then the widgets. There is no page of projects besides it. It scrolls as one, so there is one scrollbar, at the outer edge.
 - **What needs the owner costs no model call** (`features/pages/home/needs.ts`): questions first, then what stopped, pull requests, proposals and results. A question whose options say everything is answered with one press in its row; one that gives something away, carries a longer explanation or takes words opens its card in place, as in the Inbox.
 - **Tasks and parked ideas** are one card with two tabs ([Tasks and parked ideas](athena-and-projects.md#tasks-and-parked-ideas)). Start goes to the Lead of the task's project, Discuss to Athena, and the words of each lead to the conversation it came from. What was finished today stays, struck through; forgetting can be undone in its toast.
 - **A button that asks an agent something** (`state/window/ask.ts`) opens the right conversation with the message in its box, for the owner to send. Preferences, Behaviour and Home's menu can have it sent at once. What a studio puts in the box is never sent this way: once sent, it would count as the owner's word.
+- **What is not needed at a glance waits for the pointer.** New project, a project's studio, Park an idea and Home's menu show while the pointer or the keyboard is in their part of the page, and always on a touch screen (`ON_DEMAND` in `HomeCard.tsx`). Cards have a soft fill and no border.
 - **The picture** the owner chose lies behind all of it under a layer of the page's own ground, thinner at the top, so text reads on every part of it. None is one click away in Home's menu.
 
 ## Steps and answers

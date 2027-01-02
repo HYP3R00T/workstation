@@ -74,7 +74,7 @@ export function HomeComposer({
   };
   return (
     <div className="w-full max-w-2xl">
-      <div className="rounded-2xl bg-background/90 p-2 shadow-2xl ring-1 ring-white/10">
+      <div className="rounded-[20px] bg-card/95 p-2.5 ring-1 ring-border/60">
         <textarea
           data-focus="chatInput"
           {...KEPT_BOX}
@@ -89,7 +89,7 @@ export function HomeComposer({
               void send();
             }
           }}
-          className="block max-h-[40svh] min-h-14 w-full resize-none bg-transparent px-2 py-1.5 text-sm outline-none field-sizing-content placeholder:text-muted-foreground"
+          className="block max-h-[40svh] min-h-14 w-full resize-none bg-transparent px-2.5 py-1.5 text-(length:--chat-text) outline-none field-sizing-content placeholder:text-muted-foreground"
         />
         {selection === undefined ? null : (
           <div className="px-2 pb-1.5">

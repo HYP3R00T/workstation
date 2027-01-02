@@ -2,7 +2,11 @@
 import type { ReactNode } from "react";
 
 /** The ground of every card on Home, widgets too: the picture shows through a little. */
-export const CARD = "rounded-xl bg-card/95 ring-1 ring-border/60";
+const CARD = "rounded-[18px] bg-card/90";
+
+/** A control of a section that is in sight while the pointer or the keyboard is in it, and always on a touch screen. */
+export const ON_DEMAND =
+  "opacity-0 transition-opacity group-hover/section:opacity-100 group-focus-within/section:opacity-100 data-popup-open:opacity-100 pointer-coarse:opacity-100";
 
 export function HomeCard({
   title,
@@ -15,11 +19,11 @@ export function HomeCard({
   children: ReactNode;
 }) {
   return (
-    <section className={`${CARD} p-2.5`}>
+    <section className={`group/section ${CARD} p-3`}>
       <div className="mb-1 flex min-h-8 items-center gap-2 pl-2.5">
         <div className="min-w-0 flex-1">
           {typeof title === "string" ? (
-            <h2 className="text-base font-semibold">{title}</h2>
+            <h2 className="text-[15px] font-medium">{title}</h2>
           ) : (
             title
           )}

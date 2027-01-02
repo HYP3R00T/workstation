@@ -23,7 +23,7 @@ A project is one or more folders and everything that is said and made for them. 
 
 > Make a project for my website. It is in ~/Projects/website.
 
-**New project** on Home does it too, and offers the folders you lately worked in with other programs.
+**New project** on Home, which shows when you point at your projects, does it too, and offers the folders you lately worked in with other programs.
 
 Adding a folder lets agents change what is in it, so you are asked to agree first.
 

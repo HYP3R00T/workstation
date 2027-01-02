@@ -1,7 +1,7 @@
 // The top of Home's left half: the assistant's large face, one line on where to start, and her message box. Her eyes
 // follow the pointer over all of Home, open wider while the box is in use, and she is glad to be pointed at.
 import type { ProviderState, Workspace } from "@workstation/protocol";
-import { Button, Hint } from "@workstation/ui";
+import { Button, cn, Hint } from "@workstation/ui";
 import { useRef, useState } from "react";
 import { type FaceHandle, LiveFace } from "@/components/faces/LiveFace.tsx";
 import { presenceOf } from "@/features/conversation/conversation-list/coordinator-mood.ts";
@@ -15,6 +15,7 @@ import { threadButton } from "@/state/conversations/threads-ahead.ts";
 import { HOME, useMessageDraft } from "@/state/drafts/message-drafts.ts";
 import { ATHENA } from "@/state/window/tab-moves.ts";
 import { asksBehind, openSpace } from "@/state/window/tabs.ts";
+import { ON_DEMAND } from "./HomeCard.tsx";
 import { HomeComposer } from "./HomeComposer.tsx";
 
 /** What the two buttons write. The first is finished by the person. */
@@ -78,7 +79,7 @@ export function Athena({
   return (
     <section
       aria-label={profile.name}
-      className="flex flex-col items-center px-5 pt-8 pb-6 text-center"
+      className="group/section flex flex-col items-center px-5 pt-8 pb-6 text-center"
     >
       <Hint
         label={`Open ${profile.name}`}
@@ -118,10 +119,10 @@ export function Athena({
           className="size-21"
         />
       </Hint>
-      <h1 className="mt-4 text-2xl font-semibold tracking-tight text-balance">
+      <h1 className="mt-4 text-[28px] leading-tight font-medium tracking-tight text-balance">
         {line}
       </h1>
-      <p className="mt-1 max-w-md text-sm text-muted-foreground text-pretty">
+      <p className="mt-1.5 max-w-md text-[15px] text-muted-foreground text-pretty">
         {why}
       </p>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: it only hears that the box inside is in use. */}
@@ -144,9 +145,9 @@ export function Athena({
         ].map(([label = "", text = ""]) => (
           <Button
             key={label}
-            variant="outline"
+            variant="ghost"
             size="sm"
-            className="bg-background/80 text-muted-foreground hover:text-foreground dark:bg-background/80"
+            className={cn("text-muted-foreground", ON_DEMAND)}
             onClick={() => say(text)}
           >
             {label}

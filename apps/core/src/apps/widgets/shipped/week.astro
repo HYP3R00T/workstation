@@ -44,14 +44,12 @@ const shown = await Promise.all(
   <div class="line" title={said}>
     <span class="wears" style={`--wears: var(--project-${color})`} set:html={picture} />
     <b>{name}</b>
-    <progress max="100" value={share} aria-label={name}></progress>
     <small>{share}%</small>
   </div>
 ))}
 <style>
-  .line { display: grid; grid-template-columns: 16px minmax(0, 6.5rem) 1fr 2.25rem; align-items: center; gap: 10px; padding: 4px; }
+  .line { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 4px; }
   .line b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; }
-  .line progress { margin: 0; }
   .line small { text-align: right; font-variant-numeric: tabular-nums; }
   .wears { display: grid; }
   .wears :global(.icon) { color: var(--wears); }
