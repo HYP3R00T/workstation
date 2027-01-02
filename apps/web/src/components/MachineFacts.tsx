@@ -68,6 +68,12 @@ export function MachineFacts({ sortable = false }: { sortable?: boolean }) {
           {freeText(diskUsed, diskTotal)}
         </Line>
       )}
+      {!sortable || detail?.programs?.disk === undefined ? null : (
+        <Line label="Disk reading, writing" level={0}>
+          {speed(detail.programs.disk.read)},{" "}
+          {speed(detail.programs.disk.write)}
+        </Line>
+      )}
       {detail?.programs === undefined ? null : (
         <Programs programs={detail.programs} sortable={sortable} />
       )}
@@ -151,9 +157,19 @@ const size = (bytes: number) =>
     : `${Math.round(bytes / 1024 ** 2)} MB`;
 
 const COLUMNS: { measure: Measure; label: string; className: string }[] = [
-  { measure: "cpu", label: "CPU", className: "w-14" },
+  { measure: "cpu", label: "CPU", className: "w-12" },
   { measure: "memory", label: "RAM", className: "w-18" },
 ];
+/** Only on the page: how much it reads and writes. */
+const DISK = { measure: "disk", label: "Disk", className: "w-19" } as const;
+
+/** Bytes a second as "12 MB/s", "0.3 MB/s", or "0". */
+const speed = (bytes: number) => {
+  const mega = bytes / 1_000_000;
+  return mega < 0.05
+    ? "0"
+    : `${mega < 10 ? mega.toFixed(1) : Math.round(mega)} MB/s`;
+};
 
 function Programs({
   programs,
@@ -170,32 +186,34 @@ function Programs({
       <thead className="text-muted-foreground">
         <tr>
           <th className="pb-1 text-left font-normal">Using the most</th>
-          {COLUMNS.map(({ measure, label, className }) => (
-            <th
-              key={measure}
-              aria-sort={by === measure ? "descending" : undefined}
-              className={cn("pb-1 text-right font-normal", className)}
-            >
-              {sortable ? (
-                <button
-                  type="button"
-                  aria-label={`Sort by ${label}`}
-                  onClick={() => sortBy(measure)}
-                  className={cn(
-                    "-mr-1.5 inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-                    by === measure && "font-medium text-foreground",
-                  )}
-                >
-                  {by === measure ? (
-                    <ArrowDownIcon aria-hidden className="size-3" />
-                  ) : null}
-                  {label}
-                </button>
-              ) : (
-                label
-              )}
-            </th>
-          ))}
+          {(sortable ? [...COLUMNS, DISK] : COLUMNS).map(
+            ({ measure, label, className }) => (
+              <th
+                key={measure}
+                aria-sort={by === measure ? "descending" : undefined}
+                className={cn("pb-1 text-right font-normal", className)}
+              >
+                {sortable ? (
+                  <button
+                    type="button"
+                    aria-label={`Sort by ${label}`}
+                    onClick={() => sortBy(measure)}
+                    className={cn(
+                      "-mr-1.5 inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+                      by === measure && "font-medium text-foreground",
+                    )}
+                  >
+                    {by === measure ? (
+                      <ArrowDownIcon aria-hidden className="size-3" />
+                    ) : null}
+                    {label}
+                  </button>
+                ) : (
+                  label
+                )}
+              </th>
+            ),
+          )}
         </tr>
       </thead>
       <tbody>
@@ -207,6 +225,18 @@ function Programs({
             <td className="max-w-0 truncate py-0.5">{item.name}</td>
             <td className="py-0.5 text-right">{Math.round(item.cpu)}%</td>
             <td className="py-0.5 text-right">{size(item.memory)}</td>
+            {sortable ? (
+              <td className="py-0.5 text-right">
+                {item.disk === undefined ? (
+                  <>
+                    <span aria-hidden>–</span>
+                    <span className="sr-only">Not known</span>
+                  </>
+                ) : (
+                  speed(item.disk)
+                )}
+              </td>
+            ) : null}
           </tr>
         ))}
       </tbody>

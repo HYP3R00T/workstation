@@ -57,11 +57,12 @@ test("a program is named by its file, never by its arguments", () => {
 });
 
 test("a process name may hold brackets and spaces", () => {
-  const rest = "S 7 1 1 0 -1 0 0 0 0 0 30 12 0 0";
+  const rest = "S 7 1 1 0 -1 0 0 0 0 0 30 12 0 0 20 0 1 0 777 0";
   assert.deepEqual(parseStat(`42 (a) b (c) ${rest}`), {
     comm: "a) b (c",
     parent: 7,
     ticks: 42,
+    started: "777",
   });
 });
 
@@ -124,7 +125,12 @@ test("the machine answers with its load, and in detail without command lines", a
     // A busy machine has more of them than an idle one.
     assert.ok(body.programs !== undefined && body.programs.top.length > 0);
     for (const item of [...body.programs.top, body.programs.rest])
-      assert.deepEqual(Object.keys(item).sort(), ["cpu", "memory", "name"]);
+      assert.deepEqual(
+        Object.keys(item)
+          .filter((key) => key !== "disk")
+          .sort(),
+        ["cpu", "memory", "name"],
+      );
   } finally {
     await s.close();
   }

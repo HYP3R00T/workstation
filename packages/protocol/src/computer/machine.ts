@@ -34,6 +34,8 @@ export const ProgramLoad = z.object({
   /** Percent of all CPUs together. */
   cpu: z.number(),
   memory: z.number(),
+  /** Bytes a second it reads from and writes to disks. Absent where Core may not know, as of another user's. */
+  disk: z.number().optional(),
 });
 
 export type ProgramLoad = z.infer<typeof ProgramLoad>;
@@ -60,6 +62,8 @@ export const MachineDetail = z.object({
       /** Each studio that runs, with the programs it started. */
       studios: z.array(ProgramLoad),
       rest: ProgramLoad,
+      /** Bytes a second of all disks together. */
+      disk: z.object({ read: z.number(), write: z.number() }).optional(),
     })
     .optional(),
 });

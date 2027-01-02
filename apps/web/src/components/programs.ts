@@ -5,7 +5,7 @@ import { createStore } from "@/lib/store.ts";
 
 type Programs = NonNullable<MachineDetail["programs"]>;
 
-export const MEASURES = ["cpu", "memory"] as const;
+export const MEASURES = ["cpu", "memory", "disk"] as const;
 export type Measure = (typeof MEASURES)[number];
 
 const KEY = "workstation.programs-by.v1";
@@ -38,7 +38,10 @@ export function listed(
   by?: Measure,
 ): { list: ProgramLoad[]; rest: ProgramLoad } {
   const most = (list: readonly ProgramLoad[]) =>
-    by === undefined ? [...list] : [...list].sort((a, b) => b[by] - a[by]);
+    by === undefined
+      ? [...list]
+      : // What is not known comes last.
+        [...list].sort((a, b) => (b[by] ?? -1) - (a[by] ?? -1));
   const room = by === undefined ? rows : Math.max(rows - studios.length, 3);
   const others = most(top);
   const left = others.slice(room);

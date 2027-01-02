@@ -27,3 +27,20 @@ test("without a measure it is Core's order, the studios last", () => {
   expect(list.map(({ name }) => name)).toEqual(["a", "b", "c", "Video"]);
   expect(rest).toEqual(of("Everything else", 9, 102));
 });
+
+test("by disk, what is not known comes last, and the rest claims nothing", () => {
+  const { list, rest } = listed(
+    {
+      ...programs,
+      top: [
+        of("a", 9, 50),
+        { ...of("b", 1, 90), disk: 0 },
+        { ...of("c", 5, 1), disk: 7 },
+      ],
+    },
+    8,
+    "disk",
+  );
+  expect(list.map(({ name }) => name)).toEqual(["c", "b", "a", "Video"]);
+  expect(rest.disk).toBeUndefined();
+});
