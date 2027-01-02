@@ -107,6 +107,12 @@ export const accountless = (model: string, tokens: number): AnswerSpent => {
   };
 };
 
+/** What an answer spent beyond its models, such as on a small question of a tool's own: it was written down without a model. */
+function unnamed(tokens: number, spent: readonly AnswerSpent[]): AnswerSpent[] {
+  const left = spent.reduce((rest, part) => rest - part.tokens, tokens);
+  return left > 0 ? [accountless("", left)] : [];
+}
+
 const ofProvider = (model: string) => {
   const slash = model.indexOf("/");
   return slash < 0
@@ -287,7 +293,7 @@ export class Answers {
         parts:
           spent.length === 0 && row.model !== null
             ? [accountless(row.model, row.tokens)]
-            : spent,
+            : [...spent, ...unnamed(row.tokens, spent)],
         ...(ms === null ? {} : { ms }),
         ...(parent === null ? {} : { parent }),
         ...(asked === null ? {} : { asked }),

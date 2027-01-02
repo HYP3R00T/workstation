@@ -29,7 +29,7 @@ Group it by project, conversation, model, account, who started it, or day. What 
 
 Open an answer for who asked, the account, the commands it ran and the yes that allowed them.
 
-A model is always named with its provider, because several providers can have the same one. Each answer keeps the account it ran on. When an account reached its limit and another one went on, each has its own part. Older answers, and the small part that nobody could tell, are under "account not recorded".
+A model is always named with its provider, because several providers can have the same one. Each answer keeps the account it ran on. When an account reached its limit and another one went on, each has its own part. Older answers, and the small part that nobody could tell, are under "account not recorded". A small amount that was written down without a model, such as for a tool's own question, is under "Not known".
 
 Work that still runs is added when it ends. The status bar counts it at once, so its number for today can be higher.
 

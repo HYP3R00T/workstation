@@ -47,6 +47,8 @@ export function contextOf(
       .join(" ");
   if (kind === "conversation")
     return `${timed === 0 ? "" : `${elapsed(ms)} of work, `}${each} tokens an answer on average.`;
+  if (key === "" && (kind === "model" || kind === "account"))
+    return "Small amounts that were written down without a model, such as for a tool's own question.";
   if (kind === "model")
     return `${each} tokens${long === "" ? "" : ` and ${long}`} an answer on average. ${failed === 0 ? "None" : failed.toLocaleString()} failed.`;
   if (kind === "account")

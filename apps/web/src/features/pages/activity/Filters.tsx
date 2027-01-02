@@ -153,29 +153,31 @@ function Menu({
           <DropdownMenuRadioItem value={ALL} closeOnClick>
             {all}
           </DropdownMenuRadioItem>
-          {(choices ?? []).map((choice) => {
-            const one = thingOf(choice);
-            return (
-              <DropdownMenuRadioItem
-                key={choice.key}
-                value={choice.key}
-                closeOnClick
-              >
-                {one.icon("size-4")}
-                <span className="min-w-0 flex-1 truncate">
-                  {one.name}
-                  {one.beside === undefined ? null : (
-                    <span className="ml-2 text-muted-foreground">
-                      {one.beside}
-                    </span>
-                  )}
-                </span>
-                <span className="text-muted-foreground tabular-nums">
-                  {tokensText(choice.tokens)}
-                </span>
-              </DropdownMenuRadioItem>
-            );
-          })}
+          {(choices ?? [])
+            .filter(({ key }) => key !== ALL)
+            .map((choice) => {
+              const one = thingOf(choice);
+              return (
+                <DropdownMenuRadioItem
+                  key={choice.key}
+                  value={choice.key}
+                  closeOnClick
+                >
+                  {one.icon("size-4")}
+                  <span className="min-w-0 flex-1 truncate">
+                    {one.name}
+                    {one.beside === undefined ? null : (
+                      <span className="ml-2 text-muted-foreground">
+                        {one.beside}
+                      </span>
+                    )}
+                  </span>
+                  <span className="text-muted-foreground tabular-nums">
+                    {tokensText(choice.tokens)}
+                  </span>
+                </DropdownMenuRadioItem>
+              );
+            })}
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>

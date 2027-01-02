@@ -133,7 +133,8 @@ export function machineRoutes({ on, options }: Api): void {
       ...(disk === undefined
         ? {}
         : {
-            diskUsed: (disk.blocks - disk.bfree) * disk.bsize,
+            // What the system keeps back for itself is nobody's to use, so it is not free.
+            diskUsed: (disk.blocks - disk.bavail) * disk.bsize,
             diskTotal: disk.blocks * disk.bsize,
           }),
       cpu: options.load.cpu(),

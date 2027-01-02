@@ -232,7 +232,9 @@ function Programs({
             key={item === rest ? "" : item.name}
             className={cn(item === rest && "text-muted-foreground")}
           >
-            <td className="max-w-0 truncate py-0.5">{item.name}</td>
+            <td className="max-w-0 truncate py-0.5" title={item.name}>
+              {item === rest ? "The rest" : item.name}
+            </td>
             <td className="py-0.5 text-right">{Math.round(item.cpu)}%</td>
             <td className="py-0.5 text-right">{size(item.memory)}</td>
             {sortable ? (

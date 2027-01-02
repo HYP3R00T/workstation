@@ -38,6 +38,7 @@ test("an opened group says what its numbers do not", () => {
   );
   assert.equal(say("account", "a"), "4 answers in 2 conversations.");
   assert.match(say("account", "a?"), /^From before accounts were written down/);
+  assert.match(say("model", ""), /^Small amounts/);
   assert.equal(say("by", "schedule"), "Ran 4 times on 1 day.");
   assert.match(say("by", ""), /^Nobody wrote down/);
 });

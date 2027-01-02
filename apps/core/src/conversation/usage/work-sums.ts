@@ -210,7 +210,10 @@ function choicesOf(
       // What is chosen holds for the other lists, and not for its own.
       const of = { ...filter, group: field };
       if (field === "model" || field === "account") of[field] = undefined;
-      return groupsOf(piece, of, tokens).filter(({ key }) => key !== "");
+      // Nobody's part cannot be chosen. It is among the accounts all the same, so that they come to the total.
+      return groupsOf(piece, of, tokens).filter(
+        ({ key }) => key !== "" || field === "account",
+      );
     }),
   );
 }

@@ -290,3 +290,18 @@ test("older runs are their conversation's one schedule's, and no one else's", ()
     ["nightly", "nightly", undefined, "a", "b", undefined, undefined],
   );
 });
+
+test("the accounts come to the total, with a part that is nobody's", () => {
+  const piece = done(ago(0), 100);
+  piece.parts = [
+    { model: "a/big", account: "a", tokens: 90 },
+    { model: "", account: "", tokens: 10 },
+  ];
+  const { choices, tokens } = pageOf([piece], filter(), LONG, NOW);
+  assert.equal(tokens, 100);
+  assert.deepEqual(choices.account, [
+    { key: "a", tokens: 90 },
+    { key: "", tokens: 10 },
+  ]);
+  assert.deepEqual(choices.model, [{ key: "a/big", tokens: 90 }]);
+});

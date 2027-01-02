@@ -36,11 +36,13 @@ export function ByAccount({
               <button
                 type="button"
                 aria-pressed={on}
+                // What nobody can say the account of is not one to choose.
+                disabled={choice.key === ""}
                 title={fullName(thing)}
                 onClick={() => choose({ account: on ? undefined : choice.key })}
                 className={cn(
-                  "grid min-h-9 w-full grid-cols-[1.25rem_minmax(0,1fr)_auto_2.5rem] items-center gap-x-2.5 rounded-lg px-2.5 py-1 text-left text-sm tabular-nums outline-none hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring",
-                  on && "bg-primary/10 hover:bg-primary/15",
+                  "grid min-h-9 w-full grid-cols-[1.25rem_minmax(0,1fr)_auto_2.5rem] items-center gap-x-2.5 rounded-lg px-2.5 py-1 text-left text-sm tabular-nums outline-none enabled:hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring",
+                  on && "bg-primary/10 enabled:hover:bg-primary/15",
                 )}
               >
                 {thing.icon("size-4.5")}
