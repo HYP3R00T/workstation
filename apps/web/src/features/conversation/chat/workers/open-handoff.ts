@@ -4,7 +4,7 @@ import type { SubagentList, Workspace } from "@workstation/protocol";
 import { createContext } from "react";
 import type { ToolStep } from "@/features/conversation/chat/steps/ToolSteps.tsx";
 import { read } from "@/lib/api.ts";
-import { useOnClaudeCode } from "@/state/settings/mode.ts";
+import { useProgramOf } from "@/state/settings/programs.ts";
 import { requestAgent } from "@/state/window/open-agent.ts";
 import { showHelper } from "@/state/window/shown-answer.ts";
 import { useTools } from "@/state/window/side-tools.ts";
@@ -20,7 +20,9 @@ export function useOpenHandoff(
   workspace: Workspace | undefined,
 ): (step: ToolStep) => void {
   const tools = useTools(conversationId);
-  const onClaudeCode = useOnClaudeCode();
+  const program = useProgramOf(
+    workspace?.conversations.find(({ id }) => id === conversationId)?.model,
+  );
   return (step) => {
     if (conversationId === undefined) return;
     const { task = "" } = delegateArgs(step.arguments?.text);
@@ -42,7 +44,7 @@ export function useOpenHandoff(
       ).then((list) =>
         show(list?.agents.find(({ taskId }) => taskId === started)?.id),
       );
-    else if (child !== undefined || !onClaudeCode) show(child);
+    else if (child !== undefined || program?.ownHelpers !== true) show(child);
     else showHelper(conversationId, { id: step.callId, title: task });
   };
 }

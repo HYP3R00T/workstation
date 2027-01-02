@@ -12,6 +12,7 @@ export * from "./agents/agents.ts";
 export * from "./agents/hooks.ts";
 export * from "./agents/memory.ts";
 export * from "./agents/personalization.ts";
+export * from "./agents/runs-on.ts";
 export * from "./agents/skills.ts";
 export * from "./agents/tools.ts";
 export * from "./agents/work.ts";

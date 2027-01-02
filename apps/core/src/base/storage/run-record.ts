@@ -253,6 +253,24 @@ export class RunRecord {
       | undefined;
   }
 
+  /** Which of these tools a conversation used. */
+  usedTools(conversation: number, tools: readonly string[]): string[] {
+    const used = this.#db.prepare(
+      "SELECT 1 FROM record WHERE conversation = ? AND tool = ? AND outcome = 'done' LIMIT 1",
+    );
+    return tools.filter((tool) => used.get(conversation, tool) !== undefined);
+  }
+
+  /** How the steps with one tool began that a conversation took, each beginning once. */
+  usedWith(conversation: number, tool: string): string[] {
+    return this.#db
+      .prepare(
+        "SELECT DISTINCT substr(text, 1, 120) AS began FROM record WHERE conversation = ? AND tool = ? AND outcome = 'done'",
+      )
+      .all(conversation, tool)
+      .map(({ began }) => String(began));
+  }
+
   /** How often each tool was called since then and how that ended, by conversation. */
   tally(since: number): {
     conversation: number;

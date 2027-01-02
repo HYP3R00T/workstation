@@ -118,6 +118,8 @@ export type WorkspaceState = {
   proposals?: Proposal[] | undefined;
   /** The offer to keep versions of the owner's folder was made; it is made once. */
   versionsOffered?: boolean | undefined;
+  /** Every conversation and project has the model it runs on, whichever program that is (own-models.ts). */
+  ownModels?: true | undefined;
   /** When the last memory review read up to. */
   reviewedAt?: number | undefined;
   /** When past work was last reviewed. */

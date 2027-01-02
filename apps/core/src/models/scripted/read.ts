@@ -1,6 +1,7 @@
 // Reading the request a scripted model gets: the last message, the prompt, the tools offered and the results so far.
 import { unwrap } from "../../base/provenance/envelope.ts";
 import type { Message } from "../engine/ai.ts";
+import { isState } from "../engine/state-sections.ts";
 
 /** A message's text; a user message's without the envelope Core put it in, which the stub's routes would not match. */
 export function textOf(message: Message): string {
@@ -27,16 +28,16 @@ export function systemText(messages: readonly Message[]): string {
     : [...sections.values()].join("\n\n");
 }
 
-/** Only the agent's own instructions, the `instructions` section of the system prompt. */
+/** Only the agent's own instructions: the `instructions` section of the system prompt, and those on how things are now. */
 export function instructionsText(messages: readonly Message[]): string {
-  let text = "";
+  const sections = new Map<string, string>();
   for (const message of messages) {
-    if (message.role !== "system" || message.sections === undefined) continue;
-    const value = message.sections.instructions;
-    if (value === null) text = "";
-    else if (value !== undefined) text = value;
+    if (message.role !== "system") continue;
+    for (const [key, value] of Object.entries(message.sections ?? {}))
+      if (value === null) sections.delete(key);
+      else if (key === "instructions" || isState(key)) sections.set(key, value);
   }
-  return text === "" ? "There are no instructions." : text;
+  return [...sections.values()].join("\n\n") || "There are no instructions.";
 }
 
 /** The tools the model is offered now: every system message's added and removed tools, replayed in order. */

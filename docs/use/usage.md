@@ -20,7 +20,7 @@ In **Preferences, Models & providers**:
 | Paid keys, per month | Dollars in one calendar month |
 | Subscriptions, without you | The share of a subscription that work without you may use |
 
-All of them are off until you set them. No agent can change them. You see those that can be reached: on Claude Code with a plan that is the last one, and the dollars only when a key is paid for, such as one for pictures.
+All of them are off until you set them. No agent can change them. The dollars count what is paid for by use, and the share counts for a subscription, also a Claude plan.
 
 ## At the limit
 

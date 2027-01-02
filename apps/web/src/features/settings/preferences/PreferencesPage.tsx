@@ -33,8 +33,8 @@ import { McpPage } from "@/features/settings/preferences/tools/McpPage.tsx";
 import { PluginsPage } from "@/features/settings/preferences/tools/PluginsPage.tsx";
 import { SecretsPage } from "@/features/settings/preferences/tools/SecretsPage.tsx";
 import { ToolsPage } from "@/features/settings/preferences/tools/ToolsPage.tsx";
-import { countsOn, useMode } from "@/state/settings/mode.ts";
 import { usePreferences } from "@/state/settings/preferences.tsx";
+import { countsHere, useClaudeHere } from "@/state/settings/programs.ts";
 import { Crumbs, crumbsOf } from "./Crumbs.tsx";
 
 export function PreferencesPage({
@@ -51,11 +51,13 @@ export function PreferencesPage({
   workspace?: Workspace | undefined;
 }) {
   const preferences = usePreferences();
-  const { mode } = useMode();
+  const claudeHere = useClaudeHere();
   const [confirm, setConfirm] = useState<ConfirmSpec>();
   const settings = (SETTINGS as readonly SettingDefinition[]).filter(
     (setting) =>
-      setting.tab === tab && setting.custom !== true && countsOn(setting, mode),
+      setting.tab === tab &&
+      setting.custom !== true &&
+      countsHere(setting, claudeHere),
   );
   const body = pageFor(tab, { onTab, providers, coordinator, workspace });
   const current = PREFERENCE_TABS.find((item) => item.id === tab);

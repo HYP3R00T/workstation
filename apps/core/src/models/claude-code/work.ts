@@ -15,6 +15,7 @@ import {
   type Request,
 } from "./session/request.ts";
 import { neverRan, type StepResult } from "./session/transcript.ts";
+import type { Behind } from "./session/under-way.ts";
 
 export type Options = {
   folder: string;
@@ -33,7 +34,13 @@ export type Work = {
   model: Model<Api>;
   options: SimpleStreamOptions | undefined;
   out: AssistantMessageEventStream;
+  /** What went on behind the turn, and is cut off where its process has to end. */
+  behind?: readonly Behind[];
 };
+
+/** How long a session without work keeps its process. A helper has mostly answered for good, and many may have run. */
+export const quietFor = (helper: boolean): number =>
+  helper ? 30_000 : 10 * 60_000;
 
 export const text = (value: string): Block => ({ type: "text", text: value });
 

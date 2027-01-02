@@ -214,7 +214,7 @@ export class Coordinators extends HostPart {
         updatedAt: now,
         ...this.host.models.defaults(state),
         ...given({
-          model: model ?? parent.model,
+          model: model ?? this.host.models.answering(state, parent),
           thinkingLevel: thinkingLevel ?? parent.thinkingLevel,
           maxTurns,
           file:

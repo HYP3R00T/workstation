@@ -35,13 +35,12 @@ import {
   setSwitches,
 } from "@/features/agent/switches/switches.ts";
 import { ToolDetails } from "@/features/agent/switches/ToolDetails.tsx";
-import { toolParts } from "@/features/agent/switches/tool-parts.ts";
 import { ConnectionsSection } from "@/features/settings/connections/ConnectionsSection.tsx";
 import { PluginsSection } from "@/features/settings/connections/PluginsSection.tsx";
 import { ServicesSection } from "@/features/settings/connections/ServicesSection.tsx";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { useOnClaudeCode } from "@/state/settings/mode.ts";
+import { useClaudeHere } from "@/state/settings/programs.ts";
 import { ProjectCoordinator } from "./ProjectCoordinator.tsx";
 
 /** What this project gets: its own switch where it has one, the machine's otherwise. */
@@ -87,7 +86,7 @@ export function ProjectToolsSkills({ project }: { project: Project }) {
   ).value;
   const hooks = useFetched<HookList>(`/api/hooks?project=${project.id}`, 5000);
   const [error, setError] = useState<string>();
-  const onClaudeCode = useOnClaudeCode();
+  const claudeHere = useClaudeHere();
   const change = (kind: SwitchKind) => (values: SwitchChange) =>
     void setSwitches({ at: "project", id: project.id }, kind, values).then(
       setError,
@@ -192,37 +191,26 @@ export function ProjectToolsSkills({ project }: { project: Project }) {
           </div>
         </Switched>
       )}
-      {onClaudeCode ? (
-        <ConnectionsSection project={project} />
-      ) : (
-        <ServicesSection project={project} onChanged={reload} />
-      )}
-      {onClaudeCode || hookRows.length === 0 ? null : (
+      <ServicesSection project={project} onChanged={reload} />
+      {claudeHere ? <ConnectionsSection project={project} /> : null}
+      {hookRows.length === 0 ? null : (
         <Switched title="Hooks" items={hookRows}>
           <div className="flex flex-col">
             <SwitchRows items={hookRows} onChange={switchHook} />
           </div>
         </Switched>
       )}
-      {toolParts(onClaudeCode).map(({ id, title, info, has, startOpen }) => {
-        const groups = toolGroups.filter((group) => has(group.id));
-        return (
-          <Switched
-            key={id}
-            title={onClaudeCode ? `Tools: ${title}` : title}
-            info={onClaudeCode ? info : undefined}
-            startOpen={startOpen}
-            items={groups.flatMap((group) => group.items)}
-          >
-            <SwitchList
-              id="project-tools"
-              noun="tools"
-              groups={groups}
-              onChange={change("tools")}
-            />
-          </Switched>
-        );
-      })}
+      <Switched
+        title="Tools"
+        items={toolGroups.flatMap((group) => group.items)}
+      >
+        <SwitchList
+          id="project-tools"
+          noun="tools"
+          groups={toolGroups}
+          onChange={change("tools")}
+        />
+      </Switched>
       <ProjectCoordinator project={project} />
       <Section
         title="Secrets"

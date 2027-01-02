@@ -38,8 +38,8 @@ const AGENTS = {
   narrow: "tools: read, mcp__mail__search",
   barred: "disallowedTools: mcp__mail__send",
   open: "",
-  // Claude Code gives a helper with no list all there is, and is told what to take away.
   helping: "disallowedTools: mcp__mail__send",
+  boss: "tools: agent, mcp__mail__search",
 };
 
 beforeAll(async () => {
@@ -77,7 +77,7 @@ beforeAll(async () => {
   await request("PATCH", "/api/preferences", {
     revision,
     set: {
-      "agents.runsOn": "claude-code",
+      "models.defaultModel": "claude-code/claude-sonnet-5-6",
       "claudeCode.command": join(
         import.meta.dirname,
         "../../../testing/fake-claude.ts",
@@ -141,6 +141,9 @@ const SEARCH = "mcp__mail__search";
 const SEND = "mcp__mail__send";
 const CHAT = "mcp__chat__post";
 
+const helps = (tool: string, agent = "helping") =>
+  `RUN agent ${JSON.stringify({ agent, task: `NAT ${tool} {}` })}`;
+
 const CONFIG = () => join(account, ".claude.json");
 
 /** Which of the three an agent was let to call, and what Claude Code was told to keep from it. */
@@ -185,8 +188,6 @@ test("a helper is held to its file for services as the agent of a conversation i
   const { id } = (
     await request<{ id: number }>("POST", "/api/conversations", {})
   ).body;
-  const helps = (tool: string) =>
-    `NAT Agent ${JSON.stringify({ subagent_type: "helping", prompt: `NAT ${tool} {}` })}`;
   await send(
     core.url,
     cookie,
@@ -203,6 +204,30 @@ test("a helper is held to its file for services as the agent of a conversation i
   const refused = said.filter((text) => /agent file does not let/.test(text));
   assert.equal(refused.length, 1);
   assert.match(refused[0] ?? "", /mcp__mail__send/);
+});
+
+test("a helper gets no service that the agent which starts it does not have", async () => {
+  const { id } = (
+    await request<{ id: number }>("POST", "/api/conversations", {})
+  ).body;
+  await send(
+    core.url,
+    cookie,
+    randomUUID(),
+    ["#boss", ...[SEARCH, SEND, CHAT].map((tool) => helps(tool, "open"))].join(
+      "\n",
+    ),
+    id,
+  );
+  const said = await until(async () => {
+    const answers = (await allItems(core.url, cookie, 100, id)).flatMap(
+      (item) => (item.kind === "toolResult" ? [item.output.text] : []),
+    );
+    return answers.length === 3 ? answers : undefined;
+  });
+  const refused = said.filter((text) => /agent file does not let/.test(text));
+  assert.equal(refused.length, 2, said.join("\n\n"));
+  assert.ok(!refused.some((text) => text.includes(SEARCH)));
 });
 
 test("a person reads which tools of a service they are asked about", () => {

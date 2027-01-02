@@ -26,6 +26,14 @@ Use the first of these that works, so that new tools stay rare:
 
 Nothing asks before a tool runs. A tool that is on is allowed, and the agent asks with `ask_human` where a decision is the owner's. What is off is switched on with `switch_ability`, and a password is given with `ask_secret`; both wait for the owner's click. Agents cannot answer for the owner or reach Core's own keys; see [Safety](safety.md). Otherwise they are not sandboxed.
 
+An answer may ask for several tools at once. They run side by side, but for those that would get in each other's way (`conversation/runs/in-order.ts`), on both programs:
+
+- **One that changes something** waits for those before it that change something or read a file. These are `bash`, `write`, `edit`, `run_there` and the owner's own scripts, which their group names in `inOrder`.
+- **A file is read** only after the steps before it that write that same file with `write` or `edit`. A command before it is not waited for, so what a command writes is to be read in the next answer.
+- **Everything else**, such as agents started in the foreground, waits for nothing.
+
+Calls that a script of code mode makes are its own affair, and a tool of an MCP server is not in `inOrder`. Claude Code may hold back more by itself.
+
 ## The prompt
 
 Durable puts these sections first: the folder's `AGENTS.md` and `CLAUDE.md`, the skills list, the agents list, and a note on tools that are off. Then come the instructions, built by `instructionLayers` in `apps/core/src/conversation/instructions/instruction-layers.ts`:
@@ -34,9 +42,32 @@ Durable puts these sections first: the folder's `AGENTS.md` and `CLAUDE.md`, the
 2. **Owner.** What to call them, and nothing else: how an agent talks and works is in its own instructions. What an older version kept there, traits and facts, is moved to Athena's `role.md` (`old-texts.ts`).
 3. **Profile.** Who the agent is, then the role it plays when it was started with one.
 4. **Place.** The project, its folders, where files go; then the project's, the section's and the conversation's own instructions.
-5. **State.** What changes while it runs: status, notes, Athena's briefing.
+5. **State.** What changes while it runs: status, notes, a coordinator's briefing, plans near their limit.
+
+State is not part of the instructions' own text. Each of its parts is a section (`state-parts.ts`), after all that is fixed. It is read once for each message and sent again only when its words changed, at the end of what the model has already, with the instructions left as they were. A part that is gone is taken back. So that nothing changes by itself, the briefing gives times by the clock and never ages. Notes are one part: a change to one sends them all again.
 
 A coordinator's page and a project's settings show the whole prompt live, each part with its source and size, from the same code a turn uses. Each part is a box that opens and closes (`PromptBox`), its text rendered or raw. Athena's page has no fields for her instructions: they are files in her folder, edited there or by asking her.
+
+## Instructions of folders further down
+
+The `AGENTS.md` (or `CLAUDE.md`) files of an agent's folder and of those above it are in the prompt. When it reads or changes a file further down with `read`, `write` or `edit`, the files of the folders between go along with the result, the nearest last (`conversation/instructions/folder-rules.ts`). For another folder of its project that folder's own file goes along too. Each goes once, and again when it changed or when a summary took it away. What was given is read from the conversation's record, so a restart changes nothing. Folders such as `node_modules`, and places outside the project, bring none, and a file is cut at the same length as the one on top.
+
+This is one step after a tool, the same on every program. A program that sums up by itself says how much of the record it has only in short (`shortUntil` in `models/programs/program.ts`). A helper that Claude Code runs itself is counted for itself, in memory. A command brings none, as nobody can tell which files it touches, and neither does a call from a script of code mode.
+
+## After a summary
+
+What a summary loses is put back from Core's records (`conversation/runs/after-summary.ts`), as `after_summary`. On a program that leaves summaries to Workstation it is one part of the prompt:
+
+- **Skills in use**, the latest first: those named with `$name` or `/skill:name`, and those whose `SKILL.md` the agent read. One that is still among the messages kept is left out. Each gets at most 5,000 tokens and all together 25,000, or an eighth of the model's window where that is less, with half of it for one. A longer one is cut at its end, with the path of the rest.
+- **Files** it changed or read lately, at most 15, with the advice to read them again. What a command changed counts too, where undo is on.
+- **What still runs**: background commands and agents, with their ids.
+
+It is made once for each summary and stands unchanged until the next, which puts a new one in its place. A long talk taken over from a program that sums up by itself begins with an account, which counts as a summary here. It looks back over the newest 2,000 entries.
+
+A program that sums up by itself is given the same in its own session, without what it brings back itself:
+
+- **After a summary asked for with `/compact`**, and wherever else a new session begins with a short account, all of it stands beside that account. A command that went on behind the turn ends with the old session, and the new one is told so.
+- **After Claude Code's own summary** it stands in the first request that follows (`session/told-again.ts`). Claude Code brings back the skills it ran itself in that session, its own commands and the names of five files. So skills it ran itself since the session began are left out, and the list of files is given whole, as it is longer and says which were changed.
 
 ## Commands
 
@@ -158,7 +189,7 @@ A Markdown file with frontmatter, in the format Claude Code reads. The body is t
 
 Claude's tool names are read as Workstation's: `Read`, `Write`, `Edit` and `Bash` as they are, `Grep` and `Glob` as `read`, so an agent that only reads is not handed the shell.
 
-A file means the same on pi and on Claude Code ([Claude Code](claude-code.md)): an agent started as a helper has only the tools, the skills and the model its file names, with the skills in its own folder, and starts with nothing but its task. What its file says about the services Claude Code is connected to is checked at each of its calls (`session/guard.ts`), as for a conversation that is an agent. A helper never has a tool that the agent which started it lacks, and a Lead's worker keeps to its file in later turns too (`file` of the stored conversation). The tools and MCP servers in its own folder it does not get: inside Claude Code a helper has none of Workstation's tools, because their server and the calls to it belong to the conversation, not to one helper. That would need three things: the server offering them only while such a helper runs, each call checked against the helper that made it, and on pi the same tools in `configureChild` and in the later turns of a worker. None comes with Workstation except the profiles of its own roles. The owner's are files of their own: one put into `agents/` counts within seconds, a set of them is a folder added on the Agents page, such as a repository they cloned, and `make` writes one an agent was asked for.
+A file means the same on pi and on Claude Code ([Claude Code](claude-code.md)): an agent started as a helper has only the tools, the skills and the model its file names, with the skills in its own folder, and starts with nothing but its task. What its file says about the services Claude Code is connected to is checked at each of its calls (`session/guard.ts`), as for a conversation that is an agent. A helper never has a tool that the agent which started it lacks, and a Lead's worker keeps to its file in later turns too (`file` of the stored conversation). The tools and MCP servers in its own folder it does not get, on either program: that would need the same tools in `configureChild` and in the later turns of a worker. What its file names and it does not have here, a tool or a model, is in its instructions, so that its report says so. None comes with Workstation except the profiles of its own roles. The owner's are files of their own: one put into `agents/` counts within seconds, a set of them is a folder added on the Agents page, such as a repository they cloned, and `make` writes one an agent was asked for.
 
 Files are looked for in the places below, then in `.claude/agents` and the agents of the plugins that are on in Claude Code ([Abilities](abilities.md#plugins)), then among Workstation's own profiles. Workstation writes a new one to `agents/` in the owner's folder, and changes one in `~/.agents/agents` where it is. An owner's file named `athena`, `coordinator` or `worker` replaces that profile; a project's or a plugin's file cannot.
 
@@ -198,7 +229,7 @@ The chat shows a run as one card with its steps, and the agent behind each is on
 
 ## MCP servers
 
-This is how they are on pi. Those of Claude Code are its own: [Connections](claude-code.md#connections). Preferences and the panel Can use call both connections.
+This is how they are on both programs. Claude Code has servers of its own besides: [Connections](claude-code.md#connections). Preferences and the panel Can use call both connections.
 
 A file `mcp/<name>.json` is one entry of the `mcpServers` shape other programs share: a program on this computer, or an address. It can be for everything, for a project or in a studio, and agents find, research and add one on the owner's yes.
 

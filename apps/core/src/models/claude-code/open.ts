@@ -1,10 +1,8 @@
 // Claude Code as Core opens it: what it follows in Preferences, and where it keeps its sessions.
 import type { Logger } from "../../base/logging/logger.ts";
 import type { PreferencesStore } from "../../base/preferences/store.ts";
-import { inBackground } from "../../base/shared/in-background.ts";
 import { ClaudeAccounts } from "./accounts/accounts.ts";
 import { ClaudeCode } from "./claude-code.ts";
-import { Mode } from "./mode.ts";
 import { ClaudeProgram, cleanEnv } from "./program.ts";
 
 export async function openClaudeCode(options: {
@@ -18,7 +16,7 @@ export async function openClaudeCode(options: {
   /** Besides the owner's own environment, for tests. */
   env?: Readonly<Record<string, string>> | undefined;
   log: Logger;
-}): Promise<{ claude: ClaudeCode; mode: Mode }> {
+}): Promise<ClaudeCode> {
   const { folder, shared, preferences, shorten, log } = options;
   const program = new ClaudeProgram(
     () => String(preferences.value("claudeCode.command") ?? ""),
@@ -26,44 +24,25 @@ export async function openClaudeCode(options: {
     new ClaudeAccounts(options.accounts, log),
     () => accountIn(preferences),
   );
-  return {
-    claude: await ClaudeCode.open({ folder, shared, program, shorten, log }),
-    mode: new Mode(
-      () => preferences.value("agents.runsOn"),
-      () => preferences.value("claudeCode.model"),
-    ),
-  };
+  return ClaudeCode.open({ folder, shared, program, shorten, log });
 }
 
 const accountIn = (preferences: PreferencesStore): string =>
   String(preferences.value("claudeCode.account") ?? "");
 
-/** Calls `changed` whenever the owner has another Claude account answer. */
-export function followAccount(
+/** Calls `changed` whenever the owner gives a setting another text. */
+export function follow(
   preferences: PreferencesStore,
+  key: string,
   changed: (from: string, to: string) => void,
 ): () => void {
-  let before = accountIn(preferences);
+  const read = () => String(preferences.value(key) ?? "");
+  let before = read();
   return preferences.subscribe(() => {
-    const now = accountIn(preferences);
+    const now = read();
     if (now === before) return;
     const from = before;
     before = now;
     changed(from, now);
-  });
-}
-
-/** Calls `changed` whenever the owner has agents run on the other program. */
-export function followMode(
-  preferences: PreferencesStore,
-  mode: Mode,
-  log: Logger,
-  changed: () => Promise<void>,
-): () => void {
-  let before = mode.claude;
-  return preferences.subscribe(() => {
-    if (mode.claude === before) return;
-    before = mode.claude;
-    inBackground(changed(), log, "take the other program for agents");
   });
 }

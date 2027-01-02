@@ -3,6 +3,7 @@
 
 import type { FoundSkill } from "../../../base/shared/found-skill.ts";
 import { room } from "../../../safety/fence/room.ts";
+import type { LookedAt } from "../../programs/program.ts";
 import type { Place } from "../connections/connections.ts";
 import { mayUse, type Services } from "../connections/services.ts";
 import type { HelperDid } from "../helpers/helper-steps.ts";
@@ -13,6 +14,15 @@ import { shownAs } from "./names.ts";
 import { notInItsFile } from "./notes.ts";
 import { aboutFence, failedIn, type Prepare, readyStep } from "./reach.ts";
 import type { Behind } from "./under-way.ts";
+
+/** What the owner's hooks say to a step a helper is about to take. */
+export type HelperSays = {
+  /** Why it may not. */
+  why?: string;
+  /** The arguments it runs with instead, by Workstation's names. */
+  args?: Record<string, unknown>;
+  add?: string[];
+};
 
 /** What Workstation decides for a session: read at each step, so a changed switch or yes counts at once. */
 export type Guard = {
@@ -26,12 +36,24 @@ export type Guard = {
   ): string | undefined;
   /** Whether this is a helper whose file has it start others, and the step does. */
   leads(helper: string, tool: string): boolean;
-  /** Why a step of one of Claude Code's own helpers may not run, as its file and the owner's hooks say. */
+  /** What its file and the owner's hooks say to a step of one of Claude Code's own helpers. */
   helperStep(
     helper: string,
     tool: string,
     input: Record<string, unknown>,
-  ): Promise<string | undefined>;
+  ): Promise<HelperSays>;
+  /** Has the owner's hooks look at what a step came to. */
+  looked(
+    tool: string,
+    input: Record<string, unknown>,
+    said: string,
+    failed: boolean,
+    helper: string | undefined,
+  ): Promise<LookedAt | undefined>;
+  /** Whether a hook of the owner's holds up a summary that is not needed yet. */
+  holdsUp(): Promise<boolean>;
+  /** What it does not bring back itself after a summary, in a session that began then. */
+  afterSummary(began: number): Promise<string | undefined>;
   helperDid: HelperDid;
   /** Whether a message waits that is to join the work under way. */
   steered(): Promise<boolean>;
@@ -57,6 +79,10 @@ type HelperStep = {
 
 /** What the conversations tell about themselves. Set once they are open. */
 export type ClaudeOps = {
+  /** Finds out what the rest needs to know of a conversation: before anything else is asked of it. */
+  knows(conversation: number): Promise<void>;
+  /** Whether it is a helper that is seldom told more once it has answered, so its process need not wait long. */
+  passing(conversation: number): boolean;
   /** Where a conversation works, and the owner's secrets for it. */
   place(conversation: number): {
     folder: string;
@@ -70,22 +96,45 @@ export type ClaudeOps = {
   skills(conversation: number): Promise<readonly FoundSkill[]>;
   /** The owner's choice of when its older messages become a summary, for a model with this context window. */
   summaries(conversation: number, window: number): Start["summaries"];
+  /**
+   * What it needs again once older messages are only in short: skills in use, files and what still runs. Claude Code
+   * brings back the skills it ran itself from `bringsBack` on; a new session brings none.
+   */
+  afterSummary(
+    conversation: number,
+    about: { window: number; bringsBack?: number },
+  ): Promise<string | undefined>;
   /** The tools a helper of this conversation may use, by Workstation's names. */
   helperTools(conversation: number): Promise<ReadonlySet<string>>;
   /** The agents switched on for this conversation, which its Claude Code can start as helpers. */
   agents(conversation: number): Promise<HelperAgents>;
-  /** The owner's hooks on a step one of Claude Code's own helpers takes: why it may not. */
+  /** The owner's hooks on a step one of Claude Code's own helpers takes. */
   helperStep(
     conversation: number,
     tool: string,
     args: Record<string, unknown>,
-  ): Promise<string | undefined>;
+  ): Promise<HelperSays>;
+  /** The owner's hooks on what a step came to. */
+  looked(
+    conversation: number,
+    step: {
+      tool: string;
+      arguments: Record<string, unknown>;
+      result: string;
+      failed: boolean;
+    },
+    helper: string | undefined,
+  ): Promise<LookedAt | undefined>;
+  /** Whether a hook of the owner's looks at what commands print, and may change it. */
+  looksAt(conversation: number, tool: string): Promise<boolean>;
+  /** Whether a hook of the owner's holds up a summary Claude Code is about to make by itself. */
+  holdsUp(conversation: number): Promise<boolean>;
   /** A step one of its helpers took, or was not let to. */
   helperDid(conversation: number, step: HelperStep): void;
   /** Whether a message waits that is to join the work under way. */
   steered(conversation: number): Promise<boolean>;
-  /** Whether it hands work to threads of its own, with Workstation's `agent`, and has no helpers inside Claude Code. */
-  handsOut(conversation: number): boolean;
+  /** Whether it hands work to agents of Workstation's, with `agent`, and has no helpers inside Claude Code. */
+  threads(conversation: number): boolean;
   /** What goes on behind some conversation's turn changed. */
   behindChanged(): void;
   /** What went on behind its turn was cut off, by a restart or with its Claude Code. */
@@ -115,6 +164,7 @@ export function guardFor(
         );
       return readyStep(tool, input, where, {
         secrets: ops.place(conversation).secrets,
+        looked: tool === "Bash" && (await ops.looksAt(conversation, "bash")),
         shorten,
       });
     },
@@ -126,12 +176,30 @@ export function guardFor(
     helperStep: async (helper, tool, input) => {
       const services = start.agents.services?.[helper];
       if (services !== undefined && !mayUse(services, tool))
-        return notInItsFile(tool);
+        return { why: notInItsFile(tool) };
+      const as = shownAs(tool, input);
+      return as === undefined
+        ? {}
+        : ops.helperStep(conversation, as.name, as.args);
+    },
+    looked: async (tool, input, said, failed, helper) => {
       const as = shownAs(tool, input);
       return as === undefined
         ? undefined
-        : ops.helperStep(conversation, as.name, as.args);
+        : ops.looked(
+            conversation,
+            {
+              ...{ tool: as.name, arguments: as.args },
+              ...{ result: said, failed },
+            },
+            helper,
+          );
     },
+    holdsUp: () => ops.holdsUp(conversation),
+    afterSummary: (began) =>
+      ops.afterSummary(conversation, {
+        ...{ window: start.room, bringsBack: began },
+      }),
     helperDid: (helper, tool, input, came) => {
       const as = shownAs(tool, input);
       if (as === undefined) return;

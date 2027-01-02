@@ -36,6 +36,8 @@ export type ConfirmSpec = {
   confirm: string;
   /** A switch in the dialog, such as "Also delete its folder"; `run` gets whether it was on. */
   option?: { label: string; hint?: string; checked?: boolean };
+  /** Nothing is lost for good by it, so its button is not red. */
+  harmless?: boolean;
   run: (option: boolean) => Promise<string | undefined>;
 };
 
@@ -168,7 +170,7 @@ export function ConfirmDialog({
         ? {}
         : { description: spec.description })}
       submitLabel={spec?.confirm ?? "Confirm"}
-      destructive
+      destructive={spec?.harmless !== true}
       busy={busy}
       {...(problem === undefined ? {} : { error: problem })}
       onSubmit={async () => {

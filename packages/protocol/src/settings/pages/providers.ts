@@ -1,25 +1,7 @@
-// Models & providers: what agents run on, the models for each job, plans and spending.
+// Models & providers: the accounts, the models for each job, plans and spending.
 import type { SettingDefinition } from "../definition.ts";
 
 export const PROVIDERS = [
-  {
-    key: "agents.runsOn",
-    tab: "providers",
-    title: "Agents run on",
-    description:
-      "Claude Code: the one installed here, with its own sign-in. pi: the providers you connect. A running answer ends where it began; the next message goes to the other.",
-    place: "machine",
-    applies: "next-request",
-    ownerOnly: true,
-    local: true,
-    type: "enum",
-    default: "pi",
-    options: [
-      { value: "claude-code", label: "Claude Code" },
-      { value: "pi", label: "pi" },
-    ],
-    custom: true,
-  },
   {
     key: "claudeCode.account",
     tab: "providers",
@@ -134,7 +116,6 @@ export const PROVIDERS = [
     title: "Decide with",
     description:
       "The decision model decide uses, as provider/model. Empty: Core picks one your accounts have.",
-    runsOn: "pi",
     place: "machine",
     scopes: ["backend"],
     applies: "live",
@@ -146,7 +127,6 @@ export const PROVIDERS = [
   {
     key: "models.helpers",
     tab: "providers",
-    runsOn: "pi",
     title: "Helpers",
     description:
       "What an agent starts another agent on, as provider/model, unless it or the agent's file names one. Empty: its own.",

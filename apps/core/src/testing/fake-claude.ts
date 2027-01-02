@@ -2,9 +2,7 @@
 // Stands in for the installed Claude Code in tests: the same command line, the same lines in and out, the same questions
 // to Workstation's hooks and MCP server, and a transcript it goes on from. No model answers. A message says what it does:
 // `NAT Bash {"command":"ls"}` takes a step of Claude Code's own, `RUN ask_human {…}` calls one of Workstation's tools,
-// each on a line of its own, and anything else is repeated. `FAILS 2` has the next two answers fail as a busy service does. `NAT Agent {"prompt":"NAT Write {…}"}` has a helper take one, and with a
-// `subagent_type` the agent of that name does, with only its own tools.
-import { execFile } from "node:child_process";
+// each on a line of its own, and anything else is repeated. `SUMS UP` has it sum up its session first. `FAILS 2` has the next two answers fail as a busy service does. `NAT Skill {"prompt":"NAT Write {…}"}` has a helper of its own take one.
 import { randomUUID } from "node:crypto";
 import {
   appendFileSync,
@@ -20,7 +18,10 @@ import {
   type Input,
   limits,
   print,
+  shell,
   spends,
+  sumsUp,
+  withFile,
   words,
 } from "./fake-claude-says.ts";
 
@@ -198,7 +199,7 @@ const transcript = resumed ?? join(home, "sessions", `${session}.jsonl`);
 const settings = once
   ? undefined
   : (JSON.parse(readFileSync(flag("--settings") ?? "", "utf8")) as {
-      hooks: Record<string, { hooks: { url: string }[] }[]>;
+      hooks: Record<string, { hooks: { url: string; command: string }[] }[]>;
     });
 const server = once
   ? undefined
@@ -286,10 +287,8 @@ function say(blocks: Input[], stop: string): void {
 }
 
 function does(id: string, name: string, input: Input): Promise<Result> {
-  if (name === "Write") {
-    writeFileSync(String(input.file_path), String(input.content));
-    return Promise.resolve({ content: "File written.", is_error: false });
-  }
+  const file = withFile(name, input);
+  if (file !== undefined) return Promise.resolve(file);
   return new Promise((resolve) => {
     const task = `task-${id}`;
     let behind = false;
@@ -314,7 +313,7 @@ function does(id: string, name: string, input: Input): Promise<Result> {
       });
       tell("task_started", { is_backgrounded: false });
     }, 100);
-    execFile("bash", ["-c", String(input.command)], (error, out, errors) => {
+    shell(String(input.command), (error, out, errors) => {
       clearTimeout(named);
       movable.delete(id);
       const printed = `${out}${errors}`.trimEnd();
@@ -341,8 +340,7 @@ async function ownTurn(task: string, file: string): Promise<void> {
 }
 
 async function hears(prompt: string, task: string): Promise<void> {
-  const { decision } = await asked("UserPromptSubmit", { prompt });
-  if (decision === "block") {
+  if ((await asked("UserPromptSubmit", { prompt })).decision === "block") {
     print({ type: "result", is_error: false, num_turns: 0, result: "" });
     // It never took it in, so it asks after it when the session goes on.
     writeFileSync(`${transcript}.unfinished`, task);
@@ -451,7 +449,8 @@ async function step(
     return launched(agent);
   }
   let came: Result;
-  if (name === "Agent") {
+  // A skill of a plugin may run in an agent of its own: one with a prompt does here.
+  if (name === "Agent" || name === "Skill") {
     const agent = `a${randomUUID().replaceAll("-", "").slice(0, 16)}`;
     const title = String(input.description ?? "A task");
     spends(transcript, id, agent, title, String(input.prompt));
@@ -490,9 +489,10 @@ async function step(
         : { tool_response: { stdout: came.content } }),
     },
   );
-  return after.updatedToolOutput?.stdout === undefined
-    ? came
-    : { ...came, content: after.updatedToolOutput.stdout };
+  const content = after.updatedToolOutput?.stdout ?? came.content;
+  // A helper reports what it was told beside its step too.
+  const told = agent === undefined ? undefined : after.additionalContext;
+  return { ...came, content: told ? `${content}\n${told}` : content };
 }
 
 /** Whether this answer fails, counted in a file as each try may be a process of its own. */
@@ -532,9 +532,10 @@ async function answer(content: unknown): Promise<void> {
   keep("user", content);
   if (!once && fails(said)) {
     const result = "API Error: 529 Overloaded";
-    print({ type: "result", is_error: true, result, usage: {} });
-    return;
+    return void print({ type: "result", is_error: true, result, usage: {} });
   }
+  if (said.includes("SUMS UP"))
+    keep("after-summary", await sumsUp(asked, settings?.hooks));
   if (!once && said.includes("SPENT")) {
     const result = "You've hit your session limit · resets 3pm";
     print({ type: "result", is_error: true, result, usage: {} });

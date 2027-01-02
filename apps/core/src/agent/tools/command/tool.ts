@@ -199,6 +199,7 @@ export function commandsGroup(
       },
     ],
     changes: { [shell.name]: "folder" },
+    inOrder: [shell.name],
     extension: {
       name: "workstation-commands",
       tools: registrations,

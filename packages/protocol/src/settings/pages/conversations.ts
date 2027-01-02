@@ -3,28 +3,8 @@ import type { SettingDefinition } from "../definition.ts";
 
 export const CONVERSATIONS = [
   {
-    key: "claudeCode.model",
-    tab: "conversations",
-    title: "Model for new conversations",
-    description:
-      "What a new conversation starts with on Claude Code. Each conversation can have another.",
-    runsOn: "claude-code",
-    place: "machine",
-    applies: "creation",
-    type: "enum",
-    default: "claude-sonnet-5-6",
-    options: [
-      { value: "claude-sonnet-5-6", label: "Sonnet 5.6" },
-      { value: "claude-opus-5-6", label: "Opus 5.6" },
-      { value: "claude-haiku-5-5", label: "Haiku 5.5" },
-      { value: "claude-fable-5-2", label: "Fable 5.2" },
-    ],
-    custom: true,
-  },
-  {
     key: "models.defaultModel",
     tab: "conversations",
-    runsOn: "pi",
     title: "Model",
     description:
       "What a new conversation starts with, as provider/model. Empty: the one you used last.",
@@ -236,7 +216,6 @@ export const CONVERSATIONS = [
     title: "Workers at once",
     description:
       "How many agents started by other agents run at the same time. The rest wait their turn.",
-    runsOn: "pi",
     place: "machine",
     scopes: ["backend", "run"],
     applies: "live",
@@ -258,7 +237,6 @@ export const CONVERSATIONS = [
     title: "Time per task",
     description:
       "A worker still on one task after this long is stopped, and says so to the agent that started it.",
-    runsOn: "pi",
     place: "machine",
     scopes: ["backend", "run"],
     applies: "live",
@@ -279,7 +257,6 @@ export const CONVERSATIONS = [
     title: "Tokens per task",
     description:
       "A worker that has used this many tokens on one task is stopped, and says so to the agent that started it. Counted as in Usage, after each step.",
-    runsOn: "pi",
     place: "machine",
     scopes: ["backend", "run"],
     applies: "live",

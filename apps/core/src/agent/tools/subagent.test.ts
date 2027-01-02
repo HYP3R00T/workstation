@@ -123,7 +123,7 @@ describe("subagents and the task graph", () => {
     assert.equal(listed.status, 200);
     const [agent] = listed.body.agents;
     assert.ok(agent !== undefined);
-    assert.match(agent.task, /a short note on herons/);
+    assert.match(agent.task, /^[^<]*a short note on herons/);
     assert.equal(agent.running, false);
     const page = await request<Page>("GET", `/api/agents/${agent.id}/messages`);
     assert.equal(page.status, 200);

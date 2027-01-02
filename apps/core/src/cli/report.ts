@@ -8,21 +8,18 @@ import { ClaudeProgram } from "../models/claude-code/program.ts";
 import { tryFence } from "../safety/fence/try.ts";
 
 export async function report(home: Home): Promise<ProblemReport> {
-  const claude =
-    localSetting(home, "agents.runsOn") === "claude-code"
-      ? new ClaudeProgram(() =>
-          String(localSetting(home, "claudeCode.command") ?? ""),
-        )
-      : undefined;
+  const claude = new ClaudeProgram(() =>
+    String(localSetting(home, "claudeCode.command") ?? ""),
+  );
   const [{ unfenced: _, ...about }, fence, known] = await Promise.all([
     aboutInfo(),
     tryFence(),
-    claude?.known(),
+    claude.known(),
   ]);
   return problemReport({
     logs: home.logs,
     about: { ...about, ...(fence.on ? {} : { unfenced: fence.help }) },
     channel: channelOf(home),
-    claude: claude && (known?.version ?? "not found"),
+    claude: known?.version,
   });
 }

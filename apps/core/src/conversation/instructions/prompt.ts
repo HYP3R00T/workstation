@@ -17,6 +17,7 @@ import { hasSearch } from "../../agent/tools/catalog.ts";
 import { envelope } from "../../base/provenance/envelope.ts";
 import { given } from "../../base/shared/given.ts";
 import { currentSwitches } from "../../base/shared/renamed-tools.ts";
+import { programOf } from "../../models/programs/programs.ts";
 import { HostPart } from "../host/part.ts";
 import type { StoredMessages } from "../messages/stored-messages.ts";
 import type { RunConfig } from "../runs/run-config.ts";
@@ -71,13 +72,14 @@ export class Prompt extends HostPart {
     );
     const segments = [
       ...(await this.#extensionParts(state, stored, offered, worked.profile)),
-      ...this.#layerParts(state, projectId, worked),
+      ...this.#layerParts(state, projectId, worked, false),
       ...segment("secrets", this.env.shortenNote(), "Preferences, Tools"),
       ...segment(
         "secrets",
         this.host.instructions.secretsNote(projectId),
         "Preferences, Secrets",
       ),
+      ...this.#layerParts(state, projectId, worked, true),
     ];
     return {
       segments,
@@ -121,6 +123,7 @@ export class Prompt extends HostPart {
         titled: true,
         createdAt: 0,
         updatedAt: 0,
+        ...this.host.models.projectDefaults(state, section?.id),
       };
     }
     // The draft, on a copy of the workspace.
@@ -175,9 +178,7 @@ export class Prompt extends HostPart {
         : await this.host.skills.conversationSkills(stored.id);
     const listed = profile?.agents ?? "none";
     const agents =
-      offered.has(AGENT_TOOL) &&
-      listed !== "none" &&
-      this.env.claude?.mode.claude !== true
+      offered.has(AGENT_TOOL) && listed !== "none"
         ? agentsList(
             switchedOn(
               resolveAgents(
@@ -207,7 +208,7 @@ export class Prompt extends HostPart {
       ...segment("agents", agents, "The agents folders"),
       ...segment(
         "tools_off",
-        this.env.tools.switchedOffNote(offered),
+        this.env.tools.switchedOffNote(offered, programOf(agent.model)),
         "The tool switches",
       ),
       ...segment(
@@ -215,10 +216,15 @@ export class Prompt extends HostPart {
         this.env.tools.toFindNote(agent.tools),
         "Rarely used tools",
       ),
+      ...segment(
+        "after_summary",
+        this.host.afterSummary.standing(stored.id),
+        "Core's records, when older messages became a summary",
+      ),
     ];
   }
 
-  /** The instructions themselves, layer by layer. */
+  /** The instructions themselves, layer by layer: what is fixed, or how things are now. */
   #layerParts(
     state: WorkspaceState,
     projectId: string | undefined,
@@ -229,11 +235,13 @@ export class Prompt extends HostPart {
       layers: ReturnType<ConversationInstructions["layersOf"]>;
       profile: ReturnType<typeof profileOf>;
     },
+    now: boolean,
   ): PromptPreview["segments"] {
     const root =
       this.env.workstationFolder === undefined ? undefined : this.store.root();
     const project = state.projects.find((item) => item.id === projectId);
     return layers.flatMap((layer) => {
+      if ((layer.level === "state") !== now) return [];
       const { source, ...where } = layerSource(layer, {
         root,
         project: project?.name,
@@ -251,6 +259,7 @@ export class Prompt extends HostPart {
     const stored = this.store.stored(state, id);
     const folder = this.host.folders.folderOf(state, stored);
     const agent = this.host.config.agentFor(state, stored);
+    const program = programOf(agent.model);
     const limit = this.host.models.modelOf(agent.model)?.contextWindow;
     const scan = await (
       await this.host.channels.channel(id)
@@ -260,6 +269,8 @@ export class Prompt extends HostPart {
     const instructions = this.host.instructions.instructionsOf(state, stored);
     const folderFiles = folderFilesSection(found?.folderFiles ?? []);
     return {
+      runsOn: program.id,
+      ...(program.ownStep === undefined ? {} : { brings: program.name }),
       groups: this.env.tools.usable(this.host.tools.toolGroups(state, stored)),
       ...(folder === undefined ? {} : { folder }),
       context: {
@@ -269,6 +280,7 @@ export class Prompt extends HostPart {
           skills: listing.text ?? "",
           instructions,
           folderFiles: folderFiles ?? "",
+          finds: program.finds,
         }),
       },
       mayChange: this.host.places.given(id),
@@ -294,7 +306,15 @@ export class Prompt extends HostPart {
   #contextParts(
     tools: Agent["tools"],
     scan: Awaited<ReturnType<StoredMessages["contextScan"]>>,
-    texts: { skills: string; instructions: string; folderFiles: string },
+    {
+      finds,
+      ...texts
+    }: {
+      skills: string;
+      instructions: string;
+      folderFiles: string;
+      finds: boolean;
+    },
   ): ConversationSetup["context"]["parts"] {
     const skillsShown = tools.some((tool) => tool.name === READ_TOOL);
     const skillTokens = skillsShown ? tokens(texts.skills.length) : 0;
@@ -308,8 +328,7 @@ export class Prompt extends HostPart {
       0,
       systemTotal - instructionTokens - skillTokens - folderTokens,
     );
-    // Claude Code looks for them itself, as an agent with `abilities` does.
-    const searches = hasSearch(tools) || this.env.claude?.mode.claude === true;
+    const searches = hasSearch(tools) || finds;
     const toolTokens = tokens(
       tools.reduce(
         (sum, tool) =>

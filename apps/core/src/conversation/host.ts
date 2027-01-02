@@ -39,6 +39,7 @@ import { context } from "./host/part.ts";
 import type { HostParts } from "./host/parts.ts";
 import { Reports } from "./host/reports.ts";
 import { WorkspaceStore } from "./host/store.ts";
+import { FolderRules } from "./instructions/folder-rules.ts";
 import { Instructions } from "./instructions/instructions.ts";
 import { Prompt } from "./instructions/prompt.ts";
 import { Habits } from "./learning/habits.ts";
@@ -53,7 +54,10 @@ import { SearchIndex } from "./messages/search-index.ts";
 import type { ConversationOptions } from "./options.ts";
 import { Inbox } from "./questions/inbox.ts";
 import { Questions } from "./questions/questions.ts";
+import { AfterSummary } from "./runs/after-summary.ts";
+import { ProgramChange } from "./runs/change-program.ts";
 import { BackgroundCommands } from "./runs/commands.ts";
+import { Extras } from "./runs/extras.ts";
 import { RunFailures } from "./runs/failures.ts";
 import { ModelChoices } from "./runs/models.ts";
 import { settledQuestions } from "./runs/recording.ts";
@@ -129,6 +133,10 @@ export class ConversationHost implements HostParts {
   readonly models = new ModelChoices(this);
   readonly instructions = new Instructions(this);
   readonly config = new RunConfig(this);
+  readonly extras = new Extras(this);
+  readonly afterSummary = new AfterSummary(this);
+  readonly folderRules = new FolderRules(this);
+  readonly program = new ProgramChange(this);
   readonly switches = new Switches(this);
   readonly tools = new ToolSwitches(this);
   readonly skills = new Skills(this);
@@ -260,6 +268,7 @@ export class ConversationHost implements HostParts {
       coordinator: this.store.coordinatorId,
       profile: state.profile,
       projects: state.projects,
+      ...this.models.startsShown(state),
       sections: state.sections,
       conversations: state.conversations.map((conversation) =>
         this.conversations.info(state, conversation),

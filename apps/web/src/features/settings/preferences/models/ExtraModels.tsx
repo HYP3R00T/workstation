@@ -30,25 +30,6 @@ export function ExtraModelsSection() {
   );
 }
 
-/** On Claude Code pictures still come from an account connected for pi. Without one there is nothing to choose. */
-export function ImageModelSection() {
-  const preferences = usePreferences();
-  const { value: found } = useFetched<ExtraModels>("/api/extra-models/image");
-  const picked = String(preferences.value("tools.imageModel") ?? "");
-  if (found === undefined || (found.models.length === 0 && picked === ""))
-    return null;
-  return (
-    <Section
-      title="Image model"
-      info="What generate_image uses: Claude Code draws no pictures itself. It comes with an account you connected for pi and is paid per use."
-    >
-      <SettingsGroup>
-        <ExtraModelRow kind="image" settingKey="tools.imageModel" />
-      </SettingsGroup>
-    </Section>
-  );
-}
-
 const AUTOMATIC = "__automatic__";
 
 function ExtraModelRow({

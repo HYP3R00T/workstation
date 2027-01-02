@@ -31,14 +31,11 @@ export function machineRoutes({ on, options }: Api): void {
     ...(await options.folders?.()),
   }));
   on("GET", "/api/report", async () => {
-    const onClaude = preferences.value("agents.runsOn") === "claude-code";
     return problemReport({
       logs: options.logs,
       about: await aboutInfo(),
       channel: preferences.value("updates.channel") as Channel,
-      claude: onClaude
-        ? ((await options.claudeCode.status()).version ?? "not found")
-        : undefined,
+      claude: (await options.claudeCode.status()).version,
     });
   });
   on("GET", "/api/licences", async () => ({ licences: await licences() }));

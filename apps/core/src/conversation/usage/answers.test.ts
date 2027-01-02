@@ -225,7 +225,7 @@ test("what Claude Code's helpers spent counts once, by model, and the day that b
       .body.days;
   try {
     await set(s, {
-      "agents.runsOn": "claude-code",
+      "models.defaultModel": "claude-code/claude-sonnet-5-6",
       "claudeCode.command": join(
         import.meta.dirname,
         "../../testing/fake-claude.ts",
@@ -245,7 +245,7 @@ test("what Claude Code's helpers spent counts once, by model, and the day that b
     const row = await ask(
       s,
       made.id,
-      `NAT Agent ${JSON.stringify({ prompt: 'NAT Bash {"command":"true"}' })}`,
+      `NAT Skill ${JSON.stringify({ prompt: 'NAT Bash {"command":"true"}' })}`,
     );
     const haiku = "claude-code/claude-haiku-5-5";
     assert.deepEqual(Object.keys(row.helpers ?? {}), [haiku]);

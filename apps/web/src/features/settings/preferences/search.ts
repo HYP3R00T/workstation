@@ -9,7 +9,7 @@ import {
   type SettingDefinition,
 } from "@workstation/protocol/settings";
 import { worded } from "@/lib/window-words.ts";
-import { countsOn, type RunsOn } from "@/state/settings/mode.ts";
+import { countsHere } from "@/state/settings/programs.ts";
 import { GROUP_TITLES } from "./group-titles.ts";
 
 export type SearchEntry = {
@@ -38,9 +38,9 @@ const PAGE_WORDS: Record<PreferenceTab, string> = {
   connect:
     "phone mobile android qr code scan another computer laptop tablet home network wifi wi-fi lan tailscale remote sessions browsers sign out devices security",
   providers:
-    "models provider api key sign in login openai anthropic thinking fast titles naming retries accounts claude code pi engine backend program mode both runs on switch background summaries learning image sound video",
+    "models provider api key sign in login openai anthropic thinking fast titles naming retries accounts claude code pi engine backend program both runs on plan account spending limits dollars share background summaries learning image sound video",
   conversations:
-    "compaction summary summarize window tokens context limit turns queue steering follow-up archive archived delete answers default model thinking start as global learning learn memory notes review past work corrections search meaning saved prompts",
+    "compaction summary summarize window tokens context limit turns queue steering follow-up archive archived delete answers default model thinking start as thresholds workers global learning learn memory notes review past work corrections search meaning saved prompts",
   plugins:
     "plugin marketplace package bundle extension install claude code skills agents servers hooks",
   skills: "skill folders paths roots SKILL.md reusable instructions",
@@ -50,7 +50,7 @@ const PAGE_WORDS: Record<PreferenceTab, string> = {
   hooks:
     "hook guard rule before after tool message automatic check stop ask command decision runs",
   tools:
-    "tool switch description rtk shorter output command line clis other computers",
+    "tool switch description rtk shorter output command line clis other computers web search code mode script sandbox memory timeout",
   secrets:
     "secret token key password env environment variable credential api keys agents may use",
   coordinator:
@@ -61,30 +61,9 @@ const PAGE_WORDS: Record<PreferenceTab, string> = {
     "version licence licences licenses credits built with photography product",
 };
 
-/** The same for what a page has only while agents run on that program. */
-const MODE_WORDS: Record<RunsOn, Partial<Record<PreferenceTab, string>>> = {
-  pi: {
-    tools: "web search code mode script sandbox memory timeout",
-    conversations: "thresholds workers",
-  },
-  "claude-code": {
-    providers: "plan account spending limits dollars share",
-  },
-};
-
-/** Their rows are there on Claude Code only with an account they are for, so there only the page is found. */
-const MAY_BE_MISSING: readonly string[] = [
-  "tools.imageModel",
-  "tools.decisionModel",
-  "spending.day",
-  "spending.month",
-  "spending.share",
-];
-
 /** Parts of pages that are not declared settings. */
 const EXTRAS: readonly (Omit<SearchEntry, "where"> & {
   tab: PreferenceTab;
-  runsOn?: RunsOn;
 })[] = [
   {
     id: "x.skill-folders",
@@ -121,7 +100,6 @@ const EXTRAS: readonly (Omit<SearchEntry, "where"> & {
     title: "Models",
     tab: "providers",
     words: "enable model list sign in",
-    runsOn: "pi",
   },
   {
     id: "x.browsers",
@@ -140,7 +118,6 @@ const EXTRAS: readonly (Omit<SearchEntry, "where"> & {
     title: "Code mode",
     tab: "tools",
     words: "script sandbox memory timeout",
-    runsOn: "pi",
   },
   {
     id: "x.archived",
@@ -191,42 +168,34 @@ const EXTRAS: readonly (Omit<SearchEntry, "where"> & {
 const titleOf = (tab: PreferenceTab) =>
   PREFERENCE_TABS.find((item) => item.id === tab)?.title ?? tab;
 
-/** All that can be found while agents run on this program: nothing that leads to what is not shown. */
+/** All that can be found: nothing that leads to what is not shown. */
 export function searchEntries(
   projects: readonly Project[],
-  mode: RunsOn,
+  claudeHere: boolean,
 ): SearchEntry[] {
-  const onClaudeCode = mode === "claude-code";
-  const wordsOf = (tab: PreferenceTab) =>
-    [PAGE_WORDS[tab], MODE_WORDS[mode][tab]].filter(Boolean).join(" ");
   const pages: SearchEntry[] = PREFERENCE_TABS.map((page) => ({
     id: `page.${page.id}`,
     title: page.title,
     tab: page.id,
     where: GROUP_TITLES[page.group === "about" ? "app" : page.group],
-    words: wordsOf(page.id),
+    words: PAGE_WORDS[page.id],
   }));
   const settings: SearchEntry[] = (SETTINGS as readonly SettingDefinition[])
     .filter(
-      (setting) =>
-        setting.hidden !== true &&
-        countsOn(setting, mode) &&
-        !(onClaudeCode && MAY_BE_MISSING.includes(setting.key)),
+      (setting) => setting.hidden !== true && countsHere(setting, claudeHere),
     )
     .map((setting) => ({
       id: `setting.${setting.key}`,
       title: worded(setting.title),
       tab: setting.tab,
       where: titleOf(setting.tab),
-      words: `${setting.description} ${setting.key.replace(/[.]/g, " ")} ${wordsOf(setting.tab)}`,
+      words: `${setting.description} ${setting.key.replace(/[.]/g, " ")} ${PAGE_WORDS[setting.tab]}`,
       setting: setting.key,
     }));
-  const extras = EXTRAS.filter((entry) => countsOn(entry, mode)).map(
-    ({ runsOn: _runsOn, ...entry }) => ({
-      ...entry,
-      where: titleOf(entry.tab),
-    }),
-  );
+  const extras = EXTRAS.map((entry) => ({
+    ...entry,
+    where: titleOf(entry.tab),
+  }));
   const projectPages: SearchEntry[] = projects.map((project) => ({
     id: `project.${project.id}`,
     title: `${project.name} settings`,

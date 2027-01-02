@@ -44,6 +44,7 @@ import {
 } from "@/state/drafts/message-drafts.ts";
 import { prefillComposer, unsent } from "@/state/drafts/prefill.ts";
 import { useUnderWay } from "@/state/drafts/typed.ts";
+import { showPrograms } from "@/state/settings/programs.ts";
 import { showTasks } from "@/state/workspace/tasks.ts";
 import {
   EMPTY_LIVE,
@@ -222,6 +223,7 @@ export function useConversation(
               }
               return;
             case "providers":
+              showPrograms(event.state);
               return dispatch({ type: "providers", state: event.state });
             case "plans":
               return plansChanged();

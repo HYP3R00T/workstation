@@ -4,7 +4,7 @@
 import { Section, SettingsGroup } from "@workstation/ui";
 import { useEffect } from "react";
 import { readSubscriptions, useSubscriptions } from "@/state/core/machine.ts";
-import { useOnClaudeCode } from "@/state/settings/mode.ts";
+import { useClaudeHere } from "@/state/settings/programs.ts";
 import { ClaudePlans, useClaudePlans } from "./ClaudePlans.tsx";
 import { SubscriptionShare } from "./SubscriptionShare.tsx";
 
@@ -12,13 +12,12 @@ export function Subscriptions() {
   const items = useSubscriptions();
   // The status bar keeps them too, so what is there may be a minute old.
   useEffect(() => void readSubscriptions(), []);
-  const onClaudeCode = useOnClaudeCode();
-  const { plans, reload } = useClaudePlans(onClaudeCode);
+  const { plans, reload } = useClaudePlans(useClaudeHere());
   if (items.length === 0) return null;
   return (
     <Section
       title="Your subscriptions"
-      info={`The share used is the provider's own number, for every app on the plan, and appears once it has answered. Tokens are what Workstation spent.${onClaudeCode ? "" : " When one runs out, work moves to another signed-in subscription until it resets; Preferences, Models & providers says from what share new work already moves."}`}
+      info={`The share used is the provider's own number, for every app on the plan, and appears once it has answered. Tokens are what Workstation spent. When one runs out, work moves to another signed-in subscription until it resets; Preferences, Models & providers says from what share new work already moves.`}
     >
       <SettingsGroup>
         {items.map((item) =>

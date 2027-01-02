@@ -5,6 +5,7 @@
 import type { BackgroundModel } from "@workstation/protocol";
 import { BACKGROUND_OFF } from "@workstation/protocol/settings";
 import type { Models } from "../engine/ai.ts";
+import { programOf } from "../programs/programs.ts";
 import { newestOf } from "./versions.ts";
 
 type ChatModel = Awaited<ReturnType<Models["getAvailable"]>>[number];
@@ -45,8 +46,8 @@ type BackgroundOptions = {
   isSubscription: (provider: string) => Promise<boolean>;
   /** The provider that ships with Workstation and only answers with what was typed: never picked automatically. */
   builtin: string;
-  /** Reads a setting for the program agents run on now: a model of the other one counts as none. */
-  mine?: (setting: string) => string;
+  /** The model new conversations start with: those of its program are chosen before the other's. */
+  beside?: () => { provider: string };
   /** Of the small ones, the lowest price is chosen, not the best family. */
   cheapest?: true;
   /** What is used when there is no small one. */
@@ -91,7 +92,12 @@ export class BackgroundChoice {
         : { model };
     }
     const { builtin, picker } = this.#options;
-    const own = this.#reachable.filter((model) => model.provider !== builtin);
+    const all = this.#reachable.filter((model) => model.provider !== builtin);
+    const beside = this.#options.beside?.();
+    const near = all.filter(
+      (model) => beside === undefined || programOf(model) === programOf(beside),
+    );
+    const own = near.length > 0 ? near : all;
     const byPrice = (a: ChatModel, b: ChatModel) =>
       a.cost.output - b.cost.output;
     const small = smallModels(own.map(refOf), picker(), (provider) =>
@@ -126,15 +132,14 @@ export function smallModelChoices(
   options: Omit<BackgroundOptions, "setting" | "cheapest" | "otherwise">,
   setting: (key: "models.background" | "learning.model") => string,
 ): { background: BackgroundChoice; learner: BackgroundChoice } {
-  const { mine = (chosen: string) => chosen } = options;
   const background = new BackgroundChoice({
     ...options,
-    setting: () => mine(setting("models.background")),
+    setting: () => setting("models.background"),
   });
   const learner = new BackgroundChoice({
     ...options,
     setting: () =>
-      mine(setting("learning.model")) ||
+      setting("learning.model") ||
       (setting("models.background") === BACKGROUND_OFF ? BACKGROUND_OFF : ""),
     cheapest: true,
     otherwise: () => background.chosen(),

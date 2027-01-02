@@ -4,8 +4,10 @@ import type {
   AnswerLength,
   ConversationInfo,
   ProviderState,
+  Workspace,
 } from "@workstation/protocol";
 import { call } from "@/lib/api.ts";
+import { changeModel } from "./ChangeProgram.tsx";
 
 export function chooseThinking(level: string, conversation?: number) {
   return call(
@@ -21,13 +23,9 @@ export function chooseModel(
   model: { provider: string; modelId: string },
   conversation?: number,
 ) {
-  return call(
-    "PUT",
-    conversation === undefined
-      ? "/api/model"
-      : `/api/conversations/${conversation}/model`,
-    model,
-  );
+  return conversation === undefined
+    ? call("PUT", "/api/model", model)
+    : changeModel(conversation, model);
 }
 
 /** The Fast switch or the answer length: for one conversation, or the defaults new conversations start with. */
@@ -59,4 +57,15 @@ export function settingOf(
       ? {}
       : { controls: conversation.controls }),
   };
+}
+
+/** The same for a new conversation in this section: its project may start them with a model and level of its own. */
+export function settingOfNew(
+  state: ProviderState | undefined,
+  workspace: Workspace | undefined,
+  section: string | undefined,
+): ProviderState | undefined {
+  const project = workspace?.sections.find((item) => item.id === section);
+  const starts = project && workspace?.starts?.[project.projectId];
+  return state && { ...state, ...starts };
 }

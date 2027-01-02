@@ -42,7 +42,6 @@ import {
   signIn,
   until,
 } from "../../testing/helpers.ts";
-import type { HelperAgent } from "./helpers/helpers.ts";
 import { limitHeaders } from "./models.ts";
 import { askOnce } from "./session/one-shot.ts";
 
@@ -75,6 +74,21 @@ async function set(change: Record<string, unknown>): Promise<void> {
     revision,
     set: change,
   });
+  assert.equal(status, 200);
+}
+
+/** Has a conversation answered by the built-in model on pi, or by Claude Code. */
+async function use(id: number, program: "pi" | "claude-code"): Promise<void> {
+  const { defaultModel } = (
+    await request<ProviderState>("GET", "/api/providers")
+  ).body;
+  const { status } = await request(
+    "PUT",
+    `/api/conversations/${id}/model`,
+    program === "pi"
+      ? defaultModel
+      : { provider: "claude-code", modelId: "claude-sonnet-5-6" },
+  );
   assert.equal(status, 200);
 }
 
@@ -149,7 +163,7 @@ beforeAll(async () => {
     );
   await start();
   await set({
-    "agents.runsOn": "claude-code",
+    "models.defaultModel": "claude-code/claude-sonnet-5-6",
     "claudeCode.command": FAKE,
   });
 });
@@ -182,14 +196,32 @@ test("Preferences shows the installed program, its account and what it brings", 
   );
 });
 
-test("only Claude Code's models are there, and no provider", async () => {
-  const { body } = await request<ProviderState>("GET", "/api/providers");
+test("its models are there beside the providers, and where it is not installed they are not", async () => {
+  const state = async () =>
+    (await request<ProviderState>("GET", "/api/providers")).body;
+  const body = await state();
   assert.deepEqual(
-    body.providers.map(({ id }) => id),
-    ["claude-code"],
+    body.providers
+      .filter(({ program, connected }) => program || connected)
+      .map(({ id, program }) => [id, program !== undefined]),
+    [
+      [FAKE_PROVIDER, false],
+      ["claude-code", true],
+    ].toSorted(),
   );
   assert.equal(body.model.provider, "claude-code");
-  assert.ok(body.picker?.includes("claude-code/claude-sonnet-5-6"));
+  await set({ "claudeCode.command": "/nowhere/claude" });
+  const without = await state();
+  assert.equal(without.ofPrograms, undefined);
+  assert.ok(without.providers.every(({ program }) => program === undefined));
+  const refused = await request<{ error: string }>("PUT", "/api/model", {
+    provider: "claude-code",
+    modelId: "claude-opus-5-6",
+  });
+  assert.equal(refused.status, 409);
+  assert.match(refused.body.error, /not found on this computer/);
+  await set({ "claudeCode.command": FAKE });
+  assert.ok(body.ofPrograms?.includes("claude-code/claude-sonnet-5-6"));
 });
 
 test("its steps are shown as Workstation's own, with their results and changes", async () => {
@@ -405,7 +437,7 @@ test("a Lead hands work to threads and stays free: a new message goes on beside 
   assert.equal((await threads()).length, 2);
 });
 
-test("a helper moved behind the turn shows, can be told more or stopped, is told of when it ends or is cut off, and what it did can be read", async () => {
+test("a helper of a skill moved behind the turn shows, can be stopped, is told of when it ends or is cut off, and what it did can be read", async () => {
   const id = await make();
   const helpers = async () => (await info(id))?.helpers ?? [];
   const go = join(folder, "helper-go");
@@ -415,7 +447,7 @@ test("a helper moved behind the turn shows, can be told more or stopped, is told
       core.url,
       cookie,
       randomUUID(),
-      `NAT Agent ${JSON.stringify({ description, prompt })}`,
+      `NAT Skill ${JSON.stringify({ description, prompt })}`,
       id,
     );
     await until(async () => (await info(id))?.busy === true || undefined);
@@ -446,16 +478,6 @@ test("a helper moved behind the turn shows, can be told more or stopped, is told
   assert.equal((await read(helper?.step)).body.running, false);
   assert.equal((await read("a00000000")).status, 404);
 
-  // The same one takes more, and each of its ends is told of.
-  const more = (to: string | undefined, message: string) =>
-    `NAT SendMessage ${JSON.stringify({ to, message })}`;
-  await tell(id, more(helper?.id, "bigger letters"));
-  await saidIn(id, /has ended[\s\S]*Agent heard: bigger letters/);
-  await tell(id, more(helper?.id, "smaller letters"));
-  await saidIn(id, /has ended[\s\S]*Agent heard: smaller letters/);
-  // By a name it could reach a session of the owner's own.
-  assert.match(await tell(id, more("main", "hello")), /Give `to` the agentId/);
-
   const never = join(folder, "never");
   const endless = await hand("Never ends", never);
   const stop = () =>
@@ -467,7 +489,8 @@ test("a helper moved behind the turn shows, can be told more or stopped, is told
   await hand("Long one", never);
   await core.close();
   await start();
-  await saidIn(id, /This was cut off[\s\S]*"Long one" \(agentId: a/);
+  // It is started anew with Workstation's tool, as Claude Code's own for it are not there.
+  await saidIn(id, /This was cut off[\s\S]*"Long one"[\s\S]*anew with `agent`/);
   assert.equal((await helpers()).length, 0);
 });
 
@@ -506,12 +529,12 @@ test("after a restart the saved session goes on; where it is gone, a short accou
 test("a conversation goes on when the program is changed, and hears what was said meanwhile", async () => {
   const id = await make();
   await tell(id, "first");
-  await set({ "agents.runsOn": "pi" });
+  await use(id, "pi");
   assert.notEqual((await info(id))?.model.provider, "claude-code");
   const before = starts().length;
   await tell(id, "on the other one");
   assert.equal(starts().length, before);
-  await set({ "agents.runsOn": "claude-code" });
+  await use(id, "claude-code");
   const answer = await tell(id, "back again");
   assert.match(answer, /Another agent answered[\s\S]*on the other one/);
   // The new message stands on its own, not in what is over.
@@ -521,7 +544,7 @@ test("a conversation goes on when the program is changed, and hears what was sai
 test("an answer that runs while the program is changed ends where it began", async () => {
   const id = await make();
   /** Sends it, and changes the program once its first step is there. */
-  const during = async (text: string, runsOn: string) => {
+  const during = async (text: string, program: "pi" | "claude-code") => {
     const had = (await allItems(core.url, cookie, 100, id)).length;
     const answer = tell(id, text);
     await until(async () =>
@@ -529,7 +552,7 @@ test("an answer that runs while the program is changed ends where it began", asy
         .slice(had)
         .some((item) => item.kind === "assistant"),
     );
-    await set({ "agents.runsOn": runsOn });
+    await use(id, program);
     return answer;
   };
   assert.match(
@@ -767,7 +790,7 @@ test("what Preferences says of thinking, Core's small jobs, summaries and tries 
   await set({ "agent.retries": null });
 });
 
-test("a project's Lead hears nothing of what only pi's workers do", async () => {
+test("a project's Lead hears of the same on both programs", async () => {
   const { id } = (
     await request<{ id: string }>("POST", "/api/projects", {
       name: "Boats",
@@ -786,10 +809,12 @@ test("a project's Lead hears nothing of what only pi's workers do", async () => 
     );
   const there = await lead();
   assert.match(there, /Review is on for this project/);
-  assert.doesNotMatch(there, /dev worktree|Agents you can start by name/);
-  await set({ "agents.runsOn": "pi" });
+  assert.match(there, /dev worktree/);
+  const { defaultModel } = (
+    await request<ProviderState>("GET", "/api/providers")
+  ).body;
+  await request("PATCH", `/api/projects/${id}`, { model: defaultModel });
   assert.match(await lead(), /dev worktree/);
-  await set({ "agents.runsOn": "claude-code" });
 });
 
 test("another account can be added and switched to, and the conversation goes on", async () => {
@@ -987,7 +1012,7 @@ async function agreed(id: number, text: string): Promise<string> {
 const write = (path: string) =>
   `NAT Write ${JSON.stringify({ file_path: path, content: "x" })}`;
 const helped = (path: string) =>
-  `NAT Agent ${JSON.stringify({ description: "Write it", prompt: write(path) })}`;
+  `NAT Skill ${JSON.stringify({ description: "Write it", prompt: write(path) })}`;
 const switchOn = (name: string) =>
   `RUN switch_ability ${JSON.stringify({ kind: "tool", name, on: true, why: "To write a file." })}`;
 
@@ -1039,7 +1064,7 @@ test("trace says why a step failed or was held back, also a helper's, and what w
   const id = await make();
   const look = (action: string) => tell(id, `RUN trace {"action":"${action}"}`);
   const agent = (command: string) =>
-    `NAT Agent ${JSON.stringify({ prompt: `NAT Bash ${JSON.stringify({ command })}` })}`;
+    `NAT Skill ${JSON.stringify({ prompt: `NAT Bash ${JSON.stringify({ command })}` })}`;
   await tell(id, 'NAT Bash {"command":"echo gone wrong; exit 3"}');
   await tell(id, agent("echo helper trouble; exit 4"));
   await tell(id, agent("echo all fine"));
@@ -1125,59 +1150,158 @@ test("a tool it was not started with starts it again in the middle of the turn, 
   assert.match(again?.[again.indexOf("--tools") + 1] ?? "", /\bWrite\b/);
 });
 
-test("the owner's agents are its helpers, each with its own instructions, tools and model", async () => {
+/** Hands a task to an agent of Workstation's. */
+const handed = (task: string, more: Record<string, unknown> = {}) =>
+  `RUN agent ${JSON.stringify({ task, ...more })}`;
+const started = (flag: string, args = starts().at(-1) ?? []) =>
+  args[args.indexOf(flag) + 1] ?? "";
+/** The same from a conversation that the built-in model answers in. */
+async function piHands(id: number, task: string, model: string) {
+  const had = (await results(id)).length;
+  await send(
+    ...([core.url, cookie, randomUUID()] as const),
+    `call the tool agent ${JSON.stringify({ task, model })}`,
+    id,
+  );
+  return until(async () => (await results(id))[had]?.said);
+}
+
+test("the owner's agents are Workstation's helpers, each with its own instructions, tools and model", async () => {
   const id = await make();
+  const place = (await info(id))?.folder ?? "";
+  const bash = 'NAT Bash {"command":"pwd"}';
+  // It is told by name whom the person asked for, and has no helpers inside Claude Code.
   assert.match(
     await tell(id, "#reviewer Look at the notes."),
-    /agent "reviewer"[\s\S]*say so instead of answering in its place[\s\S]*Look at the notes\./,
+    /agent "?reviewer[\s\S]*Look at the notes\./,
   );
-  const started = starts().at(-1) ?? [];
-  const agents = JSON.parse(
-    readFileSync(started[started.indexOf("--agents") + 1] ?? "", "utf8"),
-  ) as Record<string, HelperAgent>;
-  const { reviewer } = agents;
-  assert.equal(reviewer?.description, "The reviewer of this test.");
-  assert.equal(reviewer?.model, "claude-opus-5-6");
-  assert.equal(reviewer?.effort, "low");
-  assert.deepEqual(reviewer?.tools, ["Read", "Glob", "ToolSearch"]);
-  assert.match(reviewer?.prompt ?? "", /You say what you see as a reviewer\./);
-  assert.match(reviewer?.prompt ?? "", /Your file also names ask_human/);
-  assert.match(reviewer?.prompt ?? "", /name="workstation"|# Workstation/);
-  assert.equal(agents.plain?.tools, undefined);
-  assert.equal(agents.plain?.model, "inherit");
-  // It needs a tool of Workstation's, which a helper does not have.
-  assert.equal(agents.asker, undefined);
+  assert.doesNotMatch(started("--tools"), /\bAgent\b|SendMessage|TaskStop/);
 
-  const path = join((await info(id))?.folder ?? "", "a.txt");
-  const ask = (type: string) =>
-    `NAT Agent ${JSON.stringify({ subagent_type: type, prompt: write(path) })}`;
-  assert.match(await tell(id, ask("reviewer")), /no such tool available/);
-  assert.match(await tell(id, ask("plain")), /File written/);
-  // Only one whose file says so starts others.
-  const by = (type: string) =>
-    `NAT Agent ${JSON.stringify({ subagent_type: type, prompt: ask("reviewer") })}`;
-  assert.match(await tell(id, by("leader")), /no such tool available/);
-  assert.match(await tell(id, by("plain")), /switched off for helpers/);
-  const calls = JSON.stringify(await allItems(core.url, cookie, 100, id));
-  assert.match(calls, /agent[\\"]+: [\\"]+reviewer/);
+  assert.match(
+    await tell(id, handed(bash, { agent: "reviewer" })),
+    /No such tool available: Bash/,
+  );
+  // The last start is the helper's own.
+  assert.equal(started("--model"), "claude-opus-5-6");
+  assert.equal(started("--effort"), "low");
+  assert.deepEqual(started("--tools").split(","), [
+    "Read",
+    "Glob",
+    "ToolSearch",
+  ]);
+  const told = readFileSync(started("--append-system-prompt-file"), "utf8");
+  assert.match(told, /You say what you see as a reviewer\./);
+  assert.match(told, /Your file also asks for ask_human/);
+  assert.match(told, /name="workstation"|# Workstation/);
+
+  // One with no list has its parent's tools, in its parent's folder, and starts no others.
+  assert.match(
+    await tell(id, handed(bash, { agent: "plain" })),
+    new RegExp(place),
+  );
+  assert.equal(started("--model"), "claude-sonnet-5-6");
+  for (const agent of ["plain", "leader"])
+    assert.doesNotMatch(
+      await tell(id, handed(handed("hello"), { agent })),
+      /Heard: /,
+    );
+  const { body } = await request<{ agents: unknown[] }>(
+    "GET",
+    `/api/conversations/${id}/agents`,
+  );
+  assert.equal(body.agents.length, 4);
 });
 
-test("an agent that cannot run is said to be so, by #name and as a step", async () => {
-  const id = await make();
-  const { status, body } = await request<{ error?: string }>(
-    "POST",
-    `/api/conversations/${id}/messages`,
-    { clientId: randomUUID(), text: "#asker What now?" },
+test("a helper on Claude Code is held to what its parent may: switches, the fence, and its project's secrets", async () => {
+  const secret = (name: string, value: string, projectId: string) =>
+    request("PUT", `/api/secrets/${name}?project=${projectId}`, { value });
+  const { project } = await lead("Helpers");
+  const other = await lead("Others");
+  assert.ok((await secret("OURS", "ours-value-1", project)).status < 300);
+  assert.ok(
+    (await secret("THEIRS", "theirs-value-1", other.project)).status < 300,
   );
-  assert.equal(status, 409);
+  const { sections } = (await request<Workspace>("GET", "/api/workspace")).body;
+  const talk = (
+    await request<{ id: number }>("POST", "/api/conversations", {
+      sectionId: sections.find(({ projectId }) => projectId === project)?.id,
+    })
+  ).body.id;
+  const place = (await info(talk))?.folder ?? "";
+  const look = `NAT Bash ${JSON.stringify({ command: `pwd; echo "[\${#OURS}] [\${#THEIRS}]"` })}`;
+  for (const program of ["claude-code", "pi"] as const) {
+    await use(talk, program);
+    const model = "claude-code/claude-sonnet-5-6";
+    const said =
+      program === "pi"
+        ? await piHands(talk, look, model)
+        : await tell(talk, handed(look));
+    assert.match(said, new RegExp(place), program);
+    assert.match(said, /\[12\] \[0\]/, program);
+  }
+  await use(talk, "claude-code");
   assert.match(
-    JSON.stringify(body),
-    /asker cannot run: its file gives it only/,
+    await tell(talk, handed(write("/etc/ws-not-there"))),
+    /ask_to_change/,
   );
-  const answer = await tell(
-    id,
-    'NAT Agent {"subagent_type":"asker","prompt":"What now?"}',
+  await request("PUT", `/api/conversations/${talk}/tools`, {
+    tools: { write: false },
+  });
+  const path = join(place, "a.txt");
+  assert.match(
+    await tell(talk, handed(write(path))),
+    /No such tool available: Write/,
   );
-  assert.match(answer, /The asker agent did not run[\s\S]*Tell the person so/);
-  assert.equal((await results(id))[0]?.failed, true);
+  assert.equal(existsSync(path), false);
+});
+
+test("a helper works on the other program when its model is of that one, and back", async () => {
+  const id = await make();
+  const before = starts().length;
+  const { defaultModel } = (
+    await request<ProviderState>("GET", "/api/providers")
+  ).body;
+  const model = `${defaultModel.provider}/${defaultModel.modelId}`;
+  const said = await tell(id, handed("reply with: done on pi", { model }));
+  assert.match(said, /done on pi/);
+  // Only the conversation itself was started there.
+  assert.equal(starts().length, before + 1);
+});
+
+test("an endless helper on Claude Code counts for the limits, and is stopped by itself or with the turn that waits for it", async () => {
+  const id = await make();
+  const mark = join(folder, "endless");
+  const endless = `NAT Bash ${JSON.stringify({ command: `while sleep 0.1; do date +%s%N > ${mark}; done` })}`;
+  const goesOn = async () => {
+    const was = existsSync(mark) ? readFileSync(mark, "utf8") : "";
+    await sleep(400);
+    return existsSync(mark) && readFileSync(mark, "utf8") !== was;
+  };
+  const running = () =>
+    until(async () => ((await goesOn()) ? true : undefined));
+  const ended = () => until(async () => ((await goesOn()) ? undefined : true));
+
+  await set({ "agent.workersAtOnce": "1" });
+  await tell(id, handed(endless, { background: true }));
+  await running();
+  const agents = async () =>
+    (
+      await request<{
+        agents: { taskId: number; running: boolean; queued?: boolean }[];
+      }>("GET", `/api/conversations/${id}/agents`)
+    ).body.agents;
+  // The owner's limits hold for it as well.
+  await tell(id, handed("hello", { background: true }));
+  const [second, first] = await agents();
+  assert.deepEqual([first?.queued, second?.queued], [undefined, true]);
+  await request("POST", `/api/tasks/${second?.taskId}/stop`);
+  await set({ "agent.workersAtOnce": null });
+  await request("POST", `/api/tasks/${first?.taskId}/stop`);
+  await ended();
+  assert.ok((await agents()).every((item) => !item.running));
+
+  await send(core.url, cookie, randomUUID(), handed(endless), id);
+  await running();
+  await request("POST", `/api/conversations/${id}/stop`, {});
+  await ended();
 });

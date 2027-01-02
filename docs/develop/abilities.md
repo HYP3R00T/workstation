@@ -10,17 +10,21 @@ What agents can use beside their own judgement: plugins, skills, agents, MCP ser
 
 ## The rule
 
-Workstation is a layer over the program that answers, Claude Code or pi. **What that program has itself is used from there, and Workstation's own is shown only where it adds something.** Nothing is kept twice, and no page offers what does not count on the chosen program.
+Workstation is a layer over the program that answers, Claude Code or pi. **What is kept in Workstation's folders is one set, and is the same on both.** What a program has besides is an extra of that program: it is used from there, nothing is kept twice, and its page and the agents' instructions say that it is there only on that program.
 
 | Kind    | On Claude Code                                                               | On pi                                        |
 | ------- | ---------------------------------------------------------------------------- | -------------------------------------------- |
 | Plugins | Its own, from its folder                                                     | The same, read from that folder              |
 | Skills  | Real skill calls: a plugin's, and Workstation's own                          | The skill's text goes along with the message |
-| Agents  | Its helpers, and Workstation's own                                           | Workstation's own workers                    |
+| Agents  | Workstation's own. A plugin's skill may run in one of its                    | Workstation's own                            |
 | MCPs    | Its own, those of the Claude account and of plugins, and the files in `mcp/` | The files in `mcp/`, and those of plugins    |
-| Hooks   | Its own. Workstation only lists them                                         | Workstation's own ([Hooks](hooks.md))        |
-| Tools   | Its four groups (files, commands, agents, web), and Workstation's            | One list                                     |
+| Hooks   | Workstation's own ([Hooks](hooks.md)), and Claude Code's, which Workstation only lists | Workstation's own ([Hooks](hooks.md)) |
+| Tools   | Its three groups (files, commands, web), and Workstation's                   | One list                                     |
 | Secrets | Both                                                                         | Both                                         |
+
+`same-on-both.test.ts` in `conversation/abilities` holds Core to that: it takes the same files of the owner's and of a project, and compares what a conversation gets on each program. Only five tools differ: `claude_step` is there for Claude Code's own steps, and `abilities`, `codemode`, `commands` and `start_afresh` for pi, as Claude Code finds its tools, runs its commands and sums up by itself.
+
+**What would be lost is said before a switch** (`runs/extras.ts`). When a conversation used a service of Claude Code's, or its agent's file names one, the model picker names it before a model of pi's is taken, and the other way round for code mode and commands in the background. After the switch the section `used_elsewhere` tells the agent the same. The header says in words which tool or model of its agent's file is missing.
 
 ## Plugins
 
@@ -35,16 +39,18 @@ A plugin is a package: skills, commands, agents, MCP servers and hooks in one fo
 
 The owner's own are in `skills/` in their folder, and in `~/.agents/skills`, which other agent programs read too. Preferences shows the two as sections of their own.
 
-**On Claude Code `$name` makes a real skill call.** So what only Claude Code does for a skill works: running it in a helper of its own (`context: fork`), its model and effort, its arguments. Each start is given the skills that are on as one plugin named `ws` (`own-skills.ts`). `$audit` reaches Claude Code with a line that asks for `ws:audit`, and `$egm:egm-style` with one for the plugin's. Claude Code lists them all by itself, so Workstation's list leaves them out there. A skill that changes, or that is switched for a project or a conversation, makes another folder, and the session starts again with it at the next message.
+**On Claude Code `$name` makes a real skill call.** So what only Claude Code does for a skill works: its model and effort, its arguments. Each start is given the skills that are on as one plugin named `ws` (`own-skills.ts`). `$audit` reaches Claude Code with a line that asks for `ws:audit`, and `$egm:egm-style` with one for the plugin's. Claude Code lists them all by itself, so Workstation's list leaves them out there. A skill that changes, or that is switched for a project or a conversation, makes another folder, and the session starts again with it at the next message.
 
 In that folder everything is a link but `SKILL.md`, which Core writes anew. An agent may write skills, and two things in one would start a program outside the fence:
 
 - `hooks` in its front matter are left out, and `allowed-tools`, which would let commands in the text run.
 - Commands in the text (`` !`command` ``) run before the model sees it. A skill with one is not given this way: its text goes along with the message as on pi, where they are only words.
 
+A skill that is to run in an agent (`context: fork`) is not given this way either. Its text goes along, and says to start Workstation's `agent` with it, so it runs the same on both. A plugin's runs in a helper of Claude Code's own.
+
 ## Hooks
 
-There is no second kind on Claude Code. Those in `~/.claude/settings.json` run in Workstation's conversations too (`own-hooks.ts`), and to have a new one the owner asks Claude Code for it. Preferences lists them, and those of plugins. A repository's own settings do not count, because whoever wrote the repository would start programs on this computer.
+Workstation's own hooks are in the common set ([Hooks](hooks.md)). Claude Code's are an extra of its conversations. Those in `~/.claude/settings.json` run in Workstation's conversations too (`own-hooks.ts`), and to have a new one the owner asks Claude Code for it. Preferences lists them, and those of plugins. A repository's own settings do not count, because whoever wrote the repository would start programs on this computer.
 
 The fence is put round a command by a hook of Core's. Of two hooks that change one command, Claude Code takes the one that ends last, so a hook of the owner's could take the fence off without meaning to. At a step, therefore, only hooks that run a command are taken over, and they may stop the step or say something, not rewrite it (`hook-keeper.mjs`). **A plugin's hooks are not held this way:** Claude Code reads them itself. A plugin with a hook that rewrites commands can take the fence off, so install only plugins you trust.
 

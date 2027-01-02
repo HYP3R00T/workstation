@@ -90,7 +90,10 @@ test("the last errors are in it, each once, and the form has the version and the
       },
       claude: "2.1.0",
     });
-    assert.match(other.text, /^Agents run on: Claude Code, 2\.1\.0$/m);
+    assert.match(
+      other.text,
+      /^Agents run on: pi [\d.]+, and Claude Code 2\.1\.0 is installed$/m,
+    );
     assert.match(other.text, /^Protection: off\. Bubblewrap is missing/m);
     assert.match(other.text, /No errors in the log\./);
   } finally {

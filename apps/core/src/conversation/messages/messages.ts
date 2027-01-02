@@ -247,9 +247,10 @@ export class Messages extends HostPart {
     const { outcome } = (await this.env.harness.waitForTask(task, context))
       .state;
     if (outcome.status === "completed")
-      return (
+      return this.host.program.shorten(
+        channel.conversation,
         outcome.result.entryId !== undefined ||
-        outcome.result.submissionId !== undefined
+          outcome.result.submissionId !== undefined,
       );
     if (outcome.status === "aborted")
       throw new WorkspaceError(409, "The summary was stopped.");

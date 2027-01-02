@@ -20,7 +20,7 @@ import { LaptopIcon } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { ProjectIcon } from "@/components/ProjectIcon.tsx";
 import { request } from "@/lib/api.ts";
-import { useOnClaudeCode } from "@/state/settings/mode.ts";
+import { useClaudeHere } from "@/state/settings/programs.ts";
 import { ConnectionRows, SignIn } from "./ConnectionRows.tsx";
 import {
   type ConnectionsHere,
@@ -48,7 +48,7 @@ export function ConnectDialog({
   onClose: () => void;
   onChanged: () => void;
 }) {
-  const onClaudeCode = useOnClaudeCode();
+  const claudeHere = useClaudeHere();
   const [level, setLevel] = useState<string>(project?.id ?? COMPUTER);
   const [fixed, setFixed] = useState(false);
   const chosen = level === COMPUTER ? undefined : project;
@@ -95,9 +95,17 @@ export function ConnectDialog({
             ]}
           />
         )}
-        {plugin || onClaudeCode ? (
+        {plugin ? null : (
+          <ServiceRows key={level} project={chosen?.id} onChanged={onChanged} />
+        )}
+        {plugin || claudeHere ? (
           <PasteCommand
             project={chosen}
+            label={
+              plugin
+                ? "Paste the install command"
+                : "For Claude Code only: paste its install command"
+            }
             example={plugin ? INSTALL : `${ADD}\n${INSTALL}`}
             onAdded={() => {
               setFixed(true);
@@ -120,9 +128,7 @@ export function ConnectDialog({
               </section>
             )}
           </PasteCommand>
-        ) : (
-          <ServiceRows key={level} project={chosen?.id} onChanged={onChanged} />
-        )}
+        ) : null}
       </DialogContent>
     </Dialog>
   );
@@ -139,12 +145,14 @@ const INSTALL = "claude plugin install name@marketplace";
 
 function PasteCommand({
   project,
+  label,
   example,
   onAdded,
   onClose,
   children,
 }: {
   project: ForProject | undefined;
+  label: string;
   /** What such a command looks like. */
   example: string;
   onAdded: () => void;
@@ -188,7 +196,7 @@ function PasteCommand({
             if (of !== undefined) setChecked({ of, project: project?.id });
           }}
         >
-          <Label htmlFor={id}>Paste the install command for Claude Code</Label>
+          <Label htmlFor={id}>{label}</Label>
           <Textarea
             id={id}
             value={command}

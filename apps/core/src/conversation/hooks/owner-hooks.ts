@@ -40,6 +40,8 @@ type HooksSay = {
   change?: string | Record<string, unknown>;
   stop?: string;
   ask?: string;
+  /** The hooks that changed or stopped it. */
+  by: string[];
 };
 
 /** Where a switch counts; everywhere without either. */
@@ -83,8 +85,6 @@ export class OwnerHooks extends HostPart {
     tool?: string,
     args?: unknown,
   ): Promise<(FoundHook & { hook: Hook })[]> {
-    // Claude Code has hooks of its own (models/claude-code/own-things/own-hooks.ts); these are for pi, which has none.
-    if (this.env.claude?.mode.claude === true) return [];
     const found = await this.env.hooks.scan(this.#place(id, cwd));
     return this.#running(found, this.#levels(id, cwd)).filter(
       (item): item is FoundHook & { hook: Hook } =>
@@ -147,10 +147,18 @@ export class OwnerHooks extends HostPart {
     event: HookEvent,
     id: number,
     step: Step,
-    options: { cwd?: string; signal?: AbortSignal | undefined } = {},
+    options: {
+      cwd?: string;
+      signal?: AbortSignal | undefined;
+      /** A step of a helper inside Claude Code, which has no conversation of its own. */
+      helper?: boolean;
+    } = {},
   ): Promise<HooksSay | undefined> {
     // Read first: a conversation that ends may be gone by the time its hooks run.
-    const about = this.#about(event, id, options.cwd);
+    const about = {
+      ...this.#about(event, id, options.cwd),
+      ...(options.helper === true ? { helper: true as const } : {}),
+    };
     const ready = await this.#ready(
       event,
       id,
@@ -162,7 +170,7 @@ export class OwnerHooks extends HostPart {
       return [];
     });
     if (ready.length === 0) return undefined;
-    const say: HooksSay = { add: [] };
+    const say: HooksSay = { add: [], by: [] };
     const asks: string[] = [];
     // Hooks run before Core hides the secrets in a result, and a hook is anybody's program.
     let current =
@@ -202,6 +210,8 @@ export class OwnerHooks extends HostPart {
         event,
         conversationId: id,
       });
+      if (effects.change !== undefined || effects.stop !== undefined)
+        say.by.push(found.key);
       if (effects.add !== undefined) say.add.push(effects.add);
       if (effects.change !== undefined) {
         say.change = effects.change;
@@ -225,6 +235,27 @@ export class OwnerHooks extends HostPart {
       say.ask !== undefined
       ? say
       : undefined;
+  }
+
+  /** Whether any hook is on for this moment of a conversation. */
+  async any(
+    event: HookEvent,
+    id: number,
+    tool: string,
+    cwd: string,
+  ): Promise<boolean> {
+    return (await this.#ready(event, id, cwd, tool).catch(() => [])).length > 0;
+  }
+
+  /** Writes down that a result was not changed itself: the agent read the old one too. */
+  onlyBeside(by: readonly string[], id: number): void {
+    for (const hook of by)
+      this.env.hooks.record({
+        ...{ hook, event: "after-tool", at: Date.now(), ms: 0 },
+        conversationId: id,
+        effect: "failed",
+        text: "The program that answers cannot change this result. The agent read it, and then what you put in its place.",
+      });
   }
 
   /** Where a step happens, for its hooks. */

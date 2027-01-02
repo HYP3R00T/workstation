@@ -23,12 +23,11 @@ import { given } from "../../base/shared/given.ts";
 import { WorkspaceError } from "../../base/shared/workspace-error.ts";
 import {
   ALL_SERVICES,
+  NO_SERVICES,
   type Services,
   servicesOf,
 } from "../../models/claude-code/connections/services.ts";
-import { OTHER_STEP } from "../../models/claude-code/session/names.ts";
 import { matchModel } from "../../models/providers/match-model.ts";
-import { claudeAgents } from "../claude-code/claude-agents.ts";
 import { HostPart } from "../host/part.ts";
 import { replaced } from "../workspace/edits.ts";
 import {
@@ -40,6 +39,8 @@ import {
 export class ActiveAgents extends HostPart {
   /** Who each conversation that has become an agent lists in its prompt, from that agent's file. */
   readonly activeLists = new Map<number, Profile["agents"]>();
+  /** The model the file of each names, where the owner can use it. */
+  readonly models = new Map<number, ModelRef>();
 
   /** `#name text`, or a lone `#`: stores the agent the conversation becomes, and says what the model gets instead of the text. */
   async hashCommand(
@@ -78,11 +79,6 @@ export class ActiveAgents extends HostPart {
           400,
           `Say what ${command.name} should do after #${command.name}.`,
         );
-      if (this.env.claude?.mode.claude === true) {
-        const why = (await claudeAgents(this.host, id)).unable[command.name];
-        if (why !== undefined)
-          throw new WorkspaceError(409, `${command.name} cannot run: ${why}`);
-      }
       return { text: command.rest, changed: true, ask: command.name };
     }
     if (command.rest === "" && !withImages)
@@ -92,6 +88,49 @@ export class ActiveAgents extends HostPart {
       );
     await this.setActiveAgent(id, { agent: command.name });
     return { text: command.rest, changed: true };
+  }
+
+  /** The file of the agent a conversation is, where it is found and switched on. */
+  async #defOf(stored: StoredConversation) {
+    const state = this.store.state;
+    const scan = await this.env.agents.scan(folderFor(state, stored));
+    return switchedOn(
+      resolveAgents(
+        scan.agents,
+        this.host.switches.levels("agents", state, stored),
+        this.host.switches.levels("tools", state, stored),
+      ),
+    ).find((agent) => agent.name === stored.agent);
+  }
+
+  /** Reads which model the agent a conversation is has, which says what program answers and so what tools it gets. */
+  async readModel(stored: StoredConversation): Promise<void> {
+    await this.#activeModel(
+      stored,
+      stored.agent === undefined ? undefined : await this.#defOf(stored),
+    );
+  }
+
+  async #activeModel(
+    stored: StoredConversation,
+    def: { model?: string | undefined } | undefined,
+  ): Promise<{ model?: ModelRef; missing: boolean }> {
+    const named = def?.model?.trim();
+    const wants = named !== undefined && named !== "" && named !== "inherit";
+    const found = wants
+      ? matchModel(
+          named,
+          await this.env.models.getAvailable().catch(() => []),
+          this.host.models.modelFor(this.store.state, stored),
+        )
+      : undefined;
+    if (found === undefined) {
+      this.models.delete(stored.id);
+      return { missing: wants };
+    }
+    const model = { provider: found.provider, modelId: found.id };
+    this.models.set(stored.id, model);
+    return { model, missing: false };
   }
 
   /**
@@ -113,24 +152,9 @@ export class ActiveAgents extends HostPart {
       return undefined;
     }
     const state = this.store.state;
-    const scan = await this.env.agents.scan(folderFor(state, stored));
-    const def = switchedOn(
-      resolveAgents(
-        scan.agents,
-        this.host.switches.levels("agents", state, stored),
-        this.host.switches.levels("tools", state, stored),
-      ),
-    ).find((agent) => agent.name === stored.agent);
+    const def = await this.#defOf(stored);
+    const { model, missing } = await this.#activeModel(stored, def);
     if (def === undefined) return undefined;
-    let model: ModelRef | undefined;
-    const named = def.model?.trim();
-    const wants = named !== undefined && named !== "" && named !== "inherit";
-    if (wants) {
-      const available = await this.env.models.getAvailable().catch(() => []);
-      const found = matchModel(named, available);
-      if (found !== undefined)
-        model = { provider: found.provider, modelId: found.id };
-    }
     // What is in its own folder is its own, so its list need not name it.
     // Told by the tool itself: a file there may bear the name of another tool, and then it is not that one. Nor is
     // the folder that of a project's agent with the same name.
@@ -147,15 +171,15 @@ export class ActiveAgents extends HostPart {
     // (where they can run here) whatever the conversation's switches say.
     const has = (name: string) => this.env.tools.has(name);
     const services = this.#servicesFor(stored, def);
-    const claude = this.env.claude?.mode.claude === true;
-    // A service's tool that its file names runs as a step of Claude Code's own.
-    const theirs = claude ? (services.only ?? []) : [];
+    // A service's tool that its file names runs as a step of the program's own.
+    const { ownStep } = this.host.models.program(state, stored);
+    const theirs = ownStep === undefined ? [] : (services.only ?? []);
     const narrowed = narrowTools(
-      def.tools === undefined || theirs.length === 0
+      def.tools === undefined || ownStep === undefined || !theirs.length
         ? def.tools
         : [
             ...def.tools.filter((name) => !theirs.includes(name.trim())),
-            OTHER_STEP,
+            ownStep,
           ],
       here,
       has,
@@ -187,7 +211,7 @@ export class ActiveAgents extends HostPart {
       services,
       def,
       model,
-      modelMissing: wants && model === undefined,
+      modelMissing: missing,
       tools: {
         ...narrowed,
         tools: [
@@ -256,8 +280,10 @@ export class ActiveAgents extends HostPart {
   /** What a conversation may use of the services Claude Code is connected to: all, unless its agent's file says less. */
   async services(id: number): Promise<Services> {
     const stored = this.store.find(id);
-    if (stored?.agent === undefined)
-      return stored?.file === undefined
+    if (stored === undefined)
+      return this.store.helpers.get(id)?.services ?? NO_SERVICES;
+    if (stored.agent === undefined)
+      return stored.file === undefined
         ? ALL_SERVICES
         : servicesOf(stored.file, (name) => this.env.tools.has(name));
     const active = await this.#activeFor(stored);

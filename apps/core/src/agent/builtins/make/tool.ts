@@ -11,7 +11,7 @@ import {
 import { obj, oneOf, opt, str } from "../../../models/engine/schema.ts";
 import type { ToolGroupEntry } from "../../../models/engine/tool-group.ts";
 import type { AdminOps } from "../admin/ops.ts";
-import { askPerson, finder, projectHere, WAITING } from "../agree.ts";
+import { askPerson, programHere, projectHere, WAITING } from "../agree.ts";
 import { makeHook } from "../hooks/hooks.ts";
 import { admin } from "../lent.ts";
 import { findServers } from "./find-servers.ts";
@@ -117,7 +117,7 @@ async function allow(
   return text(
     agent !== undefined
       ? `Allowed. ${agent} has it from its next answer on.`
-      : `Allowed. You have ${made.kind === "server" ? "its tools" : made.name} from your next step: load ${made.kind === "server" ? "them" : "it"} with ${finder(host)}.`,
+      : `Allowed. You have ${made.kind === "server" ? "its tools" : made.name} from your next step: load ${made.kind === "server" ? "them" : "it"} with ${programHere(host, id).finder}.`,
   );
 }
 

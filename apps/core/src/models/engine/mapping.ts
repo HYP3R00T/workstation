@@ -34,6 +34,12 @@ export const USER_ENTRY = "workstation.user";
 export const PROJECT_UPDATE_ENTRY = "workstation.project-update";
 /** A passive notice in a coordinator's conversation: the owner answered a question it asked for a worker. */
 export const QUESTION_ANSWER_ENTRY = "workstation.question-answer";
+/** From here on the model is sent a short account of the talk before, as another program answered until then. */
+export const ACCOUNT_ENTRY = "workstation.account";
+/** A summary was asked for and none was written, but the program's own session goes on from a shorter account. */
+export const SHORTER_ENTRY = "workstation.shorter";
+/** What the model sees in place of everything before them. */
+const STARTS_ANEW = new Set(["pi.compaction", "pi.reset", ACCOUNT_ENTRY]);
 export type UserEntryData = {
   text: string;
   clientId?: string;
@@ -245,6 +251,9 @@ function assistantItem(
     id: entry.id,
     blocks,
     stopReason: message.stopReason,
+    ...(message.provider && message.model
+      ? { model: { provider: message.provider, modelId: message.model } }
+      : {}),
     ...(message.errorMessage === undefined
       ? {}
       : { error: message.errorMessage }),
@@ -293,10 +302,8 @@ function otherNote(
   message: Message,
   limits: Limits,
 ): Shown<"note"> {
-  // A compaction's summary and a reset's handoff note are what the model sees from there on.
   const said =
-    (entry.kind === "pi.compaction" || entry.kind === "pi.reset") &&
-    message?.role === "user"
+    STARTS_ANEW.has(entry.kind) && message?.role === "user"
       ? textOf(message.content as Content)
       : "";
   return {
@@ -339,6 +346,10 @@ function noteText(kind: string, handoff = false): string {
       ? "The conversation context was reset, starting from a handoff note."
       : "The conversation context was reset.";
   if (kind === "pi.compaction") return "Older messages were summarized.";
+  if (kind === ACCOUNT_ENTRY)
+    return "Another program took over, from a short account of what was said.";
+  if (kind === SHORTER_ENTRY)
+    return "The agent goes on from a shorter account of what was said.";
   return `Entry of kind ${kind}.`;
 }
 

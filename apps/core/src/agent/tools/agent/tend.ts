@@ -7,6 +7,7 @@ import type {
   TaskId,
   ToolExecutionApi,
   ToolExecutionResult,
+  Tx,
 } from "../../../models/engine/durable.ts";
 import { workers } from "../../agents/use.ts";
 import type { AgentArgs } from "./args.ts";
@@ -152,67 +153,81 @@ export async function stopAgent(
   return reply(`Background agent ${anchor.id} is stopping.`);
 }
 
+/** The background agents a conversation started, newest first, and how each stands. */
+export async function agentsOf(
+  tx: Tx,
+  conversationId: ConversationId,
+): Promise<{ live: boolean; line: string }[]> {
+  const anchors = await tx.scanTasks(
+    {
+      conversationId,
+      kind: ANCHOR_TASK,
+      order: "descending",
+    },
+    50,
+  );
+  const reporters = await tx.scanTasks(
+    {
+      conversationId,
+      kind: MESSAGE_TASK,
+      order: "descending",
+    },
+    200,
+  );
+  const active = new Map<number, { queued: number; running: number }>();
+  const blocked = new Map<number, boolean>();
+  for (const reporter of reporters.items) {
+    const { anchor, child } = reporter.input as MessageInput;
+    if (reporter.state.status === "terminal") {
+      if (!blocked.has(anchor)) {
+        const result = reporter.state.outcome;
+        blocked.set(
+          anchor,
+          result.status === "completed" &&
+            typeof result.result === "string" &&
+            hasOpenQuestions(result.result),
+        );
+      }
+      continue;
+    }
+    if (!live(reporter)) continue;
+    const counts = active.get(anchor) ?? { queued: 0, running: 0 };
+    const submission = await tx.submissionByRequest(
+      child as ConversationId,
+      `agent-message:${reporter.id}`,
+    );
+    if (submission?.status === "placed") counts.running++;
+    else if (submission === undefined || submission.status === "queued")
+      counts.queued++;
+    active.set(anchor, counts);
+  }
+  return anchors.items.map((anchor) => {
+    const { queued, running } = active.get(Number(anchor.id)) ?? {
+      queued: 0,
+      running: 0,
+    };
+    let status = "idle";
+    if (!live(anchor)) status = "ended";
+    else if (running > 0)
+      status = queued > 0 ? `running (${queued} queued)` : "running";
+    else if (queued > 0 || childOf(anchor) === undefined) status = "queued";
+    else if (blocked.get(Number(anchor.id))) status = "blocked";
+    return {
+      live: live(anchor),
+      line: `${anchor.id}: ${status} · ${(anchor.input as { task: string }).task.slice(0, 120)}`,
+    };
+  });
+}
+
 export async function listAgents(
   api: ToolExecutionApi,
   context: Context,
 ): Promise<ToolExecutionResult> {
-  const list = await api.commit(async (tx) => {
-    const anchors = await tx.scanTasks(
-      {
-        conversationId: api.conversationId,
-        kind: ANCHOR_TASK,
-        order: "descending",
-      },
-      50,
-    );
-    const reporters = await tx.scanTasks(
-      {
-        conversationId: api.conversationId,
-        kind: MESSAGE_TASK,
-        order: "descending",
-      },
-      200,
-    );
-    const active = new Map<number, { queued: number; running: number }>();
-    const blocked = new Map<number, boolean>();
-    for (const reporter of reporters.items) {
-      const { anchor, child } = reporter.input as MessageInput;
-      if (reporter.state.status === "terminal") {
-        if (!blocked.has(anchor)) {
-          const result = reporter.state.outcome;
-          blocked.set(
-            anchor,
-            result.status === "completed" &&
-              typeof result.result === "string" &&
-              hasOpenQuestions(result.result),
-          );
-        }
-        continue;
-      }
-      if (!live(reporter)) continue;
-      const counts = active.get(anchor) ?? { queued: 0, running: 0 };
-      const submission = await tx.submissionByRequest(
-        child as ConversationId,
-        `agent-message:${reporter.id}`,
-      );
-      if (submission?.status === "placed") counts.running++;
-      else if (submission === undefined || submission.status === "queued")
-        counts.queued++;
-      active.set(anchor, counts);
-    }
-    return anchors.items.map((anchor) => {
-      const { queued, running } = active.get(Number(anchor.id)) ?? {
-        queued: 0,
-        running: 0,
-      };
-      let status = "idle";
-      if (!live(anchor)) status = "ended";
-      else if (running > 0)
-        status = queued > 0 ? `running (${queued} queued)` : "running";
-      else if (queued > 0 || childOf(anchor) === undefined) status = "queued";
-      else if (blocked.get(Number(anchor.id))) status = "blocked";
-      return `${anchor.id}: ${status} · ${(anchor.input as { task: string }).task.slice(0, 120)}`;
-    });
-  }, context);
-  return reply(list.length === 0 ? "No background agents." : list.join("\n"));
+  const list = await api.commit(
+    (tx) => agentsOf(tx, api.conversationId),
+    context,
+  );
+  return reply(
+    list.map(({ line }) => line).join("\n") || "No background agents.",
+  );
 }

@@ -14,7 +14,10 @@ import { FOLD_TOGGLED } from "./FoldedText.tsx";
 type Shown = Pick<
   ReturnType<typeof useConversation>,
   "items" | "text" | "live" | "outbox" | "before" | "loadOlder"
->;
+> & {
+  /** The model chosen: another one draws a line at the end. */
+  model: string | undefined;
+};
 
 export function useTranscriptScroll({
   items,
@@ -23,6 +26,7 @@ export function useTranscriptScroll({
   outbox,
   before,
   loadOlder,
+  model,
 }: Shown) {
   const scroller = useRef<HTMLDivElement>(null);
   const top = useRef<HTMLDivElement>(null);
@@ -65,7 +69,7 @@ export function useTranscriptScroll({
     } else if (pinned.current) {
       element.scrollTop = element.scrollHeight;
     }
-  }, [items, text, live, outbox]);
+  }, [items, text, live, outbox, model]);
 
   // What opens beside it makes it narrower, and so longer: the newest message stays in view.
   useEffect(() => {

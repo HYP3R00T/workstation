@@ -19,8 +19,6 @@ import {
 } from "../../agent/skills/skills.ts";
 import type { FoundSkill } from "../../base/shared/found-skill.ts";
 import { WorkspaceError } from "../../base/shared/workspace-error.ts";
-import { ownSkillName } from "../../models/claude-code/own-things/own-skills.ts";
-import { OTHER_STEP } from "../../models/claude-code/session/names.ts";
 import { HostPart } from "../host/part.ts";
 import { folderFor, type StoredConversation } from "../workspace/workspace.ts";
 import { rootChoices, SkillsAdmin } from "./skill-folders.ts";
@@ -77,7 +75,7 @@ export class Skills extends HostPart {
       }),
       this.env.skills.folderFiles(folder),
     ]);
-    const model = this.host.models.modelFor(state, stored);
+    const model = this.host.models.answering(state, stored);
     const skills = resolveSkills(
       scan.skills,
       this.host.switches.levels("skills", state, stored),
@@ -95,16 +93,21 @@ export class Skills extends HostPart {
   }
 
   /**
-   * What Claude Code calls each skill it runs itself here. It has no name for one whose text starts programs
-   * (own-skills.ts), one that only the owner may call, or one that is off: the text of those goes along, as on pi.
+   * What the program calls each skill it runs itself here, as Claude Code does. It has no name for one whose text starts programs
+   * (own-skills.ts), one
+   * that only the owner may call, one that is to run in an agent, or one that is off: the text of those goes along, as
+   * on pi.
    */
   #calls(stored: StoredConversation): CallAs {
-    const itself =
-      this.env.claude?.mode.claude === true &&
-      this.host.tools
-        .toolsFor(this.store.state, stored)
-        .some(({ name }) => name === OTHER_STEP);
+    const { ownStep, skillName } = this.host.models.program(
+      this.store.state,
+      stored,
+    );
+    const itself = this.host.tools
+      .toolsFor(this.store.state, stored)
+      .some(({ name }) => name === ownStep);
     return (skill) =>
+      skillName === undefined ||
       !itself ||
       !("enabled" in skill && skill.enabled === true) ||
       !skill.modelInvocable ||
@@ -112,9 +115,9 @@ export class Skills extends HostPart {
         ? undefined
         : skill.plugin !== undefined
           ? skill.name
-          : skill.startsPrograms
+          : skill.startsPrograms || skill.fork === true
             ? undefined
-            : ownSkillName(skill.name);
+            : skillName(skill.name);
   }
 
   /** Those Claude Code is given for a conversation; it has the plugins' already. */

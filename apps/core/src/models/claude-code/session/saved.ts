@@ -12,6 +12,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { needSystemProgram } from "../../../base/shared/system-programs.ts";
+import type { LookedAt } from "../../programs/program.ts";
 import type { Behind } from "./under-way.ts";
 
 type SavedCall = {
@@ -22,12 +23,16 @@ type SavedCall = {
   own: boolean;
   /** When it was let go; absent while it waits. */
   startedAt?: number;
+  /** What the owner's hooks made of its result; null when they let it be, absent while they have not looked. */
+  looked?: LookedAt | null;
 };
 
 export type Saved = {
   /** The id Durable gives a conversation's model session. */
   key: string;
   conversation?: number;
+  /** When the session began. */
+  began?: number;
   /** Claude Code's session and the file it is saved in. */
   session?: string;
   transcript?: string | undefined;
@@ -36,13 +41,21 @@ export type Saved = {
   /** How many inputs (messages and results) it was given, and which came last. */
   inputs: number;
   last?: string | undefined;
-  /** The paragraphs of the instructions it began with, and all it was told since, as short hashes. */
+  /** The paragraphs of the instructions it began with, and those it knows now, as short hashes. */
   first: string[];
+  /** Which of the first were of what changes all the time. */
+  state?: string[];
   told: string[];
   /** The round under way. */
   calls: Record<string, SavedCall>;
+  /** What hooks made of results that were looked at only after a restart: said as the session goes on. */
+  late?: string[];
   /** What goes on behind the turn, to tell of when it is cut off. */
   behind?: Behind[];
+  /** How many of the first inputs it has only in short: those before it began, or before its newest summary. */
+  short?: number;
+  /** It knows all of a talk of which the record has only an account by now. */
+  beyond?: boolean;
   /** Claude Code's newest summary of the session, and how many inputs it covers. */
   summary?: { text: string; inputs: number; last?: string | undefined };
 };
@@ -102,6 +115,11 @@ export class SavedSessions {
     )?.transcript;
   }
 
+  /** A conversation's session, also when it was asked nothing since Core started. */
+  of(conversation: number): Saved | undefined {
+    return this.all().findLast((saved) => saved.conversation === conversation);
+  }
+
   all(): Saved[] {
     return [...this.#all.values()];
   }
@@ -113,8 +131,19 @@ export class SavedSessions {
     return undefined;
   }
 
+  /** Core is just back: a session is told this as it goes on. */
+  tellLater(id: string, said: string): void {
+    const saved = this.byCall(id);
+    if (saved === undefined) return;
+    saved.late = [...(saved.late ?? []), said];
+    this.write(saved);
+  }
+
   fresh(key: string): Saved {
-    const saved: Saved = { key, inputs: 0, first: [], told: [], calls: {} };
+    const saved: Saved = {
+      ...{ key, began: Date.now() },
+      ...{ inputs: 0, first: [], told: [], calls: {} },
+    };
     this.#all.set(key, saved);
     return saved;
   }

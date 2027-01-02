@@ -8,12 +8,12 @@ import type { StudioRoots } from "../base/shared/studio-roots.ts";
 import type { ActivityLog } from "../base/storage/activity-log.ts";
 import type { PlanWatch } from "../models/claude-code/accounts/plan-watch.ts";
 import type { ClaudeCode } from "../models/claude-code/claude-code.ts";
-import type { Mode } from "../models/claude-code/mode.ts";
 import type { Models } from "../models/engine/ai.ts";
 import type { BackgroundChoice } from "../models/providers/background.ts";
 import type { ExtraModelChoice } from "../models/providers/extra-models.ts";
 import type { Spending } from "../models/usage/spending.ts";
 import type { ExtraSettings } from "./host/harness-settings.ts";
+import type { WorkspaceState } from "./workspace/workspace.ts";
 
 /** Run settings every conversation follows unless it sets its own: the machine's Preferences, read at each use. */
 export type RunDefaults = {
@@ -100,10 +100,12 @@ export type ConversationOptions = {
   newComputer?: boolean;
   /** Every provider and its auth; see models/providers/host.ts. */
   models: Models;
+  /** Brings a workspace that an older version kept up to date, before anything runs in it. */
+  upToDate?: (state: WorkspaceState) => Promise<WorkspaceState>;
   /** The model a new conversation starts with. */
   defaultModel: ModelRef;
   /** The installed Claude Code, and whether everything runs on it. */
-  claude?: { code: ClaudeCode; mode: Mode; plans?: PlanWatch };
+  claude?: { code: ClaudeCode; plans?: PlanWatch };
   /** Pause between the stub tool's output lines. */
   stubToolLineDelayMs: number | undefined;
   /** The model for Core's own small jobs (Preferences, Background model), or why there is none. */

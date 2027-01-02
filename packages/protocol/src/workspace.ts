@@ -9,7 +9,7 @@ import { Artifact } from "./apps/artifacts.ts";
 import { StudioList, StudioStreamEvent } from "./apps/studios.ts";
 import { WidgetState } from "./apps/widgets.ts";
 import { ConversationId } from "./base.ts";
-import { ConversationInfo } from "./conversation/conversations.ts";
+import { ConversationInfo, StartsWith } from "./conversation/conversations.ts";
 import { QuestionInfo } from "./conversation/questions.ts";
 import { Item, Live, LiveText, Page } from "./conversation/transcript.ts";
 import { ProviderState } from "./models/models.ts";
@@ -25,6 +25,8 @@ export const Workspace = z.object({
   coordinator: ConversationId,
   profile: CoordinatorProfile,
   projects: z.array(Project),
+  /** What a new conversation starts with in each project that sets its own, by the project's id. */
+  starts: z.record(z.string(), StartsWith).optional(),
   sections: z.array(Section),
   conversations: z.array(ConversationInfo),
   /** Every live task, for the task panel. `POST /api/tasks/:id/stop` stops one and the work it owns. */

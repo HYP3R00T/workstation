@@ -13,6 +13,7 @@ import type {
   HelperAgents,
 } from "../../models/claude-code/helpers/helpers.ts";
 import { effortOf } from "../../models/claude-code/models.ts";
+import { onClaude } from "../../models/claude-code/runs-on.ts";
 import {
   DONE_THERE,
   newNames,
@@ -76,7 +77,8 @@ export async function claudeAgents(
   const stored = store.find(id);
   if (stored === undefined) return { agents: {}, unable: {} };
   const defs = await agentDefs.lookup(id);
-  const models = await env.models.getAvailable();
+  // Its helpers run inside it.
+  const models = (await env.models.getAvailable()).filter(onClaude);
   // What Claude Code does itself, of what a helper may use here.
   const has = [...(await helperToolsOf(host, id))]
     .filter((name) => DONE_THERE.has(name))

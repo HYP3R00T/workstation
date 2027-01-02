@@ -6,9 +6,7 @@ import {
 } from "@workstation/protocol/settings";
 import { SettingSelect, SettingsRow } from "@workstation/ui";
 import { ModelSelect } from "@/features/agent/models/ModelSelect.tsx";
-import { LESS_THAN_CLAUDE_CODE } from "@/features/agent/models/thinking.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { useOnClaudeCode } from "@/state/settings/mode.ts";
 import { usePreferences } from "@/state/settings/preferences.tsx";
 
 export function ModelRow({
@@ -46,31 +44,21 @@ export function ModelRow({
 
 export function DefaultThinking() {
   const preferences = usePreferences();
-  const onClaudeCode = useOnClaudeCode();
   const setting = settingDefinition("models.defaultThinking");
   if (setting?.type !== "enum") return null;
   const saved = String(preferences.value("models.defaultThinking"));
-  const less = (level: string) =>
-    onClaudeCode && LESS_THAN_CLAUDE_CODE.includes(level);
   return (
     <SettingsRow
       data-setting={setting.key}
       label={setting.title}
       htmlFor="default-thinking"
-      info="How hard a new conversation's model thinks before answering. A model that cannot go that high uses its highest."
+      info="How hard a new conversation's model thinks before answering. A model that cannot go that high uses its highest, and one that always thinks its least."
     >
       <SettingSelect
         id="default-thinking"
         label="Default thinking"
-        value={less(saved) ? "low" : saved}
-        items={setting.options
-          .filter(({ value }) => !less(value))
-          .map((option) =>
-            // Claude Code has one more above it, which is its Max.
-            onClaudeCode && option.value === "xhigh"
-              ? { ...option, label: "Extra high" }
-              : option,
-          )}
+        value={saved}
+        items={setting.options}
         onChange={(next) =>
           void preferences.set("models.defaultThinking", next)
         }

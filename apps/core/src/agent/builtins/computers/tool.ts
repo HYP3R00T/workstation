@@ -159,6 +159,7 @@ export function computersGroup({
       },
     ],
     changes: { [tool.name]: "folder" },
+    inOrder: [tool.name],
     extension: defineExtension({
       name: "workstation-computers",
       tools: [tool],

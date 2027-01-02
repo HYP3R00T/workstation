@@ -10,6 +10,11 @@ export type ToolGroupEntry = ToolGroup & {
   blockedBy?: () => string | undefined;
   /** Its tools that change files: the one their `path` names, or any in the folder they run in. For undo. */
   changes?: Readonly<Record<string, "path" | "folder">>;
+  /**
+   * Its tools that may change what another step of the same answer reads or changes, and so take their turn
+   * (conversation/runs/in-order.ts). Not one that only brings a new file, such as a picture: several are made at once.
+   */
+  inOrder?: readonly string[];
   extension: Extension;
   registrations: readonly ToolRegistration[];
 };

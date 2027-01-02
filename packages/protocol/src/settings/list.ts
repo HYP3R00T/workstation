@@ -26,8 +26,6 @@ export type SettingKey = (typeof DECLARED)[number]["key"];
  * place here comes last.
  */
 const ORDER: readonly SettingKey[] = [
-  "agents.runsOn",
-  "claudeCode.model",
   "claudeCode.account",
   "claudeCode.switchAt",
   "claudeCode.command",

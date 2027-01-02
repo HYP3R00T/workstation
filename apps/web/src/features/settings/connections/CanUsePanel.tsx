@@ -43,7 +43,6 @@ import {
 import { compact } from "@/features/conversation/context/ContextBreakdown.tsx";
 import { PanelSection } from "@/features/conversation/context/PanelSection.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { useOnClaudeCode } from "@/state/settings/mode.ts";
 import { openProjectSettings } from "@/state/window/project-settings.ts";
 import { useShell } from "@/state/window/shell.ts";
 import { placeOf, workspaceApi } from "@/state/workspace/workspace.ts";
@@ -66,7 +65,6 @@ export function CanUsePanel({
   workspace: Workspace | undefined;
 }) {
   const shell = useShell();
-  const onClaudeCode = useOnClaudeCode();
   const [error, setError] = useState<string>();
   const [connecting, setConnecting] = useState(false);
   const [filter, setFilter] = useState("");
@@ -81,7 +79,9 @@ export function CanUsePanel({
     0,
     again,
   );
-  const here = useConnections(project?.id, onClaudeCode);
+  // The program that answers in it, where it brings connections of its own.
+  const brings = setup.value?.brings;
+  const here = useConnections(project?.id, brings !== undefined);
 
   const change = (kind: SwitchKind) => async (values: SwitchChange) => {
     setError(await setSwitches({ at: "conversation", id }, kind, values));
@@ -155,13 +155,13 @@ export function CanUsePanel({
       hint: [skill.description, skillCost(skill), skill.path].join("\n\n"),
     },
   }));
-  const serverGroups = onClaudeCode ? [] : toolGroups(servers);
+  const serverGroups = toolGroups(servers);
   const otherTools = toolGroups(
     groups.filter((group) => group.server === undefined),
   );
   const nothing =
     looked !== "" &&
-    (onClaudeCode ? connections?.length === 0 : true) &&
+    (brings === undefined || connections?.length === 0) &&
     plugins.length + agents.length === 0 &&
     [serverGroups, skillGroups, otherTools].every(
       (kind) => findIn(kind, looked).length === 0,
@@ -208,16 +208,28 @@ export function CanUsePanel({
         <ErrorLine className="px-1">
           {error ??
             here.problem ??
-            (here.failed ? "Core could not ask Claude Code." : undefined)}
+            (here.failed ? `Core could not ask ${brings}.` : undefined)}
         </ErrorLine>
         {nothing ? (
           <p className="px-1 text-sm text-muted-foreground">Nothing found.</p>
         ) : null}
-        {onClaudeCode && (looked === "" || connections?.length !== 0) ? (
-          <Part
-            looked={looked}
+        {/* Workstation's are the same on either program; where it has its own an empty list says nothing. */}
+        {brings !== undefined && serverGroups.length === 0 ? null : (
+          <Switched
             id="uses.connections"
             title="Connections"
+            groups={serverGroups}
+            looked={looked}
+            defaultOpen
+            onChange={change("tools")}
+          />
+        )}
+        {brings !== undefined &&
+        (looked === "" || connections?.length !== 0) ? (
+          <Part
+            looked={looked}
+            id="uses.claude"
+            title={`${brings}'s own`}
             summary={
               connections === undefined
                 ? here.failed
@@ -242,16 +254,7 @@ export function CanUsePanel({
               />
             )}
           </Part>
-        ) : onClaudeCode ? null : (
-          <Switched
-            id="uses.connections"
-            title="Connections"
-            groups={serverGroups}
-            looked={looked}
-            defaultOpen
-            onChange={change("tools")}
-          />
-        )}
+        ) : null}
         {folders.length + mayChange.length === 0 || looked !== "" ? null : (
           <Part
             looked={looked}

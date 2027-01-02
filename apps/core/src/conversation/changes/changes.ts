@@ -202,6 +202,18 @@ export class Changes extends HostPart {
     );
   }
 
+  /** When each file a conversation changed was last changed, whatever did it: also by a command. */
+  async filesOf(id: number): Promise<Map<string, number>> {
+    const files = new Map<string, number>();
+    for (const record of (await this.#log?.all()) ?? [])
+      if (record.conversations[0] === id)
+        for (const file of record.files)
+          if (file.after !== undefined)
+            files.set(join(record.root, file.path), record.end);
+          else files.delete(join(record.root, file.path));
+    return files;
+  }
+
   /** The files each call changed, for the cards under answers and the Files view. */
   async list(id: number): Promise<ChangedFiles> {
     return {

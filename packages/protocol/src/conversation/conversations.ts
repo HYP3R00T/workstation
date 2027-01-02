@@ -5,6 +5,16 @@ import { ConversationId, EntryNumber, Instructions, Name } from "../base.ts";
 import { AnswerLength, ModelControls, ModelRef } from "../models/models.ts";
 import { Attachments, SendMode, saysSomething } from "./transcript.ts";
 
+/** The model and thinking level a new conversation would start with, and what that model offers. */
+export const StartsWith = z.object({
+  model: ModelRef,
+  thinkingLevel: z.string(),
+  thinkingLevels: z.array(z.string()),
+  controls: ModelControls.optional(),
+});
+
+export type StartsWith = z.infer<typeof StartsWith>;
+
 /** A conversation: in a section of a project, or on its own. The coordinator is on its own too. */
 export const ConversationInfo = z.object({
   id: ConversationId,

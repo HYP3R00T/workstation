@@ -155,6 +155,29 @@ export function selectionNotice({
   );
 }
 
+/** An envelope, or a notice after it. Bodies are neutralised, so the next closing tag is its own. */
+const EACH = new RegExp(
+  `<${ENVELOPE_TAG}( [^>]*)>\\n([\\s\\S]*?)\\n</${ENVELOPE_TAG}>`,
+  "g",
+);
+/** Who said it and when. Trust and wake are for a message that has just come. */
+const WHO = / (?:from|via|name|id|conversation|at)="[^"]*"/g;
+
+/**
+ * A message of before, retold: each envelope in it as `<said from="owner" …>`, which is none that asks for something or
+ * approves it now. `retell` gets each body. A text without an envelope does not say whose it is.
+ */
+export function asSaid(text: string, retell: (body: string) => string): string {
+  const said = (who: string, body: string) =>
+    `<said${who}>\n${retell(body)}\n</said>`;
+  if (!text.startsWith(`<${ENVELOPE_TAG} from="`)) return said("", text);
+  return [...text.matchAll(EACH)]
+    .map(([, attributes = "", body = ""]) =>
+      said((attributes.match(WHO) ?? []).join(""), body),
+    )
+    .join("\n");
+}
+
 // A body is neutralised, so the first closing tag ends the first envelope; notices may follow it.
 const FIRST = new RegExp(
   `^<${ENVELOPE_TAG} [^>]*>\\n([\\s\\S]*?)\\n</${ENVELOPE_TAG}>(?:\\n+<${ENVELOPE_TAG} [\\s\\S]*)?$`,

@@ -7,14 +7,25 @@ import { read } from "@/lib/api.ts";
 
 const loaded = new Map<string, Promise<ModelInfo[]>>();
 
-function modelsOf(provider: string): Promise<ModelInfo[]> {
+/** Core may be away for a moment as it starts again: that is no empty list. */
+const TRIES = 15;
+const WAIT_MS = 1000;
+
+async function readModels(provider: string): Promise<ModelInfo[] | undefined> {
+  const path = `/api/providers/${encodeURIComponent(provider)}/models`;
+  for (let tries = 1; ; tries++) {
+    const body = await read<{ models: ModelInfo[] }>(path);
+    if (body !== undefined || tries === TRIES) return body?.models;
+    await new Promise((resolve) => setTimeout(resolve, WAIT_MS));
+  }
+}
+
+export function modelsOf(provider: string): Promise<ModelInfo[]> {
   let found = loaded.get(provider);
   if (found === undefined) {
-    found = read<{ models: ModelInfo[] }>(
-      `/api/providers/${encodeURIComponent(provider)}/models`,
-    ).then((body) => {
-      if (body === undefined) loaded.delete(provider);
-      return body?.models ?? [];
+    found = readModels(provider).then((models) => {
+      if (models === undefined) loaded.delete(provider);
+      return models ?? [];
     });
     loaded.set(provider, found);
   }

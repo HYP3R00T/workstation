@@ -21,16 +21,15 @@ import {
 import { RefreshCwIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { DeclaredRows, Fact } from "@/components/settings/DeclaredRows.tsx";
+import { OnlyOn } from "@/components/settings/OnlyOn.tsx";
 import { toolItems } from "@/features/agent/switches/groups.tsx";
 import {
   type SwitchItem,
   SwitchList,
 } from "@/features/agent/switches/SwitchList.tsx";
 import { ToolDetails } from "@/features/agent/switches/ToolDetails.tsx";
-import { toolParts } from "@/features/agent/switches/tool-parts.ts";
 import { read } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { useOnClaudeCode } from "@/state/settings/mode.ts";
 import { ComputersSection } from "./ComputersSection.tsx";
 import { OtherProgramsSection } from "./OtherProgramsSection.tsx";
 import { useToolCatalog } from "./tool-catalog.ts";
@@ -38,7 +37,6 @@ import { useToolCatalog } from "./tool-catalog.ts";
 type RtkStatus = { found: boolean; version?: string; problem?: string };
 
 export function ToolsPage() {
-  const onClaudeCode = useOnClaudeCode();
   const { catalog, error, reload, put, groups: every, isOn } = useToolCatalog();
   const [filter, setFilter] = useState("");
   const needle = filter.trim().toLowerCase();
@@ -57,13 +55,18 @@ export function ToolsPage() {
       meta: tool.name,
       label: `${tool.label} details`,
       muted: !isOn(tool, group),
-      ...(mayRun(tool)
-        ? {}
-        : { status: <Badge variant="secondary">Waits for you</Badge> }),
+      status: mayRun(tool) ? (
+        <OnlyOn program={tool.runsOn} />
+      ) : (
+        <Badge variant="secondary">Waits for you</Badge>
+      ),
       children: <ToolDetails tool={tool} onChanged={() => void reload()} />,
     },
   }));
-  const parts = toolParts(onClaudeCode);
+  const all = items.flatMap((group) => group.items);
+  const groups = items
+    .map((group) => ({ ...group, shown: group.items.filter(matches) }))
+    .filter((group) => group.shown.length > 0);
 
   return (
     <div className="flex flex-col py-2">
@@ -73,36 +76,25 @@ export function ToolsPage() {
       <ErrorLine className="px-2">{error}</ErrorLine>
       {catalog === undefined ? null : (
         <div className="flex flex-col gap-8 px-2">
-          {parts.map(({ id, title, info, has, startOpen }) => {
-            const here = items.filter((group) => has(group.id));
-            const all = here.flatMap((group) => group.items);
-            const groups = here
-              .map((group) => ({
-                ...group,
-                shown: group.items.filter(matches),
-              }))
-              .filter((group) => group.shown.length > 0);
-            if (groups.length === 0) return null;
-            return (
-              <Section
-                // What is looked for is not left folded away.
-                key={`${id}${needle === "" ? "" : ":found"}`}
-                {...(needle === "" ? { foldId: id, startOpen } : {})}
-                title={title}
-                info={info}
-                count={`${all.filter((item) => item.on).length}/${all.length}`}
-                countLabel="tools switched on for the machine"
-              >
-                <SwitchList
-                  id="tools"
-                  noun="tools"
-                  where=" on the machine"
-                  groups={groups}
-                  onChange={(tools) => void put(tools)}
-                />
-              </Section>
-            );
-          })}
+          {groups.length === 0 ? null : (
+            <Section
+              // What is looked for is not left folded away.
+              key={needle === "" ? "" : "found"}
+              {...(needle === "" ? { foldId: "tools-list" } : {})}
+              title="Tools"
+              info="Each is on or off for the whole computer until a project or conversation sets its own. On Claude Code its own tools do the work of those for files, commands and the web, and the switches count for them too."
+              count={`${all.filter((item) => item.on).length}/${all.length}`}
+              countLabel="tools switched on for the machine"
+            >
+              <SwitchList
+                id="tools"
+                noun="tools"
+                where=" on the machine"
+                groups={groups}
+                onChange={(tools) => void put(tools)}
+              />
+            </Section>
+          )}
         </div>
       )}
       {needle === "" ? (
@@ -113,21 +105,18 @@ export function ToolsPage() {
           </div>
           <OtherProgramsSection />
           <ComputersSection />
-          {onClaudeCode ? null : (
-            <>
-              <WebSection />
-              <Section
-                title="Code mode"
-                info="Agents write a short script that calls several tools at once, instead of one call per step."
-              >
-                <SettingsGroup>
-                  <DeclaredRows
-                    keys={["codemode.memoryLimit", "codemode.timeout"]}
-                  />
-                </SettingsGroup>
-              </Section>
-            </>
-          )}
+          <WebSection />
+          <Section
+            title="Code mode"
+            badge={<OnlyOn program="pi" />}
+            info="Agents write a short script that calls several tools at once, instead of one call per step."
+          >
+            <SettingsGroup>
+              <DeclaredRows
+                keys={["codemode.memoryLimit", "codemode.timeout"]}
+              />
+            </SettingsGroup>
+          </Section>
         </div>
       ) : null}
     </div>

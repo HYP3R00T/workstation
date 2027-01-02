@@ -17,10 +17,12 @@ import {
 } from "../../engine/durable.ts";
 import { obj, str } from "../../engine/schema.ts";
 import type { ToolGroupEntry } from "../../engine/tool-group.ts";
+import type { TakesSteps } from "../../programs/program.ts";
 import type { ClaudeCode } from "../claude-code.ts";
 import { CLAUDE_CODE } from "../models.ts";
 import { DONE_THERE, OTHER_STEP } from "./names.ts";
 import { NOT_BEGUN } from "./notes.ts";
+import { arrived } from "./results.ts";
 import type { StepResult } from "./transcript.ts";
 
 type Output = NonNullable<ToolExecutionResult["output"]>;
@@ -117,6 +119,7 @@ export function claudeStepGroup(
     kind: "builtin",
     needsFolder: false,
     unlisted: true,
+    ofProgram: true,
     tools: [
       {
         name: OTHER_STEP,
@@ -131,6 +134,25 @@ export function claudeStepGroup(
 }
 
 const OURS = [...DONE_THERE].filter((name) => name !== OTHER_STEP);
+
+/** Installed first: what came of a step that was under way when Core stopped, for all others to look at. */
+export const cutOffSteps = (claude: ClaudeCode): Extension =>
+  defineExtension({
+    name: "workstation-claude-cut-off",
+    hooks: [
+      hook(ToolTask, {
+        afterTool: async (call, result) => {
+          const known = claude.callOf(call.id);
+          const cut = result.diagnostics?.some(
+            ({ code }) => code === "interrupted" || code === "restart_limit",
+          );
+          return known?.own === false && known.started && cut === true
+            ? resultOf("", await claude.cameOf(call.id))
+            : undefined;
+        },
+      }),
+    ],
+  });
 
 /** Installed last, so that it hears what every other hook made of a call. */
 export function claudeExtension(
@@ -187,13 +209,8 @@ export function claudeExtension(
         afterTool: async (call, result) => {
           const known = claude.callOf(call.id);
           if (known === undefined) return undefined;
-          const cut = result.diagnostics?.some(
-            ({ code }) => code === "interrupted" || code === "restart_limit",
-          );
-          if (!known.own && known.started && cut === true)
-            return resultOf("", await claude.cameOf(call.id));
           if (!known.own && known.started) {
-            claude.remark(call.id, call.name, words(result.output));
+            await claude.remark(call.id, call.name, words(result.output));
             return undefined;
           }
           claude.finish(call.id, contentOf(result), result.isError === true);
@@ -212,3 +229,14 @@ function contentOf(result: ToolExecutionResult): Output {
     ? [...output]
     : [...output, { type: "text", text: remarks.join("\n") }];
 }
+
+/** What the owner's hooks made of the steps Claude Code took. */
+export const stepsTaken = (claude: ClaudeCode): TakesSteps => ({
+  lookedAt: (id, got) => {
+    const looked = claude.lookedAt(id);
+    if (!looked?.now || !arrived(got, looked.now)) return looked;
+    const { now: _, ...rest } = looked;
+    return rest;
+  },
+  shortUntil: (conversation) => claude.saved.of(conversation)?.short ?? 0,
+});

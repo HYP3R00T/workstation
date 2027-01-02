@@ -1,5 +1,15 @@
 // What the stand-in for Claude Code (fake-claude.ts) prints and saves that needs nothing of its own state.
-import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import {
+  type ExecFileException,
+  execFile,
+  execFileSync,
+} from "node:child_process";
+import {
+  appendFileSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 
 export type Input = Record<string, unknown>;
@@ -11,6 +21,20 @@ export const words = (content: unknown): string =>
   typeof content === "string"
     ? content
     : (content as { text?: string }[]).map(({ text = "" }) => text).join("\n");
+
+/** Sums its session up, unless a hook holds it up, and gives what the hooks that run a command say as it goes on. */
+export async function sumsUp(
+  asks: (event: string, more: Input) => Promise<{ decision?: string }>,
+  hooks: Record<string, { hooks: { command: string }[] }[]> = {},
+): Promise<string> {
+  if ((await asks("PreCompact", { trigger: "auto" })).decision === "block")
+    return "";
+  const said = (hooks.SessionStart ?? [])
+    .flatMap((group) => group.hooks)
+    .map(({ command }) => execFileSync("sh", ["-c", command]).toString());
+  await asks("PostCompact", { compact_summary: "They spoke of a boat." });
+  return said.join("");
+}
 
 /** A helper's own session, as Claude Code saves it: what it was asked, and one answer in two lines, with its cost. */
 export function spends(
@@ -68,4 +92,34 @@ export function limits(used: number): void {
       },
     },
   });
+}
+
+/** Runs a command, which ends with this program as one of the real one's does. */
+export function shell(
+  command: string,
+  ended: (error: ExecFileException | null, out: string, errors: string) => void,
+): void {
+  const child = execFile("bash", ["-c", command], (error, out, errors) => {
+    process.off("SIGTERM", stop);
+    ended(error, out, errors);
+  });
+  const stop = () => {
+    child.kill("SIGTERM");
+    process.exit(143);
+  };
+  process.on("SIGTERM", stop);
+}
+
+/** Reads or writes a file, for the steps that do. */
+export function withFile(
+  name: string,
+  { file_path: path, content }: Input,
+): { content: string; is_error: boolean } | undefined {
+  if (name === "Write") {
+    writeFileSync(String(path), String(content));
+    return { content: "File written.", is_error: false };
+  }
+  return name === "Read"
+    ? { content: readFileSync(String(path), "utf8"), is_error: false }
+    : undefined;
 }

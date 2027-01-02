@@ -3,6 +3,7 @@
 // project; a project's coordinator sees its own. Capped, so it stays a few hundred tokens whatever happens. The design
 // note is docs/develop/athena-and-projects.md.
 import type { TaskItem, Workspace } from "@workstation/protocol";
+import { clock } from "../../base/provenance/envelope.ts";
 
 /** The briefing's size limit, in characters. */
 export const BRIEFING_LIMIT = 4000;
@@ -37,12 +38,8 @@ const oneLine = (text: string, limit: number) => {
   return line.length > limit ? `${line.slice(0, limit - 1)}…` : line;
 };
 
-const age = (since: number, now: number) => {
-  const minutes = Math.max(0, Math.round((now - since) / 60_000));
-  if (minutes < 60) return `${minutes}m`;
-  const hours = Math.round(minutes / 60);
-  return hours < 48 ? `${hours}h` : `${Math.round(hours / 24)}d`;
-};
+/** When something was, by the clock: an age would change the text at each message, though nothing happened. */
+const when = (at: number) => clock(new Date(at));
 
 /**
  * The briefing for `caller`: every project for Athena (no `projectId`), one project for its coordinator. Empty when
@@ -110,7 +107,7 @@ export function briefing(
       const status =
         project.status === undefined || size === 0
           ? ""
-          : ` Status (${age(project.status.at, now)} ago): ${oneLine(project.status.text, size)}`;
+          : ` Status (${when(project.status.at)}): ${oneLine(project.status.text, size)}`;
       const folder =
         project.folders[0] === undefined
           ? ""
@@ -123,7 +120,7 @@ export function briefing(
       "Agents that work for you (admin_delegate, agent):",
       ...(options.team ?? []).map(
         ({ id, name, starts, last }) =>
-          `- ${name} [conversation:${id}]${starts === undefined ? "" : `: starts ${oneLine(starts, 60)}${last === undefined ? "" : `, last ${age(last, now)} ago`}`}`,
+          `- ${name} [conversation:${id}]${starts === undefined ? "" : `: starts ${oneLine(starts, 60)}${last === undefined ? "" : `, last ${when(last)}`}`}`,
       ),
     );
 
@@ -138,7 +135,7 @@ export function briefing(
     .map((item) => {
       const where = projectName(projectOf(item));
       const what = item.waiting === true ? "waiting on the owner" : "running";
-      return `- [conversation:${item.id}] ${oneLine(item.title, 60)}${where === undefined || options.projectId !== undefined ? "" : ` (${where})`}: ${what}${item.busySince === undefined ? "" : ` for ${age(item.busySince, now)}`}`;
+      return `- [conversation:${item.id}] ${oneLine(item.title, 60)}${where === undefined || options.projectId !== undefined ? "" : ` (${where})`}: ${what}${item.busySince === undefined ? "" : ` since ${when(item.busySince)}`}`;
     });
   if (running.length > 0) lines.push("Running now:", ...running);
 
@@ -153,7 +150,7 @@ export function briefing(
       "Open work (the ledger):",
       ...open.map(
         (item) =>
-          `- [work:${item.id}] ${oneLine(item.title, 70)}: ${item.state.replaceAll("_", " ")}, ${item.owner}${options.projectId === undefined && projectName(item.projectId) !== undefined ? `, ${projectName(item.projectId)}` : ""} (${age(item.updatedAt, now)} ago)`,
+          `- [work:${item.id}] ${oneLine(item.title, 70)}: ${item.state.replaceAll("_", " ")}, ${item.owner}${options.projectId === undefined && projectName(item.projectId) !== undefined ? `, ${projectName(item.projectId)}` : ""} (${when(item.updatedAt)})`,
       ),
     );
 
@@ -166,7 +163,7 @@ export function briefing(
       "Ended lately in conversations the owner started with a studio's buttons (for you to know, not to act on; the quotes are how the answers begin, and search_conversations finds the rest):",
       ...ended.map(
         ({ id, title, answer }) =>
-          `- [conversation:${id}] ${oneLine(title, 60)}: ${answer.how} ${age(answer.at, now)} ago${answer.text === "" ? "" : `, ${JSON.stringify(oneLine(answer.text, 140))}`}`,
+          `- [conversation:${id}] ${oneLine(title, 60)}: ${answer.how} ${when(answer.at)}${answer.text === "" ? "" : `, ${JSON.stringify(oneLine(answer.text, 140))}`}`,
       ),
     );
 
@@ -215,7 +212,7 @@ export function briefing(
     lines.push(options.outcomes);
 
   const head =
-    "State now, from Core's records (it changes between turns; trust it over older messages):";
+    "State now, from Core's records (it changes between turns; trust it over older messages; for how long ago a time was, compare it with the `at` of the newest message):";
   const all = (size: number) =>
     [
       head,

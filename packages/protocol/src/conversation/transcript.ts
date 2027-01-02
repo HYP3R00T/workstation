@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { StudioSelection } from "../apps/studios.ts";
 import { EntryNumber, Text } from "../base.ts";
+import { ModelRef } from "../models/models.ts";
 import { UsageSummary } from "../models/usage.ts";
 import { CardAnswer } from "./cards.ts";
 import { Provenance } from "./provenance.ts";
@@ -71,6 +72,8 @@ export const Item = z.discriminatedUnion("kind", [
     /** `stop`, `toolUse`, `length`, `error` or `aborted`, as the provider reported it. */
     stopReason: z.string(),
     error: z.string().optional(),
+    /** The model that wrote it. */
+    model: ModelRef.optional(),
     /** Wall-clock bounds of the Durable run that wrote this entry, when recorded. */
     workStartedAt: z.number().optional(),
     workFinishedAt: z.number().optional(),

@@ -10,11 +10,9 @@ Open **Preferences, MCPs**, or ask an agent:
 
 > Connect my calendar, only for reading.
 
-What you find there depends on [the program your agents run on](../start/claude-code.md).
+**Services.** Gmail, Google Calendar and Drive, GitHub, Slack, Notion, Linear, and Jira with Confluence are ready to connect. They start with the right to read only, unless you allow changes. Notion is the exception: it has one right for everything, so agents can also change things there. Google and Slack let in only apps they know, so there you register one of your own first.
 
-**On Claude Code** the page lists its own servers, the connectors of your Claude account and what its plugins bring. Switch them on or off and sign in to them there. To add one, press Connect and paste the install command that the service shows, such as `claude mcp add …`. These servers run outside the [fence](../look-up/safety.md), as they do in Claude Code itself.
-
-**On pi** Gmail, Google Calendar and Drive, GitHub, Slack, Notion, Linear, and Jira with Confluence are ready to connect. They start with the right to read only, unless you allow changes. Notion is the exception: it has one right for everything, so agents can also change things there. Google and Slack let in only apps they know, so there you register one of your own first.
+**With Claude Code installed** the page also lists its own servers, the connectors of your Claude account and what its plugins bring. Switch them on or off and sign in to them there. To add one, press Connect and paste the install command that the service shows, such as `claude mcp add …`. These servers run outside the [fence](../look-up/safety.md), as they do in Claude Code itself, and only conversations [on Claude Code](../start/claude-code.md) have them.
 
 For any other service an agent can look for its MCP server, find out who makes it and what it can reach, and show you before anything is added.
 

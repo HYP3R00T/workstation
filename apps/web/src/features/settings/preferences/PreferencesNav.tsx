@@ -49,7 +49,7 @@ import { ProjectIcon } from "@/components/ProjectIcon.tsx";
 import { STATUS } from "@/components/status.ts";
 import { ahead } from "@/lib/read-ahead.ts";
 import type { Status } from "@/state/core/connection.ts";
-import { useMode } from "@/state/settings/mode.ts";
+import { useClaudeHere } from "@/state/settings/programs.ts";
 import { useProjectSettingsTarget } from "@/state/window/project-settings.ts";
 import { GROUP_TITLES } from "./group-titles.ts";
 import { readPreferences, readProjectSettings } from "./pages-ahead.ts";
@@ -176,12 +176,12 @@ export function PreferencesNav({
 }) {
   const [query, setQuery] = useState("");
   const openProject = useProjectSettingsTarget();
-  const { mode } = useMode();
+  const claudeHere = useClaudeHere();
   // While a project's page is open, no Preferences page is.
   const tab = openProject === undefined ? shown : undefined;
   const entries = useMemo(
-    () => searchEntries(projects, mode),
-    [projects, mode],
+    () => searchEntries(projects, claudeHere),
+    [projects, claudeHere],
   );
   const found = useMemo(() => search(entries, query), [entries, query]);
   const choose = (entry: SearchEntry) => {

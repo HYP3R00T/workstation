@@ -15,14 +15,14 @@ import { startChoices } from "@/features/agent/agents/start-choices.ts";
 import { Notes, notesFor } from "@/features/agent/memory/Notes.tsx";
 import { pickerChoices } from "@/features/agent/models/ModelPicker.tsx";
 import {
-  LESS_THAN_CLAUDE_CODE,
+  levelsFrom,
   THINKING_LABELS,
 } from "@/features/agent/models/thinking.ts";
 import { PromptView } from "@/features/conversation/context/PromptView.tsx";
 import { ThresholdRows } from "@/features/conversation/context/ThresholdRows.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { modelOn, useOnClaudeCode } from "@/state/settings/mode.ts";
 import { usePreferences } from "@/state/settings/preferences.tsx";
+import { useProgramOf } from "@/state/settings/programs.ts";
 import { Choice, TextSetting } from "./project-fields.tsx";
 
 /** The files every agent in a folder reads first. */
@@ -45,7 +45,8 @@ export function ProjectConversations({
     lead?: string;
   }>({});
   const preferences = usePreferences();
-  const onClaudeCode = useOnClaudeCode();
+  const program = useProgramOf(project.model ?? providers?.model);
+  const levels = levelsFrom(program?.leastThinking);
   // The agents a conversation can start as, and the computer's choice, for "Start as".
   const agentDefs = useFetched<AgentDefCatalog>("/api/agent-defs").value;
   const models =
@@ -60,21 +61,12 @@ export function ProjectConversations({
       choice.provider === providers?.model.provider &&
       choice.modelId === providers?.model.modelId,
   );
-  // What the project names as Core reads it now: on Claude Code, the same model had from there, else the computer's.
-  const ownModel =
-    project.model === undefined
-      ? ""
-      : `${project.model.provider}/${project.model.modelId}`;
   const model =
-    modelOn(ownModel, onClaudeCode) ||
-    models
-      .map((choice) => `${choice.provider}/${choice.modelId}`)
-      .find(
-        (ref) =>
-          onClaudeCode && ref === `claude-code/${project.model?.modelId}`,
-      );
-  const thinking = Object.entries(THINKING_LABELS).filter(
-    ([level]) => !onClaudeCode || !LESS_THAN_CLAUDE_CODE.includes(level),
+    project.model === undefined
+      ? undefined
+      : `${project.model.provider}/${project.model.modelId}`;
+  const thinking = Object.entries(THINKING_LABELS).filter(([level]) =>
+    levels.includes(level),
   );
   const machineSummarize = preferences.value("agent.autoCompaction") !== false;
   return (
@@ -126,10 +118,10 @@ export function ProjectConversations({
               <Choice
                 label="Thinking"
                 value={
-                  onClaudeCode &&
-                  LESS_THAN_CLAUDE_CODE.includes(project.thinkingLevel ?? "")
-                    ? "low"
-                    : project.thinkingLevel
+                  project.thinkingLevel === undefined ||
+                  levels.includes(project.thinkingLevel)
+                    ? project.thinkingLevel
+                    : program?.leastThinking
                 }
                 machine={THINKING_LABELS[providers?.thinkingLevel ?? "off"]}
                 options={thinking.map(([value, label]) => ({ value, label }))}
@@ -180,37 +172,33 @@ export function ProjectConversations({
                 onCheckedChange={(review) => patch({ review })}
               />
             </SettingsRow>
-            {onClaudeCode ? null : (
-              <>
-                <SettingsRow
-                  label="Dev worktree"
-                  htmlFor={`${project.id}-isolation`}
-                  info="Workers change code in one dev worktree beside the project's folder, on the branch dev, taking turns; the folder you work in is not changed. If you have dev checked out there, each works in a copy and finished work is merged into it. Outside git, workers take turns in the folder."
-                >
-                  <Switch
-                    id={`${project.id}-isolation`}
-                    checked={project.isolation === true}
-                    onCheckedChange={(isolation) => patch({ isolation })}
-                  />
-                </SettingsRow>
-                {project.isolation === true ? (
-                  <SettingsRow
-                    label="Several at once"
-                    htmlFor={`${project.id}-parallel`}
-                    info="Instead of waiting for the dev worktree, a worker gets one of its own. Its commits are merged into dev when it is done, and conflicts are reported."
-                  >
-                    <Switch
-                      id={`${project.id}-parallel`}
-                      checked={project.parallel === true}
-                      onCheckedChange={(parallel) => patch({ parallel })}
-                    />
-                  </SettingsRow>
-                ) : null}
-              </>
-            )}
+            <SettingsRow
+              label="Dev worktree"
+              htmlFor={`${project.id}-isolation`}
+              info="Workers change code in one dev worktree beside the project's folder, on the branch dev, taking turns; the folder you work in is not changed. If you have dev checked out there, each works in a copy and finished work is merged into it. Outside git, workers take turns in the folder."
+            >
+              <Switch
+                id={`${project.id}-isolation`}
+                checked={project.isolation === true}
+                onCheckedChange={(isolation) => patch({ isolation })}
+              />
+            </SettingsRow>
+            {project.isolation === true ? (
+              <SettingsRow
+                label="Several at once"
+                htmlFor={`${project.id}-parallel`}
+                info="Instead of waiting for the dev worktree, a worker gets one of its own. Its commits are merged into dev when it is done, and conflicts are reported."
+              >
+                <Switch
+                  id={`${project.id}-parallel`}
+                  checked={project.parallel === true}
+                  onCheckedChange={(parallel) => patch({ parallel })}
+                />
+              </SettingsRow>
+            ) : null}
           </SettingsGroup>
         </Section>
-        {!onClaudeCode && project.isolation === true ? (
+        {project.isolation === true ? (
           <Section
             title="New worktrees"
             info="A worktree has only what git tracks. This is done in each one before a worker starts there, and again when you change it."

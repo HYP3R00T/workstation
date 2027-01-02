@@ -63,6 +63,8 @@ export type SubscriptionsOptions = {
   models: Pick<MutableModels, "streamSimple" | "getModel" | "getProvider">;
   /** The owner's model picker, as "provider/model". */
   picker: () => unknown;
+  /** Whether what a provider does never goes to another by itself, as with a program of its own. */
+  stays?: (provider: string) => boolean;
   /** The share of a plan used, in percent, from which new work goes elsewhere (the owner's setting for that provider). */
   switchAt: (provider: string) => number;
   /** Whether the provider is signed in with a subscription, not an API key. */
@@ -362,7 +364,9 @@ export class Subscriptions {
     tried: ReadonlySet<string>,
     below: number,
   ): Promise<Model | undefined> {
-    const picker = this.#options.picker();
+    const picker = this.#options.stays?.(model.provider)
+      ? []
+      : this.#options.picker();
     const price = (item: Model) =>
       Math.log(item.cost.input + item.cost.output + 0.01);
     const found: { model: Model; score: number }[] = [];

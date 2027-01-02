@@ -109,6 +109,10 @@ export const madeGroup = (
     changes: Object.fromEntries(
       registrations.map(({ name }) => [name, "folder" as const]),
     ),
+    // A script may change anything. Steps are mostly the work of agents, who work side by side.
+    inOrder: found.flatMap(({ name, tool }) =>
+      tool?.steps === undefined ? [name] : [],
+    ),
     extension: defineExtension({
       name: `workstation-${id}`,
       tools: registrations,

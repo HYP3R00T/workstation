@@ -96,8 +96,7 @@ export class Conversations extends HostPart {
         createdAt: now,
         updatedAt: now,
         ...(ofStudio ? { ofStudio: {} } : {}),
-        ...this.host.models.defaults(state),
-        ...this.host.models.projectDefaults(state, input.sectionId),
+        ...this.host.models.startsWith(state, input.sectionId),
         ...(state.modelOptions?.fast === true ? { fast: true } : {}),
         ...given({ answerLength: state.modelOptions?.answerLength }),
         // It starts as the agent its project names, or else the machine's: a starting point the owner can change
@@ -286,6 +285,9 @@ export class Conversations extends HostPart {
         });
       }
       this.host.changes.forget(id);
+      this.host.afterSummary.forget(id);
+      this.host.folderRules.forget(id);
+      this.host.instructions.states.delete(id);
       this.store.afterPublish.push(() => this.host.answers.know());
       this.env.log.info(`deleted conversation ${id}`);
       return {

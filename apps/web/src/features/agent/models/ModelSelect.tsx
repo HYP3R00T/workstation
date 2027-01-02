@@ -1,10 +1,8 @@
 // A choice of model for a setting (the default model, the background model, an agent's model): only the models in the
 // owner's model picker, from providers they are signed in to, and a first item that stands for none. A stored model
-// that is no longer offered stays listed, marked, so the setting never silently changes. One of the program the agents do
-// not run on now stays saved, and shows as none, which is what it means there.
+// that is no longer offered stays listed, marked, so the setting never silently changes.
 import type { ProviderState } from "@workstation/protocol";
 import { SettingSelect } from "@workstation/ui";
-import { modelOn, useOnClaudeCode } from "@/state/settings/mode.ts";
 import { usePreferences } from "@/state/settings/preferences.tsx";
 import { pickerChoices } from "./ModelPicker.tsx";
 
@@ -15,7 +13,7 @@ export function ModelSelect({
   label,
   id,
   state,
-  value: saved,
+  value,
   none,
   off,
   onChange,
@@ -32,7 +30,6 @@ export function ModelSelect({
   onChange: (value: string | null) => void;
 }) {
   const preferences = usePreferences();
-  const value = modelOn(saved, useOnClaudeCode());
   const choices =
     state === undefined
       ? []

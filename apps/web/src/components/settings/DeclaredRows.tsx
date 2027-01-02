@@ -17,13 +17,14 @@ import {
 } from "@workstation/ui";
 import { RotateCcwIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { countsOn, useMode } from "@/state/settings/mode.ts";
 import { usePreferences } from "@/state/settings/preferences.tsx";
+import { countsHere, useClaudeHere } from "@/state/settings/programs.ts";
+import { OnlyOn } from "./OnlyOn.tsx";
 import { SettingRow } from "./SettingRow.tsx";
 
 /**
- * The settings declared for `tab` that draw themselves, or just `keys` of them in that order: those that do something
- * on the program the agents run on.
+ * The settings declared for `tab` that draw themselves, or just `keys` of them in that order: those that can do something
+ * on this computer.
  */
 export function DeclaredRows({
   tab,
@@ -34,7 +35,7 @@ export function DeclaredRows({
   keys?: readonly SettingKey[];
   without?: readonly string[];
 }) {
-  const { mode } = useMode();
+  const claudeHere = useClaudeHere();
   const all = SETTINGS as readonly SettingDefinition[];
   const settings =
     keys === undefined
@@ -43,7 +44,7 @@ export function DeclaredRows({
           const found = settingDefinition(key);
           return found === undefined ? [] : [found];
         });
-  const shown = settings.filter((setting) => countsOn(setting, mode));
+  const shown = settings.filter((setting) => countsHere(setting, claudeHere));
   return shown.map((setting) => (
     <SettingRow
       key={setting.key}
@@ -93,14 +94,15 @@ export function SliderSetting({
   format?: (step: Step) => string;
 }) {
   const preferences = usePreferences();
-  const { mode } = useMode();
+  const claudeHere = useClaudeHere();
   const setting = settingDefinition(settingKey);
-  if (setting?.type !== "enum" || !countsOn(setting, mode)) return null;
+  if (setting?.type !== "enum" || !countsHere(setting, claudeHere)) return null;
   const value = String(preferences.value(settingKey));
   return (
     <SettingsRow
       data-setting={setting.key}
       label={setting.title}
+      badges={<OnlyOn program={setting.runsOn} />}
       info={setting.description}
       wide
     >

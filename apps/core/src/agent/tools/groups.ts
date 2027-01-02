@@ -62,6 +62,7 @@ function folderGroups(images: ImageProcessor | undefined): ToolGroupEntry[] {
         },
       ],
       changes: { [write.name]: "path", [edit.name]: "path" },
+      inOrder: [write.name, edit.name],
       extension: {
         name: "workstation-files",
         tools: [read, write, edit],

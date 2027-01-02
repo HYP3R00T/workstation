@@ -3,6 +3,7 @@ import type {
   ConversationInfo,
   ModelOptions,
   ModelRef,
+  StartsWith,
 } from "@workstation/protocol";
 import { given } from "../../base/shared/given.ts";
 import { WorkspaceError } from "../../base/shared/workspace-error.ts";
@@ -11,7 +12,12 @@ import {
   getSupportedThinkingLevels,
   type ModelThinkingLevel,
 } from "../../models/engine/ai.ts";
-import type { ModelOptionValues } from "../../models/providers/provider-options.ts";
+import type { Program } from "../../models/programs/program.ts";
+import { programOf } from "../../models/programs/programs.ts";
+import {
+  controlsFor,
+  type ModelOptionValues,
+} from "../../models/providers/provider-options.ts";
 import { HostPart } from "../host/part.ts";
 import { replaced } from "../workspace/edits.ts";
 import {
@@ -25,7 +31,7 @@ export class ModelChoices extends HostPart {
    * Whether the owner picked a model or a level for the next conversation since the last one started: that pick wins
    * over Preferences' default until a conversation starts with it.
    */
-  picked: { model: boolean; thinking: boolean; claude?: ModelRef } = {
+  picked: { model: boolean; thinking: boolean } = {
     model: false,
     thinking: false,
   };
@@ -36,11 +42,6 @@ export class ModelChoices extends HostPart {
   }
 
   async setModel(model: ModelRef): Promise<void> {
-    // Pi's own default stays what it was.
-    if (this.env.claude?.mode.claude === true) {
-      this.picked.claude = model;
-      return;
-    }
     this.picked.model = true;
     await this.store.update(async (state) => ({ ...state, model }));
   }
@@ -100,28 +101,50 @@ export class ModelChoices extends HostPart {
         undefined
         ? { provider: ref.slice(0, slash), modelId: ref.slice(slash + 1) }
         : undefined;
-    const usual = set ?? state.model ?? this.env.defaultModel;
-    const { mode } = this.env.claude ?? {};
+    const model = set ?? state.model ?? this.env.defaultModel;
     return {
-      model: mode?.claude === true ? (this.picked.claude ?? mode.model) : usual,
-      thinkingLevel:
+      model,
+      thinkingLevel: this.#asShown(
+        model,
         !this.picked.thinking &&
-        chosen.thinking !== "last" &&
-        chosen.thinking !== ""
+          chosen.thinking !== "last" &&
+          chosen.thinking !== ""
           ? chosen.thinking
           : (state.thinkingLevel ?? "medium"),
+      ),
     };
   }
 
-  /** The model a conversation runs on now: its own as this mode has it, else the default. */
+  /** The level a model really has for one, which is what the owner sees: another model goes on from that. */
+  #asShown(model: ModelRef, level: string): string {
+    const { level: real, levels } = this.thinking(model, level);
+    return levels.length > 1 ? real : level;
+  }
+
+  /** The model chosen for a conversation: its own, else the default. */
   modelFor(
     state: WorkspaceState,
     { model }: { model?: ModelRef | undefined },
   ): ModelRef {
-    const usual = this.defaults(state).model;
-    return model === undefined
-      ? usual
-      : (this.env.claude?.mode.now(model, usual) ?? model);
+    return model ?? this.defaults(state).model;
+  }
+
+  /** The model that answers in a conversation: the one the file of the agent it is names, else the one chosen for it. */
+  answering(state: WorkspaceState, stored: StoredConversation): ModelRef {
+    return (
+      (stored.agent === undefined
+        ? undefined
+        : this.host.activeAgent.models.get(stored.id)) ??
+      this.modelFor(state, stored)
+    );
+  }
+
+  /** The program that answers in a conversation. */
+  program(
+    state: WorkspaceState,
+    stored: StoredConversation | undefined,
+  ): Program {
+    return programOf(stored && this.answering(state, stored));
   }
 
   /** What a new conversation in a section's project starts with, where the project sets its own. */
@@ -134,12 +157,47 @@ export class ModelChoices extends HostPart {
     } as StoredConversation);
     return {
       ...given({
-        model:
-          project?.model === undefined
-            ? undefined
-            : this.modelFor(state, project),
+        model: project?.model,
         thinkingLevel: project?.thinkingLevel,
       }),
+    };
+  }
+
+  /** What a new conversation in a section starts with: what the owner just picked for it, its project's, the default. */
+  startsWith(
+    state: WorkspaceState,
+    sectionId: string | undefined,
+  ): { model: ModelRef; thinkingLevel: string } {
+    const defaults = this.defaults(state);
+    const project = this.projectDefaults(state, sectionId);
+    return {
+      model: (this.picked.model ? undefined : project.model) ?? defaults.model,
+      thinkingLevel:
+        (this.picked.thinking ? undefined : project.thinkingLevel) ??
+        defaults.thinkingLevel,
+    };
+  }
+
+  /** The same for the page, for each project that sets its own. */
+  startsShown(state: WorkspaceState): { starts?: Record<string, StartsWith> } {
+    const own = state.projects.filter(
+      ({ model, thinkingLevel }) =>
+        model !== undefined || thinkingLevel !== undefined,
+    );
+    if (own.length === 0) return {};
+    const shown = ({ id }: { id: string }): StartsWith => {
+      const section = state.sections.find((item) => item.projectId === id);
+      const { model, thinkingLevel } = this.startsWith(state, section?.id);
+      const { level, levels } = this.thinking(model, thinkingLevel);
+      return {
+        model,
+        thinkingLevel: level,
+        thinkingLevels: levels,
+        controls: controlsFor(this.modelOf(model)),
+      };
+    };
+    return {
+      starts: Object.fromEntries(own.map((item) => [item.id, shown(item)])),
     };
   }
 
@@ -169,7 +227,10 @@ export class ModelChoices extends HostPart {
         model,
         thinkingLevel: this.thinking(
           model,
-          current.thinkingLevel ?? this.defaults(state).thinkingLevel,
+          this.#asShown(
+            this.modelFor(state, current),
+            current.thinkingLevel ?? this.defaults(state).thinkingLevel,
+          ),
         ).level,
       };
       const next = {

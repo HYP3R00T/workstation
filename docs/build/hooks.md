@@ -4,7 +4,7 @@ description: A rule at a fixed moment. An agent may forget a note, but a hook al
 order: 7
 ---
 
-> **On Claude Code,** Claude Code's own hooks run instead of these. Workstation lists them under Preferences, Hooks.
+> These run in every conversation, on [Claude Code and on pi](../start/claude-code.md). On Claude Code its own hooks run as well. Workstation lists them under Preferences, Hooks.
 
 ## Have one made
 
@@ -40,6 +40,11 @@ Does this message contain my home address, 12 Elm Street?
 | `before-summary` | Older messages are about to be summarized | stop |
 | `helper-start`, `helper-finish` | A helper begins or ends | add; at the start also change, stop, ask |
 | `conversation-end` | It is archived or deleted | only run |
+
+On Claude Code two things have a limit:
+
+- `after-tool` cannot change what the agent reads after it wrote or edited a file, or after a step that failed, other than a command. Your text then comes after the result and not in its place, and the hook's last runs say so.
+- `before-summary` holds a summary up only while the conversation clearly has room, under three quarters of what the model can hold.
 
 ## What it does
 

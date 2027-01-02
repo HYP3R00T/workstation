@@ -14,9 +14,10 @@ import {
 import { Marks } from "../computer/other-programs/marks.ts";
 import { followed } from "../conversation/followed.ts";
 import { ConversationHost } from "../conversation/host.ts";
+import { ownModels } from "../conversation/workspace/own-models.ts";
 import type { CoreOptions } from "../core-types.ts";
 import { CLAUDE_CODE } from "../models/claude-code/models.ts";
-import { followAccount, followMode } from "../models/claude-code/open.ts";
+import { follow } from "../models/claude-code/open.ts";
 import { countsTo, Media } from "../models/media/media.ts";
 import {
   followConnections,
@@ -103,14 +104,14 @@ function openConversations(
   models: Models,
   { studioRoots }: { studioRoots: Awaited<ReturnType<typeof firstRoots>> },
 ): Promise<ConversationHost> {
-  const { rtk, claude, mode, planWatch, providers } = models;
+  const { rtk, claude, planWatch, providers } = models;
   return ConversationHost.open({
     secrets,
     studioRoots,
     workstationFolder: () => data.root,
     shorten: (command) => rtk.rewrite(command),
     shortenNote: () => rtk.note(),
-    claude: { code: claude, mode, plans: planWatch },
+    claude: { code: claude, plans: planWatch },
     storagePath: data.durable,
     searchPath: home.search,
     meaningPath: home.meaning,
@@ -119,6 +120,8 @@ function openConversations(
     newComputer,
     models: providers.models,
     defaultModel: providers.defaultModel,
+    upToDate: (state) =>
+      ownModels(state, preferences, providers.models, providers.defaultModel),
     subscriptions: () => models.subscriptions.line(),
     spending: models.spending,
     stubToolLineDelayMs:
@@ -128,7 +131,7 @@ function openConversations(
     background: () => models.background.chosen(),
     decisions: models.extras,
     learner: () => models.learner.chosen(),
-    ...followed(preferences, mode),
+    ...followed(preferences),
     log,
     activity,
     workstationHome: data.root,
@@ -141,25 +144,35 @@ function openConversations(
 /** The models follow what the owner picks, and the conversations what is there to pick. */
 async function joinModels(
   { preferences, log }: Stores,
-  { mode, providers, subscriptions, planWatch, choose }: Models,
+  { usual, providers, subscriptions, planWatch, choose }: Models,
   { models, store }: ConversationHost,
   closing: Closing,
 ): Promise<void> {
+  usual.model = () => models.defaults(store.state).model;
   closing.add(
-    "stop following what agents run on",
-    followMode(preferences, mode, log, async () => {
-      await choose();
-      await providers.modeChanged();
+    "stop following the default model",
+    follow(preferences, "models.defaultModel", () => {
       store.publish();
+      inBackground(providers.changed(), log, "show the new default model");
     }),
   );
   closing.add(
+    "stop following where Claude Code is",
+    follow(preferences, "claudeCode.command", () =>
+      inBackground(
+        choose().then(() => providers.changed()),
+        log,
+        "look for Claude Code again",
+      ),
+    ),
+  );
+  closing.add(
     "stop following the account",
-    followAccount(preferences, (from, to) => {
+    follow(preferences, "claudeCode.account", (from, to) => {
       subscriptions.swap(CLAUDE_CODE, from, to);
       planWatch.changed();
       inBackground(
-        providers.modeChanged(),
+        providers.changed(),
         log,
         "show the models of the other account",
       );

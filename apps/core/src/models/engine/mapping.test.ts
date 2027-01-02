@@ -19,6 +19,8 @@ test("an answer keeps its blocks in order, and only a card's arguments go out wh
     entry("pi.assistant", {
       role: "assistant",
       stopReason: "toolUse",
+      provider: "somewhere",
+      model: "small",
       content: [
         { type: "thinking", thinking: "Hm." },
         { type: "text", text: "Here." },
@@ -34,6 +36,7 @@ test("an answer keeps its blocks in order, and only a card's arguments go out wh
   );
   assert.ok(JSON.stringify(item).length < long.length);
   assert.equal(item.stopReason, "toolUse");
+  assert.deepEqual(item.model, { provider: "somewhere", modelId: "small" });
 });
 
 test("a tool's result comes without the remarks that are shown apart", () => {

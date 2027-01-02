@@ -52,9 +52,10 @@ export function skillItems(
   }));
 }
 
-/** What the owner is shown of the tools: that Claude Code uses what is set up in it is no choice of theirs. */
-export const shownGroup = ({ id }: Pick<ToolGroup, "id">): boolean =>
-  id !== "claude-code";
+/** What the owner is shown of the tools: that a program uses what is set up in it is no choice of theirs. */
+export const shownGroup = ({
+  ofProgram,
+}: Pick<ToolGroup, "ofProgram">): boolean => ofProgram !== true;
 
 /** Agents have no groups. Workstation's own profiles are not switched: a conversation has one by what it is. */
 export function agentItems(

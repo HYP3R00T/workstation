@@ -11,6 +11,8 @@ import { movedPaths } from "../../base/storage/layout.ts";
 import {
   claudeExtension,
   claudeStepGroup,
+  cutOffSteps,
+  stepsTaken,
 } from "../../models/claude-code/session/extension.ts";
 import { CodemodeSandbox } from "../../models/engine/codemode-sandbox.ts";
 import {
@@ -33,8 +35,14 @@ import { SIDE_LACKS } from "../abilities/tool-switches.ts";
 import { changePoints } from "../changes/changes.ts";
 import { claudeOps } from "../claude-code/claude-ops.ts";
 import { hookPoints } from "../hooks/hook-points.ts";
+import { folderRulePoints } from "../instructions/folder-rules.ts";
+import { stateExtension } from "../instructions/state-parts.ts";
 import { habitPoints } from "../learning/habits.ts";
 import { type ConversationOptions, DEFAULT_RUN } from "../options.ts";
+import { putBack } from "../runs/after-summary.ts";
+import { programPoints } from "../runs/change-program.ts";
+import { extrasNote } from "../runs/extras.ts";
+import { turnPoints } from "../runs/in-order.ts";
 import { recordPoints } from "../runs/recording.ts";
 import { withSummaryModel } from "../runs/summaries.ts";
 import { spendingPoints } from "../usage/spending.ts";
@@ -108,6 +116,7 @@ export async function openEngine(
         skillsExtension(
           async (id) => host()?.skills.conversationSkills(id) ?? undefined,
         ),
+        turnPoints(host),
         defineExtension({
           name: "workstation-edit-turns",
           hooks: [
@@ -123,10 +132,24 @@ export async function openEngine(
             }),
           ],
         }),
-        hookPoints(() => host()?.hooks),
+        ...(options.claude === undefined
+          ? []
+          : [cutOffSteps(options.claude.code)]),
+        hookPoints(
+          () => host()?.hooks,
+          options.claude && stepsTaken(options.claude.code),
+        ),
+        folderRulePoints(
+          host,
+          options.claude && stepsTaken(options.claude.code),
+        ),
         habitPoints(() => host()?.habits),
         spendingPoints(host),
         changePoints(host),
+        programPoints(host),
+        extrasNote(host),
+        putBack(host),
+        stateExtension((id) => host()?.instructions.states.get(id)),
         // Last, so that it writes down what the others made of a call.
         recordPoints(host),
         providerOptionsExtension(
@@ -138,7 +161,6 @@ export async function openEngine(
   );
   const { claude } = options;
   agentDefs.catalog = tools;
-  tools.lacks = (tool, group) => claude?.mode.lacks(tool, group) ?? false;
   tools.install(registry);
   if (claude !== undefined) {
     claude.code.ops = claudeOps(host, options, tools);
@@ -205,10 +227,11 @@ export async function openWorkspace(
   });
   const stored = await harness.snapshot(WorkspaceDoc, context);
   const kept = fromStored(stored ?? WorkspaceDoc.definition.initial());
-  let state =
+  const moved =
     options.workstationFolder === undefined
       ? kept
       : movedPaths(kept, options.workstationFolder());
+  let state = (await options.upToDate?.(moved)) ?? moved;
   if (state !== kept) {
     const now = state;
     await harness.commit(async (tx) => {

@@ -1,4 +1,5 @@
 // What the `agent` tool gets from the conversations: which agents one may start, and what each runs with.
+import type { ModelRef } from "@workstation/protocol";
 import { resolveAgents, switchedOn } from "../../agent/agents/switches.ts";
 import {
   type AgentDefs,
@@ -14,30 +15,34 @@ import {
 } from "../workspace/workspace.ts";
 
 export function connectAgents(host: ConversationHost): void {
+  /** What answers in the conversation that starts a helper, which a helper without a model of its own has too. */
+  const modelOf = (id: number): ModelRef => {
+    const { state } = host.store;
+    const stored = host.store.find(id);
+    return stored === undefined
+      ? host.models.defaults(state).model
+      : host.models.answering(state, stored);
+  };
   Object.assign(agentDefs, {
     effort: (parentId, model, effort) => {
-      const parent = host.store.find(parentId);
-      return host.models.thinking(
-        model ?? host.models.modelFor(host.store.state, parent ?? {}),
-        effort,
-      ).level;
+      return host.models.thinking(model ?? modelOf(parentId), effort).level;
     },
+    modelOf,
+    services: (id) => host.activeAgent.services(id),
     within: (id) => host.activeAgent.toolNames(id),
     usual: () => host.env.helperModel(),
     checkout: (parentId, key) => host.workerPlaces.take(parentId, key),
     listed: (id) =>
-      // Claude Code lists them itself, but for one whose agents are Workstation's own.
-      host.env.claude?.mode.claude === true && !host.coordinators.handsOut(id)
-        ? "none"
-        : (profileOf(host.store.state, host.store.find(id))?.agents ??
-          // The agent a conversation has become says who it lists, as a profile does.
-          host.activeAgent.activeLists.get(id) ??
-          "none"),
-    worker: (id, role, checkout) => {
+      profileOf(host.store.state, host.store.find(id))?.agents ??
+      // The agent a conversation has become says who it lists, as a profile does.
+      host.activeAgent.activeLists.get(id) ??
+      "none",
+    worker: (id, role, checkout, model = modelOf(id)) => {
       const stored = host.store.find(id);
       if (stored === undefined) return undefined;
       const draft: StoredConversation = {
         ...workerDraft(stored),
+        model,
         ...(checkout === undefined ? {} : { checkout }),
       };
       const instructions = host.instructions.instructionsOf(
@@ -50,6 +55,7 @@ export function connectAgents(host: ConversationHost): void {
       return {
         instructions,
         tools,
+        compaction: host.config.compactionOf(host.store.state, draft),
       };
     },
     skillTexts: (id, def) =>

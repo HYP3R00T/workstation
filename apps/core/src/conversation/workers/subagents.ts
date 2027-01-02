@@ -1,6 +1,7 @@
 // Child conversations a tool call owns: read-only, and never in the conversation list.
 import type { Page, SubagentInfo, SubagentList } from "@workstation/protocol";
 import { ANCHOR_TASK, MESSAGE_TASK } from "../../agent/tools/agent/tasks.ts";
+import { unwrap } from "../../base/provenance/envelope.ts";
 import { WorkspaceError } from "../../base/shared/workspace-error.ts";
 import type { ConversationId } from "../../models/engine/durable.ts";
 import { context, HostPart } from "../host/part.ts";
@@ -58,7 +59,7 @@ export class Subagents extends HostPart {
       agents.push({
         id: record.id,
         taskId: record.owner.taskId,
-        task: text.slice(0, 300),
+        task: unwrap(text).slice(0, 300),
         running,
         ...(this.host.workerRuns.queued(record.id) ? { queued: true } : {}),
         ...(this.host.workerRuns.waitsForMemory(record.id)
@@ -85,11 +86,7 @@ export class Subagents extends HostPart {
         id: agent.id,
         title:
           this.store.find(agent.id)?.title ??
-          agent.task
-            .replace(/<\/?message\b[^>]*>/g, "")
-            .replace(/\s+/g, " ")
-            .trim()
-            .slice(0, 80),
+          agent.task.replace(/\s+/g, " ").trim().slice(0, 80),
       }));
   }
 

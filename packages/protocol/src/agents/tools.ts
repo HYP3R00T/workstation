@@ -1,6 +1,7 @@
 // Tools, their groups, and the switches that turn them on and off.
 import { z } from "zod";
 import { AbilityCard } from "./ability.ts";
+import { RunsOn } from "./runs-on.ts";
 
 /** The tool that finds everything there is for a job, and loads the tools that are kept out of the prompt. */
 export const ABILITIES_TOOL = "abilities";
@@ -68,6 +69,8 @@ export const ToolInfo = z.object({
   workersOnly: z.boolean().optional(),
   /** Only Athena can use it: it acts on all of Workstation. */
   athenaOnly: z.boolean().optional(),
+  /** The only program agents run on that has it; absent: both. Only in `GET /api/tools`. */
+  runsOn: RunsOn.optional(),
   card: AbilityCard.optional(),
   made: MadeTool.optional(),
   /** The JSON schema of its arguments, as the model is offered it. Only in `GET /api/tools`. */
@@ -107,6 +110,8 @@ export const ToolGroup = z.object({
   projectId: z.string().optional(),
   /** The agent whose own they are, from its folder. */
   agent: z.string().optional(),
+  /** The program that answers brings them: they are no choice of the owner's, and not shown. */
+  ofProgram: z.boolean().optional(),
   /** They exist in that project, or for that agent, only. */
   only: z.boolean().optional(),
   /** The MCP server they are from. */

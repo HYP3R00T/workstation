@@ -57,6 +57,7 @@ export type McpTool = {
   name: string;
   description: string;
   inputSchema: unknown;
+  annotations?: { readOnlyHint?: boolean };
   _meta?: Record<string, unknown>;
 };
 export type McpResult = {

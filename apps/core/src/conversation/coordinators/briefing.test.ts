@@ -81,7 +81,12 @@ test("Athena's briefing covers every project, the running work and the unread In
   const text = briefing(workspace, { caller: 1, now });
   assert.match(
     text,
-    /- Site \[p1\]: coordinator working\. Folder: \/x\. Status \(5m ago\): In progress: - the header/,
+    /- Site \[p1\]: coordinator working\. Folder: \/x\. Status \(\w{3} 2001-09-\d\d \d\d:\d\d\): In progress: - the header/,
+  );
+  // The same a day later, when nothing happened.
+  assert.equal(
+    briefing(workspace, { caller: 1, now: now + 24 * 60 * 60_000 }),
+    text,
   );
   assert.match(
     text,
@@ -89,7 +94,7 @@ test("Athena's briefing covers every project, the running work and the unread In
   );
   assert.match(
     text,
-    /\[conversation:3\] Fix the header \(Site\): running for 12m/,
+    /\[conversation:3\] Fix the header \(Site\): running since \w{3} 2001-09-\d\d \d\d:\d\d\n/,
   );
   assert.match(text, /\[conversation:4\] Draft post \(Blog\)/);
   assert.doesNotMatch(text, /conversation:1\]/);
@@ -171,7 +176,7 @@ test("a project's coordinator hears how the newest work of a studio's buttons en
   });
   assert.match(
     text,
-    /- \[conversation:22\] Button 22: answered 5m ago, "Nothing is due\. Today:"\n- \[conversation:21\] Button 21: failed 1h ago\n/,
+    /- \[conversation:22\] Button 22: answered \w{3} 2001-\S+ \S+, "Nothing is due\. Today:"\n- \[conversation:21\] Button 21: failed \w{3} 2001-\S+ \S+\n/,
   );
   assert.doesNotMatch(text, /Button 20|Button 26/);
 });

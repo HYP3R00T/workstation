@@ -6,6 +6,7 @@ import { inBackground } from "../base/shared/in-background.ts";
 import type { CoreOptions } from "../core-types.ts";
 import { PlanWatch } from "../models/claude-code/accounts/plan-watch.ts";
 import { openClaudeCode } from "../models/claude-code/open.ts";
+import { CLAUDE_MODELS } from "../models/claude-code/runs-on.ts";
 import { smallModelChoices } from "../models/providers/background.ts";
 import { createEchoProvider } from "../models/providers/echo.ts";
 import { ExtraModelChoice } from "../models/providers/extra-models.ts";
@@ -24,7 +25,7 @@ export async function openModels(
 ) {
   const rtk = new Rtk(() => preferences.value("tools.shortOutput") !== false);
   inBackground(rtk.status(), log, "look for rtk");
-  const { claude, mode } = await openClaudeCode({
+  const claude = await openClaudeCode({
     folder: home.claudeCode,
     shared: home.staging,
     accounts: home.claudeAccounts,
@@ -37,7 +38,7 @@ export async function openModels(
   const providers = await ProviderHost.open({
     claude: {
       provider: claude.provider,
-      mode,
+      installed: () => claude.program.installed(),
       onPlan: () => claude.program.onPlan(),
     },
     credentialsPath: home.credentials,
@@ -57,10 +58,10 @@ export async function openModels(
   });
   closing.add("end the sign-ins to providers", () => providers.close());
 
-  const picker = () =>
-    mode.claude
-      ? mode.picker
-      : (preferences.value("models.enabled") as readonly string[]);
+  const picker = () => [
+    ...(preferences.value("models.enabled") as readonly string[]),
+    ...CLAUDE_MODELS,
+  ];
   const planWatch = new PlanWatch({
     program: claude.program,
     preferences,
@@ -72,7 +73,6 @@ export async function openModels(
     providers,
     preferences,
     activity,
-    picker,
     claude: planWatch,
     log,
   });
@@ -87,13 +87,15 @@ export async function openModels(
       ),
     ),
   );
+  /** The model new conversations start with, once the conversations are open. */
+  const usual = { model: () => providers.defaultModel };
   const { background, learner } = smallModelChoices(
     {
       models: providers.models,
       picker,
       isSubscription: (id) => providers.isSubscription(id),
       builtin: providers.defaultModel.provider,
-      mine: (setting) => mode.ref(setting),
+      beside: () => usual.model(),
     },
     (key) => String(preferences.value(key) ?? ""),
   );
@@ -121,7 +123,7 @@ export async function openModels(
     claude,
     /** Has Claude Code end before all that opened until then. */
     claudeEndsNow,
-    mode,
+    usual,
     providers,
     planWatch,
     subscriptions,

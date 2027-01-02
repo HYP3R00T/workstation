@@ -64,6 +64,8 @@ export class ClaudeProgram {
   readonly #given: () => string;
   readonly #env: Record<string, string>;
   #found: Promise<string | undefined> | undefined;
+  /** When it was last looked for and not found. */
+  #missing = 0;
   #known:
     | { at: number; by: string; value: Promise<Known | undefined> }
     | undefined;
@@ -158,10 +160,26 @@ export class ClaudeProgram {
     ]);
     const said = out.trim().split("\n").at(-1) ?? "";
     if (said.startsWith("/") && existsSync(said)) return said;
+    return this.#onPath();
+  }
+
+  #onPath(): string | undefined {
     return (this.#env.PATH ?? "")
       .split(":")
       .map((folder) => join(folder, "claude"))
       .find((path) => path.startsWith("/") && existsSync(path));
+  }
+
+  /** Whether it is on this computer. Asked often, so the owner's shell is only asked where it is nowhere in sight. */
+  async installed(): Promise<boolean> {
+    const own = this.#given().trim();
+    if (own !== "") return existsSync(own);
+    if (process.env.WORKSTATION_FIND_CLAUDE === "0") return false;
+    if (this.#onPath() !== undefined) return true;
+    if (Date.now() - this.#missing < FRESH_MS) return false;
+    const found = (await this.command()) !== undefined;
+    this.#missing = found ? 0 : Date.now();
+    return found;
   }
 
   async command(): Promise<string | undefined> {
@@ -172,6 +190,16 @@ export class ClaudeProgram {
     const found = await this.#found;
     if (found === undefined || !existsSync(found)) this.#found = undefined;
     return found;
+  }
+
+  /** The command, or why there is none. */
+  async needed(): Promise<string> {
+    const command = await this.ready();
+    if (command === undefined)
+      throw new Error(
+        "Claude Code is not installed, or not where Workstation looks. Install it, run `claude` in a terminal and sign in, then try again.",
+      );
+    return command;
   }
 
   /** The command to answer with. Refuses an added account nobody is signed in to, before its session is touched. */
@@ -323,7 +351,10 @@ export class ClaudeProgram {
   /** What it says about itself, read again after a minute or when asked. */
   known(again = false): Promise<Known | undefined> {
     const now = Date.now();
-    if (again) this.#found = undefined;
+    if (again) {
+      this.#found = undefined;
+      this.#missing = 0;
+    }
     // Another program was chosen in Preferences.
     const by = this.#given();
     const other = this.#known !== undefined && this.#known.by !== by;

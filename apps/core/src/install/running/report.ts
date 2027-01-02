@@ -31,7 +31,7 @@ export type ReportFacts = {
     "version" | "commit" | "branch" | "node" | "pi" | "unfenced"
   >;
   channel: Channel;
-  /** Claude Code's version, or that it was not found; undefined where agents run on pi. */
+  /** Claude Code's version, where it is installed. */
   claude: string | undefined;
 };
 
@@ -150,7 +150,7 @@ export function problemReport(facts: ReportFacts): ProblemReport {
     `Workstation: ${version}${about.version === undefined ? `, from its source${about.branch === undefined ? "" : ` (${withoutPrivate(about.branch)})`}` : ""}`,
     `Versions it gets: ${channel}`,
     `System: ${on}`,
-    `Agents run on: ${claude === undefined ? `pi ${about.pi}` : `Claude Code, ${claude}`}`,
+    `Agents run on: pi ${about.pi}${claude === undefined ? "" : `, and Claude Code ${claude} is installed`}`,
     `Protection: ${about.unfenced === undefined ? "on" : `off. ${withoutPrivate(`${about.unfenced.title}. ${about.unfenced.text}`)}`}`,
     `Node: ${about.node}`,
     "",
