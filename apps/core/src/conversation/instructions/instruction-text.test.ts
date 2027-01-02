@@ -12,7 +12,14 @@ test("each program is told what it does not know, and nothing of tools it has no
   for (const base of [pi, claude]) {
     assert.ok(base.endsWith(MESSAGES_RULE));
     assert.match(base, /Look at the thing itself/);
+    assert.match(base, /project's own folder: look there first/);
+    assert.match(base, /a hook\. It stops only what it must/);
     assert.match(base, /`decide`/);
+    // What needs no model comes before what does.
+    assert.match(
+      base,
+      /a hook\.[\s\S]*a script kept as a tool[\s\S]*an MCP server only[\s\S]*a skill for/,
+    );
   }
   assert.match(pi, /Change only what the task needs/);
   assert.match(pi, /`abilities` finds/);

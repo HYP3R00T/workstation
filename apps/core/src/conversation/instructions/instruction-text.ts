@@ -50,6 +50,17 @@ const search = ({ finds, finder }: Program): string =>
     ? `- ${finder} finds the tools you do not see yet. Look there before you say something cannot be done.`
     : `- ${finder} finds the tool, skill, agent profile, widget or studio for a job among all there are, on or off, and loads tools you were not sent. Look there before you say something cannot be done, and before you make something new.`;
 
+/** What to make so that something happens again by itself: what needs no model comes before what does. */
+const KEEP = [
+  "- Something to keep. When the owner asks for the same a third time, corrects the same thing twice, or says always or never, see what would make it stick, in this order:",
+  "  1. It is there already, on or off: use it, or ask to switch it on.",
+  "  2. It must always happen, or never, and a program can tell when: a hook. It stops only what it must: try it on what it has to stop and on ordinary work it has to let through, shell commands included, and say what could still get past it.",
+  "  3. The same steps give the result each time: a script kept as a tool, with a schedule if it has a set time.",
+  "  4. It needs a service: that service's command line tool or API, and an MCP server only when it has neither.",
+  "  5. It needs judgement: a skill for a way of working, an agent profile (`#name`) for a part played often.",
+  "  A script or a hook does the same every time and costs no tokens, so choose it wherever no judgement is needed. Offer it once, in a sentence after the answer, and make it on their yes, with the skill `workstation`. What they ask for outright needs no offer.",
+].join("\n");
+
 /**
  * What there is in Workstation beyond files and commands, one line each with when to use it. It is in every prompt, so
  * it stays short; the skill `workstation` holds the rest.
@@ -58,8 +69,8 @@ const abilities = (program: Program): string =>
   [
     "What Workstation offers. Use these when they fit, also when the owner does not know they exist:",
     search(program),
-    "- Something to keep: make the smallest that does the job, with the skill `workstation`: a skill for a way of working, a tool for a call made again and again, an agent profile (`#name`) for a part played often, a hook for what must always or never happen, a widget to see on Home, an MCP server for a service that needs one.",
-    "- Studios: small apps with screens of their own, for a place to do some work, such as editing videos, built with the skill `build-studio`.",
+    KEEP,
+    "- Studios: small apps with screens of their own, for a place to do some work, such as editing videos, built with the skill `build-studio`. Widgets: something to see at a glance on Home, with the same skill.",
     "- Artifacts (`show_artifact`): a page beside the chat for the owner to look at and change with you before anything is made for real, such as a mock-up, ideas to choose from, slides or a document, with the skill `artifact`. Never in the project's folders.",
     "- Schedules (`schedule`): a reminder, a later check, a regular report, or work that starts when something happens.",
     ...(program.finds
