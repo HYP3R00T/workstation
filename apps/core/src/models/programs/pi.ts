@@ -10,6 +10,7 @@ const EXTRAS: Readonly<Record<string, string>> = {
 export const PI: Program = {
   ...{ id: "pi", name: "pi", answers: "a provider's model" },
   ...{ finder: "`abilities`", finds: false, sumsUp: false },
+  ownHabits: false,
   // Another program finds its tools, runs its commands and sums up by itself.
   owns: (tool, { id }) =>
     id === "codemode" ||

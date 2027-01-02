@@ -38,7 +38,7 @@ Calls that a script of code mode makes are its own affair, and a tool of an MCP 
 
 Durable puts these sections first: the folder's `AGENTS.md` and `CLAUDE.md`, the skills list, the agents list, and a note on tools that are off. Then come the instructions, built by `instructionLayers` in `apps/core/src/conversation/instructions/instruction-layers.ts`:
 
-1. **Base.** Workstation's own text, the same for everyone: what Workstation offers in one line per ability, how to work, and how to read a message. The longer text on each ability is the built-in skill `workstation`, read when needed.
+1. **Base.** Workstation's own text, the same for every conversation that one program answers in (`baseFor` in `instruction-text.ts`): what Workstation offers in one line per ability, how to work, and how to read a message. A program that its maker already tells how to work well (`ownHabits`) is not told the general habits again, and one that finds its tools itself (`finds`) hears of its own search and nothing of `abilities` and `codemode`. The longer text on each ability is the built-in skill `workstation`, read when needed.
 2. **Owner.** What to call them, and nothing else: how an agent talks and works is in its own instructions. What an older version kept there, traits and facts, is moved to Athena's `role.md` (`old-texts.ts`).
 3. **Profile.** Who the agent is, then the role it plays when it was started with one.
 4. **Place.** The project, its folders, where files go; then the project's, the section's and the conversation's own instructions.

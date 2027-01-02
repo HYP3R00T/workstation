@@ -12,6 +12,7 @@ import {
   DEFAULT_PROFILE,
   type WorkspaceState,
 } from "../conversation/workspace/workspace.ts";
+import { PI } from "../models/programs/pi.ts";
 import { FINDS } from "../models/scripted/answers.ts";
 import type { OwnClient } from "../safety/auth/auth.ts";
 
@@ -79,6 +80,7 @@ export function athenaInstructions(
       conversations: [athena],
     } as unknown as WorkspaceState,
     athena,
+    PI,
   );
 }
 

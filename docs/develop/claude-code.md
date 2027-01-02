@@ -119,7 +119,7 @@ Workstation keeps which steps were let go and when (`saved.ts`), and Claude Code
 
 ## The boundary
 
-Workstation wraps round the program that answers, and asks what that program can do instead of which one it is. `programOf(model)` in `models/programs/programs.ts` gives the facts: what it finds tools with, whether it sums up by itself, which tools are only there with it, whether it runs skills itself, and what a conversation loses without it. `program.ts` says what each fact means. Claude Code's are in `models/claude-code/as-program.ts`, and pi's in `models/programs/pi.ts`. The page gets those it needs from Core: with the provider (`program` in `GET /api/providers`), and with a conversation (`brings` in its setup).
+Workstation wraps round the program that answers, and asks what that program can do instead of which one it is. `programOf(model)` in `models/programs/programs.ts` gives the facts: what it finds tools with, whether it sums up by itself, whether its maker tells it how to work, which tools are only there with it, whether it runs skills itself, and what a conversation loses without it. `program.ts` says what each fact means. Claude Code's are in `models/claude-code/as-program.ts`, and pi's in `models/programs/pi.ts`. The page gets those it needs from Core: with the provider (`program` in `GET /api/providers`), and with a conversation (`brings` in its setup).
 
 A further program would have to bring:
 
