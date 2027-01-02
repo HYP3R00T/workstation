@@ -1,11 +1,12 @@
 // The status bar, on every screen: facts about the machine, left to right, and each opens the screen that explains it.
 // On the left what works here, agents and systems, in the middle what is on screen, on the right what is measured.
-// Whether agents run without protection; the Claude account in use; how many agents are running; how many things need you; tokens spent; the machine's load; the notifications not cleared yet. The machine
-// is named only while it does not answer. In the middle is git, of the conversation in view: here it stays on screen also
-// while a studio covers the chat. That conversation's model and context sit by its message box. A count shows only while there is something to count.
+// Whether agents run without protection; how many agents work; how many things need you; how much of the plan is used;
+// tokens spent; the machine's load; the notifications not cleared yet. Each is a word and a number, without an icon or a
+// bar that says the same. The machine is named only while it does not answer. In the middle is git, of the conversation in
+// view: here it stays on screen also while a studio covers the chat. That conversation's model and context sit by its
+// message box. A count shows only while there is something to count.
 import type { Workspace } from "@workstation/protocol";
-import { cn, Hint, Spinner, StatusDot, StatusIcon } from "@workstation/ui";
-import { KeyRoundIcon, ShieldAlertIcon } from "lucide-react";
+import { cn, Hint, Spinner, StatusDot } from "@workstation/ui";
 import { type ReactNode, useRef } from "react";
 import { STATUS as CONNECTION } from "@/components/status.ts";
 import { UnfencedHelp, useUnfenced } from "@/components/Unfenced.tsx";
@@ -16,13 +17,12 @@ import {
   useUpdate,
   useUpdateCheck,
 } from "@/features/settings/preferences/system/use-update.tsx";
+import { LEVEL_TEXT, levelOf } from "@/lib/level.ts";
 import { runState } from "@/state/conversations/run-state.ts";
 import type { Status } from "@/state/core/connection.ts";
 import {
-  CPU_BUSY,
   compactTokens,
   fullest,
-  gigabytes,
   useMachine,
   useOtherSubscriptions,
   useSwitchAt,
@@ -32,7 +32,7 @@ import { useSignIns } from "@/state/core/sign-ins.ts";
 import { useShell } from "@/state/window/shell.ts";
 import { ClaudeMenu } from "./ClaudeMenu.tsx";
 import { GitGroup } from "./GitGroup.tsx";
-import { MachinePopup } from "./MachinePopup.tsx";
+import { MachineReadout } from "./MachineReadout.tsx";
 import { useMiddle } from "./middle.ts";
 import { Notices } from "./Notices.tsx";
 import { PopupHeader, Readout, SEGMENT } from "./Readout.tsx";
@@ -53,7 +53,7 @@ export function StatusBar({
   const left = useRef<HTMLDivElement>(null);
   const right = useRef<HTMLDivElement>(null);
   const room = useMiddle(left, right);
-  const machine = useMachine();
+  const hostname = useMachine((machine) => machine.hostname);
   const days = useUsageDays();
   // Only what is nearly used up or out; the rest is on the Usage page.
   const switchAt = useSwitchAt();
@@ -81,9 +81,9 @@ export function StatusBar({
       // The same solid surface as the rail, so the two frame the page together.
       // It never widens the page: on a narrow screen it clips what does not fit, and the machine's load, the least
       // urgent fact, is left to the Activity screen.
-      className="relative flex h-7 min-w-0 shrink-0 items-center justify-between overflow-hidden bg-sidebar px-2 text-xs text-muted-foreground"
+      className="relative flex h-9 min-w-0 shrink-0 items-center justify-between overflow-hidden bg-sidebar px-3 text-[12.5px] text-muted-foreground"
     >
-      <div ref={left} className="flex shrink-0 items-center gap-0.5">
+      <div ref={left} className="flex shrink-0 items-center gap-2">
         {/* Core is away for a moment during an update, which has its own entry. */}
         {status === "live" ||
         (updates.running && status !== "signed-out") ? null : (
@@ -93,7 +93,7 @@ export function StatusBar({
               pulse={CONNECTION[status].pulse === true}
             />
             <span className="text-foreground">
-              {machine?.hostname ?? "This computer"}
+              {hostname ?? "This computer"}
             </span>
             {CONNECTION[status].label}
           </span>
@@ -101,7 +101,7 @@ export function StatusBar({
         {unfenced === undefined ? null : (
           <Readout
             title="Agents run without protection"
-            className="text-warning"
+            className="text-level-1 hover:text-level-1"
             onClick={() => shell.openPreferences("system")}
             popup={() => (
               <div className="flex flex-col gap-2">
@@ -110,14 +110,12 @@ export function StatusBar({
               </div>
             )}
           >
-            <ShieldAlertIcon className="size-3" />
             No protection
           </Readout>
         )}
-        <ClaudeMenu />
         {running.length === 0 ? null : (
           <Readout
-            title="Running"
+            title="Working"
             onClick={() => shell.selectActivity("activity")}
             popup={(close) => (
               <RunningPopup
@@ -130,15 +128,14 @@ export function StatusBar({
               />
             )}
           >
-            <StatusIcon status="working" dot />
-            {running.length} running
+            {running.length} working
           </Readout>
         )}
         {/* Home names them itself, under its message box. */}
         {needsYou.length === 0 || shell.activity === "home" ? null : (
           <Readout
             title="Needs you"
-            className="text-foreground"
+            className="text-info hover:text-info data-popup-open:text-info"
             onClick={() => shell.selectActivity("inbox")}
             popup={(close) => (
               <NeedsYouPopup
@@ -150,17 +147,15 @@ export function StatusBar({
               />
             )}
           >
-            <StatusIcon status="waiting" dot />
             {needsYou.length} need{needsYou.length === 1 ? "s" : ""} you
           </Readout>
         )}
         {signIns.length === 0 ? null : (
           <Segment
-            className="text-warning"
+            className="text-info hover:text-info"
             hint={signIns.map((one) => shortClient(one)).join(", ")}
             onClick={() => shell.openPreferences("connect")}
           >
-            <KeyRoundIcon className="size-3" />
             {signIns.length === 1
               ? "New sign-in"
               : `${signIns.length} new sign-ins`}
@@ -173,7 +168,6 @@ export function StatusBar({
               if (first !== undefined) onOpen?.(first.id);
             }}
           >
-            <StatusIcon status="parked" dot />
             {parked.length} parked
           </Segment>
         )}
@@ -201,8 +195,9 @@ export function StatusBar({
         ) : null}
       </div>
       <GitGroup room={room} />
-      <div ref={right} className="flex shrink-0 items-center gap-0.5">
+      <div ref={right} className="flex shrink-0 items-center gap-2">
         {newer.dialog}
+        <ClaudeMenu />
         {tight.map((item) => (
           <Segment
             key={item.provider}
@@ -211,13 +206,14 @@ export function StatusBar({
                 ? undefined
                 : `Work goes to ${item.standIn}`
             }
-            className="text-warning"
             onClick={() => shell.selectActivity("usage")}
           >
-            {item.name}{" "}
-            {item.out === undefined
-              ? `${Math.min(100, Math.round(fullest(item) ?? 0))}% used`
-              : "at its limit"}
+            {item.name}
+            <span className={LEVEL_TEXT[levelOf(fullest(item) ?? 0)]}>
+              {item.out === undefined
+                ? `${Math.min(100, Math.round(fullest(item) ?? 0))}%`
+                : "at its limit"}
+            </span>
           </Segment>
         ))}
         {days === undefined ? null : (
@@ -227,24 +223,10 @@ export function StatusBar({
             onClick={() => shell.selectActivity("usage")}
             popup={() => <TokensPopup days={days} />}
           >
-            {compactTokens(days.at(-1)?.tokens ?? 0)} today
+            {compactTokens(days.at(-1)?.tokens ?? 0)} tokens today
           </Readout>
         )}
-        {machine === undefined ? null : (
-          <Readout
-            title="Machine load"
-            align="end"
-            className="max-sm:hidden"
-            onClick={() => shell.selectActivity("activity")}
-            popup={() => <MachinePopup machine={machine} />}
-          >
-            <span className={cn(machine.cpu >= CPU_BUSY && "text-warning")}>
-              CPU {machine.cpu}%
-            </span>
-            <span className="text-muted-foreground/50">·</span>
-            RAM {gigabytes(machine.memoryUsed)}
-          </Readout>
-        )}
+        <MachineReadout />
         <Notices update={update} newer={newer} onOpen={onOpen} />
       </div>
     </footer>

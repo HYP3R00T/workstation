@@ -12,11 +12,11 @@ import { useSyncExternalStore } from "react";
 import { read as fetchJson } from "@/lib/api.ts";
 import { createStore } from "@/lib/store.ts";
 import { usePreferences } from "@/state/settings/preferences.tsx";
+import { takeLoad } from "./load-readings.ts";
 
-/** The CPU use from which the bar and its pop-up turn to the warning colour. */
-export const CPU_BUSY = 85;
+type Plain = string | number | boolean | undefined;
 
-function polled<T>(url: string, every: number) {
+function polled<T>(url: string, every: number, onRead?: (value: T) => void) {
   let value: T | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
   const listeners = new Set<() => void>();
@@ -25,6 +25,7 @@ function polled<T>(url: string, every: number) {
     const next = await fetchJson<T>(url);
     if (next === undefined) return;
     value = next;
+    onRead?.(next);
     for (const listener of listeners) listener();
   };
   const onVisible = () => {
@@ -45,12 +46,17 @@ function polled<T>(url: string, every: number) {
       }
     };
   };
-  return Object.assign(() => useSyncExternalStore(subscribe, () => value), {
-    read,
-  });
+  return { read, subscribe, value: () => value };
 }
 
-const machine = polled<MachineLoad>("/api/machine", 5000);
+type Polled<T> = ReturnType<typeof polled<T>>;
+
+/** All of it. */
+const useAll = <T>({ subscribe, value }: Polled<T>): T | undefined =>
+  useSyncExternalStore(subscribe, value);
+
+/** As often as Core looks, for the line in the status bar. */
+const machine = polled<MachineLoad>("/api/machine", 1000, takeLoad);
 const month = polled<{ days: UsageDay[] }>("/api/usage/days?count=30", 60_000);
 
 const subscriptions = polled<{ subscriptions: SubscriptionUsage[] }>(
@@ -61,15 +67,24 @@ const subscriptions = polled<{ subscriptions: SubscriptionUsage[] }>(
 const spending = polled<SpendingState>("/api/usage/spending", 30_000);
 
 /** What paid keys cost today and this month, and the limits on it. */
-export const useSpending = (): SpendingState | undefined => spending();
+export const useSpending = (): SpendingState | undefined => useAll(spending);
 
-export function useMachine(): MachineLoad | undefined {
-  return machine();
+/** One fact about the computer. It is asked every second, so a part of the page takes only what it shows. */
+export function useMachine<Fact extends Plain>(
+  pick: (machine: MachineLoad) => Fact,
+): Fact | undefined {
+  return useSyncExternalStore(machine.subscribe, () => {
+    const value = machine.value();
+    return value === undefined ? undefined : pick(value);
+  });
 }
 
-/** "11.2G": bytes as gigabytes. */
+/** All that is known of the computer, drawn again every second. */
+export const useWholeMachine = (): MachineLoad | undefined => useAll(machine);
+
+/** "11.2 GB": bytes as gigabytes. */
 export function gigabytes(bytes: number): string {
-  return `${(bytes / 1024 ** 3).toFixed(1)}G`;
+  return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
 }
 
 const tokens = new Intl.NumberFormat(undefined, {
@@ -87,7 +102,7 @@ export function memoryText(used: number, total: number): string {
 
 /** The last thirty days' spend, today last, read from Core each minute. */
 export function useUsageDays(): UsageDay[] | undefined {
-  return month()?.days;
+  return useAll(month)?.days;
 }
 
 /** Reads the days again now, for a page that shows them beside numbers it has just read. */
@@ -97,7 +112,7 @@ const NONE: SubscriptionUsage[] = [];
 
 /** What each signed-in subscription has used, read from Core each minute: another list after each read. */
 export function useSubscriptions(): SubscriptionUsage[] {
-  return subscriptions()?.subscriptions ?? NONE;
+  return useAll(subscriptions)?.subscriptions ?? NONE;
 }
 
 /** Those but Claude's, whose accounts have their own place in the status bar. */

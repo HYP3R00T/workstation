@@ -12,13 +12,14 @@ import { type ReactNode, useRef, useState } from "react";
 
 /** The look of everything in the bar that can be clicked. */
 export const SEGMENT =
-  "flex h-6 shrink-0 items-center gap-1.5 rounded-md px-1.5 tabular-nums outline-none hover:bg-foreground/8 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-foreground/8 data-popup-open:text-foreground";
+  "flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2 tabular-nums outline-none hover:bg-foreground/8 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-foreground/8 data-popup-open:text-foreground";
 
 export function Readout({
   title,
   onClick,
   className,
   align = "start",
+  wide = false,
   popup,
   children,
 }: {
@@ -27,6 +28,8 @@ export function Readout({
   onClick: () => void;
   className?: string;
   align?: "start" | "end";
+  /** A pop-up with room for five minutes of a line. */
+  wide?: boolean;
   /** Drawn only while it is open. Its `close` is for a row that leaves for another screen. */
   popup: (close: () => void) => ReactNode;
   children: ReactNode;
@@ -78,7 +81,10 @@ export function Readout({
         role="dialog"
         aria-label={title}
         tabIndex={-1}
-        className="max-h-(--available-height) w-80 overflow-y-auto text-xs"
+        className={cn(
+          "max-h-(--available-height) w-80 overflow-y-auto rounded-2xl p-4 text-xs",
+          wide && "w-93 px-5 text-[13px]",
+        )}
         onKeyDown={(event) => {
           if (event.key !== "Escape") return;
           close();

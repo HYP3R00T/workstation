@@ -1,5 +1,5 @@
-// In the status bar while Claude Code is in use: the account that answers with how much of its plan is used, and a menu
-// with the limits of all. Preferences, Models & providers adds and names the accounts.
+// In the status bar while Claude Code is in use: how much is used of the plan that answers, by its limit nearest full, and
+// a menu with the accounts and the limits of all. Preferences, Models & providers adds and names the accounts.
 import {
   type ClaudeCodeStatus,
   claudeAccountName,
@@ -16,18 +16,17 @@ import {
   ErrorLine,
   Hint,
 } from "@workstation/ui";
-import { ChevronUpIcon } from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
 import { AccountPlan } from "@/components/AccountPlan.tsx";
-import { ThinBar } from "@/components/ThinBar.tsx";
 import {
   checkPlans,
   useClaudePlans,
 } from "@/features/pages/usage/ClaudePlans.tsx";
 import { resetTime, windowName } from "@/features/pages/usage/usage-text.ts";
+import { LEVEL_TEXT, levelOf } from "@/lib/level.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { useNow } from "@/lib/use-now.ts";
-import { fullest, useClaudeSwitchAt } from "@/state/core/machine.ts";
+import { fullest } from "@/state/core/machine.ts";
 import { usePreferences } from "@/state/settings/preferences.tsx";
 import { useClaudeAccount, useClaudeHere } from "@/state/settings/programs.ts";
 import { SEGMENT } from "./Readout.tsx";
@@ -48,7 +47,6 @@ export function ClaudeMenu() {
   const accounts = status?.accounts ?? [];
   const plan = plans.find(({ id }) => id === account)?.usage;
   const usedShare = plan === undefined ? undefined : fullest(plan);
-  const switchAt = useClaudeSwitchAt();
   // Another one's plan is asked only here, on a press.
   const openAccounts = (next: boolean) => {
     setOpen(next);
@@ -56,33 +54,30 @@ export function ClaudeMenu() {
   };
   const used = accounts.find(({ id }) => id === account);
   if (!inUse) return null;
+  // The only one goes without a name until it is given one.
+  const name =
+    used === undefined
+      ? "choose an account"
+      : accounts.length > 1 || used.name !== undefined
+        ? claudeAccountName(accounts, used.id)
+        : undefined;
   return (
     <Menu
-      label={
-        usedShare === undefined
-          ? "Claude account"
-          : `Claude account, ${percent(usedShare)} used`
-      }
+      label={[
+        "Claude plan",
+        name,
+        plan?.out !== undefined
+          ? "at its limit"
+          : usedShare === undefined
+            ? undefined
+            : `${percent(usedShare)} used`,
+      ]
+        .filter(Boolean)
+        .join(", ")}
       shown={
         <>
-          {/* The only one goes without a name until it is given one. */}
-          {accounts.length > 1 || used?.name !== undefined ? (
-            <span className="max-w-40 truncate max-[640px]:max-w-20">
-              {used === undefined
-                ? "Choose an account"
-                : claudeAccountName(accounts, used.id)}
-            </span>
-          ) : usedShare === undefined ? (
-            "Plan"
-          ) : null}
-          {usedShare === undefined ? null : (
-            <span className="w-12">
-              <ThinBar share={usedShare / 100} warn={usedShare >= switchAt} />
-            </span>
-          )}
-          {plan?.out === undefined ? null : (
-            <span className="text-warning">At its limit</span>
-          )}
+          Plan
+          {usedShare === undefined ? null : <Used share={usedShare} />}
         </>
       }
       open={open}
@@ -115,21 +110,33 @@ export function ClaudeMenu() {
 
 const percent = (share: number) => `${Math.min(100, Math.round(share))}%`;
 
+/** A share in the colour of its level. */
+const Used = ({ share }: { share: number }) => (
+  <span
+    className={cn(
+      "transition-colors duration-700",
+      LEVEL_TEXT[levelOf(share)] || "text-foreground",
+    )}
+  >
+    {percent(share)}
+  </span>
+);
+
 /** What is used of each window of an account's plan, and when it is full again. */
 function Limits({ usage }: { usage: SubscriptionUsage | undefined }) {
   const now = useNow(60_000);
-  const switchAt = useClaudeSwitchAt();
   const known = usage?.windows.filter(
     ({ usedPercent }) => usedPercent !== undefined,
   );
   if (known === undefined || known.length === 0) return null;
   return (
-    <span className="grid grid-cols-[auto_4rem_auto_auto] items-center gap-x-3 gap-y-1 text-muted-foreground text-xs tabular-nums">
+    <span className="grid grid-cols-[auto_auto_1fr] items-center gap-x-3 gap-y-1 text-muted-foreground text-xs tabular-nums">
       {known.map(({ hours, usedPercent = 0, resetsAt }) => (
         <Fragment key={hours}>
           <span>{windowName(hours)}</span>
-          <ThinBar share={usedPercent / 100} warn={usedPercent >= switchAt} />
-          <span className="text-right">{percent(usedPercent)}</span>
+          <span className="text-right">
+            <Used share={usedPercent} />
+          </span>
           <span className="text-right">
             {resetsAt === undefined ? "" : `resets ${resetTime(resetsAt, now)}`}
           </span>
@@ -171,17 +178,11 @@ function Menu({
       <Hint
         label={label}
         disabled={open}
-        render={
-          <DropdownMenuTrigger
-            aria-label={label}
-            className={cn(SEGMENT, "text-foreground")}
-          />
-        }
+        render={<DropdownMenuTrigger aria-label={label} className={SEGMENT} />}
       >
         {shown}
-        <ChevronUpIcon className="size-3 opacity-60" />
       </Hint>
-      <DropdownMenuContent side="top" align="start" className="w-auto max-w-96">
+      <DropdownMenuContent side="top" align="end" className="w-auto max-w-96">
         <DropdownMenuRadioGroup
           aria-label={label}
           value={value}
