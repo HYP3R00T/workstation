@@ -1,5 +1,10 @@
 // How the Activity page says numbers, times and who asked.
-import type { WorkAsker, WorkPage, WorkPeriod } from "@workstation/protocol";
+import type {
+  RecordEntry,
+  WorkAsker,
+  WorkPage,
+  WorkPeriod,
+} from "@workstation/protocol";
 
 const compact = new Intl.NumberFormat(undefined, { notation: "compact" });
 
@@ -113,4 +118,20 @@ export function curve(points: readonly (readonly [number, number])[]): string {
       return `C${at(last[0] + third)} ${at(last[1] + (slopes[i - 1] ?? 0) * third)} ${at(x - third)} ${at(y - (slopes[i] ?? 0) * third)} ${at(x)} ${at(y)}`;
     })
     .join("");
+}
+
+/**
+ * How a line of the record ended, where that is not simply done. The yes is the one that let it run, which says nothing
+ * of what it did then: a hook with the owner's yes may have refused something. One older than the record is not claimed.
+ */
+export function endOf({ kind, outcome, yes, times }: RecordEntry): string {
+  if (kind === "yes") return "you said yes";
+  if (kind === "no") return "you said no";
+  return [
+    times === undefined ? undefined : `${times} times`,
+    outcome === undefined || outcome === "done" ? undefined : outcome,
+    yes?.at === undefined ? undefined : "allowed by you",
+  ]
+    .filter(Boolean)
+    .join(", ");
 }

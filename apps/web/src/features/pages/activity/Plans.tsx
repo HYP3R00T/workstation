@@ -44,7 +44,7 @@ export function Plans() {
           accounts.map((account) => (
             <Account
               key={`${provider} ${account.id}`}
-              name={accounts.length === 1 ? name : account.name}
+              name={accounts.length === 1 ? name : `${name} · ${account.name}`}
               usage={account.usage}
               now={now}
             />

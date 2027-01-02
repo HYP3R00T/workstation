@@ -8,7 +8,7 @@ import {
   queryOf,
   showToday,
 } from "./filters.ts";
-import { comparison, curve } from "./words.ts";
+import { comparison, curve, endOf } from "./words.ts";
 
 test("a period is compared only with what is known", () => {
   assert.equal(comparison("week", 82, 100), "18% less than the 7 days before");
@@ -50,4 +50,21 @@ test("filters become Core's query, and tokens of today clear them", () => {
   choose({ by: "lead" });
   showToday();
   assert.equal(queryOf(filters.get()), "period=today");
+});
+
+test("a yes from before the record is not claimed, and one that let a hook run is no yes to what it did", () => {
+  const hook = {
+    id: 1,
+    at: 1,
+    kind: "ran",
+    who: "Hook tidy",
+    text: "",
+    outcome: "done",
+  } as const;
+  assert.equal(endOf({ ...hook, yes: {} }), "");
+  assert.equal(
+    endOf({ ...hook, times: 2, yes: { at: 1, text: "Run it" } }),
+    "2 times, allowed by you",
+  );
+  assert.equal(endOf({ ...hook, kind: "yes" }), "you said yes");
 });

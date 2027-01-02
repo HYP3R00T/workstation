@@ -3,19 +3,7 @@
 import type { RecordEntry } from "@workstation/protocol";
 import { cn } from "@workstation/ui";
 import { Fragment } from "react";
-
-/** How it ended, where that is not simply done. */
-function endOf({ kind, outcome, yes, times }: RecordEntry): string {
-  if (kind === "yes") return "you said yes";
-  if (kind === "no") return "you said no";
-  return [
-    times === undefined ? undefined : `${times} times`,
-    outcome === undefined || outcome === "done" ? undefined : outcome,
-    yes === undefined ? undefined : "you said yes",
-  ]
-    .filter(Boolean)
-    .join(", ");
-}
+import { endOf } from "./words.ts";
 
 const moment = (at: number) => new Date(at).toLocaleString();
 
@@ -51,7 +39,10 @@ export function Ran({
         <span className="truncate">
           {kind !== "ran" ? "You" : when === undefined ? (tool ?? who) : who}
         </span>
-        <span className="truncate text-foreground/85">{text}</span>
+        <span className="truncate text-foreground/85">
+          {/* A hook that had nothing to say is named by its moment. */}
+          {text === "" && when !== undefined ? tool : text}
+        </span>
         <span
           className={cn(
             "tabular-nums",
