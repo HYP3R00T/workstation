@@ -126,7 +126,7 @@ export function Chat({
     stop,
   } = conversation;
   const [problem, setProblem] = useState<string>();
-  /** Messages sent here since it opened: each clears the worker tray's finished chips. */
+  /** Messages sent here since it opened: each clears the finished workers. */
   const [sent, setSent] = useState(0);
   const report = (outcome: Promise<string | undefined>) => {
     setProblem(undefined);
@@ -470,6 +470,7 @@ export function Chat({
               <WorkerTray
                 conversationId={conversation.conversationId}
                 workspace={conversation.workspace}
+                providers={conversation.providers}
                 sent={sent}
                 {...(onOpen === undefined ? {} : { onOpen })}
               />

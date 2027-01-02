@@ -75,6 +75,33 @@ test("a conversation's workers: those it delegated to or coordinates, in their s
   );
 });
 
+test("a worker that waits has its question, also when its Lead asked it", () => {
+  const space = workspace([
+    conversation({ id: 2, workerOf: 1, busy: true, waiting: true }),
+    conversation({ id: 3, workerOf: 1 }),
+  ]);
+  const asked = (title: string, state: string, rest: object) => ({
+    title,
+    state,
+    conversationId: 1,
+    ...rest,
+  });
+  const questions = [
+    asked("Old?", "resolved", { conversationId: 2 }),
+    asked("Which one?", "pending", { conversationId: 2 }),
+    asked("How?", "pending", { worker: { conversationId: 3 } }),
+  ] as unknown as NonNullable<Workspace["questions"]>;
+  assert.deepEqual(
+    workersOf(1, { ...space, questions }, undefined).map(
+      ({ question, state }) => [state.kind, question],
+    ),
+    [
+      ["waiting", "Which one?"],
+      ["waiting", "How?"],
+    ],
+  );
+});
+
 test("subagents wait when their own task is parked on a question", () => {
   const found = workersOf(
     1,
@@ -121,7 +148,7 @@ test("subagents wait when their own task is parked on a question", () => {
   );
 });
 
-test("a background agent filed as a worker conversation gets one chip, the conversation's", () => {
+test("a background agent filed as a worker conversation gets one row, the conversation's", () => {
   const found = workersOf(
     1,
     workspace([conversation({ id: 9, title: "Worker", workerOf: 1 })]),

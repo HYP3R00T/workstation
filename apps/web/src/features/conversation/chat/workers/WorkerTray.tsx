@@ -1,25 +1,23 @@
-// The strip above the message box that shows the work this conversation handed out: the conversations it delegated
-// to, its subagents and its coding-agent runs, one chip each with the same marks as the sidebar. It appears when a
-// worker starts and has Stop all while any still runs. A finished or stopped chip stays until the owner sends the
-// next message here; a failed one stays until it is opened; × clears them all.
+// The rows above the message box that show the work this conversation handed out: the conversations it delegated to, its
+// subagents and its coding-agent runs, one row each with what it does now or what it asks. They appear when a worker
+// starts, with Stop all while any still runs. A finished or stopped one stays until the owner sends the next message
+// here; a failed one stays until it is opened; × clears them all.
 
 import type {
+  ProviderState,
   SubagentInfo,
   SubagentList,
   Workspace,
 } from "@workstation/protocol";
-import {
-  Button,
-  cn,
-  ErrorLine,
-  Hint,
-  IconButton,
-  STATUS,
-  type Status,
-  StatusIcon,
-} from "@workstation/ui";
+import { cn, ErrorLine, IconButton, STATUS } from "@workstation/ui";
 import { SquareIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { ModelLogo } from "@/features/agent/models/ProviderLogo.tsx";
+import { useDoing } from "@/features/conversation/chat/steps/use-doing.ts";
+import {
+  type Named,
+  useNamed,
+} from "@/features/conversation/chat/transcript/ModelLine.tsx";
 import {
   failureText,
   RunStateTimer,
@@ -33,11 +31,6 @@ import { showHelper } from "@/state/window/shown-answer.ts";
 import { useTools } from "@/state/window/side-tools.ts";
 import { type Worker, type WorkerState, workersOf } from "./workers.ts";
 
-/** A chip's status: a finished worker is a new result to read, in green, until the chip clears. */
-function chipStatus(state: WorkerState): Status {
-  return state.kind === "done" ? "new" : state.kind;
-}
-
 const underWay = (state: WorkerState) =>
   state.kind === "working" ||
   state.kind === "waiting" ||
@@ -47,14 +40,12 @@ const underWay = (state: WorkerState) =>
 const opens = (worker: Worker) =>
   worker.kind !== "helper" || worker.step !== undefined;
 
-function chipLabel(state: WorkerState): string {
+function stateWords(state: WorkerState): string {
   return state.kind === "failed"
     ? `Failed: ${failureText(state.reason)}`
-    : state.kind === "done"
-      ? "Done"
-      : state.kind === "queued" && state.forMemory === true
-        ? FOR_MEMORY
-        : STATUS[chipStatus(state)].label;
+    : state.kind === "queued" && state.forMemory === true
+      ? FOR_MEMORY
+      : STATUS[state.kind].label;
 }
 
 /** This conversation's subagents, read again when a live task starts or ends. */
@@ -72,12 +63,15 @@ export function useSubagents(
 export function WorkerTray({
   conversationId,
   workspace,
+  providers,
   sent,
   onOpen,
 }: {
   conversationId: number;
   workspace: Workspace | undefined;
-  /** Messages the owner sent here: a new one clears the finished and stopped chips. */
+  /** For the names of their models. */
+  providers: ProviderState | undefined;
+  /** Messages the owner sent here: a new one clears the finished and stopped rows. */
   sent: number;
   /** Opens a conversation it delegated to. */
   onOpen?: (id: number) => void;
@@ -125,6 +119,10 @@ export function WorkerTray({
   }, [sent]);
 
   const shown = all.filter((worker) => seen.has(worker.key));
+  const named = useNamed(
+    shown.flatMap(({ model }) => model ?? []),
+    providers,
+  );
   if (shown.length === 0) return null;
 
   const open = (worker: Worker) => {
@@ -134,7 +132,7 @@ export function WorkerTray({
       tools.open("activity");
       return;
     }
-    // Opened, a chip that has ended has been seen.
+    // Opened, one that has ended has been seen.
     if (!underWay(worker.state))
       setSeen(
         (current) => new Set([...current].filter((key) => key !== worker.key)),
@@ -173,55 +171,107 @@ export function WorkerTray({
   return (
     <section
       aria-label="Workers"
-      className="mx-auto flex w-full max-w-3xl items-start gap-2 px-5 pb-2"
+      className="mx-auto flex w-full max-w-[760px] shrink-0 items-start gap-1 px-2 pb-2"
     >
-      <ul className="flex min-w-0 flex-1 flex-wrap gap-1.5">
+      <ul className="max-h-[calc(5*38px)] min-w-0 flex-1 overflow-y-auto">
         {shown.map((worker) => (
           <li key={worker.key}>
-            <Hint
-              label={`${worker.title} · ${chipLabel(worker.state)}`}
-              render={
-                <button
-                  type="button"
-                  onClick={() => open(worker)}
-                  aria-disabled={!opens(worker)}
-                  className={cn(
-                    "flex h-7 max-w-56 items-center gap-1.5 rounded-full px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    opens(worker) ? "hover:brightness-125" : "cursor-default",
-                    STATUS[chipStatus(worker.state)].tint,
-                  )}
-                />
-              }
-            >
-              <StatusIcon
-                status={chipStatus(worker.state)}
-                label={chipLabel(worker.state)}
-                dot
-              />
-              <span className="min-w-0 flex-1 truncate">{worker.title}</span>
-              {worker.state.kind === "working" ? (
-                <span className="shrink-0 tabular-nums">
-                  <RunStateTimer state={worker.state} />
-                </span>
-              ) : null}
-            </Hint>
+            <WorkerRow
+              worker={worker}
+              workspace={workspace}
+              modelName={worker.model && named(worker.model)}
+              onOpen={() => open(worker)}
+            />
           </li>
         ))}
+        <ErrorLine className="px-3">{problem}</ErrorLine>
       </ul>
-      <ErrorLine className="self-center">{problem}</ErrorLine>
-      {active.length > 0 ? (
-        <Button variant="ghost" size="xs" onClick={stopAll}>
-          <SquareIcon />
-          Stop all
-        </Button>
-      ) : (
-        <IconButton
-          label="Close the workers"
-          onClick={() => setSeen(new Set())}
-        >
-          <XIcon />
-        </IconButton>
-      )}
+      <span className="flex h-[38px] items-center">
+        {active.length > 0 ? (
+          <IconButton
+            label="Stop all"
+            className="text-muted-foreground"
+            onClick={stopAll}
+          >
+            <SquareIcon />
+          </IconButton>
+        ) : (
+          <IconButton
+            label="Close the workers"
+            className="text-muted-foreground"
+            onClick={() => setSeen(new Set())}
+          >
+            <XIcon />
+          </IconButton>
+        )}
+      </span>
     </section>
+  );
+}
+
+/** One of them: its name, what it does now or asks, its model and for how long. */
+function WorkerRow({
+  worker,
+  workspace,
+  modelName,
+  onOpen,
+}: {
+  worker: Worker;
+  workspace: Workspace | undefined;
+  modelName: Named | undefined;
+  onOpen: () => void;
+}) {
+  const { state, title, since, question } = worker;
+  const working = state.kind === "working";
+  const doing = useDoing(
+    workspace,
+    working && worker.kind !== "helper" ? worker.id : undefined,
+    worker.kind === "subagent" ? "agents" : "conversations",
+  );
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-disabled={!opens(worker)}
+      className={cn(
+        "flex h-[38px] w-full items-center gap-4 rounded-[10px] px-3 text-left text-[13.5px] text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+        opens(worker) ? "hover:bg-muted/60" : "cursor-default",
+      )}
+    >
+      <span className="max-w-[45%] shrink-0 truncate font-medium text-foreground">
+        {title}
+      </span>
+      <span
+        className={cn(
+          "min-w-0 truncate",
+          working && "shimmer shimmer-duration-2600",
+          state.kind === "waiting" && "text-info",
+          state.kind === "failed" && "text-destructive",
+        )}
+      >
+        {working
+          ? (doing ?? "Working")
+          : state.kind === "waiting"
+            ? (question ?? "Needs you")
+            : stateWords(state)}
+      </span>
+      <span className="flex-1" />
+      {modelName === undefined ? null : (
+        <span className="flex shrink-0 items-center gap-1.5 max-sm:hidden">
+          <ModelLogo
+            provider={modelName.model.provider}
+            providerName={modelName.providerName}
+            modelId={modelName.model.modelId}
+            className="size-3.5"
+          />
+          {modelName.name}
+        </span>
+      )}
+      <span className="min-w-11 shrink-0 text-right tabular-nums">
+        {since === undefined || !underWay(state) ? null : (
+          <RunStateTimer state={{ kind: "working", since }} />
+        )}
+      </span>
+    </button>
   );
 }

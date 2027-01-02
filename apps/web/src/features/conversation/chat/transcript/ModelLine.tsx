@@ -68,7 +68,7 @@ export function ModelLine({ from, to }: { from: Named; to: Named }) {
 type Turns = Parameters<typeof modelChanges>[0];
 
 /** Names models as the chat shows them. */
-function useNamed(
+export function useNamed(
   models: readonly ModelRef[],
   state: ProviderState | undefined,
 ): (model: ModelRef) => Named {

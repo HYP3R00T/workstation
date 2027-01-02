@@ -9,7 +9,7 @@ import { asksBehind } from "@/state/window/tabs.ts";
 import { projectName } from "./in-project.ts";
 import { conversationMenu, MoreMenu, WithContextMenu } from "./list-menus.tsx";
 import type { Actions, Entry } from "./list-types.ts";
-import { RunStateDot, RunStateIcon, RunStateTimer } from "./RunStateMark.tsx";
+import { RunStateDot, RunStateIcon } from "./RunStateMark.tsx";
 
 /**
  * Where a project's conversations start, in pixels: exactly the project's name, so each one's first letter sits right
@@ -22,7 +22,7 @@ export const NAME_X = 36;
 export const ICON_STEP = 24;
 
 /**
- * A conversation row's status, only while there is one: a dot at the right end while it works, with how long, or waits
+ * A conversation row's status, only while there is one: a dot at the right end while it works, the words when it waits
  * on you, and an icon before the title when it failed. A row that is done has neither and a dim title, opened or not, so
  * the list stays calm.
  */
@@ -34,14 +34,9 @@ function markOf(
   const state = markState(workspace, conversation, unread);
   if (state.kind === "idle") return { quiet: true };
   if (state.kind === "failed") return { icon: <RunStateIcon state={state} /> };
-  return {
-    trailing: (
-      <>
-        <RunStateTimer state={state} />
-        <RunStateDot state={state} />
-      </>
-    ),
-  };
+  if (state.kind === "waiting")
+    return { trailing: <span className="text-info">needs you</span> };
+  return { trailing: <RunStateDot state={state} /> };
 }
 
 export function ConversationList({
@@ -235,7 +230,7 @@ export function Row({
   const body = (
     <div
       className={cn(
-        "group/row relative mx-1.5 my-0.5 flex items-center rounded-lg",
+        "group/row relative mx-1.5 my-0.5 flex items-center rounded-[9px]",
         heading ? "h-7" : "h-8",
         !heading && "hover:bg-sidebar-accent",
         (selected || menuOpen) && !heading && "bg-sidebar-accent",
