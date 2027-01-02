@@ -35,8 +35,32 @@ test("a studio is named with every program it started, beside the busiest others
   );
   assert.deepEqual(
     said?.top.map(({ name }) => name),
-    ["a", "b", "c"],
+    ["a", "b", "c", "ffmpeg"],
   );
   assert.deepEqual(said?.studios, [{ name: "Video", cpu: 20, memory: 30 }]);
-  assert.equal(said?.rest.memory, 40);
+  assert.equal(said?.rest.memory, 30);
+});
+
+test("the busiest of each measure are all there, whatever they are of the other", () => {
+  const all = (ticks: number) => [
+    ...Array.from({ length: 12 }, (_, at) => ({
+      ...program(100 + at, `cpu${at}`, ticks * (at + 1)),
+      memory: 1,
+    })),
+    ...Array.from({ length: 12 }, (_, at) => ({
+      ...program(200 + at, `memory${at}`, 0),
+      memory: 100 + at,
+    })),
+  ];
+  const { top, rest } = busiest(
+    reading(0, 0, all(0)),
+    reading(10_000, 0, all(1)),
+    2_000,
+    1_000_000,
+  );
+  const names = top.map(({ name }) => name);
+  for (let at = 4; at < 12; at++)
+    assert.ok(names.includes(`cpu${at}`) && names.includes(`memory${at}`));
+  const sum = top.reduce((memory, item) => memory + item.memory, 0);
+  assert.equal(rest.memory, 2_000 - sum);
 });

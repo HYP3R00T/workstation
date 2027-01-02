@@ -34,7 +34,7 @@ export function ActivityPage({
               This computer
             </h2>
             <div className="text-[13.5px]">
-              <MachineFacts />
+              <MachineFacts sortable />
             </div>
           </section>
         </aside>

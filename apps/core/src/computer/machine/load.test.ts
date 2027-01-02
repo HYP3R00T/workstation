@@ -102,8 +102,10 @@ test("the busiest programs come first, and the rest adds up to the machine", () 
     { name: "a", cpu: 20, memory: 20 },
     { name: "b", cpu: 0, memory: 30 },
     { name: "d", cpu: 0, memory: 2 },
+    { name: "c", cpu: 0, memory: 1 },
+    { name: "e", cpu: 0, memory: 1 },
   ]);
-  assert.deepEqual(rest, { name: "Everything else", cpu: 30, memory: 8 });
+  assert.deepEqual(rest, { name: "Everything else", cpu: 30, memory: 6 });
 });
 
 test("the machine answers with its load, and in detail without command lines", async () => {
@@ -119,7 +121,8 @@ test("the machine answers with its load, and in detail without command lines", a
     );
     assert.ok(Array.isArray(body.history));
     if (process.platform !== "linux") return;
-    assert.equal(body.programs?.top.length, 3);
+    // A busy machine has more of them than an idle one.
+    assert.ok(body.programs !== undefined && body.programs.top.length > 0);
     for (const item of [...body.programs.top, body.programs.rest])
       assert.deepEqual(Object.keys(item).sort(), ["cpu", "memory", "name"]);
   } finally {

@@ -6,7 +6,8 @@ import { basename } from "node:path";
 import type { MachineDetail, ProgramLoad } from "@workstation/protocol";
 import { type CpuTimes, cpuTimes } from "./load.ts";
 
-const TOP = 3;
+/** How many of each measure: enough for a list of them in any order. */
+const MOST = 8;
 const PAGE = 4096;
 /** Counters older than this say what a program did a while ago, not now. */
 const STALE = 15_000;
@@ -67,7 +68,7 @@ export type Process = {
 
 export type Reading = { at: number; cpu: CpuTimes; processes: Process[] };
 
-/** The programs that use the most of either, and everything else, between two readings. */
+/** The programs that use the most of each, heaviest of all first, and everything else, between two readings. */
 export function busiest(
   before: Reading,
   after: Reading,
@@ -101,7 +102,15 @@ export function busiest(
     item.cpu + (item.memory / memoryTotal) * 100;
   const all = [...programs.values()].sort((a, b) => weight(b) - weight(a));
   const own = all.filter((item) => studios.has(item.name));
-  const top = all.filter((item) => !studios.has(item.name)).slice(0, TOP);
+  const others = all.filter((item) => !studios.has(item.name));
+  const most = new Set(
+    [
+      weight,
+      (item: ProgramLoad) => item.cpu,
+      (item: ProgramLoad) => item.memory,
+    ].flatMap((of) => [...others].sort((a, b) => of(b) - of(a)).slice(0, MOST)),
+  );
+  const top = others.filter((item) => most.has(item));
   const busy = ((total - (after.cpu.idle - before.cpu.idle)) / total) * 100;
   const left = (whole: number, of: (item: ProgramLoad) => number) =>
     Math.max(

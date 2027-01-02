@@ -1,23 +1,26 @@
 // The computer's load in full, for the status bar's pop-up and the Activity page: CPU and memory over the last five
 // minutes, the disk, and what uses the most. Core lists programs only while this is open.
-import type {
-  LoadSample,
-  MachineDetail,
-  ProgramLoad,
-} from "@workstation/protocol";
+import type { LoadSample, MachineDetail } from "@workstation/protocol";
 import { cn } from "@workstation/ui";
+import { ArrowDownIcon } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { LEVEL_TEXT, type Level, levelOf } from "@/lib/level.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { addReadings } from "@/state/core/load-readings.ts";
 import { gigabytes, memoryText, useMachine } from "@/state/core/machine.ts";
 import { LoadLine } from "./LoadLine.tsx";
+import { listed, type Measure, sortBy, sortedBy } from "./programs.ts";
 
 /** The disk in whole gigabytes: "188 of 512 GB free". */
 const freeText = (used: number, total: number) =>
   `${Math.round((total - used) / 1024 ** 3)} of ${Math.round(total / 1024 ** 3)} GB free`;
 
-export function MachineFacts() {
+/** In the pop-up: the three that weigh most. */
+const FEW = 3;
+/** On the page, where the list can be sorted. */
+const MANY = 8;
+
+export function MachineFacts({ sortable = false }: { sortable?: boolean }) {
   const memoryTotal = useMachine((machine) => machine.memoryTotal);
   const diskUsed = useMachine((machine) => machine.diskUsed);
   const diskTotal = useMachine((machine) => machine.diskTotal);
@@ -66,13 +69,7 @@ export function MachineFacts() {
         </Line>
       )}
       {detail?.programs === undefined ? null : (
-        <Programs
-          list={[
-            ...detail.programs.top,
-            ...detail.programs.studios,
-            detail.programs.rest,
-          ]}
-        />
+        <Programs programs={detail.programs} sortable={sortable} />
       )}
     </div>
   );
@@ -153,21 +150,59 @@ const size = (bytes: number) =>
     ? `${(bytes / 1024 ** 3).toFixed(1)} GB`
     : `${Math.round(bytes / 1024 ** 2)} MB`;
 
-function Programs({ list }: { list: readonly ProgramLoad[] }) {
+const COLUMNS: { measure: Measure; label: string; className: string }[] = [
+  { measure: "cpu", label: "CPU", className: "w-14" },
+  { measure: "memory", label: "RAM", className: "w-18" },
+];
+
+function Programs({
+  programs,
+  sortable,
+}: {
+  programs: NonNullable<MachineDetail["programs"]>;
+  sortable: boolean;
+}) {
+  const chosen = sortedBy.use();
+  const by = sortable ? chosen : undefined;
+  const { list, rest } = listed(programs, sortable ? MANY : FEW, by);
   return (
     <table className="w-full tabular-nums">
       <thead className="text-muted-foreground">
         <tr>
           <th className="pb-1 text-left font-normal">Using the most</th>
-          <th className="w-12 pb-1 text-right font-normal">CPU</th>
-          <th className="w-18 pb-1 text-right font-normal">RAM</th>
+          {COLUMNS.map(({ measure, label, className }) => (
+            <th
+              key={measure}
+              aria-sort={by === measure ? "descending" : undefined}
+              className={cn("pb-1 text-right font-normal", className)}
+            >
+              {sortable ? (
+                <button
+                  type="button"
+                  aria-label={`Sort by ${label}`}
+                  onClick={() => sortBy(measure)}
+                  className={cn(
+                    "-mr-1.5 inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+                    by === measure && "font-medium text-foreground",
+                  )}
+                >
+                  {by === measure ? (
+                    <ArrowDownIcon aria-hidden className="size-3" />
+                  ) : null}
+                  {label}
+                </button>
+              ) : (
+                label
+              )}
+            </th>
+          ))}
         </tr>
       </thead>
       <tbody>
-        {list.map((item, index) => (
+        {[...list, rest].map((item) => (
           <tr
-            key={item.name}
-            className={cn(index === list.length - 1 && "text-muted-foreground")}
+            key={item === rest ? "" : item.name}
+            className={cn(item === rest && "text-muted-foreground")}
           >
             <td className="max-w-0 truncate py-0.5">{item.name}</td>
             <td className="py-0.5 text-right">{Math.round(item.cpu)}%</td>

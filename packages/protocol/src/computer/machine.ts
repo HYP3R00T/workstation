@@ -52,9 +52,10 @@ export const MachineDetail = z.object({
       short: z.boolean(),
     })
     .optional(),
-  /** The busiest programs, then `rest`; absent where this system does not say. */
+  /** What uses the most, and `rest` for all others; absent where this system does not say. */
   programs: z
     .object({
+      /** The busiest by each measure together, so that the page can put them in the order of any. */
       top: z.array(ProgramLoad),
       /** Each studio that runs, with the programs it started. */
       studios: z.array(ProgramLoad),

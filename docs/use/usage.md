@@ -20,7 +20,7 @@ Work that still runs is added when it ends. The status bar counts it at once, so
 
 ## Plans and this computer
 
-At the right is how much of each plan is used and when it starts over, as the provider reports it, and what your computer is doing. If you use a paid key, its dollars are there too. They come from the list prices of the providers, and a model without a known price counts as nothing.
+At the right is how much of each plan is used and when it starts over, as the provider reports it, and what your computer is doing. Press **CPU** or **RAM** over the list of programs to put the ones that use the most of it first. If you use a paid key, its dollars are there too. They come from the list prices of the providers, and a model without a known price counts as nothing.
 
 ## Set a limit
 
