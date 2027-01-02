@@ -1,6 +1,6 @@
 {
   "name": "@workstation/desktop",
-  "version": "0.2.0-dev.20",
+  "version": "0.2.0-dev.21",
   "private": true,
   "description": "The desktop app: a window on the page Core serves",
   "license": "MIT",

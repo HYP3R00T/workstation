@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.2.0-dev.21
+
+### Minor Changes
+
+- b7d0d4b: Each conversation and project can run on Claude Code or on pi: pick any model, all are in one list, and it decides. The switch for everything is gone. What you have keeps the model it ran on.
+- 0b99b5e: Your hooks also run in conversations on Claude Code, at the same moments as on pi.
+- 47bb094: A line in the chat shows where another model took over, and which one answered before. It is there as soon as you pick one.
+- 855c000: Helpers work the same on Claude Code as on pi: each has a conversation you can open, can use your tools, connections and any model, and keeps to your limits on number, time and tokens. A helper on pi now also has the secrets of its project.
+- 845433f: When you pick a model that would leave a conversation without something it uses, such as your Claude account's Gmail, you are told first, and so is the agent. A tool or model that an agent's file names and that is not there shows in words at the top of its conversation.
+- 2280fcf: A long conversation that goes from Claude Code to a model of a provider goes on from a short account of what was said, instead of being sent whole.
+
+### Patch Changes
+
+- 49d5a30: When a conversation goes on in a new session, what it is told of the time before is no longer shortened where there is room for all of it.
+- 3779682: After a summary on pi and other providers' models, an agent still has the skills it was following, knows which files it worked on, and knows what it left running.
+- 37419b4: After a summary on Claude Code, by `/compact` or by itself, the skills in use, the files worked on and what still runs are there again, as they already were with other models. A command that a `/compact` ends is no longer lost without a word.
+- 1d6cc4d: A new conversation in a project that has its own model shows that model in the message box before you send, and a model you pick there is the one that answers. Changing the model keeps the thinking level you saw.
+- ea355d8: A provider's models show once Workstation is back from a restart, and no longer look like an empty list.
+- 1edcde8: When an agent asks for several steps at once, those that change something run one after another in the order it gave, so a command no longer runs before the edit it was meant for. Reading files and starting agents still go side by side.
+- be2af9e: On pi and other providers' models, a changed note or status is sent by itself, and no longer all the instructions with it. So a long conversation reads less again at each message.
+- bfe53e8: An opened helper shows its task as the title, no longer a line of code in front of it.
+- 7afd7bc: An agent that reads or changes a file in a subfolder now also gets the instructions in the AGENTS.md files on the way there, with Claude Code and with pi.
+- 8f9df6d: When another program goes on with a conversation, what was said before reaches it once and with who said it. Nothing quoted there, such as a web page, can pass for a message or a yes of yours.
+- 436c203: `/compact` works right after you go back to Claude Code in a long conversation. It said that there was too little to summarize. A line in the chat now tells you that the agent goes on from a shorter account. A summary of a single long message now makes room on Claude Code, too.
+
 ## 0.2.0-dev.20
 
 ### Minor Changes
