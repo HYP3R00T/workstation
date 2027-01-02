@@ -1,6 +1,6 @@
 // The models to choose from: only those the owner added under Agents & Providers, in their order, plus the built-in
 // stub, as Console does: connecting a provider adds none of its models here.
-import type { ProviderState } from "@workstation/protocol";
+import { baseProvider, type ProviderState } from "@workstation/protocol";
 
 export type Choice = {
   provider: string;
@@ -71,4 +71,28 @@ export function pickerChoices(
     });
   }
   return choices;
+}
+
+/**
+ * Choices under their provider, in the owner's order. A provider's accounts are one: a model picked for several of them is
+ * listed once, for the first.
+ */
+export function grouped(
+  choices: readonly Choice[],
+  providers: readonly { id: string; name: string }[],
+): { id: string; provider: string; choices: Choice[] }[] {
+  const groups: { id: string; provider: string; choices: Choice[] }[] = [];
+  for (const choice of choices) {
+    const id = baseProvider(choice.provider);
+    let group = groups.find((item) => item.id === id);
+    if (group === undefined) {
+      const { name = choice.providerName } =
+        providers.find((item) => item.id === id) ?? {};
+      group = { id, provider: name, choices: [] };
+      groups.push(group);
+    }
+    if (!group.choices.some(({ modelId }) => modelId === choice.modelId))
+      group.choices.push(choice);
+  }
+  return groups;
 }

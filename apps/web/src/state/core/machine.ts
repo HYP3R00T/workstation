@@ -115,13 +115,6 @@ export function useSubscriptions(): SubscriptionUsage[] {
   return useAll(subscriptions)?.subscriptions ?? NONE;
 }
 
-/** Those but Claude's, whose accounts have their own place in the status bar. */
-export function useOtherSubscriptions(): SubscriptionUsage[] {
-  return useSubscriptions().filter(
-    ({ provider }) => provider !== "claude-code",
-  );
-}
-
 /** Reads them again now, once something changed what they say. */
 export const readSubscriptions = subscriptions.read;
 

@@ -61,6 +61,12 @@ test("news of a nearly full account says what is used and who answers next", () 
     title: "Client A: 91% of its 5 hours used",
     text: "Client B answers from the next message on.",
   });
+  // A conversation with the account by choice has not moved, also at the limit.
+  for (const out of [false, true])
+    assert.equal(
+      planNewsText({ ...news, out, next: "Client B", chosen: true }, now).text,
+      "Client B answers from the next message on, except where you chose Client A.",
+    );
   assert.equal(planNewsText(news, now).text, "It stays in use.");
   assert.equal(
     planNewsText({ ...news, others: 0 }, now).text,

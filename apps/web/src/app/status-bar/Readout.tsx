@@ -28,7 +28,7 @@ export function Readout({
   onClick: () => void;
   className?: string;
   align?: "start" | "end";
-  /** A pop-up with room for five minutes of a line. */
+  /** A pop-up with room for five minutes of a line, or a table. */
   wide?: boolean;
   /** Drawn only while it is open. Its `close` is for a row that leaves for another screen. */
   popup: (close: () => void) => ReactNode;

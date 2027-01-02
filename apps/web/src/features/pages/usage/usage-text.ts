@@ -57,7 +57,16 @@ export function limitText(
 
 /** What the owner is told when the Claude account in use is nearly full or at its limit. */
 export function planNewsText(
-  { account, out, hours, usedPercent, resetsAt, next, others }: PlanNews,
+  {
+    account,
+    out,
+    hours,
+    usedPercent,
+    resetsAt,
+    next,
+    chosen = false,
+    others,
+  }: PlanNews,
   now: number,
 ): { title: string; text: string } {
   const window = hours === undefined ? "plan" : windowName(hours);
@@ -72,9 +81,11 @@ export function planNewsText(
         : `${account}: ${Math.round(usedPercent)}% of its ${window} used`,
     text:
       next !== undefined
-        ? out
-          ? `Retry the stopped answer: ${next} goes on with it.${resets}`
-          : `${next} answers from the next message on.${resets}`
+        ? chosen
+          ? `${next} answers from the next message on, except where you chose ${account}.${resets}`
+          : out
+            ? `Retry the stopped answer: ${next} goes on with it.${resets}`
+            : `${next} answers from the next message on.${resets}`
         : `${others > 0 ? "It stays in use." : "Agents stop at the limit."}${resets}`,
   };
 }

@@ -1,5 +1,5 @@
 // Preferences › Models & providers › Claude Code: the Claude accounts agents can answer with, one row each, with a dot on
-// the one that does. The status bar switches between them. Each is signed in to by Claude Code itself, in the terminal
+// the one in use. The model menu switches between them. Each is signed in to by Claude Code itself, in the terminal
 // panel; Workstation only starts that.
 import {
   type ClaudeCodeAccount,
@@ -83,7 +83,7 @@ export function ClaudeAccounts({
       <SettingsRow
         label={accounts.length > 1 ? "Claude accounts" : "Claude account"}
         data-setting="claudeCode.account"
-        info="Add another account of yours, such as one for work, and switch between them in the status bar. Claude Code signs in and keeps the sign-in; Workstation never sees it. Conversations go on when you switch."
+        info="Add another account of yours, such as one for work, and switch between them in the model menu. Claude Code signs in and keeps the sign-in; Workstation never sees it. Conversations go on when you switch."
         hint={<ErrorLine>{error}</ErrorLine>}
       >
         <IconButton

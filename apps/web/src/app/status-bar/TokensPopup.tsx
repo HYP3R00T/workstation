@@ -1,21 +1,18 @@
-// The pop-up of today's tokens: today against an ordinary day, the last seven days, which models, and how much of
-// each subscription is used.
+// The pop-up of today's tokens: today against an ordinary day, the last seven days, and which models.
 import type { UsageDay } from "@workstation/protocol";
 import { cn } from "@workstation/ui";
 import { useState } from "react";
 import { ThinBar } from "@/components/ThinBar.tsx";
 import { useModelNames } from "@/features/agent/models/model-names.ts";
-import { SubscriptionShare } from "@/features/pages/usage/SubscriptionShare.tsx";
 import {
   againstAverage,
   averageBefore,
 } from "@/features/pages/usage/usage-text.ts";
-import { compactTokens, useOtherSubscriptions } from "@/state/core/machine.ts";
+import { compactTokens } from "@/state/core/machine.ts";
 
 const MODELS = 4;
 
 export function TokensPopup({ days }: { days: readonly UsageDay[] }) {
-  const subscriptions = useOtherSubscriptions();
   const today = days.at(-1);
   const average = averageBefore(days);
   return (
@@ -32,9 +29,6 @@ export function TokensPopup({ days }: { days: readonly UsageDay[] }) {
       </div>
       <Week days={days.slice(-7)} average={average} />
       <Models day={today} />
-      {subscriptions.map((item) => (
-        <SubscriptionShare key={item.provider} item={item} />
-      ))}
     </div>
   );
 }

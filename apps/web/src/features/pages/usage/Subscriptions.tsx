@@ -4,8 +4,9 @@
 import { Section, SettingsGroup } from "@workstation/ui";
 import { useEffect } from "react";
 import { readSubscriptions, useSubscriptions } from "@/state/core/machine.ts";
+import { useClaudePlans } from "@/state/core/plans.ts";
 import { useClaudeHere } from "@/state/settings/programs.ts";
-import { ClaudePlans, useClaudePlans } from "./ClaudePlans.tsx";
+import { ClaudePlans } from "./ClaudePlans.tsx";
 import { SubscriptionShare } from "./SubscriptionShare.tsx";
 
 export function Subscriptions() {

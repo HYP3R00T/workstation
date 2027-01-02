@@ -1,6 +1,6 @@
 // The status bar, on every screen: facts about the machine, left to right, and each opens the screen that explains it.
 // On the left what works here, agents and systems, in the middle what is on screen, on the right what is measured.
-// Whether agents run without protection; how many agents work; how many things need you; how much of the plan is used;
+// Whether agents run without protection; how many agents work; how many things need you; how much is used of every plan, whichever is in use;
 // tokens spent; the machine's load; the notifications not cleared yet. Each is a word and a number, without an icon or a
 // bar that says the same. The machine is named only while it does not answer. In the middle is git, of the conversation in
 // view: here it stays on screen also while a studio covers the chat. That conversation's model and context sit by its
@@ -17,24 +17,20 @@ import {
   useUpdate,
   useUpdateCheck,
 } from "@/features/settings/preferences/system/use-update.tsx";
-import { LEVEL_TEXT, levelOf } from "@/lib/level.ts";
 import { runState } from "@/state/conversations/run-state.ts";
 import type { Status } from "@/state/core/connection.ts";
 import {
   compactTokens,
-  fullest,
   useMachine,
-  useOtherSubscriptions,
-  useSwitchAt,
   useUsageDays,
 } from "@/state/core/machine.ts";
 import { useSignIns } from "@/state/core/sign-ins.ts";
 import { useShell } from "@/state/window/shell.ts";
-import { ClaudeMenu } from "./ClaudeMenu.tsx";
 import { GitGroup } from "./GitGroup.tsx";
 import { MachineReadout } from "./MachineReadout.tsx";
 import { useMiddle } from "./middle.ts";
 import { Notices } from "./Notices.tsx";
+import { Plans } from "./Plans.tsx";
 import { PopupHeader, Readout, SEGMENT } from "./Readout.tsx";
 import { TokensPopup } from "./TokensPopup.tsx";
 import { NeedsYouPopup, RunningPopup } from "./WorkPopups.tsx";
@@ -55,11 +51,6 @@ export function StatusBar({
   const room = useMiddle(left, right);
   const hostname = useMachine((machine) => machine.hostname);
   const days = useUsageDays();
-  // Only what is nearly used up or out; the rest is on the Usage page.
-  const switchAt = useSwitchAt();
-  const tight = useOtherSubscriptions().filter(
-    (item) => (fullest(item) ?? 0) >= switchAt,
-  );
   const conversations = workspace?.conversations ?? [];
   const running = conversations.filter(
     (item) =>
@@ -197,25 +188,7 @@ export function StatusBar({
       <GitGroup room={room} />
       <div ref={right} className="flex shrink-0 items-center gap-2">
         {newer.dialog}
-        <ClaudeMenu />
-        {tight.map((item) => (
-          <Segment
-            key={item.provider}
-            hint={
-              item.standIn === undefined
-                ? undefined
-                : `Work goes to ${item.standIn}`
-            }
-            onClick={() => shell.selectActivity("usage")}
-          >
-            {item.name}
-            <span className={LEVEL_TEXT[levelOf(fullest(item) ?? 0)]}>
-              {item.out === undefined
-                ? `${Math.min(100, Math.round(fullest(item) ?? 0))}%`
-                : "at its limit"}
-            </span>
-          </Segment>
-        ))}
+        <Plans />
         {days === undefined ? null : (
           <Readout
             title="Tokens"
