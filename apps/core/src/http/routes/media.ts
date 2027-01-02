@@ -23,6 +23,10 @@ export function mediaRoutes({ on, options: { media } }: Api): void {
     await media.setBuiltIn((await c.body(SetBuiltInSpeech)).on);
     return media.info();
   });
+  on("POST", "/api/media/built-in/test", async () => {
+    await media.testBuiltIn(AbortSignal.timeout(3 * 60_000));
+    return media.info();
+  });
   on("PUT", "/api/media/engines/:id", async (c, id) => {
     await media.save(id, await c.body(SaveEngine));
     return media.info();

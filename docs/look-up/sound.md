@@ -17,7 +17,7 @@ From then on, in any message box:
 2. Click it again to stop. What you said is in the box a moment later. It is never sent by itself. Enter stops it too, and Escape drops the recording.
 3. Read it, change what you like, and send it.
 
-A graphics card writes it down when that is quicker. Workstation finds the card by itself, tries it behind your first dictation, and goes on with the processor when there is none or it fails. **Preferences** says under the speech model which of the two it runs on, and **Activity** names the card.
+A graphics card writes it down when that is quicker. Workstation finds the card by itself, tries it behind your first dictation, and goes on with the processor when there is none or it fails. Under the speech model, **Runs on** says what the last dictation really ran on, how long it took, and why the card was not used if it failed. **Test** beside it finds out without you speaking; the first time a card can take half a minute. **Activity** names the card.
 
 It works the same with Claude Code and with every other model. It understands English only. Nothing you say leaves this computer, and the recording is not kept. On the processor, the model takes about 1 GB of memory while you use it, and gives it back five minutes later. **Delete**, beside the model, takes it off your computer again, and the microphone goes with it.
 

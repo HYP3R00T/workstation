@@ -257,6 +257,16 @@ export class Media {
     await speech.set(on);
   }
 
+  /** Tries the built-in speech to text without anyone speaking. */
+  async testBuiltIn(signal: AbortSignal): Promise<void> {
+    const { speech } = this.#options;
+    if (speech?.engine() === undefined)
+      throw new WorkspaceError(409, "The speech model is not there.");
+    await speech.test(signal).catch((error: unknown) => {
+      throw new WorkspaceError(502, `The test failed: ${why(error)}`);
+    });
+  }
+
   /** What a studio brings, in place of what it brought before; nothing once it is off. */
   bring(studio: string, engines: readonly Engine[]): void {
     if (engines.length === 0) this.#brought.delete(studio);

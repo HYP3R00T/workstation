@@ -35,7 +35,7 @@ process.on("message", (ask) => {
   if ("noise" in ask)
     return setTimeout(() => process.send({ n: ask.n, text: "" }), Number(card ?? 60));
   if (card && ask.samples.byteLength === 14) process.exit(1);
-  if (card) return process.send({ n: ask.n, text: "card" });
+  if (card) return process.send({ n: ask.n, text: "card", card: "A card" });
   const count = ask.samples.byteLength / 2;
   if (count === 1) process.exit(1);
   if (count === 3) return process.send({ n: ask.n, problem: "too odd" });
@@ -183,10 +183,17 @@ test("a graphics card takes over once it was quicker, and the processor when it 
     assert.match(await hear(media, 10), /^10 by/);
     await until(async () => card()?.state === "used");
     assert.equal(await hear(media, 10), "card");
+    assert.equal(media.info().builtIn?.last?.card, "A card");
     assert.match(await hear(media, 7), /^7 by/);
+    assert.equal(media.info().builtIn?.last?.card, undefined);
+    assert.match(card()?.problem ?? "", /stopped by itself/);
   }
   assert.equal(card()?.state, "failed");
   assert.match(await hear(media, 10), /^10 by/);
+  // The test gives it another chance, and waits for it.
+  await media.testBuiltIn(AbortSignal.timeout(5000));
+  assert.equal(media.info().builtIn?.last?.card, "A card");
+  assert.equal(card()?.problem, undefined);
   speech.close();
 });
 

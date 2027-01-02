@@ -55,6 +55,8 @@ export const SpeechCard = z.object({
    * the processor, or `failed`: then the processor does it.
    */
   state: z.enum(["untried", "trying", "used", "slower", "failed"]),
+  /** Why it fell last; gone once it works again. */
+  problem: z.string().optional(),
 });
 
 export type SpeechCard = z.infer<typeof SpeechCard>;
@@ -70,6 +72,10 @@ export const BuiltInSpeech = z.object({
   problem: z.string().optional(),
   /** Null where there is none that can be used; absent while it is being looked for. */
   card: SpeechCard.nullable().optional(),
+  /** The last sound it heard since Core started: how long it took, and the card it ran on, or none for the processor. */
+  last: z
+    .object({ seconds: z.number(), card: z.string().optional() })
+    .optional(),
 });
 
 export type BuiltInSpeech = z.infer<typeof BuiltInSpeech>;

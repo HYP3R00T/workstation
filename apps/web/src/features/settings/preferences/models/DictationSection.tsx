@@ -11,21 +11,14 @@ import {
 import { useState } from "react";
 import { DeclaredRows } from "@/components/settings/DeclaredRows.tsx";
 import { SpeechDownload } from "@/features/conversation/media/SpeechDownload.tsx";
-import { setBuiltInSpeech, sizeOf, useMedia } from "@/state/core/media.ts";
+import {
+  setBuiltInSpeech,
+  sizeOf,
+  testSpeech,
+  useMedia,
+} from "@/state/core/media.ts";
 import { usePreferences } from "@/state/settings/preferences.tsx";
-
-/** What writes down what is said. */
-const runsOn = (card: BuiltInSpeech["card"]): string => {
-  if (!card) return "Runs on the processor.";
-  const { name, state } = card;
-  return {
-    untried: `Tries ${name} after the first dictation.`,
-    trying: `Runs on the processor while ${name} gets ready.`,
-    used: `Runs on ${name}.`,
-    slower: `Runs on the processor, which is quicker here than ${name}.`,
-    failed: `Runs on the processor, as ${name} did not work.`,
-  }[state];
-};
+import { ranOn } from "./runs-on.ts";
 
 export function DictationSection() {
   const on = usePreferences().value("dictation.on") === true;
@@ -56,7 +49,7 @@ export function DictationSection() {
               ) : other !== undefined ? (
                 `${other} is used now`
               ) : model.on ? (
-                `Ready, ${sizeOf(model.bytes)}. ${runsOn(model.card)}`
+                `Ready, ${sizeOf(model.bytes)}`
               ) : on ? (
                 "Needed for dictation"
               ) : undefined
@@ -85,7 +78,46 @@ export function DictationSection() {
             )}
           </SettingsRow>
         )}
+        {model?.on ? <LastRun speech={model} /> : null}
       </SettingsGroup>
     </Section>
+  );
+}
+
+/** What the last dictation ran on, and a test that says it without speaking. */
+function LastRun({ speech }: { speech: BuiltInSpeech }) {
+  const [testing, setTesting] = useState(false);
+  const [problem, setProblem] = useState<string>();
+  const test = async () => {
+    setTesting(true);
+    setProblem(await testSpeech());
+    setTesting(false);
+  };
+  return (
+    <SettingsRow
+      label="Runs on"
+      indent
+      info="The graphics card is used when it is quicker than the processor. It is tried behind the first dictation, which can take half a minute once. When it fails, the processor takes over by itself. The test hears a few seconds of noise."
+      hint={
+        problem !== undefined ? (
+          <ErrorLine>{problem}</ErrorLine>
+        ) : (
+          <span role="status">
+            {testing
+              ? "Testing. The first time, a graphics card can take half a minute."
+              : ranOn(speech)}
+          </span>
+        )
+      }
+    >
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={testing}
+        onClick={() => void test()}
+      >
+        Test
+      </Button>
+    </SettingsRow>
   );
 }

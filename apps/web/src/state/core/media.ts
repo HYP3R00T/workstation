@@ -56,6 +56,15 @@ export function lookAgain(): void {
   });
 }
 
+/** Lets the speech model hear a short sound, and then says what it ran on; says why when it cannot. */
+export async function testSpeech(): Promise<string | undefined> {
+  const answer = await request<MediaInfo>("POST", "/api/media/built-in/test");
+  if (!answer.ok) return answer.problem;
+  media.set(answer.value);
+  follow();
+  return undefined;
+}
+
 /** Gets the speech model, or takes it away; says why when it cannot. */
 export async function setBuiltInSpeech(
   on: boolean,

@@ -18,13 +18,19 @@ export type Ask =
   | { n: number; noise: number }
   | { stop: number };
 export type Answer =
-  | { n: number; text: string }
+  /** `card`: the graphics card it ran on, as the library says; absent on the processor. */
+  | { n: number; text: string; card?: string }
   | { n: number; problem: string }
   | { cards: Device[] };
 
 /** The model's file, and the graphics card to run it on, or none for the processor. Without a file, it tells the cards. */
 const [path = "", card] = process.argv.slice(2);
 
+const isCard = ({ deviceType }: BackendInfo) =>
+  deviceType === "gpu" || deviceType === "igpu";
+/** Without what makers add, as in "Intel(R) UHD Graphics" and "GeForce RTX 3050 Laptop GPU". */
+const nameOf = ({ description }: BackendInfo) =>
+  description.replaceAll(/\((R|TM)\)| Laptop GPU$/g, "");
 const idOf = ({ deviceId, name }: BackendInfo) => deviceId ?? name;
 
 async function load() {
@@ -33,28 +39,33 @@ async function load() {
       ? undefined
       : (await getAvailableBackendsAsync()).find((one) => idOf(one) === card);
   if (card !== undefined && device === undefined)
-    throw new Error("The graphics card is gone.");
+    throw new Error("It was not found any more.");
   const model = await TranscribeModel.load(
     path,
     device === undefined ? { backend: "cpu" } : { device },
   );
   // More threads than these help little.
-  return model.createSession({ nThreads: Math.min(4, availableParallelism()) });
+  return {
+    session: await model.createSession({
+      nThreads: Math.min(4, availableParallelism()),
+    }),
+    ...(isCard(model.device) ? { card: nameOf(model.device) } : {}),
+  };
 }
 
 if (path === "") {
   const cards = (await getAvailableBackendsAsync())
-    .filter(({ deviceType }) => deviceType === "gpu" || deviceType === "igpu")
+    .filter(isCard)
     .map((one) => ({
       id: idOf(one),
-      name: one.description,
+      name: nameOf(one),
       own: one.deviceType === "gpu",
     }));
   process.send?.({ cards } satisfies Answer);
 }
-const session = path === "" ? undefined : load();
+const loaded = path === "" ? undefined : load();
 // Whoever asks is told.
-session?.catch(() => {});
+loaded?.catch(() => {});
 
 const waiting = new Map<number, AbortController>();
 let last: Promise<void> = Promise.resolve();
@@ -78,14 +89,18 @@ async function hear(ask: Exclude<Ask, { stop: number }>): Promise<Answer> {
   const { n } = ask;
   const signal = waiting.get(n)?.signal;
   try {
-    if (session === undefined) throw new Error("It has no model.");
+    if (loaded === undefined) throw new Error("It has no model.");
     const sound = soundOf(ask);
     signal?.throwIfAborted();
-    const { text } = await (await session).run(sound, {
+    const { session, card } = await loaded;
+    const { text } = await session.run(sound, {
       timestamps: "none",
       ...(signal === undefined ? {} : { signal }),
     });
-    return { n, text: text.trim() };
+    return {
+      ...{ n, text: text.trim() },
+      ...(card === undefined ? {} : { card }),
+    };
   } catch (error) {
     return { n, problem: error instanceof Error ? error.message : `${error}` };
   } finally {

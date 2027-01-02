@@ -3,13 +3,14 @@
 // quicker, and again whenever the card fails: a missing or broken driver is never the owner's trouble.
 import type { SpeechCard } from "@workstation/protocol";
 import type { Device } from "./speech-process.ts";
-import { findCards, SpeechWorker } from "./speech-worker.ts";
+import { findCards, type Heard, SpeechWorker } from "./speech-worker.ts";
 
 /** Seconds of sound to compare with. */
 const TRIAL = 12;
 /** Other lengths use other programs of the card. */
 const LENGTHS = [3, 25, 60];
 const TRIAL_MS = 120_000;
+const LATE = new Error("It took too long.");
 /** A card that fell this often is left alone until Core starts again. */
 const FALLS = 3;
 
@@ -18,11 +19,14 @@ export class SpeechOnCard {
   readonly #processor: SpeechWorker;
   readonly #options: { path: string; restMs: number };
   #finding: Promise<void> | undefined;
+  #trying: Promise<void> | undefined;
   /** Undefined until it was looked for, null where there is none. */
   #card: Device | null | undefined;
   #state: SpeechCard["state"] = "untried";
   #worker: SpeechWorker | undefined;
   #falls = 0;
+  /** Why it fell last, until it works again. */
+  #problem: string | undefined;
 
   constructor(
     program: string,
@@ -37,14 +41,19 @@ export class SpeechOnCard {
   /** The card as far as it is known; asking starts the search. */
   state(): SpeechCard | null | undefined {
     void this.#find();
-    return this.#card && { name: this.#card.name, state: this.#state };
+    return (
+      this.#card && {
+        ...{ name: this.#card.name, state: this.#state },
+        ...(this.#problem === undefined ? {} : { problem: this.#problem }),
+      }
+    );
   }
 
   /** What was said, or undefined when the processor has to hear it. */
   async hear(
     samples: Uint8Array,
     signal: AbortSignal,
-  ): Promise<string | undefined> {
+  ): Promise<Heard | undefined> {
     const worker = this.#worker;
     if (this.#state !== "used" || worker === undefined) return undefined;
     // A card that hangs is given up, long after it should have been done.
@@ -53,15 +62,26 @@ export class SpeechOnCard {
     );
     try {
       return await worker.ask({ samples }, AbortSignal.any([signal, late]));
-    } catch {
+    } catch (error) {
       signal.throwIfAborted();
-      this.#fell();
+      this.#fell(late.aborted ? LATE : error);
       return undefined;
     }
   }
 
-  /** Tries the card, once, while the processor goes on hearing. */
-  async tryOut(): Promise<void> {
+  /** Tries the card, once, while the processor goes on hearing. `again`: also one that was given up. */
+  tryOut({ again = false } = {}): Promise<void> {
+    if (again && this.#state === "failed") {
+      this.#falls = 0;
+      this.#state = "untried";
+    }
+    this.#trying ??= this.#tryOut().finally(() => {
+      this.#trying = undefined;
+    });
+    return this.#trying;
+  }
+
+  async #tryOut(): Promise<void> {
     await this.#find();
     if (!this.#card || this.#state !== "untried") return;
     this.#state = "trying";
@@ -70,21 +90,23 @@ export class SpeechOnCard {
       card: this.#card.id,
     });
     this.#worker = card;
+    const signal = AbortSignal.timeout(TRIAL_MS);
     try {
-      const signal = AbortSignal.timeout(TRIAL_MS);
       await card.time(TRIAL, signal);
       const onCard = await card.time(TRIAL, signal);
       if (onCard >= (await this.#processor.time(TRIAL, signal))) {
         this.#state = "slower";
+        this.#problem = undefined;
         return card.close();
       }
       for (const length of LENGTHS) await card.time(length, signal);
       // Closed meanwhile, such as with the model taken away.
       if (this.#worker !== card) return card.close();
       this.#state = "used";
+      this.#problem = undefined;
       this.#processor.closeIdle();
-    } catch {
-      if (this.#worker === card) this.#fell();
+    } catch (error) {
+      if (this.#worker === card) this.#fell(signal.aborted ? LATE : error);
       else card.close();
     }
   }
@@ -105,7 +127,8 @@ export class SpeechOnCard {
     return this.#finding;
   }
 
-  #fell(): void {
+  #fell(why: unknown): void {
+    this.#problem = why instanceof Error ? why.message : `${why}`;
     this.#worker?.close();
     this.#worker = undefined;
     this.#state = ++this.#falls < FALLS ? "untried" : "failed";

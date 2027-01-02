@@ -3,7 +3,9 @@
 import { type ChildProcess, fork } from "node:child_process";
 import type { Answer, Ask, Device } from "./speech-process.ts";
 
-type Waiting = { done: (text: string) => void; failed: (error: Error) => void };
+/** What was said, and the graphics card that it ran on; none for the processor. */
+export type Heard = { text: string; card?: string };
+type Waiting = { done: (heard: Heard) => void; failed: (error: Error) => void };
 type Work = { samples: Uint8Array } | { noise: number };
 
 const started = (program: string, args: string[]): ChildProcess => {
@@ -56,8 +58,8 @@ export class SpeechWorker {
     this.#restMs = restMs;
   }
 
-  /** What was said, or nothing for noise. */
-  async ask(work: Work, signal?: AbortSignal): Promise<string> {
+  /** What was said; of noise, nothing. */
+  async ask(work: Work, signal?: AbortSignal): Promise<Heard> {
     signal?.throwIfAborted();
     const child = this.#start();
     const n = ++this.#asked;
@@ -69,7 +71,7 @@ export class SpeechWorker {
     // While someone waits for it, Core does not end.
     if ("samples" in work) child.channel?.ref();
     try {
-      return await new Promise<string>((done, failed) => {
+      return await new Promise<Heard>((done, failed) => {
         this.#waiting.set(n, { done, failed });
         child.send({ n, ...work } satisfies Ask, (error) => {
           if (error !== null) failed(error);
@@ -111,7 +113,7 @@ export class SpeechWorker {
     child.on("message", (answer: Answer) => {
       if ("cards" in answer) return;
       const waiting = this.#waiting.get(answer.n);
-      if ("text" in answer) waiting?.done(answer.text);
+      if ("text" in answer) waiting?.done(answer);
       else waiting?.failed(new Error(answer.problem));
     });
     child.on("error", (error) => this.#ended(child, error.message));
