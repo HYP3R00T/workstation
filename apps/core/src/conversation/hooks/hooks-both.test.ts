@@ -95,9 +95,15 @@ const hooks = async (): Promise<HookInfo[]> =>
 const ran = async () =>
   (await readFile(log, "utf8")).split("\n").filter(Boolean);
 
+/**
+ * A file that hooks write, as their command names it. In one piece it would count as a file the yes covers: each run
+ * changes it, and the hook would be off at the next look at the folder.
+ */
+const unnamed = (name: string) => `${base}/"${name}"`;
+
 /** Writes a hook that counts its runs, and says yes to it. Its step is in `$call`. */
 async function add(name: string, fields: string, body: string): Promise<void> {
-  const text = `---\n${fields}\ndo: command\n---\ncall=$(cat)\necho ${name} >> ${log}\n${body}\n`;
+  const text = `---\n${fields}\ndo: command\n---\ncall=$(cat)\necho ${name} >> ${unnamed("log")}\n${body}\n`;
   const saved = await s.request("PUT", "/api/hooks", { name, text });
   assert.equal(saved.status, 200);
   const found = (await hooks()).find((item) => item.name === name);
@@ -185,9 +191,9 @@ describe.each(PROGRAMS)("on %s", (program) => {
     await add(
       "end",
       "on: turn-end",
-      `case "$call" in *second*) [ -e ${log}.once ] || { touch ${log}.once; echo Look again.; };; esac`,
+      `case "$call" in *second*) [ -e ${unnamed("once")} ] || { touch ${unnamed("once")}; echo Look again.; };; esac`,
     );
-    await rm(`${log}.once`, { force: true });
+    await rm(join(base, "once"), { force: true });
     const id = await make(program);
     const { items } = await after(id, "first");
     const written = items.flatMap((item) =>
