@@ -143,18 +143,21 @@ export class Subscriptions {
   async planOf(asked: {
     provider: string;
     id: string;
+    /** The account chosen for the work alone. */
+    account?: string | undefined;
   }): Promise<PlanUse | undefined> {
     const model = this.#options.models.getModel(asked.provider, asked.id);
-    const { out } = this.#record(asked.provider);
+    const key = this.#keyOf(asked.provider, asked.account);
+    const { out } = this.#record(key);
     const other =
       out === undefined || model === undefined
         ? undefined
         : await this.#other(model, new Set(), Number.POSITIVE_INFINITY);
-    const { name, windows } = this.#shown(other?.provider ?? asked.provider);
+    const { name, windows } = this.#shown(other?.provider ?? key);
     const [most] = windows
       .filter((window) => window.usedPercent !== undefined)
       .sort((a, b) => (b.usedPercent ?? 0) - (a.usedPercent ?? 0));
-    const provider = other?.provider ?? asked.provider;
+    const provider = other?.provider ?? key;
     if (out !== undefined && other === undefined)
       return { provider, name, usedPercent: 100, resetsAt: out.until };
     return most === undefined
@@ -216,6 +219,11 @@ export class Subscriptions {
   /** What was asked about an account outside an answer. */
   told(provider: string, account: string, used: string, windows: PlanWindow[]) {
     this.#seen(keyOf(provider, account, used), windows);
+  }
+
+  /** Counts what helpers inside a program spent, on the account they ran with. */
+  spentBy(provider: string, account: string | undefined, tokens: number): void {
+    this.spent(this.#keyOf(provider, account), tokens);
   }
 
   /** An account was signed out of: another one may come in its place. */
@@ -294,7 +302,11 @@ export class Subscriptions {
 
   /** The record of the account a response came from: another one may have been chosen since its answer began. */
   #keyFrom(provider: string, response: Response | undefined): string {
-    const account = response?.headers[ACCOUNT_HEADER];
+    return this.#keyOf(provider, response?.headers[ACCOUNT_HEADER]);
+  }
+
+  /** The record of one of a provider's accounts; of the one in use where none is named. */
+  #keyOf(provider: string, account: string | undefined): string {
     const used = this.#options.accountOf?.(provider);
     return account === undefined || used === undefined
       ? provider
@@ -346,7 +358,7 @@ export class Subscriptions {
     this.spent(key, message.usage.totalTokens);
   }
 
-  /** Counts tokens a subscription spent; those of helpers inside Claude Code are told from outside. */
+  /** Counts tokens a subscription spent. */
   spent(provider: string, totalTokens: number): void {
     if (totalTokens <= 0) return;
     const now = this.#now();

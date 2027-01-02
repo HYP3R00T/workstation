@@ -53,6 +53,13 @@ type Auth = {
   configDirectory?: string;
 };
 
+/** What an answer starts with. */
+export type Answering = {
+  command: string;
+  account: string;
+  env: Record<string, string>;
+};
+
 export type Known = {
   command: string;
   version: string;
@@ -192,6 +199,38 @@ export class ClaudeProgram {
     return found;
   }
 
+  /**
+   * What an answer starts with: the program, and the account it uses. That is `own`, the one chosen for its conversation
+   * alone, as long as somebody is signed in to it; otherwise the one in use.
+   */
+  async answering(own?: string): Promise<Answering> {
+    if (own !== undefined && own !== this.used && (await this.#signedIn(own))) {
+      const command = await this.command();
+      if (command !== undefined)
+        return {
+          command,
+          account: own,
+          env: this.#envOf(this.#accounts?.folder(own)),
+        };
+    }
+    const command = await this.needed();
+    return { command, account: this.used, env: this.env };
+  }
+
+  async #signedIn(id: string): Promise<boolean> {
+    if (!this.has(id)) return false;
+    // A sign-in may have come since.
+    if (this.#last?.auth.loggedIn === false) this.#known = undefined;
+    const known = await this.known();
+    if (known === undefined) return false;
+    const folder = this.#accounts?.folder(id);
+    const auth =
+      folder === undefined
+        ? known.auth
+        : await this.#authOf(known.command, folder);
+    return auth.loggedIn === true;
+  }
+
   /** The command, or why there is none. */
   async needed(): Promise<string> {
     const command = await this.ready();
@@ -277,18 +316,18 @@ export class ClaudeProgram {
 
   /** What the owner calls it from now on. */
   nameAccount(id: string, name: string): void {
-    if (this.#accounts === undefined || !this.#has(id))
+    if (this.#accounts === undefined || !this.has(id))
       throw new RequestError(404, "No such account.");
     this.#accounts.rename(id, name);
   }
 
-  #has(id: string): boolean {
+  has(id: string): boolean {
     return id === "" || this.#accounts?.folder(id) !== undefined;
   }
 
   /** How much of an account's plan is used, whether or not it is the one in use. */
   async planUse(id: string): ReturnType<typeof askPlan> {
-    if (!this.#has(id)) throw new RequestError(404, "No such account.");
+    if (!this.has(id)) throw new RequestError(404, "No such account.");
     const known = await this.known();
     if (known === undefined)
       throw new RequestError(409, "Claude Code was not found.");
@@ -316,7 +355,7 @@ export class ClaudeProgram {
    * too. Gives the account to go on with when it was the one in use: another one somebody is signed in to, if any.
    */
   async removeAccount(id: string): Promise<string | undefined> {
-    if (!this.#has(id)) throw new RequestError(404, "No such account.");
+    if (!this.has(id)) throw new RequestError(404, "No such account.");
     if (id === "" && IN_DEV)
       throw new RequestError(
         409,

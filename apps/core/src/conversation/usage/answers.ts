@@ -118,8 +118,8 @@ export class Answers extends HostPart {
   readonly #ran = new Map<number, Ran>();
   /** The last entry of each conversation's last answer: the next may begin within a moment. */
   readonly #seen = new Map<number, number>();
-  /** Told how many tokens helpers inside Claude Code spent. */
-  onHelpers: (tokens: number) => void = () => {};
+  /** Told how many tokens helpers inside Claude Code spent, and in which conversation. */
+  onHelpers: (tokens: number, conversation: number) => void = () => {};
 
   /** An answer is about to begin in this conversation: notes what it is told. */
   begins(stored: StoredConversation): void {
@@ -211,7 +211,7 @@ export class Answers extends HostPart {
       (sum, usage) => sum + usage.totalTokens,
       0,
     );
-    if (tokens > 0) this.onHelpers(tokens);
+    if (tokens > 0) this.onHelpers(tokens, id);
     return added;
   }
 

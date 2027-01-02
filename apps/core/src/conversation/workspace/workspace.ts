@@ -37,6 +37,7 @@ export type StoredConversation = Omit<
   | "failure"
   | "stopped"
   | "lastAnswer"
+  | "account"
   | "model"
   | "thinkingLevel"
   | "thinkingLevels"
@@ -46,6 +47,8 @@ export type StoredConversation = Omit<
   /** Its own model and thinking level, copied from the default for new conversations when it was created. */
   model?: ModelRef;
   thinkingLevel?: string;
+  /** The account the owner chose for it alone, by provider: another model's provider has its own. */
+  accounts?: Record<string, string>;
   /** Tools switched on or off for this conversation alone, over its project's and the defaults. */
   tools?: Record<string, boolean>;
   /** Skills switched on or off for this conversation alone, over its project's and the defaults. */

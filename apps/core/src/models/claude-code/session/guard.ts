@@ -81,6 +81,8 @@ type HelperStep = {
 export type ClaudeOps = {
   /** Finds out what the rest needs to know of a conversation: before anything else is asked of it. */
   knows(conversation: number): Promise<void>;
+  /** The account the owner chose for it alone; undefined where it follows the one in use. */
+  account(conversation: number): string | undefined;
   /** Whether it is a helper that is seldom told more once it has answered, so its process need not wait long. */
   passing(conversation: number): boolean;
   /** Where a conversation works, and the owner's secrets for it. */

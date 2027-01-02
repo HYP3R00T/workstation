@@ -7,6 +7,7 @@ import type { ToolCatalog } from "../../agent/tools/catalog.ts";
 import { maskSecrets } from "../../base/secrets/store.ts";
 import { shownAlone } from "../../base/shared/command-about.ts";
 import { given } from "../../base/shared/given.ts";
+import { CLAUDE_CODE } from "../../models/claude-code/models.ts";
 import type { ClaudeOps } from "../../models/claude-code/session/guard.ts";
 import { cutOffWith } from "../../models/claude-code/session/notes.ts";
 import { helperCannotAsk, madeOf } from "../hooks/hook-points.ts";
@@ -67,6 +68,7 @@ export function claudeOps(
   return {
     knows: (id) => now().places.know(id),
     passing: (id) => host()?.store.find(id) === undefined,
+    account: (id) => now().store.recordFor(id)?.accounts?.[CLAUDE_CODE],
     place: (id) => ({
       folder: folderOf(id),
       secrets: secrets?.values(host()?.store.projectIdOf(id)) ?? {},

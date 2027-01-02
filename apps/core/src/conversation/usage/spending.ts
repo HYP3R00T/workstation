@@ -164,8 +164,10 @@ export class SpendingLimits extends HostPart {
     given?: { provider: string; id: string },
   ): Promise<(Reached & { who: Who }) | undefined> {
     const { spending } = this.env;
-    const model = given ?? this.env.models.getModel(ref.provider, ref.modelId);
-    if (spending === undefined || model === undefined) return undefined;
+    const found = given ?? this.env.models.getModel(ref.provider, ref.modelId);
+    if (spending === undefined || found === undefined) return undefined;
+    const { accounts } = (id && this.store.recordFor(id)) || {};
+    const model = { ...found, account: accounts?.[ref.provider] };
     // Reading whose work it is costs more than asking the limit, so that comes second.
     const background = await spending.reached(model, "background");
     if (background === undefined) return undefined;

@@ -247,6 +247,22 @@ export class ModelChoices extends HostPart {
     });
   }
 
+  /** Chooses the account that answers in a conversation from now on; null follows the one in use again. */
+  setAccount(
+    state: WorkspaceState,
+    conversation: StoredConversation,
+    account: string | null,
+  ): void {
+    const { provider } = this.modelFor(state, conversation);
+    const { [provider]: _before, ...others } = conversation.accounts ?? {};
+    if (account !== null && !this.env.claude?.plans?.has(provider, account))
+      throw new WorkspaceError(404, "No such account.");
+    const accounts =
+      account === null ? others : { ...others, [provider]: account };
+    if (Object.keys(accounts).length === 0) delete conversation.accounts;
+    else conversation.accounts = accounts;
+  }
+
   /** Changes one conversation's thinking level, one its model supports. */
   setConversationThinking(
     id: number,

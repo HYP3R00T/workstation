@@ -53,6 +53,10 @@ export async function openAgents(
 
   const { spending, background } = conversations;
   models.planWatch.onNews = () => conversations.store.publish();
+  models.planWatch.chosen = (provider, account) =>
+    conversations.store.state.conversations.some(
+      (item) => item.archived !== true && item.accounts?.[provider] === account,
+    );
   extraModels.refusal = (conversation, model) =>
     spending.refusal(model, { conversation });
   const media = await Media.open({
