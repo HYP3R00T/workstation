@@ -39,4 +39,4 @@ An agent can make a clip when a studio brings an engine for it. The card shows w
 
 ## Cost
 
-Give an engine its price per hour of sound, or per million letters, and it counts in [Usage](../use/usage.md) and toward your limits.
+Give an engine its price per hour of sound, or per million letters, and it counts in [your usage](../use/usage.md) and toward your limits.

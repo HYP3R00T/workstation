@@ -234,7 +234,7 @@ What this leaves open: costs come from list prices, and a model without a price 
 
 ## The record
 
-Activity, Record lists every tool call of an agent: the command or the arguments, in which conversation, whose message it answers, how it ended, and the owner's yes that let it. Calls that were refused are in it too, and a call that did not come to its end keeps why ([Answers and history](answers-and-history.md)). So are the steps of helpers inside Claude Code, the runs of hooks and of widgets' commands, the starts of studios, and what the owner answered, allowed, took back or changed in Preferences and in what a project may do (`base/storage/run-record.ts`).
+Activity has every tool call of an agent, under the answer that made it: the command or the arguments, in which conversation, whose message it answers, how it ended, and the owner's yes that let it. Calls that were refused are in it too, and a call that did not come to its end keeps why ([Answers and history](answers-and-history.md)). So are the steps of helpers inside Claude Code, the runs of hooks and of widgets' commands, the starts of studios, and what the owner answered, allowed, took back or changed in Preferences and in what a project may do (`base/storage/run-record.ts`). What belongs to no answer is in the page's last row, "Outside any answer". The search and Failed go through both.
 
 - **It is only added to.** It lies among Core's own files, which the fence keeps from every program an agent starts, and nothing in Core changes a line that is written, but for counting what a widget or hook does over and over.
 - **It cannot be flooded.** It keeps 200,000 lines. Beyond that the oldest go from whoever filled it most, and never a yes.

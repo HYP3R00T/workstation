@@ -6,7 +6,7 @@ order: 11
 
 How to use it: [Checking the work](../use/changes.md). This page is about how it is made.
 
-What Core writes down so that somebody can later say whether the agents got better or worse, and what a change to their instructions did: one row for each answer, and a history of what shapes the agents. Beside them, it keeps what went wrong and what was asked, for an agent to learn from. The rows and the history are read by nothing yet but Usage, which takes the helpers' tokens from them.
+What Core writes down so that somebody can later say whether the agents got better or worse, and what a change to their instructions did: one row for each answer, and a history of what shapes the agents. Beside them, it keeps what went wrong and what was asked, for an agent to learn from. The rows are what the Activity page counts, filters and groups (`conversation/usage/work-done.ts`), and where the days get the helpers' tokens. They hold no words: titles come from the workspace, the last words from the activity log, and commands from the record. The history is read by nothing yet.
 
 Both are in Core's own folder, `~/.workstation/core/`, which no agent can reach ([Safety](safety.md)). Nothing here waits for a model or holds up an answer: all of it is done after the answer has ended, but for noting the instructions it starts with, which takes less than a millisecond.
 
@@ -48,7 +48,7 @@ What this leaves open: only what was tried is known. A tool an agent was never g
 
 Claude Code's output tells only what the conversation itself spent. Each of its helpers has a session file of its own beside the conversation's, where every answer has its numbers (`models/claude-code/helpers/helper-usage.ts`). When an answer ends, Core reads the files that grew, adds what is new to the conversation's own usage under the model that spent it, and remembers in the table `helpers` how far it got, so nothing counts twice. The same tokens count toward the subscription.
 
-Helpers count from the day a Workstation with this first ran, not before: their earlier tokens belong to days that are over. That day has `helpersFrom` in `GET /api/usage/days` when days before it were counted and a helper has spent something since. The Usage page and the Home widget say it there, so that the jump is not taken for a rise.
+Helpers count from the day a Workstation with this first ran, not before: their earlier tokens belong to days that are over. That day has `helpersFrom` in `GET /api/usage/days` when days before it were counted and a helper has spent something since. The Home widget says it there, so that the jump is not taken for a rise.
 
 ## History
 

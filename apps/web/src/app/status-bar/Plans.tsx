@@ -3,7 +3,7 @@
 import { cn } from "@workstation/ui";
 import { Fragment, useEffect } from "react";
 import { ProviderLogo } from "@/features/agent/models/ProviderLogo.tsx";
-import { resetTime, windowName } from "@/features/pages/usage/usage-text.ts";
+import { resetTime, windowName } from "@/features/pages/activity/usage-text.ts";
 import { LEVEL_TEXT, levelOf } from "@/lib/level.ts";
 import { useNow } from "@/lib/use-now.ts";
 import { fullest, useSubscriptions } from "@/state/core/machine.ts";
@@ -32,7 +32,7 @@ export function Plans() {
       align="end"
       wide
       className="gap-2.5"
-      onClick={() => shell.selectActivity("usage")}
+      onClick={() => shell.selectActivity("activity")}
       popup={() => <PlansPopup providers={providers} claude={plans} />}
     >
       Plans

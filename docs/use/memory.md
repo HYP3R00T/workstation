@@ -43,7 +43,7 @@ Chats in the **Claude** app and in **ChatGPT** are on their servers. Ask there f
 
 ## What it costs
 
-Reading your conversations for this uses a small, cheap model. Choose which in **Preferences, Models & providers**. It counts in [Usage](usage.md) and stops at a spending limit.
+Reading your conversations for this uses a small, cheap model. Choose which in **Preferences, Models & providers**. It counts in [your usage](usage.md) and stops at a spending limit.
 
 ## Tasks and parked ideas
 

@@ -368,7 +368,7 @@ function JobFields({
             <Field
               id={`${id}-price`}
               label={job.price}
-              info="Counts in Usage and toward your spending limits."
+              info="Counts in Activity and toward your spending limits."
             >
               <Input
                 id={`${id}-price`}

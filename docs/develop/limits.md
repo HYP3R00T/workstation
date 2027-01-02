@@ -65,7 +65,7 @@ Screens of studios kept loaded are the web page's own ([Studios](studios.md#quic
 
 ## When a program is ended
 
-Whoever ran it says so, once. An agent reads after its command's output that Linux ended a program for want of memory and that it should do the work in smaller parts. A studio shows it as its error and starts again by the rules for a crash, and its jobs go on from what they saved. When nobody noticed, such as with a program deep inside a build, Activity has a line. The pop-up over the status bar's load shows how much of the limit is in use.
+Whoever ran it says so, once. An agent reads after its command's output that Linux ended a program for want of memory and that it should do the work in smaller parts. A studio shows it as its error and starts again by the rules for a crash, and its jobs go on from what they saved. When nobody noticed, such as with a program deep inside a build, Activity has a line under "Outside any answer". The pop-up over the status bar's load shows how much of the limit is in use.
 
 ## How Linux holds it
 

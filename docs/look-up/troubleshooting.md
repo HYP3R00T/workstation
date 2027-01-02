@@ -42,7 +42,7 @@ Its place in **Preferences, Studios & widgets** shows the error. An agent can re
 
 ## Logs
 
-They are in `~/.workstation/logs`. Errors are also in the app, under Activity.
+They are in `~/.workstation/logs`. Errors are also in the app: open **Activity** and choose **Failed**.
 
 ## Ask
 

@@ -3,7 +3,6 @@
 import type { PreferenceTab } from "@workstation/protocol/settings";
 import type { Conversation } from "@/app/tab/talk.ts";
 import { ConversationsPanel } from "@/features/conversation/conversation-list/ConversationsPanel.tsx";
-import { ActivityList } from "@/features/pages/activity/ActivityList.tsx";
 import { InboxList } from "@/features/pages/inbox/InboxList.tsx";
 import { PreferencesNav } from "@/features/settings/preferences/PreferencesNav.tsx";
 import { GalleryNav } from "@/features/window/gallery/GalleryNav.tsx";
@@ -18,7 +17,7 @@ const ALONE: ReadonlySet<Activity> = new Set<Activity>([
   "studios",
   "artifacts",
   "schedules",
-  "usage",
+  "activity",
 ]);
 export const hasList = (activity: Activity): boolean => !ALONE.has(activity);
 
@@ -54,8 +53,6 @@ export function ListColumn({
     }
     case "inbox":
       return <InboxList workspace={workspace} onChoose={back} />;
-    case "activity":
-      return <ActivityList workspace={workspace} onChoose={back} />;
     case "gallery":
       return <GalleryNav onChoose={back} />;
     case "preferences":

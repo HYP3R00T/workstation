@@ -256,7 +256,7 @@ export const CONVERSATIONS = [
     tab: "conversations",
     title: "Tokens per task",
     description:
-      "A worker that has used this many tokens on one task is stopped, and says so to the agent that started it. Counted as in Usage, after each step.",
+      "A worker that has used this many tokens on one task is stopped, and says so to the agent that started it. Counted as in Activity, after each step.",
     place: "machine",
     scopes: ["backend", "run"],
     applies: "live",

@@ -151,7 +151,7 @@ function Rows({
         onClick={() => {
           listOpen.set(false);
           unlist([id]);
-          if (opens === "usage") shell.selectActivity("usage");
+          if (opens === "activity") shell.selectActivity("activity");
           else if (opens === "skills") shell.openPreferences("skills");
           else onOpen?.(opens.conversation);
         }}

@@ -13,10 +13,10 @@ import {
 import { RefreshCwIcon } from "lucide-react";
 import { useState } from "react";
 import { DeclaredRows } from "@/components/settings/DeclaredRows.tsx";
-import { SubscriptionShare } from "@/features/pages/usage/SubscriptionShare.tsx";
 import { useSubscriptions } from "@/state/core/machine.ts";
 import { usePreferences } from "@/state/settings/preferences.tsx";
 import { ClaudeAccounts } from "./ClaudeAccounts.tsx";
+import { SubscriptionShare } from "./SubscriptionShare.tsx";
 
 export function ClaudeCodeSection({
   status,
@@ -53,7 +53,7 @@ export function ClaudeCodeSection({
             {(status?.accounts.length ?? 0) > 1 ? (
               <DeclaredRows keys={["claudeCode.switchAt"]} />
             ) : null}
-            {/* With several accounts, the Usage page has each one's. */}
+            {/* With several accounts, Activity has each one's. */}
             {(status?.accounts.length ?? 0) > 1 ? null : <PlanShare />}
           </>
         ) : null}
@@ -113,7 +113,7 @@ function PlanShare() {
   );
   return plan === undefined ? null : (
     <div className="px-4 py-3">
-      <SubscriptionShare item={{ ...plan, name: "Your plan" }} detailed />
+      <SubscriptionShare item={{ ...plan, name: "Your plan" }} />
     </div>
   );
 }

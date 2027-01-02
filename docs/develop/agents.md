@@ -103,7 +103,7 @@ A schedule fails when it cannot start, cannot look, or its run ends with an erro
 
 ## Traces
 
-A run's trace is every model request and tool call of it, with its time, tokens and result size. It is read from the conversation's stored entries (`models/engine/trace.ts`), so nothing extra is recorded and old runs can be read too. The chart button under an answer and beside an Activity row opens it.
+A run's trace is every model request and tool call of it, with its time, tokens and result size. It is read from the conversation's stored entries (`models/engine/trace.ts`), so nothing extra is recorded and old runs can be read too. The chart button under an answer opens it.
 
 The `trace` tool gives an agent the same, with recent activity, errors, the record of what ran ([Safety](safety.md)), and what failed, was refused or was asked of the owner ([Answers and history](answers-and-history.md)). An agent sees its project's conversations, one outside every project sees itself and the workers it started, and Athena sees all.
 
@@ -164,7 +164,7 @@ Core looks at the folder before and after each tool that can change files (`writ
 
 ## Stop everything
 
-Stop everything, in Activity's header and the palette, ends every answer, worker, background command, wait and open question at once (`conversation/runs/stop-all.ts`), and goes on until nothing has run for a moment. Work handed to a project is set aside first, so nobody is woken to hear that it stopped. Schedules stay, and so does a merge under way, because half a merge is worse than a whole one.
+Stop everything, beside Now in Activity and in the palette, ends every answer, worker, background command, wait and open question at once (`conversation/runs/stop-all.ts`), and goes on until nothing has run for a moment. Work handed to a project is set aside first, so nobody is woken to hear that it stopped. Schedules stay, and so does a merge under way, because half a merge is worse than a whole one.
 
 ## Agent files
 

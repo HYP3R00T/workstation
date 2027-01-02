@@ -1,14 +1,26 @@
 ---
-title: Usage and spending limits
-description: See what your agents use, and set a point at which work waits for you.
+title: Activity and spending limits
+description: See what your agents do and use, and set a point at which work waits for you.
 order: 7
 ---
 
-## What was used
+## What is running
 
-**Usage** shows tokens and cost by day, by project and by model. On Claude Code it shows how much of the plan is used, as Claude Code reports it.
+**Activity**, the third icon at the left, has a small pulsing dot while something works. At the top of the page is each piece of work: what it is, who asked for it, what it does at this moment, its tokens and its time. Work that waits for you is in blue. Point at a row to stop it, or stop everything.
 
-Costs come from the list prices of the providers. A model without a known price counts as nothing.
+Helpers that an agent started are folded into its row. They belong to that work and end with it.
+
+## What was done
+
+Below is the finished work of today, 7 days, 30 days or all time, with its tokens. Narrow it by project, model or who started it, to what failed, or by a search in the work and its commands. Every filter counts for everything below it. Click a day on the line to see only that day.
+
+Group it by project, conversation, model, who started it, or day. Open a row for its answers, and an answer for the commands it ran and the yes that allowed them.
+
+Work that still runs is added when it ends. The status bar counts it at once, so its number for today can be higher.
+
+## Plans and this computer
+
+At the right is how much of each plan is used and when it starts over, as the provider reports it, and what your computer is doing. If you use a paid key, its dollars are there too. They come from the list prices of the providers, and a model without a known price counts as nothing.
 
 ## Set a limit
 

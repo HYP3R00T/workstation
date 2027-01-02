@@ -8,7 +8,7 @@ How to use it: [Sound and video](../look-up/sound.md). This page is about how it
 
 Pi has no models for sound or video, so Workstation has engines of its own (`apps/core/src/models/media/`). They are for transcripts, dictation, narration and hands-free use.
 
-An **engine** (`models/media/engine.ts`) is one small shape whatever runs it, and everything goes through `models/media/media.ts`, which picks the engine, asks the spending limits, and counts the cost in Usage. There are five kinds:
+An **engine** (`models/media/engine.ts`) is one small shape whatever runs it, and everything goes through `models/media/media.ts`, which picks the engine, asks the spending limits, and counts the cost. There are five kinds:
 
 - **Workstation's own**, which only hears ([below](#the-built-in-speech-to-text)). It costs nothing, and nothing leaves the computer.
 - **A program on this computer.** The owner gives the line that runs it. To hear, it gets the sound as a file and prints the text; to speak, it reads the text and writes a sound file. It runs inside the fence, and nothing leaves the computer.

@@ -3,10 +3,10 @@
 // settled. Kept in this browser, so a reload keeps them.
 import { createStore } from "@/lib/store.ts";
 
-/** What its button does: show a conversation, the Usage page or the skills, move to the version that waits, or fetch a newer one. */
+/** What its button does: show a conversation, the Activity page or the skills, move to the version that waits, or fetch a newer one. */
 export type Opens =
   | { conversation: number }
-  | "usage"
+  | "activity"
   | "skills"
   | "restart"
   | "update";
@@ -28,7 +28,14 @@ const MOST = 50;
 function stored(): readonly Listed[] {
   try {
     const value: unknown = JSON.parse(localStorage.getItem(KEPT) ?? "[]");
-    return Array.isArray(value) ? (value as Listed[]) : [];
+    return Array.isArray(value)
+      ? (value as Listed[]).map((item) =>
+          // Usage was a page of its own once.
+          (item.opens as string) === "usage"
+            ? { ...item, opens: "activity" }
+            : item,
+        )
+      : [];
   } catch {
     return [];
   }

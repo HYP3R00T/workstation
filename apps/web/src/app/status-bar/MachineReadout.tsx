@@ -2,10 +2,10 @@
 import type { LoadSample } from "@workstation/protocol";
 import { cn } from "@workstation/ui";
 import { useState } from "react";
+import { LoadLine } from "@/components/LoadLine.tsx";
 import { LEVEL_TEXT, type Level } from "@/lib/level.ts";
 import { gigabytes, useMachine } from "@/state/core/machine.ts";
 import { useShell } from "@/state/window/shell.ts";
-import { LoadLine } from "./LoadLine.tsx";
 import { MachinePopup } from "./MachinePopup.tsx";
 import { Readout } from "./Readout.tsx";
 

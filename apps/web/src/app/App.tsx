@@ -50,7 +50,6 @@ import { HomeBackdrop, HomePage } from "@/features/pages/home/HomePage.tsx";
 import { InboxPage } from "@/features/pages/inbox/InboxPage.tsx";
 import { useNeedsYou } from "@/features/pages/inbox/inbox-entries.ts";
 import { ProjectPage } from "@/features/pages/projects/ProjectPage.tsx";
-import { UsageSpace } from "@/features/pages/usage/UsageSpace.tsx";
 import { SignedOut } from "@/features/settings/account/SignedOut.tsx";
 import { SignInAsks } from "@/features/settings/account/SignInAsks.tsx";
 import { ThemePicker } from "@/features/settings/appearance/ThemePicker.tsx";
@@ -186,7 +185,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
       <WidgetPlaceContext.Provider value={widgetPlace}>
         <KeptStudios />
         <ShellLayout
-          rail={<Rail needsYou={needsYouCount} />}
+          rail={<Rail needsYou={needsYouCount} workspace={workspace} />}
           tabs={<TabRow workspace={workspace} />}
           list={(activity, tab) =>
             hasList(activity) ? (
@@ -211,8 +210,6 @@ function Workbench({ conversation }: { conversation: Conversation }) {
                 <InboxPage workspace={workspace} onOpen={openConversation} />
               ) : activity === "activity" ? (
                 <ActivityPage workspace={workspace} onOpen={openConversation} />
-              ) : activity === "usage" ? (
-                <UsageSpace onOpen={openConversation} />
               ) : activity === "artifacts" ? (
                 <ArtifactsPage
                   workspace={workspace}

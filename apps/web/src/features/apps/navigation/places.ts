@@ -28,7 +28,6 @@ const AREAS = [
   "inbox",
   "schedules",
   "activity",
-  "usage",
   "gallery",
 ] as const;
 const enc = encodeURIComponent;
@@ -83,6 +82,8 @@ export function placeOf(hash: string): Place | undefined {
     .map(decodeURIComponent);
   const [first, second, third] = parts;
   if (first === undefined) return undefined;
+  // Usage was a page of its own once.
+  if (first === "usage") return { kind: "area", area: "activity" };
   if ((AREAS as readonly string[]).includes(first) && second === undefined)
     return { kind: "area", area: first as (typeof AREAS)[number] };
   if (first === "preferences") {

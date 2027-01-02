@@ -1,20 +1,10 @@
-// Activity: what the agents do and did. What is under way is on top, each piece with Stop, by whether it waits on you or runs; under it, by day, every answer
-// that ended (how it went, how long, what it spent), work moving to another subscription, and Workstation starting.
-// Failed keeps only what went wrong: the failures Core handled without failing an answer, then the answers that failed.
-// Record is every command and tool that ran, and what you agreed to, to search.
-// What agents spent is Usage, its own space beside this one.
-
+// Activity, one page: what is at work now and what was done, with what it cost in tokens, and beside it how full the
+// plans and this computer are.
 import type { Workspace } from "@workstation/protocol";
-import { IconButton, PageHeader } from "@workstation/ui";
-import { CircleStopIcon } from "lucide-react";
-import { askToStopEverything } from "@/components/StopEverything.tsx";
-import { useStudioJobs } from "@/features/apps/studios/runtime.ts";
-import { atWork } from "@/features/conversation/tasks/task-text.ts";
-import { TITLES, tabStore } from "./activity-tabs.ts";
-import { Errors } from "./Errors.tsx";
-import { RecordView } from "./RecordView.tsx";
-import { Running } from "./Running.tsx";
-import { Timeline } from "./Timeline.tsx";
+import { MachineFacts } from "@/components/MachineFacts.tsx";
+import { Done } from "./Done.tsx";
+import { Now } from "./Now.tsx";
+import { Plans } from "./Plans.tsx";
 
 export function ActivityPage({
   workspace,
@@ -23,38 +13,31 @@ export function ActivityPage({
   workspace: Workspace | undefined;
   onOpen: (id: number) => void;
 }) {
-  const tab = tabStore.use();
-  const jobs = useStudioJobs();
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <PageHeader
-        trail={["Activity", TITLES[tab]]}
-        actions={
-          atWork(workspace?.tasks ?? []).length + jobs.length === 0 ? null : (
-            <IconButton label="Stop everything" onClick={askToStopEverything}>
-              <CircleStopIcon />
-            </IconButton>
-          )
-        }
-      />
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
-        <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
-          {tab === "record" ? (
-            <RecordView workspace={workspace} onOpen={onOpen} />
-          ) : tab === "failed" ? (
-            <Errors workspace={workspace} onOpen={onOpen} />
-          ) : (
-            <Running workspace={workspace} onOpen={onOpen} />
-          )}
-          {tab === "record" ? null : (
-            <Timeline
-              key={tab}
-              workspace={workspace}
-              failed={tab === "failed"}
-              onOpen={onOpen}
-            />
-          )}
+    <div className="@container h-full overflow-y-auto">
+      <h1 className="sr-only">Activity</h1>
+      <div className="mx-auto grid max-w-[77.5rem] items-start gap-x-16 px-5 pt-1.5 pb-15 @min-[60rem]:grid-cols-[minmax(0,1fr)_18.5rem] @min-[60rem]:px-10">
+        <div className="min-w-0">
+          <Now workspace={workspace} onOpen={onOpen} />
+          <Done workspace={workspace} onOpen={onOpen} />
         </div>
+        <aside
+          aria-label="Plans and this computer"
+          className="flex min-w-0 flex-col gap-6 @max-[60rem]:mt-8 @min-[60rem]:sticky @min-[60rem]:top-0"
+        >
+          <Plans />
+          <section aria-labelledby="activity-computer">
+            <h2
+              id="activity-computer"
+              className="flex h-13 items-center text-[15px] font-medium"
+            >
+              This computer
+            </h2>
+            <div className="text-[13.5px]">
+              <MachineFacts />
+            </div>
+          </section>
+        </aside>
       </div>
     </div>
   );
