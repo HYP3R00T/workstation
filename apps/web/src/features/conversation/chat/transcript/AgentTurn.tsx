@@ -1,4 +1,5 @@
-// What the agent answered in one turn, with one line over it that opens the steps it took.
+// What the agent answered in one turn, with one line over it that opens the steps it took (TurnLine.tsx), and under it
+// what wrote it (TurnFooter.tsx).
 
 import {
   ARTIFACT_TOOL,
@@ -9,23 +10,8 @@ import {
   type Live,
   WIDGETS_TOOL,
 } from "@workstation/protocol";
-import {
-  cn,
-  IconButton,
-  Message,
-  MessageContent,
-  MessageFooter,
-  Spinner,
-  STATUS,
-} from "@workstation/ui";
-import {
-  ChartGanttIcon,
-  CheckIcon,
-  CopyIcon,
-  GitBranchIcon,
-  ListTreeIcon,
-} from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { Message, MessageContent, STATUS } from "@workstation/ui";
+import { type ReactNode, useMemo } from "react";
 import { Markdown } from "@/components/Markdown.tsx";
 import { ArtifactCard } from "@/features/apps/artifacts/ArtifactCard.tsx";
 import {
@@ -35,12 +21,9 @@ import {
 import { CardView } from "@/features/conversation/cards/CardView.tsx";
 import { cardFrom } from "@/features/conversation/cards/card.ts";
 import {
-  type ActivityPart,
   activityOf,
-  countSteps,
   errorsIn,
   isAnswer,
-  nowDoing,
   resultsIn,
   stepOf,
   wentBehind,
@@ -50,16 +33,14 @@ import {
   elapsedWork,
   finalAnswer,
   workingFor,
-  workTime,
 } from "@/features/conversation/chat/steps/work-groups.ts";
 import { fieldOf } from "@/features/conversation/chat/workers/delegate-args.ts";
 import { FileCard } from "@/features/conversation/files/viewer.tsx";
-import { ReadAloud } from "@/features/conversation/media/ReadAloud.tsx";
 import { kindOf } from "@/lib/file-kinds.ts";
-import { showAnswer, useShownAnswer } from "@/state/window/shown-answer.ts";
-import { useTools } from "@/state/window/side-tools.ts";
-import { askedTrace } from "@/state/window/trace.ts";
 import { ErrorGroupRow, PassedLimit } from "./ErrorGroupRow.tsx";
+import type { Named } from "./ModelLine.tsx";
+import { TurnFooter } from "./TurnFooter.tsx";
+import { TurnLine } from "./TurnLine.tsx";
 import { More, Notice } from "./transcript-parts.tsx";
 
 export function AgentMessage({ children }: { children: ReactNode }) {
@@ -87,6 +68,7 @@ export function AgentTurn({
   steered = false,
   busySince,
   earlier = [],
+  model,
   loadFull,
   onBranch,
   onRetry,
@@ -111,6 +93,8 @@ export function AgentTurn({
   busySince?: number | undefined;
   /** The conversation's items, to tell this answer's time from that of the one before it. */
   earlier?: readonly Item[];
+  /** The model that wrote it. */
+  model?: Named | undefined;
   loadFull: (id: number) => Promise<void>;
   onBranch?: (at: number, edited?: string) => void;
   /** Shows the steps where there is no panel beside this. */
@@ -156,7 +140,7 @@ export function AgentTurn({
     <Message className="group/turn flex-col">
       <MessageContent className="gap-3 text-(length:--chat-text)">
         {parts.length > 0 || working ? (
-          <TimeLine
+          <TurnLine
             conversationId={conversationId}
             entry={newest ? undefined : items.at(-1)?.id}
             newest={newest}
@@ -179,32 +163,27 @@ export function AgentTurn({
         ))}
       </MessageContent>
       {working || last === undefined ? null : (
-        <MessageFooter className="-mt-1 -ml-1.5 gap-0.5 px-0">
-          {words === "" ? null : <CopyAction text={words} />}
-          {words === "" ? null : <ReadAloud text={words} />}
-          {conversationId === undefined ? null : (
-            <IconButton
-              className="text-muted-foreground"
-              label="Steps, times and tokens"
-              onClick={() => askedTrace.set({ conversationId, entry: last.id })}
-            >
-              <ChartGanttIcon />
-            </IconButton>
-          )}
-          {onBranch === undefined || answer === undefined ? null : (
-            <IconButton
-              className="text-muted-foreground"
-              label="Branch in a new conversation"
-              onClick={() => onBranch(answer.id)}
-            >
-              <GitBranchIcon />
-            </IconButton>
-          )}
-        </MessageFooter>
+        <TurnFooter
+          conversationId={conversationId}
+          entry={last.id}
+          model={model}
+          tokens={spent(items)}
+          words={words}
+          {...(onBranch === undefined || answer === undefined
+            ? {}
+            : { onBranch: () => onBranch(answer.id) })}
+        />
       )}
     </Message>
   );
 }
+
+/** What its messages spent together; those from before Core kept it have none. */
+const spent = (items: readonly Item[]): number =>
+  items.reduce(
+    (all, item) => all + (item.kind === "assistant" ? (item.tokens ?? 0) : 0),
+    0,
+  );
 
 type Part = {
   key: string;
@@ -351,114 +330,3 @@ const toLookAt = (path: string): boolean => {
   const kind = kindOf(path);
   return kind !== undefined && kind !== "code" && kind !== "text";
 };
-
-/** The line over an answer: how long it took, and what is being done now. It opens the steps. */
-function TimeLine({
-  conversationId,
-  entry,
-  newest,
-  has,
-  parts,
-  writing,
-  took,
-  behind,
-  status,
-  running,
-  onSteps,
-}: {
-  conversationId: number | undefined;
-  entry: number | undefined;
-  newest: boolean;
-  has: (entry: number) => boolean;
-  parts: readonly ActivityPart[];
-  writing: string | undefined;
-  took: number | undefined;
-  /** A step of it went on in the background. */
-  behind: boolean;
-  status: string;
-  /** How long it has worked at a moment, while it does. */
-  running: ((now: number) => number) | undefined;
-  onSteps: (() => void) | undefined;
-}) {
-  const tools = useTools(conversationId);
-  const picked = useShownAnswer(conversationId);
-  const open =
-    onSteps === undefined &&
-    tools.view === "activity" &&
-    (picked === undefined ? newest : has(picked));
-  const [now, setNow] = useState(Date.now);
-  const working = status === "Working";
-  const ticking = working && running !== undefined;
-  useEffect(() => {
-    if (!ticking) return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [ticking]);
-  const soFar = ticking ? running(now) : 0;
-  const title =
-    status === "Worked" && took !== undefined
-      ? `Worked for ${workTime(took)}`
-      : status === "Stopped" && took !== undefined
-        ? `Stopped after ${workTime(took)}`
-        : soFar >= 1000
-          ? workTime(soFar)
-          : status;
-  const steps = countSteps(parts);
-  const doing = working
-    ? nowDoing(parts, writing)
-    : steps === 0
-      ? undefined
-      : `· ${steps} ${steps === 1 ? "step" : "steps"}${behind ? ", one moved to the background" : ""}`;
-  const press = () => {
-    if (onSteps !== undefined) return onSteps();
-    if (conversationId === undefined) return;
-    if (open) return tools.close();
-    showAnswer(conversationId, entry);
-    tools.open("activity");
-  };
-  return (
-    <button
-      type="button"
-      aria-expanded={open}
-      title={open ? "Hide the steps" : "Show the steps"}
-      onClick={press}
-      className={cn(
-        "-mx-2 flex h-8 w-fit max-w-[calc(100%+1rem)] items-center gap-2 rounded-lg px-2 text-left text-sm text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-        open && "bg-muted text-foreground",
-      )}
-    >
-      {working ? (
-        <Spinner className="size-4 shrink-0" />
-      ) : (
-        <ListTreeIcon className="size-4 shrink-0" />
-      )}
-      <span className="shrink-0 font-medium tabular-nums">{title}</span>
-      {doing === undefined ? null : (
-        <span className="min-w-0 truncate">{doing}</span>
-      )}
-    </button>
-  );
-}
-
-export function CopyAction({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 1500);
-    return () => clearTimeout(timer);
-  }, [copied]);
-  return (
-    <IconButton
-      className="text-muted-foreground"
-      label={copied ? "Copied" : "Copy"}
-      onClick={() =>
-        void navigator.clipboard
-          .writeText(text)
-          .then(() => setCopied(true))
-          .catch(() => undefined)
-      }
-    >
-      {copied ? <CheckIcon /> : <CopyIcon />}
-    </IconButton>
-  );
-}

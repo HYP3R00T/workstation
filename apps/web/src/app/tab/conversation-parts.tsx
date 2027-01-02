@@ -76,26 +76,35 @@ export function ComposerControls({
   conversation,
   id,
 }: {
-  conversation: Shown & Pick<Conversation, "live">;
+  conversation: Shown;
   id: number | undefined;
 }) {
   const info = conversation.workspace?.conversations.find(
     (item) => item.id === id,
   );
   return (
-    <>
-      {info === undefined ? null : (
-        <ContextMeter
-          conversationId={info.id}
-          busy={conversation.live.busy}
-          usage={conversation.live.usage}
-        />
-      )}
-      <ModelControl
-        state={shownSetting(conversation, info)}
-        conversation={info?.id}
-      />
-    </>
+    <ModelControl
+      state={shownSetting(conversation, info)}
+      conversation={info?.id}
+    />
+  );
+}
+
+/** How full a conversation's context is. */
+export function ComposerContext({
+  conversation: { workspace, live },
+  id,
+}: {
+  conversation: Pick<Conversation, "workspace" | "live">;
+  id: number | undefined;
+}) {
+  const info = workspace?.conversations.find((item) => item.id === id);
+  return info === undefined ? null : (
+    <ContextMeter
+      conversationId={info.id}
+      busy={live.busy}
+      usage={live.usage}
+    />
   );
 }
 

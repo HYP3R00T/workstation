@@ -1,6 +1,6 @@
-// A conversation's context meter, by its message box: a small ring and the percentage of the model's context window it
-// has used. A click opens a popover with the numbers, what it has spent, Compact now and a way to the full breakdown
-// in the panel. It is grey with room to spare, amber from 60% and red from 85%, when compaction starts to matter.
+// How full a conversation's context is, by its message box: the percentage of the model's context window it has used, in
+// the colour of its level. A click opens a popover with the numbers, what it has spent, Compact now and a way to the full
+// breakdown in the panel.
 
 import type { ConversationSetup, UsageSummary } from "@workstation/protocol";
 import {
@@ -15,6 +15,7 @@ import {
 import { ListTreeIcon, ShrinkIcon } from "lucide-react";
 import { useState } from "react";
 import { compactConversation } from "@/lib/api.ts";
+import { LEVEL_TEXT, levelOf } from "@/lib/level.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { useTools } from "@/state/window/side-tools.ts";
 import {
@@ -60,10 +61,7 @@ export function ContextMeter({
   const parts = partsOf(setup);
   const fraction = Math.min(context.used / context.limit, 1);
   const percent = Math.round(fraction * 100);
-  const full = fraction > 0.85;
-  const filling = !full && fraction >= 0.6;
-  const radius = 6;
-  const circumference = 2 * Math.PI * radius;
+  const level = levelOf(percent);
   const spent =
     usage === undefined || usage.total.cost === 0
       ? ""
@@ -109,46 +107,22 @@ export function ContextMeter({
                 variant="ghost"
                 size="xs"
                 aria-label={label}
-                className={cn(
-                  "gap-1.5 px-1.5 font-normal tabular-nums text-muted-foreground hover:bg-sidebar-accent",
-                  filling && "text-warning",
-                  full && "text-destructive",
-                )}
+                className="gap-1.5 px-2 text-[13px] font-normal tabular-nums text-muted-foreground hover:bg-sidebar-accent"
               />
             }
           />
         }
       >
-        <svg
-          viewBox="0 0 16 16"
-          className="size-4 -rotate-90"
-          aria-hidden="true"
+        <span className="max-sm:sr-only">Context</span>
+        <span
+          className={cn("transition-colors duration-700", LEVEL_TEXT[level])}
         >
-          <circle
-            cx="8"
-            cy="8"
-            r={radius}
-            fill="none"
-            stroke="currentColor"
-            strokeOpacity="0.25"
-            strokeWidth="2"
-          />
-          <circle
-            cx="8"
-            cy="8"
-            r={radius}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeDasharray={`${circumference * fraction} ${circumference}`}
-          />
-        </svg>
-        {percent}%
+          {percent}%
+        </span>
       </PopoverTrigger>
       <PopoverContent
         side="top"
-        align="end"
+        align="start"
         sideOffset={8}
         className="w-72 gap-2 p-3"
       >

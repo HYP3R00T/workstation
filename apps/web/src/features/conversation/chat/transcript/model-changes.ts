@@ -15,7 +15,7 @@ const same = (a: ModelRef, b: ModelRef) =>
   a.provider === b.provider && a.modelId === b.modelId;
 
 /** The model that wrote a turn: that of its last answer that did not fail. */
-function writer(turn: Turn): ModelRef | undefined {
+export function writer(turn: Turn): ModelRef | undefined {
   if (turn.kind !== "agent") return undefined;
   const last = turn.items.findLast(
     (item) =>

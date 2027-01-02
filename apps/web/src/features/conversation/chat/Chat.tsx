@@ -31,7 +31,10 @@ import {
   LiveView,
   QueuedMessages,
 } from "@/features/conversation/chat/transcript/LiveView.tsx";
-import { useModelLines } from "@/features/conversation/chat/transcript/ModelLine.tsx";
+import {
+  useModelLines,
+  useWriters,
+} from "@/features/conversation/chat/transcript/ModelLine.tsx";
 import { ProjectReports } from "@/features/conversation/chat/transcript/ProjectReports.tsx";
 import {
   EmptyConversation,
@@ -66,6 +69,7 @@ const NONE: never[] = [];
 
 export function Chat({
   conversation,
+  composerStart,
   composerControls,
   header = true,
   draft,
@@ -79,6 +83,8 @@ export function Chat({
   conversation: Conversation;
   /** The model, thinking level and so on, shown under the message box. */
   composerControls?: ReactNode;
+  /** At the left under the message box, such as how full the context is. */
+  composerStart?: ReactNode;
   /** The title row; a window that has its own leaves it out. */
   header?: boolean;
   /** A conversation not started yet: where it will go, and what sending its first message does. */
@@ -211,6 +217,7 @@ export function Chat({
     place.conversation?.model,
     conversation.providers,
   );
+  const writerOf = useWriters(allTurns, conversation.providers);
   const changed = useChangedFiles(conversationId, live.busy);
   const lastTurn = allTurns.at(-1);
   const held =
@@ -260,7 +267,7 @@ export function Chat({
                 onScroll={onScroll}
                 className="h-full overflow-x-hidden overflow-y-auto"
               >
-                <div className="@container/chat mx-auto flex max-w-3xl min-w-0 flex-col gap-6 px-5 pt-6 pb-10">
+                <div className="@container/chat mx-auto flex max-w-[760px] min-w-0 flex-col gap-6 px-5 pt-6 pb-10">
                   <div
                     ref={top}
                     className="text-center text-xs text-muted-foreground empty:-mb-6 empty:h-0"
@@ -289,6 +296,7 @@ export function Chat({
                         <AgentTurn
                           conversationId={conversationId}
                           items={turn.items}
+                          model={writerOf(index)}
                           liveTools={turn === lastTurn ? activeTools : NONE}
                           newest={turn === lastTurn}
                           steered={isOwners(allTurns[index + 1])}
@@ -467,14 +475,14 @@ export function Chat({
               />
             ) : null}
             {held === undefined ? null : (
-              <div className="mx-auto w-full max-w-3xl px-5 pb-2">
+              <div className="mx-auto w-full max-w-[760px] px-5 pb-2">
                 <div className="rounded-xl bg-warning/12 px-4 py-3">
                   <SpendingWait wait={held} />
                 </div>
               </div>
             )}
             {draft?.context === undefined ? null : (
-              <div className="mx-auto w-full max-w-3xl px-5">
+              <div className="mx-auto w-full max-w-[760px] px-5">
                 {draft.context}
               </div>
             )}
@@ -535,6 +543,7 @@ export function Chat({
                 });
               }}
               onStop={stop}
+              start={composerStart}
               controls={composerControls}
               blind={blind}
               {...(placeholder === undefined ? {} : { placeholder })}

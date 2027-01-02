@@ -2,8 +2,8 @@
 // into a list of commands, a leading "#" into a list of agents, "$" into a list of skills and "@" into a list of the
 // project's files and folders, to pick with the arrow keys (the list has a fixed height and scrolls). `#agent`, `$skill`
 // and `@path` are drawn as marked words under the text; a path is always relative to the project's folder. A message
-// that is only `#name` (or `#`) switches the agent without sending anything. Under it, "+" adds files, folders and commands on the left; the
-// model on the right, beside the main button. The box stays typeable while the agent works. The main button follows
+// that is only `#name` (or `#`) switches the agent without sending anything. Under it, "+" adds files, folders and
+// commands on the left, with how full the context is beside it; the model on the right, beside the main button. The box stays typeable while the agent works. The main button follows
 // `composerAction`: Send; Stop while the agent works and the box is empty; Steer (the default) or Queue once something
 // is typed, with Stop kept beside it and Alt+Enter doing the other; Continue after a stopped or failed answer. Files
 // come in from "+", a paste or a drop, and show above the text until sent.
@@ -67,6 +67,7 @@ export function Composer({
   onSend,
   onStop,
   onContinue,
+  start,
   controls,
   blind = false,
   placeholder = "Message the agent",
@@ -101,6 +102,8 @@ export function Composer({
   busy: boolean;
   /** Files can be attached: from "+", a paste or a drop. */
   attachments?: boolean;
+  /** Beside the "+". */
+  start?: ReactNode;
   /** Choices for the next message, at the right under the box: the model and its thinking level. */
   controls?: ReactNode;
   /** The model does not see pictures. */
@@ -426,7 +429,7 @@ export function Composer({
       }}
       className={cn(
         inside === undefined
-          ? "max-h-60 min-h-[2.75rem] px-4 pt-3 pb-1 text-(length:--chat-text) leading-relaxed"
+          ? "max-h-60 min-h-[2.75rem] px-5 pt-4 pb-1 text-(length:--chat-text) leading-relaxed"
           : // Four lines of 20px, then it scrolls.
             "mt-2 mb-1.5 max-h-20 min-h-5 px-2.5 text-sm leading-5 max-sm:text-base max-sm:leading-5",
         "w-full overflow-x-hidden overflow-y-auto wrap-anywhere whitespace-pre-wrap outline-none data-[empty=true]:before:pointer-events-none data-[empty=true]:before:text-muted-foreground data-[empty=true]:before:content-[attr(data-placeholder)]",
@@ -466,7 +469,7 @@ export function Composer({
         onUpload={() => fileInput.current?.click()}
         onChoose={chooseMark}
       />
-      {inside?.start}
+      {inside?.start ?? start}
       <div className="flex-1" />
       {blind && attached.length > 0 && problem === undefined ? (
         <span role="status" className="text-xs text-warning">
@@ -492,7 +495,7 @@ export function Composer({
     >
       <form
         // Inside something, a list is as wide as that, and lies against its edge.
-        className={inside === undefined ? "relative mx-auto max-w-3xl" : ""}
+        className={inside === undefined ? "relative mx-auto max-w-[752px]" : ""}
         onFocus={() => setFocused(true)}
         onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget as Node | null))
@@ -535,7 +538,7 @@ export function Composer({
           <InputGroup
             // The send button is disabled while the box is empty; that must not dim the whole box.
             // A soft card, not a form field: focus brightens its edge instead of drawing a ring.
-            className="rounded-2xl border-border/70 bg-card shadow-[0_6px_24px_rgb(0_0_0/0.18)] has-[[data-slot=input-group-control]:focus-visible]:border-foreground/25! has-[[data-slot=input-group-control]:focus-visible]:ring-0! has-disabled:[&:not(:has([popover]_:disabled))]:bg-card! has-disabled:[&:not(:has([popover]_:disabled))]:opacity-100! dark:bg-card dark:has-disabled:[&:not(:has([popover]_:disabled))]:bg-card!"
+            className="rounded-[20px] border-border/60 bg-card has-[[data-slot=input-group-control]:focus-visible]:border-foreground/25! has-[[data-slot=input-group-control]:focus-visible]:ring-0! has-disabled:[&:not(:has([popover]_:disabled))]:bg-card! has-disabled:[&:not(:has([popover]_:disabled))]:opacity-100! dark:bg-card dark:has-disabled:[&:not(:has([popover]_:disabled))]:bg-card!"
           >
             {holding}
             <div className="relative w-full">{input}</div>
