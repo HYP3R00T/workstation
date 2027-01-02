@@ -86,6 +86,20 @@ export async function openAgents(
     );
   conversations.answerLog.onAnswered = (id, text) =>
     scheduler.answered(id, text);
+  // A studio's own come and go with the studio.
+  conversations.projects.onDeleted = ({ id, sections, conversations: its }) =>
+    inBackground(
+      scheduler.removeWhere(
+        ({ studio, where, when }) =>
+          studio === undefined &&
+          ((where.kind === "conversation"
+            ? its.has(where.conversationId)
+            : sections.has(where.sectionId ?? "")) ||
+            (when.kind === "github" && when.projectId === id)),
+      ),
+      log,
+      "delete the schedules of a deleted project",
+    );
   scheduling.scheduler = scheduler;
   scheduling.workspace = () => conversations.workspace();
   return {

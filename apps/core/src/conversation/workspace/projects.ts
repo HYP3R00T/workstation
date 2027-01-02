@@ -16,7 +16,17 @@ import { checkFolders } from "./folder-picker.ts";
 import { GENERAL, newId } from "./workspace.ts";
 import { makeProjectFolder } from "./workstation-folder.ts";
 
+/** What went with a deleted project. */
+export type GoneProject = {
+  id: string;
+  sections: ReadonlySet<string>;
+  conversations: ReadonlySet<number>;
+};
+
 export class Projects extends HostPart {
+  /** Told when a project was deleted, for what is kept outside the workspace. */
+  onDeleted: (gone: GoneProject) => void = () => {};
+
   /**
    * A new project, with a "General" section to start in. `studio` marks it as that studio's own (apps/studios/host.ts), and
    * `agreed` is the folder the owner said yes to on a card.
@@ -184,6 +194,13 @@ export class Projects extends HostPart {
       );
       await this.host.conversations.retire(removed.map((item) => item.id));
       await this.host.sandboxes.forget(id);
+      this.store.afterPublish.push(() =>
+        this.onDeleted({
+          id,
+          sections,
+          conversations: new Set(removed.map((item) => item.id)),
+        }),
+      );
       this.env.log.info(`deleted project ${id}`);
       return {
         ...state,
