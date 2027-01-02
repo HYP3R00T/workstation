@@ -66,8 +66,12 @@ test("what a system does not tell is left out, and a card with its own memory co
   await put("sys/class/drm/card1/device/vendor", "0x1002\n");
   await put("sys/class/drm/card1/device/mem_info_vram_total", "8589934592\n");
   await put("sys/class/drm/card2/device/vendor", "0x1af4\n");
+  await put("sys/devices/system/memory/block_size_bytes", "8000000\n");
+  await put("sys/devices/system/memory/memory0/state", "online\n");
+  await put("sys/devices/system/memory/memory7/state", "online\n");
   const full = await readFacts(root);
   assert.equal(full.swap, 2048 * 1024);
+  assert.equal(full.memory, 256 * 1024 ** 2);
   assert.equal(full.cpu.maxGhz, 4.5);
   assert.deepEqual(full.cards, [
     { maker: "amd", name: "AMD", memory: 8 * 1024 ** 3 },

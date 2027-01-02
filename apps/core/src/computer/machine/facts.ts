@@ -31,12 +31,13 @@ export function machineFacts(): Promise<MachineFacts> {
 export async function readFacts(root = "/"): Promise<MachineFacts> {
   const text = (...path: string[]) =>
     readFile(join(root, ...path), "utf8").catch(() => "");
-  const [release_, cpuinfo, meminfo, cards, speeds] = await Promise.all([
+  const [release_, cpuinfo, meminfo, cards, speeds, built] = await Promise.all([
     text("etc/os-release"),
     text("proc/cpuinfo"),
     text("proc/meminfo"),
     cardsIn(root, text),
     topSpeed(root, text),
+    builtIn(root, text),
   ]);
   const swap = Number(/^SwapTotal:\s*(\d+)/m.exec(meminfo)?.[1] ?? 0) * 1024;
   const cores = coresIn(cpuinfo);
@@ -51,7 +52,7 @@ export async function readFacts(root = "/"): Promise<MachineFacts> {
       ...given({ cores, maxGhz: speeds }),
     },
     cards,
-    memory: totalmem(),
+    memory: built ?? totalmem(),
     ...given({
       desktop: desktopIn(process.env.XDG_CURRENT_DESKTOP),
       swap: swap || undefined,
@@ -116,6 +117,18 @@ async function topSpeed(
   );
   const most = Math.max(0, ...all.map((kilohertz) => Number(kilohertz) || 0));
   return most === 0 ? undefined : Math.round(most / 100_000) / 10;
+}
+
+/** The memory that is in the computer, of which the system keeps some for itself before it counts the rest. */
+async function builtIn(
+  root: string,
+  text: ReadText,
+): Promise<number | undefined> {
+  const folder = "sys/devices/system/memory";
+  const size = Number.parseInt(await text(folder, "block_size_bytes"), 16);
+  const names = await readdir(join(root, folder)).catch(() => []);
+  const blocks = names.filter((name) => /^memory\d+$/.test(name)).length;
+  return size * blocks || undefined;
 }
 
 type Card = MachineFacts["cards"][number];
