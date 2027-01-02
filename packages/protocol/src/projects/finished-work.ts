@@ -61,6 +61,8 @@ export const WorkFilter = z.object({
   model: z.string().optional(),
   /** As `claudeAccountKey` and the others here write it. */
   account: z.string().optional(),
+  /** One schedule's answers, by its id. For the list of answers alone. */
+  schedule: z.string().optional(),
   by: WorkAsker.optional(),
   failed: z.literal("1").optional(),
   q: z.string().optional(),
@@ -88,6 +90,8 @@ export type WorkGroup = WorkChoice & {
 
 /** `GET /api/work`. */
 export type WorkPage = {
+  /** What it answers: a page may still show one while it waits for another. */
+  filter: WorkFilter;
   tokens: number;
   answers: number;
   failed: number;
@@ -102,7 +106,8 @@ export type WorkPage = {
   step: "hour" | "day" | "week";
   choices: Record<"project" | "model" | "account" | "by", WorkChoice[]>;
   groups: WorkGroup[];
-  more: boolean;
+  /** Groups that were too many to be sent. */
+  left: number;
   /** Something ran in this period outside every finished answer: `GET /api/work/apart`. */
   apart: boolean;
 };
@@ -132,7 +137,7 @@ export type WorkAnswer = {
 };
 
 /** `GET /api/work/answers`: newest first. */
-export type WorkAnswers = { answers: WorkAnswer[]; more: boolean };
+export type WorkAnswers = { answers: WorkAnswer[]; left: number };
 
 /** A conversation inside an opened group: what of it is in there. */
 export type WorkTalk = {

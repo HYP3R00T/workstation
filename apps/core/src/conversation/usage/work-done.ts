@@ -76,10 +76,14 @@ export class WorkDone extends HostPart {
 
   async answers(filter: WorkFilter, now = Date.now()): Promise<WorkAnswers> {
     const { done } = await this.#period(filter, now);
-    const found = done.filter((item) => spentIn(item, filter) !== undefined);
+    const found = done.filter(
+      (item) =>
+        spentIn(item, filter) !== undefined &&
+        (filter.schedule === undefined || item.schedule === filter.schedule),
+    );
     return {
       answers: found.slice(0, filter.count).map((item) => this.#shown(item)),
-      more: found.length > filter.count,
+      left: Math.max(0, found.length - filter.count),
     };
   }
 
@@ -309,7 +313,9 @@ export class WorkDone extends HostPart {
       ...answers.between(from, Number.MAX_SAFE_INTEGER),
       ...this.#older(now).filter(({ at }) => at >= from),
     ];
-    const done = this.#withWords(lines, filter.q?.trim() ?? "", from);
+    const done = scheduled(
+      this.#withWords(lines, filter.q?.trim() ?? "", from),
+    );
     const last = dayStart(answers.since);
     return {
       known,
@@ -446,4 +452,28 @@ function earlier(day: UsageDay, done: readonly Done[]): Piece {
     parts,
     tokens: parts.reduce((sum, { tokens }) => sum + tokens, 0),
   };
+}
+
+/**
+ * Older runs of a schedule do not name it. Where only one is known to run in their conversation, they are its runs too,
+ * so that it has one row and not two.
+ */
+export function scheduled<T extends Pick<Answered, "answer" | "schedule">>(
+  done: readonly T[],
+): T[] {
+  const known = new Map<number, Set<string>>();
+  for (const { answer, schedule } of done)
+    if (schedule !== undefined)
+      known.set(
+        answer.conversation,
+        (known.get(answer.conversation) ?? new Set()).add(schedule),
+      );
+  return done.map((item) => {
+    const [only, ...others] = known.get(item.answer.conversation) ?? [];
+    return item.schedule === undefined &&
+      item.answer.by === "schedule" &&
+      others.length === 0
+      ? { ...item, schedule: only }
+      : item;
+  });
 }

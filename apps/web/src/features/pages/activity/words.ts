@@ -11,6 +11,24 @@ const compact = new Intl.NumberFormat(undefined, { notation: "compact" });
 /** "749K", "4.2M": tokens, in few letters. */
 export const tokensText = (count: number): string => compact.format(count);
 
+/** A part of all in percent; "<1%" for less than one. */
+export function shareText(part: number, all: number): string {
+  const share = all === 0 ? 0 : (part / all) * 100;
+  return share > 0 && share < 1 ? "<1%" : `${Math.round(share)}%`;
+}
+
+/** "3 days", "5 hours", "12 minutes": how long the computer is on. */
+export function forHow(ms: number): string {
+  const minutes = Math.max(1, Math.floor(ms / 60_000));
+  const [count, unit] =
+    minutes >= 2 * 24 * 60
+      ? [Math.floor(minutes / (24 * 60)), "day"]
+      : minutes >= 120
+        ? [Math.floor(minutes / 60), "hour"]
+        : [minutes, "minute"];
+  return `${count} ${unit}${count === 1 ? "" : "s"}`;
+}
+
 /** Who asked, as a choice and a group. */
 export const ASKER: Record<WorkAsker, string> = {
   you: "You",

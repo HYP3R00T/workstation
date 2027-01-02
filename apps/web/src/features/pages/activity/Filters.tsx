@@ -1,4 +1,4 @@
-// The filters in one row: period, project, model, who asked, failed, and words. Each menu says what its choices spent.
+// The filters in one row: period, project, model, account, who asked, failed, and words. Each menu says what its choices spent.
 import type {
   WorkAsker,
   WorkChoice,
@@ -17,15 +17,13 @@ import {
   Segmented,
 } from "@workstation/ui";
 import { ChevronDownIcon } from "lucide-react";
-import { type Filters as Chosen, choose } from "./filters.ts";
-import { ASKER, tokensText } from "./words.ts";
+import { type Filters as Chosen, choose, PERIOD_NAMES } from "./filters.ts";
+import { fullName, type Thing, type ThingOf } from "./things.tsx";
+import { tokensText } from "./words.ts";
 
-const PERIODS: { value: WorkPeriod; label: string }[] = [
-  { value: "today", label: "Today" },
-  { value: "week", label: "7 days" },
-  { value: "month", label: "30 days" },
-  { value: "all", label: "All time" },
-];
+const PERIODS = (Object.entries(PERIOD_NAMES) as [WorkPeriod, string][]).map(
+  ([value, label]) => ({ value, label }),
+);
 
 /** A filter that is on is told by its tint. */
 const ON = "bg-primary/10 text-foreground hover:bg-primary/15";
@@ -33,14 +31,11 @@ const ON = "bg-primary/10 text-foreground hover:bg-primary/15";
 export function Filters({
   chosen,
   choices,
-  projectName,
-  modelName,
+  thingOf,
 }: {
   chosen: Chosen;
   choices: WorkPage["choices"] | undefined;
-  /** Of one that none of the choices is about any more, as another filter is on. */
-  projectName: (id: string) => string | undefined;
-  modelName: (key: string) => string;
+  thingOf: ThingOf;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-1.5">
@@ -54,25 +49,28 @@ export function Filters({
         all="All projects"
         value={chosen.project}
         choices={choices?.project}
-        nameOf={({ key, name }) =>
-          key === "none"
-            ? "No project"
-            : (name ?? projectName(key) ?? "A deleted project")
-        }
+        thingOf={(choice) => thingOf("project", choice)}
         onChange={(project) => choose({ project })}
       />
       <Menu
         all="All models"
         value={chosen.model}
         choices={choices?.model}
-        nameOf={({ key }) => modelName(key)}
+        thingOf={(choice) => thingOf("model", choice)}
         onChange={(model) => choose({ model })}
+      />
+      <Menu
+        all="All accounts"
+        value={chosen.account}
+        choices={choices?.account}
+        thingOf={(choice) => thingOf("account", choice)}
+        onChange={(account) => choose({ account })}
       />
       <Menu
         all="Started by anyone"
         value={chosen.by}
         choices={choices?.by}
-        nameOf={({ key }) => ASKER[key as WorkAsker] ?? key}
+        thingOf={(choice) => thingOf("by", choice)}
         onChange={(by) => choose({ by: by as WorkAsker | undefined })}
       />
       <Button
@@ -102,14 +100,14 @@ function Menu({
   all,
   value,
   choices,
-  nameOf,
+  thingOf,
   onChange,
 }: {
   /** What it says while nothing is chosen. */
   all: string;
   value: string | undefined;
   choices: readonly WorkChoice[] | undefined;
-  nameOf: (choice: WorkChoice) => string;
+  thingOf: (choice: WorkChoice) => Thing;
   onChange: (value: string | undefined) => void;
 }) {
   const chosen =
@@ -119,6 +117,7 @@ function Menu({
           key: value,
           tokens: 0,
         });
+  const thing = chosen && thingOf(chosen);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -127,19 +126,20 @@ function Menu({
             variant="ghost"
             size="sm"
             aria-label={
-              chosen === undefined
+              thing === undefined
                 ? all
-                : `${nameOf(chosen)}, instead of ${all}`
+                : `${fullName(thing)}, instead of ${all}`
             }
             className={cn(
-              "max-w-52",
-              chosen === undefined ? "text-muted-foreground" : ON,
+              "max-w-76",
+              thing === undefined ? "text-muted-foreground" : ON,
             )}
           />
         }
       >
+        {thing?.icon("size-4")}
         <span className="truncate">
-          {chosen === undefined ? all : nameOf(chosen)}
+          {thing === undefined ? all : fullName(thing)}
         </span>
         <ChevronDownIcon />
       </DropdownMenuTrigger>
@@ -153,18 +153,29 @@ function Menu({
           <DropdownMenuRadioItem value={ALL} closeOnClick>
             {all}
           </DropdownMenuRadioItem>
-          {(choices ?? []).map((choice) => (
-            <DropdownMenuRadioItem
-              key={choice.key}
-              value={choice.key}
-              closeOnClick
-            >
-              <span className="min-w-0 flex-1 truncate">{nameOf(choice)}</span>
-              <span className="text-muted-foreground tabular-nums">
-                {tokensText(choice.tokens)}
-              </span>
-            </DropdownMenuRadioItem>
-          ))}
+          {(choices ?? []).map((choice) => {
+            const one = thingOf(choice);
+            return (
+              <DropdownMenuRadioItem
+                key={choice.key}
+                value={choice.key}
+                closeOnClick
+              >
+                {one.icon("size-4")}
+                <span className="min-w-0 flex-1 truncate">
+                  {one.name}
+                  {one.beside === undefined ? null : (
+                    <span className="ml-2 text-muted-foreground">
+                      {one.beside}
+                    </span>
+                  )}
+                </span>
+                <span className="text-muted-foreground tabular-nums">
+                  {tokensText(choice.tokens)}
+                </span>
+              </DropdownMenuRadioItem>
+            );
+          })}
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>

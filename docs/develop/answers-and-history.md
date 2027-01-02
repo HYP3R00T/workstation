@@ -14,10 +14,11 @@ Both are in Core's own folder, `~/.workstation/core/`, which no agent can reach 
 
 The table `answers` in `record.sqlite`, beside the record of what ran (`base/storage/answers.ts`, written by `conversation/usage/answers.ts` when `runs.ts` sees an answer end). A row says:
 
-- which conversation, its project's id and name at that time, whether it was Athena, a coordinator, a worker, a helper or a plain conversation, what started it, and who asked;
+- which conversation, its project's id and name at that time, whether it was Athena, a coordinator, a worker, a helper or a plain conversation, what started it, who asked, and which schedule did;
 - the model it was set to and its thinking, the agent it had become, and which Workstation ran it: a release's version, a commit, or `source`;
 - how it ended (answered, stopped, failed, and the kind of failure in one word) and how long it took;
 - its tokens and cost, by kind and by model, and what of them helpers inside Claude Code spent;
+- whose plan or key paid, by model (`conversation/usage/ran-on.ts`): a further account of pi's is a provider of its own, and each answer of Claude Code's names its account by Workstation's number for it, never by an address. Where several took turns, each has what its own answers counted. What is left, such as the helpers' part, is nobody's. Rows from before this say nothing of it;
 - how often a model was asked, each tool's calls and how many failed, and the names of the skills it read and the agents it started;
 - each part of its instructions, by hash and length.
 

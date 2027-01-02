@@ -4,9 +4,9 @@ import type { ActivityEvent, WorkApart } from "@workstation/protocol";
 import { cn, ErrorLine } from "@workstation/ui";
 import { ChevronRightIcon } from "lucide-react";
 import { useState } from "react";
-import { INSIDE, More } from "./Answers.tsx";
 import { Ran } from "./Ran.tsx";
 import { useWork } from "./use-work.ts";
+import { More } from "./WorkLine.tsx";
 import { whenText } from "./words.ts";
 
 const COUNT = 20;
@@ -63,7 +63,7 @@ function Lines({
       </ErrorLine>
     ) : null;
   return (
-    <div className={cn(INSIDE, "text-[13.5px] text-muted-foreground")}>
+    <div className="mb-3 ml-2 border-l border-foreground/10 pl-2 text-[13.5px] text-muted-foreground">
       {value.lines.map((line) =>
         "entry" in line ? (
           <Ran

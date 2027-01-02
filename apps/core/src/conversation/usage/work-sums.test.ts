@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { WorkFilter } from "@workstation/protocol";
 import { test } from "vitest";
+import { scheduled } from "./work-done.ts";
 import { insideOf } from "./work-inside.ts";
 import { dayStart, type Piece, pageOf, spentIn } from "./work-sums.ts";
 
@@ -269,4 +270,23 @@ test("each kind of group opens to its own", () => {
   );
   assert.deepEqual(rows("by", "lead"), [["talks", 5]]);
   assert.deepEqual(rows("conversation", "1"), []);
+});
+
+test("older runs are their conversation's one schedule's, and no one else's", () => {
+  const run = (conversation: number, schedule?: string, by = "schedule") => ({
+    answer: done(0, 1, { conversation, by: by as "schedule" }).answer,
+    schedule,
+  });
+  assert.deepEqual(
+    scheduled([
+      run(1, "nightly"),
+      run(1),
+      run(1, undefined, "you"),
+      run(2, "a"),
+      run(2, "b"),
+      run(2),
+      run(3),
+    ]).map(({ schedule }) => schedule),
+    ["nightly", "nightly", undefined, "a", "b", undefined, undefined],
+  );
 });

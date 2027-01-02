@@ -365,6 +365,7 @@ export function pageOf(
   );
   const before = beforeOf(all, filter, now, known);
   return {
+    filter,
     ...total,
     ...(from < Math.max(known.tokens, known.answers) || filter.period === "all"
       ? { since: known }
@@ -390,7 +391,7 @@ export function pageOf(
               .map(({ key, name }) => ({ key, ...given({ name }) })),
           };
     }),
-    more: sorted.length > filter.count,
+    left: Math.max(0, sorted.length - filter.count),
   };
 }
 

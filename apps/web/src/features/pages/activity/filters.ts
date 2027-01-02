@@ -14,6 +14,8 @@ export type Filters = {
   project?: string | undefined;
   /** "provider/model". */
   model?: string | undefined;
+  /** As Core keys them (`accountParts`). */
+  account?: string | undefined;
   by?: WorkAsker | undefined;
   failed: boolean;
   q: string;
@@ -23,6 +25,13 @@ const NONE: Filters = { period: "week", failed: false, q: "" };
 
 export const filters = createStore<Filters>(NONE);
 export const grouping = createStore<WorkGrouping>("project");
+
+export const PERIOD_NAMES: Record<WorkPeriod, string> = {
+  today: "Today",
+  week: "7 days",
+  month: "30 days",
+  all: "All time",
+};
 
 /** Another period or other words leave the part of the line that was picked. */
 export const choose = (next: Partial<Filters>): void =>
@@ -62,4 +71,20 @@ export function queryOf(
       value === undefined ? [] : [[name, String(value)]],
     ),
   ).toString();
+}
+
+/** The query with a group of it among the filters, for a list of something else inside that group. */
+export function within(query: string, kind: WorkGrouping, key: string): string {
+  const params = new URLSearchParams(query);
+  params.delete("group");
+  if (kind === "day") {
+    const next = new Date(Number(key));
+    next.setDate(next.getDate() + 1);
+    // One hour of it may be picked already.
+    if (!params.has("from") || Number(params.get("from")) < Number(key))
+      params.set("from", key);
+    if (!params.has("to") || Number(params.get("to")) > next.getTime())
+      params.set("to", String(next.getTime()));
+  } else if (kind !== "conversation") params.set(kind, key);
+  return params.toString();
 }

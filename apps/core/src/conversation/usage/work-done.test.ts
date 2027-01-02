@@ -64,8 +64,8 @@ test("finished work is filtered, summed and opened down to its commands, and the
     steps.entries.map(({ tool, outcome }) => [tool, outcome]),
     [["read", "failed"]],
   );
-  const { more, answers } = await get<WorkAnswers>("/api/work/answers?count=1");
-  assert.equal(more, true);
+  const { left, answers } = await get<WorkAnswers>("/api/work/answers?count=1");
+  assert.ok(left > 0);
   assert.ok((answers[0]?.at ?? 0) > (answer?.at ?? 0));
   assert.equal((await get<WorkPage>("/api/work?failed=1")).answers, 0);
   assert.equal((await get<WorkPage>("/api/work?by=schedule")).tokens, 0);

@@ -1,14 +1,20 @@
 // Reading finished work from Core: again each half minute, and a moment after something stopped working. What was read
 // stays in view until the next answer, also while another filter is asked for.
-import type { Workspace } from "@workstation/protocol";
+import type { WorkPage, Workspace } from "@workstation/protocol";
 import { useEffect, useRef, useState } from "react";
 import { useModelNames } from "@/features/agent/models/model-names.ts";
 import { useStudioJobs } from "@/features/apps/studios/runtime.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
+import { filters, grouping, queryOf } from "./filters.ts";
+import { useShown } from "./WorkLine.tsx";
 
 const EVERY = 30_000;
 /** Core writes an answer down a moment after it ends. */
 const SOON = 1500;
+/** How long the owner has stopped typing before Core is asked. */
+const TYPED = 250;
+/** How many groups show at first. */
+const GROUPS = 10;
 
 /** A value once it has stood still for a while. */
 export function useLate<T>(value: T, ms: number): T {
@@ -42,6 +48,26 @@ export function useWork<T>(path: string, again: string) {
   if (value !== undefined) last.current = value;
   return { value: value ?? last.current, failed };
 }
+
+/** The finished work that the filters let through, for all parts of the page that tell of it. */
+export function useDone(workspace: Workspace | undefined) {
+  const chosen = filters.use();
+  const group = grouping.use();
+  const again = useEnded(workspace);
+  const q = useLate(chosen.q, TYPED);
+  const query = queryOf({ ...chosen, q }, { group });
+  const shown = useShown(GROUPS, query);
+  const { value, failed } = useWork<WorkPage>(
+    `/api/work?${query}&count=${shown.count}`,
+    again,
+  );
+  // The page may be newer than the Core that runs, as after a change to both: what that one says lacks half of this.
+  const old = value !== undefined && value.layers === undefined;
+  const page = old ? undefined : value;
+  return { page, old, failed, query, again, q, group, rest: shown.rest };
+}
+
+export type DonePage = ReturnType<typeof useDone>;
 
 /** Names models by "provider/model"; the id alone until the name is there. */
 export function useNames(models: readonly string[]): (key: string) => string {

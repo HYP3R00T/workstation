@@ -21,7 +21,13 @@ const FEW = 3;
 /** On the page, where the list can be sorted. */
 const MANY = 8;
 
-export function MachineFacts({ sortable = false }: { sortable?: boolean }) {
+export function MachineFacts({
+  specs,
+}: {
+  /** On the page: what the computer is, with what its disk reads and writes, in place of the lines about it here. */
+  specs?: (disk: { read: number; write: number } | undefined) => ReactNode;
+}) {
+  const sortable = specs !== undefined;
   const memoryTotal = useMachine((machine) => machine.memoryTotal);
   const diskUsed = useMachine((machine) => machine.diskUsed);
   const diskTotal = useMachine((machine) => machine.diskTotal);
@@ -34,6 +40,7 @@ export function MachineFacts({ sortable = false }: { sortable?: boolean }) {
   if (memoryTotal === undefined) return null;
   return (
     <div className="flex flex-col gap-3">
+      {specs?.(detail?.programs?.disk)}
       <Graph
         label="CPU"
         share={(sample) => sample.cpu}
@@ -65,18 +72,12 @@ export function MachineFacts({ sortable = false }: { sortable?: boolean }) {
           ) : null}
         </div>
       )}
-      {diskUsed === undefined || diskTotal === undefined ? null : (
+      {sortable || diskUsed === undefined || diskTotal === undefined ? null : (
         <Line label="Disk" level={levelOf((diskUsed / diskTotal) * 100)}>
           {freeText(diskUsed, diskTotal)}
         </Line>
       )}
-      {!sortable || detail?.programs?.disk === undefined ? null : (
-        <Line label="Disk reading, writing" level={0}>
-          {speed(detail.programs.disk.read)},{" "}
-          {speed(detail.programs.disk.write)}
-        </Line>
-      )}
-      {card === undefined ? null : (
+      {sortable || card === undefined ? null : (
         <Line label="Graphics card" level={0}>
           {card?.name ?? "None to compute with"}
         </Line>
@@ -171,7 +172,7 @@ const COLUMNS: { measure: Measure; label: string; className: string }[] = [
 const DISK = { measure: "disk", label: "Disk", className: "w-19" } as const;
 
 /** Bytes a second as "12 MB/s", "0.3 MB/s", or "0". */
-const speed = (bytes: number) => {
+export const speed = (bytes: number) => {
   const mega = bytes / 1_000_000;
   return mega < 0.05
     ? "0"
@@ -192,7 +193,9 @@ function Programs({
     <table className="w-full tabular-nums">
       <thead className="text-muted-foreground">
         <tr>
-          <th className="pb-1 text-left font-normal">Using the most</th>
+          <th className="pb-1 text-left font-normal">
+            {sortable ? "Uses most" : "Using the most"}
+          </th>
           {(sortable ? [...COLUMNS, DISK] : COLUMNS).map(
             ({ measure, label, className }) => (
               <th

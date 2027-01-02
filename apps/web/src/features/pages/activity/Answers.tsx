@@ -1,52 +1,35 @@
-// The answers of one group, newest first, a few at a time. Each opens to who asked, how long it took and what it ran.
-import type {
-  WorkAnswer,
-  WorkAnswers,
-  WorkGrouping,
-  WorkSteps,
-} from "@workstation/protocol";
+// The answers of one conversation or schedule, newest first, a few at a time. Each opens to who asked, which account it ran
+// on, how long it took and what it ran.
+import type { WorkAnswer, WorkAnswers, WorkSteps } from "@workstation/protocol";
 import { Button, cn, ErrorLine } from "@workstation/ui";
 import { useState } from "react";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { elapsed } from "@/state/conversations/run-state.ts";
 import { Ran } from "./Ran.tsx";
+import { fullName, type ThingOf } from "./things.tsx";
 import { useWork } from "./use-work.ts";
+import { More, useShown, WorkLine } from "./WorkLine.tsx";
 import { ASKED, tokensText, whenText } from "./words.ts";
 
-/** How many show at first, and how many more with each click. */
+/** How many show at first. */
 const FEW = 5;
 const STEPS = 20;
 
-export const INSIDE = "mb-3 ml-2 border-l border-foreground/10 pl-2";
-
-export const More = ({ onClick }: { onClick: () => void }) => (
-  <Button
-    variant="ghost"
-    size="sm"
-    className="ml-1 text-muted-foreground"
-    onClick={onClick}
-  >
-    Show more
-  </Button>
-);
-
 export function Answers({
   query,
-  group,
   again,
   now,
-  modelName,
+  thingOf,
   onOpen,
 }: {
   /** The filters and the group, as Core reads them. */
   query: string;
-  group: WorkGrouping;
   again: string;
   now: number;
-  modelName: (key: string) => string;
+  thingOf: ThingOf;
   onOpen: (id: number) => void;
 }) {
-  const [count, setCount] = useState(FEW);
+  const { count, rest } = useShown(FEW);
   const [open, setOpen] = useState<number>();
   const { value, failed } = useWork<WorkAnswers>(
     `/api/work/answers?${query}&count=${count}`,
@@ -54,20 +37,19 @@ export function Answers({
   );
   if (value === undefined)
     return failed ? (
-      <ErrorLine className="ml-8 text-sm">
+      <ErrorLine className="ml-3 text-sm">
         Core did not answer with this work.
       </ErrorLine>
     ) : null;
   return (
-    <div className={INSIDE}>
+    <>
       <ul>
         {value.answers.map((answer) => (
           <li key={answer.id}>
             <Answer
               answer={answer}
-              group={group}
               now={now}
-              modelName={modelName}
+              thingOf={thingOf}
               open={open === answer.id}
               onFlip={() => setOpen(open === answer.id ? undefined : answer.id)}
               onOpen={onOpen}
@@ -75,85 +57,80 @@ export function Answers({
           </li>
         ))}
       </ul>
-      {value.more ? <More onClick={() => setCount(count + FEW)} /> : null}
-    </div>
+      {rest(value.answers.length + value.left)}
+    </>
   );
 }
 
+/** Its last words stand for it: the title is the same each time. */
 function Answer({
   answer,
-  group,
   now,
-  modelName,
+  thingOf,
   open,
   onFlip,
   onOpen,
 }: {
   answer: WorkAnswer;
-  group: WorkGrouping;
   now: number;
-  modelName: (key: string) => string;
+  thingOf: ThingOf;
   open: boolean;
   onFlip: () => void;
   onOpen: (id: number) => void;
 }) {
-  const { text, outcome } = answer;
-  const bad = outcome === "failed";
-  const title = answer.title ?? "A deleted conversation";
-  // In its own conversation's group, the words say more than the same title each time.
-  const inOwn = group === "conversation" && text !== undefined;
-  const meta = [
-    answer.helper ? "a helper" : undefined,
-    group === "project" || group === "conversation"
-      ? undefined
-      : answer.projectName,
-    group === "model" ? undefined : answer.models.map(modelName).join(", "),
-    outcome === "stopped" ? "stopped" : undefined,
-    whenText(answer.at, now),
-  ].filter(Boolean);
-  const words = cn("truncate", bad && "text-destructive");
+  const { text, outcome, ran } = answer;
+  const models = [...new Set(ran.map(({ model }) => model))]
+    .filter((key) => key !== "")
+    .map((key) => thingOf("model", { key }));
   return (
     <>
-      <button
-        type="button"
-        aria-expanded={open}
+      <WorkLine
+        icon={models[0]?.icon("size-4.5")}
+        title={
+          text ??
+          answer.title ??
+          (answer.open ? "No words" : "A deleted conversation")
+        }
+        titleBad={outcome === "failed"}
+        facts={[
+          answer.helper ? "a helper" : undefined,
+          models.map(({ name }) => name).join(", "),
+          outcome === "stopped" ? "stopped" : undefined,
+          whenText(answer.at, now),
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+        tokens={answer.tokens}
+        open={open}
         onClick={onFlip}
-        className={cn(
-          "grid w-full grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 rounded-lg px-3 py-2 text-left outline-none hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring @min-[38rem]:grid-cols-[minmax(0,1fr)_auto_4.5rem]",
-          open && "bg-foreground/5",
-        )}
-      >
-        <span className={cn("text-[14.5px]", inOwn ? words : "truncate")}>
-          {inOwn ? text : title}
-        </span>
-        <span className="max-w-80 truncate text-[13px] text-muted-foreground tabular-nums @max-[38rem]:order-last @max-[38rem]:col-span-2 @max-[38rem]:max-w-full">
-          {meta.join(" · ")}
-        </span>
-        <span className="text-right text-[13.5px] tabular-nums">
-          {tokensText(answer.tokens)}
-        </span>
-        {/* Open, it is there in full. */}
-        {inOwn || open || text === undefined ? null : (
-          <span
-            className={cn(
-              "col-span-2 text-[13.5px]",
-              bad ? words : "truncate text-muted-foreground",
-            )}
-          >
-            {text}
-          </span>
-        )}
-      </button>
-      {open ? <Detail answer={answer} onOpen={onOpen} /> : null}
+      />
+      {open ? (
+        <Detail answer={answer} thingOf={thingOf} onOpen={onOpen} />
+      ) : null}
     </>
   );
 }
 
+/** "Claude Code, Account 1"; where several took turns, each with its tokens. */
+function accountsText(ran: WorkAnswer["ran"], thingOf: ThingOf): string {
+  const spent = new Map<string, number>();
+  for (const { account, tokens } of ran)
+    if (account !== "") spent.set(account, (spent.get(account) ?? 0) + tokens);
+  return [...spent]
+    .map(([key, tokens]) => {
+      const name = fullName(thingOf("account", { key }));
+      return spent.size === 1 ? name : `${name}: ${tokensText(tokens)}`;
+    })
+    .join(" · ");
+}
+
 function Detail({
   answer,
+  thingOf,
   onOpen,
 }: {
   answer: WorkAnswer;
+  thingOf: ThingOf;
   onOpen: (id: number) => void;
 }) {
   const { by, ms, steps, failedSteps, text } = answer;
@@ -165,6 +142,9 @@ function Detail({
     <div className="mx-1 mt-1 mb-3 text-[13.5px] text-muted-foreground">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 px-2 pb-1">
         {by === undefined ? null : <span>{ASKED[by]}</span>}
+        <span className="tabular-nums">
+          {accountsText(answer.ran, thingOf)}
+        </span>
         {ms === undefined ? null : <span>Worked for {elapsed(ms)}</span>}
         {steps === 0 ? null : (
           <span className="tabular-nums">

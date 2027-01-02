@@ -36,7 +36,7 @@ import {
   saysOf,
   stopRow,
 } from "./live-rows.ts";
-import { useNames } from "./use-work.ts";
+import { type ThingOf, useThings } from "./things.tsx";
 import { ASKED, tokensText } from "./words.ts";
 
 type Live = LiveWork[string];
@@ -52,6 +52,11 @@ export function Now({
   const studios = useStudioJobs();
   const now = useNow(1000);
   const live = useLive(workspace, rows.length > 0);
+  const thingOf = useThings(
+    workspace,
+    Object.values(live ?? {}).flatMap(({ model }) => model ?? []),
+    now,
+  );
   const [problem, setProblem] = useState<string>();
   const jobs = studios.flatMap((studio) =>
     studio.jobs.map((job) => ({ studio, job })),
@@ -96,6 +101,7 @@ export function Now({
               key={row.conversationId}
               row={row}
               live={live}
+              thingOf={thingOf}
               workspace={workspace}
               now={now}
               onOpen={onOpen}
@@ -130,6 +136,7 @@ function Row({
   icon,
   title,
   about,
+  ran,
   line,
   figure,
   time,
@@ -142,6 +149,8 @@ function Row({
   title: string;
   /** Beside the title: the project, and who asked. */
   about: string;
+  /** The model and the account that answer. */
+  ran?: ReactNode;
   line: ReactNode;
   figure: string | undefined;
   time: string | undefined;
@@ -156,7 +165,7 @@ function Row({
     "min-w-0 truncate rounded-sm text-left text-[15px] font-medium outline-none";
   return (
     <li>
-      <div className="group/row relative grid min-h-15 grid-cols-[1.25rem_minmax(0,1fr)_auto_auto] items-center gap-x-3.5 rounded-xl px-3 py-2 @min-[38rem]:grid-cols-[1.25rem_minmax(0,1fr)_auto_auto_3.5rem] hover:bg-foreground/5 has-[:focus-visible]:bg-foreground/5">
+      <div className="group/row relative grid min-h-15 grid-cols-[1.25rem_minmax(0,1fr)_auto_auto] items-center gap-x-3.5 rounded-xl px-3 py-2 @min-[38rem]:grid-cols-[1.25rem_minmax(0,1fr)_auto_auto_auto_3.5rem] hover:bg-foreground/5 has-[:focus-visible]:bg-foreground/5">
         <span className="flex justify-center">{icon}</span>
         <div className="flex min-w-0 flex-col gap-0.5">
           <div className="flex min-w-0 items-baseline gap-2.5">
@@ -184,6 +193,9 @@ function Row({
             {line}
           </div>
         </div>
+        <span className="flex max-w-64 min-w-0 items-center gap-2 text-[13.5px] text-muted-foreground @max-[38rem]:hidden">
+          {ran}
+        </span>
         {/* Narrow, the time stands under the tokens. */}
         <div className="flex flex-col gap-0.5 @min-[38rem]:contents">
           <span className={FIGURE}>{figure}</span>
@@ -213,6 +225,7 @@ const SHIMMER = "shimmer shimmer-duration-2600";
 function WorkRow({
   row,
   live,
+  thingOf,
   workspace,
   now,
   onOpen,
@@ -220,6 +233,7 @@ function WorkRow({
 }: {
   row: LiveRow;
   live: LiveWork | undefined;
+  thingOf: ThingOf;
   workspace: Workspace | undefined;
   now: number;
   onOpen: (id: number) => void;
@@ -256,6 +270,7 @@ function WorkRow({
       ]
         .filter(Boolean)
         .join(" · ")}
+      ran={<Ran known={known} thingOf={thingOf} />}
       line={<Doing row={row} workspace={workspace} now={now} />}
       figure={
         known?.tokens === undefined
@@ -277,11 +292,36 @@ function WorkRow({
           helpers={helpers}
           alone={!busy}
           live={live}
+          thingOf={thingOf}
           workspace={workspace}
           now={now}
         />
       )}
     </Row>
+  );
+}
+
+/** "Opus 5.6 · Account 1", with the provider's logo. */
+function Ran({
+  known,
+  thingOf,
+}: {
+  known: Live | undefined;
+  thingOf: ThingOf;
+}) {
+  if (known?.model === undefined) return null;
+  const model = thingOf("model", { key: known.model });
+  const account =
+    known.account === undefined
+      ? undefined
+      : thingOf("account", { key: known.account }).beside;
+  return (
+    <>
+      {model.icon("size-4")}
+      <span className="truncate">
+        {[model.name, account ?? model.beside].filter(Boolean).join(" · ")}
+      </span>
+    </>
   );
 }
 
@@ -342,6 +382,7 @@ function Helpers({
   helpers,
   alone,
   live,
+  thingOf,
   workspace,
   now,
 }: {
@@ -350,6 +391,7 @@ function Helpers({
   /** Only they work: the conversation itself is free. */
   alone: boolean;
   live: LiveWork | undefined;
+  thingOf: ThingOf;
   workspace: Workspace | undefined;
   now: number;
 }) {
@@ -374,6 +416,7 @@ function Helpers({
           of={of}
           helpers={helpers}
           live={live}
+          thingOf={thingOf}
           workspace={workspace}
           now={now}
         />
@@ -387,21 +430,18 @@ function HelperList({
   of,
   helpers,
   live,
+  thingOf,
   workspace,
   now,
 }: {
   of: number;
   helpers: readonly LiveHelper[];
   live: LiveWork | undefined;
+  thingOf: ThingOf;
   workspace: Workspace | undefined;
   now: number;
 }) {
   const agents = useSubagents(of, workspace);
-  const nameOf = useNames(
-    helpers.flatMap((helper) =>
-      helper.kind === "agent" ? (live?.[helper.id]?.model ?? []) : [],
-    ),
-  );
   const taskOf = (id: number) =>
     agents?.find((agent: SubagentInfo) => agent.id === id)?.task;
   return (
@@ -423,7 +463,9 @@ function HelperList({
               {asks ? <span className="text-info"> asks you</span> : null}
             </span>
             <span className="truncate text-[13.5px] text-muted-foreground @max-[38rem]:hidden">
-              {known?.model === undefined ? null : nameOf(known.model)}
+              {known?.model === undefined
+                ? null
+                : thingOf("model", { key: known.model }).name}
             </span>
             <span className={FIGURE}>
               {known?.tokens === undefined

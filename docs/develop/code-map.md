@@ -104,7 +104,7 @@ Beside them are `main.ts`, which runs Core, `core.ts`, which lists the steps of 
 
 | Folder       | What is in it                                                                                                |
 | ------------ | ------------------------------------------------------------------------------------------------------------ |
-| `machine/`   | This computer: its load and programs, its addresses and Tailscale, the agents' browser, opening terminals and editors                   |
+| `machine/`   | This computer: what it is, its load and programs, its addresses and Tailscale, the agents' browser, opening terminals and editors                   |
 | `files/`     | Folders and files: pickers, git summaries, terminals, documents as text, copies for undo, a project's own logo |
 | `computers/` | Other computers of the owner's, and running a command on one over ssh ([Safety](safety.md#another-computer)) |
 | `worktrees/` | Dev worktrees and finished work                                                                              |
@@ -170,7 +170,7 @@ Beside them are `main.ts`, which runs Core, `core.ts`, which lists the steps of 
 | `hooks/`        | The owner's hooks at their moments ([Hooks](hooks.md))                                                        |
 | `learning/`     | What past work shows: habits, reviews, and the changes they suggest ([Learning](learning.md))                 |
 | `changes/`      | Undo for files agents changed, the history of what shapes the agents, versions of the owner's folder          |
-| `usage/`        | What answers cost and came to, and work at a spending limit. `work-done.ts` and `work-sums.ts` are what the Activity page asks |
+| `usage/`        | What answers cost and came to, and work at a spending limit. `work-done.ts`, `work-sums.ts` and `work-inside.ts` are what the Activity page asks |
 | `claude-code/`  | What Claude Code is told of the conversations it runs                                                         |
 
 ### The folders of `studios/` and `claude-code/`

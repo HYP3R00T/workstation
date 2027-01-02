@@ -2,7 +2,9 @@
 // one is used.
 import type { SubscriptionUsage } from "@workstation/protocol";
 import { cn } from "@workstation/ui";
+import { KeyRoundIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
+import { ProviderLogo } from "@/features/agent/models/ProviderLogo.tsx";
 import { LEVEL_TEXT, type Level, levelOf } from "@/lib/level.ts";
 import { useNow } from "@/lib/use-now.ts";
 import { useSpending, useSubscriptions } from "@/state/core/machine.ts";
@@ -39,70 +41,99 @@ export function Plans() {
       >
         Plans
       </h2>
-      <dl className="flex flex-col gap-0.5">
+      <ul className="flex flex-col gap-4">
         {providers.flatMap(({ provider, name, accounts }) =>
           accounts.map((account) => (
-            <Account
+            <Plan
               key={`${provider} ${account.id}`}
-              name={accounts.length === 1 ? name : `${name} · ${account.name}`}
-              usage={account.usage}
-              now={now}
-            />
+              icon={
+                <ProviderLogo
+                  provider={provider}
+                  name={name}
+                  className="size-5"
+                />
+              }
+              name={name}
+              // One that is alone needs no name to tell it by, but Claude Code's is named in the lists too.
+              beside={
+                accounts.length === 1 && provider !== "claude-code"
+                  ? undefined
+                  : account.name
+              }
+            >
+              <Windows usage={account.usage} now={now} />
+            </Plan>
           )),
         )}
         {paid ? (
-          <>
+          <Plan icon={<KeyRoundIcon className="size-4.5" />} name="Paid keys">
             <Spent
-              name="Paid keys today"
+              name="Today"
               spent={spending.today}
               limit={spending.dayLimit}
             />
             <Spent
-              name="Paid keys this month"
+              name="This month"
               spent={spending.month}
               limit={spending.monthLimit}
             />
-          </>
+          </Plan>
         ) : null}
-      </dl>
+      </ul>
     </section>
   );
 }
 
-function Account({
+const Plan = ({
+  icon,
   name,
-  usage,
-  now,
+  beside,
+  children,
 }: {
+  icon: ReactNode;
   name: string;
-  usage: SubscriptionUsage;
-  now: number;
-}) {
+  beside?: string | undefined;
+  children: ReactNode;
+}) => (
+  <li className="flex gap-3">
+    <span className="flex h-6 w-5 shrink-0 items-center justify-center">
+      {icon}
+    </span>
+    <div className="min-w-0 flex-1">
+      <div className="truncate text-[14.5px] leading-6">
+        {name}
+        {beside === undefined ? null : (
+          <span className="ml-2 text-[13px] text-muted-foreground">
+            {beside}
+          </span>
+        )}
+      </div>
+      <dl>{children}</dl>
+    </div>
+  </li>
+);
+
+function Windows({ usage, now }: { usage: SubscriptionUsage; now: number }) {
   const known = usage.windows.filter(
     ({ usedPercent }) => usedPercent !== undefined,
   );
   if (usage.out !== undefined)
     return (
       <Fact
-        name={name}
+        name="At its limit"
         aside={`until ${resetTime(usage.out.until, now)}`}
         level={3}
-      >
-        At its limit
-      </Fact>
+      />
     );
-  if (known.length === 0)
-    return (
-      <Fact name={name} level={0}>
-        <span className="text-muted-foreground">Not known yet</span>
-      </Fact>
-    );
+  if (known.length === 0) return <Fact name="Not known yet" level={0} />;
   return known.map(({ hours, usedPercent = 0, resetsAt }) => (
     <Fact
       key={hours}
-      name={`${name}, ${hours === 168 ? "week" : windowName(hours)}`}
+      name={hours === 168 ? "Week" : windowName(hours)}
       aside={
-        resetsAt === undefined ? undefined : `until ${resetTime(resetsAt, now)}`
+        resetsAt === undefined
+          ? undefined
+          : `starts over ${resetTime(resetsAt, now)}`
       }
       level={levelOf(usedPercent)}
     >
@@ -138,10 +169,10 @@ function Fact({
   name: string;
   aside?: string | undefined;
   level: Level;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   return (
-    <div className="flex min-h-7 items-baseline gap-x-3 text-sm tabular-nums">
+    <div className="flex min-h-6 items-baseline gap-x-3 text-[13.5px] tabular-nums">
       <dt className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
         {name}
         {aside === undefined ? null : (
