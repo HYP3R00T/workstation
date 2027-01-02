@@ -8,6 +8,28 @@ export function asksOwner(task: TaskInfo): boolean {
   return task.signals?.includes("workstation.ask-answer") === true;
 }
 
+const AGENT = "workstation.agent";
+
+/**
+ * The tasks that do something. A background agent's own task sleeps on after the agent answered, for days and over
+ * restarts, so that it can be messaged again: it works only while a message to it waits for its answer, and since then.
+ */
+export function atWork(tasks: readonly TaskInfo[]): TaskInfo[] {
+  return tasks.flatMap((task) => {
+    if (task.kind !== AGENT || task.status !== "sleeping" || task.stopping)
+      return [task];
+    const since = tasks
+      .filter(
+        (item) =>
+          item.kind === "workstation.agent-message" && item.owner === task.id,
+      )
+      .map((item) => item.since ?? task.since);
+    if (since.length === 0) return [];
+    const known = since.filter((at) => at !== undefined);
+    return [known.length === 0 ? task : { ...task, since: Math.min(...known) }];
+  });
+}
+
 /** What it is, for its Stop button. */
 export function label(task: TaskInfo): string {
   if (task.conversations.length > 0) return "subagent";
@@ -21,7 +43,7 @@ export function label(task: TaskInfo): string {
     case "workstation.reminder":
     case "workstation.repeating-reminder":
       return "reminder";
-    case "workstation.agent":
+    case AGENT:
       return "background agent";
     case "workstation.agent-message":
       return "message to an agent";
@@ -53,7 +75,7 @@ export function doing(task: TaskInfo): string {
     case "workstation.reminder":
     case "workstation.repeating-reminder":
       return "Reminder";
-    case "workstation.agent":
+    case AGENT:
       return "Background agent working";
     case "workstation.agent-message":
       return "Waiting for another agent's answer";

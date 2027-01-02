@@ -61,3 +61,62 @@ test("threads are sorted by the state the rest of the app gives them", () => {
   assert.equal(groups[0]?.threads[0]?.tasks.length, 1);
   assert.deepEqual(liveWork(undefined, 0), []);
 });
+
+test("a background agent that has answered is not under way, and one at work dates from its message", () => {
+  const agent = (id: number, conversationId: number) =>
+    task(id, conversationId, {
+      kind: "workstation.agent",
+      status: "sleeping",
+      background: true,
+      conversations: [id + 100],
+      signals: ["workstation.agent-stop"],
+      since: 10,
+    });
+  const conversations = [thread(1, {}), thread(2, {})];
+  assert.deepEqual(
+    liveWork({ conversations, tasks: [agent(20, 1), agent(21, 1)] }, 100),
+    [],
+  );
+  const groups = liveWork(
+    {
+      conversations,
+      tasks: [
+        agent(20, 1),
+        agent(22, 2),
+        task(23, 2, {
+          kind: "workstation.agent-message",
+          status: "sleeping",
+          owner: 22,
+          since: 70,
+        }),
+      ],
+    },
+    100,
+  );
+  assert.deepEqual(
+    groups.flatMap((group) =>
+      group.threads.map((item) => [
+        group.state,
+        item.conversationId,
+        item.tasks.map((each) => [each.id, each.since]),
+      ]),
+    ),
+    [
+      [
+        "working",
+        2,
+        [
+          [22, 70],
+          [23, 70],
+        ],
+      ],
+    ],
+  );
+  // Still starting, or being stopped: it is shown.
+  for (const change of [{ status: "running" }, { stopping: true }] as const)
+    assert.equal(
+      liveWork({ conversations, tasks: [{ ...agent(20, 1), ...change }] }, 100)
+        .length,
+      1,
+    );
+});

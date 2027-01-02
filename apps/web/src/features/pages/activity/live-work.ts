@@ -1,7 +1,8 @@
 // What is under way, by the thread that owns it, sorted by the state that thread is in everywhere else in the app: a
-// thread that waits on the owner is not running, and neither is one that only has a reminder set for later.
+// thread that waits on the owner is not running, and neither is one that only has a reminder set for later. An agent that
+// has answered and sleeps is not under way at all.
 import type { TaskInfo, Workspace } from "@workstation/protocol";
-import { asksOwner } from "@/features/conversation/tasks/task-text.ts";
+import { asksOwner, atWork } from "@/features/conversation/tasks/task-text.ts";
 import { runState } from "@/state/conversations/run-state.ts";
 
 export type LiveState = "waiting" | "working" | "parked" | "later";
@@ -20,7 +21,7 @@ export function liveWork(
   now: number,
 ): { state: LiveState; threads: LiveThread[] }[] {
   const owners = new Map<number, TaskInfo[]>();
-  for (const task of workspace?.tasks ?? [])
+  for (const task of atWork(workspace?.tasks ?? []))
     owners.set(task.conversationId, [
       ...(owners.get(task.conversationId) ?? []),
       task,
