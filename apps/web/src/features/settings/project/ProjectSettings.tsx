@@ -70,7 +70,7 @@ export function ProjectSettings({
           onClick={() =>
             setConfirm({
               title: `Delete ${project.name}?`,
-              description: `${conversations === 1 ? "Its conversation goes" : `Its ${conversations} conversations go`} too. Files stay.`,
+              description: `${conversations === 1 ? "Its conversation" : `Its ${conversations} conversations`} and schedules go too. Files stay.`,
               confirm: "Delete",
               run: async () => {
                 const failed = await workspaceApi.deleteProject(project.id);

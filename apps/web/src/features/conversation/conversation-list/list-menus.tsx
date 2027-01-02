@@ -135,7 +135,7 @@ export function projectMenu(
       run: () =>
         actions.confirm({
           title: `Delete ${project.name}?`,
-          description: `${count === 1 ? "Its conversation goes" : `Its ${count} conversations go`} too. Files stay.`,
+          description: `${count === 1 ? "Its conversation" : `Its ${count} conversations`} and schedules go too. Files stay.`,
           confirm: "Delete",
           run: () => workspaceApi.deleteProject(project.id),
         }),
