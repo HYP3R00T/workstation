@@ -1,5 +1,5 @@
 // The engines for sound, read once for the whole page: every answer has a button that depends on them.
-import type { MediaInfo } from "@workstation/protocol";
+import type { BuiltInSpeech, MediaInfo } from "@workstation/protocol";
 import { useEffect } from "react";
 import { read, request } from "@/lib/api.ts";
 import { createStore } from "@/lib/store.ts";
@@ -13,14 +13,20 @@ export const DOWNLOADING = "workstation.speech-downloading";
 let asked = false;
 let following: ReturnType<typeof setTimeout> | undefined;
 
-/** Looks again until the speech model is there, once for the whole page. */
+/** Something of the built-in speech to text is about to change by itself. */
+const moving = (speech: BuiltInSpeech | undefined): boolean =>
+  speech !== undefined &&
+  (speech.getting !== undefined ||
+    speech.card === undefined ||
+    speech.card?.state === "trying");
+
+/** Looks again until the speech model is there and its graphics card is known, once for the whole page. */
 function follow(): void {
   const share = media.get()?.builtIn?.getting;
   looks.set(
     share === undefined ? [] : looked(looks.get(), { at: Date.now(), share }),
   );
-  if (following !== undefined || media.get()?.builtIn?.getting === undefined)
-    return;
+  if (following !== undefined || !moving(media.get()?.builtIn)) return;
   following = setTimeout(async () => {
     const info = await read<MediaInfo>("/api/media");
     following = undefined;
@@ -40,6 +46,14 @@ export function useMedia(): MediaInfo | undefined {
     });
   }, []);
   return media.use();
+}
+
+/** Looks once more, after something was dictated: the graphics card may have been tried, or have failed. */
+export function lookAgain(): void {
+  void read<MediaInfo>("/api/media").then((info) => {
+    if (info !== undefined) media.set(info);
+    follow();
+  });
 }
 
 /** Gets the speech model, or takes it away; says why when it cannot. */

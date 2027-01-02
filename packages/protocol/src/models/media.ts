@@ -47,6 +47,18 @@ export const MediaEngine = z.object({
 
 export type MediaEngine = z.infer<typeof MediaEngine>;
 
+/** The graphics card of the computer, and whether the speech model runs on it. */
+export const SpeechCard = z.object({
+  name: z.string(),
+  /**
+   * `untried` until something was dictated; `trying` while it gets ready and is compared with the processor; `slower` than
+   * the processor, or `failed`: then the processor does it.
+   */
+  state: z.enum(["untried", "trying", "used", "slower", "failed"]),
+});
+
+export type SpeechCard = z.infer<typeof SpeechCard>;
+
 /** Workstation's own speech to text: a model that is got once, on the owner's word. */
 export const BuiltInSpeech = z.object({
   /** The model is there. */
@@ -56,6 +68,8 @@ export const BuiltInSpeech = z.object({
   /** How much of it is there, from 0 to 1, while it is being got. */
   getting: z.number().optional(),
   problem: z.string().optional(),
+  /** Null where there is none that can be used; absent while it is being looked for. */
+  card: SpeechCard.nullable().optional(),
 });
 
 export type BuiltInSpeech = z.infer<typeof BuiltInSpeech>;

@@ -8,6 +8,7 @@ import { LEVEL_TEXT, type Level, levelOf } from "@/lib/level.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { addReadings } from "@/state/core/load-readings.ts";
 import { gigabytes, memoryText, useMachine } from "@/state/core/machine.ts";
+import { useMedia } from "@/state/core/media.ts";
 import { LoadLine } from "./LoadLine.tsx";
 import { listed, type Measure, sortBy, sortedBy } from "./programs.ts";
 
@@ -25,6 +26,7 @@ export function MachineFacts({ sortable = false }: { sortable?: boolean }) {
   const diskUsed = useMachine((machine) => machine.diskUsed);
   const diskTotal = useMachine((machine) => machine.diskTotal);
   const detail = useFetched<MachineDetail>("/api/machine/detail", 5000).value;
+  const card = useMedia()?.builtIn?.card;
   const history = detail?.history;
   useEffect(() => {
     if (history !== undefined) addReadings(history);
@@ -72,6 +74,11 @@ export function MachineFacts({ sortable = false }: { sortable?: boolean }) {
         <Line label="Disk reading, writing" level={0}>
           {speed(detail.programs.disk.read)},{" "}
           {speed(detail.programs.disk.write)}
+        </Line>
+      )}
+      {card === undefined ? null : (
+        <Line label="Graphics card" level={0}>
+          {card?.name ?? "None to compute with"}
         </Line>
       )}
       {detail?.programs === undefined ? null : (

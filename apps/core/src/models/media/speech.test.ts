@@ -14,9 +14,28 @@ import { Media } from "./media.ts";
 import { Speech } from "./speech.ts";
 
 const MODEL = Buffer.from("a model");
-/** Answers with how many samples it got and its process; 1 sample ends it, 2 never get an answer. */
-const PROGRAM = `process.on("message", (ask) => {
+/**
+ * Answers with how many samples it got and its process; 1 sample ends it, 2 never get an answer. Its graphics card, if it
+ * is given one, is as slow as its id says, and falls over 7 samples.
+ */
+const program = (
+  card: number | undefined,
+) => `const [path, card] = process.argv.slice(2);
+if (path === "")
+  process.send({ cards: ${JSON.stringify(
+    card === undefined
+      ? []
+      : [
+          { id: "900", name: "Part of the processor", own: false },
+          { id: `${card}`, name: "A card", own: true },
+        ],
+  )} });
+process.on("message", (ask) => {
   if ("stop" in ask) return;
+  if ("noise" in ask)
+    return setTimeout(() => process.send({ n: ask.n, text: "" }), Number(card ?? 60));
+  if (card && ask.samples.byteLength === 14) process.exit(1);
+  if (card) return process.send({ n: ask.n, text: "card" });
   const count = ask.samples.byteLength / 2;
   if (count === 1) process.exit(1);
   if (count === 3) return process.send({ n: ask.n, problem: "too odd" });
@@ -29,7 +48,9 @@ let url = "";
 const server = createServer((_, response) => response.end(MODEL));
 beforeAll(async () => {
   base = await mkdtemp(join(tmpdir(), "ws-speech-"));
-  await writeFile(join(base, "program.mjs"), PROGRAM);
+  await writeFile(join(base, "program.mjs"), program(undefined));
+  await writeFile(join(base, "quick.mjs"), program(1));
+  await writeFile(join(base, "slow.mjs"), program(200));
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/model`;
 });
@@ -58,7 +79,7 @@ function wav(count: number, { rate = 16_000, channels = 1 } = {}) {
 
 const made = (
   name: string,
-  options: { restMs?: number; platform?: string } = {},
+  options: { restMs?: number; platform?: string; program?: string } = {},
 ) =>
   new Speech(join(base, name), {
     model: {
@@ -149,6 +170,35 @@ test("whoever no longer waits is let go, and another language is refused", async
     /only English/,
   );
   speech.close();
+});
+
+test("a graphics card takes over once it was quicker, and the processor when it falls", async () => {
+  const speech = await ready("card", { program: join(base, "quick.mjs") });
+  const media = await mediaWith(speech);
+  const card = () => media.info().builtIn?.card;
+  await until(async () => card());
+  assert.deepEqual(card(), { name: "A card", state: "untried" });
+  for (let fall = 1; fall <= 3; fall++) {
+    // The processor hears this one, and the card is tried behind it.
+    assert.match(await hear(media, 10), /^10 by/);
+    await until(async () => card()?.state === "used");
+    assert.equal(await hear(media, 10), "card");
+    assert.match(await hear(media, 7), /^7 by/);
+  }
+  assert.equal(card()?.state, "failed");
+  assert.match(await hear(media, 10), /^10 by/);
+  speech.close();
+});
+
+test("a slower graphics card is not used, and none is no trouble", async () => {
+  const speech = await ready("slow", { program: join(base, "slow.mjs") });
+  const media = await mediaWith(speech);
+  await hear(media, 10);
+  await until(async () => media.info().builtIn?.card?.state === "slower");
+  assert.match(await hear(media, 10), /^10 by/);
+  speech.close();
+  const without = await ready("without");
+  await until(async () => without.state()?.card === null);
 });
 
 test("where the library does not run, it is not offered", async () => {

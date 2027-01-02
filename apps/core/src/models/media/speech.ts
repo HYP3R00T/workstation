@@ -1,14 +1,14 @@
-// Workstation's own speech to text: Parakeet, a model of NVIDIA's, run on this computer's processor by the library
-// transcribe.cpp. The owner gets the model once. It runs in a process of its own (speech-process.ts), which starts with
-// the first sound and ends a while after the last, as it takes a gigabyte of memory. docs/develop/media.md.
-import { type ChildProcess, fork } from "node:child_process";
+// Workstation's own speech to text: Parakeet, a model of NVIDIA's, run on this computer by the library transcribe.cpp, on
+// the graphics card where that is quicker (speech-card.ts) and on the processor otherwise. The owner gets the model once.
+// It runs in a process of its own (speech-worker.ts), as it takes up to a gigabyte of memory. docs/develop/media.md.
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { BuiltInSpeech } from "@workstation/protocol";
 import { type Pinned, PinnedFiles } from "../../base/shared/pinned-files.ts";
 import { type Engine, type Sound, speechSamples } from "./engine.ts";
 import { plainSound } from "./program.ts";
-import type { Answer, Ask } from "./speech-process.ts";
+import { SpeechOnCard } from "./speech-card.ts";
+import { SpeechWorker } from "./speech-worker.ts";
 
 /** Its id among the engines. */
 export const BUILT_IN = "built-in";
@@ -41,18 +41,11 @@ type Options = {
   platform?: string;
 };
 
-type Waiting = { done: (text: string) => void; failed: (error: Error) => void };
-
 export class Speech {
-  readonly #path: string;
   readonly #files: PinnedFiles;
-  readonly #program: string;
-  readonly #restMs: number;
   readonly #runs: boolean;
-  #child: ChildProcess | undefined;
-  #waiting = new Map<number, Waiting>();
-  #asked = 0;
-  #rest: NodeJS.Timeout | undefined;
+  readonly #processor: SpeechWorker;
+  readonly #card: SpeechOnCard;
 
   constructor(
     folder: string,
@@ -63,18 +56,22 @@ export class Speech {
       platform = `${process.platform}-${process.arch}`,
     }: Options = {},
   ) {
-    this.#path = join(folder, model.name);
+    const options = { path: join(folder, model.name), restMs };
     this.#files = new PinnedFiles(folder, [model]);
-    this.#program = program;
-    this.#restMs = restMs;
+    this.#processor = new SpeechWorker(program, options);
+    this.#card = new SpeechOnCard(program, this.#processor, options);
     this.#runs = RUNS_ON.has(platform);
   }
 
   /** How the model stands; undefined where it does not run. */
   state(): BuiltInSpeech | undefined {
-    return this.#runs
-      ? { on: this.#files.there, ...this.#files.state() }
-      : undefined;
+    if (!this.#runs) return undefined;
+    const card = this.#card.state();
+    return {
+      on: this.#files.there,
+      ...this.#files.state(),
+      ...(card === undefined ? {} : { card }),
+    };
   }
 
   /** Starts getting the model, or takes it away; how far it is shows in `state`. */
@@ -102,11 +99,10 @@ export class Speech {
     };
   }
 
-  /** Ends the process; what it was hearing fails. */
+  /** Ends the processes; what they were hearing fails. */
   close(): void {
-    clearTimeout(this.#rest);
-    this.#child?.kill();
-    this.#ended(this.#child, "It was stopped.");
+    this.#card.close();
+    this.#processor.close();
   }
 
   async #hear(sound: Sound, signal: AbortSignal): Promise<string> {
@@ -118,63 +114,10 @@ export class Speech {
     if (samples === undefined)
       throw new Error("It could not read this sound. Is ffmpeg installed?");
     signal.throwIfAborted();
-    const child = this.#start();
-    const n = ++this.#asked;
-    const stop = () => {
-      if (child.connected) child.send({ stop: n } satisfies Ask);
-      this.#waiting.get(n)?.failed(new Error("It was stopped."));
-    };
-    signal.addEventListener("abort", stop, { once: true });
-    // While someone waits for it, Core does not end.
-    child.channel?.ref();
-    try {
-      return await new Promise<string>((done, failed) => {
-        this.#waiting.set(n, { done, failed });
-        child.send({ n, samples } satisfies Ask, (error) => {
-          if (error !== null) failed(error);
-        });
-      });
-    } finally {
-      signal.removeEventListener("abort", stop);
-      this.#waiting.delete(n);
-      if (this.#waiting.size === 0) {
-        child.channel?.unref();
-        this.#restSoon();
-      }
-    }
-  }
-
-  #start(): ChildProcess {
-    clearTimeout(this.#rest);
-    if (this.#child !== undefined) return this.#child;
-    const child = fork(this.#program, [this.#path], {
-      // Sound goes over as it is, not as text.
-      serialization: "advanced",
-      execArgv: [],
-      stdio: ["ignore", "ignore", "ignore", "ipc"],
-    });
-    child.on("message", (answer: Answer) => {
-      const waiting = this.#waiting.get(answer.n);
-      if ("text" in answer) waiting?.done(answer.text);
-      else waiting?.failed(new Error(answer.problem));
-    });
-    child.on("error", (error) => this.#ended(child, error.message));
-    child.on("exit", () => this.#ended(child, "It stopped by itself."));
-    child.unref();
-    child.channel?.unref();
-    this.#child = child;
-    return child;
-  }
-
-  #ended(child: ChildProcess | undefined, why: string): void {
-    if (child === undefined || this.#child !== child) return;
-    this.#child = undefined;
-    for (const { failed } of this.#waiting.values()) failed(new Error(why));
-  }
-
-  #restSoon(): void {
-    clearTimeout(this.#rest);
-    this.#rest = setTimeout(() => this.close(), this.#restMs);
-    this.#rest.unref();
+    const text = await this.#card.hear(samples, signal);
+    if (text !== undefined) return text;
+    const heard = await this.#processor.ask({ samples }, signal);
+    void this.#card.tryOut();
+    return heard;
   }
 }

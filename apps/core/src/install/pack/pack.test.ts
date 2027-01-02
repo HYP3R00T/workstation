@@ -146,6 +146,11 @@ console.log(getAvailableBackends().map(({ kind }) => kind).join());`,
     { encoding: "utf8" },
   );
   assert.match(said, /cpu/i);
+  // The part for graphics cards, which loads only where there is a driver.
+  const parts = readdirSync(join(made, "node_modules/@transcribe-cpp"), {
+    recursive: true,
+  });
+  assert.ok(parts.some((part) => `${part}`.endsWith("libggml-vulkan.so")));
 });
 
 test("it installs from its own files alone and runs", { skip }, async () => {

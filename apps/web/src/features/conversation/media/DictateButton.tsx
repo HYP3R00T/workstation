@@ -6,7 +6,7 @@ import { cn, Hint, InputGroupButton, Spinner } from "@workstation/ui";
 import { MicIcon, SquareIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { request } from "@/lib/api.ts";
-import { useMedia } from "@/state/core/media.ts";
+import { lookAgain, useMedia } from "@/state/core/media.ts";
 import { useUnderWay } from "@/state/drafts/typed.ts";
 import { usePreferences } from "@/state/settings/preferences.tsx";
 import { speechOf } from "./wav.ts";
@@ -90,6 +90,7 @@ export function DictateButton({
           "/api/media/hear",
           await speechOf(new Blob(parts, { type: now.mimeType })),
         );
+        lookAgain();
         if (!answer.ok) onProblem(answer.problem);
         else if (answer.value.text === "") onProblem("Nothing was heard.");
         else onText(answer.value.text);

@@ -1,33 +1,85 @@
 // The process that holds the model for speech and writes down what it hears, one sound after another (speech.ts). It is
 // apart from Core, so that the library's compiled code cannot take Core down with it, and its memory goes back with it.
 import { availableParallelism } from "node:os";
-import { TranscribeModel } from "transcribe-cpp";
+import {
+  type BackendInfo,
+  getAvailableBackendsAsync,
+  TranscribeModel,
+} from "transcribe-cpp";
 
-/** Samples of 16 bits, 16,000 a second; or the number of a sound that nobody waits for any more. */
-export type Ask = { n: number; samples: Uint8Array } | { stop: number };
+/** A device that can compute, as the library names it. */
+export type Device = { id: string; name: string; own: boolean };
+/**
+ * Samples of 16 bits, 16,000 a second; or so many seconds of noise, to get ready for sounds of that length and to see how
+ * quick it is; or the number of a sound that nobody waits for any more.
+ */
+export type Ask =
+  | { n: number; samples: Uint8Array }
+  | { n: number; noise: number }
+  | { stop: number };
 export type Answer =
   | { n: number; text: string }
-  | { n: number; problem: string };
+  | { n: number; problem: string }
+  | { cards: Device[] };
 
-const [path = ""] = process.argv.slice(2);
-// The processor is quick enough, and is there on every computer. More threads than these help little.
-const model = TranscribeModel.load(path, { backend: "cpu" });
-const session = model.then((loaded) =>
-  loaded.createSession({ nThreads: Math.min(4, availableParallelism()) }),
-);
+/** The model's file, and the graphics card to run it on, or none for the processor. Without a file, it tells the cards. */
+const [path = "", card] = process.argv.slice(2);
+
+const idOf = ({ deviceId, name }: BackendInfo) => deviceId ?? name;
+
+async function load() {
+  const device =
+    card === undefined
+      ? undefined
+      : (await getAvailableBackendsAsync()).find((one) => idOf(one) === card);
+  if (card !== undefined && device === undefined)
+    throw new Error("The graphics card is gone.");
+  const model = await TranscribeModel.load(
+    path,
+    device === undefined ? { backend: "cpu" } : { device },
+  );
+  // More threads than these help little.
+  return model.createSession({ nThreads: Math.min(4, availableParallelism()) });
+}
+
+if (path === "") {
+  const cards = (await getAvailableBackendsAsync())
+    .filter(({ deviceType }) => deviceType === "gpu" || deviceType === "igpu")
+    .map((one) => ({
+      id: idOf(one),
+      name: one.description,
+      own: one.deviceType === "gpu",
+    }));
+  process.send?.({ cards } satisfies Answer);
+}
+const session = path === "" ? undefined : load();
 // Whoever asks is told.
-session.catch(() => {});
+session?.catch(() => {});
 
 const waiting = new Map<number, AbortController>();
 let last: Promise<void> = Promise.resolve();
 
-async function hear(n: number, samples: Uint8Array): Promise<Answer> {
+/** The sound as the library takes it: from -1 to 1. */
+function soundOf(ask: Exclude<Ask, { stop: number }>): Float32Array {
+  if ("noise" in ask)
+    return Float32Array.from(
+      { length: ask.noise * 16_000 },
+      () => (Math.random() - 0.5) / 50,
+    );
+  const { buffer, byteOffset, byteLength } = ask.samples;
+  const at = new DataView(buffer, byteOffset);
+  const sound = new Float32Array(byteLength >> 1);
+  for (let i = 0; i < sound.length; i++)
+    sound[i] = at.getInt16(i * 2, true) / 0x8000;
+  return sound;
+}
+
+async function hear(ask: Exclude<Ask, { stop: number }>): Promise<Answer> {
+  const { n } = ask;
   const signal = waiting.get(n)?.signal;
   try {
-    const at = new DataView(samples.buffer, samples.byteOffset);
-    const sound = new Float32Array(samples.byteLength >> 1);
-    for (let i = 0; i < sound.length; i++)
-      sound[i] = at.getInt16(i * 2, true) / 0x8000;
+    if (session === undefined) throw new Error("It has no model.");
+    const sound = soundOf(ask);
     signal?.throwIfAborted();
     const { text } = await (await session).run(sound, {
       timestamps: "none",
@@ -45,7 +97,7 @@ process.on("message", (ask: Ask) => {
   if ("stop" in ask) return waiting.get(ask.stop)?.abort();
   waiting.set(ask.n, new AbortController());
   last = last.then(async () => {
-    const answer = await hear(ask.n, ask.samples);
+    const answer = await hear(ask);
     if (process.connected) process.send?.(answer);
   });
 });
