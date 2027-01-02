@@ -9,7 +9,8 @@ import {
 } from "@workstation/ui";
 import { useState } from "react";
 import { DeclaredRows } from "@/components/settings/DeclaredRows.tsx";
-import { setBuiltInSpeech, speechSize, useMedia } from "@/state/core/media.ts";
+import { SpeechDownload } from "@/features/conversation/media/SpeechDownload.tsx";
+import { setBuiltInSpeech, sizeOf, useMedia } from "@/state/core/media.ts";
 import { usePreferences } from "@/state/settings/preferences.tsx";
 
 export function DictationSection() {
@@ -28,7 +29,7 @@ export function DictationSection() {
     <Section title="Dictation">
       <SettingsGroup>
         <DeclaredRows keys={["dictation.on"]} />
-        {model === undefined || !(on || model.on || getting) ? null : (
+        {model === undefined ? null : (
           <SettingsRow
             label="Speech model"
             indent
@@ -37,14 +38,14 @@ export function DictationSection() {
               said !== undefined ? (
                 <ErrorLine>{said}</ErrorLine>
               ) : getting ? (
-                <span role="status">Downloading, {speechSize(model)}</span>
+                <SpeechDownload />
               ) : other !== undefined ? (
                 `${other} is used now`
               ) : model.on ? (
-                `Ready, ${speechSize(model)}`
-              ) : (
+                `Ready, ${sizeOf(model.bytes)}`
+              ) : on ? (
                 "Needed for dictation"
-              )
+              ) : undefined
             }
           >
             {getting ? (
@@ -61,11 +62,11 @@ export function DictationSection() {
                 variant="outline"
                 onClick={() => void set(false)}
               >
-                Remove
+                Delete
               </Button>
             ) : (
               <Button size="sm" onClick={() => void set(true)}>
-                Download {speechSize(model)}
+                Download {sizeOf(model.bytes)}
               </Button>
             )}
           </SettingsRow>

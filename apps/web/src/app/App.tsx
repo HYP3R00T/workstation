@@ -17,6 +17,7 @@ import { HookQuestion } from "@/app/news/HookQuestion.tsx";
 import { VersionNews } from "@/app/news/NewVersion.tsx";
 import { PlanNews } from "@/app/news/PlanNews.tsx";
 import { SkillNews } from "@/app/news/SkillNews.tsx";
+import { SpeechNews } from "@/app/news/SpeechNews.tsx";
 import { Toasts } from "@/app/news/Toasts.tsx";
 import { StatusBar } from "@/app/status-bar/StatusBar.tsx";
 import { ModelQuickPicks, quickPick } from "@/app/tab/conversation-parts.tsx";
@@ -242,6 +243,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
               <VersionNews />
               <PlanNews news={workspace?.planNews} />
               <SkillNews />
+              <SpeechNews />
               <Toasts />
               <SignInAsks />
               <HookQuestion />

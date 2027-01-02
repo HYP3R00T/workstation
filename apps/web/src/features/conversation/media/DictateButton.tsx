@@ -1,6 +1,6 @@
 // Dictation in the message box: a click records, and the next one stops and puts what was said in the box. It never sends
-// the message. Enter stops it too, and Escape drops it. The sound goes only to the engine that hears. Until dictation is
-// switched on and has a model, the button leads to the setting.
+// the message. Enter stops it too, and Escape drops it. The sound goes only to the engine that hears. The button is there
+// only while dictation is switched on in Preferences and something hears, such as the speech model.
 import type { HeardText } from "@workstation/protocol";
 import { cn, Hint, InputGroupButton, Spinner } from "@workstation/ui";
 import { MicIcon, SquareIcon } from "lucide-react";
@@ -9,7 +9,6 @@ import { request } from "@/lib/api.ts";
 import { useMedia } from "@/state/core/media.ts";
 import { useUnderWay } from "@/state/drafts/typed.ts";
 import { usePreferences } from "@/state/settings/preferences.tsx";
-import { SetUpDictation } from "./SetUpDictation.tsx";
 import { speechOf } from "./wav.ts";
 
 /** What Core takes at once is a little more. */
@@ -22,8 +21,7 @@ export function DictateButton({
   onText: (text: string) => void;
   onProblem: (problem: string | undefined) => void;
 }) {
-  const { using, builtIn } = useMedia() ?? {};
-  const hears = using?.hears;
+  const hears = useMedia()?.using.hears;
   const on = usePreferences().value("dictation.on") === true;
   const [state, setState] = useState<"idle" | "recording" | "writing">("idle");
   useUnderWay(state !== "idle");
@@ -60,10 +58,7 @@ export function DictateButton({
   }, [state]);
   // A browser gives the microphone only to a page from this computer or over https.
   if (!navigator.mediaDevices) return null;
-  if (state === "idle" && (!on || hears === undefined))
-    return hears === undefined && builtIn === undefined ? null : (
-      <SetUpDictation on={on} speech={builtIn} />
-    );
+  if (state === "idle" && (!on || hears === undefined)) return null;
   const start = async () => {
     onProblem(undefined);
     let stream: MediaStream;

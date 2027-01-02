@@ -3,11 +3,12 @@
 // settled. Kept in this browser, so a reload keeps them.
 import { createStore } from "@/lib/store.ts";
 
-/** What its button does: show a conversation, the Activity page or the skills, move to the version that waits, or fetch a newer one. */
+/** What its button does: show a conversation, the Activity page, the skills or the setting for dictation, move to the version that waits, or fetch a newer one. */
 export type Opens =
   | { conversation: number }
   | "activity"
   | "skills"
+  | "dictation"
   | "restart"
   | "update";
 

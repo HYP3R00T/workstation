@@ -16,6 +16,7 @@ import {
   NameBody,
   ProjectsBody,
 } from "./bodies.tsx";
+import { DictationBody } from "./DictationBody.tsx";
 
 /** What the steps read from the app. */
 type OnboardingContext = {
@@ -23,6 +24,8 @@ type OnboardingContext = {
   nickname: string | undefined;
   providers: ProviderState | undefined;
   projects: readonly Project[];
+  /** Dictation runs on this kind of computer. */
+  dictates: boolean;
   /** Where they lately worked with other programs. */
   used: readonly UsedFolder[];
 };
@@ -71,6 +74,16 @@ export function onboardingSteps(context: OnboardingContext): OnboardingStep[] {
       info: "The coordinator remembers, routes work to agents and answers for them. Rename them any time in Preferences, and ask them to change how they talk to you.",
       when: context.profile !== undefined,
       body: <CoordinatorBody profile={context.profile} />,
+    },
+    {
+      id: "dictation",
+      label: "Dictation",
+      title: "Speak instead of typing?",
+      line: "A microphone in every message box writes down what you say.",
+      info: "English only. The speech model, Parakeet by NVIDIA, comes from huggingface.co once and runs on this computer, so what you say stays here. Nothing is sent until you send it. Switch it on or off, or delete the model, any time in Preferences, Models & providers.",
+      optional: true,
+      when: context.dictates,
+      body: <DictationBody />,
     },
     {
       id: "look",

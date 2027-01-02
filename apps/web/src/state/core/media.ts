@@ -3,13 +3,22 @@ import type { MediaInfo } from "@workstation/protocol";
 import { useEffect } from "react";
 import { read, request } from "@/lib/api.ts";
 import { createStore } from "@/lib/store.ts";
+import { type Look, looked, timeLeft } from "./time-left.ts";
 
 export const media = createStore<MediaInfo | undefined>(undefined);
+/** How the speech model's download went lately. */
+const looks = createStore<readonly Look[]>([]);
+/** Kept in this browser while the speech model is downloading, so that its end is told once (app/news/SpeechNews.tsx). */
+export const DOWNLOADING = "workstation.speech-downloading";
 let asked = false;
 let following: ReturnType<typeof setTimeout> | undefined;
 
 /** Looks again until the speech model is there, once for the whole page. */
 function follow(): void {
+  const share = media.get()?.builtIn?.getting;
+  looks.set(
+    share === undefined ? [] : looked(looks.get(), { at: Date.now(), share }),
+  );
   if (following !== undefined || media.get()?.builtIn?.getting === undefined)
     return;
   following = setTimeout(async () => {
@@ -37,6 +46,7 @@ export function useMedia(): MediaInfo | undefined {
 export async function setBuiltInSpeech(
   on: boolean,
 ): Promise<string | undefined> {
+  if (!on) localStorage.removeItem(DOWNLOADING);
   const answer = await request<MediaInfo>("PUT", "/api/media/built-in", { on });
   if (!answer.ok) return answer.problem;
   media.set(answer.value);
@@ -44,13 +54,14 @@ export async function setBuiltInSpeech(
   return undefined;
 }
 
-/** How large the model is, and how much of it is there while it is being got. */
-export function speechSize({
-  bytes,
-  getting,
-}: NonNullable<MediaInfo["builtIn"]>): string {
-  const all = Math.round(bytes / 1e6);
-  return getting === undefined
-    ? `${all} MB`
-    : `${Math.floor(getting * all)} of ${all} MB`;
+/** Such as "477 MB". */
+export const sizeOf = (bytes: number): string =>
+  `${Math.round(bytes / 1e6)} MB`;
+
+/** Such as "372 of 477 MB, about 2 min left", while the speech model is downloading. */
+export function useDownloaded(): string {
+  const { bytes = 0, getting = 0 } = media.use()?.builtIn ?? {};
+  const left = timeLeft(looks.use());
+  const there = `${Math.floor((getting * bytes) / 1e6)} of ${sizeOf(bytes)}`;
+  return left === undefined ? there : `${there}, ${left}`;
 }

@@ -13,7 +13,8 @@ When you open Workstation for the first time it asks:
 3. **Your projects.** The folders you worked in during the last 30 days with Claude Code, Codex and the like. Switch on those you want as projects. When there are none, this is not asked.
 4. **What to call you.**
 5. **Your coordinator's name and face.** She is called Athena unless you choose otherwise. She looks after everything here and hands out work.
-6. **How it looks.** Light or dark, and the picture behind Home.
+6. **Whether you want to dictate.** Switched on, it downloads a speech model of 477 MB while you go on. Skip it, and nothing is downloaded. See [Dictate](../look-up/sound.md#dictate).
+7. **How it looks.** Light or dark, and the picture behind Home.
 
 All of it can be changed later in Preferences.
 

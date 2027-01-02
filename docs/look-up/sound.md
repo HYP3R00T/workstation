@@ -6,10 +6,10 @@ order: 9
 
 ## Dictate
 
-It is off until you switch it on. Click the microphone in the message box and choose **Set up dictation**, or go to **Preferences, Models & providers**:
+It is off, and no microphone shows in the message boxes, until you switch it on: when Workstation asks at the first start, or later in **Preferences, Models & providers**:
 
 1. Switch on **Dictation**.
-2. Under it, choose **Download** for the speech model: 477 MB, once, from huggingface.co.
+2. Under it, choose **Download** for the speech model: 477 MB, once, from huggingface.co. A line shows how far it is and how long it still takes. You need not wait there: a notification says when it is ready.
 
 From then on, in any message box:
 
@@ -17,7 +17,7 @@ From then on, in any message box:
 2. Click it again to stop. What you said is in the box a moment later. It is never sent by itself. Enter stops it too, and Escape drops the recording.
 3. Read it, change what you like, and send it.
 
-It works the same with Claude Code and with every other model. It understands English only. Nothing you say leaves this computer, and the recording is not kept. The model takes about 1 GB of memory while you use it, and gives it back five minutes later. **Remove**, beside the model, deletes it again.
+It works the same with Claude Code and with every other model. It understands English only. Nothing you say leaves this computer, and the recording is not kept. The model takes about 1 GB of memory while you use it, and gives it back five minutes later. **Delete**, beside the model, takes it off your computer again, and the microphone goes with it.
 
 ## Add an engine
 
